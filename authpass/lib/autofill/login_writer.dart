@@ -126,7 +126,7 @@ class LoginWriter {
         : LoginIsKnown([
             for (final entry in known) ...[
               KnownLogin(
-                handle: _handle(entry),
+                handle: _handle(id(entry.file), entry),
                 title: _shown(entry, KdbxKeyCommon.TITLE),
                 username: _shown(entry, KdbxKeyCommon.USER_NAME),
                 vault: _bloc.fileForKdbxFile(entry.file).fileSource.displayName,
@@ -169,7 +169,7 @@ class LoginWriter {
         );
     });
     return saved
-        ? LoginIsSaved(_handle(created))
+        ? LoginIsSaved(_handle(vault, created))
         : const LoginFailed(SavedEntryProblem.failed);
   }
 
@@ -185,6 +185,10 @@ class LoginWriter {
     if (chosen == null || file == null) {
       return check(login);
     }
+    if (chosen.entry == null) {
+      // A damaged file. Nothing tells its entries apart later.
+      return const LoginFailed(SavedEntryProblem.failed);
+    }
     if (await _prepare(file) case final problem?) {
       return LoginFailed(problem);
     }
@@ -195,10 +199,16 @@ class LoginWriter {
     if (entry == null || now is LoginIsSame) {
       return now;
     }
-    return switch (await _bloc.updateSavedPassword(entry, login.password)) {
-      null => LoginIsSaved(_handle(entry)),
+    final problem = await _bloc.updateSavedPassword(
+      entry,
+      login.password,
+      loadLimit: OpenPasskeys.refreshLimit,
+    );
+    return switch (problem) {
+      // The vault can be closed by now.
+      null => LoginIsSaved(_handle(chosen.vault, entry)),
       SavedEntryProblem.changed => check(login),
-      final problem => LoginFailed(problem),
+      _ => LoginFailed(problem),
     };
   }
 
@@ -231,9 +241,9 @@ class LoginWriter {
                     login.username,
           );
 
-  String _handle(KdbxEntry entry) {
+  String _handle(String vault, KdbxEntry entry) {
     final handle = AppDataBloc.createUuid();
-    _handles[handle] = _KnownEntry(id(entry.file), entry);
+    _handles[handle] = _KnownEntry(vault, entry);
     return handle;
   }
 
@@ -249,21 +259,30 @@ class LoginWriter {
 @immutable
 class _KnownEntry {
   _KnownEntry(this.vault, KdbxEntry entry)
-    : _entry = entry.uuidOrNull?.uuid,
-      _modified = entry.times.lastModificationTime.get();
+    : entry = entry.uuidOrNull?.uuid,
+      _modified = entry.times.lastModificationTime.get(),
+      _fields = Object.hashAllUnordered([
+        for (final field in entry.stringEntries) ...[
+          Object.hash(field.key, OpenPasskeys.plain(entry, field.key)),
+        ],
+      ]);
 
   final String vault;
-  final String? _entry;
+  final String? entry;
   final DateTime? _modified;
+
+  /// Two changes in the same second have the same time. Only a hash, because
+  /// this stays in memory after the vault is closed.
+  final int _fields;
 
   @override
   bool operator ==(Object other) =>
       other is _KnownEntry &&
-      _entry != null &&
-      other._entry == _entry &&
       other.vault == vault &&
-      other._modified == _modified;
+      other.entry == entry &&
+      other._modified == _modified &&
+      other._fields == _fields;
 
   @override
-  int get hashCode => Object.hash(vault, _entry, _modified);
+  int get hashCode => Object.hash(vault, entry, _modified, _fields);
 }

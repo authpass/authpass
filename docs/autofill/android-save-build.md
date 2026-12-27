@@ -101,7 +101,7 @@ In `kdbx_bloc.dart`:
   history, and leaves nothing unsaved. `_addAutofillUrl` already does this for a
   link, so both share the code that takes a change back. The password is always
   stored as a protected value.
-- On a conflict it loads the current file and answers `conflict`. It never tries
+- On a conflict it loads the current file and answers `changed`. It never tries
   again by itself, because the entry may be another one now.
 - `savedEntryProblem` and `prepareSavedEntry` say why a vault can't take a login (the
   problems above). `canAddSavedEntry` and `refreshForSavedEntry` still answer yes or
@@ -111,8 +111,10 @@ In `kdbx_bloc.dart`:
 
 - Same login: the exact website or exact app link, and the same username. An address
   without a scheme counts as this website too, because many people type only the host.
-  Nothing is filled here, and replacing a password always asks. Compare usernames
-  without spaces around them and with case. An empty username equals an empty one.
+  Nothing is filled here, and replacing a password always asks. Such an entry still
+  isn't suggested after an update, because suggestions need the full address. Compare
+  usernames without spaces around them and with case. An empty username equals an
+  empty one.
 - Title: the host, the app's name, or the package name. It has to follow the rules
   of `_label` in `android_popup.dart` (at most 48 characters, no `/`, `\` or `@`).
   Otherwise the login would never appear as a suggestion. The password is stored

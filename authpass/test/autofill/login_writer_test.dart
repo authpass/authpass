@@ -281,16 +281,30 @@ void main() {
       );
     });
 
-    test('keeps a full history if the update fails', () async {
-      harness.file.body.meta.historyMaxItems.set(0);
-      await harness.bloc.saveFile(harness.file);
-      harness.source.failWrite = true;
-      final answer = writer.check(typed());
-      await writer.update(typed(), handle: handleOf(answer));
-      expect(text(entry(), KdbxKeyCommon.PASSWORD), 'old');
-      expect(entry().history, isEmpty);
-      expect(harness.file.isDirty, isFalse);
-    });
+    for (final limit in [0, 2]) {
+      test('keeps a full history of $limit if the update fails', () async {
+        harness.file.body.meta.historyMaxItems.set(limit);
+        for (final password in ['1', '2', '3', 'old']) {
+          entry().setString(
+            KdbxKeyCommon.PASSWORD,
+            ProtectedValue.fromString(password),
+          );
+          await harness.bloc.saveFile(harness.file);
+        }
+        List<String?> passwords() => [
+          for (final version in entry().history) ...[
+            text(version, KdbxKeyCommon.PASSWORD),
+          ],
+        ];
+        expect(passwords(), ['2', '3'].take(limit));
+        harness.source.failWrite = true;
+        final answer = writer.check(typed());
+        await writer.update(typed(), handle: handleOf(answer));
+        expect(text(entry(), KdbxKeyCommon.PASSWORD), 'old');
+        expect(passwords(), ['2', '3'].take(limit));
+        expect(harness.file.isDirty, isFalse);
+      });
+    }
 
     test('is updated once although the answer got lost', () async {
       final handle = handleOf(writer.check(typed()));
@@ -347,7 +361,15 @@ void main() {
           'typed',
         );
         // One from before the change never works again.
-        expect(handle, isNot(current));
+        final third = typed(password: 'third');
+        expect(
+          await writer.update(third, handle: handle),
+          isA<LoginIsKnown>(),
+        );
+        expect(
+          text((await stored()).single, KdbxKeyCommon.PASSWORD),
+          'typed',
+        );
       });
     }
 
@@ -372,12 +394,106 @@ void main() {
             ),
       );
       final before = harness.source.stored;
+      // The counter did not keep the new version from being loaded.
+      final answer = await writer.update(typed(), handle: handle);
+      expect(answer, isA<LoginIsKnown>());
+      expect(harness.source.stored, before);
+      expect(text(entry(), KdbxKeyCommon.PASSWORD), 'elsewhere');
       expect(
-        await writer.update(typed(), handle: handle),
+        await writer.update(typed(), handle: handleOf(answer)),
+        isA<LoginIsSaved>(),
+      );
+    });
+
+    test('does not ask forever if only the revision changed', () async {
+      harness.source.revision++;
+      expect(
+        await writer.update(
+          typed(),
+          handle: handleOf(writer.check(typed())),
+        ),
+        isA<LoginIsSaved>(),
+      );
+      // A storage which always reports a conflict.
+      harness.source.conflictOnWrite = true;
+      final again = typed(password: 'third');
+      expect(
+        await writer.update(again, handle: handleOf(writer.check(again))),
         failed(SavedEntryProblem.failed),
       );
-      expect(harness.source.stored, before);
+      expect(text(entry(), KdbxKeyCommon.PASSWORD), 'typed');
+      expect(harness.file.isDirty, isFalse);
+    });
+
+    test('is not stored by a save which waited for a failed one', () async {
+      final updating = Completer<void>();
+      final fail = Completer<void>();
+      harness.source.beforeWrite = () async {
+        harness.source.beforeWrite = null;
+        updating.complete();
+        await fail.future;
+        throw StateError('offline');
+      };
+      final update = writer.update(
+        typed(),
+        handle: handleOf(writer.check(typed())),
+      );
+      await updating.future;
+      final waiting = harness.bloc.saveFile(harness.file);
+      await pumpEventQueue();
+      fail.complete();
+      expect(await update, failed(SavedEntryProblem.failed));
+      await waiting;
+      expect(harness.source.written, hasLength(1));
+      expect(text((await stored()).single, KdbxKeyCommon.PASSWORD), 'old');
       expect(text(entry(), KdbxKeyCommon.PASSWORD), 'old');
+      expect(harness.file.isDirty, isFalse);
+    });
+
+    test('does not wait forever for the other version', () async {
+      final gate = Completer<void>();
+      harness.source.beforeWrite = () async {
+        harness.source.beforeWrite = null;
+        await elsewhere((file) => file.body.meta.databaseName.set('Other'));
+        harness.source.loadGate = gate;
+      };
+      expect(
+        await harness.bloc.updateSavedPassword(
+          entry(),
+          'typed',
+          loadLimit: const Duration(milliseconds: 20),
+        ),
+        SavedEntryProblem.unreachable,
+      );
+      expect(text(entry(), KdbxKeyCommon.PASSWORD), 'old');
+      expect(harness.file.isDirty, isFalse);
+      gate.complete();
+      await pumpEventQueue();
+    });
+
+    test('is updated although the vault was closed meanwhile', () async {
+      final handle = handleOf(writer.check(typed()));
+      harness.source.duringWrite = () =>
+          harness.bloc.closeAllFiles(clearQuickUnlock: false);
+      expect(
+        await writer.update(typed(), handle: handle),
+        isA<LoginIsSaved>(),
+      );
+      expect(text((await stored()).single, KdbxKeyCommon.PASSWORD), 'typed');
+    });
+
+    test('asks again after a change in the same second', () async {
+      final handle = handleOf(writer.check(typed()));
+      final modified = entry().times.lastModificationTime.get();
+      await elsewhere((file) {
+        final other = file.body.rootGroup.getAllEntries().singleWhere(
+          (e) => text(e, KdbxKeyCommon.URL) == site,
+        );
+        other.setString(KdbxKeyCommon.TITLE, PlainValue('Elsewhere'));
+        other.times.lastModificationTime.set(modified);
+      });
+      expect(await writer.update(typed(), handle: handle), isA<LoginIsKnown>());
+      expect(harness.source.written, isEmpty);
     });
 
     test('which was deleted elsewhere is new', () async {
@@ -420,6 +536,48 @@ void main() {
     expect(await save(), failed(SavedEntryProblem.failed));
     harness.source.loseResponse = false;
     expect(await save(), isA<LoginIsSame>());
+    expect(await stored(), hasLength(1));
+  });
+
+  test('is saved once although an earlier save failed too', () async {
+    harness.source.failWrite = true;
+    await expectLater(harness.bloc.saveFile(harness.file), throwsStateError);
+    harness.source
+      ..failWrite = false
+      ..loseResponse = true;
+    expect(harness.file.isDirty, isTrue);
+    expect(await save(), failed(SavedEntryProblem.failed));
+    harness.source.loseResponse = false;
+    expect(await save(), isA<LoginIsSame>());
+    expect(await stored(), hasLength(1));
+    expect(harness.file.isDirty, isFalse);
+  });
+
+  test('is not stored by a save which waited for a failed one', () async {
+    final saving = Completer<void>();
+    final fail = Completer<void>();
+    harness.source.beforeWrite = () async {
+      harness.source.beforeWrite = null;
+      saving.complete();
+      await fail.future;
+      throw StateError('offline');
+    };
+    final first = save();
+    await saving.future;
+    final waiting = harness.bloc.saveFile(harness.file);
+    await pumpEventQueue();
+    fail.complete();
+    expect(await first, failed(SavedEntryProblem.failed));
+    await waiting;
+    expect(harness.source.written, hasLength(1));
+    expect(await stored(), isEmpty);
+    expect(harness.file.isDirty, isFalse);
+  });
+
+  test('is saved although the vault was closed meanwhile', () async {
+    harness.source.duringWrite = () =>
+        harness.bloc.closeAllFiles(clearQuickUnlock: false);
+    expect(await save(), isA<LoginIsSaved>());
     expect(await stored(), hasLength(1));
   });
 

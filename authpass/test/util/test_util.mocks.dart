@@ -814,10 +814,15 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
   @override
   _i14.Future<_i6.SavedEntryProblem?> updateSavedPassword(
     _i9.KdbxEntry? entry,
-    String? password,
-  ) =>
+    String? password, {
+    required Duration? loadLimit,
+  }) =>
       (super.noSuchMethod(
-            Invocation.method(#updateSavedPassword, [entry, password]),
+            Invocation.method(
+              #updateSavedPassword,
+              [entry, password],
+              {#loadLimit: loadLimit},
+            ),
             returnValue: _i14.Future<_i6.SavedEntryProblem?>.value(),
           )
           as _i14.Future<_i6.SavedEntryProblem?>);
