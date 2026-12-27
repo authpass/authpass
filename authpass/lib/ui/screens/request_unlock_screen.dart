@@ -7,22 +7,25 @@ import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// Follows unlocking a vault for an Android passkey request. Normally Android
-/// closes it at once. It stays only if the vault has no matching passkey, or
-/// cannot take a new one.
-class PasskeyUnlockScreen extends StatefulWidget {
-  const PasskeyUnlockScreen({super.key});
+/// Follows unlocking a vault for a request by Android. Normally Android closes
+/// it at once. It stays only if the open vaults cannot answer the request, for
+/// example without a matching passkey.
+class RequestUnlockScreen extends StatefulWidget {
+  const RequestUnlockScreen({super.key, required this.request});
 
-  static MaterialPageRoute<void> route() => MaterialPageRoute(
-    settings: const RouteSettings(name: '/passkeyUnlock'),
-    builder: (context) => const PasskeyUnlockScreen(),
-  );
+  static MaterialPageRoute<void> route(UnlockRequest request) =>
+      MaterialPageRoute(
+        settings: const RouteSettings(name: '/requestUnlock'),
+        builder: (context) => RequestUnlockScreen(request: request),
+      );
+
+  final UnlockRequest request;
 
   @override
-  State<PasskeyUnlockScreen> createState() => _PasskeyUnlockScreenState();
+  State<RequestUnlockScreen> createState() => _RequestUnlockScreenState();
 }
 
-class _PasskeyUnlockScreenState extends State<PasskeyUnlockScreen> {
+class _RequestUnlockScreenState extends State<RequestUnlockScreen> {
   String? _missing;
   bool _asking = false;
   bool _changed = false;
@@ -52,7 +55,7 @@ class _PasskeyUnlockScreenState extends State<PasskeyUnlockScreen> {
     _asking = true;
     while (_changed && mounted) {
       _changed = false;
-      final missing = await AndroidPopupSession.passkeyUnlocked();
+      final missing = await AndroidPopupSession.unlocked();
       if (mounted) {
         setState(() {
           _missing = missing;
@@ -62,12 +65,22 @@ class _PasskeyUnlockScreenState extends State<PasskeyUnlockScreen> {
     _asking = false;
   }
 
+  String _title(AppLocalizations loc) => switch (widget.request) {
+    UnlockRequest.passkey => loc.passkeys,
+  };
+
+  String _explain(AppLocalizations loc, String missing) =>
+      switch (widget.request) {
+        UnlockRequest.passkey when missing.isEmpty => loc.passkeyNoDatabase,
+        UnlockRequest.passkey => loc.passkeyNotFound(missing),
+      };
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final missing = _missing;
     return Scaffold(
-      appBar: AppBar(title: Text(loc.passkeys)),
+      appBar: AppBar(title: Text(_title(loc))),
       body: Center(
         child: missing == null
             ? const CircularProgressIndicator()
@@ -77,9 +90,7 @@ class _PasskeyUnlockScreenState extends State<PasskeyUnlockScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      missing.isEmpty
-                          ? loc.passkeyNoDatabase
-                          : loc.passkeyNotFound(missing),
+                      _explain(loc, missing),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),

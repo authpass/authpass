@@ -13,10 +13,10 @@ import 'package:authpass/ui/screens/entry_actions.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/groups/selection_bar.dart';
 import 'package:authpass/ui/screens/mail/mail_screen.dart';
-import 'package:authpass/ui/screens/passkey_unlock_screen.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/screens/preferences.dart';
+import 'package:authpass/ui/screens/request_unlock_screen.dart';
 import 'package:authpass/ui/widgets/duplicate_uuid_repair.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/no_entry_selected.dart';
@@ -37,12 +37,14 @@ final _logger = Logger('main_app_scaffold');
 
 class MainAppScaffold extends StatefulWidget {
   /// Where every way of unlocking a vault leads.
-  static MaterialPageRoute<void> route() => AndroidPopupSession.isPasskey
-      ? PasskeyUnlockScreen.route()
-      : MaterialPageRoute(
+  static MaterialPageRoute<void> route() =>
+      switch (AndroidPopupSession.unlockRequest) {
+        final request? => RequestUnlockScreen.route(request),
+        null => MaterialPageRoute(
           settings: const RouteSettings(name: '/main'),
           builder: (context) => MainAppScaffold(),
-        );
+        ),
+      };
 
   @override
   State<MainAppScaffold> createState() => _MainAppScaffoldState();
