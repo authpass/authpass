@@ -84,6 +84,22 @@ class _$VaultSetupSerializer implements StructuredSerializer<VaultSetup> {
       ),
     ];
     Object? value;
+    value = object.fileName;
+    if (value != null) {
+      result
+        ..add('fileName')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(String)),
+        );
+    }
+    value = object.cloudLinkSentAt;
+    if (value != null) {
+      result
+        ..add('cloudLinkSentAt')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(DateTime)),
+        );
+    }
     value = object.putOffAt;
     if (value != null) {
       result
@@ -154,6 +170,22 @@ class _$VaultSetupSerializer implements StructuredSerializer<VaultSetup> {
                     specifiedType: const FullType(bool),
                   )!
                   as bool;
+          break;
+        case 'fileName':
+          result.fileName =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(String),
+                  )
+                  as String?;
+          break;
+        case 'cloudLinkSentAt':
+          result.cloudLinkSentAt =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(DateTime),
+                  )
+                  as DateTime?;
           break;
         case 'seen':
           result.seen.replace(
@@ -801,6 +833,10 @@ class _$VaultSetup extends VaultSetup {
   @override
   final bool isFirst;
   @override
+  final String? fileName;
+  @override
+  final DateTime? cloudLinkSentAt;
+  @override
   final BuiltSet<String> seen;
   @override
   final BuiltSet<String> done;
@@ -823,6 +859,8 @@ class _$VaultSetup extends VaultSetup {
   _$VaultSetup._({
     required this.createdAt,
     required this.isFirst,
+    this.fileName,
+    this.cloudLinkSentAt,
     required this.seen,
     required this.done,
     required this.putOff,
@@ -845,6 +883,8 @@ class _$VaultSetup extends VaultSetup {
     return other is VaultSetup &&
         createdAt == other.createdAt &&
         isFirst == other.isFirst &&
+        fileName == other.fileName &&
+        cloudLinkSentAt == other.cloudLinkSentAt &&
         seen == other.seen &&
         done == other.done &&
         putOff == other.putOff &&
@@ -860,6 +900,8 @@ class _$VaultSetup extends VaultSetup {
     var _$hash = 0;
     _$hash = $jc(_$hash, createdAt.hashCode);
     _$hash = $jc(_$hash, isFirst.hashCode);
+    _$hash = $jc(_$hash, fileName.hashCode);
+    _$hash = $jc(_$hash, cloudLinkSentAt.hashCode);
     _$hash = $jc(_$hash, seen.hashCode);
     _$hash = $jc(_$hash, done.hashCode);
     _$hash = $jc(_$hash, putOff.hashCode);
@@ -877,6 +919,8 @@ class _$VaultSetup extends VaultSetup {
     return (newBuiltValueToStringHelper(r'VaultSetup')
           ..add('createdAt', createdAt)
           ..add('isFirst', isFirst)
+          ..add('fileName', fileName)
+          ..add('cloudLinkSentAt', cloudLinkSentAt)
           ..add('seen', seen)
           ..add('done', done)
           ..add('putOff', putOff)
@@ -899,6 +943,15 @@ class VaultSetupBuilder implements Builder<VaultSetup, VaultSetupBuilder> {
   bool? _isFirst;
   bool? get isFirst => _$this._isFirst;
   set isFirst(bool? isFirst) => _$this._isFirst = isFirst;
+
+  String? _fileName;
+  String? get fileName => _$this._fileName;
+  set fileName(String? fileName) => _$this._fileName = fileName;
+
+  DateTime? _cloudLinkSentAt;
+  DateTime? get cloudLinkSentAt => _$this._cloudLinkSentAt;
+  set cloudLinkSentAt(DateTime? cloudLinkSentAt) =>
+      _$this._cloudLinkSentAt = cloudLinkSentAt;
 
   SetBuilder<String>? _seen;
   SetBuilder<String> get seen => _$this._seen ??= SetBuilder<String>();
@@ -941,6 +994,8 @@ class VaultSetupBuilder implements Builder<VaultSetup, VaultSetupBuilder> {
     if ($v != null) {
       _createdAt = $v.createdAt;
       _isFirst = $v.isFirst;
+      _fileName = $v.fileName;
+      _cloudLinkSentAt = $v.cloudLinkSentAt;
       _seen = $v.seen.toBuilder();
       _done = $v.done.toBuilder();
       _putOff = $v.putOff.toBuilder();
@@ -983,6 +1038,8 @@ class VaultSetupBuilder implements Builder<VaultSetup, VaultSetupBuilder> {
               r'VaultSetup',
               'isFirst',
             ),
+            fileName: fileName,
+            cloudLinkSentAt: cloudLinkSentAt,
             seen: seen.build(),
             done: done.build(),
             putOff: putOff.build(),

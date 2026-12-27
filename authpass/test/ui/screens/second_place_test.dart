@@ -165,6 +165,7 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(400, 900),
     bool inOwnFolder = true,
+    String subfolder = '',
     bool isFirst = true,
     int entries = 1,
     void Function(VaultSetupBuilder b)? updates,
@@ -190,7 +191,8 @@ void main() {
       if (!inOwnFolder) {
         addTearDown(() => folder.deleteSync(recursive: true));
       }
-      local = io.File('${folder.path}/Personal.kdbx')
+      local = io.File('${folder.path}/${subfolder}Personal.kdbx')
+        ..createSync(recursive: true)
         ..writeAsBytesSync(await file.save());
       source = FileSourceLocal(
         fs.file(local.path),
@@ -215,7 +217,8 @@ void main() {
               ..name = 'Personal';
             b.setup
               ..createdAt = start
-              ..isFirst = isFirst;
+              ..isFirst = isFirst
+              ..fileName = 'Personal.kdbx';
             updates?.call(b.setup);
           }),
         ),
@@ -276,6 +279,7 @@ void main() {
       await show(tester);
       await sendLink(tester);
       expect(account.sentTo, ['alex@example.com']);
+      expect(setup('local').cloudLinkSentAt, start);
       expect(
         find.text(loc.cloudLinkLead('alex@example.com')),
         findsOneWidget,
@@ -329,9 +333,16 @@ void main() {
     Future<void> moveToCloud(
       WidgetTester tester, {
       bool inOwnFolder = true,
+      String subfolder = '',
+      void Function(VaultSetupBuilder b)? updates,
     }) async {
       account.tokenStatus = TokenStatus.confirmed;
-      await show(tester, inOwnFolder: inOwnFolder);
+      await show(
+        tester,
+        inOwnFolder: inOwnFolder,
+        subfolder: subfolder,
+        updates: updates,
+      );
       await tapText(tester, loc.setupPlaceAction);
       await tapText(tester, loc.placeUseCloud);
       await waitFor(tester, find.text(loc.placeCompleteTitle));
@@ -371,6 +382,23 @@ void main() {
         await moveToCloud(tester, inOwnFolder: false);
         expect(find.text(loc.placeOldRemove), findsNothing);
         expect(local.existsSync(), isTrue);
+      });
+    });
+
+    // On some computers the folder is the one for all documents.
+    testWidgets('stays in a folder somebody made there', (tester) async {
+      await atTime(() async {
+        await moveToCloud(tester, subfolder: 'Passwords/');
+        expect(find.text(loc.placeOldRemove), findsNothing);
+      });
+    });
+
+    testWidgets('stays if it is another file than at the start', (
+      tester,
+    ) async {
+      await atTime(() async {
+        await moveToCloud(tester, updates: (b) => b.fileName = 'First.kdbx');
+        expect(find.text(loc.placeOldRemove), findsNothing);
       });
     });
   });
@@ -453,12 +481,36 @@ void main() {
     });
   });
 
+  testWidgets('a link for something else does not move the vault', (
+    tester,
+  ) async {
+    await atTime(() async {
+      account
+        ..tokenStatus = TokenStatus.created
+        ..tokenCreatedAt = start.subtract(const Duration(minutes: 5))
+        ..linkWasOpened = true;
+      // This vault asked for one before that.
+      await show(
+        tester,
+        updates: (b) =>
+            b.cloudLinkSentAt = start.subtract(const Duration(minutes: 20)),
+      );
+      await tapText(tester, loc.setupPlaceAction);
+      expect(find.text(loc.cloudLinkTitle), findsNothing);
+      expect(storage.stored, isNull);
+      expect(find.text(loc.placeUseCloud), findsOneWidget);
+    });
+  });
+
   testWidgets('waits again after AuthPass was closed', (tester) async {
     await atTime(() async {
       account
         ..tokenStatus = TokenStatus.created
         ..tokenCreatedAt = start.subtract(const Duration(minutes: 5));
-      await show(tester);
+      await show(
+        tester,
+        updates: (b) => b.cloudLinkSentAt = account.tokenCreatedAt,
+      );
       await tapText(tester, loc.setupPlaceAction);
       expect(find.text(loc.cloudLinkTitle), findsOneWidget);
       expect(find.text(loc.cloudLinkLeadAgain), findsOneWidget);
@@ -493,6 +545,12 @@ void main() {
         await move(tester);
         expect(find.text(title), findsOneWidget);
       }
+      // The link is still on its way, so the address isn't asked for again.
+      await tapText(tester, loc.placeUseCloud);
+      expect(find.text(loc.cloudLinkTitle), findsOneWidget);
+      expect(account.sentTo, hasLength(1));
+      await tester.binding.handlePopRoute();
+      await move(tester);
       await tapText(tester, loc.placeOther);
       expect(find.text(loc.placeCopy), findsOneWidget);
       // It was on the page before.
@@ -578,6 +636,7 @@ void main() {
             .progress;
         final printed = <Uint8List>[];
         var fails = true;
+        var isDismissed = true;
         unawaited(
           tester
               .state<NavigatorState>(find.byType(Navigator).first)
@@ -591,7 +650,11 @@ void main() {
                         throw StateError('no printer');
                       }
                       expect(button, isNotNull);
+                      if (isDismissed) {
+                        return false;
+                      }
                       printed.add(pdf);
+                      return true;
                     },
                   ),
                 ),
@@ -602,7 +665,17 @@ void main() {
         await waitFor(tester, find.text(loc.paperFailed));
         expect(find.text(loc.paperFilledIn), findsNothing);
 
+        // Somebody closed the choices.
         fails = false;
+        await tapText(tester, loc.paperPrint);
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 300)),
+        );
+        await move(tester);
+        expect(find.text(loc.paperFilledIn), findsNothing);
+        expect(find.text(loc.paperPrint), findsOneWidget);
+
+        isDismissed = false;
         await tapText(tester, loc.paperPrint);
         await waitFor(tester, find.text(loc.paperFilledIn));
         expect(String.fromCharCodes(printed.single.take(5)), '%PDF-');

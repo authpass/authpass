@@ -70,9 +70,10 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
   final _email = TextEditingController();
   final _emailFocus = FocusNode();
 
-  late final _analytics = context.read<Analytics>();
-  late final _kdbxBloc = context.read<KdbxBloc>();
-  late final _cloudBloc = context.read<AuthPassCloudBloc>();
+  // Saving can end after somebody left the page.
+  late final Analytics _analytics;
+  late final KdbxBloc _kdbxBloc;
+  late final AuthPassCloudBloc _cloudBloc;
 
   /// The pages before [_page], to go back to.
   final _history = <_Page>[];
@@ -81,6 +82,9 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
   Timer? _checkTimer;
   bool _isChecking = false;
   DateTime? _sentAt;
+
+  /// See [VaultSetup.cloudLinkSentAt].
+  DateTime? _linkSentAt;
   bool _wasSentAgain = false;
   bool _sendingFailed = false;
 
@@ -96,6 +100,10 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _analytics = context.read<Analytics>();
+    _kdbxBloc = context.read<KdbxBloc>();
+    _cloudBloc = context.read<AuthPassCloudBloc>();
+    _linkSentAt = widget.progress.setup.cloudLinkSentAt;
     _page = _firstPage();
     _pageSeen();
   }
@@ -130,14 +138,24 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
     if (_cloud == null) {
       return _Page.others;
     }
-    final sentAt = _cloudBloc.tokenCreatedAt;
-    if (_cloudBloc.tokenStatus == TokenStatus.created &&
-        sentAt != null &&
-        clock.now().difference(sentAt) < _linkIsNew) {
-      _sentAt = sentAt;
+    if (_isWaitingForLink) {
+      _sentAt = _linkSentAt;
       return _Page.link;
     }
     return _Page.offer;
+  }
+
+  /// Whether the last link was sent here and for this vault, and not long ago.
+  /// Opening one for the mail, for example, must not move the vault.
+  bool get _isWaitingForLink {
+    final sentAt = _linkSentAt;
+    final createdAt = _cloudBloc.tokenCreatedAt;
+    return _cloudBloc.tokenStatus == TokenStatus.created &&
+        sentAt != null &&
+        createdAt != null &&
+        // Storing it can round it.
+        createdAt.difference(sentAt).abs() < const Duration(seconds: 1) &&
+        clock.now().difference(sentAt) < _linkIsNew;
   }
 
   void _count(OnboardingStep step, OnboardingOutcome outcome) {
@@ -160,6 +178,7 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
     _checkTimer?.cancel();
     if (_page == _Page.link) {
       _checkTimer = Timer.periodic(_checkInterval, (_) => _check());
+      scheduleMicrotask(_check);
     }
     if (_page == _Page.email) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -196,7 +215,8 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
       case TokenStatus.confirmed:
         _saveInCloud();
       case TokenStatus.created || TokenStatus.none:
-        _show(_Page.email);
+        // Somebody can have gone back while waiting.
+        _show(_isWaitingForLink ? _Page.link : _Page.email);
     }
   }
 
@@ -213,6 +233,11 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
   Future<bool> _sendLink() async {
     try {
       await _cloudBloc.authenticate(_email.text.trim());
+      final sentAt = _linkSentAt = _cloudBloc.tokenCreatedAt?.toUtc();
+      await _kdbxBloc.appDataBloc.updateSetup(
+        _vault.fileSource.uuid,
+        (b) => b.cloudLinkSentAt = sentAt,
+      );
       _analytics.events.trackCloudAuth(CloudAuthAction.authSend);
       return true;
     } catch (error, stackTrace) {
@@ -373,7 +398,10 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
 
   Future<FileSourceLocal?> _ownFile(FileSource source) async {
     try {
-      return source is FileSourceLocal && await _kdbxBloc.isInOwnFolder(source)
+      return source is FileSourceLocal &&
+              path.basename(source.file.path) ==
+                  widget.progress.setup.fileName &&
+              await _kdbxBloc.isInOwnFolder(source)
           ? source
           : null;
     } on Exception catch (error, stackTrace) {
@@ -388,6 +416,10 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
   }
 
   Future<void> _deleteOldFile() => asyncRunTask((_) async {
+    if (_wasOldFileDeleted) {
+      // Tapped twice.
+      return;
+    }
     var wasDeleted = false;
     try {
       await _kdbxBloc.deleteMovedFile(_vault, _oldFile!);

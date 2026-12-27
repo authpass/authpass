@@ -53,8 +53,13 @@ class _PaperScreenState extends State<PaperScreen> with FutureTaskStateMixin {
         : button.localToGlobal(Offset.zero) & button.size;
     var wasPrinted = false;
     try {
-      await widget.print(await sheet.toPdf(textDirection), position);
-      wasPrinted = true;
+      wasPrinted = await widget.print(
+        await sheet.toPdf(textDirection),
+        position,
+      );
+      if (!wasPrinted) {
+        return;
+      }
     } catch (error, stackTrace) {
       // Without details, which can have the path.
       _logger.warning(
@@ -153,5 +158,6 @@ class _PaperScreenState extends State<PaperScreen> with FutureTaskStateMixin {
   }
 }
 
-/// Gets the PDF, and where on the screen the button is.
-typedef PrintSheet = Future<void> Function(Uint8List pdf, Rect? button);
+/// Gets the PDF, and where on the screen the button is. Returns false if
+/// somebody changed their mind.
+typedef PrintSheet = Future<bool> Function(Uint8List pdf, Rect? button);

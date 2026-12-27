@@ -3793,8 +3793,8 @@ class KdbxBloc {
     }),
   );
 
-  /// Whether [source] is a file in the folder of AuthPass, where a new vault
-  /// starts. Nobody chose that place, so it can go after the vault moved.
+  /// Whether [source] is directly in the folder where a new vault starts. On
+  /// some computers that is the one for documents, which has other files, too.
   Future<bool> isInOwnFolder(FileSource source) async {
     if (source is! FileSourceLocal ||
         source.filePickerIdentifier != null ||
@@ -3802,7 +3802,8 @@ class KdbxBloc {
       return false;
     }
     final folder = await PathUtils().getAppDocDirectory(ensureCreated: false);
-    return folder.fileSystem.path.isWithin(folder.path, source.file.path) &&
+    final path = folder.fileSystem.path;
+    return path.equals(folder.path, path.dirname(source.file.path)) &&
         source.file.existsSync();
   }
 
