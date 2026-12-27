@@ -123,6 +123,16 @@ void main() {
   Finder place(String name) => find.widgetWithText(PlaceTile, name);
   Finder row(String title) => find.widgetWithText(PasswordEntryTile, title);
   Finder button(String text) => find.widgetWithText(FilledButton, text);
+
+  /// "Move" below the list, which is only an icon if there is little room.
+  Finder moveSelection() => find.descendant(
+    of: find.byType(SelectionBar),
+    matching: find.byWidgetPredicate(
+      (widget) =>
+          widget is FilledButton ||
+          widget is IconButton && widget.tooltip == loc.selectionMove,
+    ),
+  );
   Finder message(String text) =>
       find.descendant(of: find.byType(SnackBar), matching: find.text(text));
 
@@ -372,7 +382,7 @@ void main() {
     entry('Bank').setString(KdbxKeyCommon.TITLE, PlainValue(''));
     navigation().select([root.entries.first]);
     await tester.pumpAndSettle();
-    await tap(tester, button(loc.selectionMove));
+    await tap(tester, moveSelection());
     expect(find.text(loc.pickTitle(loc.contentsEntries(1))), findsOneWidget);
   });
 
@@ -437,7 +447,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
 
-    await tap(tester, button(loc.selectionMove));
+    await tap(tester, moveSelection());
     await tap(tester, place('Travel'));
     expect(entry('Bank').parent, groupOf('Travel'));
     expect(groupOf('Servers').parent, groupOf('Travel'));
@@ -687,6 +697,19 @@ void main() {
     expect(entry('Bank').parent, root);
   });
 
+  testWidgets('selecting from a search closes the keyboard', (tester) async {
+    await show(tester);
+    await tap(tester, find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'o');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue);
+    await longPress(tester, row('Router'));
+    expect(navigation().isSelecting, isTrue);
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(row('Router'), findsOneWidget);
+  });
+
   testWidgets('undo stays for somebody with a screen reader', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(accessibleNavigation: true);
@@ -917,7 +940,7 @@ void main() {
     twin.forceSetUuid(entry('Bank').uuid);
     await tester.pumpAndSettle();
     await longPress(tester, row('Bank'));
-    await tap(tester, button(loc.selectionMove));
+    await tap(tester, moveSelection());
     await tap(tester, place('Travel'));
     expect(entry('Bank').parent, root);
     expect(find.text(loc.duplicateEntriesDialogTitle), findsOneWidget);
@@ -927,7 +950,7 @@ void main() {
     testWidgets('large text fits everywhere at ${size.width}', (tester) async {
       await show(tester, size: size, textScale: 2);
       await longPress(tester, row('Bank'));
-      await tap(tester, find.byTooltip(loc.selectionMove));
+      await tap(tester, moveSelection());
       expect(find.byType(GroupSheetTitle), findsOneWidget);
       await tap(tester, place(loc.placesNewGroup));
       expect(button(loc.groupCreateAndMove), findsOneWidget);

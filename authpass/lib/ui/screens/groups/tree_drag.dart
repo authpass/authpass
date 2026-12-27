@@ -58,6 +58,8 @@ class NotDraggable extends StatelessWidget {
   Widget build(BuildContext context) => Listener(
     // This gets it before the row around it.
     onPointerDown: (event) => _MouseDragRecognizer.ignored = event.pointer,
+    onPointerUp: (_) => _MouseDragRecognizer.ignored = null,
+    onPointerCancel: (_) => _MouseDragRecognizer.ignored = null,
     child: child,
   );
 }

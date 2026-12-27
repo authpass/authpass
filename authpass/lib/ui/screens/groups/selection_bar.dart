@@ -42,10 +42,27 @@ class SelectionBar extends StatelessWidget {
         ? null
         : () =>
               isTrash ? actions.restore(objects) : actions.pickAndMove(objects);
-    // "Restore" is longer than "Move".
-    final neededWidth = MediaQuery.textScalerOf(
-      context,
-    ).scale(isTrash ? 370 : 350);
+    double widthOf(String text, TextStyle? style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    // Some languages have long words for these. The space around them, and the
+    // two buttons with an icon, take the rest.
+    final neededWidth =
+        200 +
+        widthOf(
+          loc.selectionCount(selection.length),
+          theme.textTheme.titleSmall,
+        ) +
+        widthOf(loc.selectionAll, theme.textTheme.labelLarge) +
+        widthOf(mainLabel, theme.textTheme.labelLarge);
     return Material(
       color: colors.primaryContainer,
       child: SafeArea(
@@ -113,7 +130,7 @@ class SelectionBar extends StatelessWidget {
                               : actions.trash(objects),
                   ),
                   const SizedBox(width: 4),
-                  if (constraints.maxWidth + 16 < neededWidth) ...[
+                  if (constraints.maxWidth < neededWidth) ...[
                     IconButton.filled(
                       style: IconButton.styleFrom(
                         foregroundColor: colors.onPrimary,

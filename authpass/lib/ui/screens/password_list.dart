@@ -517,7 +517,11 @@ class _PasswordListContentState extends State<PasswordListContent>
     }
     if (!navigation.isSelecting) {
       _selectionStart = null;
+    } else if (!_wasSelecting && View.of(context).viewInsets.bottom > 0) {
+      // The keyboard of the search covers what can be done with the selection.
+      FocusManager.instance.primaryFocus?.unfocus();
     }
+    _wasSelecting = navigation.isSelecting;
     if (navigation.place == _place) {
       // Another section hides the list, or shows it again.
       setState(() {});
@@ -759,6 +763,8 @@ class _PasswordListContentState extends State<PasswordListContent>
       place.subgroups,
     _ => const [],
   };
+
+  bool _wasSelecting = false;
 
   /// What was selected last, where a click with Shift starts from.
   KdbxObject? _selectionStart;
