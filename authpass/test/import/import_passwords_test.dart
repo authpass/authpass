@@ -6,6 +6,7 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/setup_progress.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/import/csv_table.dart';
@@ -60,6 +61,9 @@ class _Picker extends FileSelectorPlatform with MockPlatformInterfaceMixin {
 class _Bloc extends Fake implements KdbxBloc {
   @override
   final quickUnlockStorage = RecordingQuickUnlock();
+
+  @override
+  final appDataBloc = FakeAppDataBloc();
 
   KdbxFile? created;
 
@@ -152,6 +156,32 @@ void main() {
     );
   });
 
+  test('nobody has to add a first login after an import', () async {
+    final (_, bloc) = await setUpStorage();
+    final export = PasswordExport.of(CsvTable.parse(_export));
+    final source = await bloc.createFile(
+      password: 'synthetic',
+      databaseName: 'Imported',
+      openAfterCreate: true,
+      fill: (file) => importIntoVault(export, file),
+    );
+    final now = DateTime.utc(2026, 12, 27);
+    final progress = SetupProgress.of(
+      bloc.fileForFileSource(source)!,
+      AppData(
+        (b) => b.previousFiles.add(
+          OpenedFile.fromFileSource(
+            source,
+            'Imported',
+            (b) => b.setup.createdAt = now,
+          ),
+        ),
+      ),
+      autofillOn: null,
+    )!;
+    expect(progress.next(now), SetupTask.place);
+  });
+
   group('screen', () {
     late _Picker picker;
     late _Bloc bloc;
@@ -176,7 +206,7 @@ void main() {
           providers: [
             Provider<KdbxBloc>.value(value: bloc),
             Provider<Analytics>.value(value: FakeAnalytics()),
-            Provider<AppDataBloc>.value(value: FakeAppDataBloc()),
+            Provider<AppDataBloc>.value(value: bloc.appDataBloc),
             Provider<AppData>.value(value: AppData()),
             ListenableProvider<AndroidCredentialLock?>.value(value: lock),
           ],

@@ -160,6 +160,8 @@ class _Start extends StatelessWidget {
     const gap = SizedBox(height: 16);
     return SetupScaffold(
       title: loc.importPasswordsTitle,
+      // It belongs to creating a vault.
+      keyParts: const {},
       lead: loc.importPasswordsIntro,
       children: [
         Text(
