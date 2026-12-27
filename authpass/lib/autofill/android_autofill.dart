@@ -6,6 +6,7 @@ import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:autofill_service/autofill_service.dart';
 import 'package:autofill_shared/credential_matcher.dart';
+import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -183,6 +184,10 @@ class AndroidAutofillRequest {
   String? newWebsite(KdbxEntry entry) {
     final site = _httpsSite;
     if (site == null || matchesPreview(entry)) {
+      return null;
+    }
+    // [KdbxBloc.addAutofillWebsite] refuses some websites, such as an IP address.
+    if (!HumanAutofillMatcher(frameOrigin: site).canRemember(entry)) {
       return null;
     }
     final websites = entry.autofillUrls

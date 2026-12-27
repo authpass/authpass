@@ -2359,10 +2359,10 @@ abstract class AppLocalizations {
   /// **'Always allow in {app}'**
   String autofillAlwaysApp(String app);
 
-  /// Explanation under the checkbox autofillAlwaysApp.
+  /// Explanation under the checkbox autofillAlwaysApp. The permission stays on the device. The login also gets a link to the app if the vault can be changed, and that syncs.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass then fills this login there without asking, on this device only. You can undo it in Settings, AutoFill.'**
+  /// **'AuthPass then fills this login there without asking, on this device only. You can undo it in Settings, AutoFill. The app may also be added to the login in your vault.'**
   String get autofillAlwaysAppHint;
 
   /// Unchecked option in the Android autofill confirmation. Adds the website to the login, so that AuthPass fills it there without asking.

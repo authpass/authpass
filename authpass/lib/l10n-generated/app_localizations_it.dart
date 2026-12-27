@@ -1349,7 +1349,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get autofillAlwaysAppHint =>
-      'AuthPass then fills this login there without asking, on this device only. You can undo it in Settings, AutoFill.';
+      'AuthPass then fills this login there without asking, on this device only. You can undo it in Settings, AutoFill. The app may also be added to the login in your vault.';
 
   @override
   String autofillAlwaysWebsite(String website) {

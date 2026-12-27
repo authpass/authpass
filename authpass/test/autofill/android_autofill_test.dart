@@ -295,10 +295,10 @@ void main() {
       'permission': ?permission,
     });
 
-    Future<Object?> siteMenu(int id) => invoke('matches', {
+    Future<Object?> siteMenu(int id, [Object? website]) => invoke('matches', {
       'id': id,
       'requester': 'com.android.chrome',
-      'webDomains': [site],
+      'webDomains': [website ?? site],
       'trustedBrowser': true,
       'webTargetsCovered': true,
     });
@@ -1160,6 +1160,23 @@ void main() {
         {'label': 'Hidden · s•••', 'saved': ''},
       ]);
       expect(hidden.autofillUrls, hasLength(1));
+    });
+
+    testWidgets('a website which the vault would refuse is not offered', (
+      tester,
+    ) async {
+      when(bloc.canAddAutofillLink(file)).thenReturn(true);
+      add('Account');
+      await tester.pump();
+      for (final (index, (host, offered)) in const [
+        ('login.example.com', true),
+        ('xn--bcher-kva.example', false),
+        ('192.168.1.1', false),
+      ].indexed) {
+        await siteMenu(index, {'scheme': 'https', 'domain': host});
+        final rows = (await search(index, 1, 'account'))!['rows']! as List;
+        expect((rows.single as Map)['canRemember'] == true, offered);
+      }
     });
 
     testWidgets('the search fills a verified website without a question', (

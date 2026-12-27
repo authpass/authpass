@@ -1420,9 +1420,9 @@
       }
     }
   },
-  "autofillAlwaysAppHint": "AuthPass then fills this login there without asking, on this device only. You can undo it in Settings, AutoFill.",
+  "autofillAlwaysAppHint": "AuthPass then fills this login there without asking, on this device only. You can undo it in Settings, AutoFill. The app may also be added to the login in your vault.",
   "@autofillAlwaysAppHint": {
-    "description": "Explanation under the checkbox autofillAlwaysApp."
+    "description": "Explanation under the checkbox autofillAlwaysApp. The permission stays on the device. The login also gets a link to the app if the vault can be changed, and that syncs."
   },
   "autofillAlwaysWebsite": "Always allow on {website}",
   "@autofillAlwaysWebsite": {
