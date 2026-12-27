@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -233,6 +235,98 @@ void main() {
     await tester.pumpAndSettle();
     expect(copies.single.$1, isNotEmpty);
     expect(copies.single.isSecret, isTrue);
+  });
+
+  group('a copy which fails is not called copied:', () {
+    /// [copy] tries once.
+    Future<void> check(
+      WidgetTester tester,
+      Future<void> Function() copy, {
+      Map<String, StringValue>? values,
+      bool isInForm = true,
+    }) async {
+      final copies = recordCopiesOnAndroid(fails: true);
+      await withClock(Clock.fixed(time), () async {
+        await show(tester, values ?? fields);
+        if (isInForm) {
+          await open(tester);
+          await tester.tap(find.text(loc.editAction));
+          await tester.pumpAndSettle();
+        }
+        // The app shows a dialog for an error which nobody handles.
+        final errors = <Object>[];
+        await runZonedGuarded(copy, (error, _) => errors.add(error));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(copies, hasLength(1));
+        expect(errors, [isA<PlatformException>()]);
+        expect(find.text(loc.doneCopiedField), findsNothing);
+        expect(find.text(loc.copiedToClipboard), findsNothing);
+        await tester.pumpAndSettle();
+      });
+    }
+
+    Finder field(String key) => find.byWidgetPredicate(
+      (w) => w is EntryField && w.fieldKey == KdbxKey(key),
+    );
+
+    for (final key in ['UserName', 'Password', 'otp']) {
+      testWidgets('the field $key', (tester) async {
+        await check(tester, () async {
+          await tester.ensureVisible(field(key));
+          await tester.tap(
+            find.descendant(
+              of: field(key),
+              matching: find.byIcon(AppIcons.more),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(loc.swipeCopyField).last);
+          // The menu closes first.
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+        });
+      });
+    }
+
+    testWidgets('a selected text', (tester) async {
+      await check(tester, () async {
+        final text = find.descendant(
+          of: field('UserName'),
+          matching: find.byType(EditableText),
+        );
+        await tester.longPressAt(
+          tester.getTopLeft(text) + const Offset(8, 8),
+        );
+        await tester.pumpAndSettle();
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+      });
+    });
+
+    testWidgets('a generated password', (tester) async {
+      await check(
+        tester,
+        values: {'Password': PlainValue('')},
+        () => tester.tap(
+          find.byTooltip(RegExp(loc.menuItemGeneratePassword)),
+        ),
+      );
+    });
+
+    testWidgets('the generator', (tester) async {
+      await check(tester, isInForm: false, () async {
+        await tester.tap(find.text(loc.navGenerator));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(PasswordGeneratorScreen),
+            matching: find.byType(InputDecorator).first,
+          ),
+        );
+      });
+    });
   });
 
   testWidgets('a code, a link and an address of a mail', (tester) async {

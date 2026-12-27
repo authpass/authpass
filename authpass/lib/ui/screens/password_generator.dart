@@ -153,8 +153,11 @@ class _GeneratePasswordState extends State<GeneratePassword> {
             Container(
               padding: const EdgeInsets.all(16),
               child: InkWell(
-                onTap: () {
-                  copySecret(_password ?? CharConstants.empty);
+                onTap: () async {
+                  await copySecret(_password ?? CharConstants.empty);
+                  if (!context.mounted) {
+                    return;
+                  }
                   ScaffoldMessenger.of(context)
                     ..hideCurrentSnackBar(reason: SnackBarClosedReason.remove)
                     ..showSnackBar(

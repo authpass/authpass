@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/group_list.dart';
@@ -33,12 +35,25 @@ bool copySelectedText(BuildContext context) {
   if (!selection.isValid || selection.isCollapsed) {
     return false;
   }
-  copyText(
-    selection.textInside(text),
-    isSecret: SecretTextField.contains(field),
+  unawaited(
+    _copyAndSay(
+      context,
+      selection.textInside(text),
+      isSecret: SecretTextField.contains(field),
+    ),
   );
-  context.showSnackBar(AppLocalizations.of(context).copiedToClipboard);
   return true;
+}
+
+Future<void> _copyAndSay(
+  BuildContext context,
+  String text, {
+  required bool isSecret,
+}) async {
+  await copyText(text, isSecret: isSecret);
+  if (context.mounted) {
+    context.showSnackBar(AppLocalizations.of(context).copiedToClipboard);
+  }
 }
 
 Future<void> openEntryUrl(BuildContext context, String url) async {

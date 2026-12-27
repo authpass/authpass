@@ -1986,7 +1986,7 @@ class _EntryFieldState extends State<EntryField>
       return;
     }
     final length = appData.passwordGeneratorLength ?? 16;
-    _generatedPassword(
+    await _generatedPassword(
       PasswordGenerator.singleton().generatePassword(
         CharacterSet.forQuickGeneration(appData.passwordGeneratorCharacterSets),
         length,
@@ -2011,11 +2011,11 @@ class _EntryFieldState extends State<EntryField>
       context,
     ).push(PasswordGeneratorScreen.route(finishButton: FinishButtonStyle.done));
     if (password != null && mounted) {
-      _generatedPassword(password);
+      await _generatedPassword(password);
     }
   }
 
-  void _generatedPassword(String password) {
+  Future<void> _generatedPassword(String password) async {
     setState(() {
       _pendingText = null;
       _isValueObscured = false;
@@ -2037,14 +2037,16 @@ class _EntryFieldState extends State<EntryField>
         state.didChange(password);
       }
     });
-    _highlightWidgetKey.currentState!.triggerHighlight();
     // Also a secret in a field without protection.
-    copySecret(password);
+    await copySecret(password);
+    _showCopied();
   }
 
+  void _showCopied() => _highlightWidgetKey.currentState?.triggerHighlight();
+
   Future<bool> copyValue() async {
-    _highlightWidgetKey.currentState!.triggerHighlight();
     await copyText(_valueCurrent ?? CharConstants.empty, isSecret: _isSecret);
+    _showCopied();
     return true;
   }
 
@@ -2190,8 +2192,8 @@ class _OtpEntryFieldState extends _EntryFieldState {
     if (otp == null) {
       return false;
     }
-    _highlightWidgetKey.currentState!.triggerHighlight();
     await copySecret(otp.code);
+    _showCopied();
     return true;
   }
 
