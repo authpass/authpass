@@ -26,13 +26,19 @@ import '../../util/main_app_util.dart';
 class _QuickUnlock extends Fake implements QuickUnlockStorage {
   final vaults = <FileSource, Credentials>{};
 
+  /// Something which happens while the vaults open.
+  VoidCallback? onLoad;
+
   @override
   Future<bool> supportsBiometricKeyStore() async => true;
 
   @override
   Future<Map<FileSource, Credentials>> loadQuickUnlockFile(
     AppDataBloc appDataBloc,
-  ) async => vaults;
+  ) async {
+    onLoad?.call();
+    return vaults;
+  }
 
   @override
   Future<void> updateQuickUnlockFile(
@@ -86,8 +92,9 @@ void main() {
   Future<void> createVault(
     void Function(VaultSetupBuilder b)? updates, {
     int others = 0,
+    VoidCallback? whileUnlocking,
   }) async {
-    final quickUnlock = _QuickUnlock();
+    final quickUnlock = _QuickUnlock()..onLoad = whileUnlocking;
     final credentials = Credentials(ProtectedValue.fromString(words));
     final file = KdbxFormat().create(credentials, 'Vault');
     harness = await UpgradeHarness.create(
@@ -133,6 +140,7 @@ void main() {
     bool isCreatedHere = true,
     void Function(VaultSetupBuilder b)? updates,
     int others = 0,
+    VoidCallback? whileUnlocking,
     double textScale = 1,
     Locale? locale,
     ThemeData? theme,
@@ -149,6 +157,7 @@ void main() {
                 updates?.call(b);
               },
         others: others,
+        whileUnlocking: whileUnlocking,
       ),
     );
     analytics = FakeAnalytics(enabled: true);
@@ -406,6 +415,29 @@ void main() {
         await unlock(tester, isCreatedHere: false);
         expect(find.byType(MainAppScaffold), findsOneWidget);
         expect(find.byType(PractiseScreen), findsNothing);
+      });
+    });
+
+    testWidgets('if something else came first', (tester) async {
+      await atTime(() async {
+        await unlock(
+          tester,
+          whileUnlocking: () => unawaited(
+            tester
+                .state<NavigatorState>(find.byType(Navigator).first)
+                .push(
+                  MaterialPageRoute<void>(
+                    settings: const RouteSettings(name: '/other'),
+                    builder: (_) => const Scaffold(),
+                  ),
+                ),
+          ),
+        );
+        expect(find.byType(MainAppScaffold), findsOneWidget);
+        expect(
+          find.byType(PractiseScreen, skipOffstage: false),
+          findsNothing,
+        );
       });
     });
 
