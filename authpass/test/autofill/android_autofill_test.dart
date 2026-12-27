@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
@@ -30,6 +32,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
+import 'package:xml/xml.dart';
 
 import '../util/test_util.dart';
 import '../util/test_util.mocks.dart';
@@ -142,7 +145,9 @@ void main() {
   late _Analytics analytics;
   late KdbxFile file;
 
-  String permit(KdbxEntry entry) => autofillLoginHash(entry, permitKey);
+  String permit(KdbxEntry entry) =>
+      '${entry.uuid.uuid.substring(0, 2)}:'
+      '${autofillLoginHash(entry, permitKey)}';
 
   /// What the native side knows about the app which is asking.
   Map<String, Object> permission({
@@ -1215,6 +1220,31 @@ void main() {
           await menu(5, permission: permission()) as Map<Object?, Object?>;
       expect(removed['labels'], isEmpty);
       expect(await find(5), {'rows': <Object>[]});
+    });
+
+    testWidgets('a login with a similar id or none is not allowed', (
+      tester,
+    ) async {
+      final entry = add('Allowed');
+      // Only logins which start like an allowed one are hashed.
+      final id = entry.uuid.toBytes()..[15] ^= 1;
+      final similar = add('Similar');
+      similar.node.getElement('UUID')!.innerText = base64.encode(id);
+      final damaged = add('Damaged');
+      damaged.node.getElement('UUID')!.children.clear();
+      expect(similar.uuid, isNot(entry.uuid));
+      expect(permit(similar).split(':').first, permit(entry).split(':').first);
+      expect(damaged.uuid.uuid, isEmpty);
+      await tester.pump();
+      for (final (id, allowed, labels) in [
+        (1, [entry], ['Allowed · s•••']),
+        (2, <KdbxEntry>[], <String>[]),
+      ]) {
+        final matches =
+            await menu(id, permission: permission(allowed: allowed))
+                as Map<Object?, Object?>;
+        expect(matches['labels'], labels);
+      }
     });
 
     testWidgets('a browser never uses the permission of an app', (

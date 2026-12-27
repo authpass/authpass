@@ -49,12 +49,24 @@ class _AppPermission {
   final bool changed;
   final Uint8List _key;
   final Set<String> _allowed;
+  late final Set<String> _starts = {
+    for (final hash in _allowed) ...{hash.split(':').first},
+  };
 
-  /// Unlike the hash of an old suggestion, this one stays the same.
-  String hash(KdbxEntry entry) => autofillLoginHash(entry, _key);
+  /// Unlike the hash of an old suggestion, this one stays the same. It starts
+  /// with a bit of the random id of the entry, see [allows].
+  String hash(KdbxEntry entry) =>
+      '${_start(entry)}:${autofillLoginHash(entry, _key)}';
 
+  // A damaged file can have an entry without an id.
+  static String _start(KdbxEntry entry) =>
+      (entry.uuidOrNull?.uuid ?? '').padRight(2, '-').substring(0, 2);
+
+  /// Hashing every login of a large vault takes over a second on a phone, and
+  /// Android gets no suggestions then. So leave out those which start
+  /// differently, which are nearly all.
   bool allows(KdbxEntry entry) =>
-      _allowed.isNotEmpty && _allowed.contains(hash(entry));
+      _starts.contains(_start(entry)) && _allowed.contains(hash(entry));
 }
 
 /// One private AutofillActivity owns both this request and the result channel.
