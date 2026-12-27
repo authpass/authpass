@@ -398,7 +398,6 @@ void main() {
       env: _PhoneEnv(),
       helper: helper,
       isIOS: true,
-      isAndroid: false,
     );
 
     test('returns with a link, and needs no secret', () async {
@@ -444,16 +443,6 @@ void main() {
         contains('<string>$scheme</string>'),
       );
     });
-  });
-
-  test('is not for Android', () {
-    final provider = GoogleDriveBrowserProvider(
-      env: _PhoneEnv(),
-      helper: helper,
-      isIOS: false,
-      isAndroid: true,
-    );
-    expect(provider.isSupported(), isFalse);
   });
 
   test('asks Google for access the way desktop apps have to', () async {

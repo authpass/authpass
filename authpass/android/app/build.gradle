@@ -175,6 +175,14 @@ android {
         defaultConfig.resValue 'string', 'passkey_busy', strings.passkeyBusy
         defaultConfig.resValue 'string', 'passkey_slow', strings.passkeySlow
     }
+    // The sign-in for Google Drive. F-Droid has an empty one, without Google Play
+    // services.
+    productFlavors.all { flavor ->
+        if (flavor.name != 'fdroid') {
+            sourceSets.maybeCreate(flavor.name).java.srcDir 'src/googlePlay/java'
+        }
+    }
+    sourceSets.maybeCreate('testPlaystoredev').java.srcDir 'src/googlePlay/test'
     testOptions {
         // Robolectric opens the real windows, with their themes and texts.
         unitTests.includeAndroidResources = true
@@ -211,6 +219,13 @@ dependencies {
     implementation "androidx.credentials:credentials:1.6.0"
     // Suggestions in the keyboard.
     implementation "androidx.autofill:autofill:1.3.0"
+
+    // Choosing vaults in Google Drive, see src/googlePlay.
+    android.productFlavors.all { flavor ->
+        if (flavor.name != 'fdroid') {
+            add("${flavor.name}Implementation", 'com.google.android.gms:play-services-auth:22.0.0')
+        }
+    }
 
     // logging
     implementation "org.slf4j:slf4j-api:2.0.7"
