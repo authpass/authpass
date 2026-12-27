@@ -79,6 +79,8 @@ class EntryViewModel implements Comparable<EntryViewModel> {
   final KdbxBloc kdbxBloc;
   final KdbxEntry entry;
 
+  /// Scheme, host and port of the website, which is all the icon service gets
+  /// to see. To open the website, use the field of the entry.
   late final String? website = _normalizeUrl();
 
   /// Read on demand, because only the entry details show it.
@@ -132,11 +134,11 @@ class EntryViewModel implements Comparable<EntryViewModel> {
       if (!url.startsWith(hasSchemaRegexp)) {
         urlToParse = 'http://$urlToParse'; // NON-NLS
       }
-      final parsed = Uri.parse(urlToParse);
-      final resolved = parsed.resolve('/'); // NON-NLS
-      //      _logger
-      //          .finer('url $url ($parsed) with scheme $ret resolved to $resolved');
-      return resolved.toString();
+      // An address can contain a login, which resolving alone would keep.
+      final parsed = Uri.parse(urlToParse).replace(
+        userInfo: CharConstants.empty,
+      );
+      return parsed.resolve('/').toString(); // NON-NLS
     } catch (e) {
       return null;
     }
