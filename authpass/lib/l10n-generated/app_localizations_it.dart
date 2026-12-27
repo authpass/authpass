@@ -1554,6 +1554,11 @@ class AppLocalizationsIt extends AppLocalizations {
   String get errorUnlockFileTitle => 'Impossibile aprire il File';
 
   @override
+  String errorUnlockFileMemory(String protection) {
+    return 'This device does not have enough free memory to open this vault. Close other apps and try again.\n\nIf that does not help, open the vault on a device with more memory. There, the page about the vault has \"$protection\", with settings which need less.';
+  }
+
+  @override
   String errorUnlockFileBody(Object error) {
     return 'Errore sconosciuto durante l\'apertura del file. $error';
   }
@@ -3059,6 +3064,10 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get saveSignInButton => 'Sign in';
+
+  @override
+  String get errorWhileSavingMemory =>
+      'This device does not have enough free memory to save the vault. Nothing was saved, and nothing is lost while the vault stays open. Close other apps and try again.';
 
   @override
   String errorWhileSavingUnreadable(String fileName, String saveAs) {

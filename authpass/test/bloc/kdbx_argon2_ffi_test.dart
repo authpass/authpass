@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:argon2_ffi/argon2_ffi.dart';
+import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
 import 'package:authpass/bloc/kdbx/vault_protection.dart';
 import 'package:authpass/bloc/kdbx_argon2_ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,6 +46,31 @@ void main() {
     const VaultProtection(memory: 1024, rounds: 2).applyTo(file);
     await expectLater(file.save(), throwsA(isA<Argon2Exception>()));
   });
+
+  test(
+    'says if there is not enough memory',
+    () async {
+      const twoTebibytes = 0x7fffffff;
+      await expectLater(
+        FlutterArgon2().argon2Async(
+          Argon2Arguments(
+            Uint8List(32),
+            Uint8List(32),
+            twoTebibytes,
+            2,
+            32,
+            1,
+            0,
+            0x13,
+          ),
+        ),
+        throwsA(isA<NotEnoughMemoryException>()),
+      );
+    },
+    skip: Platform.isLinux
+        ? false
+        : 'Others can promise any amount, and run out of it later.',
+  );
 
   test('throws in place of a wrong key', () async {
     final salt = Uint8List(4);

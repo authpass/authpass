@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
+import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
 import 'package:authpass/env/_base.dart';
@@ -88,9 +89,12 @@ class DialogUtils {
     await showErrorDialog(
       context,
       loc.errorWhileSavingTitle,
-      error is StoredFileUnreadableException
-          ? loc.errorWhileSavingUnreadable(error.fileName, loc.saveAs)
-          : loc.errorWhileSavingBody(error),
+      switch (error) {
+        StoredFileUnreadableException(:final fileName) =>
+          loc.errorWhileSavingUnreadable(fileName, loc.saveAs),
+        NotEnoughMemoryException() => loc.errorWhileSavingMemory,
+        _ => loc.errorWhileSavingBody(error),
+      },
     );
     return false;
   }
