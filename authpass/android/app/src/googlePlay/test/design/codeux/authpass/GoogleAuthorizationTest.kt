@@ -12,10 +12,12 @@ import com.google.android.gms.auth.api.identity.AuthorizationRequest.Prompt
 import com.google.android.gms.auth.api.identity.AuthorizationRequest.ResourceParameter
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.ClearTokenRequest
+import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Status
 import com.google.android.gms.tasks.Task
+import com.google.android.gms.tasks.TaskCompletionSource
 import com.google.android.gms.tasks.Tasks
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
@@ -150,6 +152,20 @@ class GoogleAuthorizationTest {
         call("signIn")
         val request = requests.single()
         assertNull(request.getResourceParameter(ResourceParameter.PICKER_OAUTH_TRIGGER))
+        assertEquals(Prompt.SELECT_ACCOUNT, request.prompt)
+    }
+
+    @Test
+    fun aWindowWhichIsGoneOpensNoPage() {
+        val slow = TaskCompletionSource<AuthorizationResult>()
+        googleAnswers(slow.task)
+        val answers = call("choose", "file" to null)
+        authorization.onDetachedFromActivity()
+        assertTrue(answers.all.isEmpty())
+        slow.setResult(page())
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(listOf("failed: There is no window."), answers.all)
+        assertNull(shadowOf(activity).nextStartedActivityForResult)
     }
 
     @Test
@@ -222,6 +238,35 @@ class GoogleAuthorizationTest {
         val expected = listOf<Any?>("failed: Google Play services: 7")
         assertEquals(expected, call("token", "account" to null).all)
         assertEquals(expected, call("choose", "file" to null).all)
+    }
+
+    @Test
+    fun aRemovedAccountHasToSignInAgain() {
+        for (status in listOf(
+            CommonStatusCodes.SIGN_IN_REQUIRED,
+            CommonStatusCodes.INVALID_ACCOUNT,
+            CommonStatusCodes.RESOLUTION_REQUIRED,
+        )) {
+            googleAnswers(Tasks.forException(ApiException(Status(status))))
+            assertEquals(
+                listOf("access_required: The user has to sign in."),
+                call("token", "account" to "someone@example.com").all,
+            )
+        }
+    }
+
+    @Test
+    fun saysIfThereAreNoPlayServices() {
+        val missing = Status(
+            ConnectionResult(ConnectionResult.SERVICE_MISSING),
+            "secret",
+            CommonStatusCodes.API_NOT_CONNECTED,
+        )
+        googleAnswers(Tasks.forException(ApiException(missing)))
+        assertEquals(
+            listOf("unavailable: There are no Google Play services."),
+            call("choose", "file" to null).all,
+        )
     }
 
     @Test

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/google_drive/google_authorization.dart';
 import 'package:authpass/cloud_storage/google_drive/google_drive_android_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -173,6 +174,47 @@ void main() {
         ),
       ),
     );
+  });
+
+  test('explains missing Google Play services', () async {
+    page = () => throw PlatformException(code: 'unavailable');
+    await expectLater(
+      choose(create()),
+      throwsA(
+        isA<LoadFileException>().having(
+          (e) => e.message,
+          'message',
+          contains('needs Google Play services'),
+        ),
+      ),
+    );
+  });
+
+  test('says if this build has no Google Drive', () async {
+    messenger.setMockMethodCallHandler(channel, null);
+    await expectLater(
+      choose(create()),
+      throwsA(
+        isA<LoadFileException>().having(
+          (e) => e.message,
+          'message',
+          contains('not available'),
+        ),
+      ),
+    );
+  });
+
+  test('reads the IDs of the chosen files', () async {
+    const authorization = GoogleAuthorization();
+    for (final (answer, files) in [
+      (null, <String>[]),
+      ('', <String>[]),
+      ('one', ['one']),
+      ('one, two,', ['one', 'two']),
+    ]) {
+      page = () => {'token': 'page-token', 'files': answer};
+      expect((await authorization.choose())!.files, files);
+    }
   });
 
   group('after a restart', () {

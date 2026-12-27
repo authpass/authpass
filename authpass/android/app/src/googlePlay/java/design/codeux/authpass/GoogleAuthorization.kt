@@ -1,7 +1,6 @@
 package design.codeux.authpass
 
 import android.accounts.Account
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.IntentSender
@@ -12,6 +11,7 @@ import com.google.android.gms.auth.api.identity.AuthorizationRequest.ResourcePar
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.ClearTokenRequest
 import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
@@ -70,10 +70,8 @@ class GoogleAuthorization(
                 },
                 result,
             )
-            "signIn" -> ask(
-                request { setPrompt(Prompt.CONSENT or Prompt.SELECT_ACCOUNT) },
-                result,
-            )
+            // Google only knows CONSENT together with the parameters above.
+            "signIn" -> ask(request { setPrompt(Prompt.SELECT_ACCOUNT) }, result)
             "token" -> token(call.argument("account"), result)
             "clearToken" -> clearToken(call.argument("token"), result)
             else -> result.notImplemented()
@@ -98,13 +96,17 @@ class GoogleAuthorization(
                 if (page == null) {
                     result.success(answer.toMap())
                 } else {
-                    open(activity, page.intentSender, result)
+                    open(page.intentSender, result)
                 }
             }
             .addOnFailureListener { result.fail(it) }
     }
 
-    private fun open(activity: Activity, page: IntentSender, result: MethodChannel.Result) {
+    private fun open(page: IntentSender, result: MethodChannel.Result) {
+        // Google Play services took a moment. The window can be gone by now, and
+        // nothing would ever come back to it.
+        val activity = activity?.activity
+            ?: return result.error(ERROR_FAILED, "There is no window.", null)
         finish()
         pending = result
         try {
@@ -172,10 +174,13 @@ class GoogleAuthorization(
 
     private fun MethodChannel.Result.fail(e: Exception) {
         val status = (e as? ApiException)?.statusCode
-        if (status == CommonStatusCodes.SIGN_IN_REQUIRED) {
-            error(ERROR_ACCESS_REQUIRED, "The user has to sign in.", null)
-        } else {
-            error(ERROR_FAILED, "Google Play services: ${status ?: e.javaClass.simpleName}", null)
+        when {
+            status in SIGN_IN_AGAIN ->
+                error(ERROR_ACCESS_REQUIRED, "The user has to sign in.", null)
+            (e as? ApiException)?.status?.connectionResult?.errorCode in UNAVAILABLE ->
+                error(ERROR_UNAVAILABLE, "There are no Google Play services.", null)
+            else ->
+                error(ERROR_FAILED, "Google Play services: ${status ?: e.javaClass.simpleName}", null)
         }
     }
 
@@ -207,10 +212,25 @@ class GoogleAuthorization(
     companion object {
         const val CHANNEL = "app.authpass/google_authorization"
         const val ERROR_ACCESS_REQUIRED = "access_required"
+        const val ERROR_UNAVAILABLE = "unavailable"
         const val ERROR_FAILED = "failed"
         const val REQUEST_CODE = 0x6472
         private const val DRIVE_FILE = "https://www.googleapis.com/auth/drive.file"
         private const val GOOGLE_ACCOUNT = "com.google"
+
+        /** For example because the account is no longer on the device. */
+        private val SIGN_IN_AGAIN = setOf(
+            CommonStatusCodes.SIGN_IN_REQUIRED,
+            CommonStatusCodes.INVALID_ACCOUNT,
+            CommonStatusCodes.RESOLUTION_REQUIRED,
+        )
+
+        private val UNAVAILABLE = setOf(
+            ConnectionResult.SERVICE_MISSING,
+            ConnectionResult.SERVICE_VERSION_UPDATE_REQUIRED,
+            ConnectionResult.SERVICE_DISABLED,
+            ConnectionResult.SERVICE_INVALID,
+        )
 
         @JvmStatic
         fun addTo(engine: FlutterEngine) {

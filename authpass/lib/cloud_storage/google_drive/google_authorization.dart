@@ -17,6 +17,9 @@ class GoogleAuthorization {
   @NonNls
   static const _ERROR_ACCESS_REQUIRED = 'access_required';
 
+  @NonNls
+  static const _ERROR_UNAVAILABLE = 'unavailable';
+
   /// Lets the user choose an account and files. Google only offers [file], if
   /// that is set. Returns null if the user cancelled.
   @NonNls
@@ -81,6 +84,12 @@ class GoogleAuthorization {
       if (e.code == _ERROR_ACCESS_REQUIRED) {
         throw StorageSignInRequiredException(
           'Please sign in to Google Drive again.',
+        );
+      }
+      if (e.code == _ERROR_UNAVAILABLE) {
+        throw LoadFileException(
+          'Google Drive needs Google Play services. They are missing, turned '
+          'off or too old on this device.',
         );
       }
       throw LoadFileException(
