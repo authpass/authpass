@@ -506,9 +506,75 @@ class AutofillMirror {
 
   // --- new passkeys of the extension -----------------------------------------
 
+  /// The uuids of the vaults with new passkeys. A vault can have another uuid by
+  /// now. Never throws.
+  Future<List<String>> vaultsWithWaitingPasskeys() async {
+    try {
+      final dir = await container();
+      final folder = dir == null
+          ? null
+          : Directory(p.join(dir.path, _waitingDirName));
+      if (folder == null || !folder.existsSync()) {
+        return const [];
+      }
+      return [
+        for (final item in folder.listSync(followLinks: false)) ...[
+          if (item is Directory) ...[
+            p.basename(item.path),
+          ],
+        ],
+      ];
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to look for new passkeys.', e, stackTrace);
+      return const [];
+    }
+  }
+
+  /// After a vault was saved in another place. Never throws.
+  Future<void> moveWaitingPasskeys(String fromUuid, String toUuid) async {
+    try {
+      final dir = await container();
+      if (dir == null || fromUuid == toUuid) {
+        return;
+      }
+      Directory folder(String uuid) =>
+          Directory(p.join(dir.path, _waitingDirName, _sanitize(uuid)));
+      final from = folder(fromUuid);
+      if (!from.existsSync()) {
+        return;
+      }
+      final to = await folder(toUuid).create(recursive: true);
+      for (final file in from.listSync(followLinks: false)) {
+        if (file is File) {
+          await file.rename(p.join(to.path, p.basename(file.path)));
+        }
+      }
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to move new passkeys.', e, stackTrace);
+    }
+  }
+
+  /// Sets aside the new passkeys which nobody can open any more, because the key
+  /// is missing or the file is damaged. Returns whether there were any, so that
+  /// the user is told once. Never throws.
+  Future<bool> setAsideUnreadablePasskeys(String fileUuid) async {
+    var found = false;
+    await _readWaiting(fileUuid, (file) async {
+      await file.rename('${file.path}.unreadable'); // NON-NLS
+      found = true;
+    });
+    return found;
+  }
+
   /// The passkeys which the iOS extension created for a vault and which are not
   /// in it yet. Leaves out what cannot be read. Never throws.
-  Future<List<WaitingPasskeyFile>> waitingPasskeys(String fileUuid) async {
+  Future<List<WaitingPasskeyFile>> waitingPasskeys(String fileUuid) =>
+      _readWaiting(fileUuid, null);
+
+  Future<List<WaitingPasskeyFile>> _readWaiting(
+    String fileUuid,
+    Future<void> Function(File file)? onUnreadable,
+  ) async {
     final waiting = <WaitingPasskeyFile>[];
     try {
       final dir = await container();
@@ -528,20 +594,26 @@ class AutofillMirror {
         final id = p.basenameWithoutExtension(file.path);
         try {
           final secret = await _waitingKey(id, (store) => store.read());
-          if (secret != null) {
-            waiting.add(
-              WaitingPasskeyFile._(
-                id,
-                file,
-                await WaitingPasskey.open(
-                  await file.readAsBytes(),
-                  secret: base64.decode(secret),
-                ),
-              ),
-            );
+          // The extension stores the key first, so it does not come later.
+          if (secret == null) {
+            await onUnreadable?.call(file);
+            continue;
           }
+          final bytes = await file.readAsBytes();
+          final KdbxEntry entry;
+          try {
+            entry = await WaitingPasskey.open(
+              bytes,
+              secret: base64.decode(secret),
+            );
+          } on FormatException {
+            _logger.warning('A new passkey is damaged.');
+            await onUnreadable?.call(file);
+            continue;
+          }
+          waiting.add(WaitingPasskeyFile._(id, file, entry));
         } catch (_) {
-          // Without the error. The file stays, perhaps it can be read later.
+          // Without the error. Perhaps it can be read later.
           _logger.warning('Unable to read a new passkey.');
         }
       }

@@ -60,6 +60,33 @@ class _Item extends Fake implements BiometricStorageFile {
   Future<bool> dispose({PromptInfo? promptInfo}) async => true;
 }
 
+class _AppData extends Fake implements AppDataBloc {
+  _AppData(this.known);
+
+  /// The uuids of the vaults the app has a record of.
+  final Set<String> known;
+
+  @override
+  Future<AppData> load() async => AppData(
+    (b) => b
+      ..previousFiles.addAll([
+        for (final uuid in known) ...[
+          _record(uuid),
+        ],
+      ]),
+  );
+}
+
+OpenedFile _record(String uuid, {bool? autofill}) => OpenedFile(
+  (b) => b
+    ..lastOpenedAt = DateTime.utc(2025)
+    ..uuid = uuid
+    ..sourceType = OpenedFilesSourceType.Local
+    ..sourcePath = uuid
+    ..autofillEnabled = autofill
+    ..name = 'Personal',
+);
+
 void main() {
   late Directory container;
   late _Keychain keychain;
@@ -67,15 +94,16 @@ void main() {
   late String vault;
   late MockKdbxBloc bloc;
   late WaitingPasskeys passkeys;
+  final known = <String>{};
   final notSaved = <String>[];
+  final problems = <WaitingPasskeyProblem>[];
 
-  setUp(() {
-    notSaved.clear();
-    container = Directory.systemTemp.createTempSync('waiting-passkeys');
-    keychain = _Keychain();
-    file = TestUtil().createFile();
-    vault = AppDataBloc.createUuid();
-    bloc = MockKdbxBloc();
+  void report(WaitingPasskeyProblem problem, String name) {
+    problems.add(problem);
+    notSaved.add(name);
+  }
+
+  void open({bool? autofill}) {
     final source = FileSourceLocal(
       const LocalFileSystem().file(p.join(container.path, 'fixture.kdbx')),
       uuid: vault,
@@ -85,18 +113,26 @@ void main() {
     );
     final opened = KdbxOpenedFile(
       fileSource: source,
-      openedFile: OpenedFile(
-        (b) => b
-          ..lastOpenedAt = DateTime.utc(2025)
-          ..uuid = vault
-          ..sourceType = OpenedFilesSourceType.Local
-          ..sourcePath = 'fixture'
-          ..name = 'Personal',
-      ),
+      openedFile: _record(vault, autofill: autofill),
       kdbxFile: file,
       kdbxFileContent: FileContent(Uint8List(0)),
     );
     when(bloc.openedFiles).thenReturn(OpenedKdbxFiles({source: opened}));
+  }
+
+  setUp(() {
+    notSaved.clear();
+    problems.clear();
+    container = Directory.systemTemp.createTempSync('waiting-passkeys');
+    keychain = _Keychain();
+    file = TestUtil().createFile();
+    vault = AppDataBloc.createUuid();
+    bloc = MockKdbxBloc();
+    open();
+    known
+      ..clear()
+      ..add(vault);
+    when(bloc.appDataBloc).thenReturn(_AppData(known));
     when(bloc.autofillMirror).thenReturn(
       AutofillMirror(
           appGroupIdentifier: 'group.test',
@@ -116,7 +152,7 @@ void main() {
       root.addEntry(entry);
       return true;
     });
-    passkeys = WaitingPasskeys(bloc, onNotSaved: notSaved.add);
+    passkeys = WaitingPasskeys(bloc, onProblem: report);
   });
 
   tearDown(() {
@@ -125,10 +161,11 @@ void main() {
   });
 
   /// As the extension leaves it.
-  Future<File> create(String id, {String? into}) async {
+  Future<File> create(String id, {String? into, KdbxFile? of}) async {
     final secret = WaitingPasskey.newSecret();
     final (bytes, _) = await WaitingPasskey.seal(
       generatePasskey(),
+      vault: of ?? file,
       secret: secret,
       origin: 'ios',
     );
@@ -145,7 +182,10 @@ void main() {
 
   test('adds each passkey to its vault, and then deletes the file', () async {
     final files = [await create('one'), await create('two')];
-    final other = await create('other', into: AppDataBloc.createUuid());
+    // A copy which other people may have, too. The app knows where the vault is.
+    final copied = AppDataBloc.createUuid();
+    known.add(copied);
+    final other = await create('other', into: copied);
     await passkeys.save();
     expect(saved().map(KdbxPasskey.read), everyElement(isNotNull));
     expect(saved(), hasLength(2));
@@ -169,7 +209,7 @@ void main() {
 
       // Without a connection it is not even tried.
       when(bloc.refreshForSavedEntry(any)).thenAnswer((_) async => false);
-      final again = WaitingPasskeys(bloc, onNotSaved: notSaved.add);
+      final again = WaitingPasskeys(bloc, onProblem: report);
       await again.save();
       verifyNever(bloc.addSavedEntry(any, any));
       expect(waiting.existsSync(), isTrue);
@@ -209,7 +249,79 @@ void main() {
     await create('good');
     await passkeys.save();
     expect(saved(), hasLength(1));
-    expect(damaged.existsSync(), isTrue);
-    expect(keyless.existsSync(), isTrue);
+    for (final file in [damaged, keyless]) {
+      expect(File('${file.path}.unreadable').existsSync(), isTrue);
+    }
+    // The user only hears of it once.
+    expect(problems, [WaitingPasskeyProblem.unreadable]);
+    await passkeys.save();
+    expect(problems, hasLength(1));
+  });
+
+  test('finds a vault which was forgotten or chosen again', () async {
+    final forgotten = AppDataBloc.createUuid();
+    final waiting = await create('one', into: forgotten);
+    final foreign = await create(
+      'foreign',
+      into: forgotten,
+      of: TestUtil().createFile(),
+    );
+    await passkeys.save();
+    expect(saved(), hasLength(1));
+    expect(waiting.existsSync(), isFalse);
+    expect(foreign.existsSync(), isTrue);
+    expect(problems, isEmpty);
+  });
+
+  test('new passkeys follow a vault which is saved elsewhere', () async {
+    final before = AppDataBloc.createUuid();
+    known.add(before);
+    final waiting = await create('one', into: before);
+    await bloc.autofillMirror.moveWaitingPasskeys(before, vault);
+    expect(waiting.existsSync(), isFalse);
+    await passkeys.save();
+    expect(saved(), hasLength(1));
+    expect(keychain.items, isEmpty);
+  });
+
+  test('says only once that a vault does not take passkeys', () async {
+    final waiting = await create('one');
+    open(autofill: false);
+    await passkeys.save();
+    await passkeys.save();
+    expect(problems, [WaitingPasskeyProblem.notAllowed]);
+    expect(waiting.existsSync(), isTrue);
+    open();
+    await passkeys.save();
+    expect(saved(), hasLength(1));
+  });
+
+  test('gives up on a download which never ends', () async {
+    final waiting = await create('one');
+    when(
+      bloc.refreshForSavedEntry(any),
+    ).thenAnswer((_) => Completer<bool>().future);
+    passkeys = WaitingPasskeys(
+      bloc,
+      onProblem: report,
+      refreshLimit: const Duration(milliseconds: 10),
+    );
+    await passkeys.save();
+    expect(problems, [WaitingPasskeyProblem.notSaved]);
+    expect(waiting.existsSync(), isTrue);
+    verifyNever(bloc.addSavedEntry(any, any));
+  });
+
+  test('looks again if a vault was opened meanwhile', () async {
+    final refresh = Completer<bool>();
+    when(bloc.refreshForSavedEntry(any)).thenAnswer((_) => refresh.future);
+    await create('one');
+    final running = passkeys.save();
+    await untilCalled(bloc.refreshForSavedEntry(any));
+    await create('two');
+    unawaited(passkeys.save());
+    refresh.complete(true);
+    await running;
+    expect(saved(), hasLength(2));
   });
 }

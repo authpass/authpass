@@ -300,7 +300,8 @@ enum AutofillVaultStore {
   /// re-enrolling Face ID, which is intended — the next save re-caches them.
   ///
   /// iOS refuses to ask while it is still opening this screen, even if the view
-  /// has appeared already. So this tries again for a moment.
+  /// has appeared already. So this tries again for a moment, unless the task
+  /// was cancelled.
   private static func authenticate(reason: String) async throws -> LAContext {
     let giveUp = ContinuousClock.now + .seconds(3)
     while true {

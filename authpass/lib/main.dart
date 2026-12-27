@@ -347,7 +347,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   MacPasskeys? _macPasskeys;
   late final _waitingPasskeys = WaitingPasskeys(
     _deps.kdbxBloc,
-    onNotSaved: _newPasskeyNotSaved,
+    onProblem: _newPasskeyProblem,
   );
   final _vaultLock = GlobalKey<AndroidVaultLockState>();
 
@@ -363,15 +363,22 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
     super.dispose();
   }
 
-  void _newPasskeyNotSaved(String vaultName) {
+  void _newPasskeyProblem(WaitingPasskeyProblem problem, String vaultName) {
     final context = _navigatorKey?.currentContext;
     if (context == null) {
       return;
     }
+    final loc = AppLocalizations.of(context);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          AppLocalizations.of(context).newPasskeyNotSaved(vaultName),
+          switch (problem) {
+            WaitingPasskeyProblem.notSaved => loc.newPasskeyNotSaved(vaultName),
+            WaitingPasskeyProblem.notAllowed => loc.newPasskeyNotAllowed(
+              vaultName,
+            ),
+            WaitingPasskeyProblem.unreadable => loc.newPasskeyUnreadable,
+          },
         ),
         duration: const Duration(seconds: 10),
       ),

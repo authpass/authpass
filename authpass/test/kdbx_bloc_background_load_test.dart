@@ -477,6 +477,13 @@ class _RecordingAutofillMirror extends Fake implements AutofillMirror {
   Future<List<WaitingPasskeyFile>> waitingPasskeys(String fileUuid) async =>
       const [];
 
+  final moved = <(String, String)>[];
+
+  @override
+  Future<void> moveWaitingPasskeys(String fromUuid, String toUuid) async {
+    moved.add((fromUuid, toUuid));
+  }
+
   final synced = <String>[];
   final mirroredUuids = <String>{};
   final takePasskeys = <String>{};
@@ -3165,6 +3172,7 @@ void main() {
         expect(bloc.fileSourceForKdbxFile(opened.kdbxFile), output);
         expect(mirror.mirroredUuids, {oldUuid, output.uuid});
         expect(mirror.uuidsWithKey, {output.uuid});
+        expect(mirror.moved, [(oldUuid, output.uuid)]);
         expect(delegate.copiesNotRemoved, 1);
 
         mirror.canRemove = true;

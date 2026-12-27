@@ -394,6 +394,11 @@ On 27 December 2026.
   of its own. The extension stores it as `new_passkeys/<vault>/<id>.kdbx` in the app
   group, and the key in the shared keychain. Only the extension creates these
   files and only the app deletes them, so neither can overwrite the other.
+- `<vault>` is the uuid of the app's record of the vault. Choosing the file again
+  gives it a new one, so the small kdbx also names the vault by the uuid of its
+  root group. That only counts while the app has no record of the old uuid: a copy
+  has the same root group, and can belong to other people. Save As moves the files
+  to the new uuid.
 - The site only gets its answer once both the key and the file are stored.
 - iOS refuses Face ID (`LAError.notInteractive`) while it still opens the screen of
   the extension, even after `viewDidAppear`. So `AutofillVaultStore.authenticate`
@@ -409,6 +414,8 @@ On 27 December 2026.
   and only then deletes the file. It recognizes a passkey the vault already has, in
   case the app ended in between. If saving fails, the file stays and a message says
   so.
+- If the key is missing or the file is damaged, for example after restoring a
+  backup, the app renames the file to `.unreadable` and tells the user once.
 - The manifest says which vaults can take a passkey. After an update that needs
   the vault to be opened once.
 - A vault which was switched off for AutoFill keeps its waiting passkeys, but they

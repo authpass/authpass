@@ -4006,6 +4006,7 @@ class KdbxBloc {
         }
         rethrow;
       }
+      await autofillMirror.moveWaitingPasskeys(oldUuid, moved.openedFile.uuid);
       await _syncAutofillMirror(moved, moved.kdbxFileContent.content);
       if (!revoked) {
         await _reportAutofillCopiesLeft({oldUuid});

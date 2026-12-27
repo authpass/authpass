@@ -503,7 +503,8 @@ class AutofillVaultService {
   /// must store `sealed` and its `secret` before it answers the site. `sealed`
   /// is missing if the passkey is stored already.
   Future<Map<String, Object?>> _createPasskey(Map<String, Object?> args) async {
-    if (!_files.containsKey(args['fileUuid'])) {
+    final vault = _files[args['fileUuid']];
+    if (vault == null) {
       throw PlatformException(code: AutofillErrors.notOpen);
     }
     try {
@@ -544,6 +545,7 @@ class AutofillVaultService {
       );
       final (sealed, entry) = await WaitingPasskey.seal(
         passkey,
+        vault: vault.file,
         secret: args['secret']! as Uint8List,
         origin: _createdAt,
       );

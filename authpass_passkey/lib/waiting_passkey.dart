@@ -34,13 +34,15 @@ abstract final class WaitingPasskey {
 
   /// Returns the content of the file, and the entry as it will be read again.
   ///
-  /// [origin] is where the passkey was created, see [KdbxPasskey.origin].
+  /// [vault] is where the passkey belongs, and [origin] where it was created, see
+  /// [KdbxPasskey.origin].
   static Future<(Uint8List, KdbxEntry)> seal(
     Passkey passkey, {
+    required KdbxFile vault,
     required Uint8List secret,
     required String origin,
   }) async {
-    final file = KdbxFormat().create(_credentials(secret), 'Passkey');
+    final file = KdbxFormat().create(_credentials(secret), _vaultId(vault));
     // The extension has too little memory for Argon2. Guessing a random key is
     // hopeless anyway, so one round is enough.
     final parameters = file.header.readKdfParameters;
@@ -85,6 +87,13 @@ abstract final class WaitingPasskey {
       (entry) => _id(entry) == id,
     );
   }
+
+  /// Whether [waiting] was created for [vault] or for a copy of it.
+  static bool isFor(KdbxFile vault, KdbxEntry waiting) =>
+      waiting.file.body.meta.databaseName.get() == _vaultId(vault);
+
+  /// Stays the same wherever the vault is stored, and in every copy.
+  static String _vaultId(KdbxFile vault) => vault.body.rootGroup.uuid.uuid;
 
   /// Copies everything from [waiting] to a new [entry] of the vault.
   static void copy(KdbxEntry waiting, KdbxEntry entry) {

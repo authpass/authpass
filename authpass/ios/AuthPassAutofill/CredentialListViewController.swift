@@ -61,6 +61,9 @@ final class CredentialListViewController: UITableViewController {
   private var canRetry = false
   /// The clock also counts while the device sleeps.
   private var verifiedAt: ContinuousClock.Instant?
+  /// Cancelled or answered. Nothing may happen after that.
+  private var isFinished = false
+  private var work: Task<Void, Never>?
   /// The screen can appear more than once.
   private var hasStarted = false
   /// A second tap must not answer the same request again.
@@ -108,13 +111,16 @@ final class CredentialListViewController: UITableViewController {
     guard !hasStarted else { return }
     hasStarted = true
     isAnswering = true
-    Task {
+    work = Task {
       defer { isAnswering = false }
       await load()
     }
   }
 
   @objc private func cancelTapped() {
+    guard !isFinished else { return }
+    isFinished = true
+    work?.cancel()
     onCancel()
   }
 
@@ -183,6 +189,7 @@ final class CredentialListViewController: UITableViewController {
   }
 
   private func show(_ error: Error) {
+    guard !isFinished else { return }
     switch error {
     case AutofillVaultStore.StoreError.cancelled:
       attempt.finish(.cancelled)
@@ -243,6 +250,8 @@ final class CredentialListViewController: UITableViewController {
     else {
       throw AutofillEngineError.dart(code: "FAILED", message: "no signature")
     }
+    guard !isFinished else { return }
+    isFinished = true
     onSign(
       ASPasskeyAssertionCredential(
         userHandle: userHandle.data, relyingParty: passkey.site, signature: signature.data,
@@ -304,7 +313,7 @@ final class CredentialListViewController: UITableViewController {
     if message != nil {
       guard canRetry else { return }
       isAnswering = true
-      Task {
+      work = Task {
         defer { isAnswering = false }
         await load()
       }
@@ -313,7 +322,7 @@ final class CredentialListViewController: UITableViewController {
     guard indexPath.row < matches.count else { return }
     let match = matches[indexPath.row]
     isAnswering = true
-    Task {
+    work = Task {
       defer { isAnswering = false }
       if let credentialID = match.credentialID {
         await pickPasskey(match, credentialID)
@@ -345,11 +354,14 @@ final class CredentialListViewController: UITableViewController {
       else {
         throw AutofillEngineError.dart(code: "FAILED", message: "no credential")
       }
+      guard !isFinished else { return }
+      isFinished = true
       onPick(
         ASPasswordCredential(
           user: credential["username"] as? String ?? "",
           password: password))
     } catch {
+      guard !isFinished else { return }
       attempt.finish(.failed)
       logger.error("AutoFill could not read entry")
       show(message: "AuthPass could not read that entry.")

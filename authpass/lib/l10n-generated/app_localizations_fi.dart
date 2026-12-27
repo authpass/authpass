@@ -3395,6 +3395,15 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String newPasskeyNotAllowed(String vaultName) {
+    return 'A new passkey can\'t be saved in “$vaultName”. Turn on AutoFill for this vault, and check that AuthPass can change the vault.';
+  }
+
+  @override
+  String get newPasskeyUnreadable =>
+      'AuthPass can\'t read a new passkey that wasn\'t in your vault yet. If you can\'t sign in to a website any more, create a new passkey there.';
+
+  @override
   String get databaseAutofillNeedsKdbx4 =>
       'AutoFill needs KDBX 4. Upgrade this vault below to use it.';
 

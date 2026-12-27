@@ -14,9 +14,17 @@ void main() {
     algorithms: const [-7],
   );
   final secret = WaitingPasskey.newSecret();
+  final vault = KdbxFormat().create(
+    Credentials(ProtectedValue.fromString('synthetic')),
+    'Private',
+  );
 
-  Future<(Uint8List, KdbxEntry)> seal() =>
-      WaitingPasskey.seal(passkey, secret: secret, origin: 'ios');
+  Future<(Uint8List, KdbxEntry)> seal() => WaitingPasskey.seal(
+    passkey,
+    vault: vault,
+    secret: secret,
+    origin: 'ios',
+  );
 
   test('reads back the same passkey, only with its key', () async {
     final (bytes, sealed) = await seal();
@@ -45,7 +53,12 @@ void main() {
 
   test('refuses a short key', () async {
     await expectLater(
-      WaitingPasskey.seal(passkey, secret: Uint8List(16), origin: 'ios'),
+      WaitingPasskey.seal(
+        passkey,
+        vault: vault,
+        secret: Uint8List(16),
+        origin: 'ios',
+      ),
       throwsFormatException,
     );
   });
@@ -59,13 +72,24 @@ void main() {
     );
   });
 
-  test('copies everything into the vault and finds it there', () async {
+  test('knows its vault, also in a copy', () async {
     final (bytes, _) = await seal();
     final waiting = await WaitingPasskey.open(bytes, secret: secret);
-    final vault = KdbxFormat().create(
+    final copy = await KdbxFormat().read(
+      await vault.save(),
+      Credentials(ProtectedValue.fromString('synthetic')),
+    );
+    expect(WaitingPasskey.isFor(copy, waiting), isTrue);
+    final other = KdbxFormat().create(
       Credentials(ProtectedValue.fromString('synthetic')),
       'Private',
     );
+    expect(WaitingPasskey.isFor(other, waiting), isFalse);
+  });
+
+  test('copies everything into the vault and finds it there', () async {
+    final (bytes, _) = await seal();
+    final waiting = await WaitingPasskey.open(bytes, secret: secret);
     final other = KdbxEntry.create(vault, vault.body.rootGroup);
     vault.body.rootGroup.addEntry(other);
     expect(WaitingPasskey.isIn(vault, waiting), isFalse);

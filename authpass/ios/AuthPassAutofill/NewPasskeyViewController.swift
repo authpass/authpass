@@ -39,6 +39,7 @@ final class NewPasskeyViewController: UIViewController {
   private var vaults: [AutofillVaultStore.VaultStatus] = []
   private var vault: AutofillVaultStore.VaultStatus?
   private var isFinished = false
+  private var work: Task<Void, Never>?
 
   private let note = UILabel()
   private let problem = UILabel()
@@ -76,6 +77,7 @@ final class NewPasskeyViewController: UIViewController {
   private func finish(_ outcome: Outcome) {
     guard !isFinished else { return }
     isFinished = true
+    work?.cancel()
     onFinish(outcome)
   }
 
@@ -107,7 +109,7 @@ final class NewPasskeyViewController: UIViewController {
     guard let vault, createButton.isEnabled else { return }
     problem.isHidden = true
     setBusy(true)
-    Task {
+    work = Task {
       defer { setBusy(false) }
       do {
         try await create(in: vault)
@@ -152,6 +154,9 @@ final class NewPasskeyViewController: UIViewController {
     // Cancelled meanwhile. Nothing is stored yet, so nothing is left behind.
     guard !isFinished else { return }
     // Missing if this passkey was created a moment ago and the site never got it.
+    // From here on the passkey exists, so the site has to get it.
+    navigationItem.rightBarButtonItem?.isEnabled = false
+    defer { navigationItem.rightBarButtonItem?.isEnabled = true }
     if let sealed = (created["sealed"] as? FlutterStandardTypedData)?.data {
       try AutofillVaultStore.storeNewPasskey(sealed, secret: secret, fileUuid: vault.fileUuid)
     }

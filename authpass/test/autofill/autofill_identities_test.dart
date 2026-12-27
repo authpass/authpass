@@ -108,6 +108,7 @@ void main() {
     await vault.save();
     final (_, waiting) = await WaitingPasskey.seal(
       generatePasskey(),
+      vault: vault,
       secret: WaitingPasskey.newSecret(),
       origin: 'ios',
     );
