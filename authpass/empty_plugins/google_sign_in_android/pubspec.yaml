@@ -1,0 +1,18 @@
+name: google_sign_in_android
+description: Takes the place of the plugin of the same name, without its code.
+version: 7.2.20
+publish_to: none
+
+environment:
+  sdk: ">=3.11.0 <4.0.0"
+
+flutter:
+  plugin:
+    implements: google_sign_in
+    platforms:
+      android:
+        dartPluginClass: EmptyPlugin
+
+dependencies:
+  flutter:
+    sdk: flutter
