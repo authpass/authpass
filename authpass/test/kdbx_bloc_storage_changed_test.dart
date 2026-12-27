@@ -438,15 +438,19 @@ void main() {
         test('does not take $url for a login which changed', () async {
           final file = await open(source);
           final entry = other(file);
-          await vault.writeAsBytes(changed);
+          const saved = 'https://www.example.net';
+          final bytes = await changeOther(
+            (_, entry) => entry.setString(KdbxKeyCommon.URL, PlainValue(saved)),
+          );
+          await vault.writeAsBytes(bytes);
           // It was confirmed for the login as it was before.
           expect(await add(entry), isFalse);
-          expect(await vault.readAsBytes(), changed);
-          expect(entry.getString(KdbxKeyCommon.URL)?.getText(), 'elsewhere');
+          expect(await vault.readAsBytes(), bytes);
+          expect(entry.getString(KdbxKeyCommon.URL)?.getText(), saved);
           expect(file.isDirty, isFalse);
           // Now it can be confirmed for the new version.
           expect(await add(entry), isTrue);
-          expect(entry.getString(KdbxKeyCommon.URL)?.getText(), 'elsewhere');
+          expect(entry.getString(KdbxKeyCommon.URL)?.getText(), saved);
           expect(entry.autofillUrls, contains(url));
         });
       }

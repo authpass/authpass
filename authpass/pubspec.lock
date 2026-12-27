@@ -85,11 +85,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "45e4d63f37f4acaa4e4dc381bd3d83abc378744f"
-      resolved-ref: "45e4d63f37f4acaa4e4dc381bd3d83abc378744f"
+      ref: df4a38e603ea4b0896b9f04f0eec6fcfdb5e9a9e
+      resolved-ref: df4a38e603ea4b0896b9f04f0eec6fcfdb5e9a9e
       url: "https://github.com/authpass/argon2_ffi.git"
     source: git
-    version: "1.0.0+2"
+    version: "2.0.0"
   argon2_ffi_base:
     dependency: "direct main"
     description:

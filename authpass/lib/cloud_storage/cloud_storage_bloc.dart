@@ -22,11 +22,7 @@ class CloudStorageBloc {
     if (env.featureCloudStorageProprietary) {
       final providers = <CloudStorageProvider>[
         DropboxProvider(env: env, helper: _helper),
-        if (AuthPassPlatform.isWindows || AuthPassPlatform.isLinux) ...[
-          GoogleDriveBrowserProvider(env: env, helper: _helper),
-        ] else ...[
-          GoogleDriveProvider(env: env, helper: _helper),
-        ],
+        _googleDrive(),
         OneDriveProvider(env: env, helper: _helper),
       ];
       for (final provider in providers) {
@@ -38,6 +34,17 @@ class CloudStorageBloc {
     if (env.featureCloudStorageWebDav) {
       availableCloudStorage.add(WebDavProvider(helper: _helper));
     }
+  }
+
+  /// The plugin doesn't support Windows and Linux at all. The web can't receive
+  /// the answer of the other one.
+  CloudStorageProvider _googleDrive() {
+    final browser = GoogleDriveBrowserProvider(env: env, helper: _helper);
+    final hasPlugin = !AuthPassPlatform.isWindows && !AuthPassPlatform.isLinux;
+    if (AuthPassPlatform.isWeb || (hasPlugin && !browser.isSupported())) {
+      return GoogleDriveProvider(env: env, helper: _helper);
+    }
+    return browser;
   }
 
   final Env env;

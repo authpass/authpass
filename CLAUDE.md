@@ -110,7 +110,14 @@ The plan and its rules are in [passkeys.md](docs/autofill/passkeys.md). `authpas
 
 `lib/cloud_storage/` implements `CloudStorageProvider` for Dropbox, Google Drive, OneDrive, WebDAV and AuthPass Cloud. Providers declare their auth style via `UserAuthenticationPrompt` (`OAuthTokenFlowPromptData`, `OAuthBrowserPromptData` or `UrlUsernamePasswordPromptData`) and the shared UI in `cloud_storage_ui*.dart` renders the right flow — a new provider should not need its own auth screen.
 
-Google Drive has two providers with the same id: `GoogleDriveProvider` uses the Google Sign-In plugin, `GoogleDriveBrowserProvider` the user's browser on Windows and Linux. The second one needs `googleDesktopClientId` and `googleDesktopClientSecret` in `EnvSecrets`, from an OAuth client of the type "Desktop app". Without them it isn't offered.
+Google Drive has two providers with the same id. `GoogleDriveBrowserProvider` uses the user's browser, and only gets access to the vaults the user chooses there (`drive.file`) and to those AuthPass creates. Never ask for more: access to all files needs an approval by Google, and without it only 100 people can ever sign in. It needs an OAuth client in `EnvSecrets`:
+
+- Windows, Linux and macOS: `googleDesktopClientId` and `googleDesktopClientSecret`, of the type "Desktop app". The browser returns to `OAuthLoopbackRedirect`.
+- Android and iOS: `googleMobileClientId` and `googleMobileClientSecret`, of the type "Web application" with `Env.oauthRedirectUri` as its redirect. The browser returns with a link, see `OAuthLinkRedirect`.
+
+`GoogleDriveProvider` uses the Google Sign-In plugin and asks for all files. It is only left for the web, and for builds without the client above.
+
+A storage which works like this implements `CloudStorageFileChooser`. If access is missing, `FileSourceCloudStorage` throws `StorageAccessRequiredException`. `CloudStorageAuthentication.regainAccess` asks the user for it, both for opening and for saving. For a vault which is already open with its offline copy, `StorageAccessWatcher` does that. A page of a storage can't filter for vaults, so `chooseFile` looks at the start of the file and throws `ChosenFileNotAVaultException`.
 
 ### Analytics
 
@@ -126,7 +133,7 @@ The mail of AuthPass Cloud is in `lib/ui/screens/mail/`. Its places are the inbo
 
 An entry opens in `EntryView` (`lib/ui/screens/entry_view.dart`), which only reads and copies. `EntryDetails` is the form behind the Edit button, and what a new entry starts with.
 
-The page about a vault is `ManageFileScreen`, with its parts in `lib/ui/screens/vault/`. `AppNavigation.showVault` leads to it. What it says about the master password (`MasterPasswordRating`) stays in memory: never log it, and never store it unencrypted. `VaultProtection` (`lib/bloc/kdbx/vault_protection.dart`) is how much work a guess takes. Change it only with `KdbxBloc.saveFile(updateProtection:)`, which undoes it if saving fails.
+The page about a vault is `ManageFileScreen`, with its parts in `lib/ui/screens/vault/`. `AppNavigation.showVault` leads to it. What it says about the master password (`MasterPasswordRating`) stays in memory: never log it, and never store it unencrypted. `VaultProtection` (`lib/bloc/kdbx/vault_protection.dart`) is how much work a guess takes. New vaults get `VaultProtection.standard`. Change it only with `KdbxBloc.saveFile(updateProtection:)`, which undoes it if saving fails.
 
 A new vault starts with `CreateFile`, which suggests five words (`Passphrase` in `lib/utils/passphrase.dart`) and has them typed once. `OnboardingProgress` (`lib/bloc/onboarding_progress.dart`) counts the steps, only for the first vault. An event is a step and a fixed outcome, never anything about the password.
 

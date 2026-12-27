@@ -1552,6 +1552,11 @@ class AppLocalizationsPl extends AppLocalizations {
   String get errorUnlockFileTitle => 'Nie można otworzyć Pliku';
 
   @override
+  String errorUnlockFileMemory(String protection) {
+    return 'This device does not have enough free memory to open this vault. Close other apps and try again.\n\nIf that does not help, open the vault on a device with more memory. There, the page about the vault has \"$protection\", with settings which need less.';
+  }
+
+  @override
   String errorUnlockFileBody(Object error) {
     return 'Wystąpił nieznany błąd podczas próby otwarcia pliku. $error';
   }
@@ -2281,6 +2286,58 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String cloudStorageLogInAgain(Object cloudStorageName) {
     return 'To open this vault, sign in to $cloudStorageName.';
+  }
+
+  @override
+  String get cloudStorageChooseVault => 'Choose a vault';
+
+  @override
+  String cloudStorageChooseVaultCaption(Object cloudStorageName) {
+    return '$cloudStorageName opens in your browser. AuthPass only gets access to the vaults you choose there.';
+  }
+
+  @override
+  String get cloudStorageLogInWithoutChoosing =>
+      'Sign in without choosing a vault';
+
+  @override
+  String cloudStorageChosenVaults(Object cloudStorageName) {
+    return 'Your vaults in $cloudStorageName';
+  }
+
+  @override
+  String cloudStorageNoChosenVaults(Object cloudStorageName) {
+    return 'AuthPass doesn’t have access to a vault in $cloudStorageName yet. Choose one, or create a new one.';
+  }
+
+  @override
+  String get cloudStorageChooseAnotherVault => 'Choose another vault';
+
+  @override
+  String cloudStorageChooseVaultAgain(
+    Object vaultName,
+    Object cloudStorageName,
+  ) {
+    return 'AuthPass needs your permission to open “$vaultName”. Choose it in $cloudStorageName to allow that.';
+  }
+
+  @override
+  String cloudStorageChooseVaultToSave(
+    Object vaultName,
+    Object cloudStorageName,
+    Object saveAs,
+  ) {
+    return 'AuthPass needs your permission to save “$vaultName”. Choose it in $cloudStorageName to allow that.\n\nIf it isn’t there anymore, keep your changes with “$saveAs”.';
+  }
+
+  @override
+  String cloudStorageLogInToSave(Object cloudStorageName) {
+    return 'To save this vault, sign in to $cloudStorageName.';
+  }
+
+  @override
+  String cloudStorageChosenFileNotAVault(Object fileName) {
+    return '“$fileName” isn’t a vault. Choose another file. The names of vaults usually end in .kdbx.';
   }
 
   @override
@@ -3080,6 +3137,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get saveSignInButton => 'Sign in';
+
+  @override
+  String get errorWhileSavingMemory =>
+      'This device does not have enough free memory to save the vault. Nothing was saved, and nothing is lost while the vault stays open. Close other apps and try again.';
 
   @override
   String errorWhileSavingUnreadable(String fileName, String saveAs) {

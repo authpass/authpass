@@ -402,9 +402,7 @@ Future<void> handle(
       // Chrome has one more question.
       await demoChannel.invokeMethod<void>('dismiss');
     }
-    if (active case Request(remember: true, :final elsewhere?)) {
-      remember = elsewhere;
-    }
+    remember = active?.remember;
   } on Exception {
     // Drop malformed, timed out and disconnected requests without logging input.
   } finally {

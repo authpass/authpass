@@ -11,12 +11,14 @@ import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/bloc/kdbx/vault_protection.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/utils/path_util.dart';
 import 'package:autofill_shared/autofill_manifest.dart';
+import 'package:autofill_shared/credential_matcher.dart';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:file/file.dart';
 import 'package:file/memory.dart';
@@ -585,6 +587,13 @@ class _RevisionCheckingProvider extends Fake implements CloudStorageProvider {
   Uint8List bytes;
   var revision = 1;
   var offline = false;
+  var signedOut = false;
+
+  @override
+  bool isSupported() => true;
+
+  @override
+  String get displayName => 'Test Drive';
 
   /// Delays downloads started while it is set.
   Completer<void>? hold;
@@ -609,6 +618,9 @@ class _RevisionCheckingProvider extends Fake implements CloudStorageProvider {
     final content = FileContent(bytes, _metadata);
     if (offline) {
       throw StateError('offline');
+    }
+    if (signedOut) {
+      throw StorageSignInRequiredException('test');
     }
     await hold?.future;
     return content;
@@ -683,7 +695,8 @@ class _FakeAnalytics extends Fake implements Analytics {
 const _title = KdbxKeyCommon.TITLE;
 
 /// Pure-dart argon2; the default kdf parameters (1 MiB, 2 iterations) are
-/// cheap enough for a unit test.
+/// cheap enough for a unit test. Only the vault which the bloc creates itself
+/// gets 64 MiB, which takes about a second here.
 final _format = KdbxFormat();
 final _credentials = Credentials(ProtectedValue.fromString('asdf'));
 
@@ -748,7 +761,10 @@ void main() {
     final created = await creating;
     expect(bloc.openedFilesKdbx, isEmpty);
     await bloc.openFile(created, _credentials).last;
-    expect(bloc.openedFilesKdbx, hasLength(1));
+    expect(
+      VaultProtection.of(bloc.openedFilesKdbx.single),
+      VaultProtection.standard,
+    );
   });
 
   for (final retain in [false, true]) {
@@ -861,7 +877,19 @@ void main() {
       expect(await bloc.addAutofillLink(entry, link), isTrue);
     });
 
-    const site = 'https://shop.example.net';
+    const site = 'https://shop.example.org';
+    test('a login of another website is left alone', () async {
+      final original = source.written;
+      final urls = entry.autofillUrls.toList();
+      expect(
+        await bloc.addAutofillWebsite(entry, 'https://example.org.fake.net'),
+        isFalse,
+      );
+      expect(entry.autofillUrls, urls);
+      expect(source.written, same(original));
+      expect(entry.file.isDirty, isFalse);
+    });
+
     test('a website never replaces the saved one', () async {
       expect(await bloc.addAutofillWebsite(entry, link), isFalse);
       expect(await bloc.addAutofillWebsite(entry, site), isTrue);
@@ -874,9 +902,16 @@ void main() {
       expect(entry.file.isDirty, isFalse);
     });
 
-    test('a website fills an empty main address', () async {
-      entry.setString(KdbxKeyCommon.URL, PlainValue(''));
+    Future<void> removeWebsites() async {
+      entry
+        ..setString(KdbxKeyCommon.URL, PlainValue(''))
+        ..setString(KdbxKey('kp2a_url'), PlainValue(''))
+        ..setString(KdbxKey('KP2A_URL_1'), PlainValue(''));
       await bloc.saveFile(entry.file);
+    }
+
+    test('a website fills an empty main address', () async {
+      await removeWebsites();
       expect(await bloc.addAutofillWebsite(entry, site), isTrue);
       expect(entry.getString(KdbxKeyCommon.URL)?.getText(), site);
       expect(entry.getString(alias), isNull);
@@ -884,8 +919,7 @@ void main() {
 
     test('a rejected website leaves the login as it was', () async {
       final past = DateTime.utc(2020);
-      entry.setString(KdbxKeyCommon.URL, PlainValue(''));
-      await bloc.saveFile(entry.file);
+      await removeWebsites();
       entry.times.lastModificationTime.set(past);
       final revisions = entry.history.length;
       source.rejectWrite = true;
@@ -895,6 +929,9 @@ void main() {
       // Neither may win a merge against an edit from another device.
       expect(entry.times.lastModificationTime.get(), past);
       expect(entry.history, hasLength(revisions));
+      // Only the failed write stood in the way.
+      source.rejectWrite = false;
+      expect(await bloc.addAutofillWebsite(entry, site), isTrue);
     });
 
     test('a rejected website keeps an edit made meanwhile', () async {
@@ -923,7 +960,7 @@ void main() {
         (e) => e.uuid == created!.uuid,
       );
       String? text(KdbxKey key) => result.getString(key)?.getText();
-      expect(text(KdbxKeyCommon.TITLE), 'shop.example.net');
+      expect(text(KdbxKeyCommon.TITLE), 'shop.example.org');
       expect(text(KdbxKeyCommon.URL), site);
       expect(text(KdbxKeyCommon.USER_NAME), 'new@example.net');
       expect(text(KdbxKeyCommon.PASSWORD), 'secret');
@@ -1025,6 +1062,46 @@ void main() {
         ..bytes = await other.save()
         ..revision += 1;
     }
+
+    test('wait for access to the storage', () async {
+      final (file, provider) = await openCloud();
+      final source =
+          bloc.fileForKdbxFile(file).fileSource as FileSourceCloudStorage;
+      await bloc.close(file);
+      provider.signedOut = true;
+      await saveElsewhere(provider);
+
+      /// Like quick unlock: the first result is the copy for reading offline.
+      Future<KdbxFile> openOffline() async {
+        final open = StreamIterator(bloc.openFile(source, _credentials));
+        expect(await open.moveNext(), isTrue);
+        final opened = open.current.kdbxOpenedFile!.kdbxFile;
+        final asked = expectLater(bloc.accessRequiredChanged, emits(null));
+        await bloc.continueLoadInBackground(
+          open,
+          debugName: 'test',
+          fileSource: source,
+        );
+        await asked;
+        return opened;
+      }
+
+      final opened = await openOffline();
+      expect(titles(opened), ['cached']);
+      expect(bloc.takeAccessRequired(), same(source));
+      expect(bloc.takeAccessRequired(), isNull);
+
+      // What happens once the user signed in.
+      provider.signedOut = false;
+      await bloc.reload(bloc.fileForFileSource(source)!).drain<void>();
+      expect(titles(opened), unorderedEquals(['cached', 'other device']));
+
+      // Nobody wants to know about a closed vault.
+      await bloc.close(opened);
+      provider.signedOut = true;
+      await bloc.close(await openOffline());
+      expect(bloc.takeAccessRequired(), isNull);
+    });
 
     test('are in the stored file', () async {
       final (file, source) = await openPlain();

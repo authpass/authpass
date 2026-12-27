@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:authpass/cloud_storage/oauth_client.dart';
 import 'package:authpass/cloud_storage/oauth_loopback.dart';
+import 'package:authpass/cloud_storage/oauth_redirect.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// What the browser does with the address of the redirect.
@@ -27,7 +28,7 @@ Future<({int status, String body, HttpHeaders headers})> _browse(
 
 void main() {
   late OAuthLoopbackRedirect redirect;
-  late Future<String?> code;
+  late Future<OAuthAnswer?> code;
 
   Uri answer(Map<String, String> parameters) => redirect.redirectUri.replace(
     path: '/',
@@ -36,7 +37,7 @@ void main() {
 
   setUp(() async {
     redirect = await OAuthLoopbackRedirect.bind();
-    code = redirect.waitForCode(
+    code = redirect.waitForAnswer(
       doneMessage: 'Done <b>',
       failedMessage: 'Failed',
     );
@@ -66,7 +67,7 @@ void main() {
 
   test('returns the code and tells the user', () async {
     final page = await _browse(answer({'code': 'test-code'}));
-    expect(await code, 'test-code');
+    expect((await code)!.code, 'test-code');
     expect(page.status, 200);
     expect(page.body, contains('Done &lt;b&gt;'));
     expect(page.body, isNot(contains('test-code')));
@@ -92,7 +93,61 @@ void main() {
     );
     // The sign-in goes on.
     await _browse(answer({'code': 'test-code'}));
-    expect(await code, 'test-code');
+    expect((await code)!.code, 'test-code');
+  });
+
+  test('returns the chosen files', () async {
+    await _browse(
+      answer({'code': 'test-code', 'picked_file_ids': 'a-1,b_2,no/id,'}),
+    );
+    expect((await code)!.files, ['a-1', 'b_2']);
+  });
+
+  group('with a link', () {
+    late OAuthLinkRedirect link;
+    late Future<OAuthAnswer?> answer;
+
+    /// How `links.authpass.app` opens AuthPass.
+    Uri opened(Map<String, String> parameters) => Uri(
+      scheme: 'authpass',
+      host: 'links',
+      path: '/app/oauth/code',
+      queryParameters: {'state': link.state, ...parameters},
+    );
+
+    setUp(() {
+      link = OAuthLinkRedirect(Uri.parse('https://example.com/code'));
+      answer = link.waitForAnswer(doneMessage: '', failedMessage: '');
+    });
+
+    test('takes only the answer to this sign-in', () async {
+      expect(link.handleLink(opened({'state': 'x', 'code': 'other'})), isFalse);
+      expect(link.handleLink(Uri.parse('authpass://links/other')), isFalse);
+      expect(
+        link.handleLink(opened({'code': 'test', 'picked_file_ids': 'a'})),
+        isTrue,
+      );
+      expect(link.handleLink(opened({'code': 'late'})), isFalse);
+      expect((await answer)!.code, 'test');
+      expect((await answer)!.files, ['a']);
+    });
+
+    test('returns null if the user refused', () async {
+      expect(link.handleLink(opened({'error': 'access_denied'})), isTrue);
+      expect(await answer, isNull);
+    });
+
+    test('reports other errors', () async {
+      final failure = expectLater(answer, throwsA(isA<OAuthTokenException>()));
+      expect(link.handleLink(opened({'error': 'invalid_scope'})), isTrue);
+      await failure;
+    });
+
+    test('returns null when closed', () async {
+      await link.close();
+      expect(await answer, isNull);
+      expect(link.handleLink(opened({'code': 'late'})), isFalse);
+    });
   });
 
   test('returns null if the user refused', () async {

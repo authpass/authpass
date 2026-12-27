@@ -6,23 +6,24 @@ release notes. Untagged entries go everywhere.
 
 ## 2.0.0
 
-* A new look on every platform, in light and dark.
-* Everything is one tap away. Better search, and favorites.
-* Entries open for reading. One tap copies.
-* [android, ios] Swipe right to copy a password, left for the username.
-* See how safe a vault is, and which passwords are weak.
-* AuthPass Cloud mail shows codes and links right away.
-* Help with your first vault, step by step.
-* Databases are now called vaults.
-* Import passwords from other password managers and browsers into a new vault. Thanks to 01000001x01001110x01010011x01001000 for the first version.
-* Export a vault as a CSV file, for moving to another password manager.
-* Fix wrong one-time codes for some tokens.
-* [android] Fix unreadable AutoFill menus in dark mode.
+* A new look, in light and dark. Databases are now called vaults.
+* Better search, and favorites.
+* Tap to copy anything in an entry.
+* [android, ios] Swipe to copy a password or username.
+* See how safe a vault and its passwords are.
+* AuthPass Cloud mail shows codes and links.
+* Help with your first vault.
+* Import and export passwords as CSV. Thanks to 01000001x01001110x01010011x01001000.
+* Fix one-time codes of some tokens.
+* [android, ios, linux, macos, windows] Explains if a vault needs too much memory.
+* [android] Fix AutoFill menus in dark mode.
 * [linux] Usage statistics include the name of your Linux distribution and desktop. You can turn them off in the settings.
 * [linux] Fix the Snap, which didn't start. It is only for Intel and AMD processors.
 * [linux, macos, windows] New shortcuts for adding an entry, generating a password and copying. The start page lists the most useful ones.
 * [linux, windows] Google Drive works again. You sign in with your browser.
+* [linux, macos, windows] Google Drive: AuthPass only gets access to the vaults you choose. On a Mac, choose the vaults you already use once more.
 * [linux] Fill logins and one-time codes in Chrome with the AuthPass extension. Needs Chrome from google.com. Not in the Snap or Flatpak.
+* [macos, windows] Chrome: AuthPass can remember another address of the same website, but no longer a different website. You can still add one to the entry.
 * [web] Fix opening and saving vaults in the KDBX 3 format that have attachments.
 * [web] Keep vaults saved in one browser tab when another tab is open.
 * [web] The start page lists every vault stored in the browser, and can delete one after offering to download it.

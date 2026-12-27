@@ -12,6 +12,7 @@ import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
+import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/stub.dart'
@@ -129,8 +130,11 @@ Future<void> startApp(Env env) async {
 
   FutureTaskStateMixin.defaultShowErrorDialog = (error) {
     navigatorKey.currentState?.overlay?.context.let((context) {
-      if (error.error case final StoredFileUnreadableException unreadable) {
-        DialogUtils.showSaveError(context, unreadable);
+      // All tasks which need a key also save.
+      if (error.error
+          case final Object cause && StoredFileUnreadableException() ||
+              final Object cause && NotEnoughMemoryException()) {
+        DialogUtils.showSaveError(context, cause);
         return;
       }
       DialogUtils.showErrorDialog(
