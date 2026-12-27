@@ -141,9 +141,35 @@ class OldRowWindowTest {
         assertEquals(PopupUnlockActivity::class.java.name, started(activity))
         assertTrue(activity.isFinishing)
         verify(engine).destroy()
-        // The answer is too late now.
+        val offer = app.unlock!!
+        assertEquals("hash", offer.login)
+        // The answer is too late now. It must not start a second unlock.
         flutter.answer("matches", texts)
         assertNull(app.menu)
+        assertNull(started(activity))
+        assertSame(offer, app.unlock)
+    }
+
+    @Test
+    fun unlocksAClosedVaultAtOnce() {
+        // Closes the vault that was open.
+        app.finishUnlock(engine)
+        val activity = tap().get()
+        assertEquals(PopupUnlockActivity::class.java.name, started(activity))
+        assertEquals("hash", app.unlock!!.login)
+        assertTrue(activity.isFinishing)
+        assertTrue(flutter.calls.isEmpty())
+    }
+
+    @Test
+    fun aSecondTapLeavesTheOpenWindowAlone() {
+        val first = tap().get()
+        val second = tap().get()
+        assertTrue(second.isFinishing)
+        assertFalse(first.isFinishing)
+        assertSame(first, app.selection.get())
+        assertEquals("matches", flutter.calls.single().method.method)
+        assertVaultStaysOpen(second)
     }
 
     @Test

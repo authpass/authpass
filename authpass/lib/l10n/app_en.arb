@@ -2582,6 +2582,14 @@
   "@fieldRename": {
     "description": ""
   },
+  "fieldMoveUp": "Move Up",
+  "@fieldMoveUp": {
+    "description": "menu action: move a custom entry field one position up"
+  },
+  "fieldMoveDown": "Move Down",
+  "@fieldMoveDown": {
+    "description": "menu action: move a custom entry field one position down"
+  },
   "fieldGeneratePassword": "Generate Password …",
   "@fieldGeneratePassword": {
     "description": ""
@@ -5481,21 +5489,21 @@
   "@setupPartPaper": {
     "description": "One of the things to do after creating a vault: having the master password written on paper."
   },
-  "setupPaperHint": "A sheet to fill in with a pen",
+  "setupPaperHint": "Write it down with a pen",
   "@setupPaperHint": {
-    "description": "Below setupPartPaper, if there is no sheet yet."
+    "description": "Below setupPartPaper, if that isn’t done yet."
   },
   "setupPaperTitle": "Is your master password on paper?",
   "@setupPaperTitle": {
-    "description": "Title of a card which suggests to make a sheet of paper with the master password."
+    "description": "Title of a card which suggests to write the master password on paper."
   },
-  "setupPaperText": "A sheet to fill in helps if you ever forget it.",
+  "setupPaperText": "A note in a drawer at home helps if you ever forget it.",
   "@setupPaperText": {
     "description": "Below the title setupPaperTitle."
   },
-  "setupPaperAction": "Make a sheet",
+  "setupPaperAction": "Write it down",
   "@setupPaperAction": {
-    "description": "Button below setupPaperText. Shows the sheet, to print it or copy it by hand."
+    "description": "Button below setupPaperText. Shows what to write on paper, which can also be printed."
   },
   "placeTitle": "{device, select, phone{If you lose this phone} other{If you lose this computer}}",
   "@placeTitle": {
@@ -5732,9 +5740,13 @@
   "@paperTitle": {
     "description": "Title of a page with a sheet to write the master password on."
   },
-  "paperLead": "Print it or copy it by hand. The password goes on it with a pen, AuthPass doesn’t print it.",
+  "paperLead": "Write this on any piece of paper, with your master password. It is your way back if you ever forget the password.",
   "@paperLead": {
-    "description": "Below the title paperTitle."
+    "description": "Below the title paperTitle. \"This\" is what is shown below, for example the name of the vault."
+  },
+  "paperPrintedLead": "Now write your master password on the sheet with a pen. AuthPass doesn’t print it.",
+  "@paperPrintedLead": {
+    "description": "Below the title paperTitle after printing the sheet, instead of paperLead."
   },
   "paperHeading": "My AuthPass vault",
   "@paperHeading": {
@@ -5750,11 +5762,11 @@
   },
   "paperAccount": "Account, and how to get into it",
   "@paperAccount": {
-    "description": "On the sheet of paper, above a line to write on. About the account of the cloud storage."
+    "description": "On the sheet of paper, above a line to write on. About the account of the cloud storage, if AuthPass doesn’t know its name."
   },
   "paperPassword": "Master password",
   "@paperPassword": {
-    "description": "On the sheet of paper, above two lines to write on."
+    "description": "On the sheet of paper, above lines to write on."
   },
   "practiseTitle": "Do you still know your master password?",
   "@practiseTitle": {
@@ -5839,17 +5851,17 @@
       }
     }
   },
-  "paperPrint": "Print",
+  "paperPrint": "Print it instead",
   "@paperPrint": {
-    "description": "Button below the sheet on the page paperTitle."
+    "description": "Second button on the page paperTitle, below paperByHand. \"It\" is the sheet of paper."
   },
-  "paperPrintHint": "Choose “Print” in the list which opens now, or send the sheet to a computer.",
+  "paperPrintHint": "To print, choose “Print” in the list which opens, or send the sheet to a computer.",
   "@paperPrintHint": {
     "description": "Below the button paperPrint on a phone. “Print” is the text which the phone uses for it."
   },
-  "paperByHand": "I wrote it by hand",
+  "paperByHand": "I wrote it down",
   "@paperByHand": {
-    "description": "Button on the page paperTitle, instead of printing."
+    "description": "Main button on the page paperTitle, for who copied the sheet by hand."
   },
   "paperFilledIn": "The password is on it",
   "@paperFilledIn": {
@@ -5867,7 +5879,7 @@
   "@oldPasswordTitle": {
     "description": "Title of a dialog after changing the master password."
   },
-  "oldPasswordPaper": "It is still on your sheet at home. Make a new one, or write the new password on it.",
+  "oldPasswordPaper": "It is still on paper at home. Replace it with the new one.",
   "@oldPasswordPaper": {
     "description": "In the dialog oldPasswordTitle, if somebody has the old password on paper."
   },

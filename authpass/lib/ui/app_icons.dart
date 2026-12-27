@@ -67,6 +67,8 @@ abstract final class AppIcons {
   static const IconData memory = Symbols.memory_rounded;
   static const IconData menu = Symbols.menu_rounded;
   static const IconData more = Symbols.more_vert_rounded;
+  static const IconData moveDown = Symbols.arrow_downward_rounded;
+  static const IconData moveUp = Symbols.arrow_upward_rounded;
   static const IconData newFolder = Symbols.create_new_folder_rounded;
   static const IconData open = Symbols.open_in_new_rounded;
   static const IconData openFile = Symbols.folder_open_rounded;
@@ -75,7 +77,6 @@ abstract final class AppIcons {
   static const IconData people = Symbols.group_rounded;
   static const IconData memorize = Symbols.psychology_rounded;
   static const IconData paper = Symbols.edit_note_rounded;
-  static const IconData print = Symbols.print_rounded;
   static const IconData protect = Symbols.enhanced_encryption_rounded;
   static const IconData qrCode = Symbols.qr_code_rounded;
   static const IconData qrCodeScan = Symbols.qr_code_scanner_rounded;

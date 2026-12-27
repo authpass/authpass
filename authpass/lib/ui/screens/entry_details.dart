@@ -41,6 +41,7 @@ import 'package:authpass/utils/otp_migration.dart';
 import 'package:authpass/utils/password_generator.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:authpass/utils/secret_clipboard.dart';
 import 'package:authpass/utils/theme_utils.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
@@ -399,11 +400,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
                   : [
                       PopupMenuItem(
                         value: () {
-                          Clipboard.setData(
-                            ClipboardData(
-                              text: entry.toXml().toXmlString(pretty: true),
-                            ),
-                          );
+                          copySecret(entry.toXml().toXmlString(pretty: true));
                         },
                         child: ListTile(
                           leading: const Icon(AppIcons.bug),
@@ -774,8 +771,9 @@ class _EntryDetailsState extends State<EntryDetails> {
     if (value == null || value.getText() == null) {
       return false;
     }
-    await Clipboard.setData(
-      ClipboardData(text: value.getText() ?? CharConstants.empty),
+    await copyText(
+      value.getText() ?? CharConstants.empty,
+      isSecret: context.read<CommonFields>().isSecret(commonField.key, value),
     );
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -784,6 +782,15 @@ class _EntryDetailsState extends State<EntryDetails> {
     );
     return true;
   }
+
+  /// Whether [key] takes part in manual reordering: a visible custom
+  /// field. Common and TOTP fields keep their fixed places, and passkey
+  /// fields have no row here to move.
+  bool _isMovableField(KdbxKey key, CommonFields commonFields) =>
+      !commonFields.isCommon(key) &&
+      !commonFields.isTotp(key) &&
+      key != commonFields.otpAuthCompat1Settings.key &&
+      !KdbxPasskey.isField(key);
 
   void _initFields(CommonFields commonFields) {
     final fields = widget.fields;
@@ -938,8 +945,13 @@ class _EntryDetailsState extends State<EntryDetails> {
               ),
               const SizedBox(height: 32),
               ..._fieldKeys!
-                  .map(
-                    (f) => EntryField(
+                  .map((f) {
+                    final customKeys = _fieldKeys!
+                        .where((e) => _isMovableField(e.item2, commonFields))
+                        .map((e) => e.item2)
+                        .toList();
+                    final position = customKeys.indexOf(f.item2);
+                    return EntryField(
                       fieldType: commonFields.isTotp(f.item2)
                           ? FieldType.otp
                           : FieldType.string,
@@ -951,8 +963,23 @@ class _EntryDetailsState extends State<EntryDetails> {
                       hasUnsavedEdit: (field) =>
                           _fieldStateFor(field)?._unsavedEdit != null,
                       onValuesMoved: _rebuildFields,
-                    ),
-                  )
+                      onMove: !_isMovableField(f.item2, commonFields)
+                          ? null
+                          : (direction) {
+                              if (widget.fields.moveKey(
+                                f.item2,
+                                direction,
+                                canMove: (key) =>
+                                    _isMovableField(key, commonFields),
+                              )) {
+                                setState(() => _initFields(commonFields));
+                              }
+                            },
+                      canMoveUp: position > 0,
+                      canMoveDown:
+                          position >= 0 && position < customKeys.length - 1,
+                    );
+                  })
                   .expand((el) => [el, const SizedBox(height: 8)]),
               // Its fields are gone from the draft once it was removed here.
               if (vm.passkey case final passkey?
@@ -1199,6 +1226,7 @@ class _EntryDetailsState extends State<EntryDetails> {
     final totpCode = await SimplePromptDialog(
       title: loc.otpPromptTitle,
       helperText: loc.otpPromptHelperText,
+      isSecret: true,
     ).show(context);
     if (totpCode == null) {
       return null;
@@ -1496,6 +1524,9 @@ class EntryField extends StatefulWidget {
     required this.onValuesMoved,
     this.hasUnsavedEdit,
     this.pendingEdits,
+    this.onMove,
+    this.canMoveUp = false,
+    this.canMoveDown = false,
   });
 
   final FieldType fieldType;
@@ -1519,6 +1550,13 @@ class EntryField extends StatefulWidget {
   /// it a new state).
   final Map<KdbxKey, String>? pendingEdits;
 
+  /// Move this field one step in the given direction (-1 or 1) among the
+  /// custom fields. Null for common fields, which keep their fixed places.
+  final ValueChanged<int>? onMove;
+
+  final bool canMoveUp;
+  final bool canMoveDown;
+
   @override
   _EntryFieldState createState() =>
       // ignore: no_logic_in_create_state
@@ -1534,6 +1572,8 @@ enum EntryAction {
   show,
   passwordGenerator,
   generateEmail,
+  moveUp,
+  moveDown,
 }
 
 abstract class FieldDelegate {
@@ -1576,6 +1616,10 @@ class _EntryFieldState extends State<EntryField>
     }
     return value is ProtectedValue;
   }
+
+  /// Whether the value must not show up in a preview of what was copied.
+  bool get _isSecret =>
+      _isProtected || _commonFields.isSecret(widget.fieldKey, _fieldValue);
 
   final Map<KdbxKey, String> _ownPendingEdits = {};
 
@@ -1883,6 +1927,12 @@ class _EntryFieldState extends State<EntryField>
           });
         }
         break;
+      case EntryAction.moveUp:
+        widget.onMove?.call(-1);
+        break;
+      case EntryAction.moveDown:
+        widget.onMove?.call(1);
+        break;
       case EntryAction.delete:
         _pendingText = null;
         widget.entry.removeString(widget.fieldKey);
@@ -1936,6 +1986,24 @@ class _EntryFieldState extends State<EntryField>
           title: Text(loc.fieldRename),
         ),
       ),
+      if (widget.onMove != null) ...[
+        PopupMenuItem(
+          value: EntryAction.moveUp,
+          enabled: widget.canMoveUp,
+          child: ListTile(
+            leading: const Icon(AppIcons.moveUp),
+            title: Text(loc.fieldMoveUp),
+          ),
+        ),
+        PopupMenuItem(
+          value: EntryAction.moveDown,
+          enabled: widget.canMoveDown,
+          child: ListTile(
+            leading: const Icon(AppIcons.moveDown),
+            title: Text(loc.fieldMoveDown),
+          ),
+        ),
+      ],
       PopupMenuItem(
         value: EntryAction.passwordGenerator,
         child: ListTile(
@@ -1988,7 +2056,7 @@ class _EntryFieldState extends State<EntryField>
       return;
     }
     final length = appData.passwordGeneratorLength ?? 16;
-    _generatedPassword(
+    await _generatedPassword(
       PasswordGenerator.singleton().generatePassword(
         CharacterSet.forQuickGeneration(appData.passwordGeneratorCharacterSets),
         length,
@@ -2013,11 +2081,11 @@ class _EntryFieldState extends State<EntryField>
       context,
     ).push(PasswordGeneratorScreen.route(finishButton: FinishButtonStyle.done));
     if (password != null && mounted) {
-      _generatedPassword(password);
+      await _generatedPassword(password);
     }
   }
 
-  void _generatedPassword(String password) {
+  Future<void> _generatedPassword(String password) async {
     setState(() {
       _pendingText = null;
       _isValueObscured = false;
@@ -2039,14 +2107,16 @@ class _EntryFieldState extends State<EntryField>
         state.didChange(password);
       }
     });
-    copyValue();
+    // Also a secret in a field without protection.
+    await copySecret(password);
+    _showCopied();
   }
 
+  void _showCopied() => _highlightWidgetKey.currentState?.triggerHighlight();
+
   Future<bool> copyValue() async {
-    _highlightWidgetKey.currentState!.triggerHighlight();
-    await Clipboard.setData(
-      ClipboardData(text: _valueCurrent ?? CharConstants.empty),
-    );
+    await copyText(_valueCurrent ?? CharConstants.empty, isSecret: _isSecret);
+    _showCopied();
     return true;
   }
 
@@ -2098,15 +2168,18 @@ class _EntryFieldState extends State<EntryField>
   }
 
   Widget _buildStringEntryFieldEditor() {
-    return StringEntryFieldEditor(
-      onSaved: (_) => _saveEdit(),
-      isProtected: _isProtected,
-      fieldKey: widget.fieldKey,
-      commonField: widget.commonField,
-      controller: _controller,
-      formFieldKey: _formFieldKey,
-      focusNode: _focusNode,
-      delegate: this,
+    return SecretTextField(
+      isSecret: _isSecret,
+      child: StringEntryFieldEditor(
+        onSaved: (_) => _saveEdit(),
+        isProtected: _isProtected,
+        fieldKey: widget.fieldKey,
+        commonField: widget.commonField,
+        controller: _controller,
+        formFieldKey: _formFieldKey,
+        focusNode: _focusNode,
+        delegate: this,
+      ),
     );
   }
 
@@ -2189,8 +2262,8 @@ class _OtpEntryFieldState extends _EntryFieldState {
     if (otp == null) {
       return false;
     }
-    _highlightWidgetKey.currentState!.triggerHighlight();
-    await Clipboard.setData(ClipboardData(text: otp.code));
+    await copySecret(otp.code);
+    _showCopied();
     return true;
   }
 
@@ -2211,7 +2284,7 @@ class _OtpEntryFieldState extends _EntryFieldState {
   Future<void> _handleMenuEntrySelected(EntryAction entryAction) async {
     if (entryAction == EntryAction.copyRawData) {
       try {
-        await Clipboard.setData(ClipboardData(text: _valueCurrent));
+        await copySecret(_valueCurrent);
       } on FormatException {
         if (mounted) {
           context.showSnackBar(AppLocalizations.of(context).otpInvalidKeyBody);
@@ -2352,6 +2425,7 @@ class StringEntryFieldEditor extends StatelessWidget {
           controller: controller,
           onChanged: (_) => AndroidPopupSession.userEdit(),
           onSaved: onSaved,
+          contextMenuBuilder: SecretTextField.contextMenu,
         ),
         ValueListenableBuilder<TextEditingValue>(
           valueListenable: controller!,

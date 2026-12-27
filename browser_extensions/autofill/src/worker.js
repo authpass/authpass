@@ -1,6 +1,9 @@
 importScripts('site.js', 'fields.js', 'profile.js');
 
 let pending;
+// AuthPass answers one request at a time and drops any other. This is our own
+// question after an unanswered request, which the next request waits for.
+let checking;
 let nextFieldPrompt = 0;
 
 function finish(request, text = '—', title = chrome.runtime.getManifest().action.default_title) {
@@ -19,7 +22,8 @@ async function unanswered(request) {
   if (pending !== request) return;
   finish(request, '!', 'AuthPass did not fill this page. Open AuthPass, then try again');
   try {
-    const { codes, frames } = await pairingStatus(await profileStore());
+    checking = profileStore().then(profile => pairingStatus(profile));
+    const { codes, frames } = await checking;
     if (pending) return;
     // AuthPass 1.10.0 fills logins, but refuses to answer these requests.
     if (request.step === 'code' && codes !== true) notice = 'old-app';
@@ -265,6 +269,7 @@ async function connect(request, step) {
   const { page } = request;
   const profile = await profileStore();
   if (!profile) return unanswered(request);
+  await checking?.catch(() => {});
   const above = request.chain.slice(1).map(({ origin }) => origin);
   const signed = await signedRequest(profile, step, request.origin, undefined, undefined,
     above.length ? above : undefined);

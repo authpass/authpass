@@ -1,9 +1,11 @@
+import 'dart:async';
+
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/group_list.dart';
 import 'package:authpass/ui/widgets/duplicate_uuid_repair.dart';
 import 'package:authpass/utils/dialog_utils.dart';
-import 'package:flutter/services.dart';
+import 'package:authpass/utils/secret_clipboard.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,9 +35,25 @@ bool copySelectedText(BuildContext context) {
   if (!selection.isValid || selection.isCollapsed) {
     return false;
   }
-  Clipboard.setData(ClipboardData(text: selection.textInside(text)));
-  context.showSnackBar(AppLocalizations.of(context).copiedToClipboard);
+  unawaited(
+    _copyAndSay(
+      context,
+      selection.textInside(text),
+      isSecret: SecretTextField.contains(field),
+    ),
+  );
   return true;
+}
+
+Future<void> _copyAndSay(
+  BuildContext context,
+  String text, {
+  required bool isSecret,
+}) async {
+  await copyText(text, isSecret: isSecret);
+  if (context.mounted) {
+    context.showSnackBar(AppLocalizations.of(context).copiedToClipboard);
+  }
 }
 
 Future<void> openEntryUrl(BuildContext context, String url) async {
