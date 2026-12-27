@@ -75,6 +75,9 @@ class _GeneratePasswordState extends State<GeneratePassword> {
   late PasswordRecipe _recipe;
   late String _password;
 
+  /// Takes a while for a long password, so only once for each.
+  (String, PasswordRating?)? _rated;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -138,6 +141,9 @@ class _GeneratePasswordState extends State<GeneratePassword> {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final isWords = _recipe.isWords;
+    if (_rated?.$1 != _password) {
+      _rated = (_password, PasswordRating.of(_password));
+    }
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       child: Column(
@@ -145,10 +151,7 @@ class _GeneratePasswordState extends State<GeneratePassword> {
         children: [
           _PasswordPanel(password: _password),
           const SizedBox(height: 14),
-          PasswordStrengthDisplay(
-            strength: PasswordRating.of(_password),
-            compact: true,
-          ),
+          PasswordStrengthDisplay(strength: _rated!.$2, compact: true),
           const SizedBox(height: 18),
           _Buttons(
             first: switch (widget.onUse) {
@@ -211,6 +214,10 @@ class _GeneratePasswordState extends State<GeneratePassword> {
   List<Widget> _buildLength(AppLocalizations loc) {
     final theme = Theme.of(context);
     final length = _recipe.length;
+    final sliderLength = length.clamp(
+      PasswordRecipe.minLength,
+      _maxSliderLength,
+    );
     return [
       Row(
         children: [
@@ -221,21 +228,27 @@ class _GeneratePasswordState extends State<GeneratePassword> {
           ),
           Tooltip(
             message: loc.customLength,
-            child: InkWell(
-              onTap: _typeLength,
-              borderRadius: BorderRadius.circular(6),
-              child: Container(
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                alignment: AlignmentDirectional.centerEnd,
-                child: Text(
-                  length.toString(),
-                  style: AuthPassTheme.monoStyle.merge(
-                    theme.textTheme.titleMedium?.copyWith(
-                      fontFamily: AuthPassTheme.monoFontFamily,
-                      fontWeight: FontWeight.w700,
-                      decoration: TextDecoration.underline,
-                      decorationStyle: TextDecorationStyle.dashed,
-                      decorationColor: theme.colorScheme.outline,
+            child: Semantics(
+              button: true,
+              child: InkWell(
+                onTap: _typeLength,
+                borderRadius: BorderRadius.circular(6),
+                child: Container(
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Text(
+                    length.toString(),
+                    style: AuthPassTheme.monoStyle.merge(
+                      theme.textTheme.titleMedium?.copyWith(
+                        fontFamily: AuthPassTheme.monoFontFamily,
+                        fontWeight: FontWeight.w700,
+                        decoration: TextDecoration.underline,
+                        decorationStyle: TextDecorationStyle.dashed,
+                        decorationColor: theme.colorScheme.outline,
+                      ),
                     ),
                   ),
                 ),
@@ -249,13 +262,15 @@ class _GeneratePasswordState extends State<GeneratePassword> {
           label: loc.length,
           child: Slider(
             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
-            value: length
-                .clamp(PasswordRecipe.minLength, _maxSliderLength)
-                .toDouble(),
+            value: sliderLength.toDouble(),
             min: PasswordRecipe.minLength.toDouble(),
             max: _maxSliderLength.toDouble(),
             divisions: _maxSliderLength - PasswordRecipe.minLength,
-            semanticFormatterCallback: (_) => length.toString(),
+            // Also asked for the next values. A typed length can be more than
+            // the slider shows.
+            semanticFormatterCallback: (value) =>
+                (value.round() == sliderLength ? length : value.round())
+                    .toString(),
             onChanged: (value) =>
                 _change(_recipe.copyWith(length: value.round())),
           ),

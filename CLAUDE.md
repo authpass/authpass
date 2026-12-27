@@ -135,7 +135,7 @@ The mail of AuthPass Cloud is in `lib/ui/screens/mail/`. Its places are the inbo
 
 An entry opens in `EntryView` (`lib/ui/screens/entry_view.dart`), which only reads and copies. `EntryDetails` is the form behind the Edit button, and what a new entry starts with. Its parts are in `entry_form.dart`. A value has its label above and its buttons inside the box (`EntryFormPart`, `EntryValueBox`). `EntryFieldDraft` keeps everything until Save, also the order of the fields. Whoever drags a field moves only its name, because the field would lose a text which isn't saved yet.
 
-`PasswordRecipe` (`lib/utils/password_generator.dart`) is what a new password is made of: characters or words. `AppData.passwordRecipe` is the one used last. Take it for every new password. `GeneratePassword` is both the page of the generator and the sheet of the form, and only remembers a recipe once its password is used.
+`PasswordRecipe` (`lib/utils/password_generator.dart`) is what a new password is made of: characters or words. `AppData.passwordRecipe` is the one used last. Take it for every new password in the app. `GeneratePassword` is both the page of the generator and the sheet of the form, and only remembers a recipe once its password is used.
 
 The page about a vault is `ManageFileScreen`, with its parts in `lib/ui/screens/vault/`. `AppNavigation.showVault` leads to it. What it says about the master password (`MasterPasswordRating`) stays in memory: never log it, and never store it unencrypted. `VaultProtection` (`lib/bloc/kdbx/vault_protection.dart`) is how much work a guess takes. New vaults get `VaultProtection.standard`. Change it only with `KdbxBloc.saveFile(updateProtection:)`, which undoes it if saving fails.
 

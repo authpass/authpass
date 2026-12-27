@@ -90,6 +90,32 @@ void main() {
     expect(password(tester), isNot(first));
   });
 
+  testWidgets('tells screen readers the length', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final appData = await show(tester);
+    expect(
+      tester.getSemantics(find.byType(Slider)),
+      isSemantics(
+        label: loc.length,
+        value: '20',
+        increasedValue: '21',
+        decreasedValue: '19',
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('20')),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    // More than the slider has.
+    await appData.update((b, _) => b.passwordGeneratorLength = 64);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.byType(Slider)),
+      isSemantics(value: '64', decreasedValue: '39'),
+    );
+    semantics.dispose();
+  });
+
   testWidgets('remembers how a copied password was made', (tester) async {
     final copies = recordCopiesOnAndroid();
     await show(tester);
