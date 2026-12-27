@@ -137,6 +137,8 @@ components. Change the manifest's service worker to `worker-<version>.js`
 in the same commit. The packager reads `src/worker.js` and emits that
 filename so reloading an unpacked build cannot reuse the old worker URL.
 The options page and ZIP filename read this version directly.
+The manifest asks for Chrome 137, the first version whose Web Crypto has Ed25519.
+Pairing needs it.
 Record the extension version, source commit, tested companion builds and
 bridge protocol together. The build never uploads or publishes anything.
 
