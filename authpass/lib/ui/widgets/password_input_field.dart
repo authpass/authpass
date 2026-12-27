@@ -3,6 +3,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/utils/constants.dart';
+import 'package:authpass/utils/secret_clipboard.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Validator which reports [message] for the value which was just rejected as
@@ -86,43 +87,46 @@ class _PasswordInputFieldState extends State<PasswordInputField> {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    return TextFormField(
-      autofocus: widget.autofocus,
-      focusNode: widget.focusNode,
-      controller: widget.controller,
-      onFieldSubmitted: widget.onFieldSubmitted,
-      textInputAction: widget.textInputAction,
-      scrollPadding: widget.scrollPadding,
-      decoration: widget.decoration.copyWith(
-        label: Text(
-          widget.labelText,
-          semanticsLabel: widget.semanticsLabel,
-          overflow: TextOverflow.ellipsis,
+    return SecretTextField(
+      child: TextFormField(
+        autofocus: widget.autofocus,
+        focusNode: widget.focusNode,
+        controller: widget.controller,
+        onFieldSubmitted: widget.onFieldSubmitted,
+        textInputAction: widget.textInputAction,
+        scrollPadding: widget.scrollPadding,
+        decoration: widget.decoration.copyWith(
+          label: Text(
+            widget.labelText,
+            semanticsLabel: widget.semanticsLabel,
+            overflow: TextOverflow.ellipsis,
+          ),
+          suffixIcon: widget.canReveal
+              ? IconButton(
+                  icon: _obscureText
+                      ? const Icon(AppIcons.visible)
+                      : const Icon(AppIcons.hidden),
+                  onPressed: () {
+                    setState(() {
+                      _obscureText = !_obscureText;
+                    });
+                  },
+                  tooltip: loc.passwordPlainText,
+                )
+              : null,
         ),
-        suffixIcon: widget.canReveal
-            ? IconButton(
-                icon: _obscureText
-                    ? const Icon(AppIcons.visible)
-                    : const Icon(AppIcons.hidden),
-                onPressed: () {
-                  setState(() {
-                    _obscureText = !_obscureText;
-                  });
-                },
-                tooltip: loc.passwordPlainText,
-              )
-            : null,
+        autocorrect: false,
+        autovalidateMode: widget.autovalidateMode,
+        obscureText: _obscureText,
+        style: AuthPassTheme.monoStyle.merge(widget.style),
+        validator: widget.validator,
+        onEditingComplete: widget.onEditingComplete,
+        onChanged: (value) {
+          AndroidPopupSession.userEdit();
+          widget.onChanged?.call(value);
+        },
+        contextMenuBuilder: SecretTextField.contextMenu,
       ),
-      autocorrect: false,
-      autovalidateMode: widget.autovalidateMode,
-      obscureText: _obscureText,
-      style: AuthPassTheme.monoStyle.merge(widget.style),
-      validator: widget.validator,
-      onEditingComplete: widget.onEditingComplete,
-      onChanged: (value) {
-        AndroidPopupSession.userEdit();
-        widget.onChanged?.call(value);
-      },
     );
   }
 }
