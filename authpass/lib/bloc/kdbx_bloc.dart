@@ -552,9 +552,7 @@ class KdbxBloc {
   /// Whether AuthPass was turned on in System Settings, when last looked at.
   bool? _macAutofillOn;
 
-  /// Only set by tests. [FlutterArgon2] throws while looking up its symbols
-  /// outside a real app, which would otherwise make the bloc impossible to
-  /// construct in a unit test.
+  /// Only set by tests, for example to replace Argon2 where it takes too long.
   final KdbxFormat? _kdbxFormatOverride;
   late final KdbxFormat kdbxFormat =
       _kdbxFormatOverride ?? KdbxFormat(FlutterArgon2());

@@ -1,6 +1,4 @@
 PODS:
-  - argon2_ffi (0.0.1):
-    - Flutter
   - autofill_service (0.0.1):
     - Flutter
   - biometric_storage (0.0.1):
@@ -14,7 +12,6 @@ PODS:
     - Flutter
 
 DEPENDENCIES:
-  - argon2_ffi (from `.symlinks/plugins/argon2_ffi/ios`)
   - autofill_service (from `.symlinks/plugins/autofill_service/ios`)
   - biometric_storage (from `.symlinks/plugins/biometric_storage/ios`)
   - file_picker_writable (from `.symlinks/plugins/file_picker_writable/ios`)
@@ -23,8 +20,6 @@ DEPENDENCIES:
   - open_file_ios (from `.symlinks/plugins/open_file_ios/ios`)
 
 EXTERNAL SOURCES:
-  argon2_ffi:
-    :path: ".symlinks/plugins/argon2_ffi/ios"
   autofill_service:
     :path: ".symlinks/plugins/autofill_service/ios"
   biometric_storage:
@@ -39,7 +34,6 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/open_file_ios/ios"
 
 SPEC CHECKSUMS:
-  argon2_ffi: f1be41573e3fb81c2ad41459e6cc85bea1bac2e2
   autofill_service: 7c1cf7a0e12475f3d04a9afcbbc4f56235ddf751
   biometric_storage: 662167ef947fba48891850f0b3042f892a839e9a
   file_picker_writable: 3a458aa8cdb7c1378cb3e8ec0543ead87a77d0be
