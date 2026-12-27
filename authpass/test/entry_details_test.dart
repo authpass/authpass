@@ -583,6 +583,44 @@ void main() {
       expect(draftKeys(), ['Alpha', 'Beta', 'Gamma', 'Delta']);
     });
 
+    test('only a move which happened reports a change', () {
+      var changes = 0;
+      final draft = EntryFieldDraft(entry, onChanged: () => changes++);
+      draft.moveKey(KdbxKey('Alpha'), -1, canMove: (_) => true);
+      expect(changes, 0);
+      draft.moveKey(KdbxKey('Alpha'), 1, canMove: (_) => true);
+      expect(changes, 1);
+    });
+
+    test('a field added elsewhere and then moved there is followed', () {
+      entry.setString(KdbxKey('Epsilon'), PlainValue('e'));
+      draft.refresh(hasPendingEdit: (_) => false);
+      expect(draftKeys(), ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon']);
+      entry.reorderStrings([KdbxKey('Epsilon')]);
+      draft.refresh(hasPendingEdit: (_) => false);
+      expect(draftKeys(), ['Epsilon', 'Alpha', 'Beta', 'Gamma', 'Delta']);
+    });
+
+    test('a field takes the place of another one', () {
+      bool canMove(KdbxKey key) => key.key != 'Beta';
+      bool moveTo(String key, String target) =>
+          draft.moveTo(KdbxKey(key), KdbxKey(target), canMove: canMove);
+      expect(moveTo('Delta', 'Alpha'), isTrue);
+      // Beta can't be moved and stays the second one.
+      expect(draftKeys(), ['Delta', 'Beta', 'Alpha', 'Gamma']);
+      expect(moveTo('Delta', 'Gamma'), isTrue);
+      expect(draftKeys(), ['Alpha', 'Beta', 'Gamma', 'Delta']);
+      for (final (key, target) in [
+        ('Alpha', 'Alpha'),
+        ('Alpha', 'Beta'),
+        ('Beta', 'Alpha'),
+        ('Alpha', 'Missing'),
+      ]) {
+        expect(moveTo(key, target), isFalse);
+      }
+      expect(draftKeys(), entryKeys());
+    });
+
     test('a move skips a field deleted in the draft', () {
       draft.removeString(KdbxKey('Beta'));
       expect(draft.moveKey(KdbxKey('Alpha'), 1, canMove: (_) => true), isTrue);
@@ -636,6 +674,77 @@ void main() {
       expect(draft.getString(KdbxKey('Beta'))?.getText(), 'edited');
       expect(entryKeys(), ['Delta', 'Gamma', 'Beta', 'Alpha']);
       expect(entry.getString(KdbxKey('Beta'))?.getText(), 'b');
+    });
+
+    group('a change of the fields elsewhere', () {
+      final typed = PlainValue('typed');
+      Set<KdbxKey> refresh() => draft.refresh(hasPendingEdit: (_) => false);
+      void renameElsewhere() =>
+          entry.renameKey(KdbxKey('Beta'), KdbxKey('Zeta'));
+
+      for (final refreshed in [true, false]) {
+        final when = refreshed ? 'after a refresh' : 'without a refresh';
+
+        test('keeps the place of a renamed field $when', () {
+          renameElsewhere();
+          if (refreshed) {
+            refresh();
+            expect(draftKeys(), ['Alpha', 'Zeta', 'Gamma', 'Delta']);
+          }
+          draft.setString(KdbxKey('Alpha'), typed);
+          expect(draft.commit(), isTrue);
+          expect(entryKeys(), ['Alpha', 'Zeta', 'Gamma', 'Delta']);
+          expect(draftKeys(), entryKeys());
+        });
+
+        test('keeps a rename next to a move in this editor $when', () {
+          renameElsewhere();
+          draft.moveKey(KdbxKey('Delta'), -1, canMove: (_) => true);
+          if (refreshed) {
+            refresh();
+          }
+          expect(draft.commit(), isTrue);
+          expect(entryKeys(), ['Alpha', 'Zeta', 'Delta', 'Gamma']);
+          expect(draftKeys(), entryKeys());
+        });
+
+        test('ignores a new spelling next to a move $when', () {
+          entry.renameKey(KdbxKey('Beta'), KdbxKey('BETA'));
+          draft.moveKey(KdbxKey('Delta'), -1, canMove: (_) => true);
+          if (refreshed) {
+            refresh();
+          }
+          expect(draft.commit(), isTrue);
+          expect(entryKeys(), ['Alpha', 'BETA', 'Delta', 'Gamma']);
+        });
+
+        test('leaves a new field where it was put $when', () {
+          draft.setString(KdbxKey('New'), typed);
+          draft.moveKey(KdbxKey('New'), -1, canMove: (_) => true);
+          expect(draftKeys(), ['Alpha', 'Beta', 'Gamma', 'New', 'Delta']);
+          entry.reorderStrings(
+            ['Beta', 'Alpha', 'Gamma', 'Delta'].map(KdbxKey.new),
+          );
+          if (refreshed) {
+            refresh();
+          }
+          expect(draft.commit(), isTrue);
+          expect(entryKeys(), ['Beta', 'Alpha', 'Gamma', 'New', 'Delta']);
+        });
+      }
+
+      test('is not taken for a move in this editor', () {
+        renameElsewhere();
+        refresh();
+        entry.reorderStrings(
+          ['Zeta', 'Delta', 'Gamma', 'Alpha'].map(KdbxKey.new),
+        );
+        refresh();
+        expect(draftKeys(), ['Zeta', 'Delta', 'Gamma', 'Alpha']);
+        draft.setString(KdbxKey('Alpha'), typed);
+        expect(draft.commit(), isTrue);
+        expect(entryKeys(), ['Zeta', 'Delta', 'Gamma', 'Alpha']);
+      });
     });
 
     test('a rename keeps the field in place after commit', () {
@@ -1780,6 +1889,87 @@ void main() {
       await save(tester);
       expect(textOf(entry, 'Bar'), 'ab');
       expect(entry.getString(KdbxKey('Foo')), isNull);
+    });
+
+    testWidgets('moving a field keeps its unsaved text and is saved', (
+      tester,
+    ) async {
+      final loc = AppLocalizationsEn();
+      final bloc = _FakeKdbxBloc();
+      final entry = await pumpEntry(
+        tester,
+        bloc: bloc,
+        extra: {
+          KdbxKey('Foo'): PlainValue('foo'),
+          KdbxKey('Bar'): PlainValue('bar'),
+          KdbxKey('Baz'): PlainValue('baz'),
+        },
+      );
+      List<String> entryKeys() =>
+          entry.stringEntries.map((e) => e.key.key).toList();
+      double top(String name) => tester.getTopLeft(fieldNamed(name)).dy;
+      await type(tester, fieldNamed('Foo'), 'foo edited');
+      await tester.tap(
+        find.descendant(
+          of: fieldNamed('Foo'),
+          matching: find.byIcon(AppIcons.more),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // The first custom field cannot move up.
+      expect(
+        tester
+            .widget<PopupMenuItem<EntryAction>>(
+              find.widgetWithText(
+                PopupMenuItem<EntryAction>,
+                loc.fieldMoveUp,
+              ),
+            )
+            .enabled,
+        isFalse,
+      );
+      await tester.tap(find.text(loc.fieldMoveDown));
+      await tester.pumpAndSettle();
+      expect(top('Bar'), lessThan(top('Foo')));
+      expect(top('Foo'), lessThan(top('Baz')));
+      expect(
+        find.descendant(
+          of: fieldNamed('Foo'),
+          matching: find.text('foo edited'),
+        ),
+        findsOneWidget,
+      );
+      // Like every other edit, the move stays in the form until Save.
+      expect(entryKeys(), ['Password', 'Title', 'Foo', 'Bar', 'Baz']);
+      await save(tester);
+      expect(bloc.saves, 1);
+      expect(entryKeys(), ['Password', 'Title', 'Bar', 'Foo', 'Baz']);
+      expect(textOf(entry, 'Foo'), 'foo edited');
+      expect(textOf(entry, 'Bar'), 'bar');
+      expect(textOf(entry, 'Baz'), 'baz');
+    });
+
+    testWidgets('a move alone counts as an edit and is saved', (tester) async {
+      final bloc = _FakeKdbxBloc();
+      final entry = await pumpEntry(
+        tester,
+        bloc: bloc,
+        extra: {
+          KdbxKey('Foo'): PlainValue('foo'),
+          KdbxKey('Bar'): PlainValue('bar'),
+        },
+      );
+      expect(bloc.holding, isFalse);
+      await menu(tester, fieldNamed('Bar'), AppLocalizationsEn().fieldMoveUp);
+      expect(bloc.holding, isTrue);
+      await save(tester);
+      expect(bloc.saves, 1);
+      expect(entry.stringEntries.map((e) => e.key.key).toList(), [
+        'Password',
+        'Title',
+        'Bar',
+        'Foo',
+      ]);
     });
 
     testWidgets('renaming a custom field onto an empty default field keeps '

@@ -81,6 +81,8 @@ void main() {
   }
 
   Future<void> save(WidgetTester tester) async {
+    // The button follows the last edit.
+    await tester.pump();
     await tester.runAsync(() async {
       await tester.tap(find.text(loc.saveButtonLabel));
       await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -252,6 +254,10 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
       await tester.pumpAndSettle();
       expect(sheet, findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(loc.entryShowValue(loc.fieldPassword)));
+      await tester.pumpAndSettle();
       expect(within('Password', find.text('typed')), findsOneWidget);
     });
   });
