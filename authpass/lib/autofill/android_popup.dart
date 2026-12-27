@@ -383,9 +383,15 @@ class AndroidPopupSession {
           autofillLoginHash(choice.reference.target!, key),
         ],
       ],
+      // One for each label, so that no login gets the permission of another one.
       'permits': [
         for (final choice in _choices) ...[
-          ?request.permit(choice.reference.target!),
+          request.permit(choice.reference.target!),
+        ],
+      ],
+      'addresses': [
+        for (final choice in _choices) ...[
+          request.addresses(choice.reference.target!),
         ],
       ],
       'search': loc.autofillSearch,
@@ -454,7 +460,10 @@ class AndroidPopupSession {
       'label': result.label,
       'saved': result.destination!,
       'permit': ?target.permit(entry),
-      if (target.isVerified(entry)) ...{'verified': true},
+      if (target.isVerified(entry)) ...{
+        'verified': true,
+        'addresses': target.addresses(entry)!,
+      },
       if (result.link != null) ...{'canRemember': true},
     };
   }

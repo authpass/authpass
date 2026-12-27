@@ -1191,6 +1191,7 @@ void main() {
           'label': 'Exact · s•••',
           'saved': 'https://login.example.com',
           'verified': true,
+          'addresses': ['https://login.example.com'],
         },
       ]);
       expect(await share(1, 1, confirmed: false), {'password': 'dummy'});
@@ -1198,6 +1199,48 @@ void main() {
       await search(2, 1, 'related');
       expect(await share(2, 1, confirmed: false), isNull);
       expect(await share(2, 1), {'password': 'dummy'});
+    });
+
+    testWidgets('the native side gets every address to check a website', (
+      tester,
+    ) async {
+      final entry = add('Account', 'https://login.example.com/path');
+      // The window shows only the first three.
+      for (final (index, host) in const ['a', 'b', 'c'].indexed) {
+        entry.setString(
+          KdbxKey('KP2A_URL_$index'),
+          PlainValue('https://$host.example.com'),
+        );
+      }
+      entry
+        ..setString(KdbxKeyCommon.URL, PlainValue('https://d.example.com'))
+        ..setString(
+          KdbxKey('KP2A_URL_3'),
+          PlainValue('https://login.example.com/path'),
+        );
+      await tester.pump();
+      final matches =
+          await invoke('matches', {
+                'id': 1,
+                'previews': true,
+                'requester': 'com.android.chrome',
+                'webDomains': [site],
+                'trustedBrowser': true,
+                'webTargetsCovered': true,
+              })
+              as Map<Object?, Object?>;
+      expect(matches['labels'], ['Account · s•••']);
+      final addresses = (matches['addresses']! as List).single as List;
+      expect(addresses, hasLength(5));
+      expect(addresses, contains('https://login.example.com'));
+      final row = ((await search(1, 1, 'account'))!['rows']! as List).single;
+      row as Map;
+      expect(row['saved'], isNot(contains('login.example.com')));
+      expect(row['verified'], isTrue);
+      expect(row['addresses'], addresses);
+
+      final app = await menu(2) as Map<Object?, Object?>;
+      expect(app['addresses'], isEmpty);
     });
 
     testWidgets('an allowed login matches its app without a link', (
@@ -1261,6 +1304,48 @@ void main() {
             await menu(id, permission: permission(allowed: allowed))
                 as Map<Object?, Object?>;
         expect(matches['labels'], labels);
+      }
+    });
+
+    testWidgets('logins without an id never share a permission', (
+      tester,
+    ) async {
+      for (final (index, damage) in <void Function(XmlElement)>[
+        (id) => id.children.clear(),
+        (id) => id.remove(),
+        (id) => id.innerText = KdbxUuid.NIL.uuid,
+      ].indexed) {
+        final entry = add('Damaged $index', link);
+        damage(entry.node.getElement('UUID')!);
+        final linked = add('Linked $index', link);
+        // They are no duplicates for the vault, so AutoFill still uses it.
+        expect(file.findDuplicateUuidObjects(), isEmpty);
+        await tester.pump();
+        final forged = {
+          ...permission(allowed: [linked]),
+          'allowed': [
+            permit(linked),
+            '--:${autofillLoginHash(entry, permitKey)}',
+            'AA:${autofillLoginHash(entry, permitKey)}',
+          ],
+        };
+        final matches =
+            await menu(index, permission: forged) as Map<Object?, Object?>;
+        expect(matches['labels'], [
+          'Damaged $index · s•••',
+          'Linked $index · s•••',
+        ]);
+        // The second one stays with its own login.
+        expect(matches['permits'], [null, permit(linked)]);
+        final result = await search(index, 1, 'damaged $index');
+        expect(result!['rows'], [
+          {'label': 'Damaged $index · s•••', 'saved': link},
+        ]);
+        expect(await share(index, 1, confirmed: false), isNull);
+        expect(await share(index, 1), isNotNull);
+        for (final done in [entry, linked]) {
+          done.removeString(KdbxKeyCommon.URL);
+        }
       }
     });
 
@@ -1795,6 +1880,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(find.byType(CheckboxListTile), findsNothing);
+  });
+
+  testWidgets('a login without an id has no checkbox', (tester) async {
+    add('Account').node.getElement('UUID')!.children.clear();
+    appRequest(permission());
+    await picker(tester);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CheckboxListTile), findsNothing);
+    await tester.tap(find.text('Share once'));
+    await tester.pumpAndSettle();
+    expect(sent.single.arguments, {
+      'username': 'synthetic',
+      'password': 'dummy',
+    });
   });
 
   testWidgets('a website cannot be added after an unlock', (tester) async {

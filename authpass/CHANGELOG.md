@@ -17,6 +17,7 @@ release notes. Untagged entries go everywhere.
 * CSV import and export. Thanks to 01000001x01001110x01010011x01001000.
 * Fix some one-time codes, and freezing with some passwords.
 * [android, ios, linux, macos, windows] Says if a vault needs too much memory.
+* [android] AutoFill: always allow a login in an app or on a website, and AuthPass doesn't ask again. Android 12 or later.
 * [android] Fix AutoFill menus in dark mode.
 * [linux] Usage statistics include the name of your Linux distribution and desktop. You can turn them off in the settings.
 * [linux] Fix the Snap, which didn't start. It is only for Intel and AMD processors.

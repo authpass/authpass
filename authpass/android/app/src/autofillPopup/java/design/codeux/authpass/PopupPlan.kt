@@ -23,6 +23,13 @@ internal data class PopupPlan(
         "webTargetsCovered" to (site != null),
         "username" to (username != null)
     )
+
+    /** Whether a login with these [addresses] is saved for exactly the website
+     * that asks. Dart decides the same. Always false for an app. */
+    fun isSavedIn(addresses: Any?): Boolean {
+        if (site == null || !site.scheme.equals("https", ignoreCase = true)) return false
+        return "https://${site.domain.lowercase()}" in (addresses as? List<*>).orEmpty()
+    }
 }
 
 private val passwordTypes = setOf(

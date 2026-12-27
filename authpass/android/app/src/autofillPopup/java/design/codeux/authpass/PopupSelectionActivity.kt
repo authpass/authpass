@@ -67,8 +67,9 @@ class PopupSelectionActivity : Activity() {
         menu.selecting = true
         val index = menu.tokens.indexOf(token)
         if (index == menu.labels.size) return search(menu)
-        val choice = Selection(index, menu.labels[index], "androidapp://${menu.data["target"]}",
-            verified = menu.plan.site != null, permit = menu.permit(index))
+        val saved = if (menu.plan.site == null) "androidapp://${menu.data["target"]}" else ""
+        val choice = Selection(index, menu.labels[index], saved,
+            verified = menu.verified(index), permit = menu.permit(index))
         choose(menu, choice)
     }
 
@@ -129,7 +130,8 @@ class PopupSelectionActivity : Activity() {
                 // It was deleted, or is for another app or website now.
                 ?: return@call search(menu, old = true)
             confirm(menu, Selection(0, found["label"] as String, found["saved"] as String, revision,
-                verified = found["verified"] == true, permit = found["permit"] as? String))
+                verified = found["verified"] == true && menu.plan.isSavedIn(found["addresses"]),
+                permit = found["permit"] as? String))
         }
     }
 
