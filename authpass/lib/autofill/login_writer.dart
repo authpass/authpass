@@ -33,6 +33,12 @@ sealed class LoginAnswer {
   const LoginAnswer();
 }
 
+/// Android doesn't say for sure which app or website this is, or the website
+/// isn't encrypted. Trying again doesn't help.
+class LoginIsRefused extends LoginAnswer {
+  const LoginIsRefused();
+}
+
 /// Nothing is saved for this account yet.
 class LoginIsNew extends LoginAnswer {
   const LoginIsNew();
@@ -114,6 +120,9 @@ class LoginWriter {
   /// Looks for [login] in all open vaults, also in those which can't be written.
   /// It would otherwise be saved a second time in another vault.
   LoginAnswer check(TypedLogin login) {
+    if (login.request.newLink == null) {
+      return const LoginIsRefused();
+    }
     final known = _find(login).toList();
     if (known.any(
       (entry) =>
@@ -139,38 +148,45 @@ class LoginWriter {
   ///
   /// First loads the current file and looks for the login again. An earlier
   /// attempt can have reached the storage although it seemed to fail. Two entries
-  /// for one account hide each other in the suggestions.
+  /// for one account hide each other in the suggestions. If the file changes once
+  /// more before the write, it starts over instead of merging.
   Future<LoginAnswer> save(TypedLogin login, {required String vault}) async {
     final link = login.request.newLink;
     final title = login.request.newTitle;
+    if (link == null || title == null) {
+      return const LoginIsRefused();
+    }
     final file = _vault(vault);
-    if (file == null ||
-        link == null ||
-        title == null ||
-        login.password.isEmpty) {
+    if (file == null || login.password.isEmpty) {
       return const LoginFailed(SavedEntryProblem.failed);
     }
-    if (await _prepare(file) case final problem?) {
-      return LoginFailed(problem);
+    for (var attempt = 0; attempt < 2; attempt++) {
+      if (await _prepare(file) case final problem?) {
+        return LoginFailed(problem);
+      }
+      final now = check(login);
+      if (now is! LoginIsNew) {
+        return now;
+      }
+      late final KdbxEntry created;
+      final problem = await _bloc.addSavedLogin(file, (entry) {
+        created = entry
+          ..setString(KdbxKeyCommon.TITLE, PlainValue(title))
+          ..setString(KdbxKeyCommon.URL, PlainValue(link))
+          ..setString(KdbxKeyCommon.USER_NAME, PlainValue(login.username))
+          ..setString(
+            KdbxKeyCommon.PASSWORD,
+            ProtectedValue.fromString(login.password),
+          );
+      });
+      if (problem == null) {
+        return LoginIsSaved(_handle(vault, created));
+      }
+      if (problem != SavedEntryProblem.changed) {
+        return LoginFailed(problem);
+      }
     }
-    final now = check(login);
-    if (now is! LoginIsNew) {
-      return now;
-    }
-    late final KdbxEntry created;
-    final saved = await _bloc.addSavedEntry(file, (entry) {
-      created = entry
-        ..setString(KdbxKeyCommon.TITLE, PlainValue(title))
-        ..setString(KdbxKeyCommon.URL, PlainValue(link))
-        ..setString(KdbxKeyCommon.USER_NAME, PlainValue(login.username))
-        ..setString(
-          KdbxKeyCommon.PASSWORD,
-          ProtectedValue.fromString(login.password),
-        );
-    });
-    return saved
-        ? LoginIsSaved(_handle(vault, created))
-        : const LoginFailed(SavedEntryProblem.failed);
+    return const LoginFailed(SavedEntryProblem.failed);
   }
 
   /// Replaces the password of the entry which the user chose from a
@@ -255,12 +271,11 @@ class LoginWriter {
       : OpenPasskeys.clean(OpenPasskeys.plain(entry, key));
 }
 
-/// An entry in the version which the user has seen.
+/// An entry with the fields which the user has seen.
 @immutable
 class _KnownEntry {
   _KnownEntry(this.vault, KdbxEntry entry)
     : entry = entry.uuidOrNull?.uuid,
-      _modified = entry.times.lastModificationTime.get(),
       _fields = Object.hashAllUnordered([
         for (final field in entry.stringEntries) ...[
           Object.hash(field.key, OpenPasskeys.plain(entry, field.key)),
@@ -269,10 +284,9 @@ class _KnownEntry {
 
   final String vault;
   final String? entry;
-  final DateTime? _modified;
 
-  /// Two changes in the same second have the same time. Only a hash, because
-  /// this stays in memory after the vault is closed.
+  /// The modification time isn't enough, because it only has seconds. Only a
+  /// hash, because this stays in memory after the vault is closed.
   final int _fields;
 
   @override
@@ -280,9 +294,8 @@ class _KnownEntry {
       other is _KnownEntry &&
       other.vault == vault &&
       other.entry == entry &&
-      other._modified == _modified &&
       other._fields == _fields;
 
   @override
-  int get hashCode => Object.hash(vault, entry, _modified, _fields);
+  int get hashCode => Object.hash(vault, entry, _fields);
 }

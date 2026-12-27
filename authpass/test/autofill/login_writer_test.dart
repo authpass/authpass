@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/autofill/login_writer.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
@@ -158,10 +159,9 @@ void main() {
         'webTargetsCovered': true,
         ...change,
       });
-      expect(
-        await save(typed(request: request)),
-        failed(SavedEntryProblem.failed),
-      );
+      // Known before anybody is asked.
+      expect(writer.check(typed(request: request)), isA<LoginIsRefused>());
+      expect(await save(typed(request: request)), isA<LoginIsRefused>());
     }
     expect(
       await save(typed(password: '')),
@@ -334,10 +334,6 @@ void main() {
                 ProtectedValue.fromString('elsewhere'),
               ),
         );
-        // The entry was changed in the same second otherwise.
-        entry().times.lastModificationTime.set(DateTime.utc(2020));
-        await harness.bloc.saveFile(harness.file);
-        final current = handleOf(writer.check(typed()));
         if (duringWrite) {
           harness.source.beforeWrite = () async {
             harness.source.beforeWrite = null;
@@ -347,7 +343,7 @@ void main() {
           await change();
         }
         final now = harness.source.written.length;
-        final answer = await writer.update(typed(), handle: current);
+        final answer = await writer.update(typed(), handle: handle);
         expect(answer, isA<LoginIsKnown>());
         expect(harness.source.written, hasLength(now));
         expect(text(entry(), KdbxKeyCommon.PASSWORD), 'elsewhere');
@@ -450,6 +446,34 @@ void main() {
       expect(harness.file.isDirty, isFalse);
     });
 
+    test('is not merged into a version which was not loaded yet', () async {
+      final release = harness.bloc.holdBackgroundRefresh(harness.file);
+      await elsewhere(
+        (file) => file.body.meta.databaseDescription.set('elsewhere'),
+      );
+      await expectLater(
+        harness.bloc.reload(harness.opened).drain<void>(),
+        throwsA(isA<StorageConflictException>()),
+      );
+      release();
+      final before = harness.source.stored;
+      expect(
+        await harness.bloc.updateSavedPassword(
+          entry(),
+          'typed',
+          loadLimit: const Duration(seconds: 10),
+        ),
+        SavedEntryProblem.changed,
+      );
+      expect(harness.source.stored, before);
+      expect(text(entry(), KdbxKeyCommon.PASSWORD), 'old');
+      expect(
+        harness.file.body.meta.databaseDescription.get(),
+        'elsewhere',
+      );
+      expect(harness.file.isDirty, isFalse);
+    });
+
     test('does not wait forever for the other version', () async {
       final gate = Completer<void>();
       harness.source.beforeWrite = () async {
@@ -529,6 +553,64 @@ void main() {
     expect(writer.check(typed()), isA<LoginIsNew>());
     expect(await save(), isA<LoginIsKnown>());
     expect(harness.source.written, isEmpty);
+  });
+
+  group('if the file changes right before the write', () {
+    void changeOnce(void Function(KdbxFile file) change) {
+      harness.source.beforeWrite = () async {
+        harness.source.beforeWrite = null;
+        await elsewhere(change);
+      };
+    }
+
+    test('finds the same login there', () async {
+      changeOnce((file) {
+        final group = file.body.rootGroup;
+        group.addEntry(
+          KdbxEntry.create(file, group)
+            ..setString(KdbxKeyCommon.URL, PlainValue(site))
+            ..setString(KdbxKeyCommon.USER_NAME, PlainValue('anna'))
+            ..setString(
+              KdbxKeyCommon.PASSWORD,
+              ProtectedValue.fromString('typed'),
+            ),
+        );
+      });
+      expect(await save(), isA<LoginIsSame>());
+      expect(harness.source.written, isEmpty);
+      expect(await stored(), hasLength(1));
+      expect(harness.file.isDirty, isFalse);
+    });
+
+    test('keeps the other change and saves once', () async {
+      changeOnce((file) => file.body.meta.databaseDescription.set('elsewhere'));
+      expect(await save(), isA<LoginIsSaved>());
+      expect(harness.source.written, hasLength(1));
+      expect(await stored(), hasLength(1));
+      final file = await harness.readStored();
+      expect(file.body.meta.databaseDescription.get(), 'elsewhere');
+    });
+
+    test('gives up after the second time', () async {
+      harness.source.conflictOnWrite = true;
+      expect(await save(), failed(SavedEntryProblem.failed));
+      expect(writer.check(typed()), isA<LoginIsNew>());
+      expect(harness.file.isDirty, isFalse);
+      harness.source.conflictOnWrite = false;
+      expect(await save(), isA<LoginIsSaved>());
+      expect(await stored(), hasLength(1));
+    });
+  });
+
+  test('keeps a setting which was changed during the download', () async {
+    harness.source.revision++;
+    final gate = harness.source.loadGate = Completer<void>();
+    final preparing = harness.bloc.prepareSavedEntry(harness.file);
+    await pumpEventQueue();
+    await harness.bloc.updateOpenedFile(harness.opened, (b) => b.colorCode = 7);
+    gate.complete();
+    expect(await preparing, isNull);
+    expect(harness.opened.openedFile.colorCode, 7);
   });
 
   test('is saved once although the answer got lost', () async {

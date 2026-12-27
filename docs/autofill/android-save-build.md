@@ -65,19 +65,22 @@ write before **every** call, as `mayWrite` does for passkeys.
 | Call | Answer |
 | --- | --- |
 | `loginVaults` | The vaults that can take a login (id, name), or why there is none |
-| `loginCheck` (target, username, password) | `new`, `same`, or `update` with the entry's title, username, vault and a handle |
+| `loginCheck` (target, username, password) | `new`, `same`, `refused`, or `update` with the entry's title, username, vault and a handle |
 | `loginSave` (vault, target, username, password) | `saved` with a handle, `same`, `update`, or a problem |
 | `loginUpdate` (handle, password) | `saved`, `changed` (ask again), or a problem |
 | `loginUndo` (handle) | `undone`, or a problem |
 
 - A handle is random, kept in memory by `LoginWriter`, and stands for a vault, an
-  entry id and the entry's modification time. It dies with the save. An unknown one
-  answers `changed`, so that the window asks again.
+  entry id and a hash of the entry's fields. It dies with the save. An unknown one
+  answers like `loginCheck`, so that the window asks again.
 - `loginCheck` looks through **all** open vaults that AutoFill may use, before
   anybody picks one. Otherwise a login could be saved a second time in another vault.
 - `loginSave` loads the current file and **checks again itself**, like
   `OpenPasskeys.create`. An earlier attempt can have reached the storage although it
-  looked like a failure. A second entry would hide both from the suggestions.
+  looked like a failure. A second entry would hide both from the suggestions. It
+  doesn't merge either. If the file changes before the write, it starts over once.
+- `refused`: Android doesn't say for sure which app or website it is. Number 3 never
+  asks then, so this is only a second check. The window offers no "Try again".
 - "Try again" always starts with `loginCheck`.
 
 Problems: `excluded`, `readOnly`, `unsavedEdits`, `unreachable`, `busy`, `failed`.

@@ -839,6 +839,17 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i14.Future<bool>);
 
   @override
+  _i14.Future<_i6.SavedEntryProblem?> addSavedLogin(
+    _i9.KdbxFile? file,
+    void Function(_i9.KdbxEntry)? fill,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#addSavedLogin, [file, fill]),
+            returnValue: _i14.Future<_i6.SavedEntryProblem?>.value(),
+          )
+          as _i14.Future<_i6.SavedEntryProblem?>);
+
+  @override
   _i14.Future<Duration> measureProtection(_i22.VaultProtection? protection) =>
       (super.noSuchMethod(
             Invocation.method(#measureProtection, [protection]),

@@ -434,7 +434,7 @@ enum SavedEntryProblem {
   /// Another save is running.
   busy,
 
-  /// The entry is not what it was. Decide again, the current one is loaded.
+  /// The vault is not what it was, so the user or the caller has to decide again.
   changed,
   failed,
 }
@@ -3305,8 +3305,13 @@ class KdbxBloc {
       if (ByteUtils.eq(origin.content, accepted.content)) {
         if (!mapEquals(origin.metadata, accepted.metadata)) {
           // The same bytes can have a new revision, and storage only accepts
-          // the next save with that one.
-          _recordAcceptedContent(opened, origin, replacesVaultBytes: false);
+          // the next save with that one. Settings of the vault can have changed
+          // since the download started.
+          _recordAcceptedContent(
+            _openedFileFor(file)!,
+            origin,
+            replacesVaultBytes: false,
+          );
         }
         return null;
       }
@@ -3385,9 +3390,24 @@ class KdbxBloc {
   Future<bool> addSavedEntry(
     KdbxFile file,
     void Function(KdbxEntry entry) fill,
-  ) async {
-    if (!canAddSavedEntry(file)) {
-      return false;
+  ) async => await _addSavedEntry(file, fill, allowMerge: true) == null;
+
+  /// Like [addSavedEntry], but never merges, because the other version can have
+  /// the same login already. Returns null once it is saved. After
+  /// [SavedEntryProblem.changed], [prepareSavedEntry] loads that version.
+  Future<SavedEntryProblem?> addSavedLogin(
+    KdbxFile file,
+    void Function(KdbxEntry entry) fill,
+  ) => _addSavedEntry(file, fill, allowMerge: false);
+
+  Future<SavedEntryProblem?> _addSavedEntry(
+    KdbxFile file,
+    void Function(KdbxEntry entry) fill, {
+    required bool allowMerge,
+  }) async {
+    final problem = savedEntryProblem(file);
+    if (problem != null) {
+      return problem;
     }
     final group = file.body.rootGroup;
     final entry = KdbxEntry.create(file, group);
@@ -3395,6 +3415,7 @@ class KdbxBloc {
     group.addEntry(entry);
     final groupData = _groupData(group);
     var written = false;
+    var conflict = false;
     var takenBack = false;
     void takeBack() {
       if (written || takenBack) {
@@ -3417,18 +3438,23 @@ class KdbxBloc {
         file,
         () => _saveFile(
           file,
+          allowMerge: allowMerge,
           stampSettings: false,
           onWritten: () => written = true,
           // Another save can be waiting, and must not store the entry.
           onGivenUp: takeBack,
         ),
       );
-    } catch (_) {
+    } catch (e) {
       // Analytics or mirror updates can fail after storage acknowledged the
       // write. The file source has logged any other error.
+      conflict = e is StorageConflictException;
     }
     takeBack();
-    return written && !entry.isRemovedByMerge;
+    if (written && !entry.isRemovedByMerge) {
+      return null;
+    }
+    return conflict ? SavedEntryProblem.changed : SavedEntryProblem.failed;
   }
 
   @NonNls
@@ -3566,7 +3592,8 @@ class KdbxBloc {
     bool allowMerge = true,
     bool stampSettings = true,
     VoidCallback? onWritten,
-    // Called inside the lock after a failed write, unless a merge follows.
+    // Called inside the lock after a failed write, but not after a conflict if
+    // [allowMerge] is set.
     VoidCallback? onGivenUp,
   }) async {
     if (updateCredentials != null || updateProtection != null) {
