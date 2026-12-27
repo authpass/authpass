@@ -2588,39 +2588,31 @@ class HighlightWidgetState extends State<HighlightWidget>
 
   @override
   Widget build(BuildContext context) {
-    return _decorationAnimation == null
-        ? widget.child!
-        /* Stack(children: [
-            widget.child,
-            Positioned.fill(
-                child: Opacity(
-              opacity: 0.9,
-              child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Colors.green.withOpacity(0.5),
-                    backgroundBlendMode: BlendMode.color,
-                    /*boxShadow: const [BoxShadow(blurRadius: 2)]*/
-                  ),
-                  child: Center(child: widget.childOnHighlight)),
-            ))
-          ])*/
-        : Stack(
-            clipBehavior: Clip.none,
-            children: [
-              widget.child!,
-              Positioned.fill(
-                top: -4,
-                bottom: -4,
-                child: FadeTransition(
-                  opacity: _opacity,
-                  child: DecoratedBoxTransition(
-                    decoration: _decorationAnimation!,
-                    child: Center(child: widget.childOnHighlight),
-                  ),
-                ),
+    // The child has to stay at the same place in the tree, with and without
+    // the highlight. Otherwise a text field gets a new semantics node, and
+    // with it a new element on the web. The web engine of Flutter does not
+    // give the text to that one. If the field has the focus, the engine then
+    // reports the empty element as if somebody had deleted the text.
+    return Stack(
+      fit: StackFit.passthrough,
+      clipBehavior: Clip.none,
+      children: [
+        widget.child!,
+        if (_decorationAnimation case final decoration?) ...[
+          Positioned.fill(
+            top: -4,
+            bottom: -4,
+            child: FadeTransition(
+              opacity: _opacity,
+              child: DecoratedBoxTransition(
+                decoration: decoration,
+                child: Center(child: widget.childOnHighlight),
               ),
-            ],
-          );
+            ),
+          ),
+        ],
+      ],
+    );
   }
 
   void triggerHighlight() {

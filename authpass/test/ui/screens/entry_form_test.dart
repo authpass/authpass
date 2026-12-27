@@ -418,6 +418,32 @@ void main() {
     semantics.dispose();
   });
 
+  // On the web each semantics node is an element of its own. If a field with
+  // the focus gets a new one, the web engine empties the field.
+  testWidgets('a field stays the same for screen readers once it is copied', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await edit(tester, password: '');
+    int node() =>
+        tester.getSemantics(within('Password', find.byType(EditableText))).id;
+    final before = node();
+    final highlight = find.text(loc.doneCopiedField);
+    tester
+        .state<HighlightWidgetState>(
+          within('Password', find.byType(HighlightWidget)),
+        )
+        .triggerHighlight();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(highlight, findsOneWidget);
+    expect(node(), before);
+    await tester.pumpAndSettle();
+    expect(highlight, findsNothing);
+    expect(node(), before);
+    semantics.dispose();
+  });
+
   testWidgets('a screen reader never hears a hidden value', (tester) async {
     final semantics = tester.ensureSemantics();
     await edit(tester);
