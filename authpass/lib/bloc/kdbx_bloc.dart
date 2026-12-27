@@ -1150,6 +1150,15 @@ class KdbxBloc {
     clearEntryByUuidLookup();
   }
 
+  /// Runs [change] on the open [file], but does not save it. An editor which is
+  /// open for one of its entries shows the new values afterwards, instead of
+  /// putting the previous ones back.
+  void changeEntries(KdbxFile file, VoidCallback change) {
+    _checkPendingForms(file);
+    change();
+    _invalidateEditors(file);
+  }
+
   void _checkPendingForms(KdbxFile file) {
     if (_pendingForms[file]?.isNotEmpty == true) {
       throw StorageConflictException('Uncommitted editor changes'); // NON-NLS
