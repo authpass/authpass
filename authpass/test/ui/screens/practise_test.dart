@@ -56,7 +56,18 @@ void main() {
   late FakeAnalytics analytics;
   late DateTime now;
 
-  setUp(() => now = created.add(const Duration(days: 1)));
+  setUp(() {
+    now = created.add(const Duration(days: 1));
+    // On Linux, the page to choose a vault tries to use the key store.
+    const channel = MethodChannel('biometric_storage');
+    final messenger =
+        TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger
+          ..setMockMethodCallHandler(
+            channel,
+            (call) async => call.method == 'init' ? true : null,
+          );
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  });
 
   FakeAppDataBloc appData() => harness.bloc.appDataBloc as FakeAppDataBloc;
   VaultSetup setup() =>
