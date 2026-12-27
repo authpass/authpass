@@ -92,12 +92,14 @@ enum AutofillVaultStore {
   /// the manifest while Dart opens the vault paths, retry on the new snapshot
   /// with the same authenticated context.
   @MainActor
-  static func withVaults(_ open: ([Vault]) async throws -> Void) async throws -> Bool {
+  static func withVaults(
+    reason: String, _ open: ([Vault]) async throws -> Void
+  ) async throws -> Bool {
     let container = try containerUrl()
     let decoder = JSONDecoder()
     let initial = try decoder.decode(Manifest.self, from: manifestData(in: container))
     guard !initial.entries.isEmpty else { return false }
-    let context = try await authenticate()
+    let context = try await authenticate(reason: reason)
 
     for _ in 0..<3 {
       let data = try manifestData(in: container)
@@ -197,12 +199,12 @@ enum AutofillVaultStore {
   /// passcode cannot open these items, so `.deviceOwnerAuthentication` would
   /// authenticate and still return nothing; and the keys are invalidated by
   /// re-enrolling Face ID, which is intended — the next save re-caches them.
-  private static func authenticate() async throws -> LAContext {
+  private static func authenticate(reason: String) async throws -> LAContext {
     let context = LAContext()
     do {
       try await context.evaluatePolicy(
         .deviceOwnerAuthenticationWithBiometrics,
-        localizedReason: "Unlock AuthPass to fill a password")
+        localizedReason: reason)
     } catch let error as LAError {
       switch error.code {
       case .userCancel, .userFallback, .appCancel, .systemCancel:

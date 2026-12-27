@@ -366,6 +366,21 @@ passkeys to it after macOS.
 - Tell the user when a new passkey is still waiting to be merged, because it is
   not in the vault or its backups yet.
 
+### Signing in, as built
+
+On 27 December 2026. Creating is not built.
+
+- The extension declares `ProvidesPasskeys` and uses the same `matchPasskeys` and
+  `signPasskey` as macOS. The app publishes passkeys as suggestions, as on macOS.
+- Every request asks for Face ID or Touch ID first, and the prompt names the site.
+  One check may answer for a passkey for 60 seconds. After that, choosing one asks
+  again, because the answer tells the site that the user was verified.
+- A tapped suggestion can only be answered with that passkey, never with a list.
+- The list shows the passkeys of the site first, then its passwords.
+- **iOS also offers AuthPass for new passkeys**, because one capability covers both.
+  Until creating is built, AuthPass says that it can't and to choose another app.
+  Build creating before a release, so that nobody meets that message.
+
 ## Windows
 
 Windows 11 can route passkey requests from browsers and apps to a third-party

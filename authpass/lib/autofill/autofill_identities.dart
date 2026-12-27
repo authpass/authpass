@@ -99,12 +99,9 @@ class AutofillIdentities {
             ), // NON-NLS
           });
         }
-        // The extension for iOS cannot sign in with passkeys yet.
-        if (macAutofill != null) {
-          final passkey = _passkeyIdentity(file.key, entry, user);
-          if (passkey != null) {
-            passkeys.add(passkey);
-          }
+        final passkey = _passkeyIdentity(file.key, entry, user);
+        if (passkey != null) {
+          passkeys.add(passkey);
         }
       }
     }
