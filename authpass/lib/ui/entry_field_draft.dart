@@ -30,6 +30,8 @@ class EntryFieldDraft {
 
   String get entryUuid => _entry.uuid.uuid;
 
+  KdbxFile get file => _entry.file;
+
   /// A deleted group can still hold its children outside the vault tree.
   bool get isAttached => _entry.isInGroup(_entry.file.body.rootGroup);
 

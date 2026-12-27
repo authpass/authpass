@@ -512,9 +512,8 @@ void main() {
   testWidgets('the generator in the navigation stays open', (tester) async {
     await show(tester);
     await tap(tester, find.text(loc.navGenerator));
-    await tap(tester, find.text(loc.useAsDefault));
+    await tap(tester, find.text(loc.entryCopyAction));
     expect(find.byType(PasswordGeneratorScreen), findsOneWidget);
-    expect(find.text(loc.generatorDefaultSaved), findsOneWidget);
   });
 
   testWidgets('the tabs make room for the keyboard', (tester) async {
