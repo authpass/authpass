@@ -2710,6 +2710,40 @@
       }
     }
   },
+  "cloudStorageChooseVaultToSave": "AuthPass needs your permission to save “{vaultName}”. Choose it in {cloudStorageName} to allow that.\n\nIf it isn’t there anymore, keep your changes with “{saveAs}”.",
+  "@cloudStorageChooseVaultToSave": {
+    "description": "Like cloudStorageChooseVaultAgain, but shown when the user saves a vault. The vault can also have been deleted in the cloud storage.",
+    "placeholders": {
+      "vaultName": {
+        "example": "personal.kdbx"
+      },
+      "cloudStorageName": {
+        "example": "Google Drive"
+      },
+      "saveAs": {
+        "description": "Label of the button, see saveAs.",
+        "example": "Save In..."
+      }
+    }
+  },
+  "cloudStorageLogInToSave": "To save this vault, sign in to {cloudStorageName}.",
+  "@cloudStorageLogInToSave": {
+    "description": "Like cloudStorageLogInAgain, but shown when the user saves a vault.",
+    "placeholders": {
+      "cloudStorageName": {
+        "example": "Dropbox"
+      }
+    }
+  },
+  "cloudStorageChosenFileNotAVault": "“{fileName}” isn’t a vault. Choose another file. The names of vaults usually end in .kdbx.",
+  "@cloudStorageChosenFileNotAVault": {
+    "description": "Shown after the user chose a file in a cloud storage which AuthPass can't open. The title is errorOpenFileInvalidFileStructureTitle.",
+    "placeholders": {
+      "fileName": {
+        "example": "holiday.jpg"
+      }
+    }
+  },
   "cloudStorageBrowserLogInDone": "Done. You can close this page and go back to AuthPass.",
   "@cloudStorageBrowserLogInDone": {
     "description": "Shown in the browser after the user signed in to a cloud storage."

@@ -83,22 +83,33 @@ class CloudStorageAuthentication extends StatefulWidget {
   /// Returns null if the user doesn't want to.
   ///
   /// The user can choose another vault instead, which is returned then.
+  ///
+  /// With [saving], also says what to do if the vault is gone. The storage
+  /// doesn't tell that from missing access.
   static Future<FileSourceCloudStorage?> regainAccess(
     BuildContext context,
-    FileSourceCloudStorage source,
-  ) async {
+    FileSourceCloudStorage source, {
+    bool saving = false,
+  }) async {
     final loc = AppLocalizations.of(context);
     final provider = source.provider;
     final chooses = provider is CloudStorageFileChooser;
     final confirmed = await DialogUtils.showConfirmDialog(
       context: context,
       params: ConfirmDialogParams(
-        content: chooses
-            ? loc.cloudStorageChooseVaultAgain(
-                source.displayPath,
-                provider.displayName,
-              )
-            : loc.cloudStorageLogInAgain(provider.displayName),
+        content: switch ((chooses, saving)) {
+          (true, true) => loc.cloudStorageChooseVaultToSave(
+            source.displayPath,
+            provider.displayName,
+            loc.saveAs,
+          ),
+          (true, false) => loc.cloudStorageChooseVaultAgain(
+            source.displayPath,
+            provider.displayName,
+          ),
+          (false, true) => loc.cloudStorageLogInToSave(provider.displayName),
+          (false, false) => loc.cloudStorageLogInAgain(provider.displayName),
+        },
         positiveButtonText: chooses
             ? loc.cloudStorageChooseVault
             : loc.cloudStorageLogInActionLabel(provider.displayName),
@@ -199,6 +210,17 @@ class CloudStorageAuthentication extends StatefulWidget {
       });
       _logger.fine('finished launching.');
       return result;
+    } on ChosenFileNotAVaultException catch (e) {
+      _logger.fine('The chosen file is not a vault.');
+      if (context.mounted) {
+        await DialogUtils.showSimpleAlertDialog(
+          context,
+          loc.errorOpenFileInvalidFileStructureTitle,
+          loc.cloudStorageChosenFileNotAVault(e.fileName),
+          routeAppend: 'cloudStorageNotAVault',
+        );
+      }
+      return null;
     } catch (e, stackTrace) {
       _logger.severe('Error while authenticating.', e, stackTrace);
       if (!context.mounted) {

@@ -11,7 +11,6 @@ import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
-import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -20,7 +19,6 @@ import 'package:authpass/browser/stub.dart'
     as chrome;
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
-import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_authpass_cloud.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/env/fdroid.dart';
@@ -142,7 +140,6 @@ Future<void> startApp(Env env) async {
     });
   };
 
-  var askingForAccess = false;
   PlatformDispatcher.instance.onError = (error, stackTrace) {
     _logger.shout('Unhandled error in app.', error, stackTrace);
     final errorString = error is Exception
@@ -152,20 +149,6 @@ Future<void> startApp(Env env) async {
     navigatorKey.currentState?.overlay?.context.let((context) {
       if (error is StoredFileUnreadableException) {
         DialogUtils.showSaveError(context, error);
-        return;
-      }
-      if (error is StorageAccessRequiredException) {
-        // A vault is open with its copy for reading offline. The next save
-        // brings both together. Several vaults can fail at the same time.
-        if (!askingForAccess) {
-          askingForAccess = true;
-          unawaited(
-            CloudStorageAuthentication.regainAccess(
-              context,
-              error.source,
-            ).whenComplete(() => askingForAccess = false),
-          );
-        }
         return;
       }
       String? message = 'Unexpected error: $errorString'; // NON-NLS

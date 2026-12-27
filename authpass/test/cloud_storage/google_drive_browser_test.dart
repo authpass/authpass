@@ -75,6 +75,10 @@ void main() {
   late List<http.Request> requests;
   late http.Response Function(http.Request request) tokenResponse;
 
+  /// The first bytes of the file the user chooses, and its size.
+  late List<int> chosenStart;
+  String? chosenSize;
+
   /// Instead of the usual answer of Google Drive.
   http.Response? Function(http.Request request)? driveResponse;
 
@@ -82,6 +86,8 @@ void main() {
     helper = _MemoryHelper();
     requests = [];
     driveResponse = null;
+    chosenStart = [0x03, 0xD9, 0xA2, 0x9A, 0x67, 0xFB, 0x4B, 0xB5];
+    chosenSize = '1000';
     tokenResponse = (_) => _json({
       'access_token': 'access-1',
       'refresh_token': 'refresh-1',
@@ -110,7 +116,15 @@ void main() {
         });
       }
       if (request.url.path == '/drive/v3/files/chosen') {
-        return _json({'id': 'chosen', 'name': 'chosen.kdbx'});
+        if (request.url.queryParameters['alt'] == 'media') {
+          expect(request.headers['range'], 'bytes=0-7');
+          return http.Response.bytes(chosenStart, 206);
+        }
+        return _json({
+          'id': 'chosen',
+          'name': 'chosen.kdbx',
+          'size': ?chosenSize,
+        });
       }
       if (request.url.path == '/drive/v3/files') {
         return _json({
@@ -200,6 +214,14 @@ void main() {
       expect(requests.last.url.queryParameters['supportsAllDrives'], 'true');
     });
 
+    test('even if Google ignores that only the start is needed', () async {
+      chosenStart = [...chosenStart, 1, 2, 3];
+      final file = await withGoogle(
+        () => create().chooseFile(browser(answer)),
+      );
+      expect(file!.id, 'chosen');
+    });
+
     test('again', () async {
       final file = CloudStorageEntity(
         (b) => b
@@ -210,6 +232,38 @@ void main() {
         () => create().chooseFile(browser(answer), again: file),
       );
       expect(loginPage.queryParameters['file_ids'], 'chosen');
+    });
+
+    test('and refuses anything but a vault', () async {
+      Future<void> expectRefused() async {
+        final provider = create();
+        await expectLater(
+          withGoogle(() => provider.chooseFile(browser(answer))),
+          throwsA(
+            isA<ChosenFileNotAVaultException>()
+                .having((e) => e.fileName, 'fileName', 'chosen.kdbx')
+                .having((e) => '$e', 'text', isNot(contains('chosen.kdbx'))),
+          ),
+        );
+        // Another one can be chosen.
+        expect(provider.isAuthenticated, isTrue);
+      }
+
+      // The old format of KeePass 1.
+      chosenStart = [0x03, 0xD9, 0xA2, 0x9A, 0x65, 0xFB, 0x4B, 0xB5];
+      await expectRefused();
+      chosenStart = [1, 2];
+      await expectRefused();
+      // Too small, and a document of Google. There is nothing to download.
+      for (final size in ['5', '0', null]) {
+        requests.clear();
+        chosenSize = size;
+        await expectRefused();
+        expect(
+          requests.where((r) => r.url.queryParameters['alt'] == 'media'),
+          isEmpty,
+        );
+      }
     });
 
     test('and stays signed in without one', () async {
@@ -333,6 +387,10 @@ void main() {
     expect(await withGoogle(restarted.loadSavedAuth), isTrue);
     final files = await withGoogle(restarted.list);
     expect(files.results.single!.name, 'test.kdbx');
+    // Everything AuthPass has access to, in all folders and shared drives.
+    final listed = requests.last.url.queryParameters;
+    expect(listed['q'], isNot(contains('parents')));
+    expect(listed['includeItemsFromAllDrives'], 'true');
     expect(requests.first.bodyFields['refresh_token'], 'refresh-1');
     expect(requests.last.headers['authorization'], 'Bearer access-1');
     expect(

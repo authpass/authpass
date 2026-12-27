@@ -114,7 +114,7 @@ Google Drive has two providers with the same id. `GoogleDriveBrowserProvider` us
 
 `GoogleDriveProvider` uses the Google Sign-In plugin and asks for all files. It is only left for the web, and for builds without the client above.
 
-A storage which works like this implements `CloudStorageFileChooser`. If access is missing, `FileSourceCloudStorage` throws `StorageAccessRequiredException`. `CloudStorageAuthentication.regainAccess` asks the user for it, both for opening and for saving.
+A storage which works like this implements `CloudStorageFileChooser`. If access is missing, `FileSourceCloudStorage` throws `StorageAccessRequiredException`. `CloudStorageAuthentication.regainAccess` asks the user for it, both for opening and for saving. For a vault which is already open with its offline copy, `StorageAccessWatcher` does that. A page of a storage can't filter for vaults, so `chooseFile` looks at the start of the file and throws `ChosenFileNotAVaultException`.
 
 ### Analytics
 

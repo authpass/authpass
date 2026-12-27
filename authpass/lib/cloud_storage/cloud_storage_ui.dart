@@ -301,7 +301,11 @@ class _CloudStorageChosenFilesState extends State<CloudStorageChosenFiles>
             child: LinkButton(
               icon: const Icon(AppIcons.openFile),
               onPressed: _choosing ? null : _choose,
-              child: Text(loc.cloudStorageChooseAnotherVault),
+              child: Text(
+                files != null && files.isEmpty
+                    ? loc.cloudStorageChooseVault
+                    : loc.cloudStorageChooseAnotherVault,
+              ),
             ),
           ),
         ],

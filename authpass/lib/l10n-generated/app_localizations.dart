@@ -3872,6 +3872,28 @@ abstract class AppLocalizations {
     Object cloudStorageName,
   );
 
+  /// Like cloudStorageChooseVaultAgain, but shown when the user saves a vault. The vault can also have been deleted in the cloud storage.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass needs your permission to save “{vaultName}”. Choose it in {cloudStorageName} to allow that.\n\nIf it isn’t there anymore, keep your changes with “{saveAs}”.'**
+  String cloudStorageChooseVaultToSave(
+    Object vaultName,
+    Object cloudStorageName,
+    Object saveAs,
+  );
+
+  /// Like cloudStorageLogInAgain, but shown when the user saves a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'To save this vault, sign in to {cloudStorageName}.'**
+  String cloudStorageLogInToSave(Object cloudStorageName);
+
+  /// Shown after the user chose a file in a cloud storage which AuthPass can't open. The title is errorOpenFileInvalidFileStructureTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'“{fileName}” isn’t a vault. Choose another file. The names of vaults usually end in .kdbx.'**
+  String cloudStorageChosenFileNotAVault(Object fileName);
+
   /// Shown in the browser after the user signed in to a cloud storage.
   ///
   /// In en, this message translates to:

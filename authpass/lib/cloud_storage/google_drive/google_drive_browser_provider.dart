@@ -16,6 +16,7 @@ import 'package:collection/collection.dart' show IterableExtension;
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:googleapis/drive/v3.dart';
 import 'package:http/http.dart';
+import 'package:kdbx/kdbx.dart' show ByteUtils;
 import 'package:logging/logging.dart';
 import 'package:oauth2/oauth2.dart' as oauth2;
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
@@ -107,16 +108,68 @@ class GoogleDriveBrowserProvider
     if (id == null) {
       return null;
     }
-    final file =
-        await DriveApi(
-              signedIn.client,
-            ).files.get(id, $fields: 'id,name', supportsAllDrives: true)
-            as File;
+    final files = DriveApi(signedIn.client).files;
+    final (file, isVault) = await _requireChosen(() async {
+      final file =
+          await files.get(id, $fields: 'id,name,size', supportsAllDrives: true)
+              as File;
+      return (file, await _isVault(signedIn.client, file));
+    });
+    if (!isVault) {
+      throw ChosenFileNotAVaultException(file.name ?? '');
+    }
     return CloudStorageEntity(
       (b) => b
         ..id = id
         ..name = file.name
         ..type = CloudStorageEntityType.file,
+    );
+  }
+
+  /// What every kdbx file starts with. Neither its name nor the type Google
+  /// Drive has for it are reliable.
+  static const _vaultSignature = [
+    0x03, 0xD9, 0xA2, 0x9A, 0x67, 0xFB, 0x4B, 0xB5, //
+  ];
+
+  /// Only downloads the start of [file]. Not with [DriveApi], which refuses a
+  /// partial answer without the exact length, for example if it is compressed.
+  @NonNls
+  Future<bool> _isVault(Client client, File file) async {
+    // Documents of Google itself have no size.
+    final size = int.tryParse(file.size ?? '') ?? 0;
+    if (size < _vaultSignature.length) {
+      return false;
+    }
+    final request =
+        Request(
+            'GET',
+            Uri.https('www.googleapis.com', '/drive/v3/files/${file.id}', {
+              'alt': 'media',
+              'supportsAllDrives': 'true',
+            }),
+          )
+          ..headers['range'] = 'bytes=0-${_vaultSignature.length - 1}'
+          ..headers['accept-encoding'] = 'identity';
+    final response = await client.send(request);
+    if (response.statusCode != HttpStatus.ok &&
+        response.statusCode != HttpStatus.partialContent) {
+      await response.stream.drain<void>();
+      throw DetailedApiRequestError(
+        response.statusCode,
+        'Unable to read the chosen file.',
+      );
+    }
+    final start = <int>[];
+    await for (final chunk in response.stream) {
+      start.addAll(chunk);
+      if (start.length >= _vaultSignature.length) {
+        break;
+      }
+    }
+    return ByteUtils.eq(
+      Uint8List.fromList(start.take(_vaultSignature.length).toList()),
+      Uint8List.fromList(_vaultSignature),
     );
   }
 

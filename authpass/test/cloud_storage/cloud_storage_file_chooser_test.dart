@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:authpass/bloc/analytics.dart';
@@ -31,6 +32,9 @@ class _FakeProvider extends Fake
 
   /// What the user chooses in the browser.
   CloudStorageEntity? choice;
+
+  /// The user chooses something else.
+  bool notAVault = false;
 
   /// What [chooseFile] was asked for.
   final asked = <String?>[];
@@ -81,6 +85,9 @@ class _FakeProvider extends Fake
   }) async {
     asked.add(again?.id);
     isAuthenticated = true;
+    if (notAVault) {
+      throw ChosenFileNotAVaultException('photo.jpg');
+    }
     return choice;
   }
 }
@@ -118,9 +125,13 @@ void main() {
     Future<void> open(WidgetTester tester) async {
       result = null;
       await start(tester);
-      Navigator.of(context)
-          .push(CloudStorageSelector.route(provider, CloudStorageOpenConfig()))
-          .then((value) => result = value);
+      unawaited(
+        Navigator.of(context)
+            .push(
+              CloudStorageSelector.route(provider, CloudStorageOpenConfig()),
+            )
+            .then((value) => result = value),
+      );
       await tester.pumpAndSettle();
     }
 
@@ -140,10 +151,16 @@ void main() {
       expect(provider.asked, isEmpty);
     });
 
+    testWidgets('names the button after what is there', (tester) async {
+      provider.files = [_file('a')];
+      await open(tester);
+      expect(find.text('Choose another vault'), findsOneWidget);
+    });
+
     testWidgets('offers to choose another one', (tester) async {
       await open(tester);
       expect(find.textContaining('doesn’t have access'), findsOneWidget);
-      final button = find.text('Choose another vault');
+      final button = find.text('Choose a vault');
       await tester.tap(button);
       await tester.pumpAndSettle();
       // Nothing chosen, so it can be tried again.
@@ -154,6 +171,28 @@ void main() {
       await tester.pumpAndSettle();
       expect(openedId(), 'new');
       expect(provider.asked, [null, null]);
+    });
+
+    testWidgets('says if the chosen file is not a vault', (tester) async {
+      provider
+        ..isAuthenticated = false
+        ..notAVault = true;
+      await open(tester);
+      await tester.tap(find.text('Choose a vault'));
+      await tester.pumpAndSettle();
+      expect(find.text('Not a vault'), findsOneWidget);
+      expect(find.textContaining('photo.jpg'), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(result, isNull);
+
+      // Still there, to choose another one.
+      provider
+        ..notAVault = false
+        ..choice = _file('new');
+      await tester.tap(find.text('Choose a vault'));
+      await tester.pumpAndSettle();
+      expect(openedId(), 'new');
     });
 
     testWidgets('signs in and chooses in one step', (tester) async {

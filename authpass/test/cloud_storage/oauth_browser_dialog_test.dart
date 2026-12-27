@@ -4,9 +4,11 @@ import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
 import 'package:authpass/cloud_storage/oauth_redirect.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 class _FakeRedirect extends Fake implements OAuthRedirect {
   final code = Completer<OAuthAnswer?>();
@@ -23,6 +25,16 @@ class _FakeRedirect extends Fake implements OAuthRedirect {
       code.complete(null);
     }
   }
+}
+
+class _FakeLinks extends Fake implements FilePickerState {
+  final handlers = <UriHandler>[];
+
+  @override
+  void registerUriHandler(UriHandler uriHandler) => handlers.add(uriHandler);
+
+  @override
+  void removeUriHandler(UriHandler uriHandler) => handlers.remove(uriHandler);
 }
 
 void main() {
@@ -102,6 +114,51 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     await result;
+  });
+
+  testWidgets('waits for the link which opens AuthPass', (tester) async {
+    final links = _FakeLinks();
+    final redirect = OAuthLinkRedirect(Uri.parse('https://example.com/code'));
+    late Future<OAuthAnswer?> result;
+    await tester.pumpWidget(
+      Provider<FilePickerState>.value(
+        value: links,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () {
+                result = OAuthBrowserDialog.signIn(
+                  context,
+                  providerName: 'Test Drive',
+                  data: OAuthBrowserPromptData(
+                    'https://example.com/login',
+                    redirect,
+                  ),
+                );
+              },
+              child: const Text('start'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('start'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final handler = links.handlers.single;
+    expect(handler(Uri.parse('authpass://links/code?code=x')), isFalse);
+    expect(find.byType(OAuthBrowserDialog), findsOneWidget);
+    expect(
+      handler(
+        Uri.parse('authpass://links/code?code=test&state=${redirect.state}'),
+      ),
+      isTrue,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(OAuthBrowserDialog), findsNothing);
+    expect((await result)!.code, 'test');
+    expect(links.handlers, isEmpty);
   });
 
   testWidgets('says when there is no browser', (tester) async {

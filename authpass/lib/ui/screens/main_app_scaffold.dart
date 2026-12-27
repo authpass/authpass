@@ -21,6 +21,7 @@ import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/no_entry_selected.dart';
 import 'package:authpass/ui/widgets/setup_progress.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
+import 'package:authpass/ui/widgets/storage_access.dart';
 import 'package:authpass/ui/widgets/unfinished_save.dart';
 import 'package:authpass/ui/widgets/utils/back_button_navigator_delegate.dart';
 import 'package:authpass/ui/widgets/utils/back_step.dart';
@@ -203,7 +204,14 @@ class _MainAppScaffoldState extends State<MainAppScaffold> {
       child: AndroidPopupSession.isPicker
           ? content
           : UnfinishedSaveWatcher(
-              child: hasNavigation ? SetupWatcher(child: content) : content,
+              // Signing in needs the browser, which closes the autofill popup.
+              child: AndroidPopupSession.isAutofill
+                  ? content
+                  : StorageAccessWatcher(
+                      child: hasNavigation
+                          ? SetupWatcher(child: content)
+                          : content,
+                    ),
             ),
     );
   }

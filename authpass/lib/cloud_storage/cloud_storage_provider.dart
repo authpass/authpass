@@ -59,6 +59,15 @@ class StorageFileChoiceRequiredException extends LoadFileException {
   StorageFileChoiceRequiredException(super.message);
 }
 
+/// The user chose something which isn't a vault. The message doesn't have the
+/// [fileName], so that it stays out of the logs.
+class ChosenFileNotAVaultException extends ExceptionWithMessage {
+  ChosenFileNotAVaultException(this.fileName)
+    : super('The chosen file is not a vault.'); // NON-NLS
+
+  final String fileName;
+}
+
 enum CloudStorageEntityType {
   directory,
   file,
@@ -321,7 +330,8 @@ abstract class CloudStorageProvider {
 /// has exactly these, without folders.
 abstract interface class CloudStorageFileChooser {
   /// Lets the user choose a file, which also signs in. Returns null if the user
-  /// cancelled or chose nothing.
+  /// cancelled or chose nothing. Throws [ChosenFileNotAVaultException] if it is
+  /// some other file, as the page can't tell them apart.
   ///
   /// With [again], only offers that file, to get access to it.
   Future<CloudStorageEntity?> chooseFile<

@@ -2317,6 +2317,25 @@ class AppLocalizationsLt extends AppLocalizations {
   }
 
   @override
+  String cloudStorageChooseVaultToSave(
+    Object vaultName,
+    Object cloudStorageName,
+    Object saveAs,
+  ) {
+    return 'AuthPass needs your permission to save “$vaultName”. Choose it in $cloudStorageName to allow that.\n\nIf it isn’t there anymore, keep your changes with “$saveAs”.';
+  }
+
+  @override
+  String cloudStorageLogInToSave(Object cloudStorageName) {
+    return 'To save this vault, sign in to $cloudStorageName.';
+  }
+
+  @override
+  String cloudStorageChosenFileNotAVault(Object fileName) {
+    return '“$fileName” isn’t a vault. Choose another file. The names of vaults usually end in .kdbx.';
+  }
+
+  @override
   String get cloudStorageBrowserLogInDone =>
       'Done. You can close this page and go back to AuthPass.';
 

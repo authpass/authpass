@@ -80,6 +80,7 @@ class DialogUtils {
       final accessible = await CloudStorageAuthentication.regainAccess(
         context,
         error.source,
+        saving: true,
       );
       return identical(accessible, error.source);
     }
@@ -405,6 +406,10 @@ class _SimpleAuthCodePromptDialogState
   }
 
   bool _handleUri(Uri uri) {
+    if (uri.queryParameters.containsKey(nonNls('state'))) {
+      // Belongs to an [OAuthLinkRedirect]. The sign-ins here don't have it.
+      return false;
+    }
     _logger.fine('Handling the uri of a sign-in.');
     final code = uri.queryParameters[nonNls('code')];
     if (code != null && code.isNotEmpty) {
