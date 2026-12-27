@@ -99,7 +99,10 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
         val plan = runCatching { form?.fillPlan() }.getOrNull()
         // The compatibility mode hides passwords, so there is nothing to save.
         val canSave = app.offerSave && request.flags and FillRequest.FLAG_COMPATIBILITY_MODE_REQUEST == 0
-        val saving = if (canSave) runCatching { form?.savePlan() }.getOrNull() else null
+        val saving = if (canSave) runCatching {
+            // Without an answer, Android forgets what was typed into an earlier form.
+            form?.savePlan() ?: savePlan(request.fillContexts, SaveState.of(request.clientState))
+        }.getOrNull() else null
         // Android only knows the last answer, so each one has to ask for it.
         fun FillResponse.Builder.finish(): FillResponse {
             saving?.let { it.addTo(this) }

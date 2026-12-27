@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
 import android.os.Parcelable
+import android.service.autofill.FillContext
 import android.service.autofill.FillResponse
 import android.service.autofill.SaveInfo
 import android.service.autofill.SaveRequest
@@ -100,25 +101,37 @@ internal class TypedLogin(
 
 private const val BULLETS = "\u2022\u25CF\u2219"
 
+/** The form that [state] belongs to. That isn't always the last one: Android also
+ * passes on the forms after it which got no answer. */
+private fun Context.savedForm(contexts: List<FillContext>, state: SaveState): Pair<AssistStructure, SavePlan>? {
+    if (state.passwords.isEmpty()) return null
+    return contexts.asReversed().firstNotNullOfOrNull { context ->
+        popupForm(context.structure)?.savePlan()
+            ?.takeIf { state.passwords.containsAll(listOfNotNull(it.password, it.repeated)) }
+            ?.let { context.structure to it }
+    }
+}
+
+internal fun Context.savePlan(contexts: List<FillContext>, state: SaveState): SavePlan? =
+    savedForm(contexts, state)?.second
+
 /** Reads what was typed, and only from the fields of the [SavePlan]. The plan is
  * made again from the form itself. Only its fields which are also in the
  * [SaveState] count. This is the only place that reads values. */
 internal fun Context.typedLogin(request: SaveRequest): SaveInput {
-    val structure = request.fillContexts.lastOrNull()?.structure ?: return SaveProblem.UNCLEAR
-    return typedLogin(structure, SaveState.of(request.clientState))
-}
-
-internal fun Context.typedLogin(structure: AssistStructure, state: SaveState): SaveInput {
-    val plan = popupForm(structure)?.savePlan() ?: return SaveProblem.UNCLEAR
+    val state = SaveState.of(request.clientState)
+    val (structure, plan) = savedForm(request.fillContexts, state) ?: return SaveProblem.UNCLEAR
     val passwords = listOfNotNull(plan.password, plan.repeated)
-    if (!state.passwords.containsAll(passwords)) return SaveProblem.UNCLEAR
     val username = plan.username?.takeIf { it == state.username }
     val values = structure.values(passwords + listOfNotNull(username))
     val password = values[plan.password].orEmpty()
+    // Empty if the app cleared its form. Since Android 15 only the required field
+    // keeps its text then.
+    val repeated = plan.repeated?.let { values[it] }.orEmpty()
     return when {
         password.isEmpty() -> SaveProblem.EMPTY
         password.all { it in BULLETS } -> SaveProblem.HIDDEN
-        plan.repeated != null && values[plan.repeated].orEmpty() != password -> SaveProblem.DIFFERENT
+        repeated.isNotEmpty() && repeated != password -> SaveProblem.DIFFERENT
         else -> TypedLogin(
             plan.activity.packageName, plan.site, values[username]?.takeIf { it.isNotBlank() }, password
         )

@@ -146,6 +146,7 @@ private fun AssistStructure.ViewNode.webField() = WebField(
 /** What a walk over a form found. The plans for filling and for saving are both
  * made from it, so that they can't disagree about its fields. */
 internal class PopupForm(
+    private val structure: AssistStructure,
     private val activity: ComponentName,
     private val scope: WebScope,
     private val web: Boolean,
@@ -191,15 +192,24 @@ internal class PopupForm(
         return PopupPlan(activity, site, username, password)
     }
 
-    /** A login, or a sign-up if there is only a new password. */
-    fun savePlan(): SavePlan? =
-        fillPlan()?.let { SavePlan(it.activity, it.site, it.username, it.password, null) } ?: signUp()
+    /** A login, or a sign-up if there is only a new password. Offering a login in
+     * a wrong field does little harm, but a code must not become a password. */
+    fun savePlan(): SavePlan? {
+        val login = fillPlan() ?: return signUp()
+        val field = fields.filter { it.type == "password" }.singleOrNull()
+        if (field != null && field.names.any(::namesACode)) return null
+        return SavePlan(login.activity, login.site, login.username, login.password, null)
+    }
 
     private fun signUp(): SavePlan? {
         if (newPasswords.size !in 1..2 || passwords.isNotEmpty()) return null
         // A password without a hint can be the current one.
         if (unmarkedPasswords.size != newPasswords.size || contradictory) return null
-        val names = usernames + newUsernames
+        // A page can have several forms. One may only search for a username.
+        val formOf = structure.formOf(usernames + newUsernames + newPasswords)
+        val form = formOf[newPasswords[0]]
+        if (newPasswords.any { formOf[it] !== form }) return null
+        val names = (usernames + newUsernames).filter { formOf[it] === form }
         if (names.size > 1 || isForSomethingElse(forms, fields, hints)) return null
         val site = (target() ?: return null).site
         // Only an app has this hint, so the website was not checked for it.
@@ -208,7 +218,35 @@ internal class PopupForm(
     }
 }
 
+private fun AssistStructure.formOf(ids: List<AutofillId>): Map<AutofillId, AssistStructure.ViewNode?> {
+    val found = mutableMapOf<AutofillId, AssistStructure.ViewNode?>()
+    fun visit(node: AssistStructure.ViewNode, form: AssistStructure.ViewNode?) {
+        val inside = if (node.htmlInfo?.tag == "form") node else form
+        node.autofillId?.takeIf { it in ids }?.let { found[it] = inside }
+        for (index in 0 until node.childCount) {
+            visit(node.getChildAt(index), inside)
+        }
+    }
+    visit(getWindowNodeAt(0).rootViewNode, null)
+    return found
+}
+
 private val otherPurposes = listOf("one-time-code", "cc-", "creditcard")
+private val codeParts = listOf(
+    "onetime", "verificationcode", "confirmationcode", "securitycode", "smscode", "emailcode",
+    "authcode", "logincode", "passcode", "cardnumber"
+)
+private val codeLabels = listOf("onetime", "verificationcode", "confirmationcode", "securitycode")
+private val changeWords = setOf("change", "reset", "recover", "recovery", "forgot")
+private val changeParts = listOf("change", "reset", "update", "set", "edit", "forgot", "recover")
+    .flatMap { listOf(it + "pass", it + "pw") }
+
+/** A code or a card. Not "code" alone in a longer name, as in "postal code". */
+private fun namesACode(name: String) = name.trim().equals("code", ignoreCase = true) ||
+    mentions(name, codeWords + setOf("tan", "cvv", "cvc", "csc"), codeParts)
+
+private fun namesTheOldPassword(name: String) =
+    mentions(name, setOf("current", "old"), listOf("currentpass", "oldpass", "existingpass"))
 
 /** Whether a form with a new password also has a code or a card, or changes the
  * password of an account that exists. [fields] must include the hidden and
@@ -216,9 +254,11 @@ private val otherPurposes = listOf("one-time-code", "cc-", "creditcard")
 internal fun isForSomethingElse(forms: List<List<String>>, fields: List<WebField>, hints: Set<String>) =
     hints.any { hint -> "otp" in hint || otherPurposes.any { hint.startsWith(it) } } ||
         fields.any { "current-password" in it.hints } ||
+        fields.any { it.type == "password" && it.names.any(::namesTheOldPassword) } ||
         fields.flatMap { it.predictions }.any { it == "ONE_TIME_CODE" || it.startsWith("CREDIT_CARD") } ||
-        fields.flatMap { it.names }.any { mentions(it, codeWords, listOf("onetime")) } ||
-        forms.flatten().any { mentions(it, setOf("change", "reset"), listOf("changepass", "resetpass")) }
+        fields.flatMap { it.names }.any(::namesACode) ||
+        fields.any { mentions(it.label, codeWords, codeLabels) } ||
+        forms.flatten().any { mentions(it, changeWords, changeParts) }
 
 /** Never inspect field contents, autofill values or extras. */
 internal fun Context.popupForm(structure: AssistStructure): PopupForm? {
@@ -288,8 +328,8 @@ internal fun Context.popupForm(structure: AssistStructure): PopupForm? {
         }
     )
     return PopupForm(
-        activity, scope, web, BrowserSignatures.trusted(this, activity.packageName), usernames, newUsernames, passwords,
-        unmarkedPasswords, newPasswords, forms, fields, allHints, webInputCount, inferredUsername,
+        structure, activity, scope, web, BrowserSignatures.trusted(this, activity.packageName),
+        usernames, newUsernames, passwords, unmarkedPasswords, newPasswords, forms, fields, allHints, webInputCount, inferredUsername,
         currentPassword, ambiguous, contradictory,
     )
 }

@@ -203,9 +203,20 @@ adb turns the switch on, and with `false` off:
 adb shell am broadcast -n design.codeux.authpass.dev.debug/design.codeux.authpass.OfferSaveReceiver --ez on true
 ```
 
-- The two new passwords count as different if the second one is empty.
+- **An earlier form isn't lost.** If AuthPass gives no answer to a later form of the
+  same screen, Android forgets the earlier one, or passes on both. So an answer to a
+  form that can't be saved repeats the earlier `SaveInfo`, and `onSaveRequest` looks
+  for the form that the client state belongs to. An example is a password that somebody
+  makes visible, and then goes to the next field.
+- **An app that clears its form when it is sent.** Since Android 15 only the required
+  field keeps its text then. An empty second password therefore doesn't count as
+  different, and the username is missing, so the window of number 4 asks for it.
+- Saving is stricter than filling in one point: a password field that is named like a
+  code or a card, such as "cvv", is no login. "pin" is one.
 - A sign-up is also refused if the page has a hidden field for the current password, or
-  if its form is called something like "change" or "reset".
+  if its form is called something like "change", "reset" or "forgot". An app doesn't
+  tell such names, so there only the hints count.
+- If a page has several forms, the username must be in the same one as the password.
 - A field that is only marked as an email address isn't a username, as for filling. A
   login by email then has no username, and the window of number 4 has to ask for it.
   That may be often. Look at it on the phone before number 9: the text of that field

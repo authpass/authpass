@@ -13,7 +13,7 @@ import android.service.autofill.SaveCallback
 import android.service.autofill.SaveInfo
 import android.service.autofill.SaveRequest
 import android.text.InputType
-import android.util.Pair
+import android.util.Pair as AndroidPair
 import android.view.View
 import android.view.ViewStructure
 import android.view.autofill.AutofillId
@@ -46,7 +46,7 @@ private const val BULLET = "\u2022"
 /** Which forms can be saved, what Android gets to know about them, and what is
  * read from them. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = PopupApplication::class, shadows = [TrustedChrome::class])
+@Config(sdk = [31, 34], application = PopupApplication::class, shadows = [TrustedChrome::class])
 class SavePlanTest : PopupWindow() {
     private class Field(val node: AssistStructure.ViewNode) {
         val id: AutofillId get() = node.autofillId!!
@@ -64,7 +64,7 @@ class SavePlanTest : PopupWindow() {
             if (tag == null) return@also
             val html = mock(ViewStructure.HtmlInfo::class.java)
             `when`(html.tag).thenReturn(tag)
-            `when`(html.attributes).thenReturn(attributes.map { Pair(it.key, it.value) })
+            `when`(html.attributes).thenReturn(attributes.map { AndroidPair(it.key, it.value) })
             `when`(node.htmlInfo).thenReturn(html)
         }
 
@@ -130,6 +130,17 @@ class SavePlanTest : PopupWindow() {
             `when`(it.webDomain).thenReturn(SITE)
             `when`(it.webScheme).thenReturn(scheme)
         }
+    }
+
+    /** A page of Chrome with several forms, each with a name. */
+    private fun webForms(vararg forms: Pair<String, List<Field>>): AssistStructure {
+        val nodes = forms.map { (name, fields) ->
+            parent(node("form", mapOf("name" to name)), fields.map { it.node })
+        }
+        return screen(CHROME, parent(node("html", emptyMap()), nodes).also {
+            `when`(it.webDomain).thenReturn(SITE)
+            `when`(it.webScheme).thenReturn("https")
+        })
     }
 
     private fun webForm(vararg fields: Field, form: String = "form") = screen(CHROME, page(*fields, form = form))
@@ -206,8 +217,50 @@ class SavePlanTest : PopupWindow() {
         assertRefused(webForm(username, new, input("text", "cc-number")))
         assertRefused(webForm(username, new, input("text", name = "otp")))
         assertRefused(webForm(username, new, input("text", prediction = "CREDIT_CARD_NUMBER")))
-        assertRefused(webForm(username, new, form = "change-password"))
-        assertRefused(webForm(username, new, form = "resetPassword"))
+        assertRefused(webForm(username, new, input("password", name = "current_password", visible = false)))
+        for (name in listOf("confirmation_code", "verificationCode", "sms-code", "code", "TAN", "cvv")) {
+            assertRefused(webForm(username, new, input("text", name = name)))
+        }
+        for (form in listOf("change-password", "resetPassword", "forgotPasswordForm", "update-password",
+            "set_password", "edit_password", "recover")) {
+            assertRefused(webForm(username, new, form = form))
+        }
+    }
+
+    @Test
+    fun aSignUpCanHaveOtherFields() {
+        val new = input("password", "new-password", "password")
+        for (name in listOf("postal_code", "country_code", "promo code", "verify_email", "settings")) {
+            assertNotNull(name, plan(webForm(new, input("text", name = name), form = "new_user")))
+        }
+        assertNotNull(plan(webForm(new, input("password", "new-password", "verify_password"))))
+    }
+
+    @Test
+    fun aCodeOrCardIsNoLogin() {
+        for (name in listOf("cvv", "cvc", "tan", "securitycode", "smscode", "passcode")) {
+            val form = webForm(input("text", name = "cardnumber"), input("password", name = name))
+            assertRefused(form)
+            assertRefused(webForm(input("password", "current-password", name)))
+        }
+        assertNotNull(plan(webForm(input("text", name = "login"), input("password", name = "pin"))))
+        // The code has a field of its own here.
+        assertNotNull(plan(webForm(input("text", "username"), input("password", "current-password", "password"),
+            input("text", "one-time-code"))))
+    }
+
+    @Test
+    fun takesTheUsernameOfTheSameForm() {
+        val search = input("text", name = "username")
+        val new = input("password", "new-password")
+        val plan = plan(webForms("find" to listOf(search), "signup" to listOf(input("email", "email"), new)))!!
+        assertEquals(new.id, plan.password)
+        assertNull(plan.username)
+        val username = input("text", name = "username")
+        assertEquals(username.id,
+            plan(webForms("find" to listOf(search), "signup" to listOf(username, new)))!!.username)
+        // Not a password and its repetition.
+        assertRefused(webForms("one" to listOf(new), "two" to listOf(input("password", "new-password"))))
     }
 
     @Test
@@ -227,18 +280,23 @@ class SavePlanTest : PopupWindow() {
     // Answers
 
     // Before the lines with `when`, because Mockito can't create a mock inside of one.
-    private fun contexts(structure: AssistStructure?): List<FillContext> {
-        if (structure == null) return emptyList()
-        val context = mock(FillContext::class.java)
-        `when`(context.structure).thenReturn(structure)
-        return listOf(context)
+    private fun contexts(structures: List<AssistStructure>) = structures.map { structure ->
+        mock(FillContext::class.java).also { `when`(it.structure).thenReturn(structure) }
     }
 
-    private fun answer(structure: AssistStructure, flags: Int = 0, flutter: () -> Unit = {}): FillResponse? {
-        val contexts = contexts(structure)
+    /** With the forms of this session before it, and the state of the last answer. */
+    private fun answer(
+        structure: AssistStructure,
+        flags: Int = 0,
+        earlier: List<AssistStructure> = emptyList(),
+        state: Bundle? = null,
+        flutter: () -> Unit = {},
+    ): FillResponse? {
+        val contexts = contexts(earlier + structure)
         val request = mock(FillRequest::class.java)
         `when`(request.fillContexts).thenReturn(contexts)
         `when`(request.flags).thenReturn(flags)
+        `when`(request.clientState).thenReturn(state)
         val callback = mock(FillCallback::class.java)
         PopupService(app).onFillRequest(request, CancellationSignal(), callback)
         flutter()
@@ -331,6 +389,33 @@ class SavePlanTest : PopupWindow() {
             assertEquals(rows, response.rows)
         }, form)
         assertNull(answer(appForm(username(), newPassword())))
+        assertNull(answer(webForm(input("text", "username"), input("password", "new-password"))))
+        val website = answer(webForm(input("text", "username"), input("password", "current-password")))!!
+        assertEquals(1, website.rows)
+        assertNull(website.save)
+        assertNull(answer(appForm(username()), earlier = listOf(form), state = state(form).toBundle()))
+    }
+
+    @Test
+    fun aRefusedFormKeepsTheEarlierOne() {
+        val first = newPassword()
+        val form = appForm(username(), first)
+        val state = state(form).toBundle()
+        // The same form after a tap on the eye.
+        val shown = appForm(username(), field("newPassword"), field("phone"))
+        val response = answer(shown, earlier = listOf(form), state = state)
+        assertAsksToSave(response, plan(form)!!)
+        assertEquals(0, response!!.rows)
+        // Several of them.
+        assertAsksToSave(answer(appForm(field(secret = true)), earlier = listOf(form, shown),
+            state = response.hidden<Bundle>("getClientState")), plan(form)!!)
+        // A new form replaces it.
+        val next = appForm(username(), password())
+        assertAsksToSave(answer(next, earlier = listOf(form), state = state), plan(next)!!)
+        // Without the state, or with that of another form.
+        assertNull(answer(shown, earlier = listOf(form)))
+        assertNull(answer(shown, earlier = listOf(form), state = state(next).toBundle()))
+        assertNull(answer(shown, FillRequest.FLAG_COMPATIBILITY_MODE_REQUEST, listOf(form), state))
     }
 
     @Test
@@ -360,7 +445,29 @@ class SavePlanTest : PopupWindow() {
     }
 
     private fun read(structure: AssistStructure, state: SaveState = state(structure)) =
-        app.typedLogin(structure, state)
+        read(listOf(structure), state)
+
+    private fun read(structures: List<AssistStructure>, state: SaveState) =
+        app.typedLogin(request(structures, state.toBundle()))
+
+    private fun request(structures: List<AssistStructure>, state: Bundle?): SaveRequest {
+        val contexts = contexts(structures)
+        val request = mock(SaveRequest::class.java)
+        `when`(request.fillContexts).thenReturn(contexts)
+        `when`(request.clientState).thenReturn(state)
+        return request
+    }
+
+    @Test
+    fun readsTheFormThatAndroidAskedAbout() {
+        val login = appForm(username("someone"), password("synthetic"))
+        val code = appForm(field(secret = true, value = "123456"))
+        assertTyped(read(listOf(login, code), state(login)), "someone", "synthetic")
+        val other = appForm(username("other"), password("another"))
+        assertTyped(read(listOf(login, other), state(login)), "someone", "synthetic")
+        assertTyped(read(listOf(login, other), state(other)), "other", "another")
+        assertEquals(SaveProblem.UNCLEAR, read(listOf(code), state(login)))
+    }
 
     private fun assertTyped(input: SaveInput, username: String?, password: String) {
         val login = input as TypedLogin
@@ -394,7 +501,9 @@ class SavePlanTest : PopupWindow() {
         assertEquals(SaveProblem.HIDDEN, read(appForm(username("a"), password(BULLET.repeat(8)))))
         assertTyped(read(appForm(username("a"), password("a$BULLET"))), "a", "a$BULLET")
         assertEquals(SaveProblem.DIFFERENT, read(appForm(newPassword("a"), newPassword("b"))))
-        assertEquals(SaveProblem.DIFFERENT, read(appForm(newPassword("a"), newPassword())))
+        // An app can clear its form when it is sent.
+        assertTyped(read(appForm(newPassword("a"), newPassword())), null, "a")
+        assertTyped(read(appForm(newPassword("a"), newPassword(""))), null, "a")
     }
 
     @Test
@@ -417,6 +526,7 @@ class SavePlanTest : PopupWindow() {
         val note = field(value = "private")
         read(appForm(username("someone"), password("synthetic"), note))
         verify(note.node, never()).autofillValue
+        verify(note.node, never()).text
         val fields = listOf(username("someone"), password("synthetic"))
         answer(appForm(*fields.toTypedArray()))
         fields.forEach { verify(it.node, never()).autofillValue }
@@ -446,10 +556,7 @@ class SavePlanTest : PopupWindow() {
     }
 
     private fun save(structure: AssistStructure?, state: Bundle?): List<String> {
-        val contexts = contexts(structure)
-        val request = mock(SaveRequest::class.java)
-        `when`(request.fillContexts).thenReturn(contexts)
-        `when`(request.clientState).thenReturn(state)
+        val request = request(listOfNotNull(structure), state)
         val callback = mock(SaveCallback::class.java)
         ShadowLog.clear()
         PopupService(app).onSaveRequest(request, callback)
