@@ -32,6 +32,7 @@ abstract final class AppIcons {
   static const IconData delete = Symbols.delete_rounded;
   static const IconData deleteForever = Symbols.delete_forever_rounded;
   static const IconData download = Symbols.download_rounded;
+  static const IconData drag = Symbols.drag_indicator_rounded;
   static const IconData edit = Symbols.edit_rounded;
   static const IconData email = Symbols.mail_rounded;
   static const IconData emailUnread = Symbols.mark_email_unread_rounded;

@@ -1,5 +1,6 @@
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/ui/screens/entry_form.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
@@ -110,58 +111,27 @@ class EntryPasskeyRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final site = passkey.site;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: [
-          Expanded(
-            child: MergeSemantics(
-              child: Stack(
-                children: [
-                  InputDecorator(
-                    decoration: InputDecoration(
-                      filled: true,
-                      prefixIcon: const Icon(AppIcons.passkey),
-                      suffixIcon: const Icon(AppIcons.info),
-                      labelText: loc.entryPasskeyLabel,
-                    ),
-                    child: DefaultTextStyle.merge(
-                      // The text size of the other fields.
-                      style: Theme.of(context).textTheme.bodyLarge,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(site ?? loc.entryPasskeyUnreadable),
-                          if (passkey.username.isNotEmpty) ...[
-                            Text(passkey.username),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                  // On top, because the fill would cover the tap highlight.
-                  Positioned.fill(
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: InkWell(
-                        onTap: () => showPasskeyInfo(context, passkey),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          // As wide as the menu of the other fields.
-          SizedBox.square(
-            dimension: 48,
-            child: IconButton(
-              icon: const Icon(AppIcons.delete),
-              tooltip: loc.entryPasskeyRemoveAction,
-              onPressed: () => _confirmRemove(context),
-            ),
-          ),
-        ],
+    return EntryFormPart(
+      label: loc.entryPasskeyLabel,
+      trailing: IconButton(
+        icon: const Icon(AppIcons.delete),
+        tooltip: loc.entryPasskeyRemoveAction,
+        onPressed: () => _confirmRemove(context),
+      ),
+      child: EntryPickBox(
+        label: loc.entryPasskeyLabel,
+        icon: AppIcons.passkey,
+        trailing: AppIcons.info,
+        onTap: () => showPasskeyInfo(context, passkey),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(site ?? loc.entryPasskeyUnreadable),
+            if (passkey.username.isNotEmpty) ...[
+              Text(passkey.username),
+            ],
+          ],
+        ),
       ),
     );
   }

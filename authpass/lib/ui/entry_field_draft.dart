@@ -117,11 +117,28 @@ class EntryFieldDraft {
     if (index < 0 || target < 0 || target >= movable.length) {
       return false;
     }
-    final other = movable[target];
-    final keyPosition = _order.indexOf(key);
-    final otherPosition = _order.indexOf(other);
-    _order[keyPosition] = other;
-    _order[otherPosition] = key;
+    return moveTo(key, movable[target], canMove: canMove);
+  }
+
+  /// Gives [key] the place of [target] among the fields for which [canMove]
+  /// holds. The fields between the two close the gap. Everything else works
+  /// as in [moveKey].
+  bool moveTo(
+    KdbxKey key,
+    KdbxKey target, {
+    required bool Function(KdbxKey) canMove,
+  }) {
+    final movable = _order.where((k) => _isPresent(k) && canMove(k)).toList();
+    final from = movable.indexOf(key);
+    final to = movable.indexOf(target);
+    if (from < 0 || to < 0 || from == to) {
+      return false;
+    }
+    final places = movable.map(_order.indexOf).toList();
+    movable.insert(to, movable.removeAt(from));
+    for (final (i, place) in places.indexed) {
+      _order[place] = movable[i];
+    }
     onChanged?.call();
     return true;
   }

@@ -267,12 +267,13 @@ void _testTotp(
             ),
           ),
         );
-        final w = find
-            .descendant(
-              of: find.byType(EntryField),
-              matching: find.byType(Text),
-            )
-            .first;
+        final w = find.descendant(
+          of: find.byType(EntryField),
+          matching: find.descendant(
+            of: find.byType(OtpFieldEntryEditor),
+            matching: find.byType(Text),
+          ),
+        );
         expect(w, findsOneWidget);
         final otpCode = w.evaluate().single.widget as Text;
         expect(otpCode.data, expectCode);
@@ -394,7 +395,7 @@ void main() {
       expect(entry.getString(KdbxKey('OTPAuth')), isNull);
     });
 
-    testWidgets('add field menu offers a single TOTP entry, stored as otp', (
+    testWidgets('the button for a field asks for a name', (
       tester,
     ) async {
       KdbxKey? added;
@@ -413,11 +414,10 @@ void main() {
       );
       await tester.tap(find.byType(AddFieldButton));
       await tester.pumpAndSettle();
-      final totp = find.text(AppLocalizationsEn().fieldTotp);
-      expect(totp, findsOneWidget);
-      await tester.tap(totp);
+      await tester.enterText(find.byType(TextField), 'Security question');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
-      expect(added?.key, 'otp');
+      expect(added?.key, 'Security question');
     });
   });
 
@@ -1183,9 +1183,7 @@ void main() {
       testWidgets('a counter token is not added from an $name', (tester) async {
         final entry = await pumpEntry(tester);
         final loc = AppLocalizationsEn();
-        await tester.tap(find.byType(AddFieldButton));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(loc.fieldTotp));
+        await tester.tap(find.text(loc.entryFormTypeCode));
         await tester.pumpAndSettle();
         await tester.enterText(
           find.descendant(
@@ -1385,6 +1383,24 @@ void main() {
     }
 
     Future<void> menu(WidgetTester tester, Finder field, String label) async {
+      final loc = AppLocalizationsEn();
+      // A field of the user shows these without a menu.
+      final widget = tester.widget<EntryField>(field);
+      final direct = widget.commonField == null
+          ? {
+              loc.fieldRename: widget.fieldKey.key,
+              loc.fieldProtect: loc.entryFormHideValue,
+              loc.fieldUnprotect: loc.entryFormHideValue,
+              loc.deleteAction: loc.entryFormRemoveField,
+            }[label]
+          : null;
+      if (direct != null) {
+        await tester.tap(
+          find.descendant(of: field, matching: find.text(direct)),
+        );
+        await tester.pumpAndSettle();
+        return;
+      }
       await tester.tap(
         find.descendant(of: field, matching: find.byIcon(AppIcons.more)),
       );
@@ -1857,10 +1873,15 @@ void main() {
           extra: {KdbxKey('otp'): original},
         );
         expect(find.text('287082'), findsOneWidget);
-        await tester.tap(find.byType(AddFieldButton));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(AppLocalizationsEn().fieldTotp));
-        await tester.pumpAndSettle();
+        expect(
+          find.text(AppLocalizationsEn().entryFormTypeCode),
+          findsNothing,
+        );
+        await menu(
+          tester,
+          fieldNamed('otp'),
+          AppLocalizationsEn().entryFormReplaceCode,
+        );
         await tester.enterText(
           find.descendant(
             of: find.byType(SimplePromptDialog),
@@ -2245,8 +2266,6 @@ void main() {
 
     Future<void> addCustomField(WidgetTester tester, String name) async {
       await tester.tap(find.byType(AddFieldButton));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(AppLocalizationsEn().entryCustomField));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.descendant(

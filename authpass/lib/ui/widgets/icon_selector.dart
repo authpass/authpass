@@ -309,8 +309,8 @@ class IconSelectorFormField extends StatelessWidget {
         final value = formFieldState.value!;
 
         const iconSize = 48.0;
-        return Card(
-          elevation: 8,
+        return Card.outlined(
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () async {
               final newIcon = await IconSelectorDialog.show(

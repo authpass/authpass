@@ -697,6 +697,10 @@
   "@fieldWebsite": {},
   "fieldTitle": "Title",
   "@fieldTitle": {},
+  "fieldNotes": "Notes",
+  "@fieldNotes": {
+    "description": "Label of the field for a longer text in an entry."
+  },
   "fieldTotp": "One Time Password (Time Based)",
   "@fieldTotp": {
     "description": "Label for fields of TOTP (Time based one time passwords)"
@@ -2557,6 +2561,50 @@
   "notPngError": "Chosen file is not a PNG.",
   "@notPngError": {
     "description": "Error when user selects an unsupported file as custom icon."
+  },
+  "entryFormGroup": "Group",
+  "@entryFormGroup": {
+    "description": "Label in the form of an entry, above the group which contains it. Tapping it moves the entry to another group."
+  },
+  "entryFormMoreFields": "More fields",
+  "@entryFormMoreFields": {
+    "description": "Title in the form of an entry, above the fields which the user added."
+  },
+  "entryFormGenerate": "Generate",
+  "@entryFormGenerate": {
+    "description": "Short button inside the box for the password. Makes a new password."
+  },
+  "entryFormScanCode": "Scan a QR code or type a key",
+  "@entryFormScanCode": {
+    "description": "In the form of an entry without one-time codes, on a phone or tablet. Tapping it opens the camera."
+  },
+  "entryFormTypeCode": "Paste or type a key",
+  "@entryFormTypeCode": {
+    "description": "In the form of an entry without one-time codes, on a computer. The key comes from the website."
+  },
+  "entryFormTitleHint": "For example the website name",
+  "@entryFormTitleHint": {
+    "description": "Shown in the empty box for the title of an entry."
+  },
+  "entryFormHideValue": "Hide value",
+  "@entryFormHideValue": {
+    "description": "Can be turned on for a field which the user added. The value then shows as dots."
+  },
+  "entryFormRemoveField": "Remove",
+  "@entryFormRemoveField": {
+    "description": "Removes a field which the user added to an entry."
+  },
+  "generatorUse": "Use password",
+  "@generatorUse": {
+    "description": "Button below a generated password. Puts it into the entry which is being edited."
+  },
+  "entryFormReplaceCode": "Set up a new code",
+  "@entryFormReplaceCode": {
+    "description": "In the menu of the one-time code of an entry. Replaces it with the code of another key or QR code."
+  },
+  "entryFormDelete": "Delete entry",
+  "@entryFormDelete": {
+    "description": "Button at the end of the form of an entry."
   },
   "entryAddField": "Add Field",
   "@entryAddField": {

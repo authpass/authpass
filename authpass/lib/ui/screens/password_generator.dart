@@ -15,25 +15,41 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:quiver/iterables.dart' as iterables;
 
-enum FinishButtonStyle {
-  done,
-  save,
-}
+/// Lets the user choose a new password for the form below, which stays as it
+/// is without one.
+Future<String?> showPasswordGenerator(BuildContext context) =>
+    showModalBottomSheet<String>(
+      context: context,
+      routeSettings: const RouteSettings(name: '/passwordGenerator'),
+      // Over all columns. Only there it gets the keyboard.
+      useRootNavigator: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        top: false,
+        child: Padding(
+          // For the keyboard of the custom length.
+          padding: MediaQuery.viewInsetsOf(context),
+          child: GeneratePassword(
+            doneButtonLabel: AppLocalizations.of(context).generatorUse,
+            doneButtonOnPressed: Navigator.of(context).pop,
+          ),
+        ),
+      ),
+    );
 
 class PasswordGeneratorScreen extends StatelessWidget {
-  const PasswordGeneratorScreen({super.key, this.finishButton});
+  const PasswordGeneratorScreen({super.key, this.closes = false});
 
-  static Route<String> route({required FinishButtonStyle finishButton}) =>
-      MaterialPageRoute(
-        settings: const RouteSettings(name: '/passwordGenerator'),
-        builder: (context) => PasswordGeneratorScreen(
-          finishButton: finishButton,
-        ),
-      );
+  static Route<void> route() => MaterialPageRoute(
+    settings: const RouteSettings(name: '/passwordGenerator'),
+    builder: (context) => const PasswordGeneratorScreen(closes: true),
+  );
 
-  /// Either a 'Done' for using in a form field, or 'Save as Default'. Without
-  /// one this is part of the main navigation, so it stays open.
-  final FinishButtonStyle? finishButton;
+  /// Whether saving the default closes it. As a part of the main navigation
+  /// it stays open.
+  final bool closes;
 
   @override
   Widget build(BuildContext context) {
@@ -48,12 +64,10 @@ class PasswordGeneratorScreen extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: Breakpoints.maxTextWidth),
           child: GeneratePassword(
-            doneButtonLabel: finishButton == FinishButtonStyle.done
-                ? loc.doneButtonLabel
-                : loc.useAsDefault,
-            doneButtonOnPressed: (password) => finishButton == null
-                ? context.showSnackBar(loc.generatorDefaultSaved)
-                : Navigator.of(context).pop(password),
+            doneButtonLabel: loc.useAsDefault,
+            doneButtonOnPressed: (_) => closes
+                ? Navigator.of(context).pop()
+                : context.showSnackBar(loc.generatorDefaultSaved),
           ),
         ),
       ),

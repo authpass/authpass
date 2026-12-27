@@ -1006,6 +1006,12 @@ abstract class AppLocalizations {
   /// **'Title'**
   String get fieldTitle;
 
+  /// Label of the field for a longer text in an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get fieldNotes;
+
   /// Label for fields of TOTP (Time based one time passwords)
   ///
   /// In en, this message translates to:
@@ -3682,6 +3688,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Chosen file is not a PNG.'**
   String get notPngError;
+
+  /// Label in the form of an entry, above the group which contains it. Tapping it moves the entry to another group.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get entryFormGroup;
+
+  /// Title in the form of an entry, above the fields which the user added.
+  ///
+  /// In en, this message translates to:
+  /// **'More fields'**
+  String get entryFormMoreFields;
+
+  /// Short button inside the box for the password. Makes a new password.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate'**
+  String get entryFormGenerate;
+
+  /// In the form of an entry without one-time codes, on a phone or tablet. Tapping it opens the camera.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan a QR code or type a key'**
+  String get entryFormScanCode;
+
+  /// In the form of an entry without one-time codes, on a computer. The key comes from the website.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste or type a key'**
+  String get entryFormTypeCode;
+
+  /// Shown in the empty box for the title of an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'For example the website name'**
+  String get entryFormTitleHint;
+
+  /// Can be turned on for a field which the user added. The value then shows as dots.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide value'**
+  String get entryFormHideValue;
+
+  /// Removes a field which the user added to an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get entryFormRemoveField;
+
+  /// Button below a generated password. Puts it into the entry which is being edited.
+  ///
+  /// In en, this message translates to:
+  /// **'Use password'**
+  String get generatorUse;
+
+  /// In the menu of the one-time code of an entry. Replaces it with the code of another key or QR code.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up a new code'**
+  String get entryFormReplaceCode;
+
+  /// Button at the end of the form of an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete entry'**
+  String get entryFormDelete;
 
   ///
   ///
