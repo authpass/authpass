@@ -6,7 +6,7 @@ import subprocess
 
 DART = {"analyze", "unit"}
 APP = DART | {"ios", "android", "apk"}
-ALL = APP | {"chrome", "windows_vm"}
+ALL = APP | {"chrome", "kotlin", "windows_vm"}
 
 
 def suites_for(path):
@@ -28,7 +28,10 @@ def suites_for(path):
     if path.startswith(("authpass/ios/", "authpass/test_driver/", "autofill_module/")):
         return {"ios"} | (DART if path.endswith(".dart") else set())
     if path.startswith("authpass/android/"):
-        return {"android", "apk"}
+        return {"android", "apk", "kotlin"}
+    if path == "deps/autofill_service":
+        # Its Kotlin code is compiled into the app and its tests.
+        return APP | {"kotlin"}
     if path.startswith("authpass/test/"):
         # Native AutoFill counter tests run in the corresponding device jobs.
         if path.endswith(".swift"):
