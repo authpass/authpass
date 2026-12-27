@@ -1867,36 +1867,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get editAction => 'Bewerken';
 
   @override
-  String get mailboxEnableLabel => '(opnieuw) inschakelen';
-
-  @override
-  String get mailboxEnableHint => 'Doorgaan met ontvangen e-mails';
-
-  @override
-  String get mailboxDisableLabel => 'Uitschakelen';
-
-  @override
-  String get mailboxDisableHint => 'Ontvang geen e-mails meer';
-
-  @override
-  String get mailListNoMail => 'U heeft nog geen e-mails.';
-
-  @override
-  String mailboxLabelPrefixForEntry(Object entryLabel) {
-    return 'Entry: $entryLabel';
-  }
-
-  @override
-  String mailboxLabelPrefixUnknownEntry(Object entryUuid) {
-    return 'Onbekende invoer: $entryUuid';
-  }
-
-  @override
-  String mailboxLabelPrefixCreatedAt(Object dateTime) {
-    return 'Aangemaakt op: $dateTime';
-  }
-
-  @override
   String get masterPasswordDescription =>
       'Het hoofdwachtwoord gebruik je om je wachtwoorddatabase veilig te versleutelen. Zorg ervoor dat u het onthoudt. Het wachtwoord kan niet hersteld worden.';
 
@@ -2312,35 +2282,245 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
-  String get mailSubject => 'Onderwerp';
+  String get mailInbox => 'Inbox';
 
   @override
-  String get mailFrom => 'Van';
+  String get mailShowPlaces => 'Choose which mail to show';
 
   @override
-  String get mailDate => 'Datum';
+  String mailNew(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get mailMailbox => 'Postvak';
+  String get mailUnread => 'New';
 
   @override
-  String get mailNoData => 'Geen gegevens';
+  String get mailAddresses => 'Addresses';
 
   @override
-  String get mailMailboxesTitle => 'Postvakken';
+  String get mailNewAddress => 'New address';
 
   @override
-  String get mailboxCreateButtonLabel => 'Maken';
+  String get mailAddressOff => 'Off';
 
   @override
-  String get mailboxNameInputDialogTitle =>
-      'Optioneel labelen voor nieuw postvak';
+  String get mailToday => 'Today';
 
   @override
-  String get mailboxNameInputLabel => '(intern) label';
+  String get mailYesterday => 'Yesterday';
 
   @override
-  String get mailScreenTitle => 'AuthPass mail';
+  String get mailJustArrived => 'Just arrived';
+
+  @override
+  String get mailCode => 'Code in this mail';
+
+  @override
+  String get mailLink => 'Link in this mail';
+
+  @override
+  String get mailOpenLink => 'Open';
+
+  @override
+  String get mailCopyLink => 'Copy link';
+
+  @override
+  String get mailReceives => 'Receives mail';
+
+  @override
+  String get mailReceivesOn => 'On';
+
+  @override
+  String get mailReceivesOff => 'Off. Whoever writes to it gets an error.';
+
+  @override
+  String mailAddressCreated(String date) {
+    return 'Created $date';
+  }
+
+  @override
+  String get mailOpenEntry => 'Open entry';
+
+  @override
+  String get mailDeleteAddress => 'Delete address';
+
+  @override
+  String mailDeleteAddressTitle(String name) {
+    return 'Delete the address of $name?';
+  }
+
+  @override
+  String mailDeleteAddressMail(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Its $count messages are deleted, too.',
+      one: 'Its mail is deleted, too.',
+      zero: 'No mail has come to it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mailDeleteAddressAllMail => 'All mail to it is deleted, too.';
+
+  @override
+  String get mailDeleteAddressFinal =>
+      'This can’t be undone. If you only want no more mail, turn the address off.';
+
+  @override
+  String get mailDeleteAddressFinalOff => 'This can’t be undone.';
+
+  @override
+  String get mailTurnOffInstead => 'Turn off instead';
+
+  @override
+  String mailAddressTurnedOff(String name) {
+    return '$name: address turned off';
+  }
+
+  @override
+  String mailAddressTurnedOn(String name) {
+    return '$name: receives mail again';
+  }
+
+  @override
+  String get mailAddressDeleted => 'Address deleted';
+
+  @override
+  String get mailEmptyTitle => 'No mail yet';
+
+  @override
+  String get mailEmptyBody =>
+      'Give a website one of your addresses. What it sends arrives here, and your own address stays private.';
+
+  @override
+  String get mailAddressEmptyTitle => 'Nothing here yet';
+
+  @override
+  String get mailAddressEmptyBody => 'No mail has come to this address.';
+
+  @override
+  String get mailOlder => 'Look for older mail';
+
+  @override
+  String mailUnreadCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new messages',
+      one: '1 new message',
+      zero: 'No new mail',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get mailChoose => 'Choose a mail from the list to read it.';
+
+  @override
+  String get mailForward => 'Forward to me';
+
+  @override
+  String get mailForwarded => 'Forwarded to your own address';
+
+  @override
+  String get mailMarkUnread => 'Mark as unread';
+
+  @override
+  String get mailSwipeHint => 'Or swipe the mail to the side';
+
+  @override
+  String get mailMenu => 'Actions for this mail';
+
+  @override
+  String get mailAccountMenu => 'Addresses and account';
+
+  @override
+  String get mailDeleted => 'Mail deleted';
+
+  @override
+  String get mailNoSubject => 'No subject';
+
+  @override
+  String get mailNoText => 'This mail has no text.';
+
+  @override
+  String get mailUnreadable =>
+      'This mail can’t be shown. You can forward it, and read it in another app.';
+
+  @override
+  String get mailTextCut =>
+      'This mail is too long to show all of it. Forward it to read the rest.';
+
+  @override
+  String mailWarningTitle(String name) {
+    return 'Not from the website of $name';
+  }
+
+  @override
+  String mailWarningBody(String domain, String name) {
+    return '$domain wrote to the address you use for $name. If you don’t know them, the address was probably passed on.';
+  }
+
+  @override
+  String get mailTurnOff => 'Turn address off';
+
+  @override
+  String get mailIsOff => 'This address is turned off.';
+
+  @override
+  String get mailPlainText =>
+      'The designed version can load pictures from the sender, who then knows that you opened it.';
+
+  @override
+  String get mailDesigned => 'Designed version';
+
+  @override
+  String get mailShowPlainText => 'Show plain text';
+
+  @override
+  String get mailShowDesigned => 'Show designed version';
+
+  @override
+  String get mailAttachments => 'Attachments';
+
+  @override
+  String get mailSentTo => 'Sent to';
+
+  @override
+  String get mailAllToAddress => 'All mail to this address';
+
+  @override
+  String get mailNewAddressBody =>
+      'You get a random address. Mail to it arrives here.';
+
+  @override
+  String get mailNewAddressLabel => 'What is it for?';
+
+  @override
+  String get mailNewAddressExample => 'For example: Holiday rental';
+
+  @override
+  String get mailNewAddressMissing => 'Give it a name, so you know it later.';
+
+  @override
+  String get mailNewAddressTip =>
+      'For a login, make the address in the entry instead, in the menu of the username field. Then its mail shows the entry.';
+
+  @override
+  String get mailCreateAddress => 'Create address';
+
+  @override
+  String mailAddressFor(String name) {
+    return 'Address for $name';
+  }
 
   @override
   String get mailSignOut => 'Sign out';
@@ -2351,20 +2531,6 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get mailSignOutBody =>
       'Your mail and vaults stay in AuthPass Cloud. To read your mail, or to open and save those vaults on this device, you have to sign in again with a link sent by email.';
-
-  @override
-  String get mailTabBarTitleMailbox => 'Postvak';
-
-  @override
-  String get mailTabBarTitleMail => 'E-mail';
-
-  @override
-  String get mailMailboxListEmpty => 'Je hebt nog geen postvakken.';
-
-  @override
-  String mailMailboxAddressCopied(Object mailboxAddress) {
-    return 'Postvak adres gekopieerd naar het klembord: $mailboxAddress';
-  }
 
   @override
   String get errorWhileSavingTitle => 'Fout bij opslaan';
