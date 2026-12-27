@@ -116,7 +116,7 @@ class WaitingPasskeys {
         return;
       }
       if (await mirror.setAsideUnreadablePasskeys(uuid)) {
-        onProblem(WaitingPasskeyProblem.unreadable, '');
+        onProblem(WaitingPasskeyProblem.unreadable, ''); // NON-NLS
       }
       for (final passkey in await mirror.waitingPasskeys(uuid)) {
         if (_isDisposed) {
