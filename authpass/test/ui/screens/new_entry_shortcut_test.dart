@@ -260,7 +260,7 @@ void main() {
 
     testWidgets('fills an empty field', (tester) async {
       await openAndPress(tester);
-      expect(find.byType(PasswordGeneratorScreen), findsNothing);
+      expect(find.byType(GeneratePassword), findsNothing);
       final password = tester
           .widgetList<EditableText>(
             find.descendant(of: details, matching: find.byType(EditableText)),
@@ -281,17 +281,18 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.keyG);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
       await tester.pumpAndSettle();
-      expect(find.byType(PasswordGeneratorScreen), findsNothing);
+      expect(find.byType(GeneratePassword), findsNothing);
     });
 
     testWidgets('never replaces a password without asking', (tester) async {
       await openAndPress(tester, password: 'keep me');
-      expect(find.byType(PasswordGeneratorScreen), findsOneWidget);
+      expect(find.byType(GeneratePassword), findsOneWidget);
       // Not a second generator on top.
       await press(tester, LogicalKeyboardKey.control, LogicalKeyboardKey.keyG);
-      await tester.pageBack();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      expect(find.byType(PasswordGeneratorScreen), findsNothing);
+      await tester.pumpAndSettle();
+      expect(find.byType(GeneratePassword), findsNothing);
       expect(details, findsOneWidget);
       expect(find.byType(ObscuredEntryFieldEditor), findsOneWidget);
     });
