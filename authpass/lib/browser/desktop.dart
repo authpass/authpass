@@ -8,12 +8,14 @@ Widget attach(
   final panel = ValueNotifier<Widget?>(null);
   final visible = PreviewVisibility(smoke);
   final failed = ValueNotifier(false);
+  final connected = ValueNotifier(false);
   unawaited(
     _run(
       bloc,
       navigator,
       panel,
       visible,
+      connected,
     ).whenComplete(() => failed.value = true),
   );
   return ChromeWorkspace(
@@ -21,6 +23,7 @@ Widget attach(
     panel,
     visible,
     failed: failed,
+    connected: connected,
     // Only the standalone test kits include the sample database pins.
     showPreviewSwitch: const bool.hasEnvironment('DEMO_FILES'), // NON-NLS
   );
@@ -31,6 +34,7 @@ Future<void> _run(
   GlobalKey<NavigatorState> navigator,
   ValueNotifier<Widget?> panel,
   PreviewVisibility visible,
+  ValueNotifier<bool> connected,
 ) async {
   try {
     if (Platform.isWindows) {
@@ -42,7 +46,7 @@ Future<void> _run(
     if (await demoChannel.invokeMethod<bool>(nonNls('smoke')) != smoke) {
       return;
     }
-    await _listen(bloc, navigator, panel, visible);
+    await _listen(bloc, navigator, panel, visible, connected);
   } on Object {
     // Platform errors can contain private paths. Keep the vault usable.
   } finally {
@@ -56,6 +60,7 @@ Future<void> _listen(
   GlobalKey<NavigatorState> navigator,
   ValueNotifier<Widget?> panel,
   PreviewVisibility visible,
+  ValueNotifier<bool> connected,
 ) async {
   final samples = smoke ? SampleFiles.bundled() : null;
   Future<void> openSample(Database db) async {
@@ -97,6 +102,9 @@ Future<void> _listen(
     reopenSample: smoke ? () => openSample(Database.personal) : null,
     attach: (demo, widget) {
       panel.value = widget;
+      void update() => connected.value = demo.isPaired;
+      demo.addListener(update);
+      update();
       showRequests(demo, navigator, visible);
       files.watch(
         onFiles: demo.filesChanged,
@@ -120,6 +128,7 @@ class ChromeWorkspace extends StatelessWidget {
     this.visible, {
     this.showPreviewSwitch = false,
     this.failed,
+    this.connected,
     super.key,
   });
   final bool showPreviewSwitch;
@@ -130,6 +139,9 @@ class ChromeWorkspace extends StatelessWidget {
   /// Whether the bridge couldn't start, or stopped.
   final ValueListenable<bool>? failed;
 
+  /// Whether Chrome was paired.
+  final ValueListenable<bool>? connected;
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
@@ -138,13 +150,14 @@ class ChromeWorkspace extends StatelessWidget {
     theme: authPassLightTheme,
     darkTheme: authPassDarkTheme,
     builder: (_, _) => ListenableBuilder(
-      listenable: Listenable.merge([panel, visible, failed]),
+      listenable: Listenable.merge([panel, visible, failed, connected]),
       builder: (context, _) {
         final shown = visible.value && panel.value != null;
         final showSwitch = showPreviewSwitch && panel.value != null;
         return BrowserSettings(
           open: panel.value == null ? null : () => visible.value = true,
           failed: failed?.value ?? false,
+          connected: connected?.value ?? false,
           child: CallbackShortcuts(
             bindings: {
               if (shown || showSwitch) ...{

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -61,12 +62,15 @@ void main() {
   late _QuickUnlock quickUnlock;
   var pickerOpened = 0;
 
+  FakeAppDataBloc appData() => harness.bloc.appDataBloc as FakeAppDataBloc;
+
   /// Opens the database and submits a new master password.
   Future<void> submit(
     WidgetTester tester,
     Uint8List bytes,
     Credentials credentials, {
     PickedFile? picked,
+    void Function(VaultSetupBuilder b)? setup,
   }) async {
     pickerOpened = 0;
     await tester.runAsync(() async {
@@ -79,6 +83,21 @@ void main() {
           .openFile(harness.source, credentials, addToQuickUnlock: true)
           .last;
     });
+    if (setup != null) {
+      appData().appData = AppData(
+        (b) => b.previousFiles.add(
+          OpenedFile((b) {
+            b
+              ..uuid = harness.source.uuid
+              ..sourceType = OpenedFilesSourceType.Local
+              ..sourcePath = '/vault.kdbx'
+              ..name = 'Vault'
+              ..setup.createdAt = DateTime.utc(2026);
+            setup(b.setup);
+          }),
+        ),
+      );
+    }
     await tester.pumpWidget(
       Provider<KdbxBloc>.value(
         value: harness.bloc,
@@ -186,6 +205,41 @@ void main() {
     expect(pickerOpened, 0);
   });
 
+  testWidgets('says that the paper and copies have the old one', (
+    tester,
+  ) async {
+    await submit(
+      tester,
+      withoutKeyFile,
+      passwordOnly,
+      setup: (b) => b
+        ..paperAt = DateTime.utc(2026)
+        ..practised = 4
+        ..done.add('paper'),
+    );
+    await waitForMessage(tester, loc.oldPasswordTitle);
+    expect(find.textContaining(loc.oldPasswordPaper), findsOneWidget);
+    expect(find.textContaining(loc.oldPasswordCopies), findsOneWidget);
+    // So a new sheet is suggested.
+    final setup = appData().appData.previousFiles.single.setup!;
+    expect(setup.paperAt, isNull);
+    // And the new one has to be learned.
+    expect(setup.practised, 0);
+    expect(setup.practiseOff, isNull);
+    expect(setup.practiseAt!.isAfter(DateTime.now()), isTrue);
+  });
+
+  testWidgets('says that a copy has the old one', (tester) async {
+    await submit(
+      tester,
+      withoutKeyFile,
+      passwordOnly,
+      setup: (b) => b.copySavedAt = DateTime.utc(2026),
+    );
+    await waitForMessage(tester, loc.oldPasswordTitle);
+    expect(find.text(loc.oldPasswordCopies), findsOneWidget);
+  });
+
   group('after quick unlock', () {
     Credentials hashOf(Credentials credentials) =>
         HashCredentials(credentials.getHash());
@@ -196,12 +250,18 @@ void main() {
         withKeyFile,
         hashOf(kdbx3FixtureCredentials()),
         picked: (name: 'secret.keyx', bytes: keyFile),
+        setup: (_) {},
       );
       expect(harness.source.written, isEmpty);
       await answer(tester, loc.changeMasterPasswordChooseKeyFile);
       await waitForMessage(
         tester,
         loc.changeMasterPasswordSuccessKeyFile('secret.keyx'),
+      );
+      // The password alone can't be checked after Quick Unlock.
+      expect(
+        appData().appData.previousFiles.single.setup!.practiseOff,
+        isTrue,
       );
       await expectStored(
         tester,

@@ -52,6 +52,7 @@ abstract final class AppIcons {
   static const IconData help = Symbols.help_rounded;
   static const IconData hidden = Symbols.visibility_off_rounded;
   static const IconData identity = Symbols.badge_rounded;
+  static const IconData import = Symbols.input_rounded;
   static const IconData info = Symbols.info_rounded;
   static const IconData key = Symbols.key_rounded;
   static const IconData keyboard = Symbols.keyboard_rounded;
@@ -71,6 +72,9 @@ abstract final class AppIcons {
   static const IconData passkey = Symbols.passkey_rounded;
   static const IconData paste = Symbols.content_paste_rounded;
   static const IconData people = Symbols.group_rounded;
+  static const IconData memorize = Symbols.psychology_rounded;
+  static const IconData paper = Symbols.edit_note_rounded;
+  static const IconData print = Symbols.print_rounded;
   static const IconData protect = Symbols.enhanced_encryption_rounded;
   static const IconData qrCode = Symbols.qr_code_rounded;
   static const IconData qrCodeScan = Symbols.qr_code_scanner_rounded;

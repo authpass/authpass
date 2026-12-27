@@ -9,17 +9,21 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
+import 'package:authpass/ui/screens/practise_screen.dart';
 import 'package:authpass/ui/screens/quick_unlock_offer.dart';
 import 'package:authpass/ui/widgets/key_shape.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
@@ -327,9 +331,17 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
         //            await Future<int>.delayed(const Duration(seconds: 3));
         //          }
         _logger.finer('Pushing main app scaffold. (mounted: $mounted)');
-        unawaited(
-          Navigator.of(context).pushReplacement(MainAppScaffold.route()),
-        );
+        final navigator = Navigator.of(context);
+        final due =
+            AndroidPopupSession.isAutofill ||
+                // Something else came first, for example a file to open.
+                ModalRoute.of(context)?.isCurrent == false
+            ? null
+            : PractiseScreen.due(kdbxBloc, context.read<AppData>());
+        unawaited(navigator.pushReplacement(MainAppScaffold.route()));
+        if (due != null) {
+          unawaited(navigator.push(PractiseScreen.route(due)));
+        }
         //          WidgetsBinding.instance.scheduleFrameCallback((timeStamp) {
         //            _logger.fine('Frame Callback. adding post frame callback.');
         //            WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
@@ -451,6 +463,26 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
     );
   }
 
+  Future<void> _signInAndRetry(FileSourceCloudStorage source) async {
+    final loc = AppLocalizations.of(context);
+    final provider = source.provider;
+    final confirmed = await DialogUtils.showConfirmDialog(
+      context: context,
+      params: ConfirmDialogParams(
+        content: loc.cloudStorageLogInAgain(provider.displayName),
+        positiveButtonText: loc.cloudStorageLogInActionLabel(
+          provider.displayName,
+        ),
+      ),
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
+    if (await CloudStorageAuthentication.signIn(context, provider) && mounted) {
+      _loadAndGoToCredentials(source);
+    }
+  }
+
   void _loadAndGoToCredentials(FileSource source) {
     final loc = AppLocalizations.of(context);
     asyncRunTask((progress) {
@@ -462,6 +494,11 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
           })
           .catchError((Object error, StackTrace stackTrace) {
             _logger.fine('Error while trying to load file source $source');
+            if (error is StorageSignInRequiredException &&
+                source is FileSourceCloudStorage) {
+              unawaited(_signInAndRetry(source));
+              return null;
+            }
             DialogUtils.showErrorDialog(
               context,
               loc.errorLoadFileFromSourceTitle,
@@ -601,11 +638,24 @@ class _RecentVaultTile extends StatelessWidget {
         },
       );
 
-  Future<void> _forget(AppDataBloc appDataBloc) =>
-      appDataBloc.update((builder, data) {
-        // Another tab can have changed its name.
-        builder.previousFiles.removeWhere((other) => other.uuid == file.uuid);
-      });
+  Future<void> _forget(AppDataBloc appDataBloc) async {
+    await appDataBloc.update((builder, data) {
+      // Another tab can have changed its name.
+      builder.previousFiles.removeWhere((other) => other.uuid == file.uuid);
+    });
+    if (source case final FileSourceCloudStorage source) {
+      try {
+        await source.deleteCache();
+      } on Exception catch (error, stackTrace) {
+        // Without details, which can have the path.
+        _logger.warning(
+          'Unable to remove a copy. ${error.runtimeType}',
+          null,
+          stackTrace,
+        );
+      }
+    }
+  }
 
   /// Deletes the copy in the browser, after offering to download it.
   Future<void> _delete(BuildContext context) async {

@@ -2,14 +2,18 @@ import 'dart:async';
 
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx/master_password_rating.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/bloc/onboarding_progress.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/import/import_into_vault.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/ui/screens/import_passwords_screen.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/quick_unlock_offer.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
@@ -25,6 +29,7 @@ import 'package:authpass/utils/platform.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
 import 'package:recase/recase.dart';
 
@@ -33,19 +38,25 @@ final _logger = Logger('create_file');
 /// Suggests words as the master password of a new vault, and has them typed
 /// once. Somebody can also choose an own password.
 class CreateFile extends StatefulWidget {
-  const CreateFile({super.key, this.target});
+  const CreateFile({super.key, this.target, this.import});
 
-  static PageRoute<void> route({CloudStorageSaveTarget? target}) =>
-      MaterialPageRoute(
-        settings: const RouteSettings(
-          name: '/createFile',
-        ),
-        builder: (context) => CreateFile(
-          target: target,
-        ),
-      );
+  static PageRoute<void> route({
+    CloudStorageSaveTarget? target,
+    PasswordImport? import,
+  }) => MaterialPageRoute(
+    settings: const RouteSettings(
+      name: '/createFile',
+    ),
+    builder: (context) => CreateFile(
+      target: target,
+      import: import,
+    ),
+  );
 
   final CloudStorageSaveTarget? target;
+
+  /// What the new file will have in it. The user can still change that.
+  final PasswordImport? import;
 
   @override
   State<CreateFile> createState() => _CreateFileState();
@@ -97,12 +108,20 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
   PasswordRating? _strength;
   AndroidCredentialLock? _lock;
   int _passwordGeneration = 0;
+  late PasswordImport? _import = widget.import;
+
+  /// Whether the app was locked while there was an [_import].
+  bool _wasImportDropped = false;
+
+  /// Only opening the file picker does not change it.
+  int? _pickerEpoch;
 
   @override
   void initState() {
     super.initState();
     _lock = context.read<AndroidCredentialLock?>();
     _lock?.addListener(_resetPassword);
+    _pickerEpoch = _lock?.pickerEpoch;
     _progress = OnboardingProgress.of(context)..seen(_page.step);
     unawaited(_checkQuickUnlock());
   }
@@ -113,7 +132,26 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
       _repeat.clear();
       _strength = null;
       _passwordGeneration++;
+      if (_pickerEpoch != _lock?.pickerEpoch) {
+        _pickerEpoch = _lock?.pickerEpoch;
+        if (_import != null) {
+          _import = null;
+          _wasImportDropped = true;
+        }
+      }
     });
+  }
+
+  Future<void> _chooseImport() async {
+    final import = await Navigator.of(
+      context,
+    ).push(ImportPasswordsScreen.route());
+    if (import != null && mounted) {
+      setState(() {
+        _import = import;
+        _wasImportDropped = false;
+      });
+    }
   }
 
   Future<void> _checkQuickUnlock() async {
@@ -189,9 +227,11 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
     return SetupScaffold(
       key: ValueKey(_page),
       title: loc.passphraseTitle,
+      keyParts: const {},
       lead: loc.passphraseLead,
       children: [
         ..._targetLine(),
+        ..._importLine(),
         PassphraseCard(
           passphrase: _passphrase,
           actionIcon: AppIcons.generate,
@@ -226,6 +266,12 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
             _show(_Page.own);
           },
         ),
+        if (_import == null && !_wasImportDropped) ...[
+          SetupTextButton(
+            label: loc.importPasswordsAction,
+            onPressed: _chooseImport,
+          ),
+        ],
       ],
     );
   }
@@ -237,9 +283,11 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
     return SetupScaffold(
       key: ValueKey(_page),
       title: loc.passphraseTypeTitle,
+      keyParts: const {},
       lead: loc.passphraseTypeLead,
       children: [
         ..._targetLine(),
+        ..._importLine(),
         PassphraseCard(
           passphrase: _passphrase,
           hidden: !_showWords,
@@ -303,9 +351,11 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
     return SetupScaffold(
       key: ValueKey(_page),
       title: loc.ownPasswordTitle,
+      keyParts: const {},
       lead: loc.ownPasswordLead,
       children: [
         ..._targetLine(),
+        ..._importLine(),
         PasswordInputField(
           key: ValueKey(_passwordGeneration),
           labelText: loc.masterPasswordLabel,
@@ -476,6 +526,24 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
     ];
   }
 
+  /// On every page, because the file can be chosen before the vault, and a lock
+  /// can drop it on any of them.
+  List<Widget> _importLine() {
+    // The vault which is being created still gets the passwords.
+    final wasDropped = _wasImportDropped && task == null;
+    if (_import == null && !wasDropped) {
+      return const [];
+    }
+    return [
+      _ImportChoice(
+        import: _import,
+        onChoose: _chooseImport,
+        onRemove: task == null ? () => setState(() => _import = null) : null,
+      ),
+      _gap,
+    ];
+  }
+
   /// Returns whether to use a password which is easy to guess.
   Future<bool> _confirmWeakPassword() {
     final loc = AppLocalizations.of(context);
@@ -536,14 +604,25 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
   ) async {
     if (_formKey.currentState!.validate()) {
       final kdbxBloc = Provider.of<KdbxBloc>(context, listen: false);
+      final import = _import;
       try {
         final created = await kdbxBloc.createFile(
           password: password,
           databaseName: _databaseName.text,
           openAfterCreate: true,
           target: widget.target,
+          fill: import == null
+              ? null
+              : (file) => importIntoVault(import.export, file),
         );
         _logger.finest('Created file $created');
+        await kdbxBloc.appDataBloc.startSetup(
+          created.uuid,
+          isFirst: _progress.isFirst,
+          fileName: created is FileSourceLocal
+              ? path.basename(created.file.path)
+              : null,
+        );
         final isOwn = _page == _Page.own;
         _progress.outcome(
           _page.step,
@@ -553,18 +632,42 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
         );
         // On the page for an own password, the switch asked already.
         final offerQuickUnlock = !isOwn && await _supportsQuickUnlock(kdbxBloc);
+        var typesPassword = !offerQuickUnlock;
         if (isOwn && _canQuickUnlock) {
           final enabled =
               _wantsQuickUnlock && await kdbxBloc.enableQuickUnlock(created);
+          typesPassword = !enabled;
           _progress.outcome(
             OnboardingStep.quickUnlock,
             enabled ? OnboardingOutcome.done : OnboardingOutcome.later,
+          );
+        }
+        if (typesPassword) {
+          await kdbxBloc.appDataBloc.updateSetup(
+            created.uuid,
+            (b) => b.paperFirst = true,
           );
         }
         // The offer is a step of its own.
         _progress.finished();
         if (!mounted) {
           return;
+        }
+        if (import != null) {
+          final loc = AppLocalizations.of(context);
+          await DialogUtils.showSimpleAlertDialog(
+            context,
+            loc.importPasswordsDoneTitle,
+            loc.importPasswordsDoneBody(
+              import.export.entries.length,
+              import.fileName,
+            ),
+            routeAppend: 'importPasswordsDone',
+            barrierDismissible: false,
+          );
+          if (!mounted) {
+            return;
+          }
         }
         final vault = kdbxBloc.fileForFileSource(created);
         if (vault == null) {
@@ -618,6 +721,59 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
       }
     }
   });
+}
+
+/// Tells which passwords will be imported, or that they have to be chosen again.
+class _ImportChoice extends StatelessWidget {
+  const _ImportChoice({
+    required this.import,
+    required this.onChoose,
+    required this.onRemove,
+  });
+
+  final PasswordImport? import;
+  final VoidCallback onChoose;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    if (import case final import?) {
+      return Row(
+        spacing: 8,
+        children: [
+          const Icon(AppIcons.import),
+          Expanded(
+            child: Text(
+              loc.importPasswordsPending(
+                import.export.entries.length,
+                import.fileName,
+              ),
+            ),
+          ),
+          IconButton(
+            onPressed: onRemove,
+            tooltip: loc.importPasswordsRemove,
+            icon: const Icon(AppIcons.close),
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: Text(loc.importPasswordsDropped),
+        ),
+        TextButton.icon(
+          onPressed: onChoose,
+          icon: const Icon(AppIcons.import),
+          label: Text(loc.importPasswordsAction),
+        ),
+      ],
+    );
+  }
 }
 
 /// Four bars and a word for the strength of a password.

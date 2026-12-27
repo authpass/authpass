@@ -15,12 +15,13 @@ import 'package:authpass/bloc/analytics.dart' as _i4;
 import 'package:authpass/bloc/app_data.dart' as _i3;
 import 'package:authpass/bloc/kdbx/file_content.dart' as _i13;
 import 'package:authpass/bloc/kdbx/file_source.dart' as _i12;
+import 'package:authpass/bloc/kdbx/file_source_local.dart' as _i22;
 import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart' as _i11;
 import 'package:authpass/bloc/kdbx/unfinished_save.dart' as _i17;
 import 'package:authpass/bloc/kdbx/vault_protection.dart' as _i21;
 import 'package:authpass/bloc/kdbx_bloc.dart' as _i6;
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart'
-    as _i22;
+    as _i23;
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart' as _i5;
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart' as _i20;
 import 'package:authpass/env/_base.dart' as _i2;
@@ -635,6 +636,7 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
     required String? databaseName,
     bool? openAfterCreate = false,
     _i20.CloudStorageSaveTarget? target,
+    void Function(_i9.KdbxFile)? fill,
   }) =>
       (super.noSuchMethod(
             Invocation.method(#createFile, [], {
@@ -642,6 +644,7 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
               #databaseName: databaseName,
               #openAfterCreate: openAfterCreate,
               #target: target,
+              #fill: fill,
             }),
             returnValue: _i14.Future<_i12.FileSource>.value(
               _FakeFileSource_12(
@@ -651,6 +654,7 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
                   #databaseName: databaseName,
                   #openAfterCreate: openAfterCreate,
                   #target: target,
+                  #fill: fill,
                 }),
               ),
             ),
@@ -864,6 +868,26 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i14.Future<_i6.KdbxOpenedFile>);
 
   @override
+  _i14.Future<bool> isInOwnFolder(_i12.FileSource? source) =>
+      (super.noSuchMethod(
+            Invocation.method(#isInOwnFolder, [source]),
+            returnValue: _i14.Future<bool>.value(false),
+          )
+          as _i14.Future<bool>);
+
+  @override
+  _i14.Future<void> deleteMovedFile(
+    _i6.KdbxOpenedFile? vault,
+    _i22.FileSourceLocal? old,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#deleteMovedFile, [vault, old]),
+            returnValue: _i14.Future<void>.value(),
+            returnValueForMissingStub: _i14.Future<void>.value(),
+          )
+          as _i14.Future<void>);
+
+  @override
   _i14.Future<_i15.Uint8List> copyToBytes(_i9.KdbxFile? file) =>
       (super.noSuchMethod(
             Invocation.method(#copyToBytes, [file]),
@@ -930,9 +954,9 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i14.Future<_i6.AttachmentProvider>);
 
   @override
-  _i22.AuthPassExternalAttachment? attachmentInfo(_i9.KdbxBinary? binary) =>
+  _i23.AuthPassExternalAttachment? attachmentInfo(_i9.KdbxBinary? binary) =>
       (super.noSuchMethod(Invocation.method(#attachmentInfo, [binary]))
-          as _i22.AuthPassExternalAttachment?);
+          as _i23.AuthPassExternalAttachment?);
 
   @override
   bool attachmentIsFromCloud(_i9.KdbxBinary? binary) =>

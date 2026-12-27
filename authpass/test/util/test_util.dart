@@ -104,6 +104,13 @@ class CloudStorageHelperMock implements CloudStorageHelperBase {
   }
 
   @override
+  Future<void> deleteCredentials(String cloudStorageId) async {
+    final storage = await _storage();
+    storage.remove(cloudStorageId);
+    await _file.writeAsString(json.encode(storage));
+  }
+
+  @override
   final PathUtil pathUtil = TestPathUtil();
 }
 
@@ -118,6 +125,14 @@ class TestPathUtil extends PathUtil {
   @override
   Future<Directory> getCacheDirectory({String? subNamespace}) async =>
       getTemporaryDirectory(subNamespace: subNamespace);
+
+  @override
+  Future<Directory> getPersistentDirectory({
+    required String subNamespace,
+  }) async => (await getTemporaryDirectory())
+      .childDirectory('persistent')
+      .childDirectory(subNamespace)
+      .create(recursive: true);
 }
 
 class EnvSecretsFake extends Fake implements EnvSecrets {

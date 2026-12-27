@@ -1,0 +1,764 @@
+import 'dart:async';
+import 'dart:io' as io;
+
+import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/kdbx/file_content.dart';
+import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
+import 'package:authpass/bloc/kdbx/file_source_local.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/theme.dart';
+import 'package:authpass/ui/screens/paper/paper_screen.dart';
+import 'package:authpass/ui/screens/paper/paper_sheet.dart';
+import 'package:authpass/ui/screens/second_place_screen.dart';
+import 'package:authpass/ui/screens/settings/setup_settings.dart';
+import 'package:authpass/ui/widgets/setup_card.dart';
+import 'package:authpass/ui/widgets/setup_scaffold.dart';
+import 'package:authpass/utils/path_util.dart';
+import 'package:clock/clock.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../util/kdbx3_fixture.dart';
+import '../../util/kdbx4_upgrade_util.dart';
+import '../../util/main_app_util.dart';
+import '../../util/test_util.dart';
+
+const _pathChannel = MethodChannel('plugins.flutter.io/path_provider');
+
+/// The account: somebody has to open the link in their email.
+class _Account extends FakeMailCloud {
+  _Account() : super(available: true);
+
+  @override
+  TokenStatus tokenStatus = TokenStatus.none;
+
+  @override
+  DateTime? tokenCreatedAt;
+
+  final sentTo = <String>[];
+  bool linkWasOpened = false;
+  int cleared = 0;
+
+  @override
+  Future<void> authenticate(String email) async {
+    if (offline) {
+      throw StateError('offline');
+    }
+    sentTo.add(email);
+    tokenStatus = TokenStatus.created;
+    tokenCreatedAt = clock.now();
+  }
+
+  @override
+  Future<bool> checkConfirmed() async {
+    if (offline) {
+      throw StateError('offline');
+    }
+    if (linkWasOpened) {
+      tokenStatus = TokenStatus.confirmed;
+    }
+    return linkWasOpened;
+  }
+
+  @override
+  Future<void> clearToken() async {
+    cleared++;
+    tokenStatus = TokenStatus.none;
+  }
+}
+
+class _Storage extends Fake implements AuthPassCloudProvider {
+  Object? error;
+  Uint8List? stored;
+  String? name;
+
+  @override
+  String get id => 'AuthPassCloudProvider';
+
+  @override
+  String get displayName => 'AuthPass Cloud';
+
+  @override
+  FileSourceIcon get displayIcon => FileSourceIcon.authPass;
+
+  @override
+  final PathUtil pathUtil = TestPathUtil();
+
+  @override
+  String displayPath(Map<String, String?> fileInfo) => fileInfo['name']!;
+
+  @override
+  String displayNameFromPath(Map<String, String?> fileInfo) =>
+      fileInfo['name']!;
+
+  @override
+  Future<String?> loadAccountName() async => null;
+
+  @override
+  Future<FileSource> createEntity(
+    CloudStorageSelectorSaveResult saveAs,
+    Uint8List bytes,
+  ) async {
+    if (error case final error?) {
+      throw error;
+    }
+    stored = bytes;
+    name = saveAs.fileName;
+    return FileSourceCloudStorage(
+      provider: this,
+      fileInfo: {'id': 'remote', 'name': name},
+      uuid: 'cloud',
+      databaseName: 'Personal',
+      initialCachedContent: FileContent(bytes, {'version': '1'}),
+    );
+  }
+
+  @override
+  Future<FileContent> loadFile(Map<String, String?> fileInfo) async =>
+      error == null
+      ? FileContent(stored!, {'version': '1'})
+      : throw LoadFileException('offline');
+}
+
+void main() {
+  final loc = AppLocalizationsEn();
+  final start = DateTime.utc(2026, 12, 1, 12);
+  const device = 'other';
+
+  late io.Directory documents;
+  late io.File local;
+  late KdbxBloc bloc;
+  late FileSourceLocal source;
+  late _Account account;
+  late _Storage storage;
+  late FakeAnalytics analytics;
+  late DateTime now;
+
+  setUp(() {
+    documents = io.Directory.systemTemp.createTempSync('second_place');
+    addTearDown(() => documents.deleteSync(recursive: true));
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(_pathChannel, (_) async => documents.path);
+    account = _Account();
+    storage = _Storage();
+    now = start;
+  });
+
+  FakeAppDataBloc appData() => bloc.appDataBloc as FakeAppDataBloc;
+  VaultSetup setup([String uuid = 'cloud']) =>
+      appData().appData.recentFileByUuid(uuid)!.setup!;
+
+  Future<void> atTime(Future<void> Function() body) =>
+      withClock(Clock(() => now), body);
+
+  /// A vault which was created here, with its first login.
+  Future<void> show(
+    WidgetTester tester, {
+    Size size = const Size(400, 900),
+    bool inOwnFolder = true,
+    String subfolder = '',
+    bool isFirst = true,
+    int entries = 1,
+    void Function(VaultSetupBuilder b)? updates,
+    double textScale = 1,
+    Locale? locale,
+    ThemeData? theme,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      final file = KdbxFormat().create(kdbx3FixtureCredentials(), 'Personal');
+      for (var i = 0; i < entries; i++) {
+        file.body.rootGroup.addEntry(
+          KdbxEntry.create(file, file.body.rootGroup)
+            ..setString(KdbxKeyCommon.TITLE, PlainValue('Bakery')),
+        );
+      }
+      // The folder of the app has a part of its own in tests.
+      final folder = inOwnFolder
+          ? documents
+          : io.Directory.systemTemp.createTempSync('elsewhere');
+      if (!inOwnFolder) {
+        addTearDown(() => folder.deleteSync(recursive: true));
+      }
+      local = io.File('${folder.path}/${subfolder}Personal.kdbx')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(await file.save());
+      source = FileSourceLocal(
+        fs.file(local.path),
+        uuid: 'local',
+        databaseName: 'Personal',
+      );
+      final harness = await UpgradeHarness.create(
+        UpgradeFileSource(Uint8List(0)),
+      );
+      bloc = harness.bloc;
+      await bloc.openFile(source, kdbx3FixtureCredentials()).last;
+    });
+    appData().appData = AppData(
+      (b) => b
+        ..fetchWebsiteIcons = false
+        ..previousFiles.add(
+          OpenedFile((b) {
+            b
+              ..uuid = 'local'
+              ..sourceType = OpenedFilesSourceType.Local
+              ..sourcePath = local.path
+              ..name = 'Personal';
+            b.setup
+              ..createdAt = start
+              ..isFirst = isFirst
+              ..fileName = 'Personal.kdbx';
+            updates?.call(b.setup);
+          }),
+        ),
+    );
+    analytics = FakeAnalytics(enabled: true);
+    await pumpMainApp(
+      tester,
+      bloc,
+      analytics: analytics,
+      liveAppData: true,
+      cloud: account,
+      storages: {storage},
+      theme: theme,
+      locale: locale,
+      textScaler: TextScaler.linear(textScale),
+    );
+  }
+
+  /// A page can have progress which never settles.
+  Future<void> move(WidgetTester tester) async {
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  Future<void> tap(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pump();
+    await tester.tap(finder);
+    await move(tester);
+  }
+
+  Future<void> tapText(WidgetTester tester, String text) =>
+      tap(tester, find.text(text));
+
+  /// Saving encrypts, which takes real time.
+  Future<void> waitFor(WidgetTester tester, Finder finder) async {
+    for (var i = 0; i < 500 && finder.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(finder, findsOneWidget);
+    await move(tester);
+  }
+
+  Future<void> sendLink(WidgetTester tester) async {
+    await tapText(tester, loc.setupPlaceAction);
+    expect(find.text(loc.placeTitle(device)), findsOneWidget);
+    await tapText(tester, loc.placeUseCloud);
+    await tester.enterText(find.byType(TextFormField), 'alex@example.com ');
+    await tapText(tester, loc.cloudEmailSend);
+  }
+
+  testWidgets('carries on by itself once the link was opened', (tester) async {
+    await atTime(() async {
+      await show(tester);
+      await sendLink(tester);
+      expect(account.sentTo, ['alex@example.com']);
+      expect(setup('local').cloudLinkSentAt, start);
+      expect(
+        find.text(loc.cloudLinkLead('alex@example.com')),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text(loc.cloudLinkTitle), findsOneWidget);
+
+      // It can't ask right now, but that is no reason to stop.
+      account.offline = true;
+      await tester.pump(const Duration(seconds: 3));
+      expect(tester.takeException(), isNull);
+      account
+        ..offline = false
+        ..linkWasOpened = true;
+      await tester.pump(const Duration(seconds: 3));
+      await waitFor(tester, find.text(loc.placeCompleteTitle));
+
+      expect(storage.name, 'Personal.kdbx');
+      final opened = bloc.openedFiles.values.single;
+      expect(opened.fileSource, isA<FileSourceCloudStorage>());
+      expect(setup().done, containsAll(<String>['login', 'place']));
+      expect(
+        find.text(loc.placeCompleteLead('AuthPass Cloud')),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget<KeyLogo>(find.byType(KeyLogo).last).parts,
+        KeyLogo.allParts,
+      );
+      expect(
+        analytics.onboarding,
+        containsAllInOrder(<Object>[
+          (OnboardingStep.placeChoice, OnboardingOutcome.seen),
+          (OnboardingStep.placeChoice, OnboardingOutcome.cloud),
+          (OnboardingStep.cloudEmail, OnboardingOutcome.seen),
+          (OnboardingStep.cloudEmail, OnboardingOutcome.done),
+          (OnboardingStep.cloudLink, OnboardingOutcome.seen),
+          (OnboardingStep.cloudLink, OnboardingOutcome.done),
+          (OnboardingStep.placeSaved, OnboardingOutcome.cloud),
+        ]),
+      );
+
+      // Then the sheet, which names the place.
+      await tapText(tester, loc.placeDone);
+      expect(find.byType(SecondPlaceScreen), findsNothing);
+      expect(find.text(loc.setupPaperTitle), findsOneWidget);
+    });
+  });
+
+  group('the file which is left behind', () {
+    Future<void> moveToCloud(
+      WidgetTester tester, {
+      bool inOwnFolder = true,
+      String subfolder = '',
+      void Function(VaultSetupBuilder b)? updates,
+    }) async {
+      account.tokenStatus = TokenStatus.confirmed;
+      await show(
+        tester,
+        inOwnFolder: inOwnFolder,
+        subfolder: subfolder,
+        updates: updates,
+      );
+      await tapText(tester, loc.setupPlaceAction);
+      await tapText(tester, loc.placeUseCloud);
+      await waitFor(tester, find.text(loc.placeCompleteTitle));
+    }
+
+    testWidgets('can go, but only if the vault arrived', (tester) async {
+      await atTime(() async {
+        await moveToCloud(tester);
+        expect(local.existsSync(), isTrue);
+
+        storage.error = StateError('offline');
+        await tapText(tester, loc.placeOldRemove);
+        await waitFor(tester, find.text(loc.placeOldFailed('AuthPass Cloud')));
+        expect(local.existsSync(), isTrue);
+
+        storage.error = null;
+        final arrived = storage.stored!;
+        storage.stored = Uint8List.fromList([1, 2, 3]);
+        await tapText(tester, loc.placeOldRemove);
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await move(tester);
+        expect(local.existsSync(), isTrue);
+
+        storage.stored = arrived;
+        await tapText(tester, loc.placeOldRemove);
+        await waitFor(tester, find.text(loc.placeOldRemoved));
+        expect(local.existsSync(), isFalse);
+        expect(appData().appData.recentFileByUuid('local'), isNull);
+        expect(setup().isFirst, isTrue);
+      });
+    });
+
+    testWidgets('stays where somebody chose to have it', (tester) async {
+      await atTime(() async {
+        await moveToCloud(tester, inOwnFolder: false);
+        expect(find.text(loc.placeOldRemove), findsNothing);
+        expect(local.existsSync(), isTrue);
+      });
+    });
+
+    // On some computers the folder is the one for all documents.
+    testWidgets('stays in a folder somebody made there', (tester) async {
+      await atTime(() async {
+        await moveToCloud(tester, subfolder: 'Passwords/');
+        expect(find.text(loc.placeOldRemove), findsNothing);
+      });
+    });
+
+    testWidgets('stays if it is another file than at the start', (
+      tester,
+    ) async {
+      await atTime(() async {
+        await moveToCloud(tester, updates: (b) => b.fileName = 'First.kdbx');
+        expect(find.text(loc.placeOldRemove), findsNothing);
+      });
+    });
+  });
+
+  testWidgets('tries again if saving fails', (tester) async {
+    await atTime(() async {
+      account.tokenStatus = TokenStatus.confirmed;
+      storage.error = StateError('offline');
+      await show(tester);
+      await tapText(tester, loc.setupPlaceAction);
+      await tapText(tester, loc.placeUseCloud);
+      await waitFor(tester, find.text(loc.placeFailedTitle));
+      expect(bloc.openedFiles.values.single.fileSource, source);
+
+      storage.error = null;
+      await tapText(tester, loc.placeTryAgain);
+      await waitFor(tester, find.text(loc.placeCompleteTitle));
+      expect(
+        analytics.onboarding,
+        containsAllInOrder(<Object>[
+          (OnboardingStep.placeSaved, OnboardingOutcome.failed),
+          (OnboardingStep.placeSaved, OnboardingOutcome.cloud),
+        ]),
+      );
+    });
+  });
+
+  testWidgets('asks for the address if the server forgot who it is', (
+    tester,
+  ) async {
+    await atTime(() async {
+      account.tokenStatus = TokenStatus.confirmed;
+      storage.error = CloudSignInRequiredException();
+      await show(tester);
+      await tapText(tester, loc.setupPlaceAction);
+      await tapText(tester, loc.placeUseCloud);
+      await waitFor(tester, find.text(loc.cloudEmailTitle));
+      expect(account.cleared, 1);
+    });
+  });
+
+  testWidgets('says if the link was not sent, and checks the address', (
+    tester,
+  ) async {
+    await atTime(() async {
+      await show(tester);
+      await tapText(tester, loc.setupPlaceAction);
+      await tapText(tester, loc.placeUseCloud);
+      await tester.enterText(find.byType(TextFormField), 'alex');
+      await tapText(tester, loc.cloudEmailSend);
+      expect(find.text(loc.authPassCloudAuthEmailInvalid), findsOneWidget);
+
+      account.offline = true;
+      await tester.enterText(find.byType(TextFormField), 'alex@example.com');
+      await tapText(tester, loc.cloudEmailSend);
+      expect(find.text(loc.cloudEmailFailed), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(account.sentTo, isEmpty);
+    });
+  });
+
+  testWidgets('sends the link again after a while, or to another address', (
+    tester,
+  ) async {
+    await atTime(() async {
+      await show(tester);
+      await sendLink(tester);
+      expect(find.text(loc.cloudLinkAgain), findsNothing);
+
+      now = now.add(const Duration(seconds: 31));
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text(loc.cloudLinkSpam), findsOneWidget);
+      await tapText(tester, loc.cloudLinkAgain);
+      expect(account.sentTo, hasLength(2));
+      expect(find.text(loc.cloudLinkSentAgain), findsOneWidget);
+
+      await tapText(tester, loc.cloudLinkOther);
+      expect(find.text(loc.cloudEmailTitle), findsOneWidget);
+      expect(find.text('alex@example.com '), findsOneWidget);
+    });
+  });
+
+  testWidgets('a link for something else does not move the vault', (
+    tester,
+  ) async {
+    await atTime(() async {
+      account
+        ..tokenStatus = TokenStatus.created
+        ..tokenCreatedAt = start.subtract(const Duration(minutes: 5))
+        ..linkWasOpened = true;
+      // This vault asked for one before that.
+      await show(
+        tester,
+        updates: (b) =>
+            b.cloudLinkSentAt = start.subtract(const Duration(minutes: 20)),
+      );
+      await tapText(tester, loc.setupPlaceAction);
+      expect(find.text(loc.cloudLinkTitle), findsNothing);
+      expect(storage.stored, isNull);
+      expect(find.text(loc.placeUseCloud), findsOneWidget);
+    });
+  });
+
+  testWidgets('a link for another vault does not move this one', (
+    tester,
+  ) async {
+    await atTime(() async {
+      account
+        ..tokenStatus = TokenStatus.created
+        ..tokenCreatedAt = start.subtract(const Duration(minutes: 5))
+        ..linkWasOpened = true;
+      // This vault never asked for one.
+      await show(tester);
+      await tapText(tester, loc.setupPlaceAction);
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text(loc.cloudLinkTitle), findsNothing);
+      expect(storage.stored, isNull);
+      expect(find.text(loc.placeUseCloud), findsOneWidget);
+    });
+  });
+
+  testWidgets('waits again after AuthPass was closed', (tester) async {
+    await atTime(() async {
+      account
+        ..tokenStatus = TokenStatus.created
+        ..tokenCreatedAt = start.subtract(const Duration(minutes: 5));
+      await show(
+        tester,
+        updates: (b) => b.cloudLinkSentAt = account.tokenCreatedAt,
+      );
+      await tapText(tester, loc.setupPlaceAction);
+      expect(find.text(loc.cloudLinkTitle), findsOneWidget);
+      expect(find.text(loc.cloudLinkLeadAgain), findsOneWidget);
+      // It doesn't know where to send it.
+      expect(find.text(loc.cloudLinkAgain), findsNothing);
+
+      account.linkWasOpened = true;
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await waitFor(tester, find.text(loc.placeCompleteTitle));
+    });
+  });
+
+  testWidgets('an old link is not what somebody waits for', (tester) async {
+    await atTime(() async {
+      account
+        ..tokenStatus = TokenStatus.created
+        ..tokenCreatedAt = start.subtract(const Duration(days: 2));
+      await show(tester);
+      await tapText(tester, loc.setupPlaceAction);
+      expect(find.text(loc.placeTitle(device)), findsOneWidget);
+    });
+  });
+
+  testWidgets('Back goes one page at a time', (tester) async {
+    await atTime(() async {
+      await show(tester);
+      await sendLink(tester);
+      for (final title in [loc.cloudEmailTitle, loc.placeTitle(device)]) {
+        await tester.binding.handlePopRoute();
+        await move(tester);
+        expect(find.text(title), findsOneWidget);
+      }
+      // The link is still on its way, so the address isn't asked for again.
+      await tapText(tester, loc.placeUseCloud);
+      expect(find.text(loc.cloudLinkTitle), findsOneWidget);
+      expect(account.sentTo, hasLength(1));
+      await tester.binding.handlePopRoute();
+      await move(tester);
+      await tapText(tester, loc.placeOther);
+      expect(find.text(loc.placeCopy), findsOneWidget);
+      // It was on the page before.
+      expect(find.text('AuthPass Cloud'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await move(tester);
+      await tapText(tester, loc.placeLater);
+      expect(find.byType(SecondPlaceScreen), findsNothing);
+      expect(
+        analytics.onboarding.last,
+        (OnboardingStep.placeChoice, OnboardingOutcome.later),
+      );
+      // "Later" on the page is not "Not now" on the card.
+      expect(find.byType(SetupCard), findsOneWidget);
+    });
+  });
+
+  testWidgets('a vault without a login is not complete', (tester) async {
+    await atTime(() async {
+      account.tokenStatus = TokenStatus.confirmed;
+      await show(tester, entries: 0);
+      await tapText(tester, loc.navSettings);
+      await tapText(tester, loc.setupPageTitle);
+      await tapText(tester, loc.setupPartPlace);
+      await tapText(tester, loc.placeUseCloud);
+      await waitFor(tester, find.text(loc.placeSavedTitle('AuthPass Cloud')));
+      expect(find.text(loc.placeSavedCloud(loc.setupOpen)), findsOneWidget);
+    });
+  });
+
+  testWidgets('a copy counts, but the settings say what it is', (tester) async {
+    await atTime(() async {
+      await show(tester, updates: (b) => b.copySavedAt = start);
+      expect(find.text(loc.setupPlaceComputer), findsNothing);
+      expect(setup('local').done, containsAll(<String>['login', 'place']));
+      await tapText(tester, loc.navSettings);
+      await tapText(tester, loc.setupPageTitle);
+      expect(find.byType(SetupSettings), findsOneWidget);
+      await tap(tester, find.textContaining('There is a copy from'));
+      expect(find.byType(SecondPlaceScreen), findsOneWidget);
+    });
+  });
+
+  group('the sheet', () {
+    testWidgets('comes first for who can only type the password', (
+      tester,
+    ) async {
+      await atTime(() async {
+        await show(tester, entries: 0, updates: (b) => b.paperFirst = true);
+        expect(find.text(loc.setupPaperTitle), findsOneWidget);
+        await tap(tester, find.byTooltip(loc.setupNotNow));
+        // An empty vault has nothing else to show, so this doesn't wait.
+        expect(find.text(loc.setupLoginTitle), findsOneWidget);
+      });
+    });
+
+    testWidgets('is done by hand, too', (tester) async {
+      await atTime(() async {
+        await show(tester, updates: (b) => b.putOff.add('place'));
+        await tapText(tester, loc.setupPaperAction);
+        expect(find.byType(PaperSheetView), findsOneWidget);
+        // Not in the cloud yet, so there is no account.
+        expect(find.text(loc.paperAccount), findsNothing);
+        await tapText(tester, loc.paperByHand);
+        expect(find.byType(PaperScreen), findsNothing);
+        expect(setup('local').paperAt, start);
+        expect(find.byType(SetupCard), findsNothing);
+        expect(
+          analytics.onboarding,
+          containsAllInOrder(<Object>[
+            (OnboardingStep.paper, OnboardingOutcome.seen),
+            (OnboardingStep.paper, OnboardingOutcome.done),
+          ]),
+        );
+      });
+    });
+
+    testWidgets('is printed as a PDF, and then needs a pen', (tester) async {
+      await atTime(() async {
+        await show(tester, updates: (b) => b.putOff.add('place'));
+        final progress = tester
+            .widget<SetupCard>(find.byType(SetupCard))
+            .progress;
+        final printed = <Uint8List>[];
+        var fails = true;
+        var isDismissed = true;
+        unawaited(
+          tester
+              .state<NavigatorState>(find.byType(Navigator).first)
+              .push(
+                MaterialPageRoute<void>(
+                  settings: const RouteSettings(name: '/paper'),
+                  builder: (_) => PaperScreen(
+                    progress: progress,
+                    print: (pdf, button) async {
+                      if (fails) {
+                        throw StateError('no printer');
+                      }
+                      expect(button, isNotNull);
+                      if (isDismissed) {
+                        return false;
+                      }
+                      printed.add(pdf);
+                      return true;
+                    },
+                  ),
+                ),
+              ),
+        );
+        await move(tester);
+        await tapText(tester, loc.paperPrint);
+        await waitFor(tester, find.text(loc.paperFailed));
+        expect(find.text(loc.paperFilledIn), findsNothing);
+
+        // Somebody closed the choices.
+        fails = false;
+        await tapText(tester, loc.paperPrint);
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 300)),
+        );
+        await move(tester);
+        expect(find.text(loc.paperFilledIn), findsNothing);
+        expect(find.text(loc.paperPrint), findsOneWidget);
+
+        isDismissed = false;
+        await tapText(tester, loc.paperPrint);
+        await waitFor(tester, find.text(loc.paperFilledIn));
+        expect(String.fromCharCodes(printed.single.take(5)), '%PDF-');
+        expect(setup('local').paperAt, isNull);
+
+        await tapText(tester, loc.paperFilledIn);
+        expect(setup('local').paperAt, start);
+        expect(
+          analytics.onboarding,
+          containsAllInOrder(<Object>[
+            (OnboardingStep.paper, OnboardingOutcome.failed),
+            (OnboardingStep.paper, OnboardingOutcome.printed),
+            (OnboardingStep.paper, OnboardingOutcome.done),
+          ]),
+        );
+      });
+    });
+  });
+
+  testWidgets('only the first vault is counted', (tester) async {
+    await atTime(() async {
+      account.tokenStatus = TokenStatus.confirmed;
+      await show(tester, isFirst: false);
+      await tapText(tester, loc.setupPlaceAction);
+      await tapText(tester, loc.placeUseCloud);
+      await waitFor(tester, find.text(loc.placeCompleteTitle));
+      expect(analytics.onboarding, isEmpty);
+    });
+  });
+
+  for (final (kind, size, scale, locale) in [
+    ('on a small phone', const Size(320, 568), 1.0, null),
+    ('with large text', const Size(320, 568), 3.0, null),
+    ('from right to left', const Size(400, 900), 1.0, const Locale('ar')),
+    ('on a tablet', const Size(860, 500), 2.0, null),
+    ('on a computer', const Size(1400, 900), 1.0, null),
+  ]) {
+    testWidgets('all pages fit $kind', (tester) async {
+      await atTime(() async {
+        await show(
+          tester,
+          size: size,
+          textScale: scale,
+          locale: locale,
+          theme: authPassDarkTheme,
+        );
+        final button = find.descendant(
+          of: find.byType(SetupCard),
+          matching: find.byType(SetupButton),
+        );
+        await tap(tester, button);
+        expect(find.byType(SecondPlaceScreen), findsOneWidget);
+        await tap(tester, find.byType(SetupTextButton).first);
+        expect(find.byType(SetupChoice), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await move(tester);
+        await tap(tester, find.byType(SetupButton).last);
+        await tester.enterText(find.byType(TextFormField), 'a@example.com');
+        await tap(tester, find.byType(SetupButton).last);
+        now = now.add(const Duration(minutes: 1));
+        account.linkWasOpened = true;
+        await tester.pump(const Duration(seconds: 3));
+        await waitFor(tester, find.text(loc.placeOldRemove));
+        expect(tester.takeException(), isNull);
+      });
+    });
+  }
+}

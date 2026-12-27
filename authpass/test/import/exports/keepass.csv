@@ -1,0 +1,13 @@
+"Account","Login Name","Password","Web Site","Comments"
+"Leading zeros","ann@example.com","007123","https://zeros.example.com/login",""
+"Backslash","DOMAIN\\bob","back\\slash\\\\two\\\"q","https://backslash.example.com/","C:\\new\\table"
+"Formula","=1+1","=1+1","https://formula.example.com/","+1"
+"Spaces around","ann","  two before, one after ","https://spaces.example.com/","note"
+"Separators","c;d","com,ma;semi	tab|pipe","https://sep.example.com/a?x=1,2&y=3","one, two; three"
+"Single quote","'x","'single' <b>&amp;%41","https://single.example.com:8443/","first line
+second, \"line\"
+
+last line"
+"Quote \"inside\"","bob","a\"b\"\"c","https://quote.example.com/","say \"hi\""
+"Unicode Ü 日本 😀","jürgen","Übergrößé€😀 x","https://xn--bcher-kva.example.com/","Grüße"
+"Ends with backslash","eve","ends\\","https://ends.example.com/","ends\\"

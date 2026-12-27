@@ -13,6 +13,7 @@ class BrowserSettings extends InheritedWidget {
     required this.open,
     required super.child,
     this.failed = false,
+    this.connected = false,
     super.key,
   });
 
@@ -23,6 +24,16 @@ class BrowserSettings extends InheritedWidget {
   /// Whether the bridge couldn't start, or stopped.
   final bool failed;
 
+  /// Whether Chrome was paired, even if it can't ask before it is unlocked.
+  final bool connected;
+
+  /// [connected], or null if Chrome can't be connected here.
+  static bool? connectedOf(BuildContext context) {
+    final settings = context
+        .dependOnInheritedWidgetOfExactType<BrowserSettings>();
+    return settings?.open == null ? null : settings!.connected;
+  }
+
   /// Whether Chrome can be connected here.
   static bool available(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<BrowserSettings>()?.open !=
@@ -30,7 +41,25 @@ class BrowserSettings extends InheritedWidget {
 
   @override
   bool updateShouldNotify(BrowserSettings oldWidget) =>
-      open != oldWidget.open || failed != oldWidget.failed;
+      open != oldWidget.open ||
+      failed != oldWidget.failed ||
+      connected != oldWidget.connected;
+}
+
+/// Opens everything about AutoFill on a computer. It comes over all of the app
+/// if there is a bridge, and is a page of its own without.
+Future<void> openAutofillPage(BuildContext context) async {
+  final bridge = context.getInheritedWidgetOfExactType<BrowserSettings>();
+  if (bridge?.open case final open?) {
+    open();
+    return;
+  }
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      settings: const RouteSettings(name: '/autofill'),
+      builder: (_) => autofillPanel(chromeFailed: bridge?.failed ?? false),
+    ),
+  );
 }
 
 /// What Chrome needs, for when it can't be connected here.
@@ -66,15 +95,7 @@ class AutofillSettingsTile extends StatelessWidget {
       ),
       trailing: const Icon(AppIcons.chevronRight),
       enabled: mac || chrome != null,
-      onTap:
-          chrome ??
-          () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              settings: const RouteSettings(name: '/autofill'),
-              builder: (_) =>
-                  autofillPanel(chromeFailed: bridge?.failed ?? false),
-            ),
-          ),
+      onTap: () => openAutofillPage(context),
     );
   }
 }

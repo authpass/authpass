@@ -68,10 +68,10 @@ void main() {
       await show(tester, const OnboardingScreen());
       expect(find.text(loc.setupHeadline), findsOneWidget);
       expect(
-        tester.getTopLeft(find.text(loc.setupCreate)).dy,
+        tester.getTopLeft(find.text(loc.setupNew)).dy,
         lessThan(tester.getTopLeft(find.text(loc.setupOpen)).dy),
       );
-      await tapText(tester, loc.setupCreate);
+      await tapText(tester, loc.setupNew);
       expect(find.byType(CreateFile), findsOneWidget);
     });
 
@@ -283,7 +283,7 @@ void main() {
 
     testWidgets('back leads to the same words, then out', (tester) async {
       await show(tester, const OnboardingScreen());
-      await tapText(tester, loc.setupCreate);
+      await tapText(tester, loc.setupNew);
       final drawn = words(tester);
       await tapText(tester, loc.passphraseWritten);
       await type(tester, drawn.first);
@@ -352,6 +352,58 @@ void main() {
       expect(analytics.onboarding, isEmpty);
       expect(storedStep(), isNull);
     });
+
+    for (final (count, others) in [
+      (true, <OpenedFile>[]),
+      (false, [recentVault('Work', '/a/work.kdbx')]),
+    ]) {
+      testWidgets('remembers what is left to do, first: $count', (
+        tester,
+      ) async {
+        await showWords(tester, appData: recentVaults(others));
+        final appDataBloc = bloc.appDataBloc as FakeAppDataBloc;
+        // Creating a vault opens it, which adds it.
+        appDataBloc.appData = appDataBloc.appData.rebuild(
+          (b) => b.previousFiles.add(recentVault(bloc.source.uuid, '/new')),
+        );
+        await tapText(tester, loc.passphraseWritten);
+        await type(tester, words(tester).join(' '));
+        await tapText(tester, loc.createVaultAction);
+        final setup = appDataBloc.appData
+            .recentFileByUuid(bloc.source.uuid)!
+            .setup!;
+        expect(setup.isFirst, count);
+        expect(setup.done, isEmpty);
+      });
+    }
+
+    for (final wanted in [true, false]) {
+      testWidgets(
+        'the sheet comes first unless a fingerprint works: $wanted',
+        (tester) async {
+          await showWords(tester);
+          final appDataBloc = bloc.appDataBloc as FakeAppDataBloc;
+          appDataBloc.appData = appDataBloc.appData.rebuild(
+            (b) => b.previousFiles.add(recentVault(bloc.source.uuid, '/new')),
+          );
+          await tapText(tester, loc.passphraseWritten);
+          await type(tester, words(tester).join(' '));
+          await tapText(tester, loc.createVaultAction);
+          bool? paperFirst() => appDataBloc.appData
+              .recentFileByUuid(bloc.source.uuid)!
+              .setup!
+              .paperFirst;
+          expect(paperFirst(), isNull);
+          await tapText(
+            tester,
+            wanted ? quickUnlockTexts(loc).title : loc.quickUnlockNotNow,
+          );
+          expect(find.byType(QuickUnlockOffer), findsNothing);
+          expect(paperFirst(), wanted ? isNull : isTrue);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.android),
+      );
+    }
 
     testWidgets('no step is kept without statistics', (tester) async {
       await showWords(tester);

@@ -298,11 +298,14 @@ class Request {
   /// a different one, or for none.
   KdbxEntry? get elsewhere => _elsewhere;
   KdbxEntry? _elsewhere;
-  bool get remember => _remember;
-  bool _remember = false;
 
-  void choose(KdbxEntry entry) {
+  /// The login that gets this website after the fill, if a person asked for it.
+  KdbxEntry? get remember => _remember;
+  KdbxEntry? _remember;
+
+  void choose(KdbxEntry entry, {bool remember = false}) {
     if (!choice.isCompleted) {
+      _remember = remember ? entry : null;
       choice.complete(entry);
     }
   }
@@ -310,8 +313,7 @@ class Request {
   void chooseElsewhere(KdbxEntry entry, {required bool remember}) {
     if (!choice.isCompleted) {
       _elsewhere = entry;
-      _remember = remember;
-      choice.complete(entry);
+      choose(entry, remember: remember);
     }
   }
 
@@ -400,6 +402,10 @@ class Demo extends ChangeNotifier {
   bool fileError = false;
   final bool configured;
   Profile? profile;
+
+  /// Whether both sides compared the code and vaults were chosen. That stays
+  /// after a restart.
+  bool get isPaired => profile?.scope.isNotEmpty ?? false;
   Timer? _timeout;
   Request? _pending;
   bool busy = false;
