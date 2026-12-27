@@ -4418,11 +4418,11 @@
   "@placesNewGroup": {
     "description": "Tooltip of the button which adds a group to the only open vault."
   },
-  "setupHeadline": "Your passwords, in one file you own.",
+  "setupHeadline": "Remember one password. AuthPass remembers the rest.",
   "@setupHeadline": {
     "description": "Headline of the first screen, for people who have no vault yet."
   },
-  "setupLead": "AuthPass keeps your logins in an encrypted vault. No account needed.",
+  "setupLead": "Your logins are in an encrypted vault that belongs to you. No account needed.",
   "@setupLead": {
     "description": "Below setupHeadline."
   },
@@ -4576,6 +4576,187 @@
       }
     }
   },
+  "passphraseTitle": "These five words open your vault",
+  "@passphraseTitle": {
+    "description": "Title of the page which shows five random words as the suggested master password."
+  },
+  "passphraseLead": "They are the only password you have to remember. AuthPass drew them at random, so nobody can guess them.",
+  "@passphraseLead": {
+    "description": "Below passphraseTitle."
+  },
+  "passphraseOther": "Other words",
+  "@passphraseOther": {
+    "description": "Button below the five words: draws five new ones."
+  },
+  "passphrasePaper": "Write them on paper and keep it at home.",
+  "@passphrasePaper": {
+    "description": "First sentence of the hint below the five words of the master password, in bold. passphrasePaperDetails follows."
+  },
+  "passphrasePaperDetails": "Not in a photo, a note on the phone or an email. You can change them later. But if you forget them, nobody can reset them, not even us.",
+  "@passphrasePaperDetails": {
+    "description": "After passphrasePaper."
+  },
+  "passphraseWritten": "I wrote them down",
+  "@passphraseWritten": {
+    "description": "Main button below the five words. The next page asks to type them."
+  },
+  "passphraseOwn": "I’d rather use my own",
+  "@passphraseOwn": {
+    "description": "Button below passphraseWritten, for a master password which people think of themselves."
+  },
+  "passphraseTypeTitle": "Type them once",
+  "@passphraseTypeTitle": {
+    "description": "Title of the page after passphraseWritten, where the five words have to be typed."
+  },
+  "passphraseTypeLead": "From memory, or from your paper. Each word shows up here when it is right.",
+  "@passphraseTypeLead": {
+    "description": "Below passphraseTypeTitle."
+  },
+  "passphraseField": "Your five words",
+  "@passphraseField": {
+    "description": "Label of the text field on the page passphraseTypeTitle."
+  },
+  "passphraseFieldHint": "In small letters, with a space between the words.",
+  "@passphraseFieldHint": {
+    "description": "Below the text field passphraseField."
+  },
+  "passphraseShow": "Show the words",
+  "@passphraseShow": {
+    "description": "Button which shows the five words again, while they are being typed."
+  },
+  "passphraseHide": "Hide the words",
+  "@passphraseHide": {
+    "description": "Button which hides the five words again, see passphraseShow."
+  },
+  "passphraseWrong": "Word {position} is different.",
+  "@passphraseWrong": {
+    "description": "Below the text field passphraseField.",
+    "placeholders": {
+      "position": {
+        "type": "int"
+      }
+    }
+  },
+  "passphraseInexact": "Only small letters, one space between the words, and none at the end. AuthPass needs it exactly like that to open the vault.",
+  "@passphraseInexact": {
+    "description": "Below the text field passphraseField, when the words are right but written with capital letters or too many spaces."
+  },
+  "passphraseTooMany": "These are more than five words.",
+  "@passphraseTooMany": {
+    "description": "Below the text field passphraseField."
+  },
+  "passphraseRight": "All five words are right.",
+  "@passphraseRight": {
+    "description": "Below the text field passphraseField."
+  },
+  "passphraseWord": "Word {position}: {word}",
+  "@passphraseWord": {
+    "description": "Read by screen readers for one of the five words.",
+    "placeholders": {
+      "position": {
+        "type": "int"
+      },
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "passphraseWordRight": "Word {position}: {word}, right",
+  "@passphraseWordRight": {
+    "description": "Read by screen readers for one of the five words which was typed correctly.",
+    "placeholders": {
+      "position": {
+        "type": "int"
+      },
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "passphraseWordHidden": "Word {position}, hidden",
+  "@passphraseWordHidden": {
+    "description": "Read by screen readers for one of the five words which is not shown.",
+    "placeholders": {
+      "position": {
+        "type": "int"
+      }
+    }
+  },
+  "ownPasswordTitle": "Your own master password",
+  "@ownPasswordTitle": {
+    "description": "Title of the page to choose a master password without the suggested words."
+  },
+  "ownPasswordLead": "Long is better than complicated. Not one you use anywhere else.",
+  "@ownPasswordLead": {
+    "description": "Below ownPasswordTitle."
+  },
+  "ownPasswordPaper": "Write it on paper and keep it at home.",
+  "@ownPasswordPaper": {
+    "description": "First sentence of the hint below the master password, in bold. ownPasswordPaperDetails follows."
+  },
+  "ownPasswordPaperDetails": "Not in a photo, a note on the phone or an email. You can change it later. But if you forget it, nobody can reset it, not even us.",
+  "@ownPasswordPaperDetails": {
+    "description": "After ownPasswordPaper."
+  },
+  "ownPasswordSuggest": "Suggest words instead",
+  "@ownPasswordSuggest": {
+    "description": "Button on the page ownPasswordTitle, leads back to the five random words."
+  },
+  "ownPasswordQuickUnlockHint": "You still need the master password now and then.",
+  "@ownPasswordQuickUnlockHint": {
+    "description": "Below the switch which turns on Quick Unlock for the new vault, for example with a fingerprint."
+  },
+  "createVaultNamedDevice": "Named {name}, saved on this device.",
+  "@createVaultNamedDevice": {
+    "description": "On the page which creates a vault. A button to change the name follows.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "createVaultNamedBrowser": "Named {name}, saved in this browser.",
+  "@createVaultNamedBrowser": {
+    "description": "On the page which creates a vault. A button to change the name follows.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "createVaultNamed": "Named {name}.",
+  "@createVaultNamed": {
+    "description": "On the page which creates a vault, when the place is already named above. A button to change the name follows.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "createVaultChangeName": "Change",
+  "@createVaultChangeName": {
+    "description": "Button after createVaultNamedDevice, to change the name of the new vault."
+  },
+  "createVaultChangeNameSemantics": "Change the name of the vault",
+  "@createVaultChangeNameSemantics": {
+    "description": "Read by screen readers instead of createVaultChangeName."
+  },
+  "setupStatistics": "AuthPass counts which steps people use, never what is in your vault.",
+  "@setupStatistics": {
+    "description": "At the bottom of the first screen. The button setupStatisticsOff follows."
+  },
+  "setupStatisticsOff": "Turn off",
+  "@setupStatisticsOff": {
+    "description": "Button after setupStatistics, stops sharing usage statistics."
+  },
+  "setupStatisticsIsOff": "Turned off. Nothing is counted.",
+  "@setupStatisticsIsOff": {
+    "description": "Replaces setupStatistics after setupStatisticsOff was pressed. The button setupStatisticsUndo follows."
+  },
+  "setupStatisticsUndo": "Undo",
+  "@setupStatisticsUndo": {
+    "description": "Button after setupStatisticsIsOff, shares usage statistics again."
+  },
   "createVaultName": "Name",
   "@createVaultName": {
     "description": "Label of the field for the name of a new vault."
@@ -4591,10 +4772,6 @@
   "createVaultMismatch": "The two passwords are not the same.",
   "@createVaultMismatch": {
     "description": "Below createVaultRepeat."
-  },
-  "createVaultWarning": "Nobody can reset this password, not even us. Write it down and keep it somewhere safe.",
-  "@createVaultWarning": {
-    "description": "Shown when choosing a master password."
   },
   "createVaultAction": "Create vault",
   "@createVaultAction": {
