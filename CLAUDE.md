@@ -127,6 +127,8 @@ A new vault starts with `CreateFile`, which suggests five words (`Passphrase` in
 
 What is left to do after that is a `SetupTask` (`lib/bloc/kdbx/setup_progress.dart`): `SetupCard` suggests one at a time in the list, `SetupSettings` shows all of them. The app data keeps a `VaultSetup` only for a vault which was created here. Change it with `AppDataBloc.updateSetup`. Other vaults keep the older notices in the list.
 
+`FirstLoginScreen` is the short form for the first login. A site which `LoginSite` (`lib/utils/login_site.dart`) knows gets the address of its sign-in page, as AutoFill finds logins by address. `AutofillSetupScreen` then leads to turning on AutoFill and to trying it. Ask with `AutofillSwitch.isOnHere`, which knows the system and Chrome.
+
 `SecondPlaceScreen` leads to AuthPass Cloud first, and carries on by itself once the link in the email is opened. `FileSourceCloudStorage` keeps the copy for reading offline in the persistent directory, never in a temporary one. `PaperSheet` (`lib/ui/screens/paper/`) is a sheet to write the master password on. It never has the password itself.
 
 Show the picture of an entry with `EntryAvatar` (`lib/ui/widgets/entry_avatar.dart`). Sort titles with `foldForSorting` (`lib/utils/text_sort.dart`), which ignores accents.

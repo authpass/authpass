@@ -2,21 +2,15 @@ import 'package:authpass/bloc/kdbx/setup_progress.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/ui/screens/second_place_screen.dart';
 import 'package:authpass/ui/widgets/setup_card.dart';
 import 'package:authpass/ui/widgets/setup_progress.dart';
-import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What is done and what is left for the vaults which were created here.
-class SetupSettings extends StatefulWidget {
+class SetupSettings extends StatelessWidget {
   const SetupSettings({super.key});
 
-  @override
-  State<SetupSettings> createState() => _SetupSettingsState();
-}
-
-class _SetupSettingsState extends State<SetupSettings>
-    with FutureTaskStateMixin {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
@@ -34,9 +28,6 @@ class _SetupSettingsState extends State<SetupSettings>
               ),
             ),
           ),
-          if (task != null) ...[
-            const LinearProgressIndicator(),
-          ],
           for (final vault in vaults) ...[
             if (vaults.length > 1) ...[
               Padding(
@@ -54,17 +45,7 @@ class _SetupSettingsState extends State<SetupSettings>
               _TaskTile(
                 task: setupTask,
                 progress: vault,
-                onTap: task != null
-                    ? null
-                    : () => startSetupTask(
-                        context,
-                        vault,
-                        setupTask,
-                        run: (saving) => asyncRunTask(
-                          (progress) => saving,
-                          label: loc.saving,
-                        ),
-                      ),
+                onTap: () => startSetupTask(context, vault, setupTask),
               ),
             ],
           ],
@@ -106,7 +87,7 @@ class _TaskTile extends StatelessWidget {
       SetupTask.autofill => (
         AppIcons.autofill,
         loc.setupPartAutofill,
-        loc.setupAutofillText,
+        loc.setupAutofillText(thisDevice),
       ),
       SetupTask.place => (
         AppIcons.cloud,

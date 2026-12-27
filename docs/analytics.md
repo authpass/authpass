@@ -87,6 +87,9 @@ that steps are counted, and has a button to turn it off.
 | quickUnlock | Offer to unlock with biometrics. For an own password it is a switch, so it has no `seen` |
 | firstLogin | Suggestion to save a first login |
 | autofill | Suggestion to turn on AutoFill |
+| loginForm | The short form for the first login. `other` is the form with all fields |
+| autofillSetup | How to turn on AutoFill. `done` is when somebody went to do it, `autofill` tells whether it is on |
+| tryFilling | Trying it on a website. `done` is when the website was opened |
 | secondPlace | Suggestion to keep the vault in the cloud, too |
 | placeChoice | The page which offers AuthPass Cloud for that |
 | cloudEmail | Entering the email address for AuthPass Cloud |

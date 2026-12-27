@@ -161,6 +161,20 @@ class SetupScaffold extends StatelessWidget {
   }
 }
 
+/// Leaves the page of [context], and then says [message] on the one below.
+///
+/// A message appears on all pages at once, so one shown before that would move
+/// along with this page.
+Future<void> closeWithMessage(BuildContext context, String message) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final route = ModalRoute.of(context);
+  Navigator.of(context).pop();
+  await route?.completed;
+  if (messenger.mounted) {
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
 /// One of the things to choose from on a page.
 class SetupChoice extends StatelessWidget {
   const SetupChoice({

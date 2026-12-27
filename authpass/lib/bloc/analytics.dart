@@ -652,6 +652,11 @@ enum OnboardingStep {
   quickUnlock,
   firstLogin,
   autofill,
+
+  /// The form for it, and the pages after that.
+  loginForm,
+  autofillSetup,
+  tryFilling,
   secondPlace,
 
   /// The page which offers AuthPass Cloud.

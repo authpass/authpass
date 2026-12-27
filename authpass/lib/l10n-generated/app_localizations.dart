@@ -6074,17 +6074,23 @@ abstract class AppLocalizations {
   /// **'Your logins are in an encrypted vault that belongs to you. No account needed.'**
   String get setupLead;
 
-  /// Main choice on the first screen and below the recent vaults. Also the title of the screen where a vault is created.
+  /// Main choice below the recent vaults, where the first screen has setupNew. Also the title of the screen where a vault is created.
   ///
   /// In en, this message translates to:
   /// **'Create a vault'**
   String get setupCreate;
 
-  /// Below setupCreate, says who this choice is for.
+  /// First choice on the first screen, for people who never used a password manager. Creates a vault.
   ///
   /// In en, this message translates to:
-  /// **'You are new to password managers, or starting over.'**
-  String get setupCreateHint;
+  /// **'I’m new to this'**
+  String get setupNew;
+
+  /// Below setupNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Start with one login. It takes two minutes.'**
+  String get setupNewHint;
 
   /// Second choice on the first screen and below the recent vaults. Leads to the places a vault can be opened from.
   ///
@@ -6464,11 +6470,149 @@ abstract class AppLocalizations {
   /// **'Not now'**
   String get setupNotNow;
 
-  /// Shown after setupNotNow was pressed. The text in quotes is setupPageTitle.
+  /// Shown after setupNotNow was pressed, or placeLater on the page autofillSetupTitle. The text in quotes is setupPageTitle.
   ///
   /// In en, this message translates to:
   /// **'It is waiting in the settings, under “Getting set up”.'**
   String get setupPutOff;
+
+  /// Title of a short form for the username and password of a website or an app, the first one in a new vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Your first login'**
+  String get firstLoginTitle;
+
+  /// Below firstLoginTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the password you have today. You can change it later.'**
+  String get firstLoginLead;
+
+  /// Label of the first field in the form firstLoginTitle. Above it are buttons with the names of well-known sites, which fill it in.
+  ///
+  /// In en, this message translates to:
+  /// **'Website or app'**
+  String get firstLoginSite;
+
+  /// Below the field firstLoginSite.
+  ///
+  /// In en, this message translates to:
+  /// **'For example library.org. AuthPass needs the address to fill in the login there.'**
+  String get firstLoginSiteHelp;
+
+  /// Error below the field firstLoginSite if it is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter where this login is for.'**
+  String get firstLoginSiteMissing;
+
+  /// Label of the second field in the form firstLoginTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Username or email'**
+  String get firstLoginUser;
+
+  /// Label of the third field in the form firstLoginTitle. It is the password for the website, not the master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Password there'**
+  String get firstLoginPassword;
+
+  /// Error below the field firstLoginPassword if it is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter the password you use there.'**
+  String get firstLoginPasswordMissing;
+
+  /// Button below the form firstLoginTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get firstLoginSave;
+
+  /// Below firstLoginSave. Leads to the normal form for a new entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all fields'**
+  String get firstLoginAllFields;
+
+  /// Error above the button firstLoginSave.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault couldn’t be saved, so the login is only here for now. Please try again.'**
+  String get firstLoginFailed;
+
+  /// Shown for a moment after the form firstLoginTitle, if this device has no AutoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Your first login is saved.'**
+  String get firstLoginSaved;
+
+  /// Title of the page which leads to turning on AutoFill, after the first login was saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Let AuthPass type it for you'**
+  String get autofillSetupTitle;
+
+  /// Below autofillSetupTitle. The place is what can fill in on this device: a phone, a Mac together with Chrome, only a Mac, or only Chrome.
+  ///
+  /// In en, this message translates to:
+  /// **'{place, select, phone{Your phone asks once which app may fill in passwords.} both{Your Mac and Chrome each ask once.} mac{Your Mac asks once which app may fill in passwords.} other{Chrome needs one extension for that.}}'**
+  String autofillSetupLead(String place);
+
+  /// First of three numbered steps below autofillSetupLead.
+  ///
+  /// In en, this message translates to:
+  /// **'{place, select, phone{Tap the button below} other{Open the AutoFill page}}'**
+  String autofillSetupOpen(String place);
+
+  /// Second of three numbered steps below autofillSetupLead.
+  ///
+  /// In en, this message translates to:
+  /// **'{place, select, phone{Choose AuthPass} both{Turn it on for Safari, or connect Chrome} mac{Turn it on for Safari and other apps} other{Connect Chrome}}'**
+  String autofillSetupChoose(String place);
+
+  /// Last of three numbered steps below autofillSetupLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Come back, we’ll try it right away'**
+  String get autofillSetupReturn;
+
+  /// Button below the three steps of the page autofillSetupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{place, select, phone{Turn it on} other{Open the AutoFill page}}'**
+  String autofillSetupAction(String place);
+
+  /// Title of the page after AutoFill was turned on.
+  ///
+  /// In en, this message translates to:
+  /// **'Now try it'**
+  String get autofillTryTitle;
+
+  /// Below autofillTryTitle. The name is the title of the login, for example of a website.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{Open {name} and tap the username field. AuthPass offers your login there.} other{Open {name} and click the username field. AuthPass offers your login there.}}'**
+  String autofillTrySite(String device, String name);
+
+  /// Below autofillTryTitle, if AuthPass has no address to open.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{Sign in to an app or website you use, and tap the username field. AuthPass offers your logins there.} other{Sign in to a website you use, and click the username field. AuthPass offers your logins there.}}'**
+  String autofillTryAnywhere(String device);
+
+  /// Main button on the page autofillTryTitle. Opens the website of the login.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {name}'**
+  String autofillTryOpen(String name);
+
+  /// Below the button Done on the page autofillTryTitle, after the website was opened once.
+  ///
+  /// In en, this message translates to:
+  /// **'Open {name} again'**
+  String autofillTryAgain(String name);
 
   /// One of three things which make a new vault complete. It is always done.
   ///
@@ -6521,8 +6665,8 @@ abstract class AppLocalizations {
   /// Below setupAutofillTitle.
   ///
   /// In en, this message translates to:
-  /// **'Turn it on once in the settings of your phone.'**
-  String get setupAutofillText;
+  /// **'{device, select, phone{Turn it on once in the settings of your phone.} other{Turn it on once. Then you don’t have to copy passwords.}}'**
+  String setupAutofillText(String device);
 
   /// Button below setupAutofillText.
   ///
@@ -6650,7 +6794,7 @@ abstract class AppLocalizations {
   /// **'Somewhere else'**
   String get placeOther;
 
-  /// Button on the page placeTitle. Leaves the page without choosing anything.
+  /// Button on the pages placeTitle, autofillSetupTitle and autofillTryTitle. Leaves the page without choosing anything.
   ///
   /// In en, this message translates to:
   /// **'Later'**
@@ -6848,7 +6992,7 @@ abstract class AppLocalizations {
   /// **'AuthPass couldn’t check that the vault in {place} is complete, so the old copy is still there.'**
   String placeOldFailed(String place);
 
-  /// Main button on the page placeSavedTitle. Leaves it.
+  /// Main button on the pages placeSavedTitle and autofillTryTitle. Leaves the page.
   ///
   /// In en, this message translates to:
   /// **'Done'**

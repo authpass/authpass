@@ -8,6 +8,7 @@ import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/first_login_screen.dart';
 import 'package:authpass/ui/screens/settings/setup_settings.dart';
 import 'package:authpass/ui/widgets/no_entry_selected.dart';
 import 'package:authpass/ui/widgets/setup_card.dart';
@@ -160,12 +161,14 @@ void main() {
     ]);
 
     await tap(tester, find.text(loc.setupLoginAction));
-    expect(find.byType(EntryDetailsScreen), findsOneWidget);
+    expect(find.byType(FirstLoginScreen), findsOneWidget);
   });
 
   testWidgets('a login counts when it is saved, not before', (tester) async {
     await show(tester);
     await tap(tester, find.text(loc.setupLoginAction));
+    await tap(tester, find.text(loc.firstLoginAllFields));
+    expect(find.byType(EntryDetailsScreen), findsOneWidget);
     expect(setup()!.done, isEmpty);
 
     await tap(tester, find.byTooltip(loc.cancel));
@@ -173,7 +176,11 @@ void main() {
     expect(find.text(loc.setupLoginTitle), findsOneWidget);
     expect(parts(tester), {KeyPart.top});
     expect(setup()!.done, isEmpty);
-    expect(analytics.onboarding, hasLength(1));
+    expect(analytics.onboarding, [
+      (OnboardingStep.firstLogin, OnboardingOutcome.seen),
+      (OnboardingStep.loginForm, OnboardingOutcome.seen),
+      (OnboardingStep.loginForm, OnboardingOutcome.other),
+    ]);
 
     final file = harness.opened.kdbxFile;
     harness.bloc
@@ -265,6 +272,7 @@ void main() {
     expect(find.text(loc.setupPageSummary(3)), findsOneWidget);
     await tap(tester, find.text(loc.setupPageTitle));
     await tap(tester, find.text(loc.setupPartLogin));
+    await tap(tester, find.text(loc.firstLoginAllFields));
     expect(find.byType(EntryDetailsScreen), findsOneWidget);
   });
 
@@ -292,6 +300,8 @@ void main() {
       findsOneWidget,
     );
     await tap(tester, find.text(loc.setupLoginAction));
+    expect(find.byType(FirstLoginScreen), findsOneWidget);
+    await tap(tester, find.text(loc.firstLoginAllFields));
     expect(find.byType(EntryDetailsScreen), findsOneWidget);
   });
 
