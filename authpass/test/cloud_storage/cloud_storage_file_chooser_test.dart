@@ -230,6 +230,7 @@ void main() {
       WidgetTester tester, {
       required String button,
       CloudStorageEntity? choice,
+      Future<void> Function()? afterwards,
     }) async {
       provider.choice = choice;
       await start(tester);
@@ -241,6 +242,7 @@ void main() {
       expect(find.textContaining('old.kdbx'), findsOneWidget);
       await tester.tap(find.text(button));
       await tester.pumpAndSettle();
+      await afterwards?.call();
       return await solved;
     }
 
@@ -254,9 +256,25 @@ void main() {
 
     testWidgets('never goes on with another vault', (tester) async {
       expect(
-        await solve(tester, button: 'Choose a vault', choice: _file('new')),
+        await solve(
+          tester,
+          button: 'Choose a vault',
+          choice: _file('new'),
+          afterwards: () async {
+            expect(find.textContaining('a different vault'), findsOneWidget);
+            await tester.tap(find.text('OK'));
+          },
+        ),
         isFalse,
       );
+    });
+
+    testWidgets('goes on if only the sign-in was missing', (tester) async {
+      provider.isAuthenticated = false;
+      expect(await solve(tester, button: 'Choose a vault'), isTrue);
+      // It was not, so choosing nothing means no.
+      expect(await solve(tester, button: 'Choose a vault'), isFalse);
+      expect(provider.asked, ['old', 'old']);
     });
 
     testWidgets('can be cancelled', (tester) async {

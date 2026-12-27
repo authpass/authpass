@@ -1101,6 +1101,18 @@ void main() {
       provider.signedOut = true;
       await bloc.close(await openOffline());
       expect(bloc.takeAccessRequired(), isNull);
+      for (final close in [
+        bloc.close,
+        (KdbxFile _) => bloc.closeAllFiles(clearQuickUnlock: false),
+      ]) {
+        provider.signedOut = true;
+        await close(await openOffline());
+        // Opened again after access came back in another way.
+        provider.signedOut = false;
+        final again = await bloc.openFile(source, _credentials).last;
+        expect(bloc.takeAccessRequired(), isNull);
+        await bloc.close(again.kdbxOpenedFile!.kdbxFile);
+      }
     });
 
     test('are in the stored file', () async {

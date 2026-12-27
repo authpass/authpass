@@ -79,6 +79,28 @@ class CloudStorageAuthentication extends StatefulWidget {
     ),
   );
 
+  /// Like [regainAccess], for a vault which is already open, so that another
+  /// one is no replacement. Returns whether it makes sense to try again.
+  static Future<bool> regainAccessTo(
+    BuildContext context,
+    FileSourceCloudStorage source, {
+    bool saving = false,
+  }) async {
+    final loc = AppLocalizations.of(context);
+    final accessible = await regainAccess(context, source, saving: saving);
+    if (accessible != null &&
+        !identical(accessible, source) &&
+        context.mounted) {
+      await DialogUtils.showSimpleAlertDialog(
+        context,
+        null,
+        loc.cloudStorageChoseOtherVault(source.displayPath),
+        routeAppend: 'cloudStorageOtherVault',
+      );
+    }
+    return identical(accessible, source);
+  }
+
   /// Asks for what is missing to access [source], for example a new sign-in.
   /// Returns null if the user doesn't want to.
   ///
@@ -122,9 +144,14 @@ class CloudStorageAuthentication extends StatefulWidget {
       return await signIn(context, provider) ? source : null;
     }
     final file = CloudStorageEntity.fromSimpleFileInfo(source.fileInfo);
+    final wasSignedIn = provider.isAuthenticated;
     final chosen = await chooseFile(context, provider, again: file);
-    if (chosen == null || chosen.id == file.id) {
-      return chosen == null ? null : source;
+    if (chosen == null) {
+      // The sign-in alone can be all that was missing.
+      return !wasSignedIn && provider.isAuthenticated ? source : null;
+    }
+    if (chosen.id == file.id) {
+      return source;
     }
     return FileSourceCloudStorage(
       provider: provider,

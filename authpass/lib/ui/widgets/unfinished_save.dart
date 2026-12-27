@@ -30,9 +30,10 @@ class _UnfinishedSaveWatcherState extends State<UnfinishedSaveWatcher> {
   late final StreamSubscription<void> _subscription;
   bool _asking = false;
 
-  /// False once unlocking another file replaces this route, which happens a
-  /// while before this is disposed.
-  bool get _canAsk => mounted && (ModalRoute.of(context)?.isActive ?? true);
+  /// False while another page or dialog covers this one, for example the
+  /// `PractiseScreen`. Also once unlocking another file replaces this route,
+  /// which happens a while before this is disposed.
+  bool get _canAsk => mounted && (ModalRoute.of(context)?.isCurrent ?? true);
 
   @override
   void initState() {
@@ -40,6 +41,13 @@ class _UnfinishedSaveWatcherState extends State<UnfinishedSaveWatcher> {
     _subscription = _kdbxBloc.unfinishedSavesChanged.listen(
       (_) => _scheduleAsk(),
     );
+  }
+
+  /// Also called once nothing covers this route anymore.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    ModalRoute.of(context);
     _scheduleAsk();
   }
 

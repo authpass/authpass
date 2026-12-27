@@ -222,6 +222,55 @@ void main() {
       expect(file!.id, 'chosen');
     });
 
+    test('and never lists it if it is not a vault', () async {
+      chosenStart = [1, 2, 3, 4, 5, 6, 7, 8];
+      final contents = <String, List<int>>{
+        'unnamed': [0x03, 0xD9, 0xA2, 0x9A, 0x67, 0xFB, 0x4B, 0xB5],
+        'photo': [1, 2, 3, 4, 5, 6, 7, 8],
+        'empty': [],
+      };
+      http.Response? answerDrive(http.Request request) {
+        final id = request.url.pathSegments.last;
+        if (id == 'files') {
+          return _json({
+            'files': [
+              {'id': 'chosen', 'name': 'chosen.kdbx'},
+              {'id': 'named', 'name': 'Named.KDBX'},
+              for (final id in [...contents.keys, 'broken']) ...[
+                {'id': id, 'name': id},
+              ],
+            ],
+          });
+        }
+        if (contents[id] case final content?) {
+          expect(request.url.queryParameters['alt'], 'media');
+          return http.Response.bytes(content, content.isEmpty ? 416 : 206);
+        }
+        return id == 'broken' ? http.Response('', 500) : null;
+      }
+
+      final provider = create();
+      driveResponse = answerDrive;
+      final (first, second) = await withGoogle(() async {
+        await expectLater(
+          provider.chooseFile(browser(answer)),
+          throwsA(isA<ChosenFileNotAVaultException>()),
+        );
+        return (await provider.list(), await provider.list());
+      });
+      // One which can't be read at the moment could be a vault.
+      final expected = ['named', 'unnamed', 'broken'];
+      expect(first.results.map((file) => file!.id), expected);
+      expect(second.results.map((file) => file!.id), expected);
+      // Each is only looked into once, unless that failed.
+      int downloads(String id) =>
+          requests.where((request) => request.url.path.endsWith('/$id')).length;
+      expect(downloads('named'), 0);
+      expect(downloads('unnamed'), 1);
+      expect(downloads('photo'), 1);
+      expect(downloads('broken'), 2);
+    });
+
     test('again', () async {
       final file = CloudStorageEntity(
         (b) => b
@@ -389,7 +438,10 @@ void main() {
     expect(files.results.single!.name, 'test.kdbx');
     // Everything AuthPass has access to, in all folders and shared drives.
     final listed = requests.last.url.queryParameters;
-    expect(listed['q'], isNot(contains('parents')));
+    expect(
+      listed['q'],
+      "not mimeType contains 'application/vnd.google-apps' and trashed = false",
+    );
     expect(listed['includeItemsFromAllDrives'], 'true');
     expect(requests.first.bodyFields['refresh_token'], 'refresh-1');
     expect(requests.last.headers['authorization'], 'Bearer access-1');
