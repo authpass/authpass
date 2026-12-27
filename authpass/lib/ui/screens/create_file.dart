@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx/master_password_rating.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -26,6 +27,7 @@ import 'package:authpass/utils/platform.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
 import 'package:recase/recase.dart';
 
@@ -551,6 +553,9 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
         await kdbxBloc.appDataBloc.startSetup(
           created.uuid,
           isFirst: _progress.isFirst,
+          fileName: created is FileSourceLocal
+              ? path.basename(created.file.path)
+              : null,
         );
         final isOwn = _page == _Page.own;
         _progress.outcome(
@@ -561,12 +566,20 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
         );
         // On the page for an own password, the switch asked already.
         final offerQuickUnlock = !isOwn && await _supportsQuickUnlock(kdbxBloc);
+        var typesPassword = !offerQuickUnlock;
         if (isOwn && _canQuickUnlock) {
           final enabled =
               _wantsQuickUnlock && await kdbxBloc.enableQuickUnlock(created);
+          typesPassword = !enabled;
           _progress.outcome(
             OnboardingStep.quickUnlock,
             enabled ? OnboardingOutcome.done : OnboardingOutcome.later,
+          );
+        }
+        if (typesPassword) {
+          await kdbxBloc.appDataBloc.updateSetup(
+            created.uuid,
+            (b) => b.paperFirst = true,
           );
         }
         // The offer is a step of its own.

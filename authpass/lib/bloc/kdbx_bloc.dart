@@ -19,6 +19,7 @@ import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
 import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
 import 'package:authpass/bloc/kdbx/kdbx_comparison.dart';
 import 'package:authpass/bloc/kdbx/master_password_rating.dart';
+import 'package:authpass/bloc/kdbx/practise.dart';
 import 'package:authpass/bloc/kdbx/recovery_copy.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx/unfinished_save.dart';
@@ -40,6 +41,7 @@ import 'package:authpass/utils/platform.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:built_collection/built_collection.dart' show SetBuilder;
+import 'package:clock/clock.dart';
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:file/file.dart' show File;
 import 'package:file_picker_writable/file_picker_writable.dart';
@@ -994,6 +996,7 @@ class KdbxBloc {
         )) {
           if (result.kdbxOpenedFile case final opened? when !yielded) {
             unawaited(MasterPasswordRating.rate(opened.kdbxFile, password));
+            unawaited(masterPasswordTyped(opened.fileSource));
           }
           yielded = true;
           yield result;
@@ -1009,6 +1012,21 @@ class KdbxBloc {
           '$file: Invalid key without password, trying with an empty password.',
         );
       }
+    }
+  }
+
+  /// Who types the master password of [source] anyway doesn't have to practise.
+  Future<void> masterPasswordTyped(FileSource source) async {
+    try {
+      final data = await appDataBloc.load();
+      if (data.recentFileByUuid(source.uuid)?.setup != null) {
+        await appDataBloc.updateSetup(
+          source.uuid,
+          (b) => Practise.typed(b, clock.now()),
+        );
+      }
+    } catch (error) {
+      _logger.warning('Unable to note the practise. ${error.runtimeType}');
     }
   }
 
@@ -2532,6 +2550,10 @@ class KdbxBloc {
     _logger.fine('load:$debugName finished.');
   }
 
+  /// The open vaults which open without typing the master password.
+  Iterable<KdbxOpenedFile> get openedWithQuickUnlock => openedFiles.values
+      .where((file) => _openedFilesQuickUnlock.contains(file.fileSource));
+
   bool hasQuickUnlockOpen() => _storedQuickUnlockIds.isNotEmpty;
 
   Future<int> reopenQuickUnlock(
@@ -2885,7 +2907,8 @@ class KdbxBloc {
   int get newEntryCount => _newEntries.length;
 
   /// Stops remembering [entry] as new, without touching it. For when its file
-  /// is not open any more, so [discardUntouchedNewEntry] must not act on it.
+  /// is not open any more, so [discardUntouchedNewEntry] must not act on it,
+  /// and for one which was filled in without its form.
   void forgetNewEntry(KdbxEntry entry) => _newEntries.remove(entry);
 
   /// What the group itself holds (name, notes, icon, ...), as opposed to its
@@ -3792,6 +3815,45 @@ class KdbxBloc {
       return (entity, lastContent);
     }),
   );
+
+  /// Whether [source] is directly in the folder where a new vault starts. On
+  /// some computers that is the one for documents, which has other files, too.
+  Future<bool> isInOwnFolder(FileSource source) async {
+    if (source is! FileSourceLocal ||
+        source.filePickerIdentifier != null ||
+        source.macOsSecureBookmark != null) {
+      return false;
+    }
+    final folder = await PathUtils().getAppDocDirectory(ensureCreated: false);
+    final path = folder.fileSystem.path;
+    return path.equals(folder.path, path.dirname(source.file.path)) &&
+        source.file.existsSync();
+  }
+
+  /// Deletes [old], the file from which [vault] moved to another place. Before
+  /// that it reads the vault there again, and throws if it isn't complete.
+  Future<void> deleteMovedFile(
+    KdbxOpenedFile vault,
+    FileSourceLocal old,
+  ) async {
+    if (!await isInOwnFolder(old) || fileForFileSource(old) != null) {
+      throw StateError('Not a file which was left behind.'); // NON-NLS
+    }
+    final stored = await fileForKdbxFile(
+      vault.kdbxFile,
+    ).fileSource.content(updateCache: false).last;
+    if (stored.source != FileContentSource.origin ||
+        !ByteUtils.eq(
+          stored.content,
+          fileForKdbxFile(vault.kdbxFile).kdbxFileContent.content,
+        )) {
+      throw StateError('The vault in the other place differs.'); // NON-NLS
+    }
+    await old.file.delete();
+    await appDataBloc.update((builder, data) {
+      builder.previousFiles.removeWhere((other) => other.uuid == old.uuid);
+    });
+  }
 
   /// The current state of [file] as an encrypted database, including changes
   /// which were not saved yet.

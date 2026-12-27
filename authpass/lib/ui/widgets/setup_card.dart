@@ -1,16 +1,17 @@
 import 'dart:async';
 
-import 'package:authpass/autofill/autofill_switch.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/setup_progress.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
-import 'package:authpass/ui/widgets/savefile/save_file_diag_button.dart';
+import 'package:authpass/ui/screens/autofill_setup_screen.dart';
+import 'package:authpass/ui/screens/first_login_screen.dart';
+import 'package:authpass/ui/screens/paper/paper_screen.dart';
+import 'package:authpass/ui/screens/second_place_screen.dart';
 import 'package:authpass/ui/widgets/setup_progress.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
-import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
@@ -98,13 +99,18 @@ class _SetupCardState extends State<SetupCard> with FutureTaskStateMixin {
       ),
       SetupTask.autofill => (
         loc.setupAutofillTitle,
-        loc.setupAutofillText,
+        loc.setupAutofillText(thisDevice),
         loc.setupAutofillAction,
       ),
       SetupTask.place => (
         onlyHereText(loc),
         loc.setupPlaceText,
         loc.setupPlaceAction,
+      ),
+      SetupTask.paper => (
+        loc.setupPaperTitle,
+        loc.setupPaperText,
+        loc.setupPaperAction,
       ),
     };
     return Semantics(
@@ -121,7 +127,7 @@ class _SetupCardState extends State<SetupCard> with FutureTaskStateMixin {
             children: [
               Stack(
                 children: [
-                  _KeyParts(done: widget.progress.done),
+                  _KeyParts(parts: widget.progress.keyParts),
                   // An empty vault has nothing else to show.
                   if (widget.task != SetupTask.login) ...[
                     PositionedDirectional(
@@ -157,15 +163,10 @@ class _SetupCardState extends State<SetupCard> with FutureTaskStateMixin {
               const SizedBox(height: 14),
               SetupButton(
                 label: action,
-                busy: task != null,
                 onPressed: () => startSetupTask(
                   context,
                   widget.progress,
                   widget.task,
-                  run: (saving) => asyncRunTask(
-                    (progress) => saving,
-                    label: loc.saving,
-                  ),
                 ),
               ),
             ],
@@ -186,51 +187,50 @@ String onlyHereText(AppLocalizations loc) {
       : loc.setupPlaceComputer;
 }
 
-/// Leads to [task]. If that saves the vault, [run] shows it and its errors.
-void startSetupTask(
+/// Leads to [task].
+Future<void> startSetupTask(
   BuildContext context,
   SetupProgress progress,
-  SetupTask task, {
-  required void Function(Future<void> saving) run,
-}) {
+  SetupTask task,
+) async {
+  final navigator = Navigator.of(context, rootNavigator: true);
   switch (task) {
     case SetupTask.login:
-      Actions.maybeInvoke(context, NewEntryIntent());
+      final allFields = await navigator.push(FirstLoginScreen.route(progress));
+      if (allFields != null && context.mounted) {
+        Actions.maybeInvoke(context, allFields);
+      }
     case SetupTask.autofill:
-      run(AutofillSwitch.turnOn(context));
+      await navigator.push(AutofillSetupScreen.route(progress));
     case SetupTask.place:
-      SaveFileAsDialogButton.show(
-        context,
-        file: progress.vault,
-        onSave: run,
-      );
+      await navigator.push(SecondPlaceScreen.route(progress));
+    case SetupTask.paper:
+      await navigator.push(PaperScreen.route(progress));
   }
 }
 
 /// The key, and what its three parts stand for.
 class _KeyParts extends StatelessWidget {
-  const _KeyParts({required this.done});
+  const _KeyParts({required this.parts});
 
-  final Set<SetupTask> done;
+  final Set<KeyPart> parts;
 
   static const _maxTextScale = 1.6;
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final hasLogin = done.contains(SetupTask.login);
-    final hasPlace = done.contains(SetupTask.place);
-    final parts = Column(
+    final texts = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       spacing: 6,
       children: [
-        for (final (text, isDone) in [
-          (loc.setupPartPassword, true),
-          (loc.setupPartLogin, hasLogin),
-          (loc.setupPartPlace, hasPlace),
+        for (final (text, part) in [
+          (loc.setupPartPassword, KeyPart.top),
+          (loc.setupPartLogin, KeyPart.middle),
+          (loc.setupPartPlace, KeyPart.bottom),
         ]) ...[
-          _Part(text: text, isDone: isDone),
+          _Part(text: text, isDone: parts.contains(part)),
         ],
       ],
     );
@@ -247,17 +247,10 @@ class _KeyParts extends StatelessWidget {
           children: [
             // Beside large text there is no room for a picture.
             if (large <= _maxTextScale) ...[
-              KeyLogo(
-                height: 72,
-                parts: {
-                  KeyPart.top,
-                  if (hasLogin) ...{KeyPart.middle},
-                  if (hasPlace) ...{KeyPart.bottom},
-                },
-              ),
+              KeyLogo(height: 72, parts: parts),
               const SizedBox(width: 20),
             ],
-            Expanded(child: parts),
+            Expanded(child: texts),
           ],
         ),
       ),

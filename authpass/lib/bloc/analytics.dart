@@ -652,7 +652,22 @@ enum OnboardingStep {
   quickUnlock,
   firstLogin,
   autofill,
+
+  /// The form for it, and the pages after that.
+  loginForm,
+  autofillSetup,
+  tryFilling,
   secondPlace,
+
+  /// The page which offers AuthPass Cloud.
+  placeChoice,
+  cloudEmail,
+  cloudLink,
+  placeSaved,
+  paper,
+
+  /// Typing the master password from memory some days later.
+  practise,
 }
 
 /// When to count how far somebody got with their first vault.
@@ -679,6 +694,16 @@ enum OnboardingOutcome {
   own,
   later,
   back,
+
+  /// Which second place.
+  cloud,
+  other,
+  copy,
+  printed,
+  failed,
+
+  /// Doesn't want to be asked again.
+  never,
 }
 
 enum BannerAction {

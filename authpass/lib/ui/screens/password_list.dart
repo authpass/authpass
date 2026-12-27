@@ -656,7 +656,9 @@ class _PasswordListContentState extends State<PasswordListContent>
           return null;
         },
       ),
-      NewEntryIntent: CallbackAction(onInvoke: (intent) => _addEntry()),
+      NewEntryIntent: CallbackAction<NewEntryIntent>(
+        onInvoke: (intent) => _addEntry(intent.fillIn),
+      ),
       MoveUpIntent: CallbackAction(onInvoke: (intent) => _selectNextEntry(-1)),
       MoveDownIntent: CallbackAction(onInvoke: (intent) => _selectNextEntry(1)),
       // CancelSearchFilterIntent:
@@ -1550,7 +1552,7 @@ class _PasswordListContentState extends State<PasswordListContent>
     );
   }
 
-  Future<void> _createEntry() async {
+  Future<void> _createEntry([void Function(KdbxEntry entry)? fillIn]) async {
     final group = _place.target;
     final KdbxFile file;
     if (group != null) {
@@ -1568,6 +1570,7 @@ class _PasswordListContentState extends State<PasswordListContent>
       file = chosen;
     }
     final entry = widget.kdbxBloc.createEntry(file: file, group: group);
+    fillIn?.call(entry);
     await _selectEntry(entry, EntrySelectionType.activeOpen);
   }
 
@@ -1593,7 +1596,7 @@ class _PasswordListContentState extends State<PasswordListContent>
   );
 
   /// For the shortcut and for the button beside the list.
-  void _addEntry() {
+  void _addEntry([void Function(KdbxEntry entry)? fillIn]) {
     if (widget.isAutofillSelector ||
         widget.picker != null ||
         // On a phone the open entry covers the list.
@@ -1601,7 +1604,7 @@ class _PasswordListContentState extends State<PasswordListContent>
       return;
     }
     widget.navigation?.showSection(AppSection.entries);
-    _createEntry();
+    _createEntry(fillIn);
   }
 }
 

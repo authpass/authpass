@@ -88,6 +88,14 @@ abstract class PathUtilsDefault extends PathUtils {
     );
   }
 
+  @override
+  Future<Directory> getPersistentDirectory({
+    required String subNamespace,
+  }) async {
+    final data = await getAppDataDirectory();
+    return data.childDirectory(subNamespace)..createSync(recursive: true);
+  }
+
   @protected
   @visibleForOverriding
   Future<Directory> retrieveTemporaryDirectory();

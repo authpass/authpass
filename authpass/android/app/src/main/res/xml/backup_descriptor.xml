@@ -12,4 +12,8 @@
     <exclude
         domain="root"
         path="app_flutter/interrupted-saves" />
+    <!-- Copies of vaults in a cloud, for reading offline. -->
+    <exclude
+        domain="root"
+        path="app_flutter/cloud_storage_cache" />
 </full-backup-content>

@@ -1,26 +1,26 @@
+import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx/practise.dart';
 import 'package:authpass/bloc/kdbx/setup_progress.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/ui/screens/second_place_screen.dart';
 import 'package:authpass/ui/widgets/setup_card.dart';
 import 'package:authpass/ui/widgets/setup_progress.dart';
-import 'package:flutter_async_utils/flutter_async_utils.dart';
+import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 /// What is done and what is left for the vaults which were created here.
-class SetupSettings extends StatefulWidget {
+class SetupSettings extends StatelessWidget {
   const SetupSettings({super.key});
 
-  @override
-  State<SetupSettings> createState() => _SetupSettingsState();
-}
-
-class _SetupSettingsState extends State<SetupSettings>
-    with FutureTaskStateMixin {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final kdbxBloc = context.watch<KdbxBloc>();
     return SetupProgressBuilder(
       builder: (context, vaults) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -34,9 +34,6 @@ class _SetupSettingsState extends State<SetupSettings>
               ),
             ),
           ),
-          if (task != null) ...[
-            const LinearProgressIndicator(),
-          ],
           for (final vault in vaults) ...[
             if (vaults.length > 1) ...[
               Padding(
@@ -53,19 +50,13 @@ class _SetupSettingsState extends State<SetupSettings>
             for (final setupTask in vault.tasks) ...[
               _TaskTile(
                 task: setupTask,
-                isDone: vault.done.contains(setupTask),
-                onTap: task != null
-                    ? null
-                    : () => startSetupTask(
-                        context,
-                        vault,
-                        setupTask,
-                        run: (saving) => asyncRunTask(
-                          (progress) => saving,
-                          label: loc.saving,
-                        ),
-                      ),
+                progress: vault,
+                onTap: () => startSetupTask(context, vault, setupTask),
               ),
+            ],
+            // Who types it each time doesn't have to practise.
+            if (kdbxBloc.openedWithQuickUnlock.contains(vault.vault)) ...[
+              _PractiseTile(progress: vault),
             ],
           ],
         ],
@@ -77,18 +68,25 @@ class _SetupSettingsState extends State<SetupSettings>
 class _TaskTile extends StatelessWidget {
   const _TaskTile({
     required this.task,
-    required this.isDone,
+    required this.progress,
     required this.onTap,
   });
 
   final SetupTask task;
-  final bool isDone;
+  final SetupProgress progress;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final colors = Theme.of(context).colorScheme;
+    final isDone = progress.done.contains(task);
+    // Later changes are not in a copy. And paper gets lost.
+    final copySavedAt =
+        task == SetupTask.place &&
+            SetupProgress.isOnlyHere(progress.vault.fileSource)
+        ? progress.setup.copySavedAt
+        : null;
+    final canRepeat = copySavedAt != null || task == SetupTask.paper;
     final (icon, title, text) = switch (task) {
       SetupTask.login => (
         AppIcons.key,
@@ -98,35 +96,100 @@ class _TaskTile extends StatelessWidget {
       SetupTask.autofill => (
         AppIcons.autofill,
         loc.setupPartAutofill,
-        loc.setupAutofillText,
+        loc.setupAutofillText(thisDevice),
       ),
       SetupTask.place => (
         AppIcons.cloud,
         loc.setupPartPlace,
         onlyHereText(loc),
       ),
+      SetupTask.paper => (
+        AppIcons.paper,
+        loc.setupPartPaper,
+        loc.setupPaperHint,
+      ),
     };
     return ListTile(
-      leading: DecoratedBox(
-        decoration: BoxDecoration(
-          color: isDone
-              ? colors.surfaceContainerHighest
-              : colors.primaryContainer,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: SizedBox.square(
-          dimension: 40,
-          child: Icon(
-            isDone ? AppIcons.check : icon,
-            size: 20,
-            color: isDone ? colors.success : colors.onPrimaryContainer,
-          ),
+      leading: _TileIcon(icon: icon, isDone: isDone),
+      title: Text(title),
+      subtitle: Text(
+        copySavedAt != null
+            ? loc.setupPlaceCopy(
+                MaterialLocalizations.of(
+                  context,
+                ).formatMediumDate(copySavedAt.toLocal()),
+              )
+            : isDone
+            ? loc.setupDone
+            : text,
+      ),
+      trailing: isDone && !canRepeat ? null : const Icon(AppIcons.chevronRight),
+      onTap: isDone && !canRepeat ? null : onTap,
+    );
+  }
+}
+
+/// Whether AuthPass asks for the master password now and then.
+class _PractiseTile extends StatelessWidget {
+  const _PractiseTile({required this.progress});
+
+  final SetupProgress progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final SetupProgress(:setup, :vault) = progress;
+    final isOn = !(setup.practiseOff ?? false);
+    return SwitchListTile(
+      secondary: _TileIcon(
+        icon: AppIcons.memorize,
+        isDone: (setup.practised ?? 0) > 0,
+      ),
+      title: Text(loc.practisePart),
+      subtitle: Text(
+        !isOn
+            ? loc.practiseNever
+            : Practise.isDue(setup, clock.now())
+            ? loc.practiseSoon
+            : loc.practiseNext(
+                MaterialLocalizations.of(
+                  context,
+                ).formatShortDate(Practise.nextAt(setup).toLocal()),
+              ),
+      ),
+      value: isOn,
+      onChanged: (value) => context.read<AppDataBloc>().updateSetup(
+        vault.fileSource.uuid,
+        (b) => b.practiseOff = !value,
+      ),
+    );
+  }
+}
+
+class _TileIcon extends StatelessWidget {
+  const _TileIcon({required this.icon, required this.isDone});
+
+  final IconData icon;
+  final bool isDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: isDone
+            ? colors.surfaceContainerHighest
+            : colors.primaryContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: SizedBox.square(
+        dimension: 40,
+        child: Icon(
+          isDone ? AppIcons.check : icon,
+          size: 20,
+          color: isDone ? colors.success : colors.onPrimaryContainer,
         ),
       ),
-      title: Text(title),
-      subtitle: Text(isDone ? loc.setupDone : text),
-      trailing: isDone ? null : const Icon(AppIcons.chevronRight),
-      onTap: isDone ? null : onTap,
     );
   }
 }

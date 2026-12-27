@@ -12,7 +12,7 @@ release notes. Untagged entries go everywhere.
 * [android, ios] Swipe right to copy a password, left for the username.
 * See how safe a vault is, and which passwords are weak.
 * AuthPass Cloud mail shows codes and links right away.
-* New vaults suggest five words to remember.
+* Help with your first vault, step by step.
 * Databases are now called vaults.
 * Fix wrong one-time codes for some tokens.
 * [android] Fix unreadable AutoFill menus in dark mode.

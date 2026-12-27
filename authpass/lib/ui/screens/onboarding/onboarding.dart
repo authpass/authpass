@@ -119,8 +119,8 @@ class VaultChoices extends StatelessWidget {
         SetupChoice(
           key: const ValueKey('createVault'),
           icon: const Icon(AppIcons.add, size: 26),
-          title: loc.setupCreate,
-          subtitle: explain ? loc.setupCreateHint : null,
+          title: explain ? loc.setupNew : loc.setupCreate,
+          subtitle: explain ? loc.setupNewHint : null,
           onTap: () {
             onCreate?.call();
             Navigator.of(context).push(CreateFile.route());

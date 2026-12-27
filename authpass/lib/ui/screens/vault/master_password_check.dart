@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:authpass/bloc/kdbx/master_password_rating.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/screens/vault/vault_summary.dart';
@@ -6,6 +9,7 @@ import 'package:authpass/ui/widgets/password_input_field.dart';
 import 'package:authpass/utils/password_strength.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 /// Lets somebody type the master password of [file] to see how good it is.
 Future<void> checkMasterPassword(BuildContext context, KdbxFile file) =>
@@ -52,6 +56,11 @@ class _MasterPasswordCheckState extends State<_MasterPasswordCheck> {
     if (!matches) {
       _focusNode.requestFocus();
       return;
+    }
+    final kdbxBloc = context.read<KdbxBloc>();
+    // Syncing can have replaced the file since. That must not end the check.
+    if (kdbxBloc.fileSourceForKdbxFile(widget.file) case final source?) {
+      unawaited(kdbxBloc.masterPasswordTyped(source));
     }
     await MasterPasswordRating.rate(widget.file, _password.text);
     if (!mounted) {
