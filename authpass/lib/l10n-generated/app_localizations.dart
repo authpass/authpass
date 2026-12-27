@@ -175,7 +175,7 @@ abstract class AppLocalizations {
   /// Like chromeHelloUnavailable, on Linux. Polkit is the name of the program which asks for the password.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass can’t ask for your password here. Install the polkit rule that comes with AuthPass and restart AuthPass to pair.'**
+  /// **'AuthPass can’t ask for your password here. Install the polkit rule that comes with AuthPass, make sure that it asks for a password every time, and restart AuthPass to pair.'**
   String get chromePolkitUnavailable;
 
   /// Like chromeNotFoundWindows, on Linux. Snap and Flatpak are package formats.
@@ -955,7 +955,7 @@ abstract class AppLocalizations {
   /// Like chromeUnavailable, on Linux. The names are desktop environments.
   ///
   /// In en, this message translates to:
-  /// **'Chrome autofill needs a desktop that tells AuthPass when the screen is locked, such as GNOME, KDE Plasma, Cinnamon, MATE or Xfce. If you use one of them, restart AuthPass and try again.'**
+  /// **'Chrome autofill couldn’t start. If AuthPass is already open in another window, use that one. Chrome autofill also needs a desktop that tells AuthPass when the screen is locked, such as GNOME, KDE Plasma, Cinnamon, MATE or Xfce. If you use one of them, restart AuthPass and try again.'**
   String get chromeUnavailableLinux;
 
   /// Switch back from Chrome settings to the open AuthPass workspace
