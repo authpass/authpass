@@ -1,11 +1,14 @@
 import 'package:authpass/bloc/kdbx/entry_favorite.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/tree_change.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/theme.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
+import 'package:authpass/utils/text_sort.dart';
 import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
@@ -115,10 +118,7 @@ class GroupPlace extends Place {
 
   @override
   bool isIn(List<KdbxFile> files) =>
-      !group.isRemovedByMerge &&
-      files.contains(group.file) &&
-      // Something which was deleted permanently has no parent either.
-      (group.parent != null || group == group.file.body.rootGroup);
+      files.contains(group.file) && group.isInTree;
 
   @override
   String name(AppLocalizations loc, OpenedKdbxFiles files) => isVault
@@ -140,11 +140,19 @@ class GroupPlace extends Place {
 String groupName(AppLocalizations loc, KdbxGroup group) =>
     group.name.get()?.nullIfBlank() ?? loc.unnamedGroupPlaceholder;
 
+/// The names of the groups down to [group], without that of the vault.
+List<String> groupPath(AppLocalizations loc, KdbxGroup group) => [
+  if (group.parent case final parent?) ...[
+    ...groupPath(loc, parent),
+    groupName(loc, group),
+  ],
+];
+
 /// The groups in [parent] by name, with the recycle bin at the end.
 List<KdbxGroup> sortedGroups(KdbxGroup parent) {
   final bin = parent.file.recycleBin;
   String key(KdbxGroup group) =>
-      group.name.get()?.toLowerCase() ?? CharConstants.empty;
+      foldForSorting(group.name.get() ?? CharConstants.empty);
   return parent.groups.toList()..sort(
     (a, b) => (a == bin) != (b == bin)
         ? (a == bin ? 1 : -1)
@@ -161,7 +169,19 @@ enum MainLayout {
   rail,
 
   /// Also all vaults and groups.
-  panel,
+  panel;
+
+  static MainLayout of(BuildContext context) {
+    final Size(:width, :height) = MediaQuery.sizeOf(context);
+    final twoColumns = height < Breakpoints.low
+        ? Breakpoints.twoColumnsIfLow
+        : Breakpoints.twoColumns;
+    return width >= Breakpoints.threeColumns
+        ? panel
+        : width >= twoColumns
+        ? rail
+        : phone;
+  }
 }
 
 /// What fills the app beside or above the main navigation.
@@ -367,10 +387,7 @@ class AppNavigation extends ChangeNotifier {
       }
       _place = place;
       if (place is GroupPlace) {
-        // Shows where this is.
-        for (var g = place.group.parent; g != null; g = g.parent) {
-          _expanded.add(g.uuid);
-        }
+        _showInTree(place.group);
       }
     } else if (_section == AppSection.entries) {
       return;
@@ -388,6 +405,12 @@ class AppNavigation extends ChangeNotifier {
     }
   }
 
+  void _showInTree(KdbxGroup group) {
+    for (var g = group.parent; g != null; g = g.parent) {
+      _expanded.add(g.uuid);
+    }
+  }
+
   final Set<KdbxUuid> _expanded = {};
 
   /// Whether the tree shows the groups in [group].
@@ -398,6 +421,100 @@ class AppNavigation extends ChangeNotifier {
       _expanded.add(group.uuid);
     }
     notifyListeners();
+  }
+
+  /// What is selected to be moved or deleted together, or null while nobody
+  /// selects anything. It stays while going to other groups.
+  Set<KdbxObject>? _selection;
+
+  bool get isSelecting => _selection != null;
+
+  Set<KdbxObject> get selection => _selection ?? const {};
+
+  /// Starts selecting if necessary, and adds [objects].
+  void select(Iterable<KdbxObject> objects) {
+    _selection = {...selection, ...objects};
+    notifyListeners();
+  }
+
+  /// Without anything left, this ends selecting.
+  void deselect(Iterable<KdbxObject> objects) {
+    final left = selection.difference(objects.toSet());
+    _selection = left.isEmpty ? null : left;
+    notifyListeners();
+  }
+
+  void toggleSelected(KdbxObject object) =>
+      selection.contains(object) ? deselect([object]) : select([object]);
+
+  void stopSelecting() {
+    if (_selection != null) {
+      _selection = null;
+      notifyListeners();
+    }
+  }
+
+  /// The group whose name is a text field in the tree.
+  KdbxGroup? get renaming => _renaming;
+  KdbxGroup? _renaming;
+
+  void startRenaming(KdbxGroup group) {
+    _renaming = group;
+    _showInTree(group);
+    notifyListeners();
+  }
+
+  void stopRenaming() {
+    if (_renaming != null) {
+      _renaming = null;
+      notifyListeners();
+    }
+  }
+
+  /// Where something was moved to, the last one first.
+  List<KdbxGroup> get recentTargets => List.unmodifiable(_recentTargets);
+  final List<KdbxGroup> _recentTargets = [];
+
+  void addRecentTarget(KdbxGroup group) {
+    _recentTargets
+      ..remove(group)
+      ..insert(0, group);
+    if (_recentTargets.length > 3) {
+      _recentTargets.removeLast();
+    }
+  }
+
+  /// What the shortcut for undo reverts, the last one last.
+  final List<TreeChange> _changes = [];
+
+  void addChange(TreeChange change) {
+    _changes.add(change);
+    if (_changes.length > 50) {
+      _changes.removeAt(0);
+    }
+  }
+
+  void removeChange(TreeChange change) => _changes.remove(change);
+
+  TreeChange? get lastChange => _changes.lastOrNull;
+
+  /// Goes to [parent] if this shows something in [group], which was in there
+  /// until it was deleted.
+  void leaveGroup(
+    KdbxGroup group,
+    KdbxGroup parent, {
+    required bool isOnlyVault,
+  }) {
+    bool isInside(Place place) =>
+        place is GroupPlace &&
+        (place.group == group || place.group.isInGroup(group));
+    if (isInside(_place)) {
+      final place = GroupPlace(parent);
+      final section = _section;
+      go(place.isVault && isOnlyVault ? const AllEntries() : place);
+      _section = section;
+    }
+    _history.removeWhere(isInside);
   }
 
   /// First from another section to the entries, then to the previous place.
@@ -416,10 +533,24 @@ class AppNavigation extends ChangeNotifier {
     notifyListeners();
   }
 
+  static bool _isMissing(KdbxObject object, List<KdbxFile> files) =>
+      !files.contains(object.file) || !object.isInTree;
+
+  /// Whether [leaveMissing] has something to do.
+  bool hasMissing(List<KdbxFile> files) =>
+      !_place.isIn(files) ||
+      selection.any((object) => _isMissing(object, files));
+
   /// Leaves the places which went away with their vault, or which another
-  /// device deleted.
+  /// device deleted. The same goes for what is selected.
   void leaveMissing(List<KdbxFile> files) {
     _history.removeWhere((place) => !place.isIn(files));
+    final missing = selection
+        .where((object) => _isMissing(object, files))
+        .toList();
+    if (missing.isNotEmpty) {
+      deselect(missing);
+    }
     if (!_place.isIn(files)) {
       _place = _history.isEmpty ? const AllEntries() : _history.removeLast();
       notifyListeners();

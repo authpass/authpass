@@ -608,9 +608,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get dutch => 'Néerlandais';
 
   @override
-  String get selectItem => 'Sélectionner';
-
-  @override
   String get createNewFile => 'Créer un nouveau fichier';
 
   @override
@@ -1268,9 +1265,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get manageGroups => 'Gestion des groupes';
-
-  @override
   String get lockFiles => 'Verrouiller les fichiers';
 
   @override
@@ -1916,19 +1910,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get dialogReportErrorForum => 'Signaler une erreur dans le Forum/Aide';
 
   @override
-  String get groupFilterDescription =>
-      'Sélectionnez les groupes à afficher (récursif)';
-
-  @override
-  String get groupFilterSelectAll => 'Tout sélectionner';
-
-  @override
-  String get groupFilterDeselectAll => 'Tout désélectionner';
-
-  @override
-  String get createSubgroup => 'Créer un sous-groupe';
-
-  @override
   String get editAction => 'Modifier';
 
   @override
@@ -1954,19 +1935,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'This entry was deleted elsewhere. Your edits can’t be saved here. Copy anything you want to keep before closing.';
 
   @override
-  String get deletePermanentlyAction => 'Supprimer définitivement';
-
-  @override
   String get restoreFromRecycleBinAction => 'Restaurer';
 
   @override
   String get deleteAction => 'Supprimer';
-
-  @override
-  String get deletedEntry => 'Entrée supprimée.';
-
-  @override
-  String get successfullyDeletedGroup => 'Groupe supprimé.';
 
   @override
   String get undoButtonLabel => 'Annuler';
@@ -2038,33 +2010,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Demander un nouveau lien de confirmation';
 
   @override
-  String permanentlyDeleteEntryConfirm(Object title) {
-    return 'Cela supprimera définitivement l\'entrée de mot de passe $title. Cela ne peut pas être annulé. Voulez-vous continuer ?';
-  }
-
-  @override
-  String get permanentlyDeletedEntrySnackBar =>
-      'Entrée supprimée définitivement.';
-
-  @override
-  String get initialNewGroupName => 'Nouveau groupe';
-
-  @override
-  String get deleteGroupErrorTitle => 'Impossible de supprimer le groupe';
-
-  @override
-  String get deleteGroupErrorBodyContainsGroup =>
-      'Ce groupe contient d\'autres groupes. Vous ne pouvez supprimer que des groupes vides.';
-
-  @override
-  String get deleteGroupErrorBodyContainsEntries =>
-      'Ce groupe contient des mots de passe. Vous ne pouvez supprimer que des groupes vides.';
-
-  @override
   String get groupListAppBarTitle => 'Groupes';
-
-  @override
-  String get groupListFilterAppbarTitle => 'Filtrer par groupes';
 
   @override
   String get clearQuickUnlock => 'Effacer le stockage des données biométriques';
@@ -2207,21 +2153,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get entryChanged => 'Changed';
 
   @override
-  String get entryMoveToGroup => 'Move to group';
-
-  @override
   String get entryInfoFile => 'Fichier :';
 
   @override
-  String get entryInfoGroup => 'Groupe :';
-
-  @override
   String get entryInfoLastModified => 'Dernière modification :';
-
-  @override
-  String movedEntryToGroup(Object groupName) {
-    return 'Entrée déplacée vers $groupName';
-  }
 
   @override
   String sizeBytesStoredAuthPassCloud(Object count) {
@@ -3601,25 +3536,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get unnamedFilePlaceholder => '(Sans nom)';
 
   @override
-  String get editGroupScreenTitle => 'Modifier le groupe';
-
-  @override
-  String get editGroupGroupNameLabel => 'Nom du groupe';
-
-  @override
   String get files => 'Fichiers';
-
-  @override
-  String get newGroupDialogTitle => 'Nouveau groupe';
-
-  @override
-  String get newGroupDialogInputLabel => 'Nom du nouveau groupe';
-
-  @override
-  String get groupActionShowPasswords => 'Afficher les mots de passe';
-
-  @override
-  String get groupActionDelete => 'Supprimer';
 
   @override
   String get logoutTooltip => 'Déconnexion';
@@ -4186,7 +4103,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get placeGroupEmpty => 'This group has no entries.';
+  String get placeGroupEmpty => 'Nothing in this group yet.';
 
   @override
   String searchInPlace(String placeName) {
@@ -4216,6 +4133,340 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get placesNewGroup => 'New group';
+
+  @override
+  String get placesVaultsAndGroups => 'Vaults and groups';
+
+  @override
+  String get groupsHint =>
+      'Groups keep entries together, for example everything for work.';
+
+  @override
+  String groupMenu(String groupName) {
+    return 'More for $groupName';
+  }
+
+  @override
+  String groupGoTo(String groupName) {
+    return 'Go to $groupName';
+  }
+
+  @override
+  String get groupNameAndIcon => 'Name and icon';
+
+  @override
+  String get groupRename => 'Rename';
+
+  @override
+  String get groupChangeIcon => 'Change the icon';
+
+  @override
+  String get groupNewInside => 'New group inside';
+
+  @override
+  String get moveToAction => 'Move to';
+
+  @override
+  String get groupAddEntries => 'Add entries';
+
+  @override
+  String get selectAction => 'Select';
+
+  @override
+  String get selectEntriesAction => 'Select entries';
+
+  @override
+  String get trashAction => 'Put in the trash';
+
+  @override
+  String trashWith(String contents) {
+    return 'with $contents';
+  }
+
+  @override
+  String get groupRemoveOnly => 'Remove only the group';
+
+  @override
+  String groupRemoveOnlyWhere(String groupName) {
+    return 'What is in it goes to $groupName';
+  }
+
+  @override
+  String get vaultAbout => 'About this vault';
+
+  @override
+  String get trashEmptyAction => 'Empty the trash';
+
+  @override
+  String restoreTo(String groupName) {
+    return 'to $groupName';
+  }
+
+  @override
+  String get deleteForGood => 'Delete for good';
+
+  @override
+  String contentsEntries(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries',
+      one: '1 entry',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String contentsGroups(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count groups',
+      one: '1 group',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String contentsBoth(String entries, String groups) {
+    return '$entries and $groups';
+  }
+
+  @override
+  String get contentsNone => 'Empty';
+
+  @override
+  String quotedTitle(String title) {
+    return '“$title”';
+  }
+
+  @override
+  String quotedWith(String title, String contents) {
+    return '“$title” with $contents';
+  }
+
+  @override
+  String changeMoved(String what, String groupName) {
+    return 'Moved $what to $groupName';
+  }
+
+  @override
+  String changeMovedToNew(String what, String groupName) {
+    return 'Moved $what to the new group $groupName';
+  }
+
+  @override
+  String changeTrashed(int count, String what) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$what are in the trash',
+      one: '$what is in the trash',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String changeRestored(String what, String groupName) {
+    return '$what is back in $groupName';
+  }
+
+  @override
+  String changeRestoredSeveral(String what) {
+    return 'Restored $what';
+  }
+
+  @override
+  String changeDissolved(String groupName, String parentName) {
+    return 'Removed the group “$groupName”. What was in it is in $parentName.';
+  }
+
+  @override
+  String changeCreated(String groupName) {
+    return 'Created “$groupName”';
+  }
+
+  @override
+  String changeSaved(String groupName) {
+    return 'Saved “$groupName”';
+  }
+
+  @override
+  String changeRenamed(String groupName) {
+    return 'Renamed to “$groupName”';
+  }
+
+  @override
+  String get changeUndone => 'Undone';
+
+  @override
+  String get changeUndoneIncomplete =>
+      'Something was changed again meanwhile. That stays as it is.';
+
+  @override
+  String get changeImpossible =>
+      'This isn’t possible any more, because another device changed the vault.';
+
+  @override
+  String deleteForGoodTitle(String title) {
+    return 'Delete “$title” for good?';
+  }
+
+  @override
+  String get deleteForGoodTitleSeveral => 'Delete these for good?';
+
+  @override
+  String get deleteForGoodBody => 'This can’t be undone.';
+
+  @override
+  String deleteForGoodBodyWith(String contents) {
+    return '$contents will be gone. This can’t be undone.';
+  }
+
+  @override
+  String get trashEmptyTitle => 'Empty the trash?';
+
+  @override
+  String get trashIsEmpty => 'The trash is empty.';
+
+  @override
+  String get deletedForGood => 'Deleted for good';
+
+  @override
+  String get groupChooseEntries => 'Choose entries';
+
+  @override
+  String get groupEditTitle => 'Edit group';
+
+  @override
+  String get groupNameLabel => 'Name';
+
+  @override
+  String get groupIconLabel => 'Choose an icon';
+
+  @override
+  String get groupParentLabel => 'In';
+
+  @override
+  String groupParentTop(String vaultName) {
+    return '$vaultName (top)';
+  }
+
+  @override
+  String get groupNext => 'Next';
+
+  @override
+  String get groupCreate => 'Create';
+
+  @override
+  String get groupCreateAndMove => 'Create and move';
+
+  @override
+  String pickTitle(String what) {
+    return 'Move $what';
+  }
+
+  @override
+  String get pickParentTitle => 'Where does it go?';
+
+  @override
+  String get pickSearch => 'Find a group';
+
+  @override
+  String pickNewNamed(String groupName) {
+    return 'New group “$groupName”';
+  }
+
+  @override
+  String get pickRecent => 'Used last';
+
+  @override
+  String get pickAll => 'All groups';
+
+  @override
+  String get pickHere => 'Here now';
+
+  @override
+  String pickOneVault(String vaultName) {
+    return 'Only groups in $vaultName. Entries can’t be moved to another vault yet.';
+  }
+
+  @override
+  String fillTitle(String groupName) {
+    return 'What belongs in $groupName?';
+  }
+
+  @override
+  String get fillSearch => 'Find entries';
+
+  @override
+  String get fillUngrouped => 'Not in a group';
+
+  @override
+  String get fillOther => 'In other groups';
+
+  @override
+  String get fillLeaveEmpty => 'Leave it empty';
+
+  @override
+  String fillMove(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Move $count entries here',
+      one: 'Move 1 entry here',
+      zero: 'Move here',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String selectionCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count selected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String selectionElsewhere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count of them not shown here',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get selectionStop => 'Stop selecting';
+
+  @override
+  String get selectionAll => 'All';
+
+  @override
+  String get selectionMove => 'Move';
+
+  @override
+  String get selectionSeveralVaults =>
+      'These are from different vaults. Only entries of the same vault can be moved together.';
+
+  @override
+  String get entryPutInGroup => 'Put in a group';
+
+  @override
+  String get entryInTrash => 'In the trash';
+
+  @override
+  String get shortcutRenameGroup => 'Rename the group';
+
+  @override
+  String get shortcutTrash => 'Put the selection in the trash';
+
+  @override
+  String get shortcutUndo => 'Undo the last change to groups';
 
   @override
   String get setupHeadline =>

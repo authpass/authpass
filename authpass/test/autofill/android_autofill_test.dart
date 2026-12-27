@@ -15,6 +15,7 @@ import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/create_file.dart';
+import 'package:authpass/ui/screens/groups/selection_bar.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/android_autofill_settings.dart';
@@ -25,6 +26,7 @@ import 'package:authpass/ui/widgets/passphrase_card.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
 import 'package:authpass/utils/passphrase.dart';
 import 'package:autofill_shared/credential_matcher.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
@@ -1592,6 +1594,24 @@ void main() {
     await picker(tester);
     expect(find.text('Manual choice'), findsOneWidget);
     expect(find.byType(PasswordEntryTile), findsOneWidget);
+  });
+
+  testWidgets('the picker changes nothing in the vault', (tester) async {
+    lockedRequest();
+    add('Manual choice');
+    await picker(tester);
+    final row = find.byType(PasswordEntryTile);
+    final changes = file.dirtyObjects.length;
+    await tester.longPress(row);
+    await tester.pumpAndSettle();
+    await tester.tap(row, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    final loc = AppLocalizationsEn();
+    expect(find.text(loc.moveToAction), findsNothing);
+    expect(find.text(loc.trashAction), findsNothing);
+    expect(find.byType(SelectionBar), findsNothing);
+    expect(find.byTooltip(loc.selectionStop), findsNothing);
+    expect(file.dirtyObjects, hasLength(changes));
   });
 
   testWidgets('unlock picker retries consent and sends only the password', (

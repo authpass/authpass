@@ -6,7 +6,6 @@ import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/navigation/main_navigation.dart';
 import 'package:authpass/ui/navigation/places_list.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
-import 'package:authpass/ui/screens/group_edit.dart';
 import 'package:authpass/ui/screens/mail/mail_screen.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
 import 'package:authpass/ui/screens/password_list.dart';
@@ -354,15 +353,9 @@ void main() {
       await open(tester, 'Work');
       await tester.longPress(find.widgetWithText(ListTile, 'Servers'));
       await tester.pumpAndSettle();
-      await tap(tester, find.text(loc.editAction));
-      expect(tester.getSize(find.byType(GroupEditScreen)), from);
+      await tap(tester, find.text(loc.groupNameAndIcon));
       await tester.enterText(
-        find
-            .descendant(
-              of: find.byType(GroupEditScreen),
-              matching: find.byType(TextFormField),
-            )
-            .first,
+        find.widgetWithText(TextField, 'Servers'),
         'Renamed',
       );
       tester.view.physicalSize = to;
@@ -484,7 +477,9 @@ void main() {
     await tap(tester, find.byTooltip(loc.placesShow));
     await tester.longPress(find.widgetWithText(PlaceTile, 'Short'));
     await tester.pumpAndSettle();
-    await tap(tester, find.text(loc.deleteAction));
+    await tap(tester, find.text(loc.trashAction));
+    // The sheet would cover the message.
+    expect(find.byType(PlacesList), findsNothing);
     expect(group.parent, isNot(root));
     await tap(tester, find.text(loc.undoButtonLabel));
     expect(group.parent, root);
@@ -569,21 +564,24 @@ void main() {
         await tap(tester, find.byTooltip(loc.placesShow));
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
-        await open(tester, 'Work');
-      } else {
-        final work = find.widgetWithText(PlaceTile, 'Work');
-        await tester.scrollUntilVisible(
-          work,
-          50,
-          scrollable: find.descendant(
-            of: find.byType(PlacesList),
-            matching: find.byType(Scrollable),
-          ),
-        );
-        // Not at the edge of the window.
-        await Scrollable.ensureVisible(tester.element(work), alignment: 0.5);
-        await tester.pumpAndSettle();
-        await tap(tester, work);
+        await tap(tester, find.byTooltip(loc.placesShow));
+      }
+      final work = find.widgetWithText(PlaceTile, 'Work');
+      await tester.scrollUntilVisible(
+        work,
+        50,
+        scrollable: find
+            .descendant(
+              of: find.byType(PlacesList),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      // Not at the edge of the window.
+      await Scrollable.ensureVisible(tester.element(work), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tap(tester, work);
+      if (size.width >= 1200) {
         await tester.drag(find.byType(PlacesList), const Offset(0, 1000));
         await tester.pumpAndSettle();
       }

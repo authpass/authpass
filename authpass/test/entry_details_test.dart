@@ -20,7 +20,6 @@ import 'package:authpass/ui/screens/entry_form.dart';
 import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/entry_totp.dart';
 import 'package:authpass/ui/screens/entry_view.dart';
-import 'package:authpass/ui/screens/group_edit.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
@@ -1072,7 +1071,6 @@ void main() {
       Map<KdbxKey, StringValue> extra = const {},
       bool withPassword = true,
       bool withShortcuts = false,
-      bool groupEditor = false,
       bool splitView = false,
       bool editing = true,
       _FakeKdbxBloc? bloc,
@@ -1138,14 +1136,7 @@ void main() {
               : Builder(
                   builder: (context) => TextButton(
                     onPressed: () => Navigator.of(context).push(
-                      groupEditor
-                          ? GroupEditScreen.route(
-                              file.createGroup(
-                                parent: file.body.rootGroup,
-                                name: 'folder',
-                              ),
-                            )
-                          : EntryDetailsScreen.route(entry: entry),
+                      EntryDetailsScreen.route(entry: entry),
                     ),
                     child: const Text('open'),
                   ),
@@ -1160,7 +1151,7 @@ void main() {
         await tester.tap(find.text('open'));
       }
       await tester.pumpAndSettle();
-      if (editing && !groupEditor) {
+      if (editing) {
         await edit(tester);
       }
       return entry;
@@ -1410,28 +1401,6 @@ void main() {
       expect(plan.apply(), isNotNull);
       await tester.pumpAndSettle();
     }
-
-    testWidgets('a refresh rebuilds the open group and retires a deletion', (
-      tester,
-    ) async {
-      final bloc = _FakeKdbxBloc();
-      final entry = await pumpEntry(tester, bloc: bloc, groupEditor: true);
-      final file = entry.file;
-      expect(find.widgetWithText(TextFormField, 'folder'), findsOneWidget);
-      final remote = (await tester.runAsync(() async {
-        return file.kdbxFormat.read(await file.save(), file.credentials);
-      }))!;
-      final incoming = remote.body.rootGroup.groups.single;
-      incoming.name.set('renamed');
-      await refresh(tester, bloc, remote);
-      expect(find.widgetWithText(TextFormField, 'renamed'), findsOneWidget);
-      expect(bloc.holding, isFalse);
-      remote.deletePermanently(incoming);
-      await refresh(tester, bloc, remote);
-      expect(find.byType(GroupEdit), findsNothing);
-      expect(find.text('open'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
 
     testWidgets('a refresh rebuilds the open entry and retires a deletion', (
       tester,

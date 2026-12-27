@@ -1114,12 +1114,6 @@ abstract class AppLocalizations {
   /// **'Dutch'**
   String get dutch;
 
-  /// semantic label for checkboxes to select item.
-  ///
-  /// In en, this message translates to:
-  /// **'Select'**
-  String get selectItem;
-
   /// button on select file screen to create a new password database.
   ///
   /// In en, this message translates to:
@@ -2209,12 +2203,6 @@ abstract class AppLocalizations {
   /// **'{numFiles, plural, =1 {One vault saved: {files}} other {{numFiles} vaults saved: {files}}}'**
   String savedFiles(int numFiles, Object files);
 
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Manage Groups'**
-  String get manageGroups;
-
   /// Close all files and return to start screen.
   ///
   /// In en, this message translates to:
@@ -3173,30 +3161,6 @@ abstract class AppLocalizations {
   /// **'Report Error in Forum/Help'**
   String get dialogReportErrorForum;
 
-  /// Description shown in the group list for filtering (e.g. app drawer)
-  ///
-  /// In en, this message translates to:
-  /// **'Select which Groups to show (recursively)'**
-  String get groupFilterDescription;
-
-  /// No description provided for @groupFilterSelectAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Select all'**
-  String get groupFilterSelectAll;
-
-  /// No description provided for @groupFilterDeselectAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Deselect all'**
-  String get groupFilterDeselectAll;
-
-  /// menu action: create nested group inside another group
-  ///
-  /// In en, this message translates to:
-  /// **'Create Subgroup'**
-  String get createSubgroup;
-
   /// menu action: edit item (e.g. delete a group)
   ///
   /// In en, this message translates to:
@@ -3239,12 +3203,6 @@ abstract class AppLocalizations {
   /// **'This entry was deleted elsewhere. Your edits can’t be saved here. Copy anything you want to keep before closing.'**
   String get entryDeletedElsewhere;
 
-  /// menu action: delete an item permanently from the file (only shown for entries/groups already in the recycle bin.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete Permanently'**
-  String get deletePermanentlyAction;
-
   /// menu action: restore an entry/group which was moved into the recycle bin.
   ///
   /// In en, this message translates to:
@@ -3256,18 +3214,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete'**
   String get deleteAction;
-
-  /// Confirmation when a password entry was deleted (ie. moved to recycle bin)
-  ///
-  /// In en, this message translates to:
-  /// **'Deleted entry.'**
-  String get deletedEntry;
-
-  /// snackbar after deleting a group.
-  ///
-  /// In en, this message translates to:
-  /// **'Deleted group.'**
-  String get successfullyDeletedGroup;
 
   /// undo action label (e.g. in a snackbar after deleting a group, or some other action)
   ///
@@ -3383,53 +3329,11 @@ abstract class AppLocalizations {
   /// **'Request a new confirmation link'**
   String get authPassCloudAuthResendButtonLabel;
 
-  /// shown to force user to acknowledge delete before a entry will be permanently deleted.
-  ///
-  /// In en, this message translates to:
-  /// **'This will permanently delete the password entry {title}. This can not be undone. Do you want to continue?'**
-  String permanentlyDeleteEntryConfirm(Object title);
-
-  /// snackbar confirming that the entry was deleted.
-  ///
-  /// In en, this message translates to:
-  /// **'Permanently deleted entry.'**
-  String get permanentlyDeletedEntrySnackBar;
-
-  /// initial name of groups when user creates a new one.
-  ///
-  /// In en, this message translates to:
-  /// **'New Group'**
-  String get initialNewGroupName;
-
-  /// Title of error dialog when group could not be deleted.
-  ///
-  /// In en, this message translates to:
-  /// **'Unable to delete group'**
-  String get deleteGroupErrorTitle;
-
-  /// Body of error dialog when a group can't be deleted because it is not empty.
-  ///
-  /// In en, this message translates to:
-  /// **'This group still contains other groups. You can currently only delete empty groups.'**
-  String get deleteGroupErrorBodyContainsGroup;
-
-  /// Body of error dialog when a group can't be deleted because it is not empty.
-  ///
-  /// In en, this message translates to:
-  /// **'This group still contains password entries. You can currently only delete empty groups.'**
-  String get deleteGroupErrorBodyContainsEntries;
-
   /// title in the app bar for the groups list
   ///
   /// In en, this message translates to:
   /// **'Groups'**
   String get groupListAppBarTitle;
-
-  /// title in the app bar for group lists when displayed for filtering password list
-  ///
-  /// In en, this message translates to:
-  /// **'Filter by groups'**
-  String get groupListFilterAppbarTitle;
 
   ///
   ///
@@ -3659,12 +3563,6 @@ abstract class AppLocalizations {
   /// **'Changed'**
   String get entryChanged;
 
-  /// Menu item which lets the user pick another group for an entry.
-  ///
-  /// In en, this message translates to:
-  /// **'Move to group'**
-  String get entryMoveToGroup;
-
   ///
   ///
   /// In en, this message translates to:
@@ -3674,20 +3572,8 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'Group:'**
-  String get entryInfoGroup;
-
-  ///
-  ///
-  /// In en, this message translates to:
   /// **'Last Modified:'**
   String get entryInfoLastModified;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Moved entry into {groupName}'**
-  String movedEntryToGroup(Object groupName);
 
   ///
   ///
@@ -5802,44 +5688,8 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'Edit Group'**
-  String get editGroupScreenTitle;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Group Name'**
-  String get editGroupGroupNameLabel;
-
-  ///
-  ///
-  /// In en, this message translates to:
   /// **'Vaults'**
   String get files;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'New Group'**
-  String get newGroupDialogTitle;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Name for the new group'**
-  String get newGroupDialogInputLabel;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Show passwords'**
-  String get groupActionShowPasswords;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Delete'**
-  String get groupActionDelete;
 
   /// Tooltip for logging out of a cloud storage provider.
   ///
@@ -6618,7 +6468,7 @@ abstract class AppLocalizations {
   /// Shown in place of the list of entries.
   ///
   /// In en, this message translates to:
-  /// **'This group has no entries.'**
+  /// **'Nothing in this group yet.'**
   String get placeGroupEmpty;
 
   /// Hint in the search field while the list shows a single group, so the search only covers this group.
@@ -6668,6 +6518,480 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'New group'**
   String get placesNewGroup;
+
+  /// Title above the tree of vaults with the groups in them.
+  ///
+  /// In en, this message translates to:
+  /// **'Vaults and groups'**
+  String get placesVaultsAndGroups;
+
+  /// Shown in place of the groups of a vault which has none yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups keep entries together, for example everything for work.'**
+  String get groupsHint;
+
+  /// Tooltip of the button with three dots which opens the menu of a group or a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'More for {groupName}'**
+  String groupMenu(String groupName);
+
+  /// Tooltip of the arrow which opens a group while entries are being selected.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to {groupName}'**
+  String groupGoTo(String groupName);
+
+  /// Menu item: opens the form with the name and the icon of a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Name and icon'**
+  String get groupNameAndIcon;
+
+  /// Menu item: lets the user type another name for the group.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get groupRename;
+
+  /// Menu item: lets the user choose another icon for the group.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the icon'**
+  String get groupChangeIcon;
+
+  /// Menu item of a group: adds another group in it.
+  ///
+  /// In en, this message translates to:
+  /// **'New group inside'**
+  String get groupNewInside;
+
+  /// Menu item: lets the user choose the group where an entry or a group goes.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to'**
+  String get moveToAction;
+
+  /// Menu item of a group: shows all entries, to choose those which belong in the group.
+  ///
+  /// In en, this message translates to:
+  /// **'Add entries'**
+  String get groupAddEntries;
+
+  /// Menu item: starts to select several entries and groups in the list.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get selectAction;
+
+  /// Menu item of a vault: starts to select several entries in the list.
+  ///
+  /// In en, this message translates to:
+  /// **'Select entries'**
+  String get selectEntriesAction;
+
+  /// Menu item or button: deletes an entry or a group with everything in it. It can be restored from the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'Put in the trash'**
+  String get trashAction;
+
+  /// Below trashAction in the menu of a group: what is in the group and is deleted with it.
+  ///
+  /// In en, this message translates to:
+  /// **'with {contents}'**
+  String trashWith(String contents);
+
+  /// Menu item: removes a group, but keeps the entries and groups in it.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove only the group'**
+  String get groupRemoveOnly;
+
+  /// Below groupRemoveOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'What is in it goes to {groupName}'**
+  String groupRemoveOnlyWhere(String groupName);
+
+  /// Menu item: opens the page about a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'About this vault'**
+  String get vaultAbout;
+
+  /// Menu item: deletes everything in the trash for good.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty the trash'**
+  String get trashEmptyAction;
+
+  /// Below the menu item to restore something from the trash: the group where it goes.
+  ///
+  /// In en, this message translates to:
+  /// **'to {groupName}'**
+  String restoreTo(String groupName);
+
+  /// Menu item and button: deletes something from the trash, which can’t be undone.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete for good'**
+  String get deleteForGood;
+
+  /// How many entries there are. Also used within sentences.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1 {1 entry} other {{count} entries}}'**
+  String contentsEntries(int count);
+
+  /// How many groups there are. Also used within sentences.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1 {1 group} other {{count} groups}}'**
+  String contentsGroups(int count);
+
+  /// How many entries and groups there are.
+  ///
+  /// In en, this message translates to:
+  /// **'{entries} and {groups}'**
+  String contentsBoth(String entries, String groups);
+
+  /// Below the name of a group with nothing in it.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty'**
+  String get contentsNone;
+
+  /// The title of an entry or the name of a group within a sentence.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}”'**
+  String quotedTitle(String title);
+
+  /// A group within a sentence, together with what is in it.
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” with {contents}'**
+  String quotedWith(String title, String contents);
+
+  /// Message after moving entries or groups.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved {what} to {groupName}'**
+  String changeMoved(String what, String groupName);
+
+  /// Message after creating a group for what was moved.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved {what} to the new group {groupName}'**
+  String changeMovedToNew(String what, String groupName);
+
+  /// Message after deleting entries or groups.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1 {{what} is in the trash} other {{what} are in the trash}}'**
+  String changeTrashed(int count, String what);
+
+  /// Message after restoring one entry or one group from the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'{what} is back in {groupName}'**
+  String changeRestored(String what, String groupName);
+
+  /// Message after restoring several entries or groups from the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored {what}'**
+  String changeRestoredSeveral(String what);
+
+  /// Message after removing only a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed the group “{groupName}”. What was in it is in {parentName}.'**
+  String changeDissolved(String groupName, String parentName);
+
+  /// Message after creating a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Created “{groupName}”'**
+  String changeCreated(String groupName);
+
+  /// Message after changing the name or the icon of a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved “{groupName}”'**
+  String changeSaved(String groupName);
+
+  /// Message after giving a group another name.
+  ///
+  /// In en, this message translates to:
+  /// **'Renamed to “{groupName}”'**
+  String changeRenamed(String groupName);
+
+  /// Message after the last change to groups was undone.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone'**
+  String get changeUndone;
+
+  /// Message after only a part of a change could be undone.
+  ///
+  /// In en, this message translates to:
+  /// **'Something was changed again meanwhile. That stays as it is.'**
+  String get changeUndoneIncomplete;
+
+  /// Message if a group or an entry is gone when the user wants to move it.
+  ///
+  /// In en, this message translates to:
+  /// **'This isn’t possible any more, because another device changed the vault.'**
+  String get changeImpossible;
+
+  /// Title of the question before something is deleted from the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{title}” for good?'**
+  String deleteForGoodTitle(String title);
+
+  /// Title of the question before several entries or groups are deleted from the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete these for good?'**
+  String get deleteForGoodTitleSeveral;
+
+  /// Text of the question before something is deleted from the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'This can’t be undone.'**
+  String get deleteForGoodBody;
+
+  /// Text of the question before a group or everything is deleted from the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'{contents} will be gone. This can’t be undone.'**
+  String deleteForGoodBodyWith(String contents);
+
+  /// Title of the question before everything in the trash is deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty the trash?'**
+  String get trashEmptyTitle;
+
+  /// Shown in place of what is in the trash, and as a message after emptying it.
+  ///
+  /// In en, this message translates to:
+  /// **'The trash is empty.'**
+  String get trashIsEmpty;
+
+  /// Message after deleting something from the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted for good'**
+  String get deletedForGood;
+
+  /// Button in an empty group: shows all entries, to choose those which belong in the group.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose entries'**
+  String get groupChooseEntries;
+
+  /// Title of the form with the name and the icon of a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit group'**
+  String get groupEditTitle;
+
+  /// Label of the field for the name of a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get groupNameLabel;
+
+  /// Tooltip of the button with the icon of a group.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an icon'**
+  String get groupIconLabel;
+
+  /// Label before the group or vault in which a group is, for example “In: Work”. The name is a line below.
+  ///
+  /// In en, this message translates to:
+  /// **'In'**
+  String get groupParentLabel;
+
+  /// Where a group is which is in no other group.
+  ///
+  /// In en, this message translates to:
+  /// **'{vaultName} (top)'**
+  String groupParentTop(String vaultName);
+
+  /// Button of the form for a new group. Then the user chooses which entries belong in it.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get groupNext;
+
+  /// Button of the form for a new group.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get groupCreate;
+
+  /// Button of the form for a new group, if something was chosen before which goes into it.
+  ///
+  /// In en, this message translates to:
+  /// **'Create and move'**
+  String get groupCreateAndMove;
+
+  /// Title of the list of groups where something can go.
+  ///
+  /// In en, this message translates to:
+  /// **'Move {what}'**
+  String pickTitle(String what);
+
+  /// Title of the list of groups in which another group can be.
+  ///
+  /// In en, this message translates to:
+  /// **'Where does it go?'**
+  String get pickParentTitle;
+
+  /// Hint in the search field above a list of groups.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a group'**
+  String get pickSearch;
+
+  /// Creates a group with the name which was typed in the search field.
+  ///
+  /// In en, this message translates to:
+  /// **'New group “{groupName}”'**
+  String pickNewNamed(String groupName);
+
+  /// Heading above the groups which something was moved to last.
+  ///
+  /// In en, this message translates to:
+  /// **'Used last'**
+  String get pickRecent;
+
+  /// Heading above all groups of the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'All groups'**
+  String get pickAll;
+
+  /// Beside the group in which the entry or group already is. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Here now'**
+  String get pickHere;
+
+  /// Below the list of groups, if several vaults are open.
+  ///
+  /// In en, this message translates to:
+  /// **'Only groups in {vaultName}. Entries can’t be moved to another vault yet.'**
+  String pickOneVault(String vaultName);
+
+  /// Title of the list to choose entries for a group.
+  ///
+  /// In en, this message translates to:
+  /// **'What belongs in {groupName}?'**
+  String fillTitle(String groupName);
+
+  /// Hint in the search field above a list of entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Find entries'**
+  String get fillSearch;
+
+  /// Heading above the entries which are in no group.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in a group'**
+  String get fillUngrouped;
+
+  /// Heading above the entries which are in another group.
+  ///
+  /// In en, this message translates to:
+  /// **'In other groups'**
+  String get fillOther;
+
+  /// Button: closes the list of entries without choosing any for the new group.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave it empty'**
+  String get fillLeaveEmpty;
+
+  /// Button: moves the chosen entries into the group.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0 {Move here} =1 {Move 1 entry here} other {Move {count} entries here}}'**
+  String fillMove(int count);
+
+  /// How many entries and groups are selected.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, other {{count} selected}}'**
+  String selectionCount(int count);
+
+  /// Below selectionCount: how many of the selected entries are not in the list, because the user went to another group.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, other {{count} of them not shown here}}'**
+  String selectionElsewhere(int count);
+
+  /// Tooltip of the button which ends selecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop selecting'**
+  String get selectionStop;
+
+  /// Button: selects everything in the list. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get selectionAll;
+
+  /// Button: moves the selected entries. Also beside the group of an entry. Short.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get selectionMove;
+
+  /// Message if the user wants to move selected entries from several vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'These are from different vaults. Only entries of the same vault can be moved together.'**
+  String get selectionSeveralVaults;
+
+  /// Below the title of an entry which is in no group. Lets the user choose one.
+  ///
+  /// In en, this message translates to:
+  /// **'Put in a group'**
+  String get entryPutInGroup;
+
+  /// Below the title of an entry which was deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'In the trash'**
+  String get entryInTrash;
+
+  /// Description of a keyboard shortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename the group'**
+  String get shortcutRenameGroup;
+
+  /// Description of a keyboard shortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Put the selection in the trash'**
+  String get shortcutTrash;
+
+  /// Description of a keyboard shortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo the last change to groups'**
+  String get shortcutUndo;
 
   /// Headline of the first screen, for people who have no vault yet.
   ///
