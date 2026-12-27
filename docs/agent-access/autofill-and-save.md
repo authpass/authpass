@@ -431,6 +431,12 @@ Decided 2026-12-26. The list above describes the last of three steps. Each one
 is useful by itself and is released separately. None of them works in an agent
 tab, and P15 applies to all of them.
 
+**P15 isn't built yet.** `Pairing.createLogin` and `rememberSite` save without
+asking for Touch ID or the Watch. Only the fill after it may ask, and not within
+15 minutes of the last check or if the person chose *Never*. So the check for
+every save is part of step 1, also for "New login" as it is today and for
+remembering a website.
+
 **Step 1. New login on sign-up forms.** "New login" exists in the chooser of the
 app. It generates a password, saves the entry and fills it in. The extension
 skips every form with a `new-password` field, so many sign-ups don't get it.
@@ -449,8 +455,11 @@ skips every form with a `new-password` field, so many sign-ups don't get it.
   another one. Updating it comes with step 2.
 
 **Step 2. Save on click.** The person types a login and clicks the AuthPass
-button or uses the shortcut before submitting. Today that does nothing, because
-the extension only accepts empty fields.
+button or uses the shortcut before submitting. Today the button in the field
+disappears once there is text in it, and the toolbar says that it found no login
+form, because the extension only accepts empty fields. The button has to stay.
+Few people will think of clicking before they submit, so this step helps less
+than the third one. It comes first because it needs no new permission.
 
 - AuthPass opens with "Save this login", and a way to choose a saved login
   instead. If the page has a login that Chrome filled in, choosing comes first,
@@ -459,7 +468,8 @@ the extension only accepts empty fields.
   exact origin, the only choices are **Update password** and cancel. A second
   entry would only be hard to tell from the first one.
 - This includes forms to change a password. The rules for the candidates are
-  those of the list above.
+  those of the list above. Android leaves these forms for later, because it can't
+  let the person choose among candidates with so little to go by.
 - No new permission is needed. The click gives access to the page, though not to
   a sign-in frame from another host (*Embedded sign-in forms*).
 
@@ -470,18 +480,22 @@ allowed websites for the button hasn't agreed to this, so it needs its own
 switch. Turning it on asks for access to all websites, or uses the hosts that
 are allowed already.
 
+**For all steps.** An older app refuses a request with a step or key it doesn't
+know. So the status reply has to say what the app can do, as with `frames`.
+Otherwise the extension asks for an update of the app.
+
 **For steps 2 and 3**
 
 - The extension sends a typed password to the app for the first time. It reads it
   only for a request, or when the form is submitted, and keeps no copy.
   [PRIVACY.md](../../browser_extensions/autofill/chrome/store/PRIVACY.md) and the
   answers in the Chrome Web Store have to say so before the release.
-- An older app refuses a request with a key it doesn't know. So the status reply
-  has to say what the app can do, as with `frames`. Otherwise the extension asks
-  for an update of the app.
 - Changing the password of an entry is new in `KdbxBloc`. It is built once, for
   [Android](../autofill/android-save-plan.md#writing-to-the-vault), with the old
-  password in the history, without merging, and taken back if saving fails.
+  password in the history, without merging, and taken back if saving fails. These
+  steps wait for that part, or it is built first.
+- An update is saved before the website accepted the new password. So it needs an
+  undo, which puts the old one back from the history.
 - If a login couldn't be saved, say so and keep it on screen, to try again or to
   copy the password.
 
@@ -492,7 +506,9 @@ Decided 2026-12-26, the same rule as on
 stored in the entry and then counts as a match on every device.
 
 - **Remember this website for this login** is offered only if the login has no
-  website yet, or one on the same registrable domain.
+  website yet, or one on the same registrable domain. A website in a protected
+  field counts too, although it isn't shown.
+- Adding it is a save, so P15 applies.
 - If it has a website on another domain, the login can still be filled once,
   after the confirmation that shows both addresses. Otherwise one wrong choice on
   a fake page would give it the login for good.

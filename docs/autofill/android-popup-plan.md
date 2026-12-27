@@ -45,11 +45,23 @@ Android 17 and Samsung Keyboard, on 26 December 2026:
 | Chrome 159 over HTTPS, exact match | One tap filled only the login form. The new password field got no chips |
 | AuthPass not running | **Unlock AuthPass** after about a second, then fill |
 | Dark mode | Readable, with the logo in its own colors |
-| Tap an account after the reuse time ended | Nothing was filled. The old chips stayed, and tapping one did nothing |
 
-Rows expire after 60 seconds, even with an open vault. Before the switch can be
-on by default, a tap on an old one should continue with that login, see the
-[save plan](android-save-plan.md#1-old-suggestions). Other keyboards and browsers and a release build are untested.
+A request lasts 60 seconds, even with an open vault, but Android keeps showing
+its rows. A tap on an old one continues with that login after a question, see the
+[save plan](android-save-plan.md#1-old-suggestions). Checked on 27 December 2026
+on the same phone, with rows older than a minute:
+
+| Case | Result |
+| --- | --- |
+| Account chip, reuse time ended | Unlock, then the question for the tapped login, then both fields filled |
+| **Unlock AuthPass** chip | Unlock, then the list with both accounts |
+| Account chip, vault still open | The small question for the tapped login, without unlocking |
+| Cancel, then tap the other old chip | The question for the other login, then both fields filled |
+| Account in the dropdown, vault still open | The question, then both fields filled, with the username changed in the meantime |
+
+With the default settings the reuse time is also 60 seconds. So an old row
+usually leads to the unlock first. Other keyboards and browsers and a release
+build are untested.
 
 The database's **AutoFill** switch excludes it from direct matches,
 private search and automatic reopening in the picker. The legacy picker
@@ -849,6 +861,9 @@ sequenceDiagram
 | `search` | Only after Search is tapped. A native sheet queries the same session for matching titles and usernames. Keep the destination visible and require confirmation for manual choices. |
 | `resolve` | Accept only a live handle scoped to this request and authorized selection. Recheck the live vault, entry, target, consent and allowed roles before reading the selected fields. Return unavailable on any discrepancy. |
 | `cancel` and `invalidate` | Drop request state or revoke a session generation. Never log channel payloads, query strings or identifiers. |
+
+The [save plan](android-save-plan.md#1-old-suggestions) changes what happens with
+expired rows and who remembers the entry.
 
 Keep Android field IDs and request scope in Kotlin. Keep file UUID, live
 file instance identity, entry UUID and revision in Dart. Handles must not

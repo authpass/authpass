@@ -10,6 +10,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.service.autofill.Dataset
 import android.util.Log
 import android.view.Gravity
@@ -45,49 +46,102 @@ class PopupSelectionActivity : Activity() {
             intent.getParcelableExtra<AssistStructure>(AutofillManager.EXTRA_ASSIST_STRUCTURE)
                 ?.let { popupPlan(it) }
         }.getOrNull()
-        val unlock = app.unlock
-        if (unlock != null) {
-            if (intent.dataString == unlock.token && actual == unlock.plan &&
-                !unlock.started && app.canUnlock(unlock)) {
-                app.startUnlock(unlock)
-                // Never pass the AssistStructure or caller extras to Flutter.
-                startActivity(Intent(this, PopupUnlockActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT)
-                    .putExtra("request", unlock.id))
+        val token = intent.dataString
+        val unlock = app.unlock?.takeIf { it.token == token }
+        val menu = app.menu?.takeIf { token in it.tokens }
+        val request = unlock?.let { RowRequest(it.plan, it.started, app.canUnlock(it)) }
+            ?: menu?.let { RowRequest(it.plan, it.selecting, app.valid(it.id) && !it.consumed) }
+        val shown = app.shownRows.find(token, SystemClock.elapsedRealtime())
+        when (RowTap.of(request, shown?.plan, actual)) {
+            RowTap.IGNORE -> {
+                Log.i(TAG, "tap ignored")
+                return finish()
             }
-            return finish()
+            RowTap.OLD -> return continueOldRow(shown!!)
+            RowTap.CONTINUE -> Unit
         }
-        val menu = app.menu ?: return finish()
-        val index = menu.tokens.indexOf(intent.dataString)
-        if (index < 0 || !app.valid(menu.id) || menu.selecting || menu.consumed) return finish()
-        if (actual != menu.plan) {
-            Log.i(TAG, "scope rejected")
-            return finish()
-        }
+        if (unlock != null) return startUnlock(unlock)
+        menu!!
         app.selection = WeakReference(this)
         menu.selecting = true
-        if (index == menu.labels.size) {
-            val panel = PopupSearch(this, menu) { choice ->
-                if (!app.valid(menu.id) || choice.revision != menu.revision) return@PopupSearch finish()
-                getSystemService(InputMethodManager::class.java)
-                    .hideSoftInputFromWindow(window.decorView.windowToken, 0)
-                search?.dispose()
-                search = null
-                confirm(menu, choice)
-            }
-            search = panel
-            window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
-                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
-            // A long requester and the keyboard can use the whole height
-            // in landscape. Let the input and results scroll together.
-            setContentView(ScrollView(this).apply { addView(panel) })
-            return
-        }
+        val index = menu.tokens.indexOf(token)
+        if (index == menu.labels.size) return search(menu)
         if (menu.plan.site != null) return resolve(menu, index)
         confirm(menu, Selection(index, menu.labels[index], "androidapp://${menu.data["target"]}"))
     }
 
-    private fun confirm(menu: Menu, choice: Selection) {
+    private fun startUnlock(offer: UnlockOffer) {
+        app.startUnlock(offer)
+        // Never pass the AssistStructure or caller extras to Flutter.
+        startActivity(Intent(this, PopupUnlockActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT)
+            .putExtra("request", offer.id))
+        finish()
+    }
+
+    /** Android still shows rows whose request is over, or which were used
+     * before. Start over with the login that was tapped. The app with the form
+     * could have sent this tap, so it always leads to a question. */
+    private fun continueOldRow(row: ShownRows.Row<PopupPlan>) {
+        if (app.selection.get() != null) return finish()
+        Log.i(TAG, "old row")
+        val id = app.begin()
+        fun unlock() {
+            app.selection.clear()
+            val offer = app.offerUnlock(id, row.plan, row.login) ?: return finish()
+            startUnlock(offer)
+        }
+        if (!app.valid(id)) return unlock()
+        app.selection = WeakReference(this)
+        val first = FirstReply { isFinishing || isDestroyed }
+        val timeout = Runnable { if (first.claim()) unlock() }
+        app.handler.postDelayed(timeout, 1000)
+        app.call(id, "matches", row.plan.arguments(id) +
+            mapOf("previews" to false, "loginKey" to app.loginKey)) { data ->
+            app.handler.removeCallbacks(timeout)
+            if (!first.claim()) return@call
+            if (data == null) return@call unlock()
+            val menu = Menu(id, row.plan, data, emptyList())
+            app.publish(menu)
+            menu.selecting = true
+            if (row.login == null) search(menu) else confirmOld(menu, row.login)
+        }
+    }
+
+    private fun confirmOld(menu: Menu, login: String) {
+        val revision = ++menu.revision
+        val timeout = Runnable { finish() }
+        app.handler.postDelayed(timeout, 1000)
+        val args = mapOf("id" to menu.id, "revision" to revision, "login" to login, "loginKey" to app.loginKey)
+        app.call(menu.id, "find", args) { reply ->
+            app.handler.removeCallbacks(timeout)
+            if (isFinishing || isDestroyed) return@call
+            if (!app.valid(menu.id)) return@call finish()
+            val found = (reply?.get("rows") as? List<*>)?.singleOrNull() as? Map<*, *>
+                // It was deleted, or is for another app or website now.
+                ?: return@call search(menu)
+            confirm(menu, Selection(0, found["label"] as String, found["saved"] as String, revision), old = true)
+        }
+    }
+
+    private fun search(menu: Menu) {
+        val panel = PopupSearch(this, menu) { choice ->
+            if (!app.valid(menu.id) || choice.revision != menu.revision) return@PopupSearch finish()
+            getSystemService(InputMethodManager::class.java)
+                .hideSoftInputFromWindow(window.decorView.windowToken, 0)
+            search?.dispose()
+            search = null
+            confirm(menu, choice)
+        }
+        search = panel
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        // A long requester and the keyboard can use the whole height
+        // in landscape. Let the input and results scroll together.
+        setContentView(ScrollView(this).apply { addView(panel) })
+    }
+
+    private fun confirm(menu: Menu, choice: Selection, old: Boolean = false) {
         val data = menu.data
         val padding = dp(18)
         val content = LinearLayout(this).apply {
@@ -105,7 +159,9 @@ class PopupSelectionActivity : Activity() {
             })
             detail(choice.icon, data["destination"] as String, menu.destinations(choice))
             recipient(menu)
-            addView(caption(data["warning"] as String, 14f, R.color.popup_amber).apply {
+            // The website of an old row was verified. An app never is.
+            val warning = if (old && menu.plan.site != null) "oldWarning" else "warning"
+            addView(caption(data[warning] as String, 14f, R.color.popup_amber).apply {
                 background = rounded(R.color.popup_warning_surface, 14)
                 setPadding(dp(12), dp(12), dp(12), dp(12))
                 setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.popup_warning, 0, 0, 0)
