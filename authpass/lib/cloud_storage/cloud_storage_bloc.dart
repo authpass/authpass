@@ -3,6 +3,7 @@ import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dar
 import 'package:authpass/cloud_storage/cloud_storage_helper.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/dropbox/dropbox_provider.dart';
+import 'package:authpass/cloud_storage/google_drive/google_drive_android_provider.dart';
 import 'package:authpass/cloud_storage/google_drive/google_drive_browser_provider.dart';
 import 'package:authpass/cloud_storage/google_drive/google_drive_provider.dart';
 import 'package:authpass/cloud_storage/onedrive/onedrive_provider.dart';
@@ -39,6 +40,9 @@ class CloudStorageBloc {
   /// The plugin doesn't support Windows and Linux at all. The web can't receive
   /// the answer of the other one.
   CloudStorageProvider _googleDrive() {
+    if (AuthPassPlatform.isAndroid && !AuthPassPlatform.isWeb) {
+      return GoogleDriveAndroidProvider(helper: _helper);
+    }
     final browser = GoogleDriveBrowserProvider(env: env, helper: _helper);
     final hasPlugin = !AuthPassPlatform.isWindows && !AuthPassPlatform.isLinux;
     if (AuthPassPlatform.isWeb || (hasPlugin && !browser.isSupported())) {
