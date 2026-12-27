@@ -3635,6 +3635,12 @@ abstract class AppLocalizations {
   /// **'Open website'**
   String get entryOpenWebsite;
 
+  /// Below the word “Website”, in place of the website of an entry which has none. A tap opens the form to add it.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get entryAddWebsite;
+
   /// Heading above the files which are attached to an entry.
   ///
   /// In en, this message translates to:

@@ -2520,6 +2520,10 @@
   "@entryOpenWebsite": {
     "description": "Tooltip of the button which opens the website of an entry in the browser."
   },
+  "entryAddWebsite": "Add",
+  "@entryAddWebsite": {
+    "description": "Below the word “Website”, in place of the website of an entry which has none. A tap opens the form to add it."
+  },
   "entryAttachments": "Attachments",
   "@entryAttachments": {
     "description": "Heading above the files which are attached to an entry."

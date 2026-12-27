@@ -2179,6 +2179,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get entryOpenWebsite => 'Open website';
 
   @override
+  String get entryAddWebsite => 'Add';
+
+  @override
   String get entryAttachments => 'Attachments';
 
   @override
