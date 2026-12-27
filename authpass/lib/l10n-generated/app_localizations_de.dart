@@ -32,7 +32,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get chromePolkitUnavailable =>
-      'AuthPass can’t ask for your password here. Install the polkit rule that comes with AuthPass and restart AuthPass to pair.';
+      'AuthPass can’t ask for your password here. Install the polkit rule that comes with AuthPass, make sure that it asks for a password every time, and restart AuthPass to pair.';
 
   @override
   String get chromeNotFoundLinux =>
@@ -525,7 +525,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get chromeUnavailableLinux =>
-      'Chrome autofill needs a desktop that tells AuthPass when the screen is locked, such as GNOME, KDE Plasma, Cinnamon, MATE or Xfce. If you use one of them, restart AuthPass and try again.';
+      'Chrome autofill couldn’t start. If AuthPass is already open in another window, use that one. Chrome autofill also needs a desktop that tells AuthPass when the screen is locked, such as GNOME, KDE Plasma, Cinnamon, MATE or Xfce. If you use one of them, restart AuthPass and try again.';
 
   @override
   String get chromeBack => 'Back to AuthPass';

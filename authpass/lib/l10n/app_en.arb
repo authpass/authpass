@@ -24,7 +24,7 @@
   "@chromeResetLinux": {
     "description": "Like chromeResetWindows, on Linux. The keyring is where the desktop keeps passwords, for example GNOME Keyring or KWallet."
   },
-  "chromePolkitUnavailable": "AuthPass can’t ask for your password here. Install the polkit rule that comes with AuthPass and restart AuthPass to pair.",
+  "chromePolkitUnavailable": "AuthPass can’t ask for your password here. Install the polkit rule that comes with AuthPass, make sure that it asks for a password every time, and restart AuthPass to pair.",
   "@chromePolkitUnavailable": {
     "description": "Like chromeHelloUnavailable, on Linux. Polkit is the name of the program which asks for the password."
   },
@@ -669,7 +669,7 @@
   "@chromeUnavailable": {
     "description": "Displayed when the local Chrome bridge cannot start or stops"
   },
-  "chromeUnavailableLinux": "Chrome autofill needs a desktop that tells AuthPass when the screen is locked, such as GNOME, KDE Plasma, Cinnamon, MATE or Xfce. If you use one of them, restart AuthPass and try again.",
+  "chromeUnavailableLinux": "Chrome autofill couldn’t start. If AuthPass is already open in another window, use that one. Chrome autofill also needs a desktop that tells AuthPass when the screen is locked, such as GNOME, KDE Plasma, Cinnamon, MATE or Xfce. If you use one of them, restart AuthPass and try again.",
   "@chromeUnavailableLinux": {
     "description": "Like chromeUnavailable, on Linux. The names are desktop environments."
   },
