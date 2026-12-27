@@ -9,9 +9,10 @@ release notes. Untagged entries go everywhere.
 * A new look on every platform, in light and dark.
 * Everything is one tap away. Better search, and favorites.
 * Entries open for reading. One tap copies.
-* [android, ios] Swipe an entry right to copy its password, left for the username.
-* See how safe a vault is, and which passwords are weak or reused.
+* [android, ios] Swipe right to copy a password, left for the username.
+* See how safe a vault is, and which passwords are weak.
 * AuthPass Cloud mail shows codes and links right away.
+* New vaults suggest five words to remember.
 * Databases are now called vaults.
 * Fix wrong one-time codes for some tokens.
 * [android] Fix unreadable AutoFill menus in dark mode.
