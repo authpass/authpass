@@ -1,0 +1,351 @@
+# Android: how saving logins gets built
+
+Status: decided on 2026-12-27, after one review. It covers part 3 of
+[android-save-plan.md](android-save-plan.md), which is step 5 in its order table.
+That plan has the decisions and wins if the two differ, except for
+[Edit](#7-undo-and-edit). This page says how the work is split into pull requests,
+which code each one touches, and how it is tested.
+
+## Pull requests
+
+Each one is merged before the next one that needs it. Users see nothing new until
+number 9, apart from number 8. Until then the switch exists only as a stored setting
+without a screen, so 2.0.0 can be released at any time in between.
+
+| | Pull request | Needs | Size |
+| --- | --- | --- | --- |
+| 0 | [Save requests in the plugin](#0-the-plugin) (`autofill_service`) | | S |
+| 1 | [Writing to the vault](#1-writing-to-the-vault), only Dart | | M |
+| 2 | [Share the passkey code](#2-share-the-passkey-code) | | M |
+| 3 | [Recognize forms](#3-recognize-forms-and-ask) and ask to save | 0 | M |
+| 4 | [Save a new login](#4-save-a-new-login) with an open vault | 1, 2, 3 | L |
+| 5 | [Closed and several vaults](#5-closed-and-several-vaults) | 4 | L |
+| 6 | [Update a password](#6-update-a-password) | 5 | M |
+| 7 | [Undo and Edit](#7-undo-and-edit) | 6 | M |
+| 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S |
+| 9 | [Turn it on](#9-turn-it-on) | all | S |
+
+Numbers 0, 1, 2 and 8 don't depend on each other.
+
+The switch is stored with the other AutoFill settings that Kotlin reads without
+Flutter (`vault_timeouts`, like `inline`). Debug builds get a way to set it from
+number 3 on, for tests on phones. Release builds don't.
+
+## The parts and who owns what
+
+```
+Android ── onSaveRequest ──> PopupService ──> PendingSaves (application)
+                                                 │  token, values, state
+                              SaveActivity <─────┤  native, on top of the app
+                                   │ no open vault
+                              SaveUnlockActivity ┘  Flutter, opens the vault
+                                   │
+                          LoginWriter (Dart) ──> KdbxBloc
+```
+
+- **`PendingSaves`** belongs to `PopupApplication`. Each save has a random token,
+  the target (app or website), username, password and a state: `asking`, `saving`,
+  `saved`, `failed`. Windows only draw that state.
+- **`SaveActivity`** is a native window like `PopupSelectionActivity`: protected
+  against screenshots and against windows on top of it. Its intent has only the
+  token, and it puts nothing into its saved state. It stays below the unlock window,
+  so a lock leads back to it.
+- **`SaveUnlockActivity`** opens a vault in its own engine, like
+  `PasskeyUnlockActivity`. The write happens there while the window is attached,
+  because cloud storage may have to ask the user something.
+- **`LoginWriter`** is the Dart side. It gets one username, one password and the
+  target, never the form.
+
+### Calls from Kotlin to Dart
+
+Over `app.authpass/popup/v1`, like the passkey calls. Every answer is a fixed
+outcome with the texts for the window, never exception text. Kotlin asks who may
+write before **every** call, as `mayWrite` does for passkeys.
+
+| Call | Answer |
+| --- | --- |
+| `loginVaults` | The vaults that can take a login (id, name), or why there is none |
+| `loginCheck` (target, username, password) | `new`, `same`, or `update` with the entry's title, username, vault and a handle |
+| `loginSave` (vault, target, username, password) | `saved` with a handle, `same`, `update`, or a problem |
+| `loginUpdate` (handle, password) | `saved`, `changed` (ask again), or a problem |
+| `loginUndo` (handle) | `undone`, or a problem |
+
+- A handle is random, kept in memory by `LoginWriter`, and stands for a vault, an
+  entry id and the entry's modification time. It dies with the save. An unknown one
+  answers `changed`, so that the window asks again.
+- `loginCheck` looks through **all** open vaults that AutoFill may use, before
+  anybody picks one. Otherwise a login could be saved a second time in another vault.
+- `loginSave` loads the current file and **checks again itself**, like
+  `OpenPasskeys.create`. An earlier attempt can have reached the storage although it
+  looked like a failure. A second entry would hide both from the suggestions.
+- "Try again" always starts with `loginCheck`.
+
+Problems: `excluded`, `readOnly`, `unsavedEdits`, `unreachable`, `busy`, `failed`.
+Each has its own text.
+
+## 0. The plugin
+
+`AutofillDelegate` gets `onSaveRequest(request, callback)` with a default that
+answers like today (`onFailure`). The service passes a save request on before it
+reads or logs anything. The example app stays as it is.
+
+AuthPass uses the plugin from the submodule, so number 3 needs only a pushed commit.
+A release on pub.dev is separate and needs Herbert's OK. The commit used today is on
+the branch `codex/android-autofill-delegate`, not on `master`. The release needs
+that sorted out first.
+
+## 1. Writing to the vault
+
+In `kdbx_bloc.dart`:
+
+- **`updateSavedPassword(entry, password)`** changes the password and saves without
+  merging. If that fails, it puts back the password, the modification time and the
+  history, and leaves nothing unsaved. `_addAutofillUrl` already does this for a
+  link, so both share the code that takes a change back. The password is always
+  stored as a protected value.
+- On a conflict it loads the current file and answers `conflict`. It never tries
+  again by itself, because the entry may be another one now.
+- `addSavedEntry` and `refreshForSavedEntry` answer only yes or no. Add the reason
+  (the problems above), without changing what passkeys get.
+
+`LoginWriter` in `lib/autofill/login_writer.dart` has the rules:
+
+- Same login: the exact website (scheme and host) or exact app link, and the same
+  username. Compare usernames without spaces around them and with case. An empty
+  username equals an empty one.
+- Title: the host, the app's name, or the package name. It has to follow the rules
+  of `_label` in `android_popup.dart` (at most 48 characters, no `/`, `\` or `@`).
+  Otherwise the login would never appear as a suggestion. The password is stored
+  exactly as it was typed.
+- Leave out the recycle bin, entries removed by a merge, and excluded vaults.
+- If several entries match, offer each of them. Never guess.
+
+Tests: save and update; failure before and after storage accepted the write; an
+attempt that was stored but reported as failed, then tried again; conflict; offline;
+unsaved edits; excluded; two matches; a saved login is offered for the same form.
+
+## 2. Share the passkey code
+
+No change in behavior. Passkey tests pass unchanged.
+
+- `PasskeyWriter`, `passkeyWriter`, `beginPasskeySave`, `endPasskeySave` and
+  `passkeySaveLost` become a `VaultWriter` for both. As today, a passkey is refused
+  while something else is being written. It doesn't wait.
+- The core of `PasskeyUnlockActivity` that has nothing to do with passkeys moves to
+  a base class: engine, protected window, "unlocked" channel, `vaultVersion`, and
+  ignoring Back while saving. It must work from Android 12. `OnBackInvokedDispatcher`
+  exists only since 13, so Android 12 uses the `blocksBack` hook of `MainActivity`.
+- `PasskeySession.track` stays with passkeys. It closes a window after two minutes
+  and when the screen turns off, which would end a save.
+- `PasskeyUnlockScreen` and `AndroidPopupSession.isPasskey` become general enough for
+  a second kind of session.
+
+## 3. Recognize forms and ask
+
+**`savePlan`** next to `popupPlan`. Both use one walk over the form, so that they
+can't disagree about fields. `popupPlan` gives exactly the same answers as before.
+
+- A login: the same fields as `popupPlan`.
+- A sign-up: one or two fields for a new password, and at most one username.
+- Refused: codes, cards, a current and a new password together, more than two
+  passwords, websites that aren't https or not in one of the five browsers, and
+  websites inside an app.
+- In a browser only fields inside the web page. Firefox's own dialog has two login
+  fields.
+
+**`SaveInfo`** goes with every answer: rows, "Unlock AuthPass", no match, too slow,
+and a form that is only a sign-up. Android uses only that of the last answer. Not in
+the compatibility mode (`FLAG_COMPATIBILITY_MODE_REQUEST`), and not with the switch
+off. Then the answer is the same as today.
+
+- Required: the password. Optional: the username and the second password.
+- `FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE` only for apps.
+- A sign-up gets no answer today, which ends Android's session. With a `SaveInfo` the
+  session stays, and every field can make a new request. Test that on a long form.
+
+**Client state.** One class writes and reads the whole bundle, because each answer
+replaces the last one. It has a version, the ids of username and passwords, and empty
+places for a token (part 4) and the id of an earlier username field (part 7). An
+unknown version counts as empty.
+
+**`onSaveRequest`.** The client state comes back through the app, so it proves
+nothing. Make the `savePlan` again from the form in the request, and use only ids that
+are in both. App and website come from that form too. Read only those fields. If the
+password is empty or only bullets, or if two new passwords differ, the window says
+that nothing was saved, and why.
+
+Number 3 ends with a stub: it drops the values. The switch has no screen yet, so
+nobody can reach this in a release.
+
+Tests: each kind of form, every answer with and without the switch, the compatibility
+mode, a changed client state, bullets.
+
+## 4. Save a new login
+
+`onSaveRequest` puts the values into `PendingSaves`, stores the
+[marker](#never-lose-one-silently) and answers at once with
+`SaveCallback.onSuccess(IntentSender)`. The intent is immutable and can be used once.
+
+1. If AuthPass has the vault open, start with `loginCheck` at once, and save if there
+   is nothing to decide. This doesn't wait for the window.
+2. Username missing: a field to type it, and "Save without". Say there that AuthPass
+   then can't suggest the login on a form with a username.
+3. Afterwards "Saved to *vault*". It closes by itself after the time from
+   `AccessibilityManager.getRecommendedTimeoutMillis`, at least five seconds.
+4. A failure stays open with the reason and "Try again", "Another vault" (if there is
+   one), "Copy password" (`SecretClipboard`) and "Discard".
+
+One function decides whether a save asks a question. Decision 2 of the plan wants to
+be able to ask every time after all.
+
+**Several saves.** Only writing waits for its turn, never a question. Otherwise one
+save that waits for a master password would block the next one. Every `SaveActivity`
+shows its own save.
+
+**The window belongs to the task of the app** with the form, because Android starts
+it from there. That app can end it, and can start it again late.
+
+| What happens | Result |
+| --- | --- |
+| Turning the phone | The same question again |
+| Home, another app, screen off | The values stay. The window is still there on the way back |
+| Back, "Cancel" or "Discard" | The user decided. Drop the values, no message |
+| The app or Android closes the window during a question | Lost. Drop the values and report it |
+| The window is closed while saving | The save goes on. The result is reported |
+| The window opens again for a finished save | It closes without a message |
+
+Both windows have a `taskAffinity` of their own, so that they can't end up on top of
+AuthPass itself.
+
+### Never lose one silently
+
+**A toast isn't enough.** Android 13 and later drop toasts from the background if an
+app may not show notifications, and AuthPass doesn't ask for that. So a loss counts as
+reported only when a **window of AuthPass** has shown it: the app, the search, an
+unlock window or the next save window. A toast can come in addition.
+
+- **Marker.** Before answering Android, store one marker for each save: a random id
+  and the time, nothing else. Use `commit()`, not `apply()`, because Samsung freezes
+  the process right after the answer.
+- Remove it once the login was saved, the user discarded it, or a window has shown the
+  loss.
+- A marker that no save in memory belongs to is a lost login. That covers the case
+  that Android ended the process.
+- The message: "A login from *time* wasn't saved". No names.
+- No window after two minutes, and nothing being written: drop the values. The marker
+  stays and gets reported.
+- A login that was saved without a window is reported the same way, as saved. Otherwise
+  nobody would know.
+- An unknown token (the process was ended, the window is restored) shows the loss.
+
+**Texts** go into `app_en.arb`. The windows get them from Dart with each answer, in
+the language of the user, like the search. Only the few that are needed without
+Flutter ("not saved", "Unlock AuthPass") come through `build.gradle`, which knows only
+English.
+
+Tests (Robolectric, with Flutter replaced as in `PopupWindow.kt`): the way to
+"Saved", every problem, each row of the table above, a window that never appears, two
+saves at once, a passkey in between, a marker without a save.
+
+## 5. Closed and several vaults
+
+- `SaveActivity` starts `SaveUnlockActivity` if no vault is open in the app. A vault
+  that is only kept for filling is read-only, so it has to be unlocked again, as for
+  passkeys.
+- More than one possible vault: a list with their names. There is no default.
+- **Lock.** Only the app itself has an idle lock today (`LauncherLock`). The unlock
+  window gets a small one of its own with the time from the settings, and closes when
+  the screen turns off, but never in the middle of a write. Then `SaveActivity`
+  appears again with the same question and an "Unlock" button.
+- AuthPass is locked with an unsaved edit: nobody else may write. Say so, and keep the
+  values until the window is closed.
+- A cloud vault opens from its cache first. Load the current file before deciding.
+- **AuthPass opened the vault during the save.** It may then hold an old copy, and its
+  next save could remove the login. Passkeys refuse in this case (`undisturbed`).
+  Here, check again through the app, and save again if the login isn't there. Say
+  "Saved" only after that.
+
+Tests: Android 12 and 14 in Robolectric, the lock in the middle of a question and of a
+write, several vaults, none that can be written, AuthPass opened during the save.
+
+## 6. Update a password
+
+- `same`: "This login is already saved", and nothing is written.
+- `update`: shows title, username, website or app, and vault, with **Update password**
+  and **Cancel**. Always a question.
+- `changed`: load again, check again, ask again.
+
+Tests: with an open and a closed vault, a failed save changes nothing (compare the
+file's content), a conflict asks again.
+
+## 7. Undo and Edit
+
+Both appear with "Saved", which stays while somebody touches it. The values stay in
+memory until then, and so does the vault in the unlock window. That window remains the
+only writer.
+
+- **Undo of a new login** removes the entry with a second save, only if nobody changed
+  it since. If that fails, the entry has to be back in memory. Try first whether kdbx
+  can do that cleanly after `deletePermanently`. If not, move the entry to the recycle
+  bin, which is an ordinary change.
+- **Undo of an update** is a second normal change back to the old password. The new
+  one then stays in the history, in case the website did accept it. The old password
+  is also kept in memory, because a vault can be set to keep no history.
+- A failed Undo says so and shows the entry: title, username, website or app, vault.
+- **Edit** opens the entry form in AuthPass, if the vault is open there. In the unlock
+  window there is **no Edit** in the first version, although the plan shows it always.
+  That window is only made for choosing a login. The form would need saving, conflicts
+  and a lock with unsaved edits there. Decided on 2026-12-27.
+
+Tests: Undo of both with an open and a closed vault, without history, after somebody
+else changed the entry, and with a failed save.
+
+## 8. Rows that look the same
+
+`_label` in `android_popup.dart` shows the title and the first letter of the username.
+Rows with the same text are all left out. A saved login has the website as its title,
+so this gets more common.
+
+Add a second letter if that makes them different, and otherwise a number. This changes
+the suggestions of people who never turn saving on, so it is a pull request of its
+own. The plan lists it under part 4, but wants it before anything is saved.
+
+## 9. Turn it on
+
+- "Offer to save logins" under Settings → AutoFill, only from Android 12. Stored as
+  unset, on or off. Unset means off for now.
+- A card that mentions it once. `SetupCard` appears only for vaults created here, so
+  this needs the older notices in the list.
+- Analytics: one event with `saved` or `failed`.
+- Release notes. Google Play allows 500 characters and 498 are used, so another line
+  gets shorter. Herbert decides which one.
+- The plan says what is built, tested and untested.
+
+## Tests on phones
+
+After number 7 and before number 9, with synthetic logins, with the dropdown and with
+the keyboard:
+
+- Galaxy A54 with Android 17: an app that opens a new screen, one that hides its
+  fields, one that closes all its windows after the login, Chrome, Brave, Firefox;
+  Edge and Samsung Internet don't offer it.
+- Open vault, closed vault, two vaults, a real cloud file, a cloud file without a
+  connection.
+- Update, a failed update, Undo of both.
+- Screen off, Home and back, and turning the phone during a question.
+- Home during an upload. Samsung freezes AuthPass then, so the upload stands still
+  until somebody comes back. Check what is reported.
+- Stop the process during a question: the next window says that a login wasn't saved.
+- A long sign-up form: no delays while going through its fields.
+- The switch off: Android never asks.
+- Once with a release build.
+- Android 12: on a phone, or on an emulator if Herbert agrees. How Android starts the
+  window was only read in the current source, not in that of 12 to 14.
+
+## Review
+
+A Fable agent compared this page with the code and with Android's source on
+2026-12-27. It changed the following: losses are reported in a window and not by
+toast, `loginSave` checks again itself, only writing waits, the end of a window is
+defined, the unlock window needs a lock of its own, the limits for titles, where the
+texts come from, and Undo and Edit as a pull request of their own.
