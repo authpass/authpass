@@ -37,5 +37,7 @@ apps:
       - opengl
       - home
       - network
+      # The browser returns to AuthPass after signing in to Google Drive.
+      - network-bind
       - password-manager-service
       - removable-media
