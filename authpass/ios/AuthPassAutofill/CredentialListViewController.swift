@@ -61,6 +61,8 @@ final class CredentialListViewController: UITableViewController {
   private var canRetry = false
   /// The clock also counts while the device sleeps.
   private var verifiedAt: ContinuousClock.Instant?
+  /// The screen can appear more than once.
+  private var hasStarted = false
   /// A second tap must not answer the same request again.
   private var isAnswering = false
   /// New passkeys which the app has not added to a vault yet.
@@ -98,7 +100,18 @@ final class CredentialListViewController: UITableViewController {
     navigationItem.rightBarButtonItem = UIBarButtonItem(
       barButtonSystemItem: .cancel, target: self, action: #selector(cancelTapped))
     tableView.register(UITableViewCell.self, forCellReuseIdentifier: "credential")
-    Task { await load() }
+  }
+
+  /// Not earlier: iOS can refuse Face ID while this screen is not visible yet.
+  override func viewDidAppear(_ animated: Bool) {
+    super.viewDidAppear(animated)
+    guard !hasStarted else { return }
+    hasStarted = true
+    isAnswering = true
+    Task {
+      defer { isAnswering = false }
+      await load()
+    }
   }
 
   @objc private func cancelTapped() {

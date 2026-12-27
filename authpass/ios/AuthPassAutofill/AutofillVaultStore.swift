@@ -168,16 +168,15 @@ enum AutofillVaultStore {
   }
 
   /// What the Settings screen shows: every mirrored vault, and whether a key
-  /// for it exists. Never prompts — see [accountsWithKeys].
+  /// for it exists. Never prompts — see [hasKey].
   static func statuses() throws -> [VaultStatus] {
     let data = try manifestData(in: containerUrl())
     let manifest = try JSONDecoder().decode(Manifest.self, from: data)
-    let withKeys = accountsWithKeys()
     return manifest.entries.map {
       VaultStatus(
         fileUuid: $0.fileUuid,
         name: $0.name,
-        hasKey: withKeys.contains($0.keyId),
+        hasKey: hasKey($0.keyId),
         canTakePasskeys: $0.canTakePasskeys ?? false
       )
     }
@@ -384,39 +383,32 @@ enum AutofillVaultStore {
     }
   }
 
-  /// Which accounts have a cached key, without reading one.
+  /// Whether there is a cached key, without reading it and without Face ID.
   ///
-  /// Attributes only — no `kSecReturnData` — so the keychain never decrypts
-  /// anything and never evaluates the access control. That is what lets the
-  /// Settings screen describe the state without demanding Face ID to do it,
-  /// which it should not: knowing *which* databases are usable needs no key
-  /// material, and the one prompt belongs at an actual fill.
-  private static func accountsWithKeys() -> Set<String> {
+  /// Asks for one item at a time. A search for all of them leaves out those
+  /// which need Face ID, so it would never find any. For a single one, iOS
+  /// answers that it may not ask the user, which also means the item exists.
+  private static func hasKey(_ keyId: String) -> Bool {
+    let context = LAContext()
+    context.interactionNotAllowed = true
     let query: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: keychainService,
       kSecAttrAccessGroup as String: appGroupIdentifier,
-      kSecReturnAttributes as String: true,
-      kSecMatchLimit as String: kSecMatchLimitAll,
+      kSecAttrAccount as String: keychainAccountPrefix + keyId,
+      kSecMatchLimit as String: kSecMatchLimitOne,
+      kSecUseAuthenticationContext as String: context,
     ]
-
-    var item: CFTypeRef?
-    let status = SecItemCopyMatching(query as CFDictionary, &item)
-    guard status == errSecSuccess, let entries = item as? [[String: Any]] else {
-      if status != errSecItemNotFound {
-        logger.error("keychain scan failed: \(status, privacy: .public)")
-      }
-      return []
+    let status = SecItemCopyMatching(query as CFDictionary, nil)
+    switch status {
+    case errSecSuccess, errSecInteractionNotAllowed:
+      return true
+    case errSecItemNotFound:
+      return false
+    default:
+      logger.error("keychain check failed: \(status, privacy: .public)")
+      return false
     }
-    return Set(
-      entries.compactMap { entry in
-        guard let account = entry[kSecAttrAccount as String] as? String,
-          account.hasPrefix(keychainAccountPrefix)
-        else {
-          return nil
-        }
-        return String(account.dropFirst(keychainAccountPrefix.count))
-      })
   }
 
   // MARK: - the manifest, as the app writes it
