@@ -4074,6 +4074,31 @@
       }
     }
   },
+  "newPasskeyVaultTitle": "Add passkey to this vault?",
+  "@newPasskeyVaultTitle": {
+    "description": "Title of a question on an iPhone or iPad. AuthPass does not know for sure which vault a new passkey belongs to."
+  },
+  "newPasskeyVaultBody": "You created a passkey for {website}, but AuthPass no longer knows its vault. Add it to “{vaultName}”? Everyone who can open that vault can then use the passkey.",
+  "@newPasskeyVaultBody": {
+    "description": "Text of a question on an iPhone or iPad. The user created a passkey with AutoFill, and then removed the vault from the list of recent files or saved it in another place.",
+    "placeholders": {
+      "website": {
+        "type": "String",
+        "example": "example.com"
+      },
+      "vaultName": {
+        "type": "String"
+      }
+    }
+  },
+  "newPasskeyVaultAdd": "Add passkey",
+  "@newPasskeyVaultAdd": {
+    "description": "Button which adds the new passkey to the vault."
+  },
+  "newPasskeyVaultNotNow": "Not now",
+  "@newPasskeyVaultNotNow": {
+    "description": "Button which leaves the new passkey out of the vault for now. AuthPass asks again another time."
+  },
   "newPasskeyUnreadable": "AuthPass can't read a new passkey that wasn't in your vault yet. If you can't sign in to a website any more, create a new passkey there.",
   "@newPasskeyUnreadable": {
     "description": "Shown once on an iPhone or iPad. A passkey the user created with AutoFill is lost, for example because the device was restored from a backup before AuthPass could add the passkey to the vault."

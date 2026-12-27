@@ -3410,6 +3410,20 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get newPasskeyVaultTitle => 'Add passkey to this vault?';
+
+  @override
+  String newPasskeyVaultBody(String website, String vaultName) {
+    return 'You created a passkey for $website, but AuthPass no longer knows its vault. Add it to “$vaultName”? Everyone who can open that vault can then use the passkey.';
+  }
+
+  @override
+  String get newPasskeyVaultAdd => 'Add passkey';
+
+  @override
+  String get newPasskeyVaultNotNow => 'Not now';
+
+  @override
   String get newPasskeyUnreadable =>
       'AuthPass can\'t read a new passkey that wasn\'t in your vault yet. If you can\'t sign in to a website any more, create a new passkey there.';
 

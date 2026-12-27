@@ -530,8 +530,13 @@ class AutofillMirror {
     }
   }
 
-  /// After a vault was saved in another place. Never throws.
-  Future<void> moveWaitingPasskeys(String fromUuid, String toUuid) async {
+  /// After a vault got another uuid. With [onlyFor], passkeys of another vault
+  /// stay, and those which cannot be read. Never throws.
+  Future<void> moveWaitingPasskeys(
+    String fromUuid,
+    String toUuid, {
+    KdbxFile? onlyFor,
+  }) async {
     try {
       final dir = await container();
       if (dir == null || fromUuid == toUuid) {
@@ -543,8 +548,17 @@ class AutofillMirror {
       if (!from.existsSync()) {
         return;
       }
+      final files = onlyFor == null
+          ? from.listSync(followLinks: false)
+          : [
+              for (final passkey in await waitingPasskeys(fromUuid)) ...[
+                if (WaitingPasskey.isFor(onlyFor, passkey.entry)) ...[
+                  passkey._file,
+                ],
+              ],
+            ];
       final to = await folder(toUuid).create(recursive: true);
-      for (final file in from.listSync(followLinks: false)) {
+      for (final file in files) {
         if (file is File) {
           await file.rename(p.join(to.path, p.basename(file.path)));
         }

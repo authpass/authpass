@@ -395,10 +395,13 @@ On 27 December 2026.
   group, and the key in the shared keychain. Only the extension creates these
   files and only the app deletes them, so neither can overwrite the other.
 - `<vault>` is the uuid of the app's record of the vault. Choosing the file again
-  gives it a new one, so the small kdbx also names the vault by the uuid of its
-  root group. That only counts while the app has no record of the old uuid: a copy
-  has the same root group, and can belong to other people. Save As moves the files
-  to the new uuid.
+  or Save As gives it a new one. The app then removes the copy under the old uuid
+  and moves the files to the new one. On iOS, `isSameFileAs` compares the original
+  location, because the picker makes a temporary copy each time.
+- The small kdbx also names the vault by the uuid of its root group. If the app has
+  no record of the vault any more, or no copy for AutoFill, it asks before it adds
+  the passkey to an open vault with this root group. That can be a copy which other
+  people have.
 - The site only gets its answer once both the key and the file are stored.
 - iOS refuses Face ID (`LAError.notInteractive`) while it still opens the screen of
   the extension, even after `viewDidAppear`. So `AutofillVaultStore.authenticate`

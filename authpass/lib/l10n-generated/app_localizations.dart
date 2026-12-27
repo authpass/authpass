@@ -5505,6 +5505,30 @@ abstract class AppLocalizations {
   /// **'A new passkey can\'t be saved in “{vaultName}”. Turn on AutoFill for this vault, and check that AuthPass can change the vault.'**
   String newPasskeyNotAllowed(String vaultName);
 
+  /// Title of a question on an iPhone or iPad. AuthPass does not know for sure which vault a new passkey belongs to.
+  ///
+  /// In en, this message translates to:
+  /// **'Add passkey to this vault?'**
+  String get newPasskeyVaultTitle;
+
+  /// Text of a question on an iPhone or iPad. The user created a passkey with AutoFill, and then removed the vault from the list of recent files or saved it in another place.
+  ///
+  /// In en, this message translates to:
+  /// **'You created a passkey for {website}, but AuthPass no longer knows its vault. Add it to “{vaultName}”? Everyone who can open that vault can then use the passkey.'**
+  String newPasskeyVaultBody(String website, String vaultName);
+
+  /// Button which adds the new passkey to the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Add passkey'**
+  String get newPasskeyVaultAdd;
+
+  /// Button which leaves the new passkey out of the vault for now. AuthPass asks again another time.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get newPasskeyVaultNotNow;
+
   /// Shown once on an iPhone or iPad. A passkey the user created with AutoFill is lost, for example because the device was restored from a backup before AuthPass could add the passkey to the vault.
   ///
   /// In en, this message translates to:

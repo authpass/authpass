@@ -348,6 +348,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   late final _waitingPasskeys = WaitingPasskeys(
     _deps.kdbxBloc,
     onProblem: _newPasskeyProblem,
+    askForVault: _askForVaultOfPasskey,
   );
   final _vaultLock = GlobalKey<AndroidVaultLockState>();
 
@@ -361,6 +362,23 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
     _engineProbe?.dispose();
     _lifecycleListener.dispose();
     super.dispose();
+  }
+
+  Future<bool?> _askForVaultOfPasskey(String website, String vaultName) async {
+    final context = _navigatorKey?.currentContext;
+    if (context == null) {
+      return null;
+    }
+    final loc = AppLocalizations.of(context);
+    return DialogUtils.showConfirmDialogOrNull(
+      context: context,
+      params: ConfirmDialogParams(
+        title: loc.newPasskeyVaultTitle,
+        content: loc.newPasskeyVaultBody(website, vaultName),
+        positiveButtonText: loc.newPasskeyVaultAdd,
+        negativeButtonText: loc.newPasskeyVaultNotNow,
+      ),
+    );
   }
 
   void _newPasskeyProblem(WaitingPasskeyProblem problem, String vaultName) {

@@ -12,6 +12,7 @@ import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_passkey/waiting_passkey.dart';
+import 'package:autofill_shared/autofill_manifest.dart';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:file/local.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -103,6 +104,14 @@ void main() {
     notSaved.add(name);
   }
 
+  final asked = <String>[];
+  bool? answer;
+
+  Future<bool?> ask(String website, String name) async {
+    asked.add('$website $name');
+    return answer;
+  }
+
   void open({bool? autofill}) {
     final source = FileSourceLocal(
       const LocalFileSystem().file(p.join(container.path, 'fixture.kdbx')),
@@ -123,6 +132,8 @@ void main() {
   setUp(() {
     notSaved.clear();
     problems.clear();
+    asked.clear();
+    answer = true;
     container = Directory.systemTemp.createTempSync('waiting-passkeys');
     keychain = _Keychain();
     file = TestUtil().createFile();
@@ -152,7 +163,7 @@ void main() {
       root.addEntry(entry);
       return true;
     });
-    passkeys = WaitingPasskeys(bloc, onProblem: report);
+    passkeys = WaitingPasskeys(bloc, onProblem: report, askForVault: ask);
   });
 
   tearDown(() {
@@ -185,6 +196,19 @@ void main() {
     // A copy which other people may have, too. The app knows where the vault is.
     final copied = AppDataBloc.createUuid();
     known.add(copied);
+    File(p.join(container.path, AutofillManifest.fileName)).writeAsStringSync(
+      AutofillManifest(
+        entries: [
+          AutofillManifestEntry(
+            fileUuid: copied,
+            name: 'Original',
+            fileName: 'original.kdbx',
+            updatedAt: DateTime.utc(2025),
+            kdfFingerprint: '',
+          ),
+        ],
+      ).encode(),
+    );
     final other = await create('other', into: copied);
     await passkeys.save();
     expect(saved().map(KdbxPasskey.read), everyElement(isNotNull));
@@ -193,6 +217,7 @@ void main() {
     expect(other.existsSync(), isTrue);
     expect(keychain.items.keys, ['AutofillNewPasskey_other']);
     expect(notSaved, isEmpty);
+    expect(asked, isEmpty);
   });
 
   test(
@@ -209,7 +234,7 @@ void main() {
 
       // Without a connection it is not even tried.
       when(bloc.refreshForSavedEntry(any)).thenAnswer((_) async => false);
-      final again = WaitingPasskeys(bloc, onProblem: report);
+      final again = WaitingPasskeys(bloc, onProblem: report, askForVault: ask);
       await again.save();
       verifyNever(bloc.addSavedEntry(any, any));
       expect(waiting.existsSync(), isTrue);
@@ -258,7 +283,7 @@ void main() {
     expect(problems, hasLength(1));
   });
 
-  test('finds a vault which was forgotten or chosen again', () async {
+  test('asks about a vault which was forgotten', () async {
     final forgotten = AppDataBloc.createUuid();
     final waiting = await create('one', into: forgotten);
     final foreign = await create(
@@ -271,6 +296,54 @@ void main() {
     expect(waiting.existsSync(), isFalse);
     expect(foreign.existsSync(), isTrue);
     expect(problems, isEmpty);
+    expect(asked, ['example.com Personal']);
+  });
+
+  test('never adds a passkey to another vault without a yes', () async {
+    final waiting = await create('one', into: AppDataBloc.createUuid());
+    answer = null;
+    await passkeys.save();
+    await passkeys.save();
+    expect(asked, hasLength(1));
+
+    answer = false;
+    passkeys = WaitingPasskeys(bloc, onProblem: report, askForVault: ask);
+    await passkeys.save();
+    await passkeys.save();
+    expect(asked, hasLength(2));
+    expect(waiting.existsSync(), isTrue);
+    expect(saved(), isEmpty);
+    verifyNever(bloc.addSavedEntry(any, any));
+  });
+
+  test('asks if the copy for AutoFill is gone', () async {
+    // Created while the vault was saved in another place.
+    final before = AppDataBloc.createUuid();
+    known.add(before);
+    await create('one', into: before);
+    await passkeys.save();
+    expect(asked, hasLength(1));
+    expect(saved(), hasLength(1));
+  });
+
+  test('moves only the passkeys of this vault', () async {
+    final before = AppDataBloc.createUuid();
+    final own = await create('own', into: before);
+    final foreign = await create(
+      'foreign',
+      into: before,
+      of: TestUtil().createFile(),
+    );
+    await bloc.autofillMirror.moveWaitingPasskeys(
+      before,
+      vault,
+      onlyFor: file,
+    );
+    expect(own.existsSync(), isFalse);
+    expect(foreign.existsSync(), isTrue);
+    await passkeys.save();
+    expect(saved(), hasLength(1));
+    expect(asked, isEmpty);
   });
 
   test('new passkeys follow a vault which is saved elsewhere', () async {
@@ -304,6 +377,7 @@ void main() {
     passkeys = WaitingPasskeys(
       bloc,
       onProblem: report,
+      askForVault: ask,
       refreshLimit: const Duration(milliseconds: 10),
     );
     await passkeys.save();

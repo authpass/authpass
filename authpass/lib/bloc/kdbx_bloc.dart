@@ -1578,6 +1578,9 @@ class KdbxBloc {
       }
     }
 
+    final recent = _hasAutofillMirror
+        ? (await appDataBloc.load()).previousFiles
+        : null;
     final openedFile = await appDataBloc.openedFile(
       file,
       name: kdbxFile.body.meta.databaseName.get(),
@@ -1616,6 +1619,16 @@ class KdbxBloc {
         await _addToQuickUnlock(file, kdbxFile, epoch);
       }
       final current = _openedFileFor(kdbxFile);
+      if (recent != null && current != null) {
+        await _replaceAutofillCopies(current, [
+          for (final old in recent) ...[
+            if (old.uuid != openedFile.uuid &&
+                old.isSameFileAs(openedFile)) ...[
+              old.uuid,
+            ],
+          ],
+        ]);
+      }
       if (_hasAutofillMirror && current != null) {
         final uuid = current.openedFile.uuid;
         if (current.openedFile.autofillEnabledOrDefault) {
@@ -1647,6 +1660,31 @@ class KdbxBloc {
       }
     }
     return kdbxOpenedFile;
+  }
+
+  /// The user chose the file of [opened] again, which gave it another uuid. The
+  /// copies under the [old] ones would never be updated again.
+  Future<void> _replaceAutofillCopies(
+    KdbxOpenedFile opened,
+    List<String> old,
+  ) async {
+    for (final uuid in old) {
+      if (_openedFiles.value.values.any(
+        (file) => file.openedFile.uuid == uuid,
+      )) {
+        continue;
+      }
+      // First, so that the extension adds nothing more under this uuid.
+      if (!await _removeAutofillCopy(uuid, removeKeyOnFailure: true)) {
+        await _changeAutofillCopiesToRemove((uuids) => uuids.add(uuid));
+      }
+      // The place could have another vault by now.
+      await autofillMirror.moveWaitingPasskeys(
+        uuid,
+        opened.openedFile.uuid,
+        onlyFor: opened.kdbxFile,
+      );
+    }
   }
 
   /// Saves which were interrupted before they changed the open file, and which

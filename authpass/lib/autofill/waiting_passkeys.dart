@@ -4,6 +4,7 @@ import 'package:authpass/autofill/autofill_mirror.dart';
 import 'package:authpass/autofill/open_passkeys.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_passkey/waiting_passkey.dart';
 import 'package:collection/collection.dart';
 
@@ -29,6 +30,7 @@ class WaitingPasskeys {
   WaitingPasskeys(
     this._bloc, {
     required this.onProblem,
+    required this.askForVault,
     this.pause = const Duration(seconds: 2),
     this.refreshLimit = OpenPasskeys.refreshLimit,
   });
@@ -38,6 +40,10 @@ class WaitingPasskeys {
   /// Called with the name of the vault, once for each passkey and visit.
   final void Function(WaitingPasskeyProblem problem, String vaultName)
   onProblem;
+
+  /// Asks whether the new passkey for a website belongs into this vault. Null if
+  /// the user did not answer.
+  final Future<bool?> Function(String website, String vaultName) askForVault;
 
   /// Leaves a vault time to finish opening or saving.
   final Duration pause;
@@ -57,6 +63,9 @@ class WaitingPasskeys {
 
   /// The user was told once that these cannot be saved.
   final _notAllowed = <String>{};
+
+  /// What the user said about a passkey and the uuid of a vault.
+  final _answers = <(String, String), bool>{};
 
   void start() {
     if (!AuthPassPlatform.isIOS) {
@@ -110,6 +119,7 @@ class WaitingPasskeys {
 
   Future<void> _save() async {
     final mirror = _bloc.autofillMirror;
+    final unclear = <(String, WaitingPasskeyFile)>[];
     for (final uuid in await mirror.vaultsWithWaitingPasskeys()) {
       if (_bloc.openedFiles.values.isEmpty) {
         // Nobody is here to read a message.
@@ -119,64 +129,87 @@ class WaitingPasskeys {
         onProblem(WaitingPasskeyProblem.unreadable, ''); // NON-NLS
       }
       for (final passkey in await mirror.waitingPasskeys(uuid)) {
-        if (_isDisposed) {
-          return;
-        }
-        if (_failed.contains(passkey.id)) {
-          continue;
-        }
-        final opened = await _vaultOf(uuid, passkey);
+        final opened = _openVault(uuid);
         if (opened == null) {
-          continue;
-        }
-        if (!opened.canTakePasskeys) {
-          if (_notAllowed.add(passkey.id)) {
-            onProblem(
-              WaitingPasskeyProblem.notAllowed,
-              opened.openedFile.name,
-            );
-          }
-          continue;
-        }
-        if (!_bloc.canAddSavedEntry(opened.kdbxFile)) {
-          // The user is editing, or something is being saved. The next change
-          // of the vault tries again.
-          continue;
-        }
-        if (await _add(opened, passkey)) {
-          await mirror.removeWaitingPasskey(passkey);
+          unclear.add((uuid, passkey));
         } else {
-          _failed.add(passkey.id);
-          onProblem(WaitingPasskeyProblem.notSaved, opened.openedFile.name);
+          await _addTo(opened, passkey);
         }
+      }
+    }
+    // Last, because the user may take a while to answer.
+    for (final (uuid, passkey) in unclear) {
+      final opened = await _ask(uuid, passkey);
+      if (opened != null) {
+        await _addTo(opened, passkey);
       }
     }
   }
 
-  /// The open vault [passkey] was created for, or null.
+  KdbxOpenedFile? _openVault(String uuid) => _bloc.openedFiles.values
+      .firstWhereOrNull((file) => file.openedFile.uuid == uuid);
+
+  Future<void> _addTo(KdbxOpenedFile opened, WaitingPasskeyFile passkey) async {
+    if (_isDisposed || _failed.contains(passkey.id)) {
+      return;
+    }
+    if (!opened.canTakePasskeys) {
+      if (_notAllowed.add(passkey.id)) {
+        onProblem(WaitingPasskeyProblem.notAllowed, opened.openedFile.name);
+      }
+      return;
+    }
+    if (!_bloc.canAddSavedEntry(opened.kdbxFile)) {
+      // The user is editing, or something is being saved. The next change of the
+      // vault tries again.
+      return;
+    }
+    if (await _add(opened, passkey)) {
+      await _bloc.autofillMirror.removeWaitingPasskey(passkey);
+    } else {
+      _failed.add(passkey.id);
+      onProblem(WaitingPasskeyProblem.notSaved, opened.openedFile.name);
+    }
+  }
+
+  /// The open vault which the user says [passkey] belongs to, or null.
   ///
-  /// A vault gets another uuid when the user forgets it, or chooses its file
-  /// again. The app has no record of the old one then, and the contents tell
-  /// which vault it was. While there is a record this has to be that very vault:
-  /// a copy can belong to other people.
-  Future<KdbxOpenedFile?> _vaultOf(
-    String uuid,
-    WaitingPasskeyFile passkey,
-  ) async {
-    final opened = _bloc.openedFiles.values;
-    final same = opened.firstWhereOrNull(
-      (file) => file.openedFile.uuid == uuid,
-    );
-    if (same != null) {
-      return same;
-    }
-    final data = await _bloc.appDataBloc.load();
-    if (data.recentFileByUuid(uuid) != null) {
-      return null;
-    }
-    return opened.firstWhereOrNull(
+  /// The vault it was created for is gone: the user forgot it, or saved it in
+  /// another place just then. Its contents tell which open vault it could be.
+  /// But that can be a copy which other people have, so this never guesses.
+  Future<KdbxOpenedFile?> _ask(String uuid, WaitingPasskeyFile passkey) async {
+    KdbxOpenedFile? candidate() => _bloc.openedFiles.values.firstWhereOrNull(
       (file) => WaitingPasskey.isFor(file.kdbxFile, passkey.entry),
     );
+    final opened = candidate();
+    if (opened == null || _isDisposed || _failed.contains(passkey.id)) {
+      return null;
+    }
+    final manifest = await _bloc.autofillMirror.readManifest();
+    final data = await _bloc.appDataBloc.load();
+    if (data.recentFileByUuid(uuid) != null &&
+        manifest.byFileUuid(uuid) != null) {
+      // Only locked.
+      return null;
+    }
+    final question = (passkey.id, opened.openedFile.uuid);
+    if (_answers[question] == null) {
+      final answer = await askForVault(
+        KdbxPasskey.read(passkey.entry)?.relyingParty ?? '', // NON-NLS
+        opened.openedFile.name,
+      );
+      if (answer == null) {
+        // Asks again when the user returns.
+        _failed.add(passkey.id);
+        return null;
+      }
+      _answers[question] = answer;
+    }
+    // It can have been closed in the meantime.
+    final now = candidate();
+    return _answers[question]! && now?.openedFile.uuid == question.$2
+        ? now
+        : null;
   }
 
   Future<bool> _add(KdbxOpenedFile opened, WaitingPasskeyFile passkey) async {
