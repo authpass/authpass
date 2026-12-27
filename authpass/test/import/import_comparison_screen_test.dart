@@ -20,6 +20,7 @@ import 'package:provider/provider.dart';
 
 import '../util/kdbx3_fixture.dart';
 import '../util/kdbx4_upgrade_util.dart';
+import '../util/lock_util.dart';
 
 const _rows =
     'name,url,username,password,note\n'
@@ -334,6 +335,49 @@ void main() {
     expect(screen, findsNothing);
     expect(harness.source.written, hasLength(1));
     expect(harness.file.body.rootGroup.getAllEntries(), hasLength(2));
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('reminds of the file after a lock while saving', (tester) async {
+    await open(tester);
+    await show(tester);
+    harness.source.duringWrite = () {
+      lock.reset(forFilePicker: false, hasVault: true);
+      showLockScreen(tester);
+    };
+    await press(tester, loc.importPasswordsImport(1));
+    // Saving goes on without the page and its progress indicator.
+    for (var i = 0; i < 50 && harness.file.hasChangesToSave; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    expect(harness.file.hasChangesToSave, isFalse);
+    expect(harness.source.written, hasLength(1));
+    expect(harness.entry('Fresh').label, 'Fresh');
+    expect(screen, findsNothing);
+    expect(find.byType(LockScreen), findsOneWidget);
+    expect(find.text(loc.importPasswordsLeftOutTitle), findsOneWidget);
+    expect(find.textContaining(loc.importPasswordsLeftOut(1)), findsOneWidget);
+    expect(find.textContaining('export.csv'), findsOneWidget);
+    // Anyone can see it there.
+    for (final private in ['Fresh', 'Login', 'ann', 'bob', 'secret']) {
+      expect(find.textContaining(private), findsNothing);
+    }
+
+    showLockScreen(tester);
+    await tester.pumpAndSettle();
+    expect(find.text(loc.importPasswordsLeftOutTitle), findsOneWidget);
+
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(LockScreen), findsOneWidget);
   });
 
   testWidgets('closes together with the vault', (tester) async {

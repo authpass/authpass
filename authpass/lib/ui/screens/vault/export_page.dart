@@ -18,7 +18,6 @@ import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 final _logger = Logger('export_page');
 
@@ -149,11 +148,11 @@ class _ExportPageState extends State<ExportPage> {
       case SaveCopyResult.sameFile:
         await _showError(navigator, loc, kdbxBloc, loc.vaultCopySame);
       case SaveCopyResult.saved:
-        await _tell(
+        await DialogUtils.showUntilClosed(
           navigator,
           title: loc.vaultExportDoneTitle,
           text: loc.vaultExportDoneBody(export.count, name),
-          routeName: '/dialog/alert/vaultExportDone', // NON-NLS
+          routeAppend: 'vaultExportDone',
         );
         if (mounted) {
           widget.onDone();
@@ -172,45 +171,12 @@ class _ExportPageState extends State<ExportPage> {
       setState(() => _error = error);
       return;
     }
-    await _tell(
+    await DialogUtils.showUntilClosed(
       navigator,
       title: loc.vaultExport,
       text: error,
-      routeName: '/dialog/alert/vaultExportFailed', // NON-NLS
+      routeAppend: 'vaultExportFailed',
     );
-  }
-
-  /// Locking removes everything from the [navigator], and the lock screen can
-  /// do that once more when it opens the list of vaults. Nobody has to have
-  /// seen the dialog by then, so it comes back until somebody closes it.
-  static Future<void> _tell(
-    NavigatorState navigator, {
-    required String title,
-    required String text,
-    @NonNls required String routeName,
-  }) async {
-    var isClosed = false;
-    while (!isClosed && navigator.mounted) {
-      await showDialog<void>(
-        context: navigator.context,
-        barrierDismissible: false,
-        routeSettings: RouteSettings(name: routeName),
-        builder: (context) => PopScope<void>(
-          // Not called if the dialog is only removed.
-          onPopInvokedWithResult: (didPop, _) => isClosed = didPop,
-          child: AlertDialog(
-            title: Text(title),
-            content: Text(text),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(MaterialLocalizations.of(context).okButtonLabel),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
   }
 
   Future<bool> _confirmLeftOut(AppLocalizations loc, CsvExport export) async {
