@@ -132,6 +132,28 @@ class _$VaultSetupSerializer implements StructuredSerializer<VaultSetup> {
           serializers.serialize(value, specifiedType: const FullType(DateTime)),
         );
     }
+    value = object.practised;
+    if (value != null) {
+      result
+        ..add('practised')
+        ..add(serializers.serialize(value, specifiedType: const FullType(int)));
+    }
+    value = object.practiseAt;
+    if (value != null) {
+      result
+        ..add('practiseAt')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(DateTime)),
+        );
+    }
+    value = object.practiseOff;
+    if (value != null) {
+      result
+        ..add('practiseOff')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(bool)),
+        );
+    }
     value = object.checkedDays;
     if (value != null) {
       result
@@ -251,6 +273,27 @@ class _$VaultSetupSerializer implements StructuredSerializer<VaultSetup> {
                     specifiedType: const FullType(DateTime),
                   )
                   as DateTime?;
+          break;
+        case 'practised':
+          result.practised =
+              serializers.deserialize(value, specifiedType: const FullType(int))
+                  as int?;
+          break;
+        case 'practiseAt':
+          result.practiseAt =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(DateTime),
+                  )
+                  as DateTime?;
+          break;
+        case 'practiseOff':
+          result.practiseOff =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(bool),
+                  )
+                  as bool?;
           break;
         case 'checkedDays':
           result.checkedDays =
@@ -851,6 +894,12 @@ class _$VaultSetup extends VaultSetup {
   @override
   final DateTime? paperAt;
   @override
+  final int? practised;
+  @override
+  final DateTime? practiseAt;
+  @override
+  final bool? practiseOff;
+  @override
   final int? checkedDays;
 
   factory _$VaultSetup([void Function(VaultSetupBuilder)? updates]) =>
@@ -868,6 +917,9 @@ class _$VaultSetup extends VaultSetup {
     this.copySavedAt,
     this.paperFirst,
     this.paperAt,
+    this.practised,
+    this.practiseAt,
+    this.practiseOff,
     this.checkedDays,
   }) : super._();
   @override
@@ -892,6 +944,9 @@ class _$VaultSetup extends VaultSetup {
         copySavedAt == other.copySavedAt &&
         paperFirst == other.paperFirst &&
         paperAt == other.paperAt &&
+        practised == other.practised &&
+        practiseAt == other.practiseAt &&
+        practiseOff == other.practiseOff &&
         checkedDays == other.checkedDays;
   }
 
@@ -909,6 +964,9 @@ class _$VaultSetup extends VaultSetup {
     _$hash = $jc(_$hash, copySavedAt.hashCode);
     _$hash = $jc(_$hash, paperFirst.hashCode);
     _$hash = $jc(_$hash, paperAt.hashCode);
+    _$hash = $jc(_$hash, practised.hashCode);
+    _$hash = $jc(_$hash, practiseAt.hashCode);
+    _$hash = $jc(_$hash, practiseOff.hashCode);
     _$hash = $jc(_$hash, checkedDays.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
@@ -928,6 +986,9 @@ class _$VaultSetup extends VaultSetup {
           ..add('copySavedAt', copySavedAt)
           ..add('paperFirst', paperFirst)
           ..add('paperAt', paperAt)
+          ..add('practised', practised)
+          ..add('practiseAt', practiseAt)
+          ..add('practiseOff', practiseOff)
           ..add('checkedDays', checkedDays))
         .toString();
   }
@@ -981,6 +1042,18 @@ class VaultSetupBuilder implements Builder<VaultSetup, VaultSetupBuilder> {
   DateTime? get paperAt => _$this._paperAt;
   set paperAt(DateTime? paperAt) => _$this._paperAt = paperAt;
 
+  int? _practised;
+  int? get practised => _$this._practised;
+  set practised(int? practised) => _$this._practised = practised;
+
+  DateTime? _practiseAt;
+  DateTime? get practiseAt => _$this._practiseAt;
+  set practiseAt(DateTime? practiseAt) => _$this._practiseAt = practiseAt;
+
+  bool? _practiseOff;
+  bool? get practiseOff => _$this._practiseOff;
+  set practiseOff(bool? practiseOff) => _$this._practiseOff = practiseOff;
+
   int? _checkedDays;
   int? get checkedDays => _$this._checkedDays;
   set checkedDays(int? checkedDays) => _$this._checkedDays = checkedDays;
@@ -1003,6 +1076,9 @@ class VaultSetupBuilder implements Builder<VaultSetup, VaultSetupBuilder> {
       _copySavedAt = $v.copySavedAt;
       _paperFirst = $v.paperFirst;
       _paperAt = $v.paperAt;
+      _practised = $v.practised;
+      _practiseAt = $v.practiseAt;
+      _practiseOff = $v.practiseOff;
       _checkedDays = $v.checkedDays;
       _$v = null;
     }
@@ -1047,6 +1123,9 @@ class VaultSetupBuilder implements Builder<VaultSetup, VaultSetupBuilder> {
             copySavedAt: copySavedAt,
             paperFirst: paperFirst,
             paperAt: paperAt,
+            practised: practised,
+            practiseAt: practiseAt,
+            practiseOff: practiseOff,
             checkedDays: checkedDays,
           );
     } catch (_) {

@@ -4330,6 +4330,68 @@ class AppLocalizationsZh extends AppLocalizations {
   String get paperPassword => 'Master password';
 
   @override
+  String get practiseTitle => 'Do you still know your master password?';
+
+  @override
+  String get practiseLead =>
+      'Typing it now and then is how it sticks. Your vault is open already, so nothing can go wrong.';
+
+  @override
+  String get practiseCheck => 'Check it';
+
+  @override
+  String get practiseLater => 'Not today';
+
+  @override
+  String get practiseForgot => 'I don’t know it any more';
+
+  @override
+  String get practiseStop => 'Don’t ask again';
+
+  @override
+  String get practiseWrong =>
+      'That isn’t it. Try again, or choose a new one below while your vault is open.';
+
+  @override
+  String get practiseWrongPaper => 'That isn’t it. You also have it on paper.';
+
+  @override
+  String practiseRight(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Right. AuthPass asks again in $days days.',
+      one: 'Right. AuthPass asks again tomorrow.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get practiseRightWeek => 'Right. AuthPass asks again in a week.';
+
+  @override
+  String get practiseRightMonth => 'Right. AuthPass asks again in a month.';
+
+  @override
+  String get practiseStopped =>
+      'You can turn this on again in the settings, under “Getting set up”.';
+
+  @override
+  String get practisePart => 'In your head';
+
+  @override
+  String get practiseNever => 'AuthPass doesn’t ask for your master password.';
+
+  @override
+  String get practiseSoon =>
+      'AuthPass asks for your master password the next time you open the vault.';
+
+  @override
+  String practiseNext(String date) {
+    return 'AuthPass asks for your master password again after $date.';
+  }
+
+  @override
   String paperHowTo(String open) {
     return 'How to open it: install AuthPass and choose “$open”.';
   }

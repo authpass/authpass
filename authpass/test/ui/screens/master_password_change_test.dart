@@ -214,6 +214,7 @@ void main() {
       passwordOnly,
       setup: (b) => b
         ..paperAt = DateTime.utc(2026)
+        ..practised = 4
         ..done.add('paper'),
     );
     await waitForMessage(tester, loc.oldPasswordTitle);
@@ -222,6 +223,9 @@ void main() {
     // So a new sheet is suggested.
     final setup = appData().appData.previousFiles.single.setup!;
     expect(setup.paperAt, isNull);
+    // And the new one has to be learned.
+    expect(setup.practised, 0);
+    expect(setup.practiseAt!.isAfter(DateTime.now()), isTrue);
   });
 
   testWidgets('says that a copy has the old one', (tester) async {

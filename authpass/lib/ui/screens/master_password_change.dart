@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/master_password_rating.dart';
+import 'package:authpass/bloc/kdbx/practise.dart';
 import 'package:authpass/bloc/kdbx/setup_progress.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -14,6 +15,7 @@ import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/password_strength.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
@@ -217,12 +219,19 @@ class _MasterPasswordChangeFormState extends State<MasterPasswordChangeForm>
     }
   });
 
-  /// The old password goes on existing outside of the vault.
+  /// The new password has to be learned, and the old one goes on existing
+  /// outside of the vault.
   Future<void> _tellAboutOldPassword(KdbxBloc kdbxBloc) async {
     final uuid = kdbxBloc.fileForKdbxFile(widget.file).fileSource.uuid;
     final setup = (await kdbxBloc.appDataBloc.load())
         .recentFileByUuid(uuid)
         ?.setup;
+    if (setup != null) {
+      await kdbxBloc.appDataBloc.updateSetup(
+        uuid,
+        (b) => Practise.startAgain(b, clock.now()),
+      );
+    }
     final hasPaper = setup?.paperAt != null;
     if (!hasPaper && setup?.copySavedAt == null) {
       return;

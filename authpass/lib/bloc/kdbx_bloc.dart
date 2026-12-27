@@ -19,6 +19,7 @@ import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
 import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
 import 'package:authpass/bloc/kdbx/kdbx_comparison.dart';
 import 'package:authpass/bloc/kdbx/master_password_rating.dart';
+import 'package:authpass/bloc/kdbx/practise.dart';
 import 'package:authpass/bloc/kdbx/recovery_copy.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx/unfinished_save.dart';
@@ -40,6 +41,7 @@ import 'package:authpass/utils/platform.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:built_collection/built_collection.dart' show SetBuilder;
+import 'package:clock/clock.dart';
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:file/file.dart' show File;
 import 'package:file_picker_writable/file_picker_writable.dart';
@@ -994,6 +996,7 @@ class KdbxBloc {
         )) {
           if (result.kdbxOpenedFile case final opened? when !yielded) {
             unawaited(MasterPasswordRating.rate(opened.kdbxFile, password));
+            unawaited(masterPasswordTyped(opened.fileSource));
           }
           yielded = true;
           yield result;
@@ -1009,6 +1012,21 @@ class KdbxBloc {
           '$file: Invalid key without password, trying with an empty password.',
         );
       }
+    }
+  }
+
+  /// Who types the master password of [source] anyway doesn't have to practise.
+  Future<void> masterPasswordTyped(FileSource source) async {
+    try {
+      final data = await appDataBloc.load();
+      if (data.recentFileByUuid(source.uuid)?.setup != null) {
+        await appDataBloc.updateSetup(
+          source.uuid,
+          (b) => Practise.typed(b, clock.now()),
+        );
+      }
+    } catch (error) {
+      _logger.warning('Unable to note the practise. ${error.runtimeType}');
     }
   }
 
@@ -2531,6 +2549,10 @@ class KdbxBloc {
     }
     _logger.fine('load:$debugName finished.');
   }
+
+  /// The open vaults which open without typing the master password.
+  Iterable<KdbxOpenedFile> get openedWithQuickUnlock => openedFiles.values
+      .where((file) => _openedFilesQuickUnlock.contains(file.fileSource));
 
   bool hasQuickUnlockOpen() => _storedQuickUnlockIds.isNotEmpty;
 

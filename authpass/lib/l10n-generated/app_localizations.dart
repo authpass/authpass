@@ -6998,6 +6998,102 @@ abstract class AppLocalizations {
   /// **'Master password'**
   String get paperPassword;
 
+  /// Title of a page some days after creating a vault, which opened with a fingerprint
+  ///
+  /// In en, this message translates to:
+  /// **'Do you still know your master password?'**
+  String get practiseTitle;
+
+  /// Explains why AuthPass asks for the master password although it doesn't need it
+  ///
+  /// In en, this message translates to:
+  /// **'Typing it now and then is how it sticks. Your vault is open already, so nothing can go wrong.'**
+  String get practiseLead;
+
+  /// Button which checks the master password somebody typed from memory
+  ///
+  /// In en, this message translates to:
+  /// **'Check it'**
+  String get practiseCheck;
+
+  /// Button which skips typing the master password. AuthPass asks again tomorrow
+  ///
+  /// In en, this message translates to:
+  /// **'Not today'**
+  String get practiseLater;
+
+  /// Button which leads to choosing a new master password
+  ///
+  /// In en, this message translates to:
+  /// **'I don’t know it any more'**
+  String get practiseForgot;
+
+  /// Button which stops asking for the master password from time to time
+  ///
+  /// In en, this message translates to:
+  /// **'Don’t ask again'**
+  String get practiseStop;
+
+  /// The master password which was typed from memory is wrong
+  ///
+  /// In en, this message translates to:
+  /// **'That isn’t it. Try again, or choose a new one below while your vault is open.'**
+  String get practiseWrong;
+
+  /// The master password which was typed from memory is wrong. Somebody told AuthPass before that it is on a sheet of paper
+  ///
+  /// In en, this message translates to:
+  /// **'That isn’t it. You also have it on paper.'**
+  String get practiseWrongPaper;
+
+  /// Message after typing the master password from memory
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =1{Right. AuthPass asks again tomorrow.} other{Right. AuthPass asks again in {days} days.}}'**
+  String practiseRight(int days);
+
+  /// Message after typing the master password from memory
+  ///
+  /// In en, this message translates to:
+  /// **'Right. AuthPass asks again in a week.'**
+  String get practiseRightWeek;
+
+  /// Message after typing the master password from memory
+  ///
+  /// In en, this message translates to:
+  /// **'Right. AuthPass asks again in a month.'**
+  String get practiseRightMonth;
+
+  /// Message after choosing not to be asked for the master password any more. “Getting set up” is setupPageTitle
+  ///
+  /// In en, this message translates to:
+  /// **'You can turn this on again in the settings, under “Getting set up”.'**
+  String get practiseStopped;
+
+  /// Name of a setting: AuthPass asks for the master password from time to time, so that nobody forgets it
+  ///
+  /// In en, this message translates to:
+  /// **'In your head'**
+  String get practisePart;
+
+  /// The setting practisePart is off
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass doesn’t ask for your master password.'**
+  String get practiseNever;
+
+  /// The setting practisePart is on, and it is time to ask
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass asks for your master password the next time you open the vault.'**
+  String get practiseSoon;
+
+  /// The setting practisePart is on
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass asks for your master password again after {date}.'**
+  String practiseNext(String date);
+
   /// At the end of the sheet of paper. The placeholder is the text of a button, setupOpen.
   ///
   /// In en, this message translates to:

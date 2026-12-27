@@ -106,6 +106,16 @@ abstract class VaultSetup implements Built<VaultSetup, VaultSetupBuilder> {
   /// Since when the current master password is on paper.
   DateTime? get paperAt;
 
+  /// How often somebody typed the master password when it was time to. See
+  /// `Practise`.
+  int? get practised;
+
+  /// When to ask for it next.
+  DateTime? get practiseAt;
+
+  /// Whether nobody wants to be asked for it.
+  bool? get practiseOff;
+
   /// After how many days it was counted last what is done.
   int? get checkedDays;
 
