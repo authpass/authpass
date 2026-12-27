@@ -190,7 +190,15 @@ enum VaultPage {
 }
 
 /// What the settings are divided into.
-enum SettingsPage { security, autofill, appearance, search, vaults, help }
+enum SettingsPage {
+  setup,
+  security,
+  autofill,
+  appearance,
+  search,
+  vaults,
+  help,
+}
 
 /// Where in the app somebody is. All layouts share it, so that turning the
 /// device or resizing the window changes nothing.

@@ -19,7 +19,13 @@ class SaveFileAsDialogButton extends StatelessWidget {
   final OnSave? onSave;
   final bool includeLocal;
 
-  void _showBottomModal(BuildContext context) {
+  /// Lets somebody choose where else to save [file].
+  static void show(
+    BuildContext context, {
+    required KdbxOpenedFile file,
+    OnSave? onSave,
+    bool includeLocal = false,
+  }) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -38,7 +44,12 @@ class SaveFileAsDialogButton extends StatelessWidget {
                 controller: scrollController,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  children: _getItems(context),
+                  children: _getItems(
+                    context,
+                    file: file,
+                    onSave: onSave,
+                    includeLocal: includeLocal,
+                  ),
                 ),
               ),
             ),
@@ -48,7 +59,12 @@ class SaveFileAsDialogButton extends StatelessWidget {
     );
   }
 
-  List<Widget> _getItems(BuildContext context) {
+  static List<Widget> _getItems(
+    BuildContext context, {
+    required KdbxOpenedFile file,
+    required OnSave? onSave,
+    required bool includeLocal,
+  }) {
     final cloudStorageBloc = context.watch<CloudStorageBloc>();
     final loc = AppLocalizations.of(context);
     return [
@@ -81,17 +97,24 @@ class SaveFileAsDialogButton extends StatelessWidget {
     ];
   }
 
+  void _show(BuildContext context) => show(
+    context,
+    file: file,
+    onSave: onSave,
+    includeLocal: includeLocal,
+  );
+
   @override
   Widget build(BuildContext context) {
     if (child != null) {
       return TextButton(
-        onPressed: () => _showBottomModal(context),
+        onPressed: () => _show(context),
         child: child!,
       );
     }
     return IconButton(
       icon: const Icon(AppIcons.more),
-      onPressed: () => _showBottomModal(context),
+      onPressed: () => _show(context),
     );
   }
 }

@@ -10,6 +10,7 @@ Serializers _$serializers =
     (Serializers().toBuilder()
           ..add(AppData.serializer)
           ..add(OpenedFile.serializer)
+          ..add(VaultSetup.serializer)
           ..addBuilderFactory(
             const FullType(BuiltList, const [const FullType(OpenedFile)]),
             () => ListBuilder<OpenedFile>(),
@@ -25,10 +26,243 @@ Serializers _$serializers =
           ..addBuilderFactory(
             const FullType(BuiltSet, const [const FullType(String)]),
             () => SetBuilder<String>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltSet, const [const FullType(String)]),
+            () => SetBuilder<String>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltSet, const [const FullType(String)]),
+            () => SetBuilder<String>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltSet, const [const FullType(String)]),
+            () => SetBuilder<String>(),
           ))
         .build();
+Serializer<VaultSetup> _$vaultSetupSerializer = _$VaultSetupSerializer();
 Serializer<OpenedFile> _$openedFileSerializer = _$OpenedFileSerializer();
 Serializer<AppData> _$appDataSerializer = _$AppDataSerializer();
+
+class _$VaultSetupSerializer implements StructuredSerializer<VaultSetup> {
+  @override
+  final Iterable<Type> types = const [VaultSetup, _$VaultSetup];
+  @override
+  final String wireName = 'VaultSetup';
+
+  @override
+  Iterable<Object?> serialize(
+    Serializers serializers,
+    VaultSetup object, {
+    FullType specifiedType = FullType.unspecified,
+  }) {
+    final result = <Object?>[
+      'createdAt',
+      serializers.serialize(
+        object.createdAt,
+        specifiedType: const FullType(DateTime),
+      ),
+      'isFirst',
+      serializers.serialize(
+        object.isFirst,
+        specifiedType: const FullType(bool),
+      ),
+      'seen',
+      serializers.serialize(
+        object.seen,
+        specifiedType: const FullType(BuiltSet, const [const FullType(String)]),
+      ),
+      'done',
+      serializers.serialize(
+        object.done,
+        specifiedType: const FullType(BuiltSet, const [const FullType(String)]),
+      ),
+      'putOff',
+      serializers.serialize(
+        object.putOff,
+        specifiedType: const FullType(BuiltSet, const [const FullType(String)]),
+      ),
+    ];
+    Object? value;
+    value = object.fileName;
+    if (value != null) {
+      result
+        ..add('fileName')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(String)),
+        );
+    }
+    value = object.cloudLinkSentAt;
+    if (value != null) {
+      result
+        ..add('cloudLinkSentAt')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(DateTime)),
+        );
+    }
+    value = object.putOffAt;
+    if (value != null) {
+      result
+        ..add('putOffAt')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(DateTime)),
+        );
+    }
+    value = object.copySavedAt;
+    if (value != null) {
+      result
+        ..add('copySavedAt')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(DateTime)),
+        );
+    }
+    value = object.paperFirst;
+    if (value != null) {
+      result
+        ..add('paperFirst')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(bool)),
+        );
+    }
+    value = object.paperAt;
+    if (value != null) {
+      result
+        ..add('paperAt')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(DateTime)),
+        );
+    }
+    value = object.checkedDays;
+    if (value != null) {
+      result
+        ..add('checkedDays')
+        ..add(serializers.serialize(value, specifiedType: const FullType(int)));
+    }
+    return result;
+  }
+
+  @override
+  VaultSetup deserialize(
+    Serializers serializers,
+    Iterable<Object?> serialized, {
+    FullType specifiedType = FullType.unspecified,
+  }) {
+    final result = VaultSetupBuilder();
+
+    final iterator = serialized.iterator;
+    while (iterator.moveNext()) {
+      final key = iterator.current! as String;
+      iterator.moveNext();
+      final Object? value = iterator.current;
+      switch (key) {
+        case 'createdAt':
+          result.createdAt =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(DateTime),
+                  )!
+                  as DateTime;
+          break;
+        case 'isFirst':
+          result.isFirst =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(bool),
+                  )!
+                  as bool;
+          break;
+        case 'fileName':
+          result.fileName =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(String),
+                  )
+                  as String?;
+          break;
+        case 'cloudLinkSentAt':
+          result.cloudLinkSentAt =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(DateTime),
+                  )
+                  as DateTime?;
+          break;
+        case 'seen':
+          result.seen.replace(
+            serializers.deserialize(
+                  value,
+                  specifiedType: const FullType(BuiltSet, const [
+                    const FullType(String),
+                  ]),
+                )!
+                as BuiltSet<Object?>,
+          );
+          break;
+        case 'done':
+          result.done.replace(
+            serializers.deserialize(
+                  value,
+                  specifiedType: const FullType(BuiltSet, const [
+                    const FullType(String),
+                  ]),
+                )!
+                as BuiltSet<Object?>,
+          );
+          break;
+        case 'putOff':
+          result.putOff.replace(
+            serializers.deserialize(
+                  value,
+                  specifiedType: const FullType(BuiltSet, const [
+                    const FullType(String),
+                  ]),
+                )!
+                as BuiltSet<Object?>,
+          );
+          break;
+        case 'putOffAt':
+          result.putOffAt =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(DateTime),
+                  )
+                  as DateTime?;
+          break;
+        case 'copySavedAt':
+          result.copySavedAt =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(DateTime),
+                  )
+                  as DateTime?;
+          break;
+        case 'paperFirst':
+          result.paperFirst =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(bool),
+                  )
+                  as bool?;
+          break;
+        case 'paperAt':
+          result.paperAt =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(DateTime),
+                  )
+                  as DateTime?;
+          break;
+        case 'checkedDays':
+          result.checkedDays =
+              serializers.deserialize(value, specifiedType: const FullType(int))
+                  as int?;
+          break;
+      }
+    }
+
+    return result.build();
+  }
+}
 
 class _$OpenedFileSerializer implements StructuredSerializer<OpenedFile> {
   @override
@@ -103,6 +337,17 @@ class _$OpenedFileSerializer implements StructuredSerializer<OpenedFile> {
         ..add('autofillEnabled')
         ..add(
           serializers.serialize(value, specifiedType: const FullType(bool)),
+        );
+    }
+    value = object.setup;
+    if (value != null) {
+      result
+        ..add('setup')
+        ..add(
+          serializers.serialize(
+            value,
+            specifiedType: const FullType(VaultSetup),
+          ),
         );
     }
     return result;
@@ -198,6 +443,15 @@ class _$OpenedFileSerializer implements StructuredSerializer<OpenedFile> {
                     specifiedType: const FullType(bool),
                   )
                   as bool?;
+          break;
+        case 'setup':
+          result.setup.replace(
+            serializers.deserialize(
+                  value,
+                  specifiedType: const FullType(VaultSetup),
+                )!
+                as VaultSetup,
+          );
           break;
       }
     }
@@ -573,6 +827,251 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
   }
 }
 
+class _$VaultSetup extends VaultSetup {
+  @override
+  final DateTime createdAt;
+  @override
+  final bool isFirst;
+  @override
+  final String? fileName;
+  @override
+  final DateTime? cloudLinkSentAt;
+  @override
+  final BuiltSet<String> seen;
+  @override
+  final BuiltSet<String> done;
+  @override
+  final BuiltSet<String> putOff;
+  @override
+  final DateTime? putOffAt;
+  @override
+  final DateTime? copySavedAt;
+  @override
+  final bool? paperFirst;
+  @override
+  final DateTime? paperAt;
+  @override
+  final int? checkedDays;
+
+  factory _$VaultSetup([void Function(VaultSetupBuilder)? updates]) =>
+      (VaultSetupBuilder()..update(updates))._build();
+
+  _$VaultSetup._({
+    required this.createdAt,
+    required this.isFirst,
+    this.fileName,
+    this.cloudLinkSentAt,
+    required this.seen,
+    required this.done,
+    required this.putOff,
+    this.putOffAt,
+    this.copySavedAt,
+    this.paperFirst,
+    this.paperAt,
+    this.checkedDays,
+  }) : super._();
+  @override
+  VaultSetup rebuild(void Function(VaultSetupBuilder) updates) =>
+      (toBuilder()..update(updates)).build();
+
+  @override
+  VaultSetupBuilder toBuilder() => VaultSetupBuilder()..replace(this);
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(other, this)) return true;
+    return other is VaultSetup &&
+        createdAt == other.createdAt &&
+        isFirst == other.isFirst &&
+        fileName == other.fileName &&
+        cloudLinkSentAt == other.cloudLinkSentAt &&
+        seen == other.seen &&
+        done == other.done &&
+        putOff == other.putOff &&
+        putOffAt == other.putOffAt &&
+        copySavedAt == other.copySavedAt &&
+        paperFirst == other.paperFirst &&
+        paperAt == other.paperAt &&
+        checkedDays == other.checkedDays;
+  }
+
+  @override
+  int get hashCode {
+    var _$hash = 0;
+    _$hash = $jc(_$hash, createdAt.hashCode);
+    _$hash = $jc(_$hash, isFirst.hashCode);
+    _$hash = $jc(_$hash, fileName.hashCode);
+    _$hash = $jc(_$hash, cloudLinkSentAt.hashCode);
+    _$hash = $jc(_$hash, seen.hashCode);
+    _$hash = $jc(_$hash, done.hashCode);
+    _$hash = $jc(_$hash, putOff.hashCode);
+    _$hash = $jc(_$hash, putOffAt.hashCode);
+    _$hash = $jc(_$hash, copySavedAt.hashCode);
+    _$hash = $jc(_$hash, paperFirst.hashCode);
+    _$hash = $jc(_$hash, paperAt.hashCode);
+    _$hash = $jc(_$hash, checkedDays.hashCode);
+    _$hash = $jf(_$hash);
+    return _$hash;
+  }
+
+  @override
+  String toString() {
+    return (newBuiltValueToStringHelper(r'VaultSetup')
+          ..add('createdAt', createdAt)
+          ..add('isFirst', isFirst)
+          ..add('fileName', fileName)
+          ..add('cloudLinkSentAt', cloudLinkSentAt)
+          ..add('seen', seen)
+          ..add('done', done)
+          ..add('putOff', putOff)
+          ..add('putOffAt', putOffAt)
+          ..add('copySavedAt', copySavedAt)
+          ..add('paperFirst', paperFirst)
+          ..add('paperAt', paperAt)
+          ..add('checkedDays', checkedDays))
+        .toString();
+  }
+}
+
+class VaultSetupBuilder implements Builder<VaultSetup, VaultSetupBuilder> {
+  _$VaultSetup? _$v;
+
+  DateTime? _createdAt;
+  DateTime? get createdAt => _$this._createdAt;
+  set createdAt(DateTime? createdAt) => _$this._createdAt = createdAt;
+
+  bool? _isFirst;
+  bool? get isFirst => _$this._isFirst;
+  set isFirst(bool? isFirst) => _$this._isFirst = isFirst;
+
+  String? _fileName;
+  String? get fileName => _$this._fileName;
+  set fileName(String? fileName) => _$this._fileName = fileName;
+
+  DateTime? _cloudLinkSentAt;
+  DateTime? get cloudLinkSentAt => _$this._cloudLinkSentAt;
+  set cloudLinkSentAt(DateTime? cloudLinkSentAt) =>
+      _$this._cloudLinkSentAt = cloudLinkSentAt;
+
+  SetBuilder<String>? _seen;
+  SetBuilder<String> get seen => _$this._seen ??= SetBuilder<String>();
+  set seen(SetBuilder<String>? seen) => _$this._seen = seen;
+
+  SetBuilder<String>? _done;
+  SetBuilder<String> get done => _$this._done ??= SetBuilder<String>();
+  set done(SetBuilder<String>? done) => _$this._done = done;
+
+  SetBuilder<String>? _putOff;
+  SetBuilder<String> get putOff => _$this._putOff ??= SetBuilder<String>();
+  set putOff(SetBuilder<String>? putOff) => _$this._putOff = putOff;
+
+  DateTime? _putOffAt;
+  DateTime? get putOffAt => _$this._putOffAt;
+  set putOffAt(DateTime? putOffAt) => _$this._putOffAt = putOffAt;
+
+  DateTime? _copySavedAt;
+  DateTime? get copySavedAt => _$this._copySavedAt;
+  set copySavedAt(DateTime? copySavedAt) => _$this._copySavedAt = copySavedAt;
+
+  bool? _paperFirst;
+  bool? get paperFirst => _$this._paperFirst;
+  set paperFirst(bool? paperFirst) => _$this._paperFirst = paperFirst;
+
+  DateTime? _paperAt;
+  DateTime? get paperAt => _$this._paperAt;
+  set paperAt(DateTime? paperAt) => _$this._paperAt = paperAt;
+
+  int? _checkedDays;
+  int? get checkedDays => _$this._checkedDays;
+  set checkedDays(int? checkedDays) => _$this._checkedDays = checkedDays;
+
+  VaultSetupBuilder() {
+    VaultSetup._setDefaults(this);
+  }
+
+  VaultSetupBuilder get _$this {
+    final $v = _$v;
+    if ($v != null) {
+      _createdAt = $v.createdAt;
+      _isFirst = $v.isFirst;
+      _fileName = $v.fileName;
+      _cloudLinkSentAt = $v.cloudLinkSentAt;
+      _seen = $v.seen.toBuilder();
+      _done = $v.done.toBuilder();
+      _putOff = $v.putOff.toBuilder();
+      _putOffAt = $v.putOffAt;
+      _copySavedAt = $v.copySavedAt;
+      _paperFirst = $v.paperFirst;
+      _paperAt = $v.paperAt;
+      _checkedDays = $v.checkedDays;
+      _$v = null;
+    }
+    return this;
+  }
+
+  @override
+  void replace(VaultSetup other) {
+    _$v = other as _$VaultSetup;
+  }
+
+  @override
+  void update(void Function(VaultSetupBuilder)? updates) {
+    if (updates != null) updates(this);
+  }
+
+  @override
+  VaultSetup build() => _build();
+
+  _$VaultSetup _build() {
+    _$VaultSetup _$result;
+    try {
+      _$result =
+          _$v ??
+          _$VaultSetup._(
+            createdAt: BuiltValueNullFieldError.checkNotNull(
+              createdAt,
+              r'VaultSetup',
+              'createdAt',
+            ),
+            isFirst: BuiltValueNullFieldError.checkNotNull(
+              isFirst,
+              r'VaultSetup',
+              'isFirst',
+            ),
+            fileName: fileName,
+            cloudLinkSentAt: cloudLinkSentAt,
+            seen: seen.build(),
+            done: done.build(),
+            putOff: putOff.build(),
+            putOffAt: putOffAt,
+            copySavedAt: copySavedAt,
+            paperFirst: paperFirst,
+            paperAt: paperAt,
+            checkedDays: checkedDays,
+          );
+    } catch (_) {
+      late String _$failedField;
+      try {
+        _$failedField = 'seen';
+        seen.build();
+        _$failedField = 'done';
+        done.build();
+        _$failedField = 'putOff';
+        putOff.build();
+      } catch (e) {
+        throw BuiltValueNestedFieldError(
+          r'VaultSetup',
+          _$failedField,
+          e.toString(),
+        );
+      }
+      rethrow;
+    }
+    replace(_$result);
+    return _$result;
+  }
+}
+
 class _$OpenedFile extends OpenedFile {
   @override
   final String uuid;
@@ -594,6 +1093,8 @@ class _$OpenedFile extends OpenedFile {
   final int? colorCode;
   @override
   final bool? autofillEnabled;
+  @override
+  final VaultSetup? setup;
 
   factory _$OpenedFile([void Function(OpenedFileBuilder)? updates]) =>
       (OpenedFileBuilder()..update(updates))._build();
@@ -609,6 +1110,7 @@ class _$OpenedFile extends OpenedFile {
     this.filePickerIdentifier,
     this.colorCode,
     this.autofillEnabled,
+    this.setup,
   }) : super._();
   @override
   OpenedFile rebuild(void Function(OpenedFileBuilder) updates) =>
@@ -629,7 +1131,8 @@ class _$OpenedFile extends OpenedFile {
         macOsSecureBookmark == other.macOsSecureBookmark &&
         filePickerIdentifier == other.filePickerIdentifier &&
         colorCode == other.colorCode &&
-        autofillEnabled == other.autofillEnabled;
+        autofillEnabled == other.autofillEnabled &&
+        setup == other.setup;
   }
 
   @override
@@ -644,6 +1147,7 @@ class _$OpenedFile extends OpenedFile {
     _$hash = $jc(_$hash, filePickerIdentifier.hashCode);
     _$hash = $jc(_$hash, colorCode.hashCode);
     _$hash = $jc(_$hash, autofillEnabled.hashCode);
+    _$hash = $jc(_$hash, setup.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -660,7 +1164,8 @@ class _$OpenedFile extends OpenedFile {
           ..add('macOsSecureBookmark', macOsSecureBookmark)
           ..add('filePickerIdentifier', filePickerIdentifier)
           ..add('colorCode', colorCode)
-          ..add('autofillEnabled', autofillEnabled))
+          ..add('autofillEnabled', autofillEnabled)
+          ..add('setup', setup))
         .toString();
   }
 }
@@ -714,6 +1219,10 @@ class OpenedFileBuilder implements Builder<OpenedFile, OpenedFileBuilder> {
   set autofillEnabled(bool? autofillEnabled) =>
       _$this._autofillEnabled = autofillEnabled;
 
+  VaultSetupBuilder? _setup;
+  VaultSetupBuilder get setup => _$this._setup ??= VaultSetupBuilder();
+  set setup(VaultSetupBuilder? setup) => _$this._setup = setup;
+
   OpenedFileBuilder();
 
   OpenedFileBuilder get _$this {
@@ -729,6 +1238,7 @@ class OpenedFileBuilder implements Builder<OpenedFile, OpenedFileBuilder> {
       _filePickerIdentifier = $v.filePickerIdentifier;
       _colorCode = $v.colorCode;
       _autofillEnabled = $v.autofillEnabled;
+      _setup = $v.setup?.toBuilder();
       _$v = null;
     }
     return this;
@@ -748,36 +1258,53 @@ class OpenedFileBuilder implements Builder<OpenedFile, OpenedFileBuilder> {
   OpenedFile build() => _build();
 
   _$OpenedFile _build() {
-    final _$result =
-        _$v ??
-        _$OpenedFile._(
-          uuid: BuiltValueNullFieldError.checkNotNull(
-            uuid,
-            r'OpenedFile',
-            'uuid',
-          ),
-          lastOpenedAt: lastOpenedAt,
-          sourceType: BuiltValueNullFieldError.checkNotNull(
-            sourceType,
-            r'OpenedFile',
-            'sourceType',
-          ),
-          sourcePath: BuiltValueNullFieldError.checkNotNull(
-            sourcePath,
-            r'OpenedFile',
-            'sourcePath',
-          ),
-          name: BuiltValueNullFieldError.checkNotNull(
-            name,
-            r'OpenedFile',
-            'name',
-          ),
-          biometricStoreName: biometricStoreName,
-          macOsSecureBookmark: macOsSecureBookmark,
-          filePickerIdentifier: filePickerIdentifier,
-          colorCode: colorCode,
-          autofillEnabled: autofillEnabled,
+    _$OpenedFile _$result;
+    try {
+      _$result =
+          _$v ??
+          _$OpenedFile._(
+            uuid: BuiltValueNullFieldError.checkNotNull(
+              uuid,
+              r'OpenedFile',
+              'uuid',
+            ),
+            lastOpenedAt: lastOpenedAt,
+            sourceType: BuiltValueNullFieldError.checkNotNull(
+              sourceType,
+              r'OpenedFile',
+              'sourceType',
+            ),
+            sourcePath: BuiltValueNullFieldError.checkNotNull(
+              sourcePath,
+              r'OpenedFile',
+              'sourcePath',
+            ),
+            name: BuiltValueNullFieldError.checkNotNull(
+              name,
+              r'OpenedFile',
+              'name',
+            ),
+            biometricStoreName: biometricStoreName,
+            macOsSecureBookmark: macOsSecureBookmark,
+            filePickerIdentifier: filePickerIdentifier,
+            colorCode: colorCode,
+            autofillEnabled: autofillEnabled,
+            setup: _setup?.build(),
+          );
+    } catch (_) {
+      late String _$failedField;
+      try {
+        _$failedField = 'setup';
+        _setup?.build();
+      } catch (e) {
+        throw BuiltValueNestedFieldError(
+          r'OpenedFile',
+          _$failedField,
+          e.toString(),
         );
+      }
+      rethrow;
+    }
     replace(_$result);
     return _$result;
   }

@@ -2885,7 +2885,8 @@ class KdbxBloc {
   int get newEntryCount => _newEntries.length;
 
   /// Stops remembering [entry] as new, without touching it. For when its file
-  /// is not open any more, so [discardUntouchedNewEntry] must not act on it.
+  /// is not open any more, so [discardUntouchedNewEntry] must not act on it,
+  /// and for one which was filled in without its form.
   void forgetNewEntry(KdbxEntry entry) => _newEntries.remove(entry);
 
   /// What the group itself holds (name, notes, icon, ...), as opposed to its
@@ -3792,6 +3793,45 @@ class KdbxBloc {
       return (entity, lastContent);
     }),
   );
+
+  /// Whether [source] is directly in the folder where a new vault starts. On
+  /// some computers that is the one for documents, which has other files, too.
+  Future<bool> isInOwnFolder(FileSource source) async {
+    if (source is! FileSourceLocal ||
+        source.filePickerIdentifier != null ||
+        source.macOsSecureBookmark != null) {
+      return false;
+    }
+    final folder = await PathUtils().getAppDocDirectory(ensureCreated: false);
+    final path = folder.fileSystem.path;
+    return path.equals(folder.path, path.dirname(source.file.path)) &&
+        source.file.existsSync();
+  }
+
+  /// Deletes [old], the file from which [vault] moved to another place. Before
+  /// that it reads the vault there again, and throws if it isn't complete.
+  Future<void> deleteMovedFile(
+    KdbxOpenedFile vault,
+    FileSourceLocal old,
+  ) async {
+    if (!await isInOwnFolder(old) || fileForFileSource(old) != null) {
+      throw StateError('Not a file which was left behind.'); // NON-NLS
+    }
+    final stored = await fileForKdbxFile(
+      vault.kdbxFile,
+    ).fileSource.content(updateCache: false).last;
+    if (stored.source != FileContentSource.origin ||
+        !ByteUtils.eq(
+          stored.content,
+          fileForKdbxFile(vault.kdbxFile).kdbxFileContent.content,
+        )) {
+      throw StateError('The vault in the other place differs.'); // NON-NLS
+    }
+    await old.file.delete();
+    await appDataBloc.update((builder, data) {
+      builder.previousFiles.removeWhere((other) => other.uuid == old.uuid);
+    });
+  }
 
   /// The current state of [file] as an encrypted database, including changes
   /// which were not saved yet.

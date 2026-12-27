@@ -3737,8 +3737,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get setupCreate => 'Create a vault';
 
   @override
-  String get setupCreateHint =>
-      'You are new to password managers, or starting over.';
+  String get setupNew => 'I’m new to this';
+
+  @override
+  String get setupNewHint => 'Start with one login. It takes two minutes.';
 
   @override
   String get setupOpen => 'Open an existing vault';
@@ -3953,6 +3955,509 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get setupStatisticsUndo => 'Undo';
+
+  @override
+  String get setupPageTitle => 'Getting set up';
+
+  @override
+  String get setupPageLead => 'What you put off is waiting here.';
+
+  @override
+  String setupPageSummary(int left) {
+    String _temp0 = intl.Intl.pluralLogic(
+      left,
+      locale: localeName,
+      other: '$left things left',
+      one: '1 thing left',
+      zero: 'All done',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setupDone => 'Done';
+
+  @override
+  String get setupNotNow => 'Not now';
+
+  @override
+  String get setupPutOff =>
+      'It is waiting in the settings, under “Getting set up”.';
+
+  @override
+  String get firstLoginTitle => 'Your first login';
+
+  @override
+  String get firstLoginLead =>
+      'Use the password you have today. You can change it later.';
+
+  @override
+  String get firstLoginSite => 'Website or app';
+
+  @override
+  String get firstLoginSiteHelp =>
+      'For example library.org. AuthPass needs the address to fill in the login there.';
+
+  @override
+  String get firstLoginSiteMissing => 'Please enter where this login is for.';
+
+  @override
+  String get firstLoginUser => 'Username or email';
+
+  @override
+  String get firstLoginPassword => 'Password there';
+
+  @override
+  String get firstLoginPasswordMissing =>
+      'Please enter the password you use there.';
+
+  @override
+  String get firstLoginSave => 'Save';
+
+  @override
+  String get firstLoginAllFields => 'Show all fields';
+
+  @override
+  String get firstLoginFailed =>
+      'The vault couldn’t be saved, so the login is only here for now. Please try again.';
+
+  @override
+  String get firstLoginSaved => 'Your first login is saved.';
+
+  @override
+  String get autofillSetupTitle => 'Let AuthPass type it for you';
+
+  @override
+  String autofillSetupLead(String place) {
+    String _temp0 = intl.Intl.selectLogic(
+      place,
+      {
+        'phone': 'Your phone asks once which app may fill in passwords.',
+        'both': 'Your Mac and Chrome each ask once.',
+        'mac': 'Your Mac asks once which app may fill in passwords.',
+        'other': 'Chrome needs one extension for that.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String autofillSetupOpen(String place) {
+    String _temp0 = intl.Intl.selectLogic(
+      place,
+      {
+        'phone': 'Tap the button below',
+        'other': 'Open the AutoFill page',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String autofillSetupChoose(String place) {
+    String _temp0 = intl.Intl.selectLogic(
+      place,
+      {
+        'phone': 'Choose AuthPass',
+        'both': 'Turn it on for Safari, or connect Chrome',
+        'mac': 'Turn it on for Safari and other apps',
+        'other': 'Connect Chrome',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get autofillSetupReturn => 'Come back, we’ll try it right away';
+
+  @override
+  String autofillSetupAction(String place) {
+    String _temp0 = intl.Intl.selectLogic(
+      place,
+      {
+        'phone': 'Turn it on',
+        'other': 'Open the AutoFill page',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get autofillTryTitle => 'Now try it';
+
+  @override
+  String autofillTrySite(String device, String name) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone':
+            'Open $name and tap the username field. AuthPass offers your login there.',
+        'other':
+            'Open $name and click the username field. AuthPass offers your login there.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String autofillTryAnywhere(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone':
+            'Sign in to an app or website you use, and tap the username field. AuthPass offers your logins there.',
+        'other':
+            'Sign in to a website you use, and click the username field. AuthPass offers your logins there.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String autofillTryOpen(String name) {
+    return 'Open $name';
+  }
+
+  @override
+  String autofillTryAgain(String name) {
+    return 'Open $name again';
+  }
+
+  @override
+  String get setupPartPassword => 'Master password';
+
+  @override
+  String get setupPartLogin => 'First login';
+
+  @override
+  String get setupPartPlace => 'Second place';
+
+  @override
+  String get setupPartAutofill => 'Fills in for you';
+
+  @override
+  String get setupLoginTitle => 'Let AuthPass sign you in once';
+
+  @override
+  String get setupLoginText =>
+      'Pick a login you need often. After that you’ll never type it again.';
+
+  @override
+  String get setupLoginAction => 'Add my first login';
+
+  @override
+  String get setupAutofillTitle => 'Let AuthPass fill in for you';
+
+  @override
+  String setupAutofillText(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'Turn it on once in the settings of your phone.',
+        'other': 'Turn it on once. Then you don’t have to copy passwords.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get setupAutofillAction => 'Turn it on';
+
+  @override
+  String get setupPlacePhone => 'This vault is only on this phone';
+
+  @override
+  String get setupPlaceComputer => 'This vault is only on this computer';
+
+  @override
+  String get setupPlaceBrowser => 'This vault is only in this browser';
+
+  @override
+  String get setupPlaceText =>
+      'If you lose it, the passwords are gone. Keep the vault in a second place, too.';
+
+  @override
+  String setupPlaceCopy(String date) {
+    return 'There is a copy from $date. Later changes are not in it.';
+  }
+
+  @override
+  String get setupPartPaper => 'On paper, at home';
+
+  @override
+  String get setupPaperHint => 'A sheet to fill in with a pen';
+
+  @override
+  String get setupPaperTitle => 'Is your master password on paper?';
+
+  @override
+  String get setupPaperText =>
+      'A sheet to fill in helps if you ever forget it.';
+
+  @override
+  String get setupPaperAction => 'Make a sheet';
+
+  @override
+  String placeTitle(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'If you lose this phone',
+        'other': 'If you lose this computer',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get placeLead =>
+      'AuthPass Cloud keeps your vault, too. Sign in on a new device, and your logins are there.';
+
+  @override
+  String get placePrivateTitle => 'We can’t read it.';
+
+  @override
+  String placePrivateText(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'It is encrypted before it leaves this phone.',
+        'other': 'It is encrypted before it leaves this computer.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get placeSignInTitle => 'No new password.';
+
+  @override
+  String get placeSignInText => 'Your email address is enough.';
+
+  @override
+  String get placeOfflineTitle => 'Works offline.';
+
+  @override
+  String placeOfflineText(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'This phone keeps a copy.',
+        'other': 'This computer keeps a copy.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get placeUseCloud => 'Use AuthPass Cloud';
+
+  @override
+  String get placeOther => 'Somewhere else';
+
+  @override
+  String get placeLater => 'Later';
+
+  @override
+  String placeOtherLead(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'AuthPass encrypts the vault before it leaves this phone.',
+        'other': 'AuthPass encrypts the vault before it leaves this computer.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get placeOtherSignIn => 'You sign in there once';
+
+  @override
+  String get placeOtherWebDav => 'For example Nextcloud';
+
+  @override
+  String get placeCopy => 'Only save a copy';
+
+  @override
+  String get placeCopyHint =>
+      'For example on a USB stick. Later changes are not in it.';
+
+  @override
+  String get cloudEmailTitle => 'Your email address';
+
+  @override
+  String get cloudEmailLead =>
+      'AuthPass sends you a link. There is no new password to remember.';
+
+  @override
+  String get cloudEmailLabel => 'Email address';
+
+  @override
+  String get cloudEmailSend => 'Send the link';
+
+  @override
+  String get cloudEmailFailed =>
+      'The link wasn’t sent. Check your connection and try again.';
+
+  @override
+  String get cloudLinkTitle => 'Open the link in the email';
+
+  @override
+  String cloudLinkLead(String email) {
+    return 'We sent it to $email. You can leave AuthPass for that. It carries on by itself.';
+  }
+
+  @override
+  String get cloudLinkLeadAgain =>
+      'You can leave AuthPass for that. It carries on by itself.';
+
+  @override
+  String get cloudLinkWaiting => 'Waiting for you to open it';
+
+  @override
+  String get cloudLinkSpam =>
+      'Nothing there? Have a look into the spam folder, too.';
+
+  @override
+  String get cloudLinkAgain => 'Send it again';
+
+  @override
+  String get cloudLinkSentAgain =>
+      'Sent again. Only the link in the newest email works.';
+
+  @override
+  String get cloudLinkOther => 'Another address';
+
+  @override
+  String get placeSaving => 'Your vault is on its way';
+
+  @override
+  String get placeFailedTitle => 'That didn’t work';
+
+  @override
+  String get placeFailedText =>
+      'Your vault is still here, and nothing is lost. Check your connection and try again.';
+
+  @override
+  String get placeTryAgain => 'Try again';
+
+  @override
+  String placeSavedTitle(String place) {
+    return 'Your vault is in $place, too';
+  }
+
+  @override
+  String placeSavedCloud(String open) {
+    return 'On a new device, install AuthPass, choose “$open” and sign in with your email address. After that you need your master password.';
+  }
+
+  @override
+  String placeSavedOther(String open) {
+    return 'On a new device, install AuthPass, choose “$open” and sign in there. After that you need your master password.';
+  }
+
+  @override
+  String get placeCompleteTitle => 'Your key is complete';
+
+  @override
+  String placeCompleteLead(String place) {
+    return 'You know your master password, your first login is saved, and the vault is in $place, too.';
+  }
+
+  @override
+  String placeOldTitle(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'There is an old copy on this phone.',
+        'other': 'There is an old copy on this computer.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get placeOldText =>
+      'AuthPass doesn’t use it any more, so later changes are not in it.';
+
+  @override
+  String get placeOldRemove => 'Delete the old copy';
+
+  @override
+  String get placeOldRemoved => 'The old copy is deleted.';
+
+  @override
+  String placeOldFailed(String place) {
+    return 'AuthPass couldn’t check that the vault in $place is complete, so the old copy is still there.';
+  }
+
+  @override
+  String get placeDone => 'Done';
+
+  @override
+  String get paperTitle => 'For your drawer at home';
+
+  @override
+  String get paperLead =>
+      'Print it or copy it by hand. The password goes on it with a pen, AuthPass doesn’t print it.';
+
+  @override
+  String get paperHeading => 'My AuthPass vault';
+
+  @override
+  String get paperVault => 'Vault';
+
+  @override
+  String get paperWhere => 'Where it is';
+
+  @override
+  String get paperAccount => 'Account, and how to get into it';
+
+  @override
+  String get paperPassword => 'Master password';
+
+  @override
+  String paperHowTo(String open) {
+    return 'How to open it: install AuthPass and choose “$open”.';
+  }
+
+  @override
+  String get paperPrint => 'Print';
+
+  @override
+  String get paperPrintHint =>
+      'Choose “Print” in the list which opens now, or send the sheet to a computer.';
+
+  @override
+  String get paperByHand => 'I wrote it by hand';
+
+  @override
+  String get paperFilledIn => 'The password is on it';
+
+  @override
+  String get paperPrintAgain => 'Print again';
+
+  @override
+  String get paperFailed =>
+      'The sheet couldn’t be printed. You can copy it by hand.';
+
+  @override
+  String get oldPasswordTitle => 'The old password still exists';
+
+  @override
+  String get oldPasswordPaper =>
+      'It is still on your sheet at home. Make a new one, or write the new password on it.';
+
+  @override
+  String get oldPasswordCopies =>
+      'Copies of the vault from before still open with the old password.';
+
+  @override
+  String get setupPlaceAction => 'Choose a place';
+
+  @override
+  String get emptyVaultLogins => 'Your logins will be here.';
 
   @override
   String get createVaultName => 'Name';
