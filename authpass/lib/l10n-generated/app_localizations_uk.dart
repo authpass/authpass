@@ -2815,7 +2815,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get vaultExportNotInFile =>
-      'A CSV file can’t hold everything. Attachments, passkeys, icons and earlier versions of your entries are left out, and so is the recycle bin. Keep this vault until you have checked what is missing.';
+      'A CSV file can’t hold everything. Attachments, passkeys, icons, dates and earlier versions of your entries are left out, and so is the recycle bin. Keep this vault until you have checked what is missing.';
 
   @override
   String get vaultExportSpreadsheet =>

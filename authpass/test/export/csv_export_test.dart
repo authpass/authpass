@@ -352,9 +352,13 @@ void main() {
       KdbxKey('field'),
       ProtectedValue.fromBinary(Uint8List.fromList([0xFF, 0xFE, 0x41])),
     );
+    add(file, password: 'a\u0000b').setString(
+      KdbxKeyCommon.TITLE,
+      ProtectedValue.fromString('Protected title'),
+    );
     final export = CsvExport.of(file);
     expect(export.count, 1);
-    expect(export.leftOut, ['Zero', 'Damaged']);
+    expect(export.leftOut, ['Zero', 'Damaged', 'Protected title']);
     expect(PasswordExport.of(tableOf(file)).entries.single.title, 'Good');
   });
 

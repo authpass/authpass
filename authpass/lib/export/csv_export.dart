@@ -53,7 +53,7 @@ class CsvExport {
 
   static String? _titleOf(KdbxEntry entry) {
     try {
-      return entry.label;
+      return entry.getString(KdbxKeyCommon.TITLE)?.getText();
     } on FormatException {
       return null;
     }

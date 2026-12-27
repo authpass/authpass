@@ -53,7 +53,9 @@ The file has the columns of
   bare secret and settings. One which AuthPass can't generate is a custom field.
 - A custom field is a `name: value` line in `fields`. One with line breaks, or
   with `: ` in its name, gets a column of its own. AuthPass reads it back, and
-  others ignore it.
+  others ignore it. AuthPass takes a line apart at the first `: `, but Bitwarden
+  at the last. So there, the start of a value with `: ` becomes a part of the
+  name. That is better than losing the field.
 - Several addresses are joined with commas. One which could not be told apart
   afterwards is a custom field.
 - Tags are a custom field, except for the favorites.
@@ -66,10 +68,18 @@ What does not come back the way it was:
   tell them apart.
 - Spaces around a title or the name of a group or field are dropped, and an
   entry without a title is named after its address.
-- Notes which were protected are not anymore, and every custom field is.
+- Every custom field is protected afterwards, and nothing else but the password
+  and the one-time code is.
+- Tags other than the one for favorites come back as a custom field, and custom
+  fields without a value don't come back. A field gets a number behind its name
+  if that has another meaning, for example `otp`.
+- The import also changes line breaks in notes to a line feed, drops control
+  characters outside of passwords and fields, drops an address which is there
+  twice, and numbers the additional ones.
 - A reference to another entry, for example `{REF:P@I:…}`, stays that text.
 
-Attachments, passkeys, earlier versions, icons and the recycle bin are left out.
+Attachments, passkeys, earlier versions, icons, dates (also when an entry
+expires) and the recycle bin are left out.
 
 ## No copy stays behind
 

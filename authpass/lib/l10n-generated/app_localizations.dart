@@ -4697,7 +4697,7 @@ abstract class AppLocalizations {
   /// On the page vaultExport
   ///
   /// In en, this message translates to:
-  /// **'A CSV file can’t hold everything. Attachments, passkeys, icons and earlier versions of your entries are left out, and so is the recycle bin. Keep this vault until you have checked what is missing.'**
+  /// **'A CSV file can’t hold everything. Attachments, passkeys, icons, dates and earlier versions of your entries are left out, and so is the recycle bin. Keep this vault until you have checked what is missing.'**
   String get vaultExportNotInFile;
 
   /// On the page vaultExport. A spreadsheet is a program like Excel

@@ -13,6 +13,7 @@ import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/ui/widgets/savefile/save_csv_export.dart';
 import 'package:authpass/ui/widgets/savefile/save_database_copy.dart';
 import 'package:authpass/utils/dialog_utils.dart';
+import 'package:authpass/utils/extension_methods.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -47,7 +48,8 @@ class _ExportPageState extends State<ExportPage> {
   String? _error;
   bool _isRunning = false;
 
-  late final _hasEntries = const AllEntries().entries([widget.file]).isNotEmpty;
+  /// Syncing can change this while the page is open.
+  bool get _hasEntries => const AllEntries().entries([widget.file]).isNotEmpty;
 
   /// Whether AuthPass has the key file, or knows that there is none. After
   /// Quick Unlock, it only has a hash of the password and the key file.
@@ -99,6 +101,9 @@ class _ExportPageState extends State<ExportPage> {
       unawaited(MasterPasswordRating.rate(widget.file, _password.text));
       unawaited(kdbxBloc.masterPasswordTyped(widget.fileSource));
     }
+    // Whoever comes next has to know them, also if nothing was saved.
+    _password.clear();
+    _keyFile = null;
     try {
       await _save(loc, kdbxBloc);
     } catch (error) {
@@ -140,7 +145,6 @@ class _ExportPageState extends State<ExportPage> {
       case SaveCopyResult.sameFile:
         setState(() => _error = loc.vaultCopySame);
       case SaveCopyResult.saved:
-        _password.clear();
         await DialogUtils.showSimpleAlertDialog(
           context,
           loc.vaultExportDoneTitle,
@@ -154,21 +158,34 @@ class _ExportPageState extends State<ExportPage> {
     }
   }
 
-  Future<bool> _confirmLeftOut(AppLocalizations loc, CsvExport export) =>
-      DialogUtils.showConfirmDialog(
-        context: context,
-        params: ConfirmDialogParams(
-          title: loc.vaultExportLeftOutTitle(export.leftOut.length),
-          content: loc.vaultExportLeftOutBody(
-            [
-              for (final title in export.leftOut) ...[
-                title ?? loc.noTitle,
-              ],
-            ].join(', '), // NON-NLS
-          ),
-          positiveButtonText: loc.vaultExportLeftOutAction,
-        ),
+  Future<bool> _confirmLeftOut(AppLocalizations loc, CsvExport export) async {
+    final title = loc.vaultExportLeftOutTitle(export.leftOut.length);
+    final content = loc.vaultExportLeftOutBody(
+      [
+        for (final title in export.leftOut) ...[
+          title?.nullIfBlank() ?? loc.noTitle,
+        ],
+      ].join(', '), // NON-NLS
+    );
+    if (export.count == 0) {
+      // There are no others.
+      await DialogUtils.showSimpleAlertDialog(
+        context,
+        title,
+        content,
+        routeAppend: 'vaultExportLeftOut',
       );
+      return false;
+    }
+    return await DialogUtils.showConfirmDialog(
+      context: context,
+      params: ConfirmDialogParams(
+        title: title,
+        content: content,
+        positiveButtonText: loc.vaultExportLeftOutAction,
+      ),
+    );
+  }
 
   Future<void> _pickKeyFile() async {
     try {

@@ -3,7 +3,6 @@ import 'dart:io' as io;
 
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
-import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/import/csv_table.dart';
 import 'package:authpass/import/password_export.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
@@ -207,7 +206,10 @@ void main() {
     expect(dialogs.suggested, hasLength(1));
     expect(find.text(loc.vaultExportDoneTitle), findsNothing);
     expect(find.text(loc.vaultExportFailed), findsNothing);
-    expect(tester.widget<PrimaryButton>(export).onPressed, isNotNull);
+    // The next one has to type it again.
+    await tapExport(tester);
+    expect(find.text(loc.vaultCheckWrong), findsOneWidget);
+    expect(dialogs.suggested, hasLength(1));
   });
 
   testWidgets('says if the file was not saved', (tester) async {
@@ -287,7 +289,14 @@ void main() {
     await type(tester, masterPassword);
     await tapExport(tester);
     expect(find.text(loc.vaultExportLeftOutBody('Broken')), findsOneWidget);
+    await tester.tap(
+      find.text(const DefaultMaterialLocalizations().cancelButtonLabel),
+    );
+    await tester.pumpAndSettle();
     expect(dialogs.suggested, isEmpty);
+
+    await type(tester, masterPassword);
+    await tapExport(tester);
     await tester.tap(find.text(loc.vaultExportLeftOutAction));
     for (var step = 0; step < 8; step++) {
       await tester.runAsync(
@@ -296,6 +305,20 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(read(target).single.title, 'Bank');
+  });
+
+  testWidgets('saves no file without any entry', (tester) async {
+    dialogs.target = '${tempDir.path}/mine.csv';
+    await show(tester, change: (file) => add(file, 'Broken', 'a\u0000b'));
+    await type(tester, masterPassword);
+    await tapExport(tester);
+    expect(find.text(loc.vaultExportLeftOutBody('Broken')), findsOneWidget);
+    expect(find.text(loc.vaultExportLeftOutAction), findsNothing);
+    await tester.tap(
+      find.text(const DefaultMaterialLocalizations().okButtonLabel),
+    );
+    await tester.pumpAndSettle();
+    expect(dialogs.suggested, isEmpty);
   });
 
   testWidgets('has nothing to do for an empty vault', (tester) async {
@@ -385,7 +408,16 @@ void main() {
           given = file.readAsStringSync();
           return answer(file);
         };
+        final logs = <String>[];
+        final subscription = Logger('save_csv_export').onRecord.listen(
+          (record) => logs.add('${record.message} ${record.error}'),
+        );
+        addTearDown(subscription.cancel);
         final (:result, :name) = await save();
+        expect(
+          logs.where((line) => line.contains(temporaryFile.path)),
+          isEmpty,
+        );
         expect(given, secret);
         expect(result.name, outcome);
         if (outcome == 'saved') {
@@ -396,7 +428,7 @@ void main() {
       });
     }
 
-    test('the next start deletes what an ended app left', () async {
+    test('what an ended app left can be deleted', () async {
       final asked = Completer<io.File>();
       final never = Completer<Object?>();
       picker = (file) {
