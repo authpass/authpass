@@ -1,25 +1,89 @@
+import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/utils/passphrase_words.dart';
 import 'package:authpass/utils/password_generator.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('Quick password generation', () {
-    test('each ASCII letter and digit has exactly one default slot', () {
-      final chars = CharacterSet.forQuickGeneration(const []);
-      const expected =
-          'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  test('each ASCII letter and digit has exactly one slot', () {
+    const chars = CharacterSet.alphaNumeric;
+    const expected =
+        'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    expect(
+      List.generate(chars.length, (i) => chars[i]),
+      unorderedEquals(expected.codeUnits),
+    );
+  });
 
+  group('a new password', () {
+    test('has everything which was chosen, and nothing else', () {
+      for (final sets in [
+        PasswordRecipe.standardCharacterSets,
+        {CharacterSet.numeric},
+        CharacterSet.selectableCharacterSets.values.toSet(),
+      ]) {
+        for (var i = 0; i < 100; i++) {
+          for (final length in [5, 20]) {
+            final codes = PasswordRecipe(
+              length: length,
+              characterSets: sets,
+            ).generate().codeUnits;
+            expect(codes, hasLength(length));
+            for (final set in sets) {
+              expect(codes.any(set.contains), isTrue);
+            }
+            expect(
+              codes.every((code) => sets.any((set) => set.contains(code))),
+              isTrue,
+            );
+          }
+        }
+      }
+    });
+
+    test('can be shorter than the number of its sets', () {
       expect(
-        List.generate(chars.length, (i) => chars[i]),
-        unorderedEquals(expected.codeUnits),
+        PasswordGenerator.singleton().generatePassword(
+          CharacterSet.alphaNumeric,
+          2,
+        ),
+        hasLength(2),
       );
     });
 
-    test('a saved digits-only selection replaces the default', () {
-      final chars = CharacterSet.forQuickGeneration(const ['numeric']);
+    test('can be five words', () {
+      final words = const PasswordRecipe(isWords: true).generate().split('-');
+      expect(words, hasLength(5));
+      expect(passphraseWords, containsAll(words));
+    });
+  });
 
+  group('the stored settings', () {
+    PasswordRecipe of(void Function(AppDataBuilder b) updates) =>
+        AppData(updates).passwordRecipe;
+
+    test('start with letters, digits and symbols', () {
+      expect(of((b) {}), const PasswordRecipe());
+    });
+
+    test('of older versions stay', () {
       expect(
-        List.generate(chars.length, (i) => chars[i]),
-        '0123456789'.codeUnits,
+        of(
+          (b) => b
+            ..passwordGeneratorLength = 12
+            ..passwordGeneratorCharacterSets.add('numeric'),
+        ),
+        const PasswordRecipe(length: 12, characterSets: {CharacterSet.numeric}),
+      );
+    });
+
+    test('always make a password', () {
+      expect(
+        of(
+          (b) => b
+            ..passwordGeneratorLength = 0
+            ..passwordGeneratorCharacterSets.add('from a later version'),
+        ),
+        const PasswordRecipe(length: PasswordRecipe.minLength),
       );
     });
   });

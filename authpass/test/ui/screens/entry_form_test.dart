@@ -1,3 +1,5 @@
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
@@ -11,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../util/kdbx3_fixture.dart';
 import '../../util/kdbx4_upgrade_util.dart';
@@ -207,6 +210,38 @@ void main() {
       expect(password, isNot('original'));
       await save(tester);
       expect(entry.getString(KdbxKeyCommon.PASSWORD)!.getText(), password);
+    });
+
+    testWidgets('waits for the generator if the vault changes', (tester) async {
+      final entry = await edit(tester);
+      final bloc = tester.element(find.byType(EntryDetails)).read<KdbxBloc>();
+      void change() => bloc.changeEntries(entry.file, () {});
+      await tester.tap(generate);
+      await tester.pumpAndSettle();
+      // Like with other changes, which wait until the form is done.
+      expect(change, throwsA(isA<StorageConflictException>()));
+      await tester.tap(find.text(loc.generatorUse));
+      await tester.pumpAndSettle();
+      expect(change, throwsA(isA<StorageConflictException>()));
+      await save(tester);
+      expect(
+        entry.getString(KdbxKeyCommon.PASSWORD)!.getText(),
+        copied.single,
+      );
+    });
+
+    testWidgets('does not wait any more once the generator is closed', (
+      tester,
+    ) async {
+      final entry = await edit(tester);
+      final bloc = tester.element(find.byType(EntryDetails)).read<KdbxBloc>();
+      await tester.tap(generate);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      bloc.changeEntries(entry.file, () {});
+      await tester.pumpAndSettle();
+      expect(copied, isEmpty);
     });
 
     testWidgets('can be shown and hidden again', (tester) async {

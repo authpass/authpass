@@ -1,7 +1,7 @@
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
-import 'package:authpass/ui/screens/mail/copy_button.dart';
+import 'package:authpass/ui/widgets/copy_button.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/mail_content.dart';
 import 'package:authpass/utils/secret_clipboard.dart';

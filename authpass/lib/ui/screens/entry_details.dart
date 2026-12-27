@@ -40,7 +40,6 @@ import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/otp_migration.dart';
-import 'package:authpass/utils/password_generator.dart';
 import 'package:authpass/utils/password_strength.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
@@ -2175,13 +2174,7 @@ class _EntryFieldState extends State<EntryField>
     if (!mounted) {
       return;
     }
-    final length = appData.passwordGeneratorLength ?? 16;
-    await _generatedPassword(
-      PasswordGenerator.singleton().generatePassword(
-        CharacterSet.forQuickGeneration(appData.passwordGeneratorCharacterSets),
-        length,
-      ),
-    );
+    await _generatedPassword(appData.passwordRecipe.generate());
   }
 
   bool _isGeneratorOpen = false;
@@ -2203,10 +2196,21 @@ class _EntryFieldState extends State<EntryField>
       return;
     }
     _isGeneratorOpen = true;
-    final password = await showPasswordGenerator(context);
-    _isGeneratorOpen = false;
-    if (password != null && mounted) {
-      await _generatedPassword(password);
+    // A form without changes starts again if the vault changes in the
+    // background. Nobody would be left to take the password.
+    final release = context.read<KdbxBloc>().holdBackgroundRefresh(
+      widget.entry.file,
+    );
+    try {
+      final password = await showPasswordGenerator(context);
+      if (password != null && mounted) {
+        await _generatedPassword(password);
+        // From then on the form has changes, and holds it by itself.
+        await WidgetsBinding.instance.endOfFrame;
+      }
+    } finally {
+      _isGeneratorOpen = false;
+      release();
     }
   }
 

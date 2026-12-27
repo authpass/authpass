@@ -8,6 +8,7 @@ import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/constants.dart';
+import 'package:authpass/utils/password_generator.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/uuid_util.dart';
 import 'package:built_collection/built_collection.dart';
@@ -374,6 +375,26 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
   int? get passwordGeneratorLength;
 
   BuiltSet<String> get passwordGeneratorCharacterSets;
+
+  /// Whether new passwords are made of words.
+  bool? get passwordGeneratorWords;
+
+  /// How the last password was made, which is how the next one starts.
+  PasswordRecipe get passwordRecipe {
+    final sets = CharacterSet.characterSetFromIds(
+      passwordGeneratorCharacterSets,
+    );
+    return PasswordRecipe(
+      isWords: passwordGeneratorWords ?? false,
+      length:
+          passwordGeneratorLength?.clamp(
+            PasswordRecipe.minLength,
+            PasswordRecipe.maxLength,
+          ) ??
+          const PasswordRecipe().length,
+      characterSets: sets.isEmpty ? PasswordRecipe.standardCharacterSets : sets,
+    );
+  }
 
   String? get manualUserType;
 

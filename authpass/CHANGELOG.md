@@ -9,9 +9,9 @@ release notes. Untagged entries go everywhere.
 * A new look, light and dark. Databases are now called vaults.
 * Better search, and favorites.
 * Tap to copy anything in an entry.
-* Drag your fields into order.
-* [android, ios] Swipe to copy a password or username.
-* See how safe your passwords are.
+* Drag fields into order.
+* [android, ios] Swipe entries to copy.
+* See how safe passwords are, or make them from words.
 * AuthPass Cloud mail shows codes and links.
 * Help with your first vault.
 * Import and export CSV files. Thanks to 01000001x01001110x01010011x01001000.

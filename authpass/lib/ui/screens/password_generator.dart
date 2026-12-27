@@ -1,20 +1,15 @@
-import 'dart:math';
-
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
-import 'package:authpass/ui/widgets/primary_button.dart';
-import 'package:authpass/ui/widgets/slide_hide_widget.dart';
-import 'package:authpass/utils/constants.dart';
-import 'package:authpass/utils/dialog_utils.dart';
-import 'package:authpass/utils/extension_methods.dart';
+import 'package:authpass/ui/screens/create_file.dart';
+import 'package:authpass/ui/widgets/copy_button.dart';
 import 'package:authpass/utils/password_generator.dart';
-import 'package:authpass/utils/secret_clipboard.dart';
+import 'package:authpass/utils/password_strength.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:quiver/iterables.dart' as iterables;
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 /// Lets the user choose a new password for the form below, which stays as it
 /// is without one.
@@ -29,370 +24,455 @@ Future<String?> showPasswordGenerator(BuildContext context) =>
       useSafeArea: true,
       builder: (context) => SafeArea(
         top: false,
-        child: Padding(
-          // For the keyboard of the custom length.
-          padding: MediaQuery.viewInsetsOf(context),
-          child: GeneratePassword(
-            doneButtonLabel: AppLocalizations.of(context).generatorUse,
-            doneButtonOnPressed: Navigator.of(context).pop,
-          ),
-        ),
+        child: GeneratePassword(onUse: Navigator.of(context).pop),
       ),
     );
 
 class PasswordGeneratorScreen extends StatelessWidget {
-  const PasswordGeneratorScreen({super.key, this.closes = false});
+  const PasswordGeneratorScreen({super.key});
 
   static Route<void> route() => MaterialPageRoute(
     settings: const RouteSettings(name: '/passwordGenerator'),
-    builder: (context) => const PasswordGeneratorScreen(closes: true),
+    builder: (context) => const PasswordGeneratorScreen(),
   );
 
-  /// Whether saving the default closes it. As a part of the main navigation
-  /// it stays open.
-  final bool closes;
-
   @override
-  Widget build(BuildContext context) {
-    final loc = AppLocalizations.of(context);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(loc.generatePassword),
-      ),
-      body: Align(
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(AppLocalizations.of(context).navGenerator)),
+    body: SafeArea(
+      top: false,
+      child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: Breakpoints.maxTextWidth),
-          child: GeneratePassword(
-            doneButtonLabel: loc.useAsDefault,
-            doneButtonOnPressed: (_) => closes
-                ? Navigator.of(context).pop()
-                : context.showSnackBar(loc.generatorDefaultSaved),
-          ),
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: const GeneratePassword(),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
+/// Makes passwords until one is taken. The next one starts with the same
+/// settings.
 class GeneratePassword extends StatefulWidget {
-  const GeneratePassword({
-    super.key,
-    this.doneButtonIcon,
-    required this.doneButtonLabel,
-    this.doneButtonOnPressed,
-  });
+  const GeneratePassword({super.key, this.onUse});
 
-  final Icon? doneButtonIcon;
-  final String doneButtonLabel;
-  final void Function(String? password)? doneButtonOnPressed;
+  /// Takes the password. Null if there is only the clipboard to take it.
+  final ValueChanged<String>? onUse;
 
   @override
-  _GeneratePasswordState createState() => _GeneratePasswordState();
+  State<GeneratePassword> createState() => _GeneratePasswordState();
 }
 
 class _GeneratePasswordState extends State<GeneratePassword> {
-  static Map<String, CharacterSet> characterSets(AppLocalizations loc) => {
-    loc.characterSetLowerCase: CharacterSet.alphabetAsciiLowerCase,
-    loc.characterSetUpperCase: CharacterSet.alphabetAsciiUpperCase,
-    loc.characterSetNumeric: CharacterSet.numeric,
-    loc.characterSetUmlauts: CharacterSet.alphabetUmlauts,
-    loc.characterSetSpecial: CharacterSet.specialCharacters,
-  };
+  static const _maxSliderLength = 40;
 
-  late Map<String, CharacterSet> _characterSets;
-
-  static const _defaultCharacterSets = {
-    CharacterSet.alphabetAsciiLowerCase,
-    CharacterSet.alphabetAsciiUpperCase,
-    CharacterSet.numeric,
-  };
-
-  static const int passwordLengthMin = 5;
-  static const int passwordLengthMax = 40;
-
-  /// prevent people from crashing the app.
-  static const int passwordLengthCustomMax = 10000;
-
-  final Set<CharacterSet?> _selectedCharacterSet = Set.of(
-    _defaultCharacterSets,
-  );
-
-  String? _password;
-  int? _passwordLength = 20;
-  final _passwordLengthCustom = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-  }
+  /// The settings of the last password, wherever it was made.
+  PasswordRecipe? _stored;
+  late PasswordRecipe _recipe;
+  late String _password;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final appData = Provider.of<AppData>(context);
-    _passwordLength = appData.passwordGeneratorLength ?? _passwordLength;
-    if (appData.passwordGeneratorCharacterSets.isNotEmpty) {
-      _selectedCharacterSet
-        ..clear()
-        ..addAll(
-          CharacterSet.characterSetFromIds(
-            appData.passwordGeneratorCharacterSets,
-          ),
-        );
+    final stored = Provider.of<AppData>(context).passwordRecipe;
+    // Everything else in there must not replace the password.
+    if (stored == _stored) {
+      return;
     }
-    _characterSets = characterSets(AppLocalizations.of(context));
-    _generatePassword();
+    final isFirst = _stored == null;
+    _stored = stored;
+    if (isFirst || stored != _recipe) {
+      _recipe = stored;
+      _password = stored.generate();
+    }
   }
 
-  void _generatePassword() {
-    setState(() {
-      _password = PasswordGenerator.singleton().generatePassword(
-        CharacterSetCollection(_selectedCharacterSet.toList()),
-        _passwordLength!,
-      );
-    });
+  void _change(PasswordRecipe recipe) {
+    if (recipe != _recipe) {
+      setState(() {
+        _recipe = recipe;
+        _password = recipe.generate();
+      });
+    }
+  }
+
+  void _remember() {
+    if (_recipe == _stored) {
+      return;
+    }
+    final recipe = _recipe;
+    context.read<AppDataBloc>().update(
+      (b, appData) => b
+        ..passwordGeneratorWords = recipe.isWords
+        ..passwordGeneratorLength = recipe.length
+        ..passwordGeneratorCharacterSets.replace(
+          recipe.characterSets.map(CharacterSet.characterSetIdFor),
+        ),
+    );
+  }
+
+  Future<void> _typeLength() async {
+    final length = await showDialog<int>(
+      context: context,
+      routeSettings: const RouteSettings(name: '/dialog/passwordLength'),
+      builder: (_) => _LengthDialog(length: _recipe.length),
+    );
+    if (length != null && mounted) {
+      _change(_recipe.copyWith(length: length));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final isWords = _recipe.isWords;
     return SingleChildScrollView(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              child: InkWell(
-                onTap: () async {
-                  await copySecret(_password ?? CharConstants.empty);
-                  if (!context.mounted) {
-                    return;
-                  }
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar(reason: SnackBarClosedReason.remove)
-                    ..showSnackBar(
-                      SnackBar(content: Text(loc.copiedToClipboard)),
-                    );
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _PasswordPanel(password: _password),
+          const SizedBox(height: 14),
+          PasswordStrengthDisplay(
+            strength: PasswordRating.of(_password),
+            compact: true,
+          ),
+          const SizedBox(height: 18),
+          _Buttons(
+            first: switch (widget.onUse) {
+              null => CopyButton(
+                text: _password,
+                isSecret: true,
+                onCopied: _remember,
+                style: _Buttons.style,
+              ),
+              final onUse => FilledButton.icon(
+                style: _Buttons.style,
+                icon: const Icon(AppIcons.check, size: 20),
+                label: Text(loc.generatorUse),
+                onPressed: () {
+                  _remember();
+                  onUse(_password);
                 },
-                child: InputDecorator(
-                  decoration: InputDecoration(
-                    border: const OutlineInputBorder(),
-                    labelText: loc.generatorPassword,
-                    suffixIcon: const Icon(AppIcons.copy),
-                    // contentPadding: EdgeInsets.fromLTRB(12, 12, 12, 20),
-                    // alignLabelWithHint: true,
-                    hintMaxLines: 1,
-                    // isDense: true,
-                  ),
-                  child: Text(
-                    _password!,
-                    style: AuthPassTheme.monoStyle,
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                  ),
-                ),
               ),
+            },
+            second: FilledButton.tonalIcon(
+              style: _Buttons.style,
+              icon: const Icon(AppIcons.generate, size: 20),
+              label: Text(loc.generatorAnother),
+              onPressed: () => setState(() => _password = _recipe.generate()),
             ),
-            SimpleGridWidget(
-              children: _characterSets.entries
-                  .map<Widget>(
-                    (entry) => OptionToggleTile(
-                      label: entry.key.replaceFirst(' (', '\n('), // NON-NLS
-                      value: _selectedCharacterSet.contains(entry.value),
-                      onChanged: (val) {
-                        setState(() {
-                          if (val) {
-                            _selectedCharacterSet.add(entry.value);
-                          } else {
-                            _selectedCharacterSet.remove(entry.value);
-                          }
-                          _generatePassword();
-                        });
-                      },
-                    ),
-                  )
-                  .toList(),
+          ),
+          const SizedBox(height: 18),
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            style: const ButtonStyle(
+              minimumSize: WidgetStatePropertyAll(Size(0, 48)),
             ),
-            // Larger text would leave no room for the slider.
-            MediaQuery.withClampedTextScaling(
-              maxScaleFactor: 1.5,
-              child: Row(
-                children: <Widget>[
-                  const SizedBox(width: 16),
-                  Text(loc.length),
-                  Expanded(
-                    child: Slider(
-                      value: min(
-                        _passwordLength!.toDouble(),
-                        passwordLengthMax.toDouble(),
-                      ),
-                      min: passwordLengthMin.toDouble(),
-                      max: passwordLengthMax.toDouble(),
-                      divisions: (passwordLengthMax - passwordLengthMin),
-                      label: _passwordLength.toString(),
-                      onChanged: (val) {
-                        setState(() {
-                          _passwordLength = val.round();
-                          _generatePassword();
-                          if (_passwordLength == passwordLengthMax &&
-                              _passwordLengthCustom.text.isEmpty) {
-                            _passwordLengthCustom.text = passwordLengthMax
-                                .toString();
-                          }
-                        });
-                      },
-                    ),
-                  ),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minWidth: 32),
-                    child: Text(_passwordLength.toString()),
-                  ),
-                  const SizedBox(width: 16),
-                ],
-              ),
+            segments: [
+              ButtonSegment(value: false, label: Text(loc.generatorCharacters)),
+              ButtonSegment(value: true, label: Text(loc.generatorWords)),
+            ],
+            selected: {isWords},
+            onSelectionChanged: (selected) =>
+                _change(_recipe.copyWith(isWords: selected.single)),
+          ),
+          const SizedBox(height: 14),
+          if (isWords) ...[
+            Text(loc.generatorWordsHint),
+          ] else ...[
+            ..._buildLength(loc),
+            _buildSwitch(loc.characterSetNumeric, CharacterSet.numeric),
+            const Divider(height: 1),
+            _buildSwitch(
+              loc.characterSetSpecial,
+              CharacterSet.specialCharacters,
             ),
-            SlideHideWidget(
-              hide: _passwordLength! < passwordLengthMax.toDouble(),
+            const Divider(height: 1),
+            _buildLetters(loc),
+          ],
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildLength(AppLocalizations loc) {
+    final theme = Theme.of(context);
+    final length = _recipe.length;
+    return [
+      Row(
+        children: [
+          Expanded(
+            child: ExcludeSemantics(
+              child: Text(loc.length, style: theme.textTheme.titleMedium),
+            ),
+          ),
+          Tooltip(
+            message: loc.customLength,
+            child: InkWell(
+              onTap: _typeLength,
+              borderRadius: BorderRadius.circular(6),
               child: Container(
-                alignment: Alignment.center,
-                padding: const EdgeInsets.only(bottom: 16),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 200),
-                  child: TextField(
-                    decoration: InputDecoration(
-                      border: const OutlineInputBorder(),
-                      isDense: true,
-                      labelText: loc.customLength,
-                      helperText: loc.customLengthHelperText(passwordLengthMax),
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                alignment: AlignmentDirectional.centerEnd,
+                child: Text(
+                  length.toString(),
+                  style: AuthPassTheme.monoStyle.merge(
+                    theme.textTheme.titleMedium?.copyWith(
+                      fontFamily: AuthPassTheme.monoFontFamily,
+                      fontWeight: FontWeight.w700,
+                      decoration: TextDecoration.underline,
+                      decorationStyle: TextDecorationStyle.dashed,
+                      decorationColor: theme.colorScheme.outline,
                     ),
-                    controller: _passwordLengthCustom,
-                    keyboardType: const TextInputType.numberWithOptions(),
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    textAlign: TextAlign.right,
-                    onChanged: (value) {
-                      int.tryParse(value)?.let((number) {
-                        if (number > passwordLengthMax &&
-                            number <= passwordLengthCustomMax) {
-                          setState(() {
-                            _passwordLength = number;
-                            _generatePassword();
-                          });
-                        }
-                      });
-                    },
                   ),
                 ),
               ),
             ),
-            ...?(widget.doneButtonOnPressed == null
-                ? null
-                : [
-                    Center(
-                      child: PrimaryButton(
-                        onPressed: () {
-                          final appDataBloc = Provider.of<AppDataBloc>(
-                            context,
-                            listen: false,
-                          );
-                          appDataBloc.update(
-                            (b, appData) => b
-                              ..passwordGeneratorLength = _passwordLength
-                              ..passwordGeneratorCharacterSets.replace(
-                                _selectedCharacterSet.map<String>(
-                                  (set) => CharacterSet.characterSetIdFor(set),
-                                ),
-                              ),
-                          );
-                          widget.doneButtonOnPressed!(_password);
-                        },
-                        icon:
-                            widget.doneButtonIcon ??
-                            const Icon(AppIcons.checkCircle),
-                        large: false,
-                        child: Text(widget.doneButtonLabel),
-                      ),
-                    ),
-                  ]),
-          ],
+          ),
+        ],
+      ),
+      MergeSemantics(
+        child: Semantics(
+          label: loc.length,
+          child: Slider(
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+            value: length
+                .clamp(PasswordRecipe.minLength, _maxSliderLength)
+                .toDouble(),
+            min: PasswordRecipe.minLength.toDouble(),
+            max: _maxSliderLength.toDouble(),
+            divisions: _maxSliderLength - PasswordRecipe.minLength,
+            semanticFormatterCallback: (_) => length.toString(),
+            onChanged: (value) =>
+                _change(_recipe.copyWith(length: value.round())),
+          ),
         ),
       ),
-    );
+      const SizedBox(height: 6),
+    ];
   }
-}
 
-class SimpleGridWidget extends StatelessWidget {
-  const SimpleGridWidget({
-    super.key,
-    this.columns = 2,
-    required this.children,
-  });
-
-  final int columns;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: iterables
-          .partition(
-            children.followedBy(
-              List.generate(children.length % columns, (_) => Container()),
-            ),
-            columns,
-          )
-          .map(
-            (partition) => Row(
-              mainAxisSize: MainAxisSize.max,
-              children: partition
-                  .map((child) => Expanded(child: child))
-                  .toList(),
-            ),
-          )
-          .toList(),
-    );
-  }
-}
-
-class OptionToggleTile extends StatelessWidget {
-  const OptionToggleTile({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String label;
-  final bool value;
-  final void Function(bool value) onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () {
-        onChanged(!value);
-      },
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 0.0),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Checkbox(value: value, onChanged: (value) => onChanged(value!)),
-            Expanded(
-              child: Text(
-                label,
-                style: Theme.of(context).textTheme.titleMedium,
+  Widget _buildSwitch(String label, CharacterSet set) {
+    final sets = _recipe.characterSets;
+    final isOn = sets.contains(set);
+    return SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(label),
+      value: isOn,
+      // There has to be something left to choose from.
+      onChanged: isOn && sets.length == 1
+          ? null
+          : (value) => _change(
+              _recipe.copyWith(
+                characterSets: value ? {...sets, set} : sets.difference({set}),
               ),
             ),
-            // Switch(value: value, onChanged: onChanged),
-          ],
+    );
+  }
+
+  /// Only few websites need something else than the default.
+  Widget _buildLetters(AppLocalizations loc) {
+    final sets = _recipe.characterSets;
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      shape: const Border(),
+      collapsedShape: const Border(),
+      title: Text(loc.generatorLetters),
+      initiallyExpanded:
+          !sets.contains(CharacterSet.alphabetAsciiLowerCase) ||
+          !sets.contains(CharacterSet.alphabetAsciiUpperCase) ||
+          sets.contains(CharacterSet.alphabetUmlauts),
+      children: [
+        _buildSwitch(
+          loc.characterSetLowerCase,
+          CharacterSet.alphabetAsciiLowerCase,
+        ),
+        _buildSwitch(
+          loc.characterSetUpperCase,
+          CharacterSet.alphabetAsciiUpperCase,
+        ),
+        _buildSwitch(loc.characterSetUmlauts, CharacterSet.alphabetUmlauts),
+      ],
+    );
+  }
+}
+
+/// The password in large letters, with other colors for what is easy to mix up
+/// with a letter.
+class _PasswordPanel extends StatelessWidget {
+  const _PasswordPanel({required this.password});
+
+  final String password;
+
+  @NonNls
+  static final _parts = RegExp(r'(\d+)|([^\p{L}\d]+)', unicode: true);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final spans = <TextSpan>[];
+    password.splitMapJoin(
+      _parts,
+      onMatch: (match) {
+        spans.add(
+          TextSpan(
+            text: match[0],
+            style: TextStyle(
+              color: match[1] == null ? colors.error : colors.primary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        );
+        return match[0]!;
+      },
+      onNonMatch: (letters) {
+        spans.add(TextSpan(text: letters));
+        return letters;
+      },
+    );
+    return Semantics(
+      container: true,
+      label: AppLocalizations.of(context).generatorPassword,
+      value: password,
+      excludeSemantics: true,
+      child: Container(
+        // Two lines, so that nothing below moves with the usual lengths.
+        constraints: const BoxConstraints(minHeight: 108, maxHeight: 220),
+        decoration: BoxDecoration(
+          color: colors.surfaceContainer,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          // No higher than the password needs.
+          heightFactor: 1,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+            // Passwords are read from left to right in every language.
+            child: Text.rich(
+              TextSpan(children: spans),
+              textDirection: TextDirection.ltr,
+              style: AuthPassTheme.monoStyle.copyWith(
+                fontSize: 22,
+                height: 1.5,
+                color: colors.onSurface,
+              ),
+            ),
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// Two buttons next to each other, or below each other for large text.
+class _Buttons extends StatelessWidget {
+  const _Buttons({required this.first, required this.second});
+
+  final Widget first;
+  final Widget second;
+
+  static final style = FilledButton.styleFrom(minimumSize: const Size(0, 48));
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) =>
+        constraints.maxWidth / MediaQuery.textScalerOf(context).scale(1) < 280
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [first, const SizedBox(height: 10), second],
+          )
+        : Row(
+            children: [
+              Expanded(child: first),
+              const SizedBox(width: 10),
+              Expanded(child: second),
+            ],
+          ),
+  );
+}
+
+/// Asks for a length, which can be longer than the slider allows.
+class _LengthDialog extends StatefulWidget {
+  const _LengthDialog({required this.length});
+
+  final int length;
+
+  @override
+  State<_LengthDialog> createState() => _LengthDialogState();
+}
+
+class _LengthDialogState extends State<_LengthDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final text = widget.length.toString();
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection(baseOffset: 0, extentOffset: text.length),
+    );
+  }
+
+  /// Null if it isn't allowed.
+  int? get _length => switch (int.tryParse(_controller.text)) {
+    final length?
+        when length >= PasswordRecipe.minLength &&
+            length <= PasswordRecipe.maxLength =>
+      length,
+    _ => null,
+  };
+
+  void _submit() {
+    if (_length case final length?) {
+      Navigator.of(context).pop(length);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final materialLoc = MaterialLocalizations.of(context);
+    return AlertDialog(
+      title: Text(loc.customLength),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(5),
+        ],
+        decoration: InputDecoration(
+          labelText: loc.length,
+          helperText: loc.generatorLengthRange(
+            PasswordRecipe.minLength,
+            PasswordRecipe.maxLength,
+          ),
+        ),
+        onChanged: (_) => setState(() {}),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(materialLoc.cancelButtonLabel),
+        ),
+        TextButton(
+          onPressed: _length == null ? null : _submit,
+          child: Text(materialLoc.okButtonLabel),
+        ),
+      ],
     );
   }
 }
