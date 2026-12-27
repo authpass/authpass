@@ -51,6 +51,9 @@ import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:kdbx/kdbx.dart';
+// The package has no other way to drop a leftover save counter.
+// ignore: implementation_imports
+import 'package:kdbx/src/utils/sequence.dart' show TimeSequence;
 import 'package:logging/logging.dart';
 // Pointy Castle exposes the constant-time comparison in this utility library.
 // ignore: implementation_imports
@@ -415,6 +418,26 @@ class _NewEntry {
 /// How a save for the browser extension or another app ended. After a
 /// [conflict], storage has a version of the file which is not loaded yet.
 enum _AutofillSave { saved, conflict, failed }
+
+/// Why a vault can't take a login or passkey from another app right now.
+enum SavedEntryProblem {
+  /// AutoFill may not use this vault.
+  excluded,
+  readOnly,
+
+  /// Saving would also store what the user is still editing.
+  unsavedEdits,
+
+  /// Without the current file, nobody knows what is in there already.
+  unreachable,
+
+  /// Another save is running.
+  busy,
+
+  /// The entry is not what it was. Decide again, the current one is loaded.
+  changed,
+  failed,
+}
 
 class OpenedKdbxFiles {
   OpenedKdbxFiles(Map<FileSource, KdbxOpenedFile> files)
@@ -3156,7 +3179,13 @@ class KdbxBloc {
 
   /// Saves [file] and tells whether storage has its current state now, or
   /// whether it changed elsewhere. Never merges.
-  Future<_AutofillSave> _saveAutofill(KdbxFile file) async {
+  ///
+  /// [takeBack] is called while no other save can run, if storage did not
+  /// accept the write. If the save fails before that, it is not called.
+  Future<_AutofillSave> _saveAutofill(
+    KdbxFile file, {
+    VoidCallback? takeBack,
+  }) async {
     var written = false;
     try {
       // A failed save would leave a stamp behind as an unsaved change of the
@@ -3168,6 +3197,11 @@ class KdbxBloc {
           allowMerge: false,
           stampSettings: false,
           onWritten: () => written = true,
+          onGivenUp: () {
+            if (!written) {
+              takeBack?.call();
+            }
+          },
         ),
       );
       return _AutofillSave.saved;
@@ -3186,16 +3220,31 @@ class KdbxBloc {
   /// save merges it first, and nobody is editing here. Neither does the save
   /// counter, which a failed save leaves changed. Any other unsaved setting
   /// does, above all a master password whose change could not be saved.
-  bool canAddSavedEntry(KdbxFile file) {
+  bool canAddSavedEntry(KdbxFile file) => savedEntryProblem(file) == null;
+
+  /// Why [canAddSavedEntry] is false, or null.
+  SavedEntryProblem? savedEntryProblem(KdbxFile file) {
     final opened = _openedFileFor(file);
-    return opened != null &&
-        opened.fileSource.supportsWrite &&
-        opened.openedFile.autofillEnabledOrDefault &&
-        file.duplicateUuidsOnOpen.isEmpty &&
-        _pendingForms[file]?.isNotEmpty != true &&
-        !file.hasChangesToSave &&
-        !file.saveLock.locked &&
-        (_activeSaves[file] ?? 0) == 0;
+    if (opened == null) {
+      return SavedEntryProblem.failed;
+    }
+    if (!opened.openedFile.autofillEnabledOrDefault) {
+      return SavedEntryProblem.excluded;
+    }
+    if (!opened.fileSource.supportsWrite) {
+      return SavedEntryProblem.readOnly;
+    }
+    if (file.duplicateUuidsOnOpen.isNotEmpty) {
+      return SavedEntryProblem.failed;
+    }
+    // While a save runs, what it stores still counts as unsaved.
+    if (file.saveLock.locked || (_activeSaves[file] ?? 0) != 0) {
+      return SavedEntryProblem.busy;
+    }
+    if (_pendingForms[file]?.isNotEmpty == true || file.hasChangesToSave) {
+      return SavedEntryProblem.unsavedEdits;
+    }
+    return null;
   }
 
   /// Loads the current file from where it lives, so that a decision about a new
@@ -3204,25 +3253,30 @@ class KdbxBloc {
   ///
   /// This replaces the open copy instead of merging, because a merge leaves
   /// unsaved changes which look like edits of the user.
-  Future<bool> refreshForSavedEntry(KdbxFile file) async {
+  Future<bool> refreshForSavedEntry(KdbxFile file) async =>
+      await prepareSavedEntry(file) == null;
+
+  /// Like [refreshForSavedEntry], but returns what is in the way, or null.
+  Future<SavedEntryProblem?> prepareSavedEntry(KdbxFile file) async {
     // The refresh after opening a cached file can finish first. What was
     // downloaded here may then be older, so start again.
+    SavedEntryProblem? problem;
     for (var attempt = 0; attempt < 3; attempt++) {
       final accepted = _openedFileFor(file)?._acceptedOrigin;
-      if (await _refreshForSavedEntry(file)) {
-        return true;
-      }
-      if (identical(_openedFileFor(file)?._acceptedOrigin, accepted)) {
-        return false;
+      problem = await _prepareSavedEntry(file);
+      if (problem == null ||
+          identical(_openedFileFor(file)?._acceptedOrigin, accepted)) {
+        return problem;
       }
     }
-    return false;
+    return problem;
   }
 
-  Future<bool> _refreshForSavedEntry(KdbxFile file) async {
+  Future<SavedEntryProblem?> _prepareSavedEntry(KdbxFile file) async {
     final opened = _openedFileFor(file);
-    if (opened == null || !canAddSavedEntry(file)) {
-      return false;
+    final problem = savedEntryProblem(file);
+    if (opened == null || problem != null) {
+      return problem;
     }
     final source = opened.fileSource;
     final accepted = opened._acceptedOrigin;
@@ -3234,28 +3288,93 @@ class KdbxBloc {
           canAddSavedEntry(file);
     }
 
+    final FileContent origin;
     try {
-      final origin = await source.content(updateCache: false).last;
-      if (origin.source != FileContentSource.origin || !isCurrent()) {
-        return false;
+      origin = await source.content(updateCache: false).last;
+    } catch (_) {
+      // The file source has logged a failed download.
+      return SavedEntryProblem.unreachable;
+    }
+    if (origin.source != FileContentSource.origin) {
+      return SavedEntryProblem.unreachable;
+    }
+    try {
+      if (!isCurrent()) {
+        return savedEntryProblem(file) ?? SavedEntryProblem.failed;
       }
       if (ByteUtils.eq(origin.content, accepted.content)) {
-        return true;
+        if (!mapEquals(origin.metadata, accepted.metadata)) {
+          // The same bytes can have a new revision, and storage only accepts
+          // the next save with that one.
+          _recordAcceptedContent(opened, origin, replacesVaultBytes: false);
+        }
+        return null;
       }
       // Without an ETag, only this makes the next save merge the new file.
       _needsReconciliation[accepted] = true;
       if (file.isDirty) {
-        // The counter of a failed save. The next save merges.
-        return true;
+        // Only the counter of a failed save, see [savedEntryProblem]. It must
+        // not keep the new file from being loaded.
+        file.body.meta.customData.clean(TimeSequence.now());
       }
       if (!await _replaceWithOrigin(opened, origin, isCurrent)) {
-        return false;
+        return savedEntryProblem(file) ?? SavedEntryProblem.failed;
       }
     } catch (_) {
-      // The file source has logged a failed download.
-      return false;
+      // For example another master password.
+      return SavedEntryProblem.failed;
     }
-    return canAddSavedEntry(file);
+    return savedEntryProblem(file);
+  }
+
+  /// Replaces the password of [entry] and saves it where the file lives. Never
+  /// merges, because the user agreed to change the entry as it is now.
+  ///
+  /// Returns null only once storage has acknowledged it. Otherwise the entry has
+  /// its old password, time and history again, and nothing is left to save.
+  /// After [SavedEntryProblem.changed] the user has to be asked again. Loading
+  /// what is there then may take [loadLimit].
+  Future<SavedEntryProblem?> updateSavedPassword(
+    KdbxEntry entry,
+    String password, {
+    required Duration loadLimit,
+  }) async {
+    final file = entry.file;
+    final problem = savedEntryProblem(file);
+    if (problem != null) {
+      return problem;
+    }
+    if (entry.isRemovedByMerge || entry.isInRecycleBin()) {
+      return SavedEntryProblem.changed;
+    }
+    final before = _openedFileFor(file)?._acceptedOrigin;
+    final result = await _saveAutofillField(
+      entry,
+      KdbxKeyCommon.PASSWORD,
+      ProtectedValue.fromString(password),
+    );
+    switch (result) {
+      case _AutofillSave.saved:
+        return null;
+      case _AutofillSave.failed:
+        return SavedEntryProblem.failed;
+      case _AutofillSave.conflict:
+        final problem = await prepareSavedEntry(file).timeout(
+          loadLimit,
+          onTimeout: () => SavedEntryProblem.unreachable,
+        );
+        if (problem != null) {
+          return problem;
+        }
+        final accepted = _openedFileFor(file)?._acceptedOrigin;
+        // If it is still the same file, there is nothing new to decide, and
+        // asking again could go on forever.
+        return before == null ||
+                accepted == null ||
+                ByteUtils.eq(before.content, accepted.content)
+            ? SavedEntryProblem.failed
+            : SavedEntryProblem.changed;
+    }
   }
 
   /// Adds an entry to the root group and saves it where the file lives.
@@ -3276,6 +3395,22 @@ class KdbxBloc {
     group.addEntry(entry);
     final groupData = _groupData(group);
     var written = false;
+    var takenBack = false;
+    void takeBack() {
+      if (written || takenBack) {
+        return;
+      }
+      takenBack = true;
+      if (_openedFileFor(file) != null && !entry.isRemovedByMerge) {
+        final untouched = _groupData(group) == groupData;
+        file.deletePermanently(entry);
+        file.markClean([
+          entry,
+          if (untouched) ...[group],
+        ]);
+      }
+    }
+
     try {
       // As in [_saveAutofill], a failed save must not leave a stamp behind.
       await _markedSave(
@@ -3284,24 +3419,16 @@ class KdbxBloc {
           file,
           stampSettings: false,
           onWritten: () => written = true,
+          // Another save can be waiting, and must not store the entry.
+          onGivenUp: takeBack,
         ),
       );
     } catch (_) {
       // Analytics or mirror updates can fail after storage acknowledged the
       // write. The file source has logged any other error.
     }
-    if (written && !entry.isRemovedByMerge) {
-      return true;
-    }
-    if (_openedFileFor(file) != null && !entry.isRemovedByMerge) {
-      final untouched = _groupData(group) == groupData;
-      file.deletePermanently(entry);
-      file.markClean([
-        entry,
-        if (untouched) ...[group],
-      ]);
-    }
-    return false;
+    takeBack();
+    return written && !entry.isRemovedByMerge;
   }
 
   @NonNls
@@ -3323,31 +3450,49 @@ class KdbxBloc {
         key = KdbxKey('KP2A_URL_${index++}');
       }
     }
-    final value = PlainValue(url);
+    return _saveAutofillField(entry, key, PlainValue(url));
+  }
+
+  /// Sets one field and saves the file. Takes the change back if it was not
+  /// saved.
+  Future<_AutofillSave> _saveAutofillField(
+    KdbxEntry entry,
+    KdbxKey key,
+    StringValue value,
+  ) async {
     final before = _entryData(entry);
     final previous = entry.getString(key);
     final history = entry.history.toList();
     final modified = entry.times.lastModificationTime.get();
+    var takenBack = false;
+    void takeBack() {
+      if (takenBack) {
+        return;
+      }
+      takenBack = true;
+      // Do not leave a failed value active, or undo a subsequent user edit.
+      if (identical(entry.getString(key), value)) {
+        entry.setString(key, previous);
+      }
+      if (entry.file.dirtyObjects.contains(entry) &&
+          !entry.isRemovedByMerge &&
+          listEquals(_entryData(entry), before)) {
+        // Nothing else changed, so there is nothing to save either. With its
+        // new time the entry would win a merge against a real edit made on
+        // another device.
+        entry.history
+          ..clear()
+          ..addAll(history);
+        entry.times.lastModificationTime.set(modified);
+        entry.file.markClean([entry]);
+      }
+    }
+
     entry.setString(key, value);
-    final result = await _saveAutofill(entry.file);
-    if (result == _AutofillSave.saved) {
-      return result;
-    }
-    // Do not leave a failed link active, or undo a subsequent user edit.
-    if (identical(entry.getString(key), value)) {
-      entry.setString(key, previous);
-    }
-    if (entry.file.dirtyObjects.contains(entry) &&
-        !entry.isRemovedByMerge &&
-        listEquals(_entryData(entry), before)) {
-      // Nothing else changed, so there is nothing to save either. With its
-      // new time the entry would win a merge against a real edit made on
-      // another device.
-      entry.history
-        ..clear()
-        ..addAll(history);
-      entry.times.lastModificationTime.set(modified);
-      entry.file.markClean([entry]);
+    // Another save can be waiting, and must not store the value either.
+    final result = await _saveAutofill(entry.file, takeBack: takeBack);
+    if (result != _AutofillSave.saved) {
+      takeBack();
     }
     return result;
   }
@@ -3421,6 +3566,8 @@ class KdbxBloc {
     bool allowMerge = true,
     bool stampSettings = true,
     VoidCallback? onWritten,
+    // Called inside the lock after a failed write, unless a merge follows.
+    VoidCallback? onGivenUp,
   }) async {
     if (updateCredentials != null || updateProtection != null) {
       // A save takes these from the open file when it is its turn. So the new
@@ -3555,6 +3702,9 @@ class KdbxBloc {
               // must not write the new password.
               undoPasswordChange(e);
               undoProtectionChange(e);
+              if (!allowMerge || e is! StorageConflictException) {
+                onGivenUp?.call();
+              }
               rethrow;
             }
           },
@@ -3626,6 +3776,9 @@ class KdbxBloc {
             fileSource.isLeftover(content.content, acceptedAtStart.content))) {
       checkCurrent();
       return persist(origin: content);
+    }
+    if (!allowMerge) {
+      throw StorageConflictException('Origin has changed'); // NON-NLS
     }
     while (file.saveLock.locked) {
       await file.saveLock.synchronized(() {});

@@ -59,6 +59,9 @@ class UpgradeFileSource extends FileSource {
   Completer<void>? loadGate;
   final written = <Uint8List>[];
 
+  /// Called right before storage looks at the revision.
+  Future<void> Function()? beforeWrite;
+
   /// Called while the file is written, before storage acknowledges it.
   FutureOr<void> Function()? duringWrite;
 
@@ -95,6 +98,7 @@ class UpgradeFileSource extends FileSource {
     if (failWrite) {
       throw StateError('offline');
     }
+    await beforeWrite?.call();
     if (conflictOnWrite ||
         knowsRevisions && previousMetadata?['revision'] != revision) {
       throw StorageConflictException('synthetic');
