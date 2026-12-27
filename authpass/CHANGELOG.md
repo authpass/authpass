@@ -25,6 +25,7 @@ release notes. Untagged entries go everywhere.
 * [android] Google Drive: choose your vaults again.
 * [ios, linux, macos, windows] Google Drive: AuthPass only gets access to the vaults you choose. On an iPhone, iPad or Mac, choose the vaults you already use once more.
 * [ios, linux, macos, windows] Google Drive: a new vault shows its name, no longer a long ID.
+* [ios, linux, macos, windows] Without a connection, AuthPass says how old the copy of your vault is, and loads the current one later.
 * [linux] Fill logins and one-time codes in Chrome with the AuthPass extension. Needs Chrome from google.com. Not in the Snap or Flatpak.
 * [macos, windows] Chrome: AuthPass can remember another address of the same website, but no longer a different website. You can still add one to the entry.
 * [web] Fix opening and saving vaults in the KDBX 3 format that have attachments.

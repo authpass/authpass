@@ -208,7 +208,11 @@ class _ImportComparisonScreenState extends State<ImportComparisonScreen>
           }
           _hasFailed = !_isApplied;
           if (mounted) {
-            saveAgain = await DialogUtils.showSaveError(context, error);
+            saveAgain = await DialogUtils.showSaveError(
+              context,
+              error,
+              change: _isApplied ? UnsavedChange.kept : UnsavedChange.undone,
+            );
           } else {
             messenger.showSnackBar(
               SnackBar(content: Text(loc.errorWhileSavingTitle)),

@@ -130,6 +130,13 @@ Future<void> startApp(Env env) async {
 
   FutureTaskStateMixin.defaultShowErrorDialog = (error) {
     navigatorKey.currentState?.overlay?.context.let((context) {
+      if (error.error case StorageUnreachableException(:final storageName)) {
+        DialogUtils.showNoConnection(
+          context,
+          AppLocalizations.of(context).noConnectionText(storageName),
+        );
+        return;
+      }
       // All tasks which need a key also save.
       if (error.error
           case final Object cause && StoredFileUnreadableException() ||
@@ -154,6 +161,13 @@ Future<void> startApp(Env env) async {
     navigatorKey.currentState?.overlay?.context.let((context) {
       if (error is StoredFileUnreadableException) {
         DialogUtils.showSaveError(context, error);
+        return;
+      }
+      if (error is StorageUnreachableException) {
+        DialogUtils.showNoConnection(
+          context,
+          AppLocalizations.of(context).noConnectionText(error.storageName),
+        );
         return;
       }
       String? message = 'Unexpected error: $errorString'; // NON-NLS
