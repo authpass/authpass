@@ -145,6 +145,17 @@ No change in behavior. Passkey tests pass unchanged.
 - `PasskeyUnlockScreen` and `AndroidPopupSession.isPasskey` become general enough for
   a second kind of session.
 
+**Left for the numbers that need it.** Number 2 was built for one save per window.
+Undo, "Try again" and the lock need more:
+
+- `VaultUnlockActivity` never ends a save: `saving` stays set, Back stays blocked on
+  Android 13 and later, and `version` is the old one, so `onlyWriter()` says no from
+  then on. It needs an `endSaving()`.
+- A session name that Dart doesn't know in `UnlockRequest` opens the whole app in that
+  window. Add a test for the names when the save window gets its own.
+- `ignoreBack()` does nothing on Android 12. A plain activity such as `SaveActivity`
+  has to override `onBackPressed` itself.
+
 ## 3. Recognize forms and ask
 
 **`savePlan`** next to `popupPlan`. Both use one walk over the form, so that they
@@ -184,6 +195,37 @@ nobody can reach this in a release.
 
 Tests: each kind of form, every answer with and without the switch, the compatibility
 mode, a changed client state, bullets.
+
+**As built.** `PopupForm` is the walk, and `SavePlan.kt` has the rest. In a debug build,
+adb turns the switch on, and with `false` off:
+
+```bash
+adb shell am broadcast -n design.codeux.authpass.dev.debug/design.codeux.authpass.OfferSaveReceiver --ez on true
+```
+
+- **An earlier form isn't lost.** If AuthPass gives no answer to a later form of the
+  same screen, Android forgets the earlier one, or passes on both. So an answer to a
+  form that can't be saved repeats the earlier `SaveInfo`, and `onSaveRequest` looks
+  for the form that the client state belongs to. An example is a password that somebody
+  makes visible, and then goes to the next field.
+- **An app that clears its form when it is sent.** Since Android 15 only the required
+  field keeps its text then. An empty second password therefore doesn't count as
+  different, and the username is missing, so the window of number 4 asks for it.
+- Saving is stricter than filling in one point: a password field that is named like a
+  code or a card, such as "cvv", is no login. "pin" is one.
+- A sign-up is also refused if the page has a hidden field for the current password, or
+  if its form is called something like "change", "reset" or "forgot". An app doesn't
+  tell such names, so there only the hints count.
+- If a page has several forms, the username must be in the same one as the password.
+- A field that is only marked as an email address isn't a username, as for filling. A
+  login by email then has no username, and the window of number 4 has to ask for it.
+  That may be often. Look at it on the phone before number 9: the text of that field
+  could be the suggestion.
+- **`onSaveRequest` must never throw,** not in number 4 either. That ends the process
+  and loses the login. Store the [marker](#never-lose-one-silently) before anything
+  that can fail.
+- Not tried on a phone yet: a sign-up that now gets an answer, what Android shows as
+  the question, and whether it stays quiet after a fill that AuthPass confirmed first.
 
 ## 4. Save a new login
 
@@ -344,8 +386,15 @@ the keyboard:
 - A long sign-up form: no delays while going through its fields.
 - The switch off: Android never asks.
 - Once with a release build.
-- Android 12: on a phone, or on an emulator if Herbert agrees. How Android starts the
-  window was only read in the current source, not in that of 12 to 14.
+
+**Untested: Android 12 on a device.** Herbert decided on 2026-12-27 to skip these
+tests, on a phone and on an emulator. Android 12 stays supported. Robolectric tests
+for it stay part of the numbers above; so far there is one, for number 2. They can't show:
+
+- how the save window opens there. How Android starts it was only read in the current
+  source, not in that of 12 to 14
+- how Back behaves in the save and unlock windows, which use another way than on
+  Android 13 and later
 
 ## Review
 

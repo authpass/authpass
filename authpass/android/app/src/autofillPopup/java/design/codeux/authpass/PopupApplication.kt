@@ -100,6 +100,9 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
 
     /** Suggestions in the keyboard instead of the dropdown. */
     internal val inline get() = settings.getBoolean("inline", false)
+
+    /** Off until somebody turns it on. If nothing is stored, nobody chose yet. */
+    internal val offerSave get() = settings.getBoolean("offerSave", false)
     private var policy = LockPolicy()
     private val launcherLock get() = launchers[owner.get()]
     private var launcherChannel: MethodChannel? = null
