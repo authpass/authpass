@@ -147,6 +147,21 @@ void main() {
     test('UTF-16 little endian', () => expectDecoded(utf16(Endian.little)));
     test('UTF-16 big endian', () => expectDecoded(utf16(Endian.big)));
 
+    test('UTF-16 with half of a character', () {
+      final bytes = [
+        0xFF,
+        0xFE,
+        for (final unit in 'name,password\nA,ab\uD83Dcd'.codeUnits) ...[
+          unit & 0xFF,
+          unit >> 8,
+        ],
+      ];
+      expect(
+        () => CsvTable.decode(Uint8List.fromList(bytes)),
+        throwsProblem(CsvProblem.notText),
+      );
+    });
+
     test('is never guessed', () {
       expect(
         () => CsvTable.decode(latin1.encode('name,password\nCafé,x')),

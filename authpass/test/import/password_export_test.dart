@@ -522,6 +522,14 @@ void main() {
     expect(entries.last.notes, '"\n"');
   });
 
+  test('KeePass with fewer columns, after an empty line', () {
+    final entry = read(
+      '\r\n"Account","Login Name","Password"\r\n'
+      r'"A","ann","p\\q"',
+    ).entries.single;
+    expect(entry.password, r'p\q');
+  });
+
   test('a backslash is only special for KeePass', () {
     final entry = read(
       '"name","username","password"\n'

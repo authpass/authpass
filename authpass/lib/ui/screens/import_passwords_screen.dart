@@ -68,8 +68,10 @@ class _ImportPasswordsScreenState extends State<ImportPasswordsScreen> {
     }
     _pickerEpoch = _lock?.pickerEpoch;
     setState(() {
+      _error = _import == null
+          ? null
+          : AppLocalizations.of(context).importPasswordsDropped;
       _import = null;
-      _error = null;
     });
   }
 

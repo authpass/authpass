@@ -43,7 +43,7 @@ class CsvTable {
     final records = _Reader(
       text,
       _separatorOf(text),
-      hasEscapes: text.startsWith(_keePassColumns),
+      hasEscapes: text.trimLeft().startsWith(_keePassColumns),
     ).read();
     if (records.length < 2) {
       throw const CsvException(CsvProblem.empty);
@@ -115,7 +115,9 @@ String _decode(Uint8List bytes) {
       throw const CsvException(CsvProblem.notText);
     }
   }
-  if (text.contains(nonNls('\u0000'))) {
+  // Half of a pair in UTF-16 would become another character when it is stored.
+  if (text.contains(nonNls('\u0000')) ||
+      text.runes.any((rune) => rune >= 0xD800 && rune <= 0xDFFF)) {
     throw const CsvException(CsvProblem.notText);
   }
   return text;
@@ -135,9 +137,9 @@ String _decodeUtf16(Uint8List bytes, Endian endian) {
 
 /// How a file of KeePass starts. It is the only one known to write `\"` and
 /// `\\` for a quote and a backslash. Anywhere else, a backslash is just that.
+/// The rest of its columns is not needed to recognize it.
 @NonNls
-const _keePassColumns =
-    '"Account","Login Name","Password","Web Site","Comments"';
+const _keePassColumns = '"Account","Login Name","Password"';
 
 const _backslash = 0x5C;
 const _quote = 0x22;

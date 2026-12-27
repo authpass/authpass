@@ -349,6 +349,7 @@ void main() {
       lock.reset(forFilePicker: false, hasVault: true);
       await tester.pumpAndSettle();
       expect(find.text('Example'), findsNothing);
+      expect(find.text(loc.importPasswordsDropped), findsOneWidget);
       expect(find.text(loc.importPasswordsChoose), findsOneWidget);
 
       await tap(tester, loc.importPasswordsChoose);

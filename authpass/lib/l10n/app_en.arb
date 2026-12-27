@@ -4383,7 +4383,7 @@
   },
   "importPasswordsDropped": "AuthPass was locked and dropped the passwords to import. Choose the file again.",
   "@importPasswordsDropped": {
-    "description": "On the page to create a new vault, after the app was locked"
+    "description": "On the page to import passwords and on the one to create a new vault, after the app was locked"
   },
   "importPasswordsDoneTitle": "Now delete the CSV file",
   "@importPasswordsDoneTitle": {

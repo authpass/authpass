@@ -6002,7 +6002,7 @@ abstract class AppLocalizations {
   /// **'Don’t import'**
   String get importPasswordsRemove;
 
-  /// On the page to create a new vault, after the app was locked
+  /// On the page to import passwords and on the one to create a new vault, after the app was locked
   ///
   /// In en, this message translates to:
   /// **'AuthPass was locked and dropped the passwords to import. Choose the file again.'**

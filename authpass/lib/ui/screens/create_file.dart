@@ -741,7 +741,10 @@ class _ImportChoice extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(loc.importPasswordsDropped),
+        Semantics(
+          liveRegion: true,
+          child: Text(loc.importPasswordsDropped),
+        ),
         TextButton.icon(
           onPressed: onChoose,
           icon: const Icon(AppIcons.import),
