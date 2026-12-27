@@ -406,22 +406,19 @@ class _ShareCodeInputDialogState extends State<ShareCodeInputDialog>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextButton.icon(
-              onPressed: () async {
-                final loc = AppLocalizations.of(context);
-                final result = await BarcodeScanHelper.scanBarcode(
-                  context,
-                  titleText: loc.scanQrCodeTitle,
-                  formats: [BarcodeFormat.qrCode],
-                );
-                if (result case ScanResultValid(barcode: final barcode)) {
-                  _controller.text = barcode.text;
-                  await _load();
-                }
-              },
-              icon: const Icon(AppIcons.qrCodeScan),
-              label: Text(loc.shareCodeInputDialogScan),
-            ),
+            if (BarcodeScanHelper.isAvailable) ...[
+              TextButton.icon(
+                onPressed: () async {
+                  final scanned = await BarcodeScanHelper.scanQrCode(context);
+                  if (scanned != null) {
+                    _controller.text = scanned;
+                    await _load();
+                  }
+                },
+                icon: const Icon(AppIcons.qrCodeScan),
+                label: Text(loc.shareCodeInputDialogScan),
+              ),
+            ],
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
