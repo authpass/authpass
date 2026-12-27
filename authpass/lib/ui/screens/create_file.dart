@@ -783,9 +783,13 @@ class PasswordStrengthDisplay extends StatelessWidget {
     super.key,
     this.strength,
     this.reasons = false,
+    this.compact = false,
   });
 
   final PasswordRating? strength;
+
+  /// Whether the word is next to the bars, for a password among other fields.
+  final bool compact;
 
   /// Whether to say why it isn't strong.
   final bool reasons;
@@ -804,41 +808,52 @@ class PasswordStrengthDisplay extends StatelessWidget {
       PasswordStrength.good => (loc.passwordStrengthGood, colors.success),
       PasswordStrength.strong => (loc.passwordStrengthStrong, colors.success),
     };
+    final bars = Row(
+      children: [
+        for (final step in PasswordStrength.values) ...[
+          if (step != PasswordStrength.values.first) ...[
+            SizedBox(width: compact ? 4 : 6),
+          ],
+          Expanded(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              height: compact ? 5 : 6,
+              decoration: BoxDecoration(
+                color: strength != null && step.index <= strength.index
+                    ? color
+                    : colors.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+    final word = Semantics(
+      liveRegion: strength != null,
+      child: Text(
+        text,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: color,
+          fontWeight: strength == null ? null : FontWeight.w600,
+        ),
+      ),
+    );
+    if (compact) {
+      return Row(
+        children: [
+          SizedBox(width: 140, child: bars),
+          const SizedBox(width: 12),
+          Expanded(child: word),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            for (final step in PasswordStrength.values) ...[
-              if (step != PasswordStrength.values.first) ...[
-                const SizedBox(width: 6),
-              ],
-              Expanded(
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: strength != null && step.index <= strength.index
-                        ? color
-                        : colors.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
+        bars,
         const SizedBox(height: 6),
-        Semantics(
-          liveRegion: strength != null,
-          child: Text(
-            text,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: color,
-              fontWeight: strength == null ? null : FontWeight.w600,
-            ),
-          ),
-        ),
+        word,
         if (reasons &&
             rating != null &&
             strength != PasswordStrength.strong) ...[

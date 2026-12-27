@@ -133,7 +133,7 @@ Screens live in `lib/ui/screens/`, reusable widgets in `lib/ui/widgets/`. Screen
 
 The mail of AuthPass Cloud is in `lib/ui/screens/mail/`. Its places are the inbox and the addresses. `MailContent` (`lib/utils/mail_content.dart`) finds the code or link of a mail and says whether the sender fits the entry. Looking into new mail for that must not mark it as read. Plain text comes first, and a mail never loads anything from elsewhere until somebody asks for the designed version. Never log addresses, subjects or texts of mail.
 
-An entry opens in `EntryView` (`lib/ui/screens/entry_view.dart`), which only reads and copies. `EntryDetails` is the form behind the Edit button, and what a new entry starts with.
+An entry opens in `EntryView` (`lib/ui/screens/entry_view.dart`), which only reads and copies. `EntryDetails` is the form behind the Edit button, and what a new entry starts with. Its parts are in `entry_form.dart`. A value has its label above and its buttons inside the box (`EntryFormPart`, `EntryValueBox`). `EntryFieldDraft` keeps everything until Save, also the order of the fields. Whoever drags a field moves only its name, because the field would lose a text which isn't saved yet.
 
 The page about a vault is `ManageFileScreen`, with its parts in `lib/ui/screens/vault/`. `AppNavigation.showVault` leads to it. What it says about the master password (`MasterPasswordRating`) stays in memory: never log it, and never store it unencrypted. `VaultProtection` (`lib/bloc/kdbx/vault_protection.dart`) is how much work a guess takes. New vaults get `VaultProtection.standard`. Change it only with `KdbxBloc.saveFile(updateProtection:)`, which undoes it if saving fails.
 
