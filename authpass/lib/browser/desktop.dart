@@ -36,6 +36,9 @@ Future<void> _run(
     if (Platform.isWindows) {
       await windows.initialize();
     }
+    if (Platform.isLinux) {
+      await linux.initialize();
+    }
     if (await demoChannel.invokeMethod<bool>(nonNls('smoke')) != smoke) {
       return;
     }
@@ -72,7 +75,11 @@ Future<void> _listen(
   }
   final files = OpenFiles(bloc, samples: samples);
   await _serve(
-    Platform.isWindows ? windows.bind : _bindMac,
+    Platform.isWindows
+        ? windows.bind
+        : Platform.isLinux
+        ? linux.bind
+        : _bindMac,
     files: files,
     visible: visible,
     preferences: bloc.appDataBloc.store,
@@ -97,6 +104,9 @@ Future<void> _listen(
       );
       if (Platform.isWindows) {
         windows.monitor(demo);
+      }
+      if (Platform.isLinux) {
+        linux.monitor(demo);
       }
     },
   );
