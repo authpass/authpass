@@ -319,7 +319,8 @@ class _CloudStorage extends Fake implements CloudStorageBloc {
   final Set<CloudStorageProvider> availableCloudStorage;
 
   @override
-  CloudStorageProvider? providerById(String? id) => null;
+  CloudStorageProvider? providerById(String? id) =>
+      availableCloudStorage.where((storage) => storage.id == id).firstOrNull;
 }
 
 /// There are no announcements.

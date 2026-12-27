@@ -1,0 +1,262 @@
+import 'dart:async';
+import 'dart:io' show SocketException;
+import 'dart:typed_data';
+
+import 'package:authpass/bloc/kdbx/file_content.dart';
+import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/utils/path_util.dart';
+import 'package:file/file.dart';
+import 'package:file/memory.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:kdbx/kdbx.dart';
+
+import 'kdbx4_upgrade_util.dart';
+import 'setup_util.dart';
+
+class _Paths extends Fake implements PathUtil {
+  final _files = MemoryFileSystem();
+
+  @override
+  Future<Directory> getPersistentDirectory({
+    required String subNamespace,
+  }) async => _files.directory('/data').create();
+
+  @override
+  Future<Directory> getTemporaryDirectory({String? subNamespace}) async =>
+      _files.directory('/cache').create();
+}
+
+/// Has parts which nobody should see in a message.
+const offlineDetails = 'www.storage.example';
+
+/// Like the error of the http package, which is both of these.
+class _LookupFailed extends http.ClientException implements SocketException {
+  _LookupFailed()
+    : super(
+        "Failed host lookup: '$offlineDetails'",
+        Uri.https(offlineDetails, 'secret-file-id'),
+      );
+
+  @override
+  Null get address => null;
+
+  @override
+  Null get osError => null;
+
+  @override
+  Null get port => null;
+}
+
+/// A cloud storage which can lose its connection.
+class OfflineStorage extends Fake implements CloudStorageProvider {
+  OfflineStorage({this.displayName = 'Test Drive'});
+
+  final files = <String, Uint8List>{};
+  final _revisions = <String, int>{};
+
+  /// The ids of the files which somebody saved.
+  final saved = <String>[];
+
+  bool offline = false;
+
+  /// An answer of the server which isn't about the connection.
+  Exception? refusal;
+
+  /// The connection is lost right after something was saved.
+  bool loseResponse = false;
+
+  /// Holds back a save until it completes.
+  Completer<void>? saveGate;
+
+  /// How often somebody tried without a connection.
+  int failed = 0;
+
+  void _connect() {
+    if (offline) {
+      failed++;
+      throw _LookupFailed();
+    }
+    if (refusal case final refusal?) {
+      throw refusal;
+    }
+  }
+
+  void changeElsewhere(String id, Uint8List bytes) {
+    files[id] = bytes;
+    _revisions.update(id, (old) => old + 1, ifAbsent: () => 1);
+  }
+
+  Map<String, dynamic> _metadata(String id) => {'revision': _revisions[id]};
+
+  @override
+  final String displayName;
+
+  @override
+  String get id => 'offline-storage';
+
+  @override
+  FileSourceIcon get displayIcon => FileSourceIcon.webDav;
+
+  @override
+  final PathUtil pathUtil = _Paths();
+
+  @override
+  bool get isAuthenticated => true;
+
+  @override
+  Future<String?> loadAccountName() async => null;
+
+  @override
+  String displayPath(Map<String, String?> fileInfo) => '/${fileInfo['id']}';
+
+  @override
+  String displayNameFromPath(Map<String, String?> fileInfo) => fileInfo['id']!;
+
+  @override
+  bool refusesOutdatedWrite(Map<String, dynamic>? previousMetadata) =>
+      previousMetadata != null;
+
+  @override
+  FileSourceCloudStorage toFileSourceFromFileInfo(
+    Map<String, String?> fileInfo, {
+    required String uuid,
+    required FileContent? initialCachedContent,
+    String? databaseName,
+  }) => FileSourceCloudStorage(
+    provider: this,
+    fileInfo: fileInfo,
+    uuid: uuid,
+    databaseName: databaseName,
+    initialCachedContent: initialCachedContent,
+  );
+
+  @override
+  Future<FileContent> loadFile(Map<String, String?> fileInfo) async {
+    _connect();
+    final id = fileInfo['id']!;
+    return FileContent(files[id]!, _metadata(id));
+  }
+
+  @override
+  Future<Map<String, dynamic>> saveFile(
+    Map<String, String?> fileInfo,
+    Uint8List bytes,
+    Map<String, dynamic>? previousMetadata,
+  ) async {
+    await saveGate?.future;
+    _connect();
+    final id = fileInfo['id']!;
+    if (previousMetadata?['revision'] != _revisions[id]) {
+      throw StorageConflictException('synthetic');
+    }
+    changeElsewhere(id, bytes);
+    saved.add(id);
+    if (loseResponse) {
+      offline = true;
+      _connect();
+    }
+    return _metadata(id);
+  }
+
+  @override
+  Future<FileSource> createEntity(
+    CloudStorageSelectorSaveResult saveAs,
+    Uint8List bytes,
+  ) async {
+    _connect();
+    throw UnimplementedError();
+  }
+
+  FileSourceCloudStorage source(String id, {String? name}) =>
+      FileSourceCloudStorage(
+        provider: this,
+        fileInfo: {'id': id},
+        uuid: 'uuid-$id',
+        databaseName: name ?? id,
+      );
+}
+
+/// The master password is `synthetic`.
+Credentials offlineCredentials() =>
+    Credentials(ProtectedValue.fromString('synthetic'));
+
+/// Vaults in an [OfflineStorage], each with an entry `Entry <id>`. This device
+/// has a copy of each.
+class OfflineHarness {
+  OfflineHarness._(this._harness, this.storage, this.sources);
+
+  static Future<OfflineHarness> create([
+    List<String> ids = const ['Vault'],
+  ]) async {
+    final storage = OfflineStorage();
+    for (final id in ids) {
+      final file = KdbxFormat().create(offlineCredentials(), id);
+      file.body.rootGroup.addEntry(
+        KdbxEntry.create(file, file.body.rootGroup)
+          ..setString(KdbxKeyCommon.TITLE, PlainValue('Entry $id')),
+      );
+      storage.changeElsewhere(id, await file.save());
+      await storage.source(id).content().drain<void>();
+    }
+    // The copy is written in the background.
+    await pumpEventQueue();
+    return OfflineHarness._(
+      await UpgradeHarness.create(
+        UpgradeFileSource(Uint8List(0)),
+        quickUnlock: RecordingQuickUnlock(),
+      ),
+      storage,
+      [for (final id in ids) storage.source(id)],
+    );
+  }
+
+  final UpgradeHarness _harness;
+  final OfflineStorage storage;
+  final List<FileSourceCloudStorage> sources;
+
+  KdbxBloc get bloc => _harness.bloc;
+
+  /// Opens all vaults the way unlocking does: whoever opens a vault gets its
+  /// copy, and the rest is loaded in the background.
+  Future<void> open() async {
+    for (final source in sources) {
+      final results = StreamIterator(
+        bloc.openFile(source, offlineCredentials()),
+      );
+      await results.moveNext();
+      await bloc.continueLoadInBackground(
+        results,
+        debugName: 'test',
+        fileSource: source,
+      );
+    }
+  }
+
+  KdbxFile file([int index = 0]) =>
+      bloc.fileForFileSource(sources[index])!.kdbxFile;
+
+  KdbxEntry entry([int index = 0]) => file(index).body.rootGroup.entries.first;
+
+  Future<KdbxFile> readStored([String id = 'Vault']) =>
+      KdbxFormat().read(storage.files[id]!, offlineCredentials());
+
+  /// Another device adds an entry.
+  Future<void> addElsewhere(String title, {String id = 'Vault'}) async {
+    final file = await readStored(id);
+    file.body.rootGroup.addEntry(
+      KdbxEntry.create(file, file.body.rootGroup)
+        ..setString(KdbxKeyCommon.TITLE, PlainValue(title)),
+    );
+    storage.changeElsewhere(id, await file.save());
+  }
+}
+
+/// The titles of all entries of [file].
+List<String?> titlesOf(KdbxFile file) => [
+  for (final entry in file.body.rootGroup.getAllEntries()) ...[entry.label],
+]..sort((a, b) => a!.compareTo(b!));
