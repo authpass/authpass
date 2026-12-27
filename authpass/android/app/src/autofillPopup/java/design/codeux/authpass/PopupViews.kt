@@ -1,11 +1,14 @@
 package design.codeux.authpass
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
+import android.widget.Button
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -39,16 +42,41 @@ internal fun Context.dismissIcon(description: String, action: () -> Unit) =
         layoutParams = LayoutParams(context.dp(48), context.dp(48))
     }
 
-internal fun LinearLayout.heading(title: String, cancel: String, close: () -> Unit) {
+internal fun LinearLayout.heading(title: String, cancel: String?, close: () -> Unit) {
     addView(LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         addView(context.caption(title, 21f).apply {
             setTypeface(typeface, Typeface.BOLD)
             isAccessibilityHeading = true
         }, LayoutParams(0, WRAP_CONTENT, 1f))
-        addView(context.dismissIcon(cancel, close))
+        if (cancel != null) addView(context.dismissIcon(cancel, close))
     })
 }
+
+/** The button for what most people want. */
+internal fun LinearLayout.main(label: String, action: () -> Unit) = Button(context).apply {
+    isAllCaps = false
+    minHeight = context.dp(48)
+    background = RippleDrawable(
+        ColorStateList.valueOf(context.getColor(R.color.popup_on_accent) and 0x33FFFFFF),
+        context.rounded(R.color.popup_accent, 28), null)
+    setTextColor(context.getColor(R.color.popup_on_accent))
+    setPadding(context.dp(18), context.dp(10), context.dp(18), context.dp(10))
+    text = label
+    filterTouchesWhenObscured = true
+    setOnClickListener { action() }
+    this@main.addView(this)
+}
+
+internal fun LinearLayout.plain(label: String, action: () -> Unit) =
+    Button(context, null, android.R.attr.borderlessButtonStyle).apply {
+        isAllCaps = false
+        setTextColor(context.getColor(R.color.popup_accent))
+        text = label
+        filterTouchesWhenObscured = true
+        setOnClickListener { action() }
+        this@plain.addView(this)
+    }
 
 /** [name] is on a line of its own, so that it can't look like a part of [value]. */
 internal fun LinearLayout.detail(icon: Int, title: String, value: String, name: String? = null) {

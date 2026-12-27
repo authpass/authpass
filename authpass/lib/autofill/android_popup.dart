@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/autofill/android_passkeys.dart';
+import 'package:authpass/autofill/android_saves.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -54,7 +55,8 @@ enum UnlockRequest { passkey }
 /// Keep one active menu. No handle can keep a closed vault alive.
 class AndroidPopupSession {
   AndroidPopupSession(this._bloc, {this.readOnly = false, this.onLock})
-    : _passkeys = AndroidPasskeys(_bloc) {
+    : _passkeys = AndroidPasskeys(_bloc),
+      _saves = AndroidLoginSaves(_bloc) {
     _channel.setMethodCallHandler(_handle);
     _files = _bloc.openedFilesChanged.listen(_watch);
   }
@@ -108,6 +110,30 @@ class AndroidPopupSession {
   @NonNls
   static Future<bool> removeAllowedApp(String package) async =>
       await _channel.invokeMethod<bool>('removeAllowedApp', package) == true;
+
+  /// Logins which somebody wanted to save, but which no window has reported yet.
+  /// They are usually lost. Nothing about them is known except the time.
+  @NonNls
+  static Future<List<({String id, DateTime time, bool saved})>>
+  lostLogins() async {
+    final logins = await _channel.invokeListMethod<Map<Object?, Object?>>(
+      'lostLogins',
+    );
+    return [
+      for (final login in logins ?? const <Map<Object?, Object?>>[]) ...[
+        (
+          id: login['id'] as String,
+          time: DateTime.fromMillisecondsSinceEpoch(login['time'] as int),
+          saved: login['saved'] == true,
+        ),
+      ],
+    ];
+  }
+
+  /// A window has shown them.
+  @NonNls
+  static Future<void> forgetLostLogins(List<String> ids) =>
+      _channel.invokeMethod<void>('forgetLostLogins', ids);
 
   /// Null if this Android version has no passkey providers.
   @NonNls
@@ -167,6 +193,7 @@ class AndroidPopupSession {
 
   final KdbxBloc _bloc;
   final AndroidPasskeys _passkeys;
+  final AndroidLoginSaves _saves;
   // A detached picker has no activity for storage prompts and can coexist
   // with an expired launcher holding a different revision of the same file.
   // Creating a passkey is the exception. The native side only asks for it in
@@ -275,6 +302,17 @@ class AndroidPopupSession {
       'passkeyCreate',
     }.contains(call.method)) {
       return _handlePasskey(call);
+    }
+    if (const {'loginTexts', 'loginCheck', 'loginSave'}.contains(call.method)) {
+      final loc = localizations;
+      // The native side writes only through the app itself.
+      return readOnly || loc == null
+          ? null
+          : _saves.handle(
+              call.method,
+              (call.arguments as Map<Object?, Object?>).cast<String, dynamic>(),
+              loc,
+            );
     }
     try {
       final forFilePicker = call.method == 'lockForFilePicker';

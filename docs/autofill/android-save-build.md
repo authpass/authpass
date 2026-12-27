@@ -294,6 +294,25 @@ Tests (Robolectric, with Flutter replaced as in `PopupWindow.kt`): the way to
 "Saved", every problem, each row of the table above, a window that never appears, two
 saves at once, a passkey in between, a marker without a save.
 
+**As built.** `PendingSaves.kt` has the values, the markers and the steps.
+`SaveActivity.kt` only draws. `android_saves.dart` answers from the open vault with
+`LoginWriter`, and `lost_logins.dart` reports losses in the app.
+
+- The names of the texts are the same in `android_saves.dart`, `build.gradle` and
+  `SaveActivity.kt`. A Dart test compares the first two.
+- `loginCheck` also returns the vaults, so there is no `loginVaults`. `loginTexts` gets
+  only the texts, for a form without a usable password.
+- **Until number 5** a closed or locked vault is a failure: "Open AuthPass and unlock
+  your vault there", with "Try again". The list of several open vaults is there.
+- **Until number 6** an account with another password is a failure without "Try again".
+  The password can be copied.
+- Losses are reported in the app and in the next save window. The search and the
+  unlock windows don't report them yet. Decide in number 5 whether they need to.
+- If the login turns out to be saved already, that counts as saved, also for the marker.
+- A window that Android removed can come back for two minutes. After that the login
+  counts as lost, unless it is being written.
+- Not tried on a phone yet.
+
 ## 5. Closed and several vaults
 
 - `SaveActivity` starts `SaveUnlockActivity` if no vault is open in the app. A vault

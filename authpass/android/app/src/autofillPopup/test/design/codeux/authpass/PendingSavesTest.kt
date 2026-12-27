@@ -1,0 +1,642 @@
+package design.codeux.authpass
+
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.net.Uri
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.TextView
+import design.codeux.autofill_service.WebDomain
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.dart.DartExecutor
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.StandardMethodCodec
+import java.nio.ByteBuffer
+import java.util.concurrent.TimeUnit
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.mockito.Mockito.`when`
+import org.mockito.Mockito.mock
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLog
+
+private const val APP = "app.fixture"
+private const val SECRET = "synthetic"
+private const val NAME = "someone"
+
+/** A typed login is stored, given up by the user, or reported as lost. Uses the
+ * real window. Only Dart is replaced. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [31, 34], application = PopupApplication::class)
+class PendingSavesTest {
+    private val app get() = RuntimeEnvironment.getApplication() as PopupApplication
+    private val dart = Dart()
+    private val engine = mock(FlutterEngine::class.java).also {
+        val executor = mock(DartExecutor::class.java)
+        `when`(executor.binaryMessenger).thenReturn(dart)
+        `when`(it.dartExecutor).thenReturn(executor)
+    }
+
+    /** Keeps what the app asks until the test answers. */
+    private class Dart : BinaryMessenger {
+        class Call(val method: String, val arguments: Map<*, *>?, val reply: BinaryMessenger.BinaryReply)
+
+        val calls = mutableListOf<Call>()
+        private var handler: BinaryMessenger.BinaryMessageHandler? = null
+
+        override fun send(channel: String, message: ByteBuffer?) = send(channel, message, null)
+        override fun send(channel: String, message: ByteBuffer?, callback: BinaryMessenger.BinaryReply?) {
+            message!!.rewind()
+            val call = StandardMethodCodec.INSTANCE.decodeMethodCall(message)
+            if (call.method.startsWith("login")) {
+                calls += Call(call.method, call.arguments as? Map<*, *>, callback!!)
+            }
+        }
+
+        override fun setMessageHandler(channel: String, handler: BinaryMessenger.BinaryMessageHandler?) {
+            if (channel == "app.authpass/popup/v1") this.handler = handler
+        }
+
+        fun tell(method: String, arguments: Any?): Any? {
+            val message = StandardMethodCodec.INSTANCE.encodeMethodCall(MethodCall(method, arguments))
+            message.rewind()
+            var answer: Any? = null
+            handler!!.onMessage(message) {
+                it!!.rewind()
+                answer = StandardMethodCodec.INSTANCE.decodeEnvelope(it)
+            }
+            return answer
+        }
+
+        /** Answers the only open question, which must be [method]. */
+        fun answer(method: String, outcome: String?, vararg more: Pair<String, Any>): Map<*, *>? {
+            val call = calls.single()
+            assertEquals(method, call.method)
+            calls.clear()
+            val value = outcome?.let { mapOf("outcome" to it, *more) }
+            val envelope = StandardMethodCodec.INSTANCE.encodeSuccessEnvelope(value)
+            envelope.rewind()
+            call.reply.reply(envelope)
+            return call.arguments
+        }
+    }
+
+    private fun openVault() {
+        app.launcher(engine, Robolectric.buildActivity(MainActivity::class.java).get())
+        dart.tell("open", true)
+        dart.calls.clear()
+    }
+
+    private fun typed(username: String? = NAME, site: WebDomain? = null) =
+        TypedLogin(if (site == null) APP else "com.android.chrome", site, username, SECRET)
+
+    private fun request(input: SaveInput = typed()): PendingSave = app.saves.add { input }.also { it.start() }
+
+    private fun window(token: String): ActivityController<SaveActivity> = Robolectric.buildActivity(
+        SaveActivity::class.java, Intent().setData(Uri.fromParts("authpass-save", token, null)))
+
+    private fun open(save: PendingSave) = window(save.token).setup()
+
+    private val personal = mapOf("id" to "1", "name" to "Personal")
+    private val work = mapOf("id" to "2", "name" to "Work")
+
+    private fun isNew(vararg vaults: Map<String, String> = arrayOf(personal)) =
+        dart.answer("loginCheck", "new", "vaults" to vaults.toList())
+
+    private fun texts(view: View): List<TextView> = when (view) {
+        is TextView -> listOf(view)
+        is ViewGroup -> (0 until view.childCount).flatMap { texts(view.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    private fun views(window: ActivityController<SaveActivity>) =
+        texts(window.get().findViewById(android.R.id.content))
+
+    private fun shows(window: ActivityController<SaveActivity>, text: Int) = shows(window, app.getString(text))
+    private fun shows(window: ActivityController<SaveActivity>, text: String) =
+        views(window).any { it.text.toString() == text }
+
+    private fun click(window: ActivityController<SaveActivity>, text: String) =
+        views(window).single { it.text.toString() == text }.performClick()
+    private fun click(window: ActivityController<SaveActivity>, text: Int) = click(window, app.getString(text))
+
+    private fun idle(seconds: Long) = shadowOf(Looper.getMainLooper()).idleFor(seconds, TimeUnit.SECONDS)
+
+    /** Whether the app would report a login, and as saved or not. */
+    private fun reports() = app.saves.lost().map { it.saved }
+
+    private fun gone(save: PendingSave) {
+        assertNull(save.login)
+        assertNull(app.saves.find(save.token))
+    }
+
+    // The way to "Saved"
+
+    @Test
+    fun savesWithoutAQuestion() {
+        openVault()
+        val save = request()
+        // Before there is any window.
+        val check = isNew()!!
+        assertEquals(listOf(APP, NAME, SECRET), listOf("requester", "username", "password").map(check::get))
+        val window = open(save)
+        assertTrue(shows(window, R.string.save_saving))
+        assertEquals("1", dart.answer("loginSave", "saved")!!["vault"])
+        assertTrue(shows(window, "Saved to Personal"))
+        assertFalse(app.vaultSaving)
+        assertNull(save.login)
+        assertEquals(emptyList<Boolean>(), reports())
+        assertFalse(window.get().isFinishing)
+        idle(6)
+        assertTrue(window.get().isFinishing)
+        window.pause().stop().destroy()
+        gone(save)
+        assertEquals(0, markers().size)
+    }
+
+    private fun markers() = app.getSharedPreferences("pending_saves", 0).all
+
+    @Test
+    fun sendsTheWebsite() {
+        openVault()
+        val save = request(typed(site = WebDomain("https", "shop.example.net")))
+        val check = isNew()!!
+        assertEquals(true, check["trustedBrowser"])
+        assertEquals(true, check["webTargetsCovered"])
+        assertNull(check["appName"])
+        assertTrue(shows(open(save), "shop.example.net"))
+    }
+
+    @Test
+    fun asksForAMissingUsername() {
+        openVault()
+        val save = request(typed(username = null))
+        isNew()
+        val window = open(save)
+        assertTrue(shows(window, R.string.save_no_username))
+        val input = views(window).filterIsInstance<EditText>().single()
+        assertFalse(views(window).single { it.text == app.getString(R.string.save_store) }.isEnabled)
+        input.setText(NAME)
+        click(window, R.string.save_store)
+        // This account can be in the vault already.
+        assertEquals(NAME, isNew()!!["username"])
+        assertEquals(NAME, dart.answer("loginSave", "saved")!!["username"])
+    }
+
+    @Test
+    fun savesWithoutAUsernameIfTheUserSaysSo() {
+        openVault()
+        val save = request(typed(username = null))
+        isNew()
+        val window = open(save)
+        click(window, R.string.save_without)
+        isNew()
+        assertNull(dart.answer("loginSave", "saved")!!["username"])
+    }
+
+    @Test
+    fun asksForTheVault() {
+        openVault()
+        val save = request()
+        isNew(personal, work)
+        val window = open(save)
+        assertTrue(shows(window, R.string.save_vault))
+        click(window, "Work")
+        assertEquals("2", dart.answer("loginSave", "failed", "message" to "reason")!!["vault"])
+        assertTrue(shows(window, "reason"))
+        // The same one again.
+        click(window, R.string.save_retry)
+        isNew(personal, work)
+        assertEquals("2", dart.answer("loginSave", "failed")!!["vault"])
+        click(window, R.string.save_other_vault)
+        isNew(personal, work)
+        click(window, "Personal")
+        assertEquals("1", dart.answer("loginSave", "saved")!!["vault"])
+        assertTrue(shows(window, "Saved to Personal"))
+    }
+
+    // Problems
+
+    @Test
+    fun aFailedSaveKeepsThePassword() {
+        openVault()
+        val save = request()
+        isNew()
+        val window = open(save)
+        dart.answer("loginSave", "failed", "message" to "reason")
+        assertTrue(shows(window, R.string.save_failed))
+        assertTrue(shows(window, "reason"))
+        assertFalse(shows(window, R.string.save_other_vault))
+        idle(600)
+        assertFalse(window.get().isFinishing)
+        click(window, R.string.save_copy)
+        val clip = app.getSystemService(ClipboardManager::class.java).primaryClip!!
+        assertEquals(SECRET, clip.getItemAt(0).text)
+        assertTrue(clip.description.extras.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE))
+        click(window, R.string.save_discard)
+        assertTrue(window.get().isFinishing)
+        gone(save)
+        assertEquals(emptyList<Boolean>(), reports())
+    }
+
+    @Test
+    fun noAnswerIsAFailureAndTryingAgainLooksFirst() {
+        openVault()
+        val save = request()
+        isNew()
+        val window = open(save)
+        dart.answer("loginSave", null)
+        assertTrue(shows(window, R.string.save_error))
+        click(window, R.string.save_retry)
+        dart.answer("loginCheck", "same", "message" to "already there")
+        assertTrue(shows(window, "already there"))
+        assertNull(save.login)
+        // Nothing to hurry for.
+        idle(60)
+        assertFalse(window.get().isFinishing)
+        click(window, R.string.save_close)
+        assertTrue(window.get().isFinishing)
+        assertEquals(emptyList<Boolean>(), reports())
+    }
+
+    @Test
+    fun theAppClosesWhileItSaves() {
+        openVault()
+        val save = request()
+        isNew()
+        val window = open(save)
+        app.detach(engine)
+        assertFalse(app.vaultSaving)
+        assertTrue(shows(window, R.string.save_error))
+        assertEquals(SECRET, save.login!!.password)
+    }
+
+    @Test
+    fun aKnownOrRefusedLoginHasNoRetry() {
+        openVault()
+        for (outcome in listOf("known", "refused")) {
+            val save = request()
+            val window = open(save)
+            dart.answer("loginCheck", outcome, "message" to "reason")
+            assertTrue(shows(window, "reason"))
+            assertFalse(shows(window, R.string.save_retry))
+            assertTrue(shows(window, R.string.save_copy))
+            click(window, R.string.save_discard)
+        }
+    }
+
+    @Test
+    fun aClosedVaultCanBeOpenedMeanwhile() {
+        val save = request()
+        val window = open(save)
+        assertTrue(shows(window, R.string.save_closed))
+        openVault()
+        click(window, R.string.save_retry)
+        isNew()
+        dart.answer("loginSave", "saved")
+        assertTrue(shows(window, "Saved to Personal"))
+    }
+
+    @Test
+    fun theVaultIsClosedBeforeItIsWritten() {
+        openVault()
+        val save = request(typed(username = null))
+        isNew()
+        val window = open(save)
+        dart.tell("open", false)
+        click(window, R.string.save_without)
+        assertTrue(shows(window, R.string.save_closed))
+        assertEquals(0, dart.calls.size)
+    }
+
+    @Test
+    fun aFormWithoutAPasswordIsExplained() {
+        for ((problem, text) in listOf(
+            SaveProblem.DIFFERENT to R.string.save_different, SaveProblem.HIDDEN to R.string.save_unreadable,
+            SaveProblem.EMPTY to R.string.save_unreadable, SaveProblem.UNCLEAR to R.string.save_unreadable,
+        )) {
+            val window = open(request(problem))
+            assertTrue(shows(window, text))
+            assertFalse(shows(window, R.string.save_retry))
+            assertFalse(shows(window, R.string.save_copy))
+            click(window, R.string.save_close)
+            assertTrue(window.get().isFinishing)
+        }
+        assertEquals(emptyList<Boolean>(), reports())
+        openVault()
+        val window = open(request(SaveProblem.DIFFERENT))
+        dart.answer("loginTexts", "", "texts" to mapOf("different" to "verschieden"))
+        assertTrue(shows(window, "verschieden"))
+    }
+
+    @Test
+    fun anExceptionWhileReadingIsNoCrashAndNotLost() {
+        val save = app.saves.add { throw IllegalStateException(SECRET) }
+        save.start()
+        assertTrue(shows(open(save), R.string.save_unreadable))
+        assertTrue(ShadowLog.getLogs().none { SECRET in it.msg || it.throwable?.message == SECRET })
+    }
+
+    // The window
+
+    @Test
+    fun turningThePhoneKeepsTheQuestion() {
+        openVault()
+        val save = request(typed(username = null))
+        isNew()
+        val window = open(save)
+        views(window).filterIsInstance<EditText>().single().setText("some")
+        window.recreate()
+        assertEquals("some", views(window).filterIsInstance<EditText>().single().text.toString())
+        idle(300)
+        assertEquals(SECRET, save.login!!.password)
+    }
+
+    @Test
+    fun theQuestionWaitsInTheBackground() {
+        openVault()
+        val save = request(typed(username = null))
+        isNew()
+        val window = open(save)
+        window.pause().stop()
+        idle(3600)
+        window.start().resume()
+        assertTrue(shows(window, R.string.save_no_username))
+        assertNotNull(save.login)
+    }
+
+    @Test
+    fun backGivesUpWithoutAMessage() {
+        openVault()
+        val save = request(typed(username = null))
+        isNew()
+        val window = open(save)
+        back(window)
+        assertTrue(window.get().isFinishing)
+        window.pause().stop().destroy()
+        gone(save)
+        assertEquals(emptyList<Boolean>(), reports())
+    }
+
+    @Suppress("DEPRECATION")
+    private fun back(window: ActivityController<SaveActivity>) = window.get().onBackPressed()
+
+    @Test
+    fun nobodyCanTakeBackAWrite() {
+        openVault()
+        val save = request()
+        isNew()
+        val window = open(save)
+        assertFalse(views(window).any { it.text == app.getString(R.string.save_cancel) })
+        back(window)
+        assertFalse(window.get().isFinishing)
+        dart.answer("loginSave", "saved")
+        assertTrue(shows(window, "Saved to Personal"))
+    }
+
+    @Test
+    fun theOtherAppClosesTheWindow() {
+        openVault()
+        val save = request(typed(username = null))
+        isNew()
+        val window = open(save)
+        window.get().finish()
+        window.pause().stop().destroy()
+        gone(save)
+        assertEquals(listOf(false), reports())
+    }
+
+    @Test
+    fun theSaveGoesOnWithoutItsWindow() {
+        openVault()
+        val saved = request()
+        isNew()
+        close(open(saved))
+        assertEquals(emptyList<Boolean>(), reports())
+        dart.answer("loginSave", "saved")
+        gone(saved)
+        assertEquals(listOf(true), reports())
+        val failed = request()
+        isNew()
+        close(open(failed))
+        dart.answer("loginSave", "failed")
+        gone(failed)
+        assertEquals(listOf(true, false), reports())
+    }
+
+    private fun close(window: ActivityController<SaveActivity>) {
+        window.get().finish()
+        window.pause().stop().destroy()
+    }
+
+    @Test
+    fun savedInTheBackgroundIsShownLater() {
+        openVault()
+        val save = request()
+        isNew()
+        val window = open(save)
+        window.pause().stop()
+        dart.answer("loginSave", "saved")
+        idle(60)
+        assertFalse(window.get().isFinishing)
+        assertEquals(1, markers().size)
+        window.start().resume()
+        assertEquals(0, markers().size)
+        idle(6)
+        assertTrue(window.get().isFinishing)
+    }
+
+    /** Android can remove a window in the background and bring it back later. */
+    @Test
+    fun aRemovedWindowCanComeBackForAWhile() {
+        openVault()
+        val save = request(typed(username = null))
+        isNew()
+        open(save).pause().stop().destroy()
+        idle(100)
+        val again = open(save)
+        assertTrue(shows(again, R.string.save_no_username))
+        idle(600)
+        assertNotNull(save.login)
+        again.pause().stop().destroy()
+        idle(121)
+        gone(save)
+        assertEquals(listOf(false), reports())
+    }
+
+    @Test
+    fun aWindowThatNeverAppears() {
+        val lost = request()
+        idle(119)
+        assertNotNull(lost.login)
+        idle(2)
+        gone(lost)
+        assertEquals(listOf(false), reports())
+    }
+
+    @Test
+    fun aSaveThatTakesLongerThanTheWaitForAWindow() {
+        openVault()
+        val save = request()
+        isNew()
+        idle(121)
+        assertNotNull(save.login)
+        dart.answer("loginSave", "saved")
+        idle(121)
+        gone(save)
+        assertEquals(listOf(true), reports())
+    }
+
+    // After the process ended
+
+    @Test
+    fun aRestoredWindowSaysThatTheLoginIsLost() {
+        request()
+        val marker = markers().keys.single()
+        // Only the marker is left in a new process.
+        val next = PendingSaves(app, app.getSharedPreferences("pending_saves", 0))
+        assertEquals(listOf(marker), next.lost().map { it.id })
+        app.getSharedPreferences("pending_saves", 0).edit()
+            .putString("old", "1700000000000").putString("late", "1700000000001 saved").commit()
+        val window = window("old").setup()
+        assertTrue(shows(window, R.string.save_failed))
+        val shown = views(window).map { it.text.toString() }
+        assertEquals(1, shown.count { it.startsWith("A login from ") && it.endsWith(" wasn’t saved.") })
+        assertEquals(1, shown.count { it.startsWith("A login from ") && it.endsWith(" was saved.") })
+        // Not before somebody has read it.
+        assertEquals(3, markers().size)
+        click(window, R.string.save_close)
+        assertEquals(setOf(marker), markers().keys)
+    }
+
+    @Test
+    fun aWindowWithNothingToSayClosesAtOnce() {
+        assertTrue(window("unknown").create().get().isFinishing)
+    }
+
+    @Test
+    fun theNextSaveReportsTheLostOne() {
+        app.getSharedPreferences("pending_saves", 0).edit().putString("old", "1700000000000").commit()
+        openVault()
+        val save = request()
+        isNew()
+        val window = open(save)
+        dart.answer("loginSave", "saved")
+        assertTrue(views(window).any { it.text.endsWith(" wasn’t saved.") })
+        idle(60)
+        assertFalse(window.get().isFinishing)
+        click(window, R.string.save_close)
+        assertEquals(0, markers().size)
+    }
+
+    @Test
+    fun theAppReportsLostLogins() {
+        openVault()
+        app.getSharedPreferences("pending_saves", 0).edit()
+            .putString("old", "1700000000000").putString("broken", "x").commit()
+        request()
+        assertEquals(listOf(mapOf("id" to "old", "time" to 1700000000000, "saved" to false)), dart.tell("lostLogins", null))
+        dart.tell("forgetLostLogins", listOf("old"))
+        assertEquals(emptyList<Any>(), dart.tell("lostLogins", null))
+        assertTrue("old" !in markers())
+    }
+
+    @Test
+    fun nothingAboutTheLoginIsStoredOrLogged() {
+        openVault()
+        val save = request(typed(site = WebDomain("https", "shop.example.net")))
+        val stored = markers().toString()
+        isNew()
+        val window = open(save)
+        dart.answer("loginSave", "failed")
+        val logs = ShadowLog.getLogs().joinToString("\n") { "${it.msg} ${it.throwable}" }
+        for (private in listOf(NAME, SECRET, "shop.example", "Personal")) {
+            assertFalse(private, private in stored)
+            assertFalse(private, private in logs)
+        }
+        val state = android.os.Bundle()
+        window.saveInstanceState(state)
+        assertFalse(SECRET in state.toString())
+    }
+
+    // Several at once
+
+    @Test
+    fun onlyWritingWaitsForItsTurn() {
+        openVault()
+        val first = request(typed(username = null))
+        isNew()
+        val firstWindow = open(first)
+        val second = request()
+        isNew()
+        val secondWindow = open(second)
+        val writing = dart.calls.single()
+        dart.calls.clear()
+        // The first one only waited for an answer, and now waits for the second.
+        click(firstWindow, R.string.save_without)
+        isNew()
+        assertEquals(0, dart.calls.size)
+        assertTrue(shows(firstWindow, R.string.save_saving))
+        dart.calls += writing
+        dart.answer("loginSave", "saved")
+        assertTrue(shows(secondWindow, "Saved to Personal"))
+        dart.answer("loginSave", "saved")
+        assertTrue(shows(firstWindow, "Saved to Personal"))
+    }
+
+    @Test
+    fun waitsForAPasskey() {
+        openVault()
+        val passkey = Any()
+        app.beginVaultSave(passkey, MethodChannel(dart, "unused")) {}
+        val save = request()
+        isNew()
+        val window = open(save)
+        assertEquals(0, dart.calls.size)
+        assertTrue(shows(window, R.string.save_saving))
+        app.endVaultSave(passkey)
+        dart.answer("loginSave", "saved")
+        assertTrue(shows(window, "Saved to Personal"))
+    }
+
+    @Test
+    fun whoeverGivesUpLeavesTheLine() {
+        openVault()
+        val passkey = Any()
+        app.beginVaultSave(passkey, MethodChannel(dart, "unused")) {}
+        val save = request()
+        isNew()
+        val window = open(save)
+        back(window)
+        assertTrue(window.get().isFinishing)
+        app.endVaultSave(passkey)
+        assertEquals(0, dart.calls.size)
+    }
+
+    // Who may open it
+
+    @Test
+    fun onlyAuthPassCanOpenTheWindow() {
+        val info = app.packageManager.getActivityInfo(
+            android.content.ComponentName(app, SaveActivity::class.java), 0)
+        assertFalse(info.exported)
+        assertNull(info.taskAffinity)
+        assertTrue(info.flags and ActivityInfo.FLAG_EXCLUDE_FROM_RECENTS != 0)
+    }
+}

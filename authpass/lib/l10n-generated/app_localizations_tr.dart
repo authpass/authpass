@@ -1359,6 +1359,100 @@ class AppLocalizationsTr extends AppLocalizations {
       'AuthPass couldn’t confirm that the app or website was added to the login. Check your vault.';
 
   @override
+  String get saveLoginTitle => 'Save login';
+
+  @override
+  String get saveLoginSaving => 'Saving…';
+
+  @override
+  String saveLoginSaved(String vault) {
+    return 'Saved to $vault';
+  }
+
+  @override
+  String get saveLoginSame => 'This login is already saved.';
+
+  @override
+  String get saveLoginKnown =>
+      'This account is already saved with another password.';
+
+  @override
+  String get saveLoginNoUsername =>
+      'AuthPass found no username. Without one, it can’t suggest this login in forms that ask for one.';
+
+  @override
+  String get saveLoginStore => 'Save';
+
+  @override
+  String get saveLoginWithout => 'Save without username';
+
+  @override
+  String get saveLoginVault => 'Save to';
+
+  @override
+  String get saveLoginFailed => 'Login not saved';
+
+  @override
+  String get saveLoginRetry => 'Try again';
+
+  @override
+  String get saveLoginOtherVault => 'Another vault';
+
+  @override
+  String get saveLoginCopy => 'Copy password';
+
+  @override
+  String get saveLoginDiscard => 'Discard';
+
+  @override
+  String get saveLoginUnreadable =>
+      'AuthPass couldn’t read the password in this form.';
+
+  @override
+  String get saveLoginDifferent =>
+      'The two passwords in this form aren’t the same.';
+
+  @override
+  String get saveLoginRefused =>
+      'AuthPass can’t tell which app or website this login is for.';
+
+  @override
+  String get saveLoginClosed =>
+      'Open AuthPass and unlock your vault there. Then come back and try again.';
+
+  @override
+  String get saveLoginExcluded => 'This vault is excluded from AutoFill.';
+
+  @override
+  String get saveLoginReadOnly => 'This vault can’t be changed.';
+
+  @override
+  String get saveLoginUnsavedEdits =>
+      'The vault has changes that aren’t saved yet. Save them in AuthPass, then try again.';
+
+  @override
+  String get saveLoginUnreachable =>
+      'AuthPass couldn’t load the current version of this vault. Check your connection, then try again.';
+
+  @override
+  String get saveLoginBusy =>
+      'AuthPass is still saving something else. Try again in a moment.';
+
+  @override
+  String get saveLoginError =>
+      'Something went wrong while saving. Trying again is safe, AuthPass looks for the login first.';
+
+  @override
+  String saveLoginLost(String time) {
+    return 'A login from $time wasn’t saved.';
+  }
+
+  @override
+  String saveLoginLate(String time) {
+    return 'A login from $time was saved.';
+  }
+
+  @override
   String get autofillAllowedApps => 'Always allowed apps';
 
   @override

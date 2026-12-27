@@ -13,6 +13,13 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:theme="@style/PopupDialog" />
+        <!-- The app with the form starts it. Without an affinity it never ends up
+             on top of AuthPass itself. -->
+        <activity android:name=".SaveActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/PopupDialog" />
         <activity android:name=".PopupUnlockActivity"
             android:exported="false"
             android:excludeFromRecents="true"
