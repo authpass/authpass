@@ -4433,6 +4433,105 @@
       }
     }
   },
+  "importPasswordsCompareHint": "See what is new before anything is changed.",
+  "@importPasswordsCompareHint": {
+    "description": "Below “Import passwords from another app” on the page about a vault"
+  },
+  "importPasswordsUnsavedEdit": "Save or discard the entry you are editing first.",
+  "@importPasswordsUnsavedEdit": {
+    "description": "Shown instead of the import into an open vault, while an entry has changes which were not saved"
+  },
+  "importPasswordsUnchanged": "{count, plural, =0{Nothing from “{file}” is in “{vault}” yet.} =1{1 entry from “{file}” is already in “{vault}”.} other{{count} entries from “{file}” are already in “{vault}”.}}",
+  "@importPasswordsUnchanged": {
+    "description": "Above the list of what an import would change in a vault. An entry which is there, but would be changed, does not count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "file": {
+        "type": "String",
+        "example": "export.csv"
+      },
+      "vault": {
+        "type": "String",
+        "example": "Private"
+      }
+    }
+  },
+  "importPasswordsMatching": "An entry with the same website and username is changed instead of added twice. Its previous version stays in its history.",
+  "@importPasswordsMatching": {
+    "description": "Above the list of what an import would change in a vault"
+  },
+  "importPasswordsReplaces": "{count, plural, =1{1 change would replace something, for example a password. Select it only if the file has the newer one.} other{{count} changes would replace something, for example a password. Select them only if the file has the newer ones.}}",
+  "@importPasswordsReplaces": {
+    "description": "Above the list of what an import would change in a vault. The user can select each change with a checkbox",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importPasswordsNothingNewTitle": "Nothing new",
+  "@importPasswordsNothingNewTitle": {
+    "description": "Title of the page if everything from the CSV file is in the vault already"
+  },
+  "importPasswordsDelete": "“{file}” still has your passwords, and anyone can read them there. Delete the file and empty the trash.",
+  "@importPasswordsDelete": {
+    "description": "If everything from the CSV file is in the vault already",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "export.csv"
+      }
+    }
+  },
+  "importPasswordsImport": "{count, plural, =0{Import} other{Import {count}}}",
+  "@importPasswordsImport": {
+    "description": "Button which imports the selected entries into the open vault, and saves it",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importPasswordsVaultChanged": "The vault was changed in the meantime. Nothing was imported yet. Check the list again.",
+  "@importPasswordsVaultChanged": {
+    "description": "Shown after the button to import, if another device changed one of the selected entries"
+  },
+  "importPasswordsNotSaved": "The entries are in the open vault, but it could not be saved yet. Keep the CSV file until it is saved.",
+  "@importPasswordsNotSaved": {
+    "description": "Shown after the import if saving the vault failed. There is a button to save it again"
+  },
+  "importPasswordsDoneOpenBody": "{count, plural, =1{1 entry was} other{{count} entries were}} imported into “{vault}”. “{file}” still has your passwords, and anyone can read them there. Delete the file and empty the trash.",
+  "@importPasswordsDoneOpenBody": {
+    "description": "Text of a dialog after the import into an open vault. The title is “Now delete the CSV file”",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "vault": {
+        "type": "String",
+        "example": "Private"
+      },
+      "file": {
+        "type": "String",
+        "example": "export.csv"
+      }
+    }
+  },
+  "importPasswordsLeftOutTitle": "Before you delete the CSV file",
+  "@importPasswordsLeftOutTitle": {
+    "description": "Title of a dialog after the import, if some entries were not selected"
+  },
+  "importPasswordsLeftOut": "{count, plural, =1{1 entry was not selected. Its password or other details may be only in the file.} other{{count} entries were not selected. Their passwords or other details may be only in the file.}}",
+  "@importPasswordsLeftOut": {
+    "description": "A second paragraph in the dialog after the import into an open vault",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "placeAllEntries": "All entries",
   "@placeAllEntries": {
     "description": "Name of the list with every entry of all open vaults."

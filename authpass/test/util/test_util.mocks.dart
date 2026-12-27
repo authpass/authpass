@@ -300,6 +300,14 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i14.Stream<void>);
 
   @override
+  Iterable<_i6.KdbxOpenedFile> get openedWithQuickUnlock =>
+      (super.noSuchMethod(
+            Invocation.getter(#openedWithQuickUnlock),
+            returnValue: <_i6.KdbxOpenedFile>[],
+          )
+          as Iterable<_i6.KdbxOpenedFile>);
+
+  @override
   int get newEntryCount =>
       (super.noSuchMethod(Invocation.getter(#newEntryCount), returnValue: 0)
           as int);
@@ -443,6 +451,15 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i14.Stream<_i6.OpenFileResult>);
 
   @override
+  _i14.Future<void> masterPasswordTyped(_i12.FileSource? source) =>
+      (super.noSuchMethod(
+            Invocation.method(#masterPasswordTyped, [source]),
+            returnValue: _i14.Future<void>.value(),
+            returnValueForMissingStub: _i14.Future<void>.value(),
+          )
+          as _i14.Future<void>);
+
+  @override
   _i14.Stream<_i6.OpenFileResult> openFile(
     _i12.FileSource? file,
     _i9.Credentials? credentials, {
@@ -470,6 +487,13 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
   Object? backgroundRevision(_i9.KdbxFile? file) =>
       (super.noSuchMethod(Invocation.method(#backgroundRevision, [file]))
           as Object?);
+
+  @override
+  void changeEntries(_i9.KdbxFile? file, _i16.VoidCallback? change) =>
+      super.noSuchMethod(
+        Invocation.method(#changeEntries, [file, change]),
+        returnValueForMissingStub: null,
+      );
 
   @override
   _i14.Future<void> restoreInterruptedSave(
