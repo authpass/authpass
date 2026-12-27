@@ -245,8 +245,9 @@ adb shell am broadcast -n design.codeux.authpass.dev.debug/design.codeux.authpas
 One function decides whether a save asks a question. Decision 2 of the plan wants to
 be able to ask every time after all.
 
-**Several saves.** Only writing waits for its turn, never a question. Otherwise one
-save that waits for a master password would block the next one. Every `SaveActivity`
+**Several saves.** While something is being written, the others wait, and then start
+again with `loginCheck`. A question never holds up others. Otherwise one save that
+waits for a master password would block the next one. Every `SaveActivity`
 shows its own save.
 
 **The window belongs to the task of the app** with the form, because Android starts
@@ -258,11 +259,16 @@ it from there. That app can end it, and can start it again late.
 | Home, another app, screen off | The values stay. The window is still there on the way back |
 | Back, "Cancel" or "Discard" | The user decided. Drop the values, no message |
 | The app or Android closes the window during a question | Lost. Drop the values and report it |
-| The window is closed while saving | The save goes on. The result is reported |
+| The window is closed while checking or saving | It goes on as long as there is nothing to ask. The result is reported |
 | The window opens again for a finished save | It closes without a message |
 
 Both windows have a `taskAffinity` of their own, so that they can't end up on top of
 AuthPass itself.
+
+If the login screen closes itself, which is usual, Android starts the window in a task
+of its own. It must be among the recent apps then, so no `excludeFromRecents`. Android
+removes a hidden task once somebody goes home and opens another app, such as AuthPass
+to unlock the vault. The window ends with `finishAndRemoveTask`.
 
 ### Never lose one silently
 
@@ -311,7 +317,15 @@ saves at once, a passkey in between, a marker without a save.
 - If the login turns out to be saved already, that counts as saved, also for the marker.
 - A window that Android removed can come back for two minutes. After that the login
   counts as lost, unless it is being written.
-- Not tried on a phone yet.
+- "Try again" never moves to another vault by itself. If the chosen one can't take the
+  login any more, the list appears, even with one vault.
+- Not tried on a phone yet. Look there at the window after an app closed its login
+  screen: Home, AuthPass, and back through the recent apps. Also at coming back to a
+  browser through its icon, which may close the window, and whether TalkBack reads
+  "Saved to *vault*".
+
+A review on 2026-12-27 found the lost window, the wrong vault after "Try again", saves
+that didn't wait, and a queue that could stop.
 
 ## 5. Closed and several vaults
 

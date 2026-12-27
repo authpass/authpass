@@ -5,11 +5,14 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
+import android.window.OnBackInvokedCallback
 import design.codeux.autofill_service.WebDomain
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
@@ -35,6 +38,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
+import org.robolectric.util.ReflectionHelpers
 
 private const val APP = "app.fixture"
 private const val SECRET = "synthetic"
@@ -108,8 +112,15 @@ class PendingSavesTest {
 
     private fun request(input: SaveInput = typed()): PendingSave = app.saves.add { input }.also { it.start() }
 
-    private fun window(token: String): ActivityController<SaveActivity> = Robolectric.buildActivity(
-        SaveActivity::class.java, Intent().setData(Uri.fromParts("authpass-save", token, null)))
+    private fun window(token: String): ActivityController<SaveActivity> {
+        // Robolectric doesn't read enableOnBackInvokedCallback from the manifest.
+        if (Build.VERSION.SDK_INT >= 33) {
+            ReflectionHelpers.callInstanceMethod<Unit>(app.applicationInfo, "setEnableOnBackInvokedCallback",
+                ReflectionHelpers.ClassParameter.from(Boolean::class.javaPrimitiveType, true))
+        }
+        return Robolectric.buildActivity(
+            SaveActivity::class.java, Intent().setData(Uri.fromParts("authpass-save", token, null)))
+    }
 
     private fun open(save: PendingSave) = window(save.token).setup()
 
@@ -229,6 +240,33 @@ class PendingSavesTest {
         click(window, "Personal")
         assertEquals("1", dart.answer("loginSave", "saved")!!["vault"])
         assertTrue(shows(window, "Saved to Personal"))
+    }
+
+    /** For example because somebody edits an entry there. */
+    @Test
+    fun neverSavesToAnotherVaultThanTheChosenOne() {
+        openVault()
+        val window = open(request())
+        isNew(personal, work)
+        click(window, "Work")
+        dart.answer("loginSave", "failed")
+        click(window, R.string.save_retry)
+        isNew(personal)
+        assertEquals(0, dart.calls.size)
+        assertTrue(shows(window, R.string.save_vault))
+    }
+
+    @Test
+    fun anotherVaultAsksEvenIfOnlyOneIsLeft() {
+        openVault()
+        val window = open(request())
+        isNew(personal, work)
+        click(window, "Work")
+        dart.answer("loginSave", "failed")
+        click(window, R.string.save_other_vault)
+        isNew(work)
+        assertEquals(0, dart.calls.size)
+        assertTrue(shows(window, R.string.save_vault))
     }
 
     // Problems
@@ -394,8 +432,14 @@ class PendingSavesTest {
         assertEquals(emptyList<Boolean>(), reports())
     }
 
+    /** As Android does it, because the app uses the new way from Android 13. */
     @Suppress("DEPRECATION")
-    private fun back(window: ActivityController<SaveActivity>) = window.get().onBackPressed()
+    private fun back(window: ActivityController<SaveActivity>) {
+        if (Build.VERSION.SDK_INT < 33) return window.get().onBackPressed()
+        // The one of the window only passes callbacks on to the one of its view.
+        val dispatcher: Any = ReflectionHelpers.getField(window.get().onBackInvokedDispatcher, "mActualDispatcher")
+        ReflectionHelpers.callInstanceMethod<OnBackInvokedCallback>(dispatcher, "getTopCallback").onBackInvoked()
+    }
 
     @Test
     fun nobodyCanTakeBackAWrite() {
@@ -403,11 +447,18 @@ class PendingSavesTest {
         val save = request()
         isNew()
         val window = open(save)
-        assertFalse(views(window).any { it.text == app.getString(R.string.save_cancel) })
+        assertNull(cancel(window))
         back(window)
         assertFalse(window.get().isFinishing)
         dart.answer("loginSave", "saved")
         assertTrue(shows(window, "Saved to Personal"))
+    }
+
+    private fun cancel(window: ActivityController<SaveActivity>): View? {
+        val found = arrayListOf<View>()
+        window.get().findViewById<View>(android.R.id.content).findViewsWithText(
+            found, app.getString(R.string.save_cancel), View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+        return found.singleOrNull()
     }
 
     @Test
@@ -416,6 +467,7 @@ class PendingSavesTest {
         val save = request(typed(username = null))
         isNew()
         val window = open(save)
+        assertNotNull(cancel(window))
         window.get().finish()
         window.pause().stop().destroy()
         gone(save)
@@ -437,6 +489,23 @@ class PendingSavesTest {
         close(open(failed))
         dart.answer("loginSave", "failed")
         gone(failed)
+        assertEquals(listOf(true, false), reports())
+    }
+
+    @Test
+    fun aCheckGoesOnWithoutItsWindowUnlessItHasToAsk() {
+        openVault()
+        val save = request()
+        close(open(save))
+        isNew()
+        dart.answer("loginSave", "saved")
+        gone(save)
+        assertEquals(listOf(true), reports())
+        val question = request(typed(username = null))
+        close(open(question))
+        isNew()
+        assertEquals(0, dart.calls.size)
+        gone(question)
         assertEquals(listOf(true, false), reports())
     }
 
@@ -526,6 +595,14 @@ class PendingSavesTest {
     }
 
     @Test
+    fun aRestoredWindowDoesNotCallASavedLoginLost() {
+        app.getSharedPreferences("pending_saves", 0).edit().putString("late", "1700000000001 saved").commit()
+        val window = window("late").setup()
+        assertTrue(shows(window, R.string.save_title))
+        assertFalse(shows(window, R.string.save_failed))
+    }
+
+    @Test
     fun aWindowWithNothingToSayClosesAtOnce() {
         assertTrue(window("unknown").create().get().isFinishing)
     }
@@ -570,9 +647,15 @@ class PendingSavesTest {
             assertFalse(private, private in stored)
             assertFalse(private, private in logs)
         }
-        val state = android.os.Bundle()
-        window.saveInstanceState(state)
-        assertFalse(SECRET in state.toString())
+        val question = open(request(typed(username = null)))
+        isNew()
+        views(question).filterIsInstance<EditText>().single().setText("a draft")
+        for (shown in listOf(window, question)) {
+            val state = Bundle()
+            shown.saveInstanceState(state)
+            assertFalse(SECRET in state.toString())
+            assertFalse("a draft" in state.toString())
+        }
     }
 
     // Several at once
@@ -590,12 +673,12 @@ class PendingSavesTest {
         dart.calls.clear()
         // The first one only waited for an answer, and now waits for the second.
         click(firstWindow, R.string.save_without)
-        isNew()
         assertEquals(0, dart.calls.size)
         assertTrue(shows(firstWindow, R.string.save_saving))
         dart.calls += writing
         dart.answer("loginSave", "saved")
         assertTrue(shows(secondWindow, "Saved to Personal"))
+        isNew()
         dart.answer("loginSave", "saved")
         assertTrue(shows(firstWindow, "Saved to Personal"))
     }
@@ -606,13 +689,44 @@ class PendingSavesTest {
         val passkey = Any()
         app.beginVaultSave(passkey, MethodChannel(dart, "unused")) {}
         val save = request()
-        isNew()
         val window = open(save)
+        // It would only hear that the vault is busy.
         assertEquals(0, dart.calls.size)
         assertTrue(shows(window, R.string.save_saving))
         app.endVaultSave(passkey)
+        isNew()
         dart.answer("loginSave", "saved")
         assertTrue(shows(window, "Saved to Personal"))
+    }
+
+    @Test
+    fun waitsForAPasskeyThatStartsDuringTheCheck() {
+        openVault()
+        val window = open(request())
+        val passkey = Any()
+        app.beginVaultSave(passkey, MethodChannel(dart, "unused")) {}
+        isNew()
+        assertEquals(0, dart.calls.size)
+        app.endVaultSave(passkey)
+        // The passkey can have changed what is in the vault.
+        isNew()
+        dart.answer("loginSave", "saved")
+        assertTrue(shows(window, "Saved to Personal"))
+    }
+
+    @Test
+    fun nobodyInLineIsForgottenIfTheAppCloses() {
+        openVault()
+        val first = open(request())
+        isNew()
+        val others = listOf(request(), request())
+        val windows = others.map(::open)
+        app.detach(engine)
+        assertTrue(shows(first, R.string.save_error))
+        for (window in windows) {
+            assertTrue(shows(window, R.string.save_closed))
+        }
+        assertFalse(others.any { it.waiting })
     }
 
     @Test
@@ -620,9 +734,7 @@ class PendingSavesTest {
         openVault()
         val passkey = Any()
         app.beginVaultSave(passkey, MethodChannel(dart, "unused")) {}
-        val save = request()
-        isNew()
-        val window = open(save)
+        val window = open(request())
         back(window)
         assertTrue(window.get().isFinishing)
         app.endVaultSave(passkey)
@@ -637,6 +749,7 @@ class PendingSavesTest {
             android.content.ComponentName(app, SaveActivity::class.java), 0)
         assertFalse(info.exported)
         assertNull(info.taskAffinity)
-        assertTrue(info.flags and ActivityInfo.FLAG_EXCLUDE_FROM_RECENTS != 0)
+        // Android removes such a task once somebody opens another app.
+        assertEquals(0, info.flags and ActivityInfo.FLAG_EXCLUDE_FROM_RECENTS)
     }
 }

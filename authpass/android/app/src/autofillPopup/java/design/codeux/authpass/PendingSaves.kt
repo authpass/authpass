@@ -50,10 +50,9 @@ internal class PendingSaves(private val app: PopupApplication, private val marke
 
     fun find(token: String?) = saves[token]
 
-    /** The next one in line may write. */
-    fun next() {
-        saves.values.firstOrNull { it.waiting }?.write()
-    }
+    /** Something was written. All that waited look again. The first of them that
+     * still has something to write does so, and the others wait for it. */
+    fun next() = saves.values.filter { it.waiting }.forEach(PendingSave::resume)
 
     fun mark(token: String, saved: Boolean) {
         val time = markers.getString(token, null)?.substringBefore(' ') ?: System.currentTimeMillis().toString()
@@ -102,6 +101,9 @@ internal class PendingSave(
     private var vaults = emptyList<PasskeyVault>()
     private var vault: PasskeyVault? = null
 
+    /** Whether the user has to pick the vault, even if only one is left. */
+    private var pickVault = false
+
     /** From Dart, in the language of the user. */
     var texts: Map<*, *> = emptyMap<Any, Any>()
         private set
@@ -110,6 +112,9 @@ internal class PendingSave(
             field = value
             window?.show()
         }
+
+    /** Until something else is written. Before that the vault is busy, and could
+     * show a login that doesn't get stored in the end. */
     var waiting = false
         private set
     var writing = false
@@ -126,6 +131,16 @@ internal class PendingSave(
     fun start() {
         if (over || waiting || writing) return
         step = SaveStep.Working
+        // Called from Android's save request, where an exception ends the process.
+        runCatching { check() }.onFailure { fail("error") }
+    }
+
+    fun resume() {
+        waiting = false
+        start()
+    }
+
+    private fun check() {
         val typed = login
         if (typed == null) {
             val text = if (problem == SaveProblem.DIFFERENT) "different" else "unreadable"
@@ -134,6 +149,10 @@ internal class PendingSave(
                 take(it)
                 fail(text, retry = false)
             }
+            return
+        }
+        if (app.vaultSaving) {
+            waiting = true
             return
         }
         val channel = app.openVault() ?: return fail("closed")
@@ -165,10 +184,19 @@ internal class PendingSave(
         when (outcome) {
             "new" -> {
                 vaults = PasskeyVault.list(data["vaults"]).orEmpty()
-                vault = vaults.singleOrNull() ?: vaults.firstOrNull { it.id == vault?.id }
                 if (vaults.isEmpty()) return fail("error")
-                val question = question()
-                if (question == null) write() else step = question
+                // Never replace the one the user picked, if it can't take the login now.
+                val before = vault
+                if (before != null) {
+                    vault = vaults.firstOrNull { it.id == before.id }
+                    if (vault == null) pickVault = true
+                } else if (!pickVault) {
+                    vault = vaults.singleOrNull()
+                }
+                val question = question() ?: return write()
+                step = question
+                // Nobody can answer it.
+                if (closed) end(knows = false)
             }
             "saved" -> done(app.saveText(texts, "saved").replace("{vault}", vault?.name.orEmpty()), saved = true)
             "same" -> done(message ?: app.saveText(texts, "error"), saved = false)
@@ -201,13 +229,14 @@ internal class PendingSave(
     /** An attempt that seemed to fail can have reached the storage. */
     fun retry(otherVault: Boolean = false) {
         if (step !is SaveStep.Failed) return
-        if (otherVault) vault = null
+        if (otherVault) {
+            vault = null
+            pickVault = true
+        }
         start()
     }
 
-    /** Only this waits for its turn. A question to the user never holds up others. */
-    fun write() {
-        waiting = false
+    private fun write() {
         val typed = login
         if (over || typed == null) return
         step = SaveStep.Working
@@ -274,11 +303,12 @@ internal class PendingSave(
             return
         }
         closed = true
-        if (!writing && !waiting) end(knows = false)
+        // Otherwise it goes on as long as there is nothing to ask.
+        if (step !== SaveStep.Working) end(knows = false)
     }
 
     private fun closeWithoutWindow() {
-        if (writing || waiting) app.handler.postDelayed(alone, NO_WINDOW_MS) else end(knows = false)
+        if (step === SaveStep.Working) app.handler.postDelayed(alone, NO_WINDOW_MS) else end(knows = false)
     }
 
     private fun end(knows: Boolean) {

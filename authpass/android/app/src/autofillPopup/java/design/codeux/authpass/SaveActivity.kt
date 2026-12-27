@@ -79,7 +79,7 @@ class SaveActivity : Activity() {
         super.onCreate(savedInstanceState)
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        if (Build.VERSION.SDK_INT < 31) return finish()
+        if (Build.VERSION.SDK_INT < 31) return finishAndRemoveTask()
         val width = resources.configuration.screenWidthDp
         window.setLayout(dp(minOf(328, width - 32)), WindowManager.LayoutParams.WRAP_CONTENT)
         window.setBackgroundDrawable(rounded(R.color.popup_background, 20))
@@ -95,7 +95,7 @@ class SaveActivity : Activity() {
         save = app.saves.find(intent.data?.schemeSpecificPart)
         lost = app.saves.lost()
         // It was reported meanwhile, for example in the app.
-        if (save == null && lost.isEmpty()) return finish()
+        if (save == null && lost.isEmpty()) return finishAndRemoveTask()
         save?.attach(this)
         show()
     }
@@ -107,7 +107,8 @@ class SaveActivity : Activity() {
     private fun close() {
         if (save?.close() == false) return
         app.saves.forget(lost.map { it.id })
-        finish()
+        // It can have a task of its own, see the manifest.
+        finishAndRemoveTask()
     }
 
     private fun text(key: String) = saveText(save?.texts ?: emptyMap<Any, Any>(), key)
@@ -119,7 +120,8 @@ class SaveActivity : Activity() {
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(padding, dp(10), padding, padding)
-                val title = if (step is SaveStep.Failed || step == null) "failed" else "title"
+                val failed = step is SaveStep.Failed || step == null && lost.any { !it.saved }
+                val title = if (failed) "failed" else "title"
                 // Nobody can take back what is being written.
                 val stop = if (save?.writing == true) null else text(if (step is SaveStep.Done) "close" else "cancel")
                 heading(text(title), stop) { close() }

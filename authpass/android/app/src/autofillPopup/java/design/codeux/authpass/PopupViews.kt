@@ -38,6 +38,7 @@ internal fun Context.dismissIcon(description: String, action: () -> Unit) =
         val attr = android.util.TypedValue()
         context.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, attr, true)
         setBackgroundResource(attr.resourceId)
+        filterTouchesWhenObscured = true
         setOnClickListener { action() }
         layoutParams = LayoutParams(context.dp(48), context.dp(48))
     }
