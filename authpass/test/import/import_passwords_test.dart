@@ -68,14 +68,14 @@ class _Bloc extends Fake implements KdbxBloc {
     required String databaseName,
     bool openAfterCreate = false,
     CloudStorageSaveTarget? target,
-    Future<void> Function(KdbxFile file)? fill,
+    void Function(KdbxFile file)? fill,
   }) async {
     final file = KdbxFormat().create(
       Credentials(ProtectedValue.fromString(password)),
       databaseName,
     );
     await gate;
-    await fill?.call(file);
+    fill?.call(file);
     created = file;
     return UpgradeFileSource(Uint8List(0));
   }
@@ -107,7 +107,7 @@ void main() {
       bloc.createFile(
         password: 'synthetic',
         databaseName: 'Imported',
-        fill: (file) async => throw StateError('synthetic'),
+        fill: (file) => throw StateError('synthetic'),
       ),
       throwsStateError,
     );

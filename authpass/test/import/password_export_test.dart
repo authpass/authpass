@@ -22,7 +22,7 @@ void main() {
     final credentials = Credentials(ProtectedValue.fromString('synthetic'));
     final format = KdbxFormat();
     final file = format.create(credentials, 'Synthetic');
-    await importIntoVault(read(text), file);
+    importIntoVault(read(text), file);
     return format.read(await file.save(), credentials);
   }
 
