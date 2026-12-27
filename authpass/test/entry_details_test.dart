@@ -656,6 +656,77 @@ void main() {
       expect(entry.getString(KdbxKey('Beta'))?.getText(), 'b');
     });
 
+    group('a change of the fields elsewhere', () {
+      final typed = PlainValue('typed');
+      Set<KdbxKey> refresh() => draft.refresh(hasPendingEdit: (_) => false);
+      void renameElsewhere() =>
+          entry.renameKey(KdbxKey('Beta'), KdbxKey('Zeta'));
+
+      for (final refreshed in [true, false]) {
+        final when = refreshed ? 'after a refresh' : 'without a refresh';
+
+        test('keeps the place of a renamed field $when', () {
+          renameElsewhere();
+          if (refreshed) {
+            refresh();
+            expect(draftKeys(), ['Alpha', 'Zeta', 'Gamma', 'Delta']);
+          }
+          draft.setString(KdbxKey('Alpha'), typed);
+          expect(draft.commit(), isTrue);
+          expect(entryKeys(), ['Alpha', 'Zeta', 'Gamma', 'Delta']);
+          expect(draftKeys(), entryKeys());
+        });
+
+        test('keeps a rename next to a move in this editor $when', () {
+          renameElsewhere();
+          draft.moveKey(KdbxKey('Delta'), -1, canMove: (_) => true);
+          if (refreshed) {
+            refresh();
+          }
+          expect(draft.commit(), isTrue);
+          expect(entryKeys(), ['Alpha', 'Zeta', 'Delta', 'Gamma']);
+          expect(draftKeys(), entryKeys());
+        });
+
+        test('ignores a new spelling next to a move $when', () {
+          entry.renameKey(KdbxKey('Beta'), KdbxKey('BETA'));
+          draft.moveKey(KdbxKey('Delta'), -1, canMove: (_) => true);
+          if (refreshed) {
+            refresh();
+          }
+          expect(draft.commit(), isTrue);
+          expect(entryKeys(), ['Alpha', 'BETA', 'Delta', 'Gamma']);
+        });
+
+        test('leaves a new field where it was put $when', () {
+          draft.setString(KdbxKey('New'), typed);
+          draft.moveKey(KdbxKey('New'), -1, canMove: (_) => true);
+          expect(draftKeys(), ['Alpha', 'Beta', 'Gamma', 'New', 'Delta']);
+          entry.reorderStrings(
+            ['Beta', 'Alpha', 'Gamma', 'Delta'].map(KdbxKey.new),
+          );
+          if (refreshed) {
+            refresh();
+          }
+          expect(draft.commit(), isTrue);
+          expect(entryKeys(), ['Beta', 'Alpha', 'Gamma', 'New', 'Delta']);
+        });
+      }
+
+      test('is not taken for a move in this editor', () {
+        renameElsewhere();
+        refresh();
+        entry.reorderStrings(
+          ['Zeta', 'Delta', 'Gamma', 'Alpha'].map(KdbxKey.new),
+        );
+        refresh();
+        expect(draftKeys(), ['Zeta', 'Delta', 'Gamma', 'Alpha']);
+        draft.setString(KdbxKey('Alpha'), typed);
+        expect(draft.commit(), isTrue);
+        expect(entryKeys(), ['Zeta', 'Delta', 'Gamma', 'Alpha']);
+      });
+    });
+
     test('a rename keeps the field in place after commit', () {
       draft.renameKey(KdbxKey('Beta'), KdbxKey('BetaRenamed'));
       expect(draftKeys(), ['Alpha', 'BetaRenamed', 'Gamma', 'Delta']);

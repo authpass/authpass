@@ -791,6 +791,7 @@ class _EntryDetailsState extends State<EntryDetails> {
   bool _isMovableField(KdbxKey key, CommonFields commonFields) =>
       !commonFields.isCommon(key) &&
       !commonFields.isTotp(key) &&
+      key != commonFields.otpAuthCompat1Settings.key &&
       !KdbxPasskey.isField(key);
 
   void _initFields(CommonFields commonFields) {
