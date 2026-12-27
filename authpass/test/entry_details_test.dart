@@ -1313,6 +1313,19 @@ void main() {
       });
     }
 
+    testWidgets('a code is not listed among the other fields', (tester) async {
+      await pumpEntry(
+        tester,
+        extra: {
+          KdbxKey('TOTP Seed'): PlainValue('3TBQAZ2XLJ54LTUMVVLJTPAST5TZANMF'),
+        },
+      );
+      final loc = AppLocalizationsEn();
+      expect(fieldNamed('TOTP Seed'), findsOneWidget);
+      expect(find.text(loc.entryFormMoreFields), findsNothing);
+      expect(find.text(loc.entryFormTypeCode), findsNothing);
+    });
+
     testWidgets('unmounted preferred TOTP never copies a seed or legacy code', (
       tester,
     ) async {

@@ -938,6 +938,13 @@ class _EntryDetailsState extends State<EntryDetails> {
         if (commonFields.isTotp(field.item2)) ...[field],
       ],
     ];
+    final own = [
+      for (final field in _fieldKeys!) ...[
+        if (field.item3 == null && !commonFields.isTotp(field.item2)) ...[
+          field,
+        ],
+      ],
+    ];
     final groups = vm.groupNames;
     return SingleChildScrollView(
       child: SafeArea(
@@ -1015,13 +1022,10 @@ class _EntryDetailsState extends State<EntryDetails> {
                       ),
                     ),
                   ),
-                  if (_fieldKeys!.any((field) => field.item3 == null)) ...[
+                  if (own.isNotEmpty) ...[
                     EntryFormHeader(loc.entryFormMoreFields),
-                    for (final field in _fieldKeys!) ...[
-                      if (field.item3 == null &&
-                          !commonFields.isTotp(field.item2)) ...[
-                        _field(field, movable: movable),
-                      ],
+                    for (final field in own) ...[
+                      _field(field, movable: movable),
                     ],
                   ],
                   const SizedBox(height: 16),
