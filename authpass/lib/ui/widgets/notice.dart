@@ -1,7 +1,8 @@
 import 'package:authpass/ui/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Something worth knowing above a list, with one thing to do about it.
+/// Something worth knowing above a list, with one thing to do about it. The
+/// [action] has to be a [TextButton], which gets its look here.
 class Notice extends StatelessWidget {
   const Notice({
     super.key,
@@ -51,13 +52,22 @@ class Notice extends StatelessWidget {
                         ),
                       ),
                     ),
+                    const SizedBox(height: 6),
+                    // Looks like SetupButton, only smaller.
                     TextButtonTheme(
                       data: TextButtonThemeData(
-                        // In line with the text.
-                        style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                        style: TextButton.styleFrom(
+                          backgroundColor: colors.primary,
+                          foregroundColor: colors.onPrimary,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
                       ),
                       child: action,
                     ),
+                    const SizedBox(height: 10),
                   ],
                 ),
               ),
