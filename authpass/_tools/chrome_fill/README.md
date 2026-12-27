@@ -7,7 +7,7 @@ native host. The extension has its own version and distribution. The
 [reviewer guide](../../../browser_extensions/autofill/chrome/store/README.md#test-instructions-tab)
 covers a regular install. Use only synthetic logins during testing.
 
-Open **Preferences → AutoFill** or use **Ctrl+Shift+Y** on Windows
+Open **Settings → AutoFill** or use **Ctrl+Shift+Y** on Windows
 or **⇧⌘Y** on Mac. Installation does not register a host, pair a profile
 or share databases. **Pair Chrome** first registers the helper for the
 current OS user if needed. Opening the settings only reads the registration.
@@ -111,7 +111,7 @@ anything, start AuthPass or enable remote debugging.
    `ihihmaghjcnhlgihikkiopeikigoicli`.
 2. Open `personal.kdbx` and `work.kdbx` from `$out/demo/samples` in the
    beta app. The passwords are `sample-personal` and
-   `sample-work`. Choose **Preferences → AutoFill → Pair Chrome**.
+   `sample-work`. Choose **Settings → AutoFill → Pair Chrome**.
    Choose **Test profile** and select `$out/demo/demo-profile/NativeMessagingHosts`.
    The [installer](Host.swift) writes `app.authpass.demo.json` there.
    Repeat this step if the app moves. The kit remembers the folder until you
@@ -231,7 +231,7 @@ ID and leaves remote debugging off.
 
 1. In AuthPass, open `personal.kdbx` and `work.kdbx` from the adjacent
    `Resources` directory using `sample-personal` and `sample-work`.
-2. Select **Preferences → AutoFill → Pair Chrome**. This also registers
+2. Select **Settings → AutoFill → Pair Chrome**. This also registers
    the helper for all Chrome profiles of the test user. Compare codes
    in the extension and the app. Select only **Personal** and confirm with
    Windows Hello. The preview blocks pairing if Hello is unavailable.
@@ -384,7 +384,9 @@ The parts that differ from Windows are in [lib/browser/linux](../../lib/browser/
 - The desktop also needs a polkit agent, which shows the password prompt.
 - polkit shows the text of the policy, not the website. AuthPass shows that.
 - The administrator can set up polkit to approve without a password. AuthPass
-  can't tell, and takes that for a check.
+  asks polkit first whether it would, and doesn't take that for a check. Chrome
+  can't be paired then. If polkit remembers a password for a few minutes
+  instead, checks fail until it has forgotten it.
 - Wayland doesn't let AuthPass come to the front when Chrome asks for a login.
   GNOME shows a notification that it is ready. Hiding and showing the window
   would work, but Flutter 3.50 leaves it black.

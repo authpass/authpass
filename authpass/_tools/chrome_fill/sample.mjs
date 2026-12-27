@@ -72,7 +72,7 @@ export async function visitSample(chrome, build) {
       '--disable-sync', '--use-mock-keychain', ...args, 'chrome://extensions/',
     ], { stdio: 'ignore' });
     console.log('Load unpacked from ' + resolve(build, 'extension'));
-    console.log('Register the helper in AuthPass under Preferences → AutoFill.');
+    console.log('Register the helper in AuthPass under Settings → AutoFill.');
     const stop = () => child.kill();
     process.once('SIGINT', stop);
     try {

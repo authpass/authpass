@@ -173,6 +173,12 @@ Future<void> startApp(Env env) async {
   final appData = await deps.appDataBloc.store.load();
   analytics = deps.analytics;
   unawaited(deps.analytics.start(appData));
+  if (appData.onboardingStep != null) {
+    // The start above reports it, once.
+    unawaited(
+      deps.appDataBloc.update((builder, _) => builder.onboardingStep = null),
+    );
+  }
   final app = AuthPassApp(
     env: env,
     deps: deps,

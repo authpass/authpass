@@ -362,6 +362,14 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
           serializers.serialize(value, specifiedType: const FullType(String)),
         );
     }
+    value = object.onboardingStep;
+    if (value != null) {
+      result
+        ..add('onboardingStep')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(String)),
+        );
+    }
     value = object.autofillCopiesToRemove;
     if (value != null) {
       result
@@ -533,6 +541,14 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
           break;
         case 'searchFields':
           result.searchFields =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(String),
+                  )
+                  as String?;
+          break;
+        case 'onboardingStep':
+          result.onboardingStep =
               serializers.deserialize(
                     value,
                     specifiedType: const FullType(String),
@@ -805,6 +821,8 @@ class _$AppData extends AppData {
   @override
   final String? searchFields;
   @override
+  final String? onboardingStep;
+  @override
   final BuiltSet<String>? autofillCopiesToRemove;
 
   factory _$AppData([void Function(AppDataBuilder)? updates]) =>
@@ -829,6 +847,7 @@ class _$AppData extends AppData {
     this.authPassCloudAttachments,
     required this.systemWideShortcuts,
     this.searchFields,
+    this.onboardingStep,
     this.autofillCopiesToRemove,
   }) : super._();
   @override
@@ -861,6 +880,7 @@ class _$AppData extends AppData {
         authPassCloudAttachments == other.authPassCloudAttachments &&
         systemWideShortcuts == other.systemWideShortcuts &&
         searchFields == other.searchFields &&
+        onboardingStep == other.onboardingStep &&
         autofillCopiesToRemove == other.autofillCopiesToRemove;
   }
 
@@ -885,6 +905,7 @@ class _$AppData extends AppData {
     _$hash = $jc(_$hash, authPassCloudAttachments.hashCode);
     _$hash = $jc(_$hash, systemWideShortcuts.hashCode);
     _$hash = $jc(_$hash, searchFields.hashCode);
+    _$hash = $jc(_$hash, onboardingStep.hashCode);
     _$hash = $jc(_$hash, autofillCopiesToRemove.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
@@ -914,6 +935,7 @@ class _$AppData extends AppData {
           ..add('authPassCloudAttachments', authPassCloudAttachments)
           ..add('systemWideShortcuts', systemWideShortcuts)
           ..add('searchFields', searchFields)
+          ..add('onboardingStep', onboardingStep)
           ..add('autofillCopiesToRemove', autofillCopiesToRemove))
         .toString();
   }
@@ -1012,6 +1034,11 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
   String? get searchFields => _$this._searchFields;
   set searchFields(String? searchFields) => _$this._searchFields = searchFields;
 
+  String? _onboardingStep;
+  String? get onboardingStep => _$this._onboardingStep;
+  set onboardingStep(String? onboardingStep) =>
+      _$this._onboardingStep = onboardingStep;
+
   SetBuilder<String>? _autofillCopiesToRemove;
   SetBuilder<String> get autofillCopiesToRemove =>
       _$this._autofillCopiesToRemove ??= SetBuilder<String>();
@@ -1044,6 +1071,7 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
       _authPassCloudAttachments = $v.authPassCloudAttachments;
       _systemWideShortcuts = $v.systemWideShortcuts;
       _searchFields = $v.searchFields;
+      _onboardingStep = $v.onboardingStep;
       _autofillCopiesToRemove = $v.autofillCopiesToRemove?.toBuilder();
       _$v = null;
     }
@@ -1092,6 +1120,7 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
               'systemWideShortcuts',
             ),
             searchFields: searchFields,
+            onboardingStep: onboardingStep,
             autofillCopiesToRemove: _autofillCopiesToRemove?.build(),
           );
     } catch (_) {

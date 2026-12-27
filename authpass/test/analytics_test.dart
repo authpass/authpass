@@ -216,6 +216,43 @@ void main() {
     },
   );
 
+  test('steps of the first vault are fixed names', () async {
+    final analytics = create();
+    await analytics.start(AppData((b) => b..onboardingStep = 'typeWords'));
+    analytics.trackOnboarding(OnboardingStep.words, OnboardingOutcome.seen);
+    analytics.trackOnboarding(
+      OnboardingStep.typeWords,
+      OnboardingOutcome.doneWithHelp,
+    );
+    await pumpEventQueue();
+    expect(
+      hits
+          .skip(1)
+          .map((hit) => hit.bodyFields)
+          .map((fields) => (fields['e_c'], fields['e_a'], fields['e_n'])),
+      [
+        ('onboarding', 'stopped', 'typeWords'),
+        ('onboarding', 'words', 'seen'),
+        ('onboarding', 'typeWords', 'doneWithHelp'),
+      ],
+    );
+
+    hits.clear();
+    final unknown = create();
+    await unknown.start(AppData((b) => b..onboardingStep = 'private'));
+    await pumpEventQueue();
+    expect(hits.map((hit) => hit.bodyFields['e_a']), ['launch']);
+  });
+
+  test('no step is sent after the opt-out', () async {
+    preference.enabled = false;
+    final analytics = create();
+    await analytics.start(AppData((b) => b..onboardingStep = 'words'));
+    analytics.trackOnboarding(OnboardingStep.words, OnboardingOutcome.done);
+    await pumpEventQueue();
+    expect(hits, isEmpty);
+  });
+
   test('unrecognized build, installer and branch names are discarded', () {
     final dimensions = releaseDimensions(
       info,

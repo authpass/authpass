@@ -31,12 +31,23 @@ class _Events extends Fake implements AnalyticsEvents {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-class _Analytics extends Fake implements Analytics {
+class FakeAnalytics extends Fake implements Analytics {
+  FakeAnalytics({bool? enabled = false}) : enabled = ValueNotifier(enabled);
+
   @override
   final AnalyticsEvents events = _Events();
 
   @override
-  final enabled = ValueNotifier<bool?>(false);
+  final ValueNotifier<bool?> enabled;
+
+  final onboarding = <(OnboardingStep, OnboardingOutcome)>[];
+
+  @override
+  Future<void> setEnabled(bool value) async => enabled.value = value;
+
+  @override
+  void trackOnboarding(OnboardingStep step, OnboardingOutcome outcome) =>
+      onboarding.add((step, outcome));
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -318,10 +329,11 @@ Future<void> pumpMainApp(
   Locale? locale,
   TextScaler? textScaler,
   FakeMailCloud? cloud,
+  FakeAnalytics? analytics,
 }) async {
   await initializeDateFormatting('en');
   cloud ??= FakeMailCloud();
-  final analytics = _Analytics();
+  analytics ??= FakeAnalytics();
   addTearDown(cloud.cloudStatus.close);
   await tester.pumpWidget(
     MultiProvider(

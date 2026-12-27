@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io' as io;
 
 import 'package:authpass/autofill/android_popup.dart';
+import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
@@ -12,6 +14,7 @@ import 'package:authpass/import/password_export.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/screens/import_passwords_screen.dart';
+import 'package:authpass/ui/widgets/passphrase_card.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
@@ -25,6 +28,7 @@ import 'package:provider/provider.dart';
 
 import '../util/kdbx3_fixture.dart';
 import '../util/kdbx4_upgrade_util.dart';
+import '../util/main_app_util.dart';
 import '../util/setup_util.dart';
 
 const _pathChannel = MethodChannel('plugins.flutter.io/path_provider');
@@ -61,6 +65,9 @@ class _Bloc extends Fake implements KdbxBloc {
 
   /// Creating a file waits for it.
   Future<void>? gate;
+
+  @override
+  Future<bool> enableQuickUnlock(FileSource source) async => true;
 
   @override
   Future<FileSource> createFile({
@@ -168,6 +175,9 @@ void main() {
         MultiProvider(
           providers: [
             Provider<KdbxBloc>.value(value: bloc),
+            Provider<Analytics>.value(value: FakeAnalytics()),
+            Provider<AppDataBloc>.value(value: FakeAppDataBloc()),
+            Provider<AppData>.value(value: AppData()),
             ListenableProvider<AndroidCredentialLock?>.value(value: lock),
           ],
           child: MaterialApp(
@@ -192,7 +202,13 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    /// With an own password instead of the words.
     Future<void> create(WidgetTester tester) async {
+      await tap(tester, loc.passphraseOwn);
+      expect(
+        find.text(loc.importPasswordsPending(2, 'export.csv')),
+        findsOneWidget,
+      );
       const password = 'correct horse battery staple';
       for (final field in [0, 1]) {
         await tester.enterText(
@@ -200,6 +216,8 @@ void main() {
           password,
         );
       }
+      // What the page says about the password moves the button.
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.byType(SetupButton));
       await tester.pump();
       await tester.tap(find.byType(SetupButton));
@@ -233,6 +251,51 @@ void main() {
         findsOneWidget,
       );
       expect(bloc.created!.body.rootGroup.getAllEntries(), hasLength(2));
+    });
+
+    testWidgets('imports into a vault with words as the password', (
+      tester,
+    ) async {
+      await show(tester);
+      await tap(tester, loc.importPasswordsChoose);
+      await tap(tester, loc.importPasswordsContinue);
+      final passphrase = tester
+          .widget<PassphraseCard>(find.byType(PassphraseCard))
+          .passphrase;
+      await tap(tester, loc.passphraseWritten);
+      expect(
+        find.text(loc.importPasswordsPending(2, 'export.csv')),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('typeWords')),
+        passphrase.password,
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text(loc.importPasswordsDoneTitle), findsOneWidget);
+      expect(bloc.created!.body.rootGroup.getAllEntries(), hasLength(2));
+    });
+
+    testWidgets('a lock while typing the words drops the file', (tester) async {
+      await show(tester);
+      await tap(tester, loc.importPasswordsChoose);
+      await tap(tester, loc.importPasswordsContinue);
+      await tap(tester, loc.passphraseWritten);
+      lock.reset(forFilePicker: false, hasVault: true);
+      await tester.pumpAndSettle();
+      expect(find.text(loc.importPasswordsDropped), findsOneWidget);
+
+      await tap(tester, loc.importPasswordsAction);
+      await tap(tester, loc.importPasswordsChoose);
+      await tap(tester, loc.importPasswordsContinue);
+      expect(find.byKey(const ValueKey('typeWords')), findsOneWidget);
+      expect(
+        find.text(loc.importPasswordsPending(2, 'export.csv')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('explains why a file cannot be imported', (tester) async {
@@ -347,6 +410,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.ensureVisible(find.byType(SetupButton));
+      await tap(tester, loc.passphraseWritten);
+      expect(tester.takeException(), isNull);
     });
   });
 }

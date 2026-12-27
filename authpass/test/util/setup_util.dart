@@ -109,6 +109,9 @@ class SetupBloc extends KdbxBloc {
   final RecordingQuickUnlock quickUnlock;
   late final UpgradeFileSource source;
 
+  /// Whether there is a file with every name already.
+  bool exists = false;
+
   final created = <(String name, String password)>[];
   final attempts = <(String password, String? keyFile)>[];
 
@@ -129,6 +132,9 @@ class SetupBloc extends KdbxBloc {
     CloudStorageSaveTarget? target,
     void Function(KdbxFile file)? fill,
   }) async {
+    if (exists) {
+      throw FileExistsException(path: databaseName);
+    }
     created.add((databaseName, password));
     return source;
   }
