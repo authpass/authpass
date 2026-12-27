@@ -189,6 +189,19 @@ On 27 December 2026.
   gets hashes and decides which login they stand for.
 - The hash uses a key of its own, which is stored next to the permissions. The key
   for old suggestions is new for each process and can't recognize a login later.
+- A permission has the time when it was given, for [part 6](#6-one-time-codes).
+  `AppPermissions.allowedForAWhile` says whether that was at least five minutes ago.
+  It says no if there is no time, as in the first test builds. If the clock was set
+  back, it says no until it is five minutes after that time again. Allowing the
+  login again starts over. Nothing uses it yet.
+- If the developer replaced the certificate properly, the permission gets the new
+  one the next time that app asks, and keeps its time. The old certificate doesn't
+  count any more. Until then it does.
+- Kotlin checks itself whether a login is saved for exactly this website. Dart sends
+  the addresses of the login for that, and not only its own answer. After an unlock
+  Dart shows the question, so there it also decides alone whether to ask.
+- An entry without an id, which a damaged file can have, can't be always allowed.
+  Several of them would share the permission.
 - An app which Android hides from us has no checkbox, like one with several signers.
 - A website is compared by its registrable domain, over all addresses of the login,
   also protected ones. An address that AuthPass can't read counts as another domain.
