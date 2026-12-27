@@ -905,6 +905,8 @@ void main() {
     await tester.tap(find.text('related@example.com'));
     await tester.pumpAndSettle();
     expect(receiver, findsOneWidget);
+    // Otherwise this question would not come again.
+    expect(find.byType(Checkbox), findsNothing);
     expect(answer, isNull);
     demo.cancel(related);
     await settle(tester, () => answer != null);
@@ -915,6 +917,7 @@ void main() {
     await tester.tap(find.text('related@example.com'));
     await tester.pumpAndSettle();
     expect(receiver, findsNothing);
+    expect(find.byType(Checkbox), findsOneWidget);
     demo.cancel(same);
     await settle(tester, () => answer != null);
   });

@@ -500,8 +500,12 @@ stored in the entry and then counts as a match on every device.
 
 The chooser in the app does this since 2.0.0. `HumanAutofillMatcher.canRemember`
 has the rule, and `KdbxBloc.addAutofillWebsite` checks it again before saving.
-Names of apps and plain notes don't count as a website. An address that AuthPass
-can't read does, such as a field reference.
+Names of apps don't count as a website. Any other text does, because a single
+word can be the name of a computer at home.
+
+The checkbox is not there for a login of the page around an
+[embedded form](#embedded-sign-in-forms). It would end the question that names
+the host of the form.
 
 ### Text the page chose
 

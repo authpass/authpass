@@ -882,7 +882,8 @@ void main() {
     Future<void> removeWebsites() async {
       entry
         ..setString(KdbxKeyCommon.URL, PlainValue(''))
-        ..setString(KdbxKey('kp2a_url'), PlainValue(''));
+        ..setString(KdbxKey('kp2a_url'), PlainValue(''))
+        ..setString(KdbxKey('KP2A_URL_1'), PlainValue(''));
       await bloc.saveFile(entry.file);
     }
 

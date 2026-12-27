@@ -194,7 +194,6 @@ void main() {
       for (final MapEntry(key: name, value: fields) in {
         'without an address': <String, String>{},
         'with an empty address': {'URL': '  '},
-        'with a note': {'URL': 'my bank'},
         'of an app': {'URL': 'androidapp://com.example.app'},
         'of another host here': {'URL': 'mail.example.com'},
         'of another port here': {'URL': '$site:8443'},
@@ -216,6 +215,10 @@ void main() {
         'https://192.168.1.1',
         'https://nas/',
         'localhost:8080',
+        'router',
+        'other。net',
+        '{TITLE}',
+        'my bank',
         'https://bücher.de',
         'https://xn--bcher-kva.de',
         '{REF:A@I:0123}',

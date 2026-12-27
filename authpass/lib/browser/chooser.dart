@@ -166,8 +166,16 @@ class _ChooserState extends State<Chooser> {
         CharConstants.empty;
     final related = _quality(entry) != null;
     final sites = savedSites(entry).take(3).join('\n');
+    final embedded = related && _embeddedIn != null;
+    // Never for a login of another website, because this one could be an
+    // imitation. The question about an embedded page has to come every time.
+    final canRemember =
+        !embedded &&
+        _matcher.canRemember(entry) &&
+        widget.demo.canSave(entry.file);
+    final remember = canRemember && _remember;
     return [
-      if (related && _embeddedIn != null) ...[
+      if (embedded) ...[
         // Somebody else can run the host of an embedded page, such as a help
         // desk. Say who gets the login, because Chrome shows another address.
         Text(
@@ -187,8 +195,7 @@ class _ChooserState extends State<Chooser> {
           loc.chromeThisWebsite: siteLabel(_request.origin) ?? _request.origin,
         }),
       ],
-      // Never for a login of another website. This one could be an imitation.
-      if (_matcher.canRemember(entry) && widget.demo.canSave(entry.file)) ...[
+      if (canRemember) ...[
         const SizedBox(height: 8),
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
@@ -205,10 +212,10 @@ class _ChooserState extends State<Chooser> {
           key: smokeKey('once'), // NON-NLS
           onPressed: () => setState(
             () => related
-                ? _request.choose(entry, remember: _remember)
-                : _request.chooseElsewhere(entry, remember: _remember),
+                ? _request.choose(entry, remember: remember)
+                : _request.chooseElsewhere(entry, remember: remember),
           ),
-          child: Text(_remember ? loc.chromeFillRemember : loc.chromeOnce),
+          child: Text(remember ? loc.chromeFillRemember : loc.chromeOnce),
         ),
       ),
     ];
