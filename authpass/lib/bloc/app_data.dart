@@ -528,6 +528,16 @@ class AppDataBloc {
       }
     }
     _logger.finest('openedFile: $openedFile');
+    if (setup != null && recentFile!.uuid != file.uuid) {
+      // It goes with the vault. The file which is left behind can still be
+      // opened, but nothing is suggested or counted for it.
+      final old = data.previousFiles.indexWhere(
+        (file) => file.uuid == recentFile.uuid,
+      );
+      b.previousFiles[old] = data.previousFiles[old].rebuild(
+        (b) => b.setup = null,
+      );
+    }
     // TODO remove potential old storages?
     b.previousFiles.removeWhere((file) => file.isSameFileAs(openedFile));
     b.previousFiles.add(openedFile);
@@ -536,23 +546,22 @@ class AppDataBloc {
 
   Future<AppData> load() => store.load();
 
-  final _webUpdateLock = Lock();
+  /// Each update starts with what the one before it stored.
+  final _updateLock = Lock();
 
   Future<T> update<T>(
     T Function(AppDataBuilder builder, AppData data) updater,
-  ) async {
-    if (!kIsWeb) {
-      return await _update(await store.load(), updater);
-    }
-    return await _webUpdateLock.synchronized(
-      () async => await _update(await _loadFromBrowser(), updater),
-    );
-  }
+  ) => _updateLock.synchronized(
+    () async => await _update(
+      kIsWeb ? await _loadFromBrowser() : await store.load(),
+      updater,
+    ),
+  );
 
   /// Takes over what another tab has changed since. Only the web has tabs.
   Future<AppData> refresh() async {
     if (kIsWeb) {
-      await _webUpdateLock.synchronized(() async {
+      await _updateLock.synchronized(() async {
         final stored = await _loadFromBrowser();
         if (stored != await store.load()) {
           await store.save(stored);

@@ -14,7 +14,15 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 
 /// Fills the place of the entry beside the list while none is selected.
 class NoEntrySelected extends StatelessWidget {
-  const NoEntrySelected({super.key, this.isWeb = kIsWeb});
+  const NoEntrySelected({
+    super.key,
+    this.isWeb = kIsWeb,
+    this.hasSetup = true,
+  });
+
+  /// Whether to suggest what to do with a new vault. The AutoFill selector must
+  /// not, as that writes.
+  final bool hasSetup;
 
   final bool isWeb;
 
@@ -67,6 +75,9 @@ class NoEntrySelected extends StatelessWidget {
         ),
       ),
     );
+    if (!hasSetup) {
+      return quiet;
+    }
     return SetupProgressBuilder(
       builder: (context, vaults) {
         final card = SetupCard.next(vaults);

@@ -50,9 +50,12 @@ class SetupProgress {
         SetupTask.place,
       ],
       done: {
-        // Deleting it afterwards doesn't make somebody new to this again.
+        // Deleting it afterwards doesn't make somebody new to this again. An
+        // entry is there before its form opens, but it can still be canceled.
         if (setup.done.contains(SetupTask.login.name) ||
-            const AllEntries().entries([vault.kdbxFile]).isNotEmpty) ...{
+            const AllEntries()
+                .entries([vault.kdbxFile])
+                .any((entry) => !entry.isDirty)) ...{
           SetupTask.login,
         },
         if (autofillOn ?? false) ...{

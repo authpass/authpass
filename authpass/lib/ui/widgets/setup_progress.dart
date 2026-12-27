@@ -7,8 +7,11 @@ import 'package:authpass/bloc/kdbx/setup_progress.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:clock/clock.dart';
 import 'package:collection/collection.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
+final _logger = Logger('setup_progress');
 
 /// Builds with the [SetupProgress] of all open vaults which were created here,
 /// and again whenever something changes.
@@ -28,6 +31,7 @@ class _SetupProgressBuilderState extends State<SetupProgressBuilder>
 
   /// Until the phone answered, nothing is known.
   bool _isReady = false;
+  int _questions = 0;
   bool? _autofillOn;
 
   @override
@@ -62,16 +66,19 @@ class _SetupProgressBuilderState extends State<SetupProgressBuilder>
   }
 
   Future<void> _askForAutofill() async {
+    final question = ++_questions;
     bool? isOn;
     try {
       isOn = await AutofillSwitch.isOn(context.read<KdbxBloc>());
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isReady = true;
-          _autofillOn = isOn;
-        });
-      }
+    } catch (error, stackTrace) {
+      _logger.warning('Unable to ask for AutoFill.', error, stackTrace);
+    }
+    // A later question can be answered first.
+    if (mounted && question == _questions) {
+      setState(() {
+        _isReady = true;
+        _autofillOn = isOn;
+      });
     }
   }
 

@@ -161,6 +161,61 @@ void main() {
     expect(find.byType(EntryDetailsScreen), findsOneWidget);
   });
 
+  testWidgets('a login counts when it is saved, not before', (tester) async {
+    await show(tester);
+    await tap(tester, find.text(loc.setupLoginAction));
+    expect(setup()!.done, isEmpty);
+
+    await tap(tester, find.byTooltip(loc.cancel));
+    expect(harness.opened.kdbxFile.body.rootGroup.entries, isEmpty);
+    expect(find.text(loc.setupLoginTitle), findsOneWidget);
+    expect(parts(tester), {KeyPart.top});
+    expect(setup()!.done, isEmpty);
+    expect(analytics.onboarding, hasLength(1));
+
+    final file = harness.opened.kdbxFile;
+    harness.bloc
+        .createEntry(file: file)
+        .setString(
+          KdbxKeyCommon.TITLE,
+          PlainValue('Bakery'),
+        );
+    await tester.runAsync(() => harness.bloc.saveFile(file));
+    await tester.pumpAndSettle();
+    expect(setup()!.done, ['login']);
+    expect(find.text(loc.setupPlaceComputer), findsOneWidget);
+  });
+
+  for (final size in const [Size(400, 900), Size(800, 400), Size(1400, 900)]) {
+    testWidgets('the AutoFill selector has none at $size', (tester) async {
+      tester.platformDispatcher.defaultRouteNameTestValue = '/autofill';
+      addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+      await show(tester, size: size, entries: 1);
+      // The app has this route, but not the one around the screen here.
+      expect(tester.takeException(), contains('/autofill'));
+      expect(find.byType(SetupCard), findsNothing);
+      expect(setup()!.seen, isEmpty);
+      expect(setup()!.done, isEmpty);
+      expect(analytics.onboarding, isEmpty);
+    });
+  }
+
+  test('updates at the same time keep both changes', () async {
+    final appData = _AppDataBloc();
+    await appData.openedFile(
+      FileSourceLocal(fs.file('/a.kdbx'), uuid: 'a', databaseName: 'Vault'),
+      name: 'Vault',
+    );
+    await appData.startSetup('a', isFirst: true);
+    await Future.wait([
+      appData.updateSetup('a', (b) => b.done.add('login')),
+      appData.updateSetup('a', (b) => b.seen.add('place')),
+    ]);
+    final setup = (await appData.load()).previousFiles.single.setup!;
+    expect(setup.done, ['login']);
+    expect(setup.seen, ['place']);
+  });
+
   testWidgets('a suggestion is counted once', (tester) async {
     await show(tester);
     expect(setup()!.seen, ['login']);
@@ -338,6 +393,7 @@ void main() {
     final moved = await open(local('/b.kdbx', 'b'), opened);
     expect(moved.setup!.isFirst, isTrue);
     expect(moved.setup!.done, ['login']);
+    expect((await appData.load()).recentFileByUuid('a')!.setup, isNull);
 
     // Chosen again, which gives the same file another id.
     final again = await open(local('/b.kdbx', 'c'));

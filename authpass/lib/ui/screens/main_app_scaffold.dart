@@ -518,7 +518,9 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
               onGenerateInitialRoutes: (navigator, initialRoute) => [
                 MaterialPageRoute<void>(
                   settings: RouteSettings(name: initialRoute),
-                  builder: (context) => const NoEntrySelected(),
+                  builder: (context) => NoEntrySelected(
+                    hasSetup: widget.hasNavigation,
+                  ),
                 ),
                 ?widget.openEntry.takeOver(),
               ],
