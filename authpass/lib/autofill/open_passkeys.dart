@@ -142,8 +142,11 @@ class OpenPasskeys {
   }
 
   @NonNls
+  static String oneLine(String? text) =>
+      (text ?? '').replaceAll(_unsafe, '').trim();
+
   static String clean(String? text) {
-    final value = (text ?? '').replaceAll(_unsafe, '').trim();
+    final value = oneLine(text);
     return value.length <= 100
         ? value
         : String.fromCharCodes(value.runes.take(100));

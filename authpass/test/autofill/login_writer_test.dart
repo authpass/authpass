@@ -1,0 +1,484 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:authpass/autofill/android_autofill.dart';
+import 'package:authpass/autofill/login_writer.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kdbx/kdbx.dart';
+
+import '../util/kdbx3_fixture.dart';
+import '../util/kdbx4_upgrade_util.dart';
+
+void main() {
+  const site = 'https://shop.example.net';
+  const app = 'app.fixture.login';
+  late Uint8List original;
+  late UpgradeHarness harness;
+  late LoginWriter writer;
+
+  setUpAll(() async {
+    original = await createKdbx3Fixture();
+  });
+
+  setUp(() async {
+    harness = await UpgradeHarness.open(original);
+    writer = LoginWriter(harness.bloc);
+  });
+
+  tearDown(() => harness.bloc.dispose());
+
+  AndroidAutofillRequest website([String host = 'shop.example.net']) =>
+      AndroidAutofillRequest.fromMetadata({
+        'requester': 'com.android.chrome',
+        'webDomains': [
+          {'scheme': 'https', 'domain': host},
+        ],
+        'trustedBrowser': true,
+        'webTargetsCovered': true,
+      });
+
+  AndroidAutofillRequest fromApp([String? name = 'Fixture']) =>
+      AndroidAutofillRequest.fromMetadata({
+        'requester': app,
+        'webDomains': <Object>[],
+        'appName': name,
+      });
+
+  TypedLogin typed({
+    AndroidAutofillRequest? request,
+    String username = 'anna',
+    String password = 'typed',
+  }) => TypedLogin(
+    request: request ?? website(),
+    username: username,
+    password: password,
+  );
+
+  String? text(KdbxEntry entry, KdbxKey key) => entry.getString(key)?.getText();
+
+  Future<List<KdbxEntry>> stored([String url = site]) async =>
+      (await harness.readStored()).body.rootGroup
+          .getAllEntries()
+          .where((entry) => text(entry, KdbxKeyCommon.URL) == url)
+          .toList();
+
+  String vault() => writer.id(harness.file);
+
+  Future<LoginAnswer> save([TypedLogin? login]) =>
+      writer.save(login ?? typed(), vault: vault());
+
+  /// Changes the stored file, as another device would.
+  Future<void> elsewhere(void Function(KdbxFile file) change) async {
+    final file = await harness.readStored();
+    change(file);
+    harness.source.changeElsewhere(await file.save());
+  }
+
+  Matcher failed(SavedEntryProblem problem) =>
+      isA<LoginFailed>().having((e) => e.problem, 'problem', problem);
+
+  String handleOf(LoginAnswer answer) =>
+      (answer as LoginIsKnown).entries.single.handle;
+
+  test('saves what was typed for a website', () async {
+    const password = '  päss wörd\u200b ';
+    expect(writer.vaults(), [harness.file]);
+    final login = typed(username: ' an\u202ena ', password: password);
+    expect(writer.check(login), isA<LoginIsNew>());
+    expect(await save(login), isA<LoginIsSaved>());
+    final entry = (await stored()).single;
+    expect(text(entry, KdbxKeyCommon.TITLE), 'shop.example.net');
+    expect(text(entry, KdbxKeyCommon.USER_NAME), 'anna');
+    // Nobody could sign in with a corrected password.
+    expect(text(entry, KdbxKeyCommon.PASSWORD), password);
+    expect(entry.getString(KdbxKeyCommon.PASSWORD), isA<ProtectedValue>());
+    expect(harness.file.isDirty, isFalse);
+    expect(writer.check(login), isA<LoginIsSame>());
+  });
+
+  test('names a login after the app', () async {
+    for (final (name, title) in [
+      ('Fixture', 'Fixture'),
+      ('Fix/ture @ Home', 'Fix ture Home'),
+      ('\u202e', app),
+      (null, app),
+      ('😀' * 40, '${'😀' * 23}…'),
+    ]) {
+      final request = fromApp(name);
+      expect(request.newTitle, title);
+      expect(AndroidAutofillRequest.canShowTitle(title), isTrue);
+    }
+    expect(await save(typed(request: fromApp())), isA<LoginIsSaved>());
+    final entry = (await stored('androidapp://$app')).single;
+    expect(text(entry, KdbxKeyCommon.TITLE), 'Fixture');
+  });
+
+  test('is suggested for the same form afterwards', () async {
+    for (final request in [
+      website(),
+      website('${'long.' * 12}example.net'),
+      fromApp('A/B'),
+    ]) {
+      await save(typed(request: request));
+      final entry = harness.file.body.rootGroup.getAllEntries().singleWhere(
+        request.matchesPreview,
+      );
+      expect(AndroidAutofillRequest.canSuggest(entry, username: true), isTrue);
+      expect(
+        AndroidAutofillRequest.canShowTitle(
+          text(entry, KdbxKeyCommon.TITLE)!,
+        ),
+        isTrue,
+      );
+    }
+  });
+
+  test('refuses a website that Android did not vouch for', () async {
+    for (final change in [
+      {'trustedBrowser': false},
+      {'webTargetsCovered': false},
+      {
+        'webDomains': [
+          {'scheme': 'http', 'domain': 'shop.example.net'},
+        ],
+      },
+      {
+        'webDomains': [
+          {'domain': 'shop.example.net'},
+        ],
+      },
+    ]) {
+      final request = AndroidAutofillRequest.fromMetadata({
+        'requester': 'com.android.chrome',
+        'webDomains': [
+          {'scheme': 'https', 'domain': 'shop.example.net'},
+        ],
+        'trustedBrowser': true,
+        'webTargetsCovered': true,
+        ...change,
+      });
+      expect(
+        await save(typed(request: request)),
+        failed(SavedEntryProblem.failed),
+      );
+    }
+    expect(
+      await save(typed(password: '')),
+      failed(SavedEntryProblem.failed),
+    );
+    expect(harness.source.written, isEmpty);
+  });
+
+  group('a known account', () {
+    KdbxEntry entry() => harness.entry('shop.example.net');
+
+    setUp(() async {
+      await save(typed(password: 'old'));
+      harness.source.written.clear();
+    });
+
+    test('is the same website or app and username', () async {
+      expect(writer.check(typed()), isA<LoginIsKnown>());
+      expect(writer.check(typed(password: 'old')), isA<LoginIsSame>());
+      expect(writer.check(typed(username: ' anna')), isA<LoginIsKnown>());
+      for (final other in [
+        typed(username: 'Anna'),
+        typed(username: ''),
+        typed(request: website('example.net')),
+        typed(request: website('www.shop.example.net')),
+        typed(request: fromApp()),
+      ]) {
+        expect(writer.check(other), isA<LoginIsNew>());
+      }
+    });
+
+    test('can be saved without the scheme', () async {
+      entry().setString(KdbxKeyCommon.URL, PlainValue('shop.example.net'));
+      expect(writer.check(typed()), isA<LoginIsKnown>());
+      entry().setString(KdbxKeyCommon.URL, PlainValue('shop.example.net:8443'));
+      expect(writer.check(typed()), isA<LoginIsNew>());
+      entry().setString(
+        KdbxKeyCommon.URL,
+        PlainValue('http://shop.example.net'),
+      );
+      expect(writer.check(typed()), isA<LoginIsNew>());
+    });
+
+    test('does not count in the recycle bin', () {
+      harness.file.deleteEntry(entry());
+      expect(writer.check(typed()), isA<LoginIsNew>());
+    });
+
+    test('shows no protected title', () {
+      entry()
+        ..setString(KdbxKeyCommon.TITLE, ProtectedValue.fromString('secret'))
+        ..setString(KdbxKeyCommon.USER_NAME, ProtectedValue.fromString('anna'));
+      final known = writer.check(typed()) as LoginIsKnown;
+      expect(known.entries.single.title, '');
+      expect(known.entries.single.username, '');
+    });
+
+    test('gets the new password after a question', () async {
+      final answer = writer.check(typed());
+      final known = (answer as LoginIsKnown).entries.single;
+      expect(known.title, 'shop.example.net');
+      expect(known.username, 'anna');
+      expect(known.vault, harness.source.displayName);
+      expect(
+        await writer.update(typed(), handle: known.handle),
+        isA<LoginIsSaved>(),
+      );
+      final saved = (await stored()).single;
+      expect(text(saved, KdbxKeyCommon.PASSWORD), 'typed');
+      expect(text(saved.history.last, KdbxKeyCommon.PASSWORD), 'old');
+      expect(saved.getString(KdbxKeyCommon.PASSWORD), isA<ProtectedValue>());
+      expect(harness.file.isDirty, isFalse);
+    });
+
+    test('is never saved a second time', () async {
+      expect(await save(), isA<LoginIsKnown>());
+      expect(await save(typed(password: 'old')), isA<LoginIsSame>());
+      expect(harness.source.written, isEmpty);
+    });
+
+    test('with two entries lets the user choose', () async {
+      final group = harness.file.body.rootGroup;
+      group.addEntry(
+        KdbxEntry.create(harness.file, group)
+          ..setString(KdbxKeyCommon.TITLE, PlainValue('Second'))
+          ..setString(KdbxKeyCommon.URL, PlainValue(site))
+          ..setString(KdbxKeyCommon.USER_NAME, PlainValue('anna')),
+      );
+      await harness.bloc.saveFile(harness.file);
+      final known = (writer.check(typed()) as LoginIsKnown).entries;
+      expect(known.map((e) => e.title), ['shop.example.net', 'Second']);
+      await writer.update(typed(), handle: known.last.handle);
+      expect(text(harness.entry('Second'), KdbxKeyCommon.PASSWORD), 'typed');
+      expect(text(entry(), KdbxKeyCommon.PASSWORD), 'old');
+    });
+
+    test('keeps everything if the update fails', () async {
+      final handle = handleOf(writer.check(typed()));
+      final before = harness.source.stored;
+      final modified = entry().times.lastModificationTime.get();
+      final revisions = entry().history.length;
+      harness.source.failWrite = true;
+      expect(
+        await writer.update(typed(), handle: handle),
+        failed(SavedEntryProblem.failed),
+      );
+      expect(harness.source.stored, before);
+      expect(text(entry(), KdbxKeyCommon.PASSWORD), 'old');
+      expect(entry().times.lastModificationTime.get(), modified);
+      expect(entry().history, hasLength(revisions));
+      expect(harness.file.isDirty, isFalse);
+      // The same question can be answered again.
+      harness.source.failWrite = false;
+      expect(
+        await writer.update(typed(), handle: handle),
+        isA<LoginIsSaved>(),
+      );
+    });
+
+    test('keeps a full history if the update fails', () async {
+      harness.file.body.meta.historyMaxItems.set(0);
+      await harness.bloc.saveFile(harness.file);
+      harness.source.failWrite = true;
+      final answer = writer.check(typed());
+      await writer.update(typed(), handle: handleOf(answer));
+      expect(text(entry(), KdbxKeyCommon.PASSWORD), 'old');
+      expect(entry().history, isEmpty);
+      expect(harness.file.isDirty, isFalse);
+    });
+
+    test('is updated once although the answer got lost', () async {
+      final handle = handleOf(writer.check(typed()));
+      harness.source.loseResponse = true;
+      expect(
+        await writer.update(typed(), handle: handle),
+        failed(SavedEntryProblem.failed),
+      );
+      harness.source.loseResponse = false;
+      expect(
+        await writer.update(typed(), handle: handle),
+        isA<LoginIsSame>(),
+      );
+      expect(harness.source.written, hasLength(1));
+    });
+
+    for (final duringWrite in [false, true]) {
+      test('which changed elsewhere asks again '
+          '(during the save: $duringWrite)', () async {
+        final handle = handleOf(writer.check(typed()));
+        Future<void> change() => elsewhere(
+          (file) => file.body.rootGroup
+              .getAllEntries()
+              .singleWhere((e) => text(e, KdbxKeyCommon.URL) == site)
+              .setString(
+                KdbxKeyCommon.PASSWORD,
+                ProtectedValue.fromString('elsewhere'),
+              ),
+        );
+        // The entry was changed in the same second otherwise.
+        entry().times.lastModificationTime.set(DateTime.utc(2020));
+        await harness.bloc.saveFile(harness.file);
+        final current = handleOf(writer.check(typed()));
+        if (duringWrite) {
+          harness.source.beforeWrite = () async {
+            harness.source.beforeWrite = null;
+            await change();
+          };
+        } else {
+          await change();
+        }
+        final now = harness.source.written.length;
+        final answer = await writer.update(typed(), handle: current);
+        expect(answer, isA<LoginIsKnown>());
+        expect(harness.source.written, hasLength(now));
+        expect(text(entry(), KdbxKeyCommon.PASSWORD), 'elsewhere');
+        expect(harness.file.isDirty, isFalse);
+        expect(
+          await writer.update(typed(), handle: handleOf(answer)),
+          isA<LoginIsSaved>(),
+        );
+        expect(
+          text((await stored()).single, KdbxKeyCommon.PASSWORD),
+          'typed',
+        );
+        // One from before the change never works again.
+        expect(handle, isNot(current));
+      });
+    }
+
+    test('is not merged after another save failed', () async {
+      // Leaves only the save counter behind, which nobody is asked about.
+      harness.source.failWrite = true;
+      await expectLater(
+        harness.bloc.saveFile(harness.file),
+        throwsStateError,
+      );
+      harness.source.failWrite = false;
+      expect(harness.file.isDirty, isTrue);
+      expect(writer.problem, isNull);
+      final handle = handleOf(writer.check(typed()));
+      await elsewhere(
+        (file) => file.body.rootGroup
+            .getAllEntries()
+            .singleWhere((e) => text(e, KdbxKeyCommon.URL) == site)
+            .setString(
+              KdbxKeyCommon.PASSWORD,
+              ProtectedValue.fromString('elsewhere'),
+            ),
+      );
+      final before = harness.source.stored;
+      expect(
+        await writer.update(typed(), handle: handle),
+        failed(SavedEntryProblem.failed),
+      );
+      expect(harness.source.stored, before);
+      expect(text(entry(), KdbxKeyCommon.PASSWORD), 'old');
+    });
+
+    test('which was deleted elsewhere is new', () async {
+      final handle = handleOf(writer.check(typed()));
+      await elsewhere(
+        (file) => file.deletePermanently(
+          file.body.rootGroup.getAllEntries().singleWhere(
+            (e) => text(e, KdbxKeyCommon.URL) == site,
+          ),
+        ),
+      );
+      expect(await writer.update(typed(), handle: handle), isA<LoginIsNew>());
+      expect(harness.source.written, isEmpty);
+    });
+
+    test('asks again after the handles are gone', () async {
+      final handle = handleOf(writer.check(typed()));
+      writer.forget();
+      expect(await writer.update(typed(), handle: handle), isA<LoginIsKnown>());
+      expect(harness.source.written, isEmpty);
+    });
+  });
+
+  test('finds a login which another device saved meanwhile', () async {
+    await elsewhere((file) {
+      final group = file.body.rootGroup;
+      group.addEntry(
+        KdbxEntry.create(file, group)
+          ..setString(KdbxKeyCommon.URL, PlainValue(site))
+          ..setString(KdbxKeyCommon.USER_NAME, PlainValue('anna')),
+      );
+    });
+    expect(writer.check(typed()), isA<LoginIsNew>());
+    expect(await save(), isA<LoginIsKnown>());
+    expect(harness.source.written, isEmpty);
+  });
+
+  test('is saved once although the answer got lost', () async {
+    harness.source.loseResponse = true;
+    expect(await save(), failed(SavedEntryProblem.failed));
+    harness.source.loseResponse = false;
+    expect(await save(), isA<LoginIsSame>());
+    expect(await stored(), hasLength(1));
+  });
+
+  test('says why a vault takes no login', () async {
+    Future<void> expectProblem(SavedEntryProblem problem) async {
+      expect(await save(), failed(problem));
+      expect(harness.source.written, isEmpty);
+      expect(harness.file.body.rootGroup.getAllEntries(), hasLength(2));
+    }
+
+    harness.source.offline = true;
+    await expectProblem(SavedEntryProblem.unreachable);
+    harness.source.offline = false;
+
+    harness.source.readOnly = true;
+    expect(writer.vaults(), isEmpty);
+    expect(writer.problem, SavedEntryProblem.readOnly);
+    await expectProblem(SavedEntryProblem.readOnly);
+    harness.source.readOnly = false;
+
+    final release = harness.bloc.holdBackgroundRefresh(harness.file);
+    expect(writer.problem, SavedEntryProblem.unsavedEdits);
+    await expectProblem(SavedEntryProblem.unsavedEdits);
+    release();
+
+    harness.entry().setString(KdbxKeyCommon.URL, PlainValue('typing'));
+    await expectProblem(SavedEntryProblem.unsavedEdits);
+    await harness.bloc.saveFile(harness.file);
+    harness.source.written.clear();
+    expect(writer.problem, isNull);
+
+    final hold = Completer<void>();
+    harness.source.duringWrite = () => hold.future;
+    final first = save();
+    await pumpEventQueue();
+    expect(writer.problem, SavedEntryProblem.busy);
+    expect(
+      await save(typed(username: 'ben')),
+      failed(SavedEntryProblem.busy),
+    );
+    hold.complete();
+    expect(await first, isA<LoginIsSaved>());
+
+    await harness.bloc.closeAllFiles(clearQuickUnlock: false);
+    expect(writer.vaults(), isEmpty);
+    expect(writer.problem, isNull);
+  });
+
+  test('never uses an excluded vault', () async {
+    await save(typed(password: 'old'));
+    final opened = harness.opened;
+    await harness.bloc.updateOpenedFile(
+      opened,
+      (b) => b.autofillEnabled = false,
+    );
+    expect(writer.vaults(), isEmpty);
+    expect(writer.problem, SavedEntryProblem.excluded);
+    // Not even to say that it is there.
+    expect(writer.check(typed()), isA<LoginIsNew>());
+    expect(await save(), failed(SavedEntryProblem.failed));
+  });
+}

@@ -188,6 +188,75 @@ class AndroidAutofillRequest {
       ? 'androidapp://$requester'
       : null;
 
+  /// What a new login for this app or website gets as its address. Null if
+  /// Android doesn't say for sure who is asking.
+  String? get newLink => nativeLink ?? _httpsSite;
+
+  /// Whether [entry] has the address of exactly this app or website. Unlike in
+  /// [isVerified], the scheme can be missing in the entry, because nothing is
+  /// filled here. What an app is allowed on this device doesn't count.
+  @NonNls
+  bool isSavedFor(KdbxEntry entry) {
+    if (nativeLink case final link?) {
+      return entry.autofillUrls.contains(link);
+    }
+    final site = _httpsSite;
+    return site != null &&
+        entry.autofillUrls
+            .map(_destination)
+            .any((url) => url == site || 'https://$url' == site);
+  }
+
+  /// The title for a new login. It follows [canShowTitle], or the login would
+  /// never be suggested.
+  @NonNls
+  String? get newTitle {
+    final host = switch (_httpsSite) {
+      final site? => Uri.parse(site).host,
+      null => null,
+    };
+    for (final name in [host ?? _appName, requester]) {
+      final title = (name ?? '')
+          .replaceAll(RegExp(r'[/\\@]'), ' ')
+          .replaceAll(unsafe, '')
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+      if (title.isNotEmpty) {
+        return title.length <= _titleLength
+            ? title
+            : '${_shorten(title, _titleLength - 1)}…';
+      }
+    }
+    return null;
+  }
+
+  /// Not in the middle of a character.
+  static String _shorten(String text, int length) {
+    final result = StringBuffer();
+    for (final rune in text.runes) {
+      final character = String.fromCharCode(rune);
+      if (result.length + character.length > length) {
+        break;
+      }
+      result.write(character);
+    }
+    return result.toString().trimRight();
+  }
+
+  static const _titleLength = 48;
+  @NonNls
+  static final unsafe = RegExp(
+    r'[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069@]',
+  );
+
+  /// Android's menu shows no title which could pass for a website or an account,
+  /// or which hides a part of itself.
+  static bool canShowTitle(String title) =>
+      title.isNotEmpty &&
+      title.length <= _titleLength &&
+      !title.contains(RegExp(r'[/\\]')) &&
+      !unsafe.hasMatch(title);
+
   /// The website to add to [entry], if that is safe to offer. A fake page looks
   /// like the real one, so a login for another domain never gets it here.
   String? newWebsite(KdbxEntry entry) {

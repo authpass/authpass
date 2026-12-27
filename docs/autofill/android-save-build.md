@@ -90,9 +90,7 @@ answers like today (`onFailure`). The service passes a save request on before it
 reads or logs anything. The example app stays as it is.
 
 AuthPass uses the plugin from the submodule, so number 3 needs only a pushed commit.
-A release on pub.dev is separate and needs Herbert's OK. The commit used today is on
-the branch `codex/android-autofill-delegate`, not on `master`. The release needs
-that sorted out first.
+A release on pub.dev is separate and needs Herbert's OK.
 
 ## 1. Writing to the vault
 
@@ -105,14 +103,16 @@ In `kdbx_bloc.dart`:
   stored as a protected value.
 - On a conflict it loads the current file and answers `conflict`. It never tries
   again by itself, because the entry may be another one now.
-- `addSavedEntry` and `refreshForSavedEntry` answer only yes or no. Add the reason
-  (the problems above), without changing what passkeys get.
+- `savedEntryProblem` and `prepareSavedEntry` say why a vault can't take a login (the
+  problems above). `canAddSavedEntry` and `refreshForSavedEntry` still answer yes or
+  no for passkeys.
 
 `LoginWriter` in `lib/autofill/login_writer.dart` has the rules:
 
-- Same login: the exact website (scheme and host) or exact app link, and the same
-  username. Compare usernames without spaces around them and with case. An empty
-  username equals an empty one.
+- Same login: the exact website or exact app link, and the same username. An address
+  without a scheme counts as this website too, because many people type only the host.
+  Nothing is filled here, and replacing a password always asks. Compare usernames
+  without spaces around them and with case. An empty username equals an empty one.
 - Title: the host, the app's name, or the package name. It has to follow the rules
   of `_label` in `android_popup.dart` (at most 48 characters, no `/`, `\` or `@`).
   Otherwise the login would never appear as a suggestion. The password is stored
