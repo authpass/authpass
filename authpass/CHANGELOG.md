@@ -15,6 +15,7 @@ release notes. Untagged entries go everywhere.
 * Databases are now called vaults.
 * Fix wrong one-time codes for some tokens.
 * [android] Fix unreadable AutoFill menus in dark mode.
+* [linux] Usage statistics include the name of your Linux distribution and desktop. You can turn them off in the settings.
 * [linux, macos, windows] New shortcuts for adding an entry, generating a password and copying. The start page lists the most useful ones.
 * [web] Fix opening and saving vaults in the KDBX 3 format that have attachments.
 * [web] Keep vaults saved in one browser tab when another tab is open.
