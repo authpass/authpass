@@ -973,7 +973,7 @@ abstract class AppLocalizations {
   /// Describes which data the optional app analytics include and exclude
   ///
   /// In en, this message translates to:
-  /// **'Send app version, platform, distribution and basic feature and error counts to AuthPass via Matomo. Vault contents, file names and error messages are excluded.'**
+  /// **'Send app version, platform, distribution and basic feature and error counts to AuthPass via Matomo. On Linux, this includes the name of the Linux distribution and desktop. Vault contents, file names and error messages are excluded.'**
   String get shareUsageStatisticsDetails;
 
   /// The analytics switch could not be saved to local storage

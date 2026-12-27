@@ -7,6 +7,7 @@ import 'package:authpass/autofill/autofill_identities.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/ui/screens/password_list.dart';
+import 'package:authpass/utils/linux_system.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/uuid_util.dart';
@@ -69,6 +70,17 @@ Map<String, String> releaseDimensions(
     'dimension6': architecture ?? 'unknown',
   };
 }
+
+/// Which Linux systems are used, to know what to test. Only names from a fixed
+/// list are reported.
+@NonNls
+Map<String, String> linuxDimensions({
+  required String? osRelease,
+  required String? currentDesktop,
+}) => {
+  'dimension7': linuxDistribution(osRelease),
+  'dimension8': linuxDesktop(currentDesktop),
+};
 
 /// Other Flutter engines and desktop processes can write stale AppData
 /// snapshots. Only an explicit preference change may clear this marker.
@@ -192,6 +204,12 @@ class Analytics {
         'send_image': '0',
         'url': 'https://authpass.app/native/',
         ...releaseDimensions(info, installer: installer),
+        if (AuthPassPlatform.isLinux) ...{
+          ...linuxDimensions(
+            osRelease: readOsRelease(osReleasePaths(installer)),
+            currentDesktop: AuthPassPlatform.environment['XDG_CURRENT_DESKTOP'],
+          ),
+        },
       };
       _setEnabled(await _preference.isEnabled());
       final previous = data.lastBuildId;

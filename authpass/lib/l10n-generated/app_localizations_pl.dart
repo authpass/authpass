@@ -535,7 +535,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get shareUsageStatisticsDetails =>
-      'Send app version, platform, distribution and basic feature and error counts to AuthPass via Matomo. Vault contents, file names and error messages are excluded.';
+      'Send app version, platform, distribution and basic feature and error counts to AuthPass via Matomo. On Linux, this includes the name of the Linux distribution and desktop. Vault contents, file names and error messages are excluded.';
 
   @override
   String get usagePreferenceSaveFailed =>
