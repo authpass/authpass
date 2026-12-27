@@ -298,11 +298,14 @@ class Request {
   /// a different one, or for none.
   KdbxEntry? get elsewhere => _elsewhere;
   KdbxEntry? _elsewhere;
-  bool get remember => _remember;
-  bool _remember = false;
 
-  void choose(KdbxEntry entry) {
+  /// The login that gets this website after the fill, if a person asked for it.
+  KdbxEntry? get remember => _remember;
+  KdbxEntry? _remember;
+
+  void choose(KdbxEntry entry, {bool remember = false}) {
     if (!choice.isCompleted) {
+      _remember = remember ? entry : null;
       choice.complete(entry);
     }
   }
@@ -310,8 +313,7 @@ class Request {
   void chooseElsewhere(KdbxEntry entry, {required bool remember}) {
     if (!choice.isCompleted) {
       _elsewhere = entry;
-      _remember = remember;
-      choice.complete(entry);
+      choose(entry, remember: remember);
     }
   }
 

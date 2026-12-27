@@ -38,6 +38,7 @@ import 'package:authpass/utils/path_util.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:autofill_shared/credential_matcher.dart';
+import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:built_collection/built_collection.dart' show SetBuilder;
 import 'package:collection/collection.dart' show IterableExtension;
@@ -2962,10 +2963,12 @@ class KdbxBloc {
   }
 
   /// Adds the website a person confirmed for [entry] in Chrome. It becomes
-  /// the main URL if there is none yet, and never replaces one.
+  /// the main URL if there is none yet, and never replaces one. A login of
+  /// another website is refused.
   @NonNls
   Future<bool> addAutofillWebsite(KdbxEntry entry, String origin) async {
-    if (!origin.startsWith('https://') || !_canLink(entry, origin)) {
+    if (!_canLink(entry, origin) ||
+        !HumanAutofillMatcher(frameOrigin: origin).canRemember(entry)) {
       return false;
     }
     return _addConfirmedUrl(

@@ -557,6 +557,32 @@ void main() {
     await tester.tap(find.text(loc.chromeOnce));
     expect(await request.choice.future, same(related));
     expect(request.elsewhere, isNull);
+    expect(request.remember, isNull);
+  });
+
+  testWidgets('a login of the same domain can remember the website', (
+    tester,
+  ) async {
+    final request = await open(tester);
+    await tester.tap(find.text('A related login'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(loc.chromeRememberSite));
+    await tester.pump();
+    await tester.tap(find.text(loc.chromeFillRemember));
+    expect(await request.choice.future, same(related));
+    expect(request.elsewhere, isNull);
+    expect(request.remember, same(related));
+  });
+
+  testWidgets('a file that cannot be saved remembers no website', (
+    tester,
+  ) async {
+    await open(tester);
+    files.refuse = true;
+    await tester.tap(find.text('A related login'));
+    await tester.pumpAndSettle();
+    expect(find.text(loc.chromeOnce), findsOneWidget);
+    expect(find.byType(Checkbox), findsNothing);
   });
 
   testWidgets('a request opens over the vault and gives it back', (
@@ -624,6 +650,9 @@ void main() {
     // Both addresses look the same way, so they are easy to compare.
     expect(find.text('shop.example.net'), findsOneWidget);
     expect(find.text('login.example.com'), findsOneWidget);
+    // This could be an imitation, so it can't get the login for good.
+    expect(find.text(loc.chromeOnce), findsOneWidget);
+    expect(find.byType(Checkbox), findsNothing);
     await tester.tap(find.text(loc.chromeBackToLogins));
     await tester.pump();
     // The search is still there.
@@ -637,7 +666,7 @@ void main() {
     await tester.tap(find.text(loc.chromeFillRemember));
     expect(await request.choice.future, same(bare));
     expect(request.elsewhere, same(bare));
-    expect(request.remember, isTrue);
+    expect(request.remember, same(bare));
     expect(demo.allows(session, bare), isTrue);
     expect(demo.allows(session, shop), isFalse);
     // The confirmation belongs to this request alone.
@@ -877,6 +906,8 @@ void main() {
     await tester.tap(find.text('related@example.com'));
     await tester.pumpAndSettle();
     expect(receiver, findsOneWidget);
+    // Otherwise this question would not come again.
+    expect(find.byType(Checkbox), findsNothing);
     expect(answer, isNull);
     demo.cancel(related);
     await settle(tester, () => answer != null);
@@ -887,6 +918,7 @@ void main() {
     await tester.tap(find.text('related@example.com'));
     await tester.pumpAndSettle();
     expect(receiver, findsNothing);
+    expect(find.byType(Checkbox), findsOneWidget);
     demo.cancel(same);
     await settle(tester, () => answer != null);
   });
@@ -1107,6 +1139,26 @@ void main() {
       expect(await third, {'username': 'bare', 'password': 'demo'});
       await until(() => calls.contains('dismiss'));
       expect(visible.value, isFalse);
+    });
+  });
+
+  testWidgets('a website is saved for a login of the same domain', (
+    tester,
+  ) async {
+    await open(tester);
+    demo.pending = null;
+    await tester.runAsync(() async {
+      final answer = ask('both', site: origin);
+      for (var i = 0; i < 500 && demo.pending == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+      }
+      demo.pending!.choose(related, remember: true);
+      expect(await answer, {
+        'username': 'related@example.com',
+        'password': 'demo',
+      });
+      expect(related.getString(KdbxKey('KP2A_URL_9'))?.getText(), origin);
+      expect(file.isDirty, isFalse);
     });
   });
 
