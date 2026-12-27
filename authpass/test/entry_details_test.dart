@@ -28,6 +28,7 @@ import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
+import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:authpass_totp/otpauth.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
@@ -1960,6 +1961,40 @@ void main() {
       expect(textOf(entry, 'Foo'), 'foo edited');
       expect(textOf(entry, 'Bar'), 'bar');
       expect(textOf(entry, 'Baz'), 'baz');
+    });
+
+    testWidgets('the settings of a token stay where they are', (tester) async {
+      final loc = AppLocalizationsEn();
+      final entry = await pumpEntry(
+        tester,
+        extra: {
+          KdbxKey('Foo'): PlainValue('foo'),
+          KdbxTotp.settings: PlainValue('30;6'),
+          KdbxKey('Bar'): PlainValue('bar'),
+        },
+      );
+      await menu(tester, fieldNamed('Foo'), loc.fieldMoveDown);
+      await tester.tap(
+        find.descendant(
+          of: fieldNamed(KdbxTotp.settings.key),
+          matching: find.byIcon(AppIcons.more),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(loc.fieldRename), findsOneWidget);
+      expect(find.text(loc.fieldMoveUp), findsNothing);
+      await tester.tapAt(const Offset(1, 1));
+      await tester.pumpAndSettle();
+      await save(tester);
+      expect(entry.stringEntries.map((e) => e.key.key).toList(), [
+        'Password',
+        'Title',
+        'Bar',
+        KdbxTotp.settings.key,
+        'Foo',
+      ]);
+      expect(textOf(entry, 'Foo'), 'foo');
+      expect(textOf(entry, 'Bar'), 'bar');
     });
 
     testWidgets('a move alone counts as an edit and is saved', (tester) async {
