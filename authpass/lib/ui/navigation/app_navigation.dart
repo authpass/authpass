@@ -187,6 +187,9 @@ enum VaultPage {
   /// How much work it is to guess the master password.
   protection,
   format,
+
+  /// Saves the entries as a CSV file.
+  export,
 }
 
 /// What the settings are divided into.
