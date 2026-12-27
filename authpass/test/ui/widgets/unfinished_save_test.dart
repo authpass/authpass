@@ -143,7 +143,7 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
-  testWidgets('waits until nothing covers the page', (tester) async {
+  testWidgets('does not wait until nothing covers the page', (tester) async {
     await pumpMain(tester);
     unawaited(
       navigator.currentState!.push(
@@ -152,9 +152,7 @@ void main() {
     );
     bloc.report(copy);
     await tester.pumpAndSettle();
-    expect(find.text(loc.interruptedSaveTitle), findsNothing);
-    navigator.currentState!.pop();
-    await tester.pumpAndSettle();
+    // The page can lead to a new password, which can't open the copy.
     expect(find.text(loc.interruptedSaveTitle), findsOneWidget);
   });
 

@@ -1626,6 +1626,9 @@ class KdbxBloc {
 
   Stream<void> get unfinishedSavesChanged => _unfinishedSavesChanged.stream;
 
+  /// Whether the user still has to be asked, see [takeUnfinishedSave].
+  bool get hasUnfinishedSaves => _unfinishedSaves.isNotEmpty;
+
   /// The interrupted save which is newer than the opened [file], which is
   /// intact and was read from [stored].
   Future<UnfinishedSave?> _findUnfinishedSave(
