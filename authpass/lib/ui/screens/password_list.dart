@@ -13,6 +13,7 @@ import 'package:authpass/bloc/kdbx/entry_favorite.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/setup_progress.dart';
+import 'package:authpass/bloc/kdbx/tree_change.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -25,11 +26,15 @@ import 'package:authpass/ui/navigation/places_list.dart';
 import 'package:authpass/ui/navigation/vault_actions.dart';
 import 'package:authpass/ui/screens/entry_code.dart';
 import 'package:authpass/ui/screens/entry_passkey.dart';
-import 'package:authpass/ui/screens/group_list.dart';
+import 'package:authpass/ui/screens/groups/group_actions.dart';
+import 'package:authpass/ui/screens/groups/group_sheet.dart';
+import 'package:authpass/ui/screens/groups/selection_bar.dart';
+import 'package:authpass/ui/screens/groups/tree_drag.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/ui/widgets/entry_avatar.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
+import 'package:authpass/ui/widgets/long_press_menu.dart';
 import 'package:authpass/ui/widgets/no_entry_selected.dart';
 import 'package:authpass/ui/widgets/notice.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
@@ -57,6 +62,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:diac_client/diac_client.dart';
 import 'package:flinq/flinq.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
@@ -306,6 +312,7 @@ class _CancelSearchFilterAction extends Action<CancelSearchFilterIntent> {
     final isEnabled =
         state._isShown &&
         (state._filterQuery != null ||
+            state._isSelecting ||
             (state.widget.picker == null && state._filterFocusNode.hasFocus));
     if (isActionEnabled != isEnabled) {
       isActionEnabled = isEnabled;
@@ -321,7 +328,11 @@ class _CancelSearchFilterAction extends Action<CancelSearchFilterIntent> {
 
   @override
   Object? invoke(CancelSearchFilterIntent intent) {
-    state._endSearch();
+    if (state._filterQuery == null && state._isSelecting) {
+      state.widget.navigation!.stopSelecting();
+    } else {
+      state._endSearch();
+    }
     return null;
   }
 }
@@ -353,6 +364,15 @@ class _PasswordListContentState extends State<PasswordListContent>
       widget.navigation == null ||
       widget.navigation!.section == AppSection.entries;
 
+  /// Whether this only offers logins, and must not change anything.
+  bool get _isReadOnly =>
+      widget.isAutofillSelector ||
+      widget.picker != null ||
+      widget.navigation == null;
+
+  bool get _isSelecting =>
+      !_isReadOnly && widget.navigation?.isSelecting == true;
+
   IntentActionRegistration? _actionsRegistration;
 
   late final _CancelSearchFilterAction cancelSearchFilterAction =
@@ -370,7 +390,12 @@ class _PasswordListContentState extends State<PasswordListContent>
       (AndroidPopupSession.isPicker ||
           _autofillRequest?.popupNeedsUsername != null);
 
+  /// The entry which was open when somebody went to another place. Delete
+  /// doesn't mean it any more, even if it is in there as well.
+  KdbxEntry? _leftBehind;
+
   Future<void> _selectEntry(KdbxEntry entry, EntrySelectionType type) async {
+    _leftBehind = null;
     if (entry.isRemovedByMerge) {
       return;
     }
@@ -490,11 +515,19 @@ class _PasswordListContentState extends State<PasswordListContent>
     if (navigation.takeEntryToOpen() case final entry?) {
       _selectEntry(entry, EntrySelectionType.activeOpen);
     }
+    if (!navigation.isSelecting) {
+      _selectionStart = null;
+    } else if (!_wasSelecting && View.of(context).viewInsets.bottom > 0) {
+      // The keyboard of the search covers what can be done with the selection.
+      FocusManager.instance.primaryFocus?.unfocus();
+    }
+    _wasSelecting = navigation.isSelecting;
     if (navigation.place == _place) {
       // Another section hides the list, or shows it again.
       setState(() {});
       return;
     }
+    _leftBehind = widget.selectedEntry;
     if (!_keepSearch) {
       _cancelFilter();
     }
@@ -527,6 +560,8 @@ class _PasswordListContentState extends State<PasswordListContent>
     var place = widget.navigation?.place ?? const AllEntries();
     if (!place.isIn(files)) {
       place = const AllEntries();
+    }
+    if (widget.navigation?.hasMissing(files) == true) {
       // Tells the others, which is not possible while the list is built.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
@@ -665,7 +700,131 @@ class _PasswordListContentState extends State<PasswordListContent>
       // CancelSearchFilterIntent:
       //     CallbackAction(onInvoke: (intent) => _cancelFilter()),
       CancelSearchFilterIntent: cancelSearchFilterAction,
+      RenameGroupIntent: OutsideTextFieldAction<RenameGroupIntent>(
+        isPossible: () => !_isReadOnly && _editableGroup != null,
+        onInvoke: (_) =>
+            GroupActions.of(context).startRenaming(_editableGroup!),
+      ),
+      TrashIntent: OutsideTextFieldAction<TrashIntent>(
+        isPossible: () => _markedObjects.isNotEmpty,
+        onInvoke: (_) => _trashMarked(),
+      ),
+      UndoChangeIntent: OutsideTextFieldAction<UndoChangeIntent>(
+        isPossible: () => !_isReadOnly && GroupActions.of(context).canUndo,
+        onInvoke: (_) => GroupActions.of(context).undoLast(),
+      ),
     });
+  }
+
+  /// The group which the list shows, if it can be changed.
+  KdbxGroup? get _editableGroup => switch (_place) {
+    GroupPlace(:final group) when GroupActions.canEdit(group) => group,
+    _ => null,
+  };
+
+  /// What the keys work with: what is selected, or else the highlighted entry
+  /// of the list.
+  List<KdbxObject> get _markedObjects {
+    final entry = widget.selectedEntry;
+    return _isReadOnly
+        ? const []
+        : _isSelecting
+        ? widget.navigation!.selection.toList()
+        : [
+            if (entry != null &&
+                entry != _leftBehind &&
+                widget.navigation!.hasUnsavedEdit?.call() != true &&
+                (_filteredEntries ?? _allEntries!).any(
+                  (vm) => vm.entry == entry,
+                )) ...[
+              entry,
+            ],
+          ];
+  }
+
+  void _trashMarked() {
+    final objects = _markedObjects;
+    final actions = GroupActions.of(context);
+    if (objects.every((object) => object.isInRecycleBin())) {
+      unawaited(actions.deleteForGood(objects));
+    } else {
+      actions.trash(objects);
+    }
+  }
+
+  /// The rows of the list which can be selected, in their order.
+  List<KdbxObject> get _selectable => [
+    ..._subgroups,
+    ...(_filteredEntries ?? _allEntries!).map((vm) => vm.entry),
+  ];
+
+  List<KdbxGroup> get _subgroups => switch (_place) {
+    final GroupPlace place when !_isSearching && widget.picker == null =>
+      place.subgroups,
+    _ => const [],
+  };
+
+  bool _wasSelecting = false;
+
+  /// What was selected last, where a click with Shift starts from.
+  KdbxObject? _selectionStart;
+
+  /// Whether a click on [object] selects it, instead of opening it.
+  bool _clickSelects(KdbxObject object) {
+    if (_isReadOnly) {
+      return false;
+    }
+    final navigation = widget.navigation!;
+    final keyboard = HardwareKeyboard.instance;
+    final platform = Theme.of(context).platform;
+    final isApple =
+        platform == TargetPlatform.macOS || platform == TargetPlatform.iOS;
+    final open = widget.selectedEntry;
+    if (keyboard.isShiftPressed) {
+      final rows = _selectable;
+      // What was open or clicked before can be in another group.
+      final start = [_selectionStart, open, object].nonNulls.firstWhere(
+        rows.contains,
+        orElse: () => object,
+      );
+      final from = rows.indexOf(start);
+      final to = rows.indexOf(object);
+      navigation.select(
+        from < 0 ? [object] : rows.sublist(min(from, to), max(from, to) + 1),
+      );
+      _selectionStart = start;
+      return true;
+    }
+    if (isApple ? keyboard.isMetaPressed : keyboard.isControlPressed) {
+      _selectionStart = object;
+      if (!_isSelecting &&
+          open != null &&
+          open != object &&
+          _selectable.contains(open)) {
+        // It looks selected already.
+        navigation.select([open, object]);
+      } else {
+        navigation.toggleSelected(object);
+      }
+      return true;
+    }
+    if (_isSelecting) {
+      _selectionStart = object;
+      navigation.toggleSelected(object);
+      return true;
+    }
+    return false;
+  }
+
+  /// What a mouse takes along from the row of [object].
+  List<KdbxObject> _draggedWith(KdbxObject object) {
+    if (_isReadOnly) {
+      return const [];
+    }
+    final selection = widget.navigation!.selection;
+    return selection.contains(object)
+        ? TreeChange.topmost(selection)
+        : [object];
   }
 
   @Deprecated('was only a workaround needed for manual shortcut handling')
@@ -895,6 +1054,19 @@ class _PasswordListContentState extends State<PasswordListContent>
             onPressed: () => lockVaults(context),
           ),
         ],
+        if (_menuGroup case final group?) ...[
+          Builder(
+            builder: (context) => IconButton(
+              icon: const Icon(AppIcons.more),
+              tooltip: loc.groupMenu(
+                GroupPlace(group).name(loc, kdbxBloc.openedFiles),
+              ),
+              onPressed: () => GroupActions.of(
+                context,
+              ).showGroupMenu(group, menuPositionOf(context)),
+            ),
+          ),
+        ],
         const SizedBox(width: 4),
       ],
       bottom: PreferredSize(
@@ -905,6 +1077,24 @@ class _PasswordListContentState extends State<PasswordListContent>
         ),
       ),
     );
+  }
+
+  /// The group or the vault whose menu is above the list.
+  KdbxGroup? get _menuGroup {
+    if (_isReadOnly) {
+      return null;
+    }
+    return switch (_place) {
+      // An empty trash has nothing to offer.
+      GroupPlace(:final group)
+          when group == group.file.recycleBin &&
+              group.groups.isEmpty &&
+              group.entries.isEmpty =>
+        null,
+      GroupPlace(:final group) => group,
+      AllEntries() => widget.openedKdbxFiles.singleOrNull?.body.rootGroup,
+      Favorites() => null,
+    };
   }
 
   Widget _buildSearchField(BuildContext context) {
@@ -1287,6 +1477,9 @@ class _PasswordListContentState extends State<PasswordListContent>
       ];
     }
     return switch (_place) {
+      GroupPlace(:final group) when group == group.file.recycleBin => [
+        if (group.groups.isEmpty) ...[loc.trashIsEmpty],
+      ],
       GroupPlace(subgroups: []) => [loc.placeGroupEmpty],
       Favorites() => [loc.placeFavoritesEmpty],
       _ => const [],
@@ -1391,15 +1584,29 @@ class _PasswordListContentState extends State<PasswordListContent>
                     ),
                   ),
                 ],
+                if (_editableGroup case final group?
+                    when !_isReadOnly &&
+                        !_isSearching &&
+                        !_isSelecting &&
+                        GroupActions.entriesFor(group.file).isNotEmpty) ...[
+                  FilledButton.tonal(
+                    onPressed: () => GroupActions.of(context).fill(group),
+                    child: Text(loc.groupChooseEntries),
+                  ),
+                ],
               ],
             ),
           ),
         );
       }
     }
-    final subgroups = place is GroupPlace && !_isSearching && !picking
-        ? place.subgroups
-        : const <KdbxGroup>[];
+    final subgroups = _subgroups;
+    final isTrash =
+        place is GroupPlace &&
+        place.group == place.group.file.recycleBin &&
+        !_isReadOnly;
+    final navigation = widget.navigation;
+    final selecting = _isSelecting;
     final showSections = _showsSections;
     final search = _isSearching ? _searchFor(_filterQuery!) : null;
     final favorites = _favorites();
@@ -1408,8 +1615,18 @@ class _PasswordListContentState extends State<PasswordListContent>
         widget.layout == MainLayout.phone &&
         !isEmptyVault &&
         !_isSearching &&
+        !selecting &&
         !widget.isAutofillSelector &&
         !picking;
+
+    /// What takes the place of the other buttons of a row.
+    Widget? restoreButton(KdbxObject object) => isTrash && !selecting
+        ? TextButton(
+            onPressed: () => GroupActions.of(context).restore([object]),
+            child: Text(loc.restoreFromRecycleBinAction),
+          )
+        : null;
+
     return Actions(
       dispatcher: LoggingActionDispatcher(),
       actions: {
@@ -1418,136 +1635,171 @@ class _PasswordListContentState extends State<PasswordListContent>
       child: BackStep(
         enabled: _isSearching && !picking && _isShown,
         onBack: _backFromSearch,
-        child: Scaffold(
-          appBar: picking
-              ? _buildPickerAppBar(context)
-              : _buildPlaceAppBar(context),
-          body: ProgressOverlay(
-            task: task,
-            child: isEmptyVault
-                ? NoPasswordsEmptyView(
-                    listPrefix: listPrefix,
-                    hasSetup: setup?.task == SetupTask.login,
-                    onPrimaryButtonPressed: _createEntry,
-                  )
-                : AuthPassScrollbar(
-                    maybePrimary: true,
-                    builder: (context, scrollController) => ListView.builder(
-                      controller: _scrollController = scrollController,
-                      padding: EdgeInsets.only(
-                        // Otherwise the add button covers those of the last
-                        // row.
-                        bottom:
-                            MediaQuery.paddingOf(context).bottom +
-                            (showAddButton ? 88 : 0),
-                      ),
-                      itemCount:
-                          1 +
-                          subgroups.length +
-                          favorites.length +
-                          entries.length +
-                          suffix.length,
-                      itemBuilder: (context, index) {
-                        // handle [listPrefix]
-                        if (index == 0) {
-                          if (listPrefix.isEmpty) {
-                            return const SizedBox();
+        child: BackStep(
+          enabled: selecting && _isShown,
+          onBack: () => navigation?.stopSelecting(),
+          child: Scaffold(
+            bottomNavigationBar: selecting
+                ? SelectionBar(navigation: navigation!, shown: _selectable)
+                : null,
+            appBar: picking
+                ? _buildPickerAppBar(context)
+                : _buildPlaceAppBar(context),
+            body: ProgressOverlay(
+              task: task,
+              child: isEmptyVault
+                  ? NoPasswordsEmptyView(
+                      listPrefix: listPrefix,
+                      hasSetup: setup?.task == SetupTask.login,
+                      onPrimaryButtonPressed: _createEntry,
+                    )
+                  : AuthPassScrollbar(
+                      maybePrimary: true,
+                      builder: (context, scrollController) => ListView.builder(
+                        controller: _scrollController = scrollController,
+                        padding: EdgeInsets.only(
+                          // Otherwise the add button covers those of the last
+                          // row.
+                          bottom:
+                              MediaQuery.paddingOf(context).bottom +
+                              (showAddButton ? 88 : 0),
+                        ),
+                        itemCount:
+                            1 +
+                            subgroups.length +
+                            favorites.length +
+                            entries.length +
+                            suffix.length,
+                        itemBuilder: (context, index) {
+                          // handle [listPrefix]
+                          if (index == 0) {
+                            if (listPrefix.isEmpty) {
+                              return const SizedBox();
+                            }
+                            return Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: listPrefix,
+                            );
+                          }
+                          index--;
+                          if (index < subgroups.length) {
+                            final group = subgroups[index];
+                            return _SubgroupTile(
+                              key: ValueKey(group.uuid.uuid),
+                              group: group,
+                              dragged: _draggedWith(group),
+                              checked: selecting
+                                  ? navigation!.selection.contains(group)
+                                  : null,
+                              action: restoreButton(group),
+                              onOpen: () => navigation?.go(GroupPlace(group)),
+                              onTap: () {
+                                if (!_clickSelects(group)) {
+                                  navigation?.go(GroupPlace(group));
+                                }
+                              },
+                              onMenu: _isReadOnly
+                                  ? null
+                                  : (position) => GroupActions.of(
+                                      context,
+                                    ).showGroupMenu(group, position),
+                            );
+                          }
+                          index -= subgroups.length;
+                          final entryRow = index;
+                          final isInFavorites = index < favorites.length;
+                          if (!isInFavorites) {
+                            index -= favorites.length;
+                          }
+                          if (!isInFavorites && index >= entries.length) {
+                            return suffix[index - entries.length];
+                          }
+
+                          final entry = isInFavorites
+                              ? favorites[index]
+                              : entries[index];
+
+                          final row = PasswordEntryListTileWrapper(
+                            key: picking && entry.entry == widget.selectedEntry
+                                ? _selectedKey
+                                : null,
+                            entry: entry,
+                            vaultColor: widget.openedKdbxFiles.length > 1
+                                ? kdbxBloc
+                                      .fileForKdbxFile(entry.entry.file)
+                                      .openedFile
+                                      .color
+                                : null,
+                            search: search,
+                            selectedEntry: widget.selectedEntry,
+                            dragged: _draggedWith(entry.entry),
+                            checked: selecting
+                                ? navigation!.selection.contains(entry.entry)
+                                : null,
+                            action: restoreButton(entry.entry),
+                            onLongPress: _isReadOnly
+                                ? null
+                                : () {
+                                    _selectionStart = entry.entry;
+                                    navigation!.select([entry.entry]);
+                                  },
+                            canOpenMenu: !_isReadOnly && !selecting,
+                            onEntrySelected: (entry, type) {
+                              if (_clickSelects(entry)) {
+                                return;
+                              }
+                              _selectedRow = entryRow;
+                              _openedBySearch = null;
+                              _selectEntry(entry, type);
+                            },
+                            canCopy: !picking && !selecting,
+                            showCopyButtons:
+                                !picking &&
+                                !selecting &&
+                                !widget.isAutofillSelector,
+                            showGroup:
+                                (_isSearching ||
+                                    picking ||
+                                    widget.isAutofillSelector) &&
+                                (place is! GroupPlace ||
+                                    place.group != entry.entry.parent),
+                          );
+                          if (!showSections ||
+                              (index > 0 &&
+                                  (isInFavorites ||
+                                      entries[index - 1].section ==
+                                          entry.section))) {
+                            return row;
                           }
                           return Column(
                             mainAxisSize: MainAxisSize.min,
-                            children: listPrefix,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _SectionHeading(
+                                isInFavorites
+                                    ? loc.placeFavorites
+                                    : entry.section.isEmpty
+                                    ? loc.entriesWithoutTitle
+                                    : entry.section,
+                              ),
+                              row,
+                            ],
                           );
-                        }
-                        index--;
-                        if (index < subgroups.length) {
-                          final group = subgroups[index];
-                          return _SubgroupTile(
-                            key: ValueKey(group.uuid.uuid),
-                            group: group,
-                            onTap: () =>
-                                widget.navigation?.go(GroupPlace(group)),
-                            onMenu: widget.isAutofillSelector
-                                ? null
-                                : () => showGroupActions(context, group),
-                          );
-                        }
-                        index -= subgroups.length;
-                        final entryRow = index;
-                        final isInFavorites = index < favorites.length;
-                        if (!isInFavorites) {
-                          index -= favorites.length;
-                        }
-                        if (!isInFavorites && index >= entries.length) {
-                          return suffix[index - entries.length];
-                        }
-
-                        final entry = isInFavorites
-                            ? favorites[index]
-                            : entries[index];
-
-                        final row = PasswordEntryListTileWrapper(
-                          key: picking && entry.entry == widget.selectedEntry
-                              ? _selectedKey
-                              : null,
-                          entry: entry,
-                          vaultColor: widget.openedKdbxFiles.length > 1
-                              ? kdbxBloc
-                                    .fileForKdbxFile(entry.entry.file)
-                                    .openedFile
-                                    .color
-                              : null,
-                          search: search,
-                          selectedEntry: widget.selectedEntry,
-                          onEntrySelected: (entry, type) {
-                            _selectedRow = entryRow;
-                            _openedBySearch = null;
-                            _selectEntry(entry, type);
-                          },
-                          canCopy: !picking,
-                          showCopyButtons:
-                              !picking && !widget.isAutofillSelector,
-                          showGroup:
-                              (_isSearching ||
-                                  picking ||
-                                  widget.isAutofillSelector) &&
-                              (place is! GroupPlace ||
-                                  place.group != entry.entry.parent),
-                        );
-                        if (!showSections ||
-                            (index > 0 &&
-                                (isInFavorites ||
-                                    entries[index - 1].section ==
-                                        entry.section))) {
-                          return row;
-                        }
-                        return Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _SectionHeading(
-                              isInFavorites
-                                  ? loc.placeFavorites
-                                  : entry.section.isEmpty
-                                  ? loc.entriesWithoutTitle
-                                  : entry.section,
-                            ),
-                            row,
-                          ],
-                        );
-                      },
+                        },
+                      ),
                     ),
-                  ),
+            ),
+            floatingActionButton: showAddButton
+                ? FloatingActionButton.extended(
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                    tooltip: loc.newEntryAction,
+                    onPressed: _createEntry,
+                    icon: const Icon(AppIcons.add),
+                    label: Text(loc.navNew),
+                  )
+                : null,
           ),
-          floatingActionButton: showAddButton
-              ? FloatingActionButton.extended(
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                  tooltip: loc.newEntryAction,
-                  onPressed: _createEntry,
-                  icon: const Icon(AppIcons.add),
-                  label: Text(loc.navNew),
-                )
-              : null,
         ),
       ),
     );
@@ -1652,29 +1904,110 @@ class _SubgroupTile extends StatelessWidget {
   const _SubgroupTile({
     super.key,
     required this.group,
+    required this.dragged,
+    required this.checked,
+    required this.action,
+    required this.onOpen,
     required this.onTap,
     required this.onMenu,
   });
 
   final KdbxGroup group;
+
+  /// What a mouse takes along from here.
+  final List<KdbxObject> dragged;
+
+  /// Whether this is selected, or null while nobody selects anything.
+  final bool? checked;
+
+  /// Takes the place of the arrow.
+  final Widget? action;
+  final VoidCallback onOpen;
   final VoidCallback onTap;
-  final VoidCallback? onMenu;
+  final ValueChanged<Offset>? onMenu;
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    return GestureDetector(
-      onSecondaryTap: onMenu,
-      child: ListTile(
-        contentPadding: _besideEntries,
-        horizontalTitleGap: 14,
-        leading: SizedBox(width: 40, child: GroupIcon(group: group)),
-        title: Text(groupName(loc, group)),
-        subtitle: Text(loc.placeEntryCount(group.getAllEntries().length)),
-        trailing: const Icon(AppIcons.chevronRight),
-        onTap: onTap,
-        onLongPress: onMenu,
+    final colors = Theme.of(context).colorScheme;
+    final checked = this.checked;
+    final isChecked = checked == true;
+    Widget tile({bool isTarget = false}) => Semantics(
+      checked: checked,
+      child: Padding(
+        // As far from the edge as an entry, so that both look the same when
+        // they are selected.
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: ListTile(
+          contentPadding: EdgeInsetsDirectional.only(
+            start: 12,
+            end: action == null ? 16 : 0,
+          ),
+          horizontalTitleGap: 14,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: isTarget
+                ? BorderSide(color: colors.primary, width: 2)
+                : BorderSide.none,
+          ),
+          selected: isChecked,
+          selectedTileColor: colors.primaryContainer,
+          selectedColor: colors.onPrimaryContainer,
+          leading: SizedBox(
+            width: 40,
+            child: isChecked ? const SelectedMark() : GroupIcon(group: group),
+          ),
+          title: Text(
+            groupName(loc, group),
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text(
+            GroupActions.contentsOf(loc, group) ?? loc.contentsNone,
+          ),
+          trailing: checked == null
+              ? action == null
+                    ? const Icon(AppIcons.chevronRight)
+                    : NotDraggable(child: action!)
+              // Everything else of the row selects it.
+              : NotDraggable(
+                  child: IconButton(
+                    icon: const Icon(AppIcons.chevronRight),
+                    tooltip: loc.groupGoTo(groupName(loc, group)),
+                    onPressed: onOpen,
+                  ),
+                ),
+          onTap: onTap,
+        ),
       ),
+    );
+    return LongPressMenu(
+      onMenu: onMenu,
+      child: onMenu == null
+          ? tile()
+          : TreeDraggable(
+              objects: dragged,
+              onTap: onTap,
+              child: TreeDropTarget(
+                group: group,
+                builder: (context, isTarget) => tile(isTarget: isTarget),
+              ),
+            ),
+    );
+  }
+}
+
+/// Takes the place of the picture of what is selected.
+class SelectedMark extends StatelessWidget {
+  const SelectedMark({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(color: colors.primary, shape: BoxShape.circle),
+      child: Icon(AppIcons.check, color: colors.onPrimary),
     );
   }
 }
@@ -1690,6 +2023,11 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
     this.canCopy = true,
     this.showCopyButtons = true,
     this.showGroup = true,
+    this.dragged = const [],
+    this.checked,
+    this.action,
+    this.onLongPress,
+    this.canOpenMenu = false,
   });
 
   final EntryViewModel entry;
@@ -1708,58 +2046,114 @@ class PasswordEntryListTileWrapper extends StatelessWidget {
   /// Whether the row says in which group the entry is.
   final bool showGroup;
 
+  /// What a mouse takes along from this row.
+  final List<KdbxObject> dragged;
+
+  /// Whether this is selected, or null while nobody selects anything.
+  final bool? checked;
+
+  /// Takes the place of the buttons to copy.
+  final Widget? action;
+
+  /// For a finger. The mouse has a menu instead.
+  final VoidCallback? onLongPress;
+  final bool canOpenMenu;
+
+  Future<void> _showMenu(BuildContext context, Offset position) {
+    final loc = AppLocalizations.of(context);
+    final commonFields = context.read<CommonFields>();
+    return GroupActions.of(context).showEntryMenu(
+      entry.entry,
+      position,
+      before: [
+        if (!entry.entry
+            .getString(commonFields.password.key)
+            .isNullOrEmpty()) ...[
+          MenuAction(
+            icon: AppIcons.copy,
+            title: loc.swipeCopyPassword,
+            keys: AuthPassShortcut.keysFor<CopyPasswordIntent>(context),
+            onSelected: () {
+              if (context.mounted) {
+                _copyPassword(
+                  context,
+                  commonFields,
+                  loc,
+                  analyticsAction: 'menu',
+                );
+              }
+            },
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final commonFields = Provider.of<CommonFields>(context);
+    void onTap() => onEntrySelected(entry.entry, EntrySelectionType.activeOpen);
     Widget row([ShowSwipe? showSwipe]) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: PasswordEntryTile(
-        vm: entry,
-        isSelected: entry.entry == selectedEntry,
-        vaultColor: vaultColor,
-        search: search,
-        showGroup: showGroup,
-        semanticsActions: canCopy
-            ? {
-                CustomSemanticsAction(label: loc.swipeCopyPassword): () =>
-                    _copyPassword(
-                      context,
-                      commonFields,
-                      loc,
-                      analyticsAction: 'semantic',
-                    ),
-                CustomSemanticsAction(label: loc.swipeCopyUsername): () =>
-                    _copyUsername(
-                      context,
-                      commonFields,
-                      loc,
-                      analyticsAction: 'semantic',
-                    ),
-              }
-            : null,
-        onTap: () {
-          //                      Navigator.of(context).push(EntryDetailsScreen.route(entry: entry));
-          onEntrySelected(entry.entry, EntrySelectionType.activeOpen);
-        },
-        trailing: showCopyButtons
-            ? (hovered) => _copyButtons(
-                context,
-                hovered: hovered,
-                showSwipe: showSwipe,
-              )
-            : null,
+      // Inside the swipe, which would take the mouse otherwise.
+      child: TreeDraggable(
+        objects: dragged,
+        onTap: onTap,
+        child: PasswordEntryTile(
+          vm: entry,
+          isSelected: checked ?? entry.entry == selectedEntry,
+          checked: checked,
+          vaultColor: vaultColor,
+          search: search,
+          showGroup: showGroup,
+          semanticsActions: canCopy
+              ? {
+                  CustomSemanticsAction(label: loc.swipeCopyPassword): () =>
+                      _copyPassword(
+                        context,
+                        commonFields,
+                        loc,
+                        analyticsAction: 'semantic',
+                      ),
+                  CustomSemanticsAction(label: loc.swipeCopyUsername): () =>
+                      _copyUsername(
+                        context,
+                        commonFields,
+                        loc,
+                        analyticsAction: 'semantic',
+                      ),
+                }
+              : null,
+          onTap: onTap,
+          trailing: action != null
+              ? (_) => [action!]
+              : showCopyButtons
+              ? (hovered) => _copyButtons(
+                  context,
+                  hovered: hovered,
+                  showSwipe: showSwipe,
+                )
+              : null,
+        ),
       ),
     );
-    if (!canCopy) {
-      return row();
-    }
-    return SwipeToCopy(
-      key: ValueKey(entry.entry.uuid),
-      onCopy: (direction) => direction == SwipeToCopy.username
-          ? _copyUsername(context, commonFields, loc)
-          : _copyPassword(context, commonFields, loc),
-      builder: (context, showSwipe) => row(showSwipe),
+    return LongPressMenu(
+      onLongPress: onLongPress,
+      onMenu: canOpenMenu
+          ? (position) => _showMenu(context, position)
+          : onLongPress == null
+          ? null
+          : (_) => onLongPress!(),
+      child: canCopy
+          ? SwipeToCopy(
+              key: ValueKey(entry.entry.uuid),
+              onCopy: (direction) => direction == SwipeToCopy.username
+                  ? _copyUsername(context, commonFields, loc)
+                  : _copyPassword(context, commonFields, loc),
+              builder: (context, showSwipe) => row(showSwipe),
+            )
+          : row(),
     );
   }
 
@@ -2148,10 +2542,15 @@ class PasswordEntryTile extends StatefulWidget {
     this.semanticsActions,
     this.onTap,
     this.trailing,
+    this.checked,
   });
 
   final EntryViewModel vm;
   final bool isSelected;
+
+  /// Whether this is selected together with others, or null while nobody
+  /// selects anything.
+  final bool? checked;
 
   /// What the row marks and explains, if it is a result.
   final EntrySearch? search;
@@ -2215,7 +2614,11 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
                     ),
                   ),
           ),
-          EntryAvatar(vm: vm, isSelected: isSelected),
+          if (widget.checked == true) ...[
+            const SelectedMark(),
+          ] else ...[
+            EntryAvatar(vm: vm, isSelected: isSelected),
+          ],
           const SizedBox(width: 14),
           Expanded(
             child: Padding(
@@ -2286,13 +2689,18 @@ class _PasswordEntryTileState extends State<PasswordEntryTile> {
               ),
             ),
           ),
-          ...?widget.trailing?.call(_hovered),
+          if (widget.trailing?.call(_hovered) case final buttons?) ...[
+            for (final button in buttons) ...[
+              NotDraggable(child: button),
+            ],
+          ],
         ],
       ),
     );
     return Semantics(
       container: true,
       selected: isSelected,
+      checked: widget.checked,
       customSemanticsActions: widget.semanticsActions,
       child: Material(
         color: isSelected

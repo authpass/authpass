@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -37,6 +38,7 @@ class IconSelectorDialog extends StatefulWidget {
   }) {
     return showDialog<SelectedIcon>(
       context: context,
+      routeSettings: const RouteSettings(name: '/dialog/icon'), // NON-NLS
       builder: (context) => IconSelectorDialog(
         initialSelection: initialSelection,
         kdbxFile: kdbxFile,
@@ -105,10 +107,11 @@ class _IconSelectorState extends State<IconSelector> {
   Widget build(BuildContext context) {
     //    return LayoutBuilder(builder: (context, constraints) {
     final mq = MediaQuery.of(context);
-    final width = mq.size.width * 0.8;
+    // Larger rows are harder to look through.
+    final width = math.min(560.0, mq.size.width * 0.8);
     return SizedBox(
       width: width,
-      height: mq.size.height * 0.8,
+      height: math.min(640.0, mq.size.height * 0.8),
       child: GridView.count(
         crossAxisCount: width ~/ 80,
         children: <Widget>[

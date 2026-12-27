@@ -52,7 +52,9 @@ class CharConstants {
   static const space = ' '; // NON-NLS
   static const curlyOpen = '{'; // NON-NLS
 
-  static const chevronRight = ' » '; // NON-NLS
+  /// Between the groups on the way to another one.
+  static const chevronRight = ' › '; // NON-NLS
+  static const middleDot = ' · '; // NON-NLS
 
   static const slash = '/'; // NON-NLS
   static const newLine = '\n'; // NON-NLS

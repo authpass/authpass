@@ -96,6 +96,29 @@ final defaultAuthPassShortcuts = [
     label: (loc) => loc.shortcutOpenUrl,
   ),
   AuthPassShortcut.all(
+    key: const SingleActivator(LogicalKeyboardKey.f2, includeRepeats: false),
+    intent: const RenameGroupIntent(),
+    label: (loc) => loc.shortcutRenameGroup,
+  ),
+  AuthPassShortcut(
+    // As in the Finder.
+    mac: const SingleActivator(
+      LogicalKeyboardKey.backspace,
+      meta: true,
+      includeRepeats: false,
+    ),
+    linux: _delete,
+    windows: _delete,
+    intent: const TrashIntent(),
+    label: (loc) => loc.shortcutTrash,
+  ),
+  AuthPassShortcut.def(
+    key: LogicalKeyboardKey.keyZ,
+    intent: const UndoChangeIntent(),
+    label: (loc) => loc.shortcutUndo,
+    includeRepeats: false,
+  ),
+  AuthPassShortcut.all(
     key: const SingleActivator(LogicalKeyboardKey.escape),
     intent: CancelSearchFilterIntent(),
     label: (loc) => loc.shortcutCancelSearch,
@@ -106,6 +129,11 @@ final defaultAuthPassShortcuts = [
     label: (loc) => loc.shortcutShortcutHelp,
   ),
 ];
+
+const _delete = SingleActivator(
+  LogicalKeyboardKey.delete,
+  includeRepeats: false,
+);
 
 const _newEntryWithControl = SingleActivator(
   LogicalKeyboardKey.keyN,
@@ -202,7 +230,9 @@ class AuthPassShortcut {
     if (trigger is! SingleActivator) {
       return trigger.debugDescribeKeys();
     }
-    final key = trigger.trigger.keyLabel;
+    final key = trigger.trigger == LogicalKeyboardKey.backspace
+        ? nonNls('⌫')
+        : trigger.trigger.keyLabel;
     if (trigger.meta) {
       return nonNls('⌘$key');
     }

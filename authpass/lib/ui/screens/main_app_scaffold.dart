@@ -4,13 +4,14 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/main.dart';
-import 'package:authpass/theme.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/navigation/main_navigation.dart';
 import 'package:authpass/ui/navigation/vault_actions.dart';
 import 'package:authpass/ui/screens/entry_actions.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/groups/selection_bar.dart';
 import 'package:authpass/ui/screens/mail/mail_screen.dart';
 import 'package:authpass/ui/screens/passkey_unlock_screen.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
@@ -137,24 +138,16 @@ class _MainAppScaffoldState extends State<MainAppScaffold> {
 
   @override
   Widget build(BuildContext context) {
-    final mediaQuery = MediaQuery.of(context);
     final systemWideShortcuts = context.select<AppData, bool>(
       (appData) => appData.systemWideShortcuts,
     );
-    final Size(:width, :height) = mediaQuery.size;
-    _logger.finer('size.width: $width');
     // Filling a login only needs the list.
     final hasNavigation =
         View.of(context).platformDispatcher.defaultRouteName !=
         nonNls('/autofill');
     final Widget scaffold;
-    final twoColumns = height < Breakpoints.low
-        ? Breakpoints.twoColumnsIfLow
-        : Breakpoints.twoColumns;
-    if (width >= twoColumns) {
-      final layout = width >= Breakpoints.threeColumns
-          ? MainLayout.panel
-          : MainLayout.rail;
+    final layout = MainLayout.of(context);
+    if (layout != MainLayout.phone) {
       scaffold = MainAppTabletScaffold(
         openEntry: _openEntry,
         listKey: _listKey,
@@ -244,6 +237,9 @@ class _SectionShortcuts extends StatelessWidget {
           GeneratePasswordIntent: nothing,
           MoveUpIntent: nothing,
           MoveDownIntent: nothing,
+          RenameGroupIntent: nothing,
+          TrashIntent: nothing,
+          UndoChangeIntent: nothing,
         },
       },
       child: child,
@@ -345,6 +341,8 @@ class _PhoneHome extends StatelessWidget {
     // The keyboard covers the bar, but the content must end above the keyboard.
     final showBar =
         hasNavigation &&
+        // The list has a bar for what is selected instead.
+        !(navigation.isSelecting && navigation.section == AppSection.entries) &&
         MediaQuery.viewInsetsOf(context).bottom == 0 &&
         // An open mail covers everything, like an entry.
         (navigation.section != AppSection.mail || navigation.openMail == null);
@@ -384,6 +382,32 @@ class _OwnSemantics extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       Semantics(container: true, explicitChildNodes: true, child: child);
+}
+
+/// Beside the list while no entry is open.
+class _NothingOpen extends StatelessWidget {
+  const _NothingOpen({required this.hasNavigation});
+
+  final bool hasNavigation;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = context.select<AppNavigation, int>(
+      (navigation) => navigation.selection.length,
+    );
+    return count == 0
+        ? NoEntrySelected(hasSetup: hasNavigation)
+        : Scaffold(
+            body: Center(
+              child: Text(
+                AppLocalizations.of(context).selectionCount(count),
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          );
+  }
 }
 
 class MainAppTabletScaffold extends StatefulWidget {
@@ -529,8 +553,8 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
               onGenerateInitialRoutes: (navigator, initialRoute) => [
                 MaterialPageRoute<void>(
                   settings: RouteSettings(name: initialRoute),
-                  builder: (context) => NoEntrySelected(
-                    hasSetup: widget.hasNavigation,
+                  builder: (context) => _NothingOpen(
+                    hasNavigation: widget.hasNavigation,
                   ),
                 ),
                 ?widget.openEntry.takeOver(),
@@ -540,7 +564,8 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
         ),
       ],
     );
-    return NestedBackHandler(
+    final theme = Theme.of(context);
+    final content = NestedBackHandler(
       // The entry closes first, then the search ends. Another section hides
       // both, so Back has to leave that one.
       navigators: [
@@ -580,6 +605,32 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
             ),
           ],
         ),
+      ),
+    );
+    final keyboard =
+        MediaQuery.viewInsetsOf(context).bottom -
+        MediaQuery.viewPaddingOf(context).bottom;
+    final isSelecting =
+        navigation.isSelecting && navigation.section == AppSection.entries;
+    // One for both columns, as a message would show up in each of them
+    // otherwise.
+    return Theme(
+      data: theme.copyWith(
+        snackBarTheme: theme.snackBarTheme.copyWith(
+          behavior: SnackBarBehavior.floating,
+          width: 480,
+          // Above the keyboard, and above the buttons for what is selected.
+          insetPadding: EdgeInsets.only(
+            top: 5,
+            bottom:
+                10 + math.max(keyboard, isSelecting ? SelectionBar.height : 0),
+          ),
+        ),
+      ),
+      child: Scaffold(
+        // The columns make room for the keyboard on their own.
+        resizeToAvoidBottomInset: false,
+        body: Theme(data: theme, child: content),
       ),
     );
   }
