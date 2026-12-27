@@ -58,6 +58,8 @@ enum AutofillVaultStore {
     /// error because it is not a fault: the right response is to say nothing
     /// went wrong, rather than "AuthPass could not read your databases".
     case cancelled
+    /// Face ID ended without recognizing the user. Trying again may work.
+    case notRecognized(String)
     /// Biometry is locked out after too many failures. Separate because the
     /// user can fix it — one passcode unlock at the system level — and a
     /// message blaming the databases sends them to look in the wrong place.
@@ -201,6 +203,8 @@ enum AutofillVaultStore {
   /// re-enrolling Face ID, which is intended — the next save re-caches them.
   private static func authenticate(reason: String) async throws -> LAContext {
     let context = LAContext()
+    // Hides the button for the passcode, which cannot open the cached keys.
+    context.localizedFallbackTitle = ""
     do {
       try await context.evaluatePolicy(
         .deviceOwnerAuthenticationWithBiometrics,
@@ -209,6 +213,8 @@ enum AutofillVaultStore {
       switch error.code {
       case .userCancel, .userFallback, .appCancel, .systemCancel:
         throw StoreError.cancelled
+      case .authenticationFailed:
+        throw StoreError.notRecognized(biometryName(context))
       case .biometryLockout:
         throw StoreError.biometryLockout(biometryName(context))
       case .biometryNotEnrolled, .biometryNotAvailable:

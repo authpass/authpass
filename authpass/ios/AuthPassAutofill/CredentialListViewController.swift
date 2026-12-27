@@ -57,6 +57,8 @@ final class CredentialListViewController: UITableViewController {
   /// Passkeys first, then passwords.
   private var matches: [Match] = []
   private var message: String?
+  /// Whether tapping the message asks for Face ID again.
+  private var canRetry = false
   /// The clock also counts while the device sleeps.
   private var verifiedAt: ContinuousClock.Instant?
   /// A second tap must not answer the same request again.
@@ -170,7 +172,11 @@ final class CredentialListViewController: UITableViewController {
       // went wrong when they chose this would be both wrong and alarming.
       show(
         message: passkey?.suggestion == nil
-          ? "Unlock AuthPass to see your entries." : "Unlock AuthPass to use your passkey.")
+          ? "Unlock AuthPass to see your entries." : "Unlock AuthPass to use your passkey.",
+        canRetry: true)
+    case AutofillVaultStore.StoreError.notRecognized(let biometry):
+      attempt.finish(.cancelled)
+      show(message: "\(biometry) did not recognize you. Tap to try again.", canRetry: true)
     case AutofillVaultStore.StoreError.biometryLockout(let biometry):
       attempt.finish(.unavailable)
       // Recoverable, and the recovery is somewhere this screen cannot reach —
@@ -193,8 +199,11 @@ final class CredentialListViewController: UITableViewController {
         + "Open AuthPass to update the suggestions.")
     default:
       attempt.finish(.failed)
-      logger.error("AutoFill lookup failed")
-      show(message: "AuthPass could not read your vaults.")
+      // Only the kind of error: a message could name a vault.
+      let kind = error as NSError
+      logger.error(
+        "AutoFill lookup failed: \(kind.domain, privacy: .public) \(kind.code, privacy: .public)")
+      show(message: "AuthPass could not read your vaults. Tap to try again.", canRetry: true)
     }
   }
 
@@ -203,8 +212,9 @@ final class CredentialListViewController: UITableViewController {
     UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
   }
 
-  private func show(message: String) {
+  private func show(message: String, canRetry: Bool = false) {
     self.message = message
+    self.canRetry = canRetry
     matches = []
     tableView.reloadData()
   }
@@ -258,8 +268,8 @@ final class CredentialListViewController: UITableViewController {
     var content = cell.defaultContentConfiguration()
     if let message = message {
       content.text = message
-      content.textProperties.color = .secondaryLabel
-      cell.selectionStyle = .none
+      content.textProperties.color = canRetry ? .tintColor : .secondaryLabel
+      cell.selectionStyle = canRetry ? .default : .none
     } else {
       let match = matches[indexPath.row]
       content.text = match.label
@@ -278,7 +288,17 @@ final class CredentialListViewController: UITableViewController {
 
   override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
     tableView.deselectRow(at: indexPath, animated: true)
-    guard message == nil, indexPath.row < matches.count, !isAnswering else { return }
+    guard !isAnswering else { return }
+    if message != nil {
+      guard canRetry else { return }
+      isAnswering = true
+      Task {
+        defer { isAnswering = false }
+        await load()
+      }
+      return
+    }
+    guard indexPath.row < matches.count else { return }
     let match = matches[indexPath.row]
     isAnswering = true
     Task {
