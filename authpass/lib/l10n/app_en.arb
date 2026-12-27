@@ -697,6 +697,10 @@
   "@fieldWebsite": {},
   "fieldTitle": "Title",
   "@fieldTitle": {},
+  "fieldNotes": "Notes",
+  "@fieldNotes": {
+    "description": "Label of the field for a longer text in an entry."
+  },
   "fieldTotp": "One Time Password (Time Based)",
   "@fieldTotp": {
     "description": "Label for fields of TOTP (Time based one time passwords)"
@@ -1258,11 +1262,6 @@
   "@doneButtonLabel": {
     "description": "generic button label for 'Done' action."
   },
-  "useAsDefault": "Use as Default",
-  "@useAsDefault": {
-    "description": "Button Label for Password generator settings: use as defaults",
-    "context": "Password generator"
-  },
   "characterSetLowerCase": "Lowercase (a-z)",
   "@characterSetLowerCase": {
     "context": "Password generator"
@@ -1271,7 +1270,7 @@
   "@characterSetUpperCase": {
     "context": "Password generator"
   },
-  "characterSetNumeric": "Numeric (0-9)",
+  "characterSetNumeric": "Digits (0-9)",
   "@characterSetNumeric": {
     "context": "Password generator"
   },
@@ -1279,7 +1278,7 @@
   "@characterSetUmlauts": {
     "context": "Password generator"
   },
-  "characterSetSpecial": "Special (@%+)",
+  "characterSetSpecial": "Symbols (@%+)",
   "@characterSetSpecial": {
     "context": "Password generator"
   },
@@ -1292,16 +1291,6 @@
   "@customLength": {
     "description": "Label for custom length field",
     "context": "Password generator"
-  },
-  "customLengthHelperText": "Only used for length > {customMinLength}",
-  "@customLengthHelperText": {
-    "description": "Help text for custom length field",
-    "context": "Password generator",
-    "placeholders": {
-      "customMinLength": {
-        "example": "40"
-      }
-    }
   },
   "savedFiles": "{numFiles, plural, =1 {One vault saved: {files}} other {{numFiles} vaults saved: {files}}}",
   "@savedFiles": {
@@ -1406,21 +1395,67 @@
   "@autofillConfirmOnce": {
     "description": "Confirm sending the selected login to the requesting Android app for this request only."
   },
-  "autofillRememberApp": "Remember this app for this login",
-  "@autofillRememberApp": {
-    "description": "Unchecked option in Android autofill to add the requesting app to this login’s saved destinations."
+  "autofillChangedWarning": "This app is signed differently than when you always allowed it. It may be a fake. Only share this login if you trust it.",
+  "@autofillChangedWarning": {
+    "description": "Android autofill confirmation when someone chose 'Always allow' for this login and app before, but the app has another signing certificate now. So it may come from somebody else."
   },
-  "autofillRememberHint": "The link syncs with your vault. You’ll still confirm each fill.",
-  "@autofillRememberHint": {
-    "description": "Explanation under the Android checkbox for saving an app link. Future fills still need confirmation."
+  "autofillAlwaysApp": "Always allow in {app}",
+  "@autofillAlwaysApp": {
+    "description": "Unchecked option in the Android autofill confirmation. AuthPass then fills this login in this app without asking. The app can be the name of an app, or its package name.",
+    "placeholders": {
+      "app": {
+        "type": "String",
+        "example": "Example Reader"
+      }
+    }
   },
-  "autofillShareAndRemember": "Share and remember",
-  "@autofillShareAndRemember": {
-    "description": "Button to fill once and save the app link for future suggestions."
+  "autofillAlwaysAppHint": "AuthPass then fills this login there without asking, on this device only. You can undo it in Settings, AutoFill. The app may also be added to the login in your vault.",
+  "@autofillAlwaysAppHint": {
+    "description": "Explanation under the checkbox autofillAlwaysApp. The permission stays on the device. The login also gets a link to the app if the vault can be changed, and that syncs."
   },
-  "autofillRememberFailed": "AuthPass couldn’t confirm the app link was saved. Check your vault.",
-  "@autofillRememberFailed": {
-    "description": "Android notification when a requested app link could not be saved or the storage provider did not confirm the write."
+  "autofillAlwaysWebsite": "Always allow on {website}",
+  "@autofillAlwaysWebsite": {
+    "description": "Unchecked option in the Android autofill confirmation. Adds the website to the login, so that AuthPass fills it there without asking.",
+    "placeholders": {
+      "website": {
+        "type": "String",
+        "example": "login.example.com"
+      }
+    }
+  },
+  "autofillAlwaysWebsiteHint": "This adds the website to the login. AuthPass then fills it there without asking, on all your devices.",
+  "@autofillAlwaysWebsiteHint": {
+    "description": "Explanation under the checkbox autofillAlwaysWebsite. The website is saved in the vault, which can be on several devices."
+  },
+  "autofillShareAlways": "Share and always allow",
+  "@autofillShareAlways": {
+    "description": "Button of the Android autofill confirmation while the option to always allow the app or website is checked. Replaces autofillConfirmOnce."
+  },
+  "autofillLinkFailed": "AuthPass couldn’t confirm that the app or website was added to the login. Check your vault.",
+  "@autofillLinkFailed": {
+    "description": "Android notification after a login was filled with 'Always allow', but the app or website could not be saved in the vault, or the storage provider did not confirm it."
+  },
+  "autofillAllowedApps": "Always allowed apps",
+  "@autofillAllowedApps": {
+    "description": "Heading in the Android autofill settings, above the apps in which AuthPass fills a login without asking."
+  },
+  "autofillAllowedAppsHelp": "AuthPass fills the logins you chose for these apps without asking.",
+  "@autofillAllowedAppsHelp": {
+    "description": "Explanation below autofillAllowedApps."
+  },
+  "autofillAllowedAppRemove": "Ask again in {app}",
+  "@autofillAllowedAppRemove": {
+    "description": "Tooltip of the button that removes an app from autofillAllowedApps. AuthPass then asks before it fills a login there.",
+    "placeholders": {
+      "app": {
+        "type": "String",
+        "example": "Example Reader"
+      }
+    }
+  },
+  "autofillAllowedAppFailed": "Couldn’t remove the app.",
+  "@autofillAllowedAppFailed": {
+    "description": "An app could not be removed from autofillAllowedApps."
   },
   "passkeys": "Passkeys",
   "@passkeys": {
@@ -2558,6 +2593,86 @@
   "@notPngError": {
     "description": "Error when user selects an unsupported file as custom icon."
   },
+  "entryFormGroup": "Group",
+  "@entryFormGroup": {
+    "description": "Label in the form of an entry, above the group which contains it. Tapping it moves the entry to another group."
+  },
+  "entryFormMoreFields": "More fields",
+  "@entryFormMoreFields": {
+    "description": "Title in the form of an entry, above the fields which the user added."
+  },
+  "entryFormGenerate": "Generate",
+  "@entryFormGenerate": {
+    "description": "Short button inside the box for the password. Makes a new password."
+  },
+  "entryFormScanCode": "Scan a QR code or type a key",
+  "@entryFormScanCode": {
+    "description": "In the form of an entry without one-time codes, on a phone or tablet. Tapping it opens the camera."
+  },
+  "entryFormTypeCode": "Paste or type a key",
+  "@entryFormTypeCode": {
+    "description": "In the form of an entry without one-time codes, on a computer. The key comes from the website."
+  },
+  "entryFormTitleHint": "For example the website name",
+  "@entryFormTitleHint": {
+    "description": "Shown in the empty box for the title of an entry."
+  },
+  "entryFormHideValue": "Hide value",
+  "@entryFormHideValue": {
+    "description": "Can be turned on for a field which the user added. The value then shows as dots."
+  },
+  "entryFormRemoveField": "Remove",
+  "@entryFormRemoveField": {
+    "description": "Removes a field which the user added to an entry."
+  },
+  "generatorUse": "Use password",
+  "@generatorUse": {
+    "description": "Button below a generated password. Puts it into the entry which is being edited."
+  },
+  "generatorAnother": "Another",
+  "@generatorAnother": {
+    "description": "Button in the password generator, next to 'Copy' or 'Use password'. Makes another password."
+  },
+  "generatorCharacters": "Characters",
+  "@generatorCharacters": {
+    "description": "One of two kinds of passwords in the password generator, next to 'Words'. Random letters, digits and symbols."
+  },
+  "generatorWords": "Words",
+  "@generatorWords": {
+    "description": "One of two kinds of passwords in the password generator, next to 'Characters'. A few random words."
+  },
+  "generatorWordsHint": "Five random words. Easier to type on another device.",
+  "@generatorWordsHint": {
+    "description": "Explains the kind of password called 'Words' in the password generator. The words are always English."
+  },
+  "generatorLetters": "Letters",
+  "@generatorLetters": {
+    "description": "Opens the settings of the password generator for letters: lowercase, uppercase and umlauts. Below the switches for digits and symbols."
+  },
+  "generatorLengthRange": "From {min} to {max}",
+  "@generatorLengthRange": {
+    "description": "Below the field for the length of a new password.",
+    "placeholders": {
+      "min": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "5"
+      },
+      "max": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "10,000"
+      }
+    }
+  },
+  "entryFormReplaceCode": "Set up a new code",
+  "@entryFormReplaceCode": {
+    "description": "In the menu of the one-time code of an entry. Replaces it with the code of another key or QR code."
+  },
+  "entryFormDelete": "Delete entry",
+  "@entryFormDelete": {
+    "description": "Button at the end of the form of an entry."
+  },
   "entryAddField": "Add Field",
   "@entryAddField": {
     "description": ""
@@ -2581,6 +2696,14 @@
   "fieldRename": "Rename",
   "@fieldRename": {
     "description": ""
+  },
+  "fieldMoveUp": "Move Up",
+  "@fieldMoveUp": {
+    "description": "menu action: move a custom entry field one position up"
+  },
+  "fieldMoveDown": "Move Down",
+  "@fieldMoveDown": {
+    "description": "menu action: move a custom entry field one position down"
   },
   "fieldGeneratePassword": "Generate Password …",
   "@fieldGeneratePassword": {
@@ -4892,10 +5015,6 @@
   "@lockAction": {
     "description": "Main navigation on tablets: locks all vaults. As short as possible. The longer form is lockFiles."
   },
-  "generatorDefaultSaved": "New passwords now start like this one.",
-  "@generatorDefaultSaved": {
-    "description": "Shown after somebody chose the current length and characters of the password generator as the default."
-  },
   "placesNewGroup": "New group",
   "@placesNewGroup": {
     "description": "Tooltip of the button which adds a group to the only open vault."
@@ -5481,21 +5600,21 @@
   "@setupPartPaper": {
     "description": "One of the things to do after creating a vault: having the master password written on paper."
   },
-  "setupPaperHint": "A sheet to fill in with a pen",
+  "setupPaperHint": "Write it down with a pen",
   "@setupPaperHint": {
-    "description": "Below setupPartPaper, if there is no sheet yet."
+    "description": "Below setupPartPaper, if that isn’t done yet."
   },
   "setupPaperTitle": "Is your master password on paper?",
   "@setupPaperTitle": {
-    "description": "Title of a card which suggests to make a sheet of paper with the master password."
+    "description": "Title of a card which suggests to write the master password on paper."
   },
-  "setupPaperText": "A sheet to fill in helps if you ever forget it.",
+  "setupPaperText": "A note in a drawer at home helps if you ever forget it.",
   "@setupPaperText": {
     "description": "Below the title setupPaperTitle."
   },
-  "setupPaperAction": "Make a sheet",
+  "setupPaperAction": "Write it down",
   "@setupPaperAction": {
-    "description": "Button below setupPaperText. Shows the sheet, to print it or copy it by hand."
+    "description": "Button below setupPaperText. Shows what to write on paper, which can also be printed."
   },
   "placeTitle": "{device, select, phone{If you lose this phone} other{If you lose this computer}}",
   "@placeTitle": {
@@ -5732,9 +5851,13 @@
   "@paperTitle": {
     "description": "Title of a page with a sheet to write the master password on."
   },
-  "paperLead": "Print it or copy it by hand. The password goes on it with a pen, AuthPass doesn’t print it.",
+  "paperLead": "Write this on any piece of paper, with your master password. It is your way back if you ever forget the password.",
   "@paperLead": {
-    "description": "Below the title paperTitle."
+    "description": "Below the title paperTitle. \"This\" is what is shown below, for example the name of the vault."
+  },
+  "paperPrintedLead": "Now write your master password on the sheet with a pen. AuthPass doesn’t print it.",
+  "@paperPrintedLead": {
+    "description": "Below the title paperTitle after printing the sheet, instead of paperLead."
   },
   "paperHeading": "My AuthPass vault",
   "@paperHeading": {
@@ -5750,11 +5873,11 @@
   },
   "paperAccount": "Account, and how to get into it",
   "@paperAccount": {
-    "description": "On the sheet of paper, above a line to write on. About the account of the cloud storage."
+    "description": "On the sheet of paper, above a line to write on. About the account of the cloud storage, if AuthPass doesn’t know its name."
   },
   "paperPassword": "Master password",
   "@paperPassword": {
-    "description": "On the sheet of paper, above two lines to write on."
+    "description": "On the sheet of paper, above lines to write on."
   },
   "practiseTitle": "Do you still know your master password?",
   "@practiseTitle": {
@@ -5839,17 +5962,17 @@
       }
     }
   },
-  "paperPrint": "Print",
+  "paperPrint": "Print it instead",
   "@paperPrint": {
-    "description": "Button below the sheet on the page paperTitle."
+    "description": "Second button on the page paperTitle, below paperByHand. \"It\" is the sheet of paper."
   },
-  "paperPrintHint": "Choose “Print” in the list which opens now, or send the sheet to a computer.",
+  "paperPrintHint": "To print, choose “Print” in the list which opens, or send the sheet to a computer.",
   "@paperPrintHint": {
     "description": "Below the button paperPrint on a phone. “Print” is the text which the phone uses for it."
   },
-  "paperByHand": "I wrote it by hand",
+  "paperByHand": "I wrote it down",
   "@paperByHand": {
-    "description": "Button on the page paperTitle, instead of printing."
+    "description": "Main button on the page paperTitle, for who copied the sheet by hand."
   },
   "paperFilledIn": "The password is on it",
   "@paperFilledIn": {
@@ -5867,7 +5990,7 @@
   "@oldPasswordTitle": {
     "description": "Title of a dialog after changing the master password."
   },
-  "oldPasswordPaper": "It is still on your sheet at home. Make a new one, or write the new password on it.",
+  "oldPasswordPaper": "It is still on paper at home. Replace it with the new one.",
   "@oldPasswordPaper": {
     "description": "In the dialog oldPasswordTitle, if somebody has the old password on paper."
   },

@@ -522,6 +522,27 @@ test('an unanswered request opens the extension page unless AuthPass confirms th
   assert.equal(profile.opened, 1);
 });
 
+test('a new request waits until AuthPass has answered whether it is still paired', async () => {
+  for (const answer of ['resolve', 'reject']) {
+    const { unanswered, reserve, asks, signed, active, profile, tab, frames } = await testWorker(
+      { ...readManifest(), host_permissions: ['https://login.example.com/*'] });
+    frames[0].url = tab.url = 'https://login.example.com:8443/';
+    const status = Promise.withResolvers();
+    profile.stored = {};
+    profile.status = status.promise;
+    const ended = unanswered(reserve(tab));
+    const next = asks(0);
+    await new Promise(setImmediate);
+    assert(active());
+    assert.equal(signed.length, 0);
+    status[answer]({ paired: true, locked: true });
+    await ended;
+    assert.deepEqual(await (await next)(), { username: 'sam', password: 'demo' });
+    assert.equal(signed.length, 1);
+    assert.equal(profile.opened, 0);
+  }
+});
+
 test('an AuthPass that cannot fill codes asks for an update, but only for a code', async () => {
   const { unanswered, reserve, ask, profile, tab } = await testWorker();
   profile.stored = {};

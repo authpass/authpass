@@ -541,6 +541,14 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
         ..add('passwordGeneratorLength')
         ..add(serializers.serialize(value, specifiedType: const FullType(int)));
     }
+    value = object.passwordGeneratorWords;
+    if (value != null) {
+      result
+        ..add('passwordGeneratorWords')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(bool)),
+        );
+    }
     value = object.manualUserType;
     if (value != null) {
       result
@@ -723,6 +731,14 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
                 )!
                 as BuiltSet<Object?>,
           );
+          break;
+        case 'passwordGeneratorWords':
+          result.passwordGeneratorWords =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(bool),
+                  )
+                  as bool?;
           break;
         case 'manualUserType':
           result.manualUserType =
@@ -1397,6 +1413,8 @@ class _$AppData extends AppData {
   @override
   final BuiltSet<String> passwordGeneratorCharacterSets;
   @override
+  final bool? passwordGeneratorWords;
+  @override
   final String? manualUserType;
   @override
   final DateTime? firstLaunchedAt;
@@ -1438,6 +1456,7 @@ class _$AppData extends AppData {
     required this.previousFiles,
     this.passwordGeneratorLength,
     required this.passwordGeneratorCharacterSets,
+    this.passwordGeneratorWords,
     this.manualUserType,
     this.firstLaunchedAt,
     this.theme,
@@ -1471,6 +1490,7 @@ class _$AppData extends AppData {
         passwordGeneratorLength == other.passwordGeneratorLength &&
         passwordGeneratorCharacterSets ==
             other.passwordGeneratorCharacterSets &&
+        passwordGeneratorWords == other.passwordGeneratorWords &&
         manualUserType == other.manualUserType &&
         firstLaunchedAt == other.firstLaunchedAt &&
         theme == other.theme &&
@@ -1496,6 +1516,7 @@ class _$AppData extends AppData {
     _$hash = $jc(_$hash, previousFiles.hashCode);
     _$hash = $jc(_$hash, passwordGeneratorLength.hashCode);
     _$hash = $jc(_$hash, passwordGeneratorCharacterSets.hashCode);
+    _$hash = $jc(_$hash, passwordGeneratorWords.hashCode);
     _$hash = $jc(_$hash, manualUserType.hashCode);
     _$hash = $jc(_$hash, firstLaunchedAt.hashCode);
     _$hash = $jc(_$hash, theme.hashCode);
@@ -1526,6 +1547,7 @@ class _$AppData extends AppData {
             'passwordGeneratorCharacterSets',
             passwordGeneratorCharacterSets,
           )
+          ..add('passwordGeneratorWords', passwordGeneratorWords)
           ..add('manualUserType', manualUserType)
           ..add('firstLaunchedAt', firstLaunchedAt)
           ..add('theme', theme)
@@ -1567,6 +1589,11 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
   set passwordGeneratorCharacterSets(
     SetBuilder<String>? passwordGeneratorCharacterSets,
   ) => _$this._passwordGeneratorCharacterSets = passwordGeneratorCharacterSets;
+
+  bool? _passwordGeneratorWords;
+  bool? get passwordGeneratorWords => _$this._passwordGeneratorWords;
+  set passwordGeneratorWords(bool? passwordGeneratorWords) =>
+      _$this._passwordGeneratorWords = passwordGeneratorWords;
 
   String? _manualUserType;
   String? get manualUserType => _$this._manualUserType;
@@ -1662,6 +1689,7 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
       _passwordGeneratorLength = $v.passwordGeneratorLength;
       _passwordGeneratorCharacterSets = $v.passwordGeneratorCharacterSets
           .toBuilder();
+      _passwordGeneratorWords = $v.passwordGeneratorWords;
       _manualUserType = $v.manualUserType;
       _firstLaunchedAt = $v.firstLaunchedAt;
       _theme = $v.theme;
@@ -1707,6 +1735,7 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
             passwordGeneratorLength: passwordGeneratorLength,
             passwordGeneratorCharacterSets: passwordGeneratorCharacterSets
                 .build(),
+            passwordGeneratorWords: passwordGeneratorWords,
             manualUserType: manualUserType,
             firstLaunchedAt: firstLaunchedAt,
             theme: theme,

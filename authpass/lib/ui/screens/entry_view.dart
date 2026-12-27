@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:authpass/bloc/analytics.dart';
-import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -21,10 +20,10 @@ import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/format_utils.dart';
+import 'package:authpass/utils/secret_clipboard.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:flutter/semantics.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' show Bidi;
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
@@ -138,7 +137,10 @@ class _EntryViewState extends State<EntryView> {
       context.showSnackBar(loc.copiedFieldEmpty(label));
       return;
     }
-    await Clipboard.setData(ClipboardData(text: text));
+    await copyText(
+      text,
+      isSecret: _commonFields.isSecret(key, _entry.getString(key)),
+    );
     if (!mounted) {
       return;
     }
@@ -449,10 +451,8 @@ class _EntryViewState extends State<EntryView> {
     );
   }
 
-  String _tooltip<T extends Intent>(String label) {
-    final keys = AuthPassShortcut.keysFor<T>(context);
-    return keys == null ? label : nonNls('$label ($keys)');
-  }
+  String _tooltip<T extends Intent>(String label) =>
+      AuthPassShortcut.tooltip<T>(context, label);
 
   Widget _revealButton(KdbxKey key) {
     final loc = AppLocalizations.of(context);
@@ -574,7 +574,6 @@ class _EntryViewState extends State<EntryView> {
       return const [];
     }
     final theme = Theme.of(context);
-    final kdbxBloc = context.watch<KdbxBloc>();
     return [
       const SizedBox(height: 20),
       Padding(
@@ -586,24 +585,10 @@ class _EntryViewState extends State<EntryView> {
       ),
       for (final (i, attachment) in attachments.indexed) ...[
         if (i > 0) ...[const _LineDivider()],
-        ListTile(
+        AttachmentTile(
+          entry: _entry,
+          attachment: attachment,
           contentPadding: const EdgeInsets.symmetric(horizontal: 20),
-          leading: Icon(
-            kdbxBloc.attachmentInfo(attachment.value) == null
-                ? AppIcons.attachment
-                : AppIcons.cloud,
-          ),
-          title: Text(attachment.key.key),
-          subtitle: Text(switch (kdbxBloc.attachmentInfo(attachment.value)) {
-            null => loc.sizeBytes(attachment.value.value.length),
-            final info => loc.sizeBytesStoredAuthPassCloud(info.size),
-          }),
-          trailing: const Icon(AppIcons.chevronRight),
-          onTap: () => showModalBottomSheet<void>(
-            context: context,
-            builder: (_) =>
-                AttachmentBottomSheet(entry: _entry, attachment: attachment),
-          ),
         ),
       ],
     ];

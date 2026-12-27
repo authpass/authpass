@@ -554,6 +554,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get fieldTitle => 'Nome';
 
   @override
+  String get fieldNotes => 'Notes';
+
+  @override
   String get fieldTotp => 'Password monouso (varia nel tempo)';
 
   @override
@@ -1223,9 +1226,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get doneButtonLabel => 'Fatto';
 
   @override
-  String get useAsDefault => 'Usa come Predefinito';
-
-  @override
   String get characterSetLowerCase => 'Minuscole (a-z)';
 
   @override
@@ -1245,11 +1245,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get customLength => 'Lunghezza Personalizzata';
-
-  @override
-  String customLengthHelperText(Object customMinLength) {
-    return 'Valore utilizzato solo se la lunghezza è > $customMinLength';
-  }
 
   @override
   String savedFiles(int numFiles, Object files) {
@@ -1339,18 +1334,48 @@ class AppLocalizationsIt extends AppLocalizations {
   String get autofillConfirmOnce => 'Share once';
 
   @override
-  String get autofillRememberApp => 'Remember this app for this login';
+  String get autofillChangedWarning =>
+      'This app is signed differently than when you always allowed it. It may be a fake. Only share this login if you trust it.';
 
   @override
-  String get autofillRememberHint =>
-      'The link syncs with your vault. You’ll still confirm each fill.';
+  String autofillAlwaysApp(String app) {
+    return 'Always allow in $app';
+  }
 
   @override
-  String get autofillShareAndRemember => 'Share and remember';
+  String get autofillAlwaysAppHint =>
+      'AuthPass then fills this login there without asking, on this device only. You can undo it in Settings, AutoFill. The app may also be added to the login in your vault.';
 
   @override
-  String get autofillRememberFailed =>
-      'AuthPass couldn’t confirm the app link was saved. Check your vault.';
+  String autofillAlwaysWebsite(String website) {
+    return 'Always allow on $website';
+  }
+
+  @override
+  String get autofillAlwaysWebsiteHint =>
+      'This adds the website to the login. AuthPass then fills it there without asking, on all your devices.';
+
+  @override
+  String get autofillShareAlways => 'Share and always allow';
+
+  @override
+  String get autofillLinkFailed =>
+      'AuthPass couldn’t confirm that the app or website was added to the login. Check your vault.';
+
+  @override
+  String get autofillAllowedApps => 'Always allowed apps';
+
+  @override
+  String get autofillAllowedAppsHelp =>
+      'AuthPass fills the logins you chose for these apps without asking.';
+
+  @override
+  String autofillAllowedAppRemove(String app) {
+    return 'Ask again in $app';
+  }
+
+  @override
+  String get autofillAllowedAppFailed => 'Couldn’t remove the app.';
 
   @override
   String get passkeys => 'Passkeys';
@@ -2210,6 +2235,69 @@ class AppLocalizationsIt extends AppLocalizations {
   String get notPngError => 'Il file scelto non è nel formato PNG.';
 
   @override
+  String get entryFormGroup => 'Group';
+
+  @override
+  String get entryFormMoreFields => 'More fields';
+
+  @override
+  String get entryFormGenerate => 'Generate';
+
+  @override
+  String get entryFormScanCode => 'Scan a QR code or type a key';
+
+  @override
+  String get entryFormTypeCode => 'Paste or type a key';
+
+  @override
+  String get entryFormTitleHint => 'For example the website name';
+
+  @override
+  String get entryFormHideValue => 'Hide value';
+
+  @override
+  String get entryFormRemoveField => 'Remove';
+
+  @override
+  String get generatorUse => 'Use password';
+
+  @override
+  String get generatorAnother => 'Another';
+
+  @override
+  String get generatorCharacters => 'Characters';
+
+  @override
+  String get generatorWords => 'Words';
+
+  @override
+  String get generatorWordsHint =>
+      'Five random words. Easier to type on another device.';
+
+  @override
+  String get generatorLetters => 'Letters';
+
+  @override
+  String generatorLengthRange(int min, int max) {
+    final intl.NumberFormat minNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String minString = minNumberFormat.format(min);
+    final intl.NumberFormat maxNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String maxString = maxNumberFormat.format(max);
+
+    return 'From $minString to $maxString';
+  }
+
+  @override
+  String get entryFormReplaceCode => 'Set up a new code';
+
+  @override
+  String get entryFormDelete => 'Delete entry';
+
+  @override
   String get entryAddField => 'Aggiungi Campo';
 
   @override
@@ -2226,6 +2314,12 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get fieldRename => 'Rinomina';
+
+  @override
+  String get fieldMoveUp => 'Move Up';
+
+  @override
+  String get fieldMoveDown => 'Move Down';
 
   @override
   String get fieldGeneratePassword => 'Genera una Password…';
@@ -4105,9 +4199,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get lockAction => 'Lock';
 
   @override
-  String get generatorDefaultSaved => 'New passwords now start like this one.';
-
-  @override
   String get placesNewGroup => 'New group';
 
   @override
@@ -4570,17 +4661,17 @@ class AppLocalizationsIt extends AppLocalizations {
   String get setupPartPaper => 'On paper, at home';
 
   @override
-  String get setupPaperHint => 'A sheet to fill in with a pen';
+  String get setupPaperHint => 'Write it down with a pen';
 
   @override
   String get setupPaperTitle => 'Is your master password on paper?';
 
   @override
   String get setupPaperText =>
-      'A sheet to fill in helps if you ever forget it.';
+      'A note in a drawer at home helps if you ever forget it.';
 
   @override
-  String get setupPaperAction => 'Make a sheet';
+  String get setupPaperAction => 'Write it down';
 
   @override
   String placeTitle(String device) {
@@ -4785,7 +4876,11 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get paperLead =>
-      'Print it or copy it by hand. The password goes on it with a pen, AuthPass doesn’t print it.';
+      'Write this on any piece of paper, with your master password. It is your way back if you ever forget the password.';
+
+  @override
+  String get paperPrintedLead =>
+      'Now write your master password on the sheet with a pen. AuthPass doesn’t print it.';
 
   @override
   String get paperHeading => 'My AuthPass vault';
@@ -4870,14 +4965,14 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
-  String get paperPrint => 'Print';
+  String get paperPrint => 'Print it instead';
 
   @override
   String get paperPrintHint =>
-      'Choose “Print” in the list which opens now, or send the sheet to a computer.';
+      'To print, choose “Print” in the list which opens, or send the sheet to a computer.';
 
   @override
-  String get paperByHand => 'I wrote it by hand';
+  String get paperByHand => 'I wrote it down';
 
   @override
   String get paperFilledIn => 'The password is on it';
@@ -4894,7 +4989,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get oldPasswordPaper =>
-      'It is still on your sheet at home. Make a new one, or write the new password on it.';
+      'It is still on paper at home. Replace it with the new one.';
 
   @override
   String get oldPasswordCopies =>

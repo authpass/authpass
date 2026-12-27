@@ -84,7 +84,7 @@ void main() {
       (
         'Summer2024',
         PasswordStrength.weak,
-        {PasswordWeakness.commonWords, PasswordWeakness.rows},
+        {PasswordWeakness.commonWords, PasswordWeakness.dates},
       ),
       ('Tr0ub4dor&3', PasswordStrength.fair, isEmpty),
       ('k7Gq2vXw9TzR', PasswordStrength.good, isEmpty),

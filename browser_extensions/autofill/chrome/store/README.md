@@ -4,7 +4,8 @@ Copy each field below into the [dashboard](https://chrome.google.com/webstore/de
 item `ihihmaghjcnhlgihikkiopeikigoicli`. The title and short description
 come from [the manifest](../manifest.json) when you upload the ZIP.
 These fields are for version 0.7.0, which adds one-time codes and embedded
-sign-in forms. Leave the listing alone while 0.6.0 is in review.
+sign-in forms. It was submitted for review on 2026-12-27. The store has 0.6.0
+since 2026-12-25.
 
 ## Store listing tab
 
@@ -22,14 +23,14 @@ GOOD TO KNOW
 • Several accounts on one website? Pick the right one each time.
 • No match? Search all your logins, or save a new one and fill it right away.
 • Want a button right in the login fields? Turn it on for all websites or just the ones you pick.
-• Does the website ask for a one-time code next? Click AuthPass again to fill it. This needs a version of AuthPass newer than 1.10.0.
+• Does the website ask for a one-time code next? Click AuthPass again to fill it. This needs AuthPass 2.0.0 or later.
 • Your logins stay in AuthPass. The extension only gets the one you choose.
 
 WHAT YOU NEED
 • The AuthPass desktop app, version 1.10.0 or later. Download and setup: https://authpass.app/docs/chrome-autofill/#download
 • Windows 11 with Windows Hello, and Chrome installed for all users. AuthPass from the Microsoft Store can’t connect to Chrome yet.
 • Or an Apple Silicon Mac with macOS 15 or later.
-• Or Linux x64 with AuthPass 2.0.0 or later, not from the Snap Store or Flathub, and Chrome from google.com/chrome.
+• Or Linux x64 with AuthPass 2.0.0 or later, and Chrome from google.com/chrome. Install AuthPass from its apt repository, not from the Snap Store or Flathub: https://authpass.app/docs/install/linux-installation/
 
 Try it with a made-up login at https://web.authpass.app/autofill-test.html
 
@@ -70,19 +71,16 @@ When the user clicks the toolbar button or presses the shortcut, the extension n
 **scripting justification**
 
 ```text
-Used to check and fill the sign-in form in the current tab when the user asks for a login, and to register the AuthPass button for login fields on the sites the user has allowed, either all HTTPS sites or single ones. Every script is part of the package.
+Used to check and fill the sign-in form in the current tab when the user asks for a login, and to register the AuthPass button for login fields on the sites the user has allowed, either all HTTPS sites or single ones. The extension has no site access when installed. Access to https://*/* is optional and requested only if the user chooses to show the button on all websites, because sign-in pages can be on any host. If a website embeds its sign-in form from another of its own hosts, the extension asks for access to those hosts only. On allowed pages, the script looks for empty sign-in and one-time code fields and sends nothing until the user clicks the button. Every script is part of the package.
 ```
+
+The dashboard had no field for the optional host permission `https://*/*` when
+0.7.0 was submitted, so this text explains it too.
 
 **webNavigation justification**
 
 ```text
 Used to identify the document that asked for a login and to cancel the request if the tab navigates before the user chooses, so a login never goes to a different page. If the sign-in form is in an embedded page, it also gives the origins of the pages around it, so that a login is only filled if all of them belong to the same website. Browsing history is not recorded.
-```
-
-**Host permission justification** (optional `https://*/*`)
-
-```text
-The extension has no site access when installed. It uses optional access to show an AuthPass button in login fields, so the user can ask for a login from the form, and to fill a sign-in form that a website embeds from another of its own hosts. For such a form it names the hosts and requests only those. After pairing, the extension asks whether to show the button on all websites. Only if the user chooses that does it request https://*/*, because sign-in pages can be on any host. Users can instead allow single hostnames in the options, or turn access off again there. On allowed pages a packaged script looks for empty sign-in and one-time code fields. It sends nothing until the user clicks the button. For all other forms, the toolbar button works without this access.
 ```
 
 **Remote code** — No, I am not using remote code.
@@ -117,10 +115,7 @@ to the [AuthPass privacy policy](https://authpass.app/legal/privacy-policy/).
 
 ## Distribution tab
 
-Choose **Public**, free, all regions. Submit only once AuthPass 1.10.0 is
-released for Windows and Mac, because the extension does nothing without it.
-To let testers try it earlier, choose **Private** and add their accounts or a
-Google Group you own. The review is the same.
+Choose **Public**, free, all regions.
 
 ## Test instructions tab
 
@@ -130,47 +125,51 @@ link. For each submission, link the newest build you tested. Extension 0.6.0
 pairs only with build 2654 or later, and 0.5.2 only with 2629 or earlier. The
 server deletes builds after 3 days, except the 10 newest of each kind and those
 that the website or a `latest` or stable link refers to. Link a stable build if
-you can, and check the link again during the review. In step 3, use the menu
-names of the linked build: **Preferences > Chrome autofill** in 1.10.0,
-**Settings > AutoFill** from 2.0.0 on.
+you can, and check the link again during the review. Codes and embedded forms
+need 2.0.0, so never link 1.10.0 for 0.7.0.
 
 ```text
 No account needed. Needs Windows 11 x64, Windows Hello (PIN is enough) and Chrome installed for all users.
-1. Install https://data.authpass.app/data/artifacts/AuthPass-setup-1.10.0_2654.exe (unsigned: More info > Run anyway)
-2. Create a database with a login for https://web.authpass.app/autofill-test.html
-3. Preferences > Chrome autofill > Pair Chrome
+1. Install https://data.authpass.app/data/artifacts/AuthPass-setup-2.0.0_2904.exe (unsigned: More info > Run anyway)
+2. Create a vault with a login for https://web.authpass.app/autofill-test.html
+3. Settings > AutoFill > Pair Chrome
 4. In Chrome: Compare codes. If they match, confirm in AuthPass
 5. On the test page, click the AuthPass toolbar icon and pick the login
 ```
 
-There is no public Mac download with Chrome support yet. The Mac beta is
-only in TestFlight, so the reviewer steps use Windows. A Mac tester confirms
+There is no public Mac download with Chrome support yet. The Mac App Store has
+1.9.13, so the reviewer steps use Windows. A Mac tester confirms
 Chrome's `NativeMessagingHosts` folder in step 3 and uses Touch ID, Apple
 Watch or, on a Mac with neither, the Mac password.
 
 ## Before submission
 
-- The texts mention Linux. Submit them only once an AuthPass for Linux that
-  works with Chrome is released, or take Linux out again for that version.
+- The website can follow later. On 2026-12-27, the
+  [Chrome help page](https://authpass.app/docs/chrome-autofill/) still had the
+  menu of 1.10.0 and no Linux. But the extension explains the pairing itself,
+  and the description links the Linux downloads. Merging in the website's
+  repository doesn't publish it.
+- The description offers the extension for the Mac, but the Mac App Store still
+  has 1.9.13. The help page says so. Keep that note there until a newer version
+  is out.
+- Choose not to publish automatically after the review. Then you decide when
+  0.7.0 goes out. After 30 days, an approved version needs a new review.
 - If an older version is still in review, choose **Cancel review** in the
   dashboard first. Only then can you upload the new package.
 - Publish 0.7.0 before or together with the first AuthPass release after
   1.10.0. That AuthPass asks people with an older extension installed by
   hand to update it.
-- Keep the item in draft until both platforms pass with real device
-  authentication. Test a fresh installation, pairing, Chrome and app
-  restarts, disconnection and removal with the actual distribution builds.
-- Release AuthPass 1.10.0 for Windows and Mac. Then link the released
-  installer in the test instructions above instead of the test build, and
-  update the note below them about the Mac.
-- Put the downloads for Windows and Mac on the
-  [Chrome help page](https://authpass.app/docs/chrome-autofill/) and remove
-  "beta" there. The description and the extension send people to it for AuthPass.
-  Keep `#download` in those links. Without it, the page opens the extension.
+- Test with real device authentication on every platform before publishing: a
+  fresh installation, pairing, Chrome and app restarts, disconnection and
+  removal with the actual distribution builds.
+- Once AuthPass 2.0.0 is released, link the released installer in the test
+  instructions above instead of the test build.
+- The description and the extension send people to the Chrome help page for
+  AuthPass. Keep `#download` in those links. Without it, the page opens the
+  extension.
 - Publish the [Windows guide](https://authpass.app/docs/chrome-extension-windows/)
-  that the test instructions link to. Its pictures must match the build that
-  reviewers install. Once the extension is listed, remove the note there that
-  the store doesn't have it yet.
+  that the help page links to. Its pictures and menu names must match the build
+  that people download.
 - Turn on 2-Step Verification for the publisher's Google account.
 - Check that the [live test page](https://web.authpass.app/autofill-test.html)
   matches the [reviewed form](../../../../authpass/web/autofill-test.html).

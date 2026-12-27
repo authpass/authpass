@@ -26,6 +26,7 @@ import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/passphrase.dart';
 import 'package:authpass/utils/password_strength.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:authpass/utils/secret_clipboard.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -300,39 +301,42 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
           }),
         ),
         _gap,
-        TextField(
-          key: const ValueKey('typeWords'),
-          controller: _typed,
-          autofocus: true,
-          enabled: task == null,
-          // No keyboard may learn the words, correct or capitalize them.
-          autocorrect: false,
-          enableSuggestions: false,
-          enableIMEPersonalizedLearning: false,
-          keyboardType: TextInputType.visiblePassword,
-          textInputAction: TextInputAction.done,
-          textDirection: TextDirection.ltr,
-          style: AuthPassTheme.monoStyle,
-          // Leaves room for the button below.
-          scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 150),
-          decoration: _decoration.copyWith(
-            labelText: loc.passphraseField,
-            helperText: check.isComplete
-                ? loc.passphraseRight
-                : loc.passphraseFieldHint,
-            helperMaxLines: 5,
-            errorText: switch (wrong) {
-              null => check.isInexact ? loc.passphraseInexact : null,
-              Passphrase.length => loc.passphraseTooMany,
-              _ => loc.passphraseWrong(wrong + 1),
+        SecretTextField(
+          child: TextField(
+            key: const ValueKey('typeWords'),
+            controller: _typed,
+            autofocus: true,
+            enabled: task == null,
+            // No keyboard may learn the words, correct or capitalize them.
+            autocorrect: false,
+            enableSuggestions: false,
+            enableIMEPersonalizedLearning: false,
+            keyboardType: TextInputType.visiblePassword,
+            textInputAction: TextInputAction.done,
+            textDirection: TextDirection.ltr,
+            style: AuthPassTheme.monoStyle,
+            // Leaves room for the button below.
+            scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 150),
+            decoration: _decoration.copyWith(
+              labelText: loc.passphraseField,
+              helperText: check.isComplete
+                  ? loc.passphraseRight
+                  : loc.passphraseFieldHint,
+              helperMaxLines: 5,
+              errorText: switch (wrong) {
+                null => check.isInexact ? loc.passphraseInexact : null,
+                Passphrase.length => loc.passphraseTooMany,
+                _ => loc.passphraseWrong(wrong + 1),
+              },
+              errorMaxLines: 5,
+            ),
+            onChanged: (_) {
+              AndroidPopupSession.userEdit();
+              setState(() {});
             },
-            errorMaxLines: 5,
+            onSubmitted: (_) => _submitWords(),
+            contextMenuBuilder: SecretTextField.contextMenu,
           ),
-          onChanged: (_) {
-            AndroidPopupSession.userEdit();
-            setState(() {});
-          },
-          onSubmitted: (_) => _submitWords(),
         ),
         ..._nameLine(),
         _gap,
@@ -605,6 +609,9 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
     if (_formKey.currentState!.validate()) {
       final kdbxBloc = Provider.of<KdbxBloc>(context, listen: false);
       final import = _import;
+      final loc = AppLocalizations.of(context);
+      // A lock can remove this page while the vault is being created.
+      final rootNavigator = Navigator.of(context, rootNavigator: true);
       try {
         final created = await kdbxBloc.createFile(
           password: password,
@@ -650,24 +657,19 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
         }
         // The offer is a step of its own.
         _progress.finished();
-        if (!mounted) {
-          return;
-        }
         if (import != null) {
-          final loc = AppLocalizations.of(context);
-          await DialogUtils.showSimpleAlertDialog(
-            context,
-            loc.importPasswordsDoneTitle,
-            loc.importPasswordsDoneBody(
+          await DialogUtils.showUntilClosed(
+            rootNavigator,
+            title: loc.importPasswordsDoneTitle,
+            text: loc.importPasswordsDoneBody(
               import.export.entries.length,
               import.fileName,
             ),
             routeAppend: 'importPasswordsDone',
-            barrierDismissible: false,
           );
-          if (!mounted) {
-            return;
-          }
+        }
+        if (!mounted) {
+          return;
         }
         final vault = kdbxBloc.fileForFileSource(created);
         if (vault == null) {
@@ -705,7 +707,6 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
           _logger.severe('context no longer mounted. not showing dialog.');
           return;
         }
-        final loc = AppLocalizations.of(context);
         await DialogUtils.showSimpleAlertDialog(
           context,
           loc.databaseExistsError,
@@ -782,9 +783,13 @@ class PasswordStrengthDisplay extends StatelessWidget {
     super.key,
     this.strength,
     this.reasons = false,
+    this.compact = false,
   });
 
   final PasswordRating? strength;
+
+  /// Whether the word is next to the bars, for a password among other fields.
+  final bool compact;
 
   /// Whether to say why it isn't strong.
   final bool reasons;
@@ -803,41 +808,52 @@ class PasswordStrengthDisplay extends StatelessWidget {
       PasswordStrength.good => (loc.passwordStrengthGood, colors.success),
       PasswordStrength.strong => (loc.passwordStrengthStrong, colors.success),
     };
+    final bars = Row(
+      children: [
+        for (final step in PasswordStrength.values) ...[
+          if (step != PasswordStrength.values.first) ...[
+            SizedBox(width: compact ? 4 : 6),
+          ],
+          Expanded(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              height: compact ? 5 : 6,
+              decoration: BoxDecoration(
+                color: strength != null && step.index <= strength.index
+                    ? color
+                    : colors.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+    final word = Semantics(
+      liveRegion: strength != null,
+      child: Text(
+        text,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: color,
+          fontWeight: strength == null ? null : FontWeight.w600,
+        ),
+      ),
+    );
+    if (compact) {
+      return Row(
+        children: [
+          SizedBox(width: 140, child: bars),
+          const SizedBox(width: 12),
+          Expanded(child: word),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            for (final step in PasswordStrength.values) ...[
-              if (step != PasswordStrength.values.first) ...[
-                const SizedBox(width: 6),
-              ],
-              Expanded(
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: strength != null && step.index <= strength.index
-                        ? color
-                        : colors.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
+        bars,
         const SizedBox(height: 6),
-        Semantics(
-          liveRegion: strength != null,
-          child: Text(
-            text,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: color,
-              fontWeight: strength == null ? null : FontWeight.w600,
-            ),
-          ),
-        ),
+        word,
         if (reasons &&
             rating != null &&
             strength != PasswordStrength.strong) ...[

@@ -12,6 +12,7 @@ import 'package:authpass/ui/screens/password_generator.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/screens/preferences.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/widgets/copy_button.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
@@ -509,12 +510,32 @@ void main() {
     });
   }
 
+  testWidgets('turning a phone keeps the password of the generator', (
+    tester,
+  ) async {
+    await show(tester);
+    await tap(tester, find.text(loc.navGenerator));
+    String password() => tester
+        .widget<CopyButton>(
+          find.descendant(
+            of: find.byType(PasswordGeneratorScreen),
+            matching: find.byType(CopyButton),
+          ),
+        )
+        .text;
+    final made = password();
+    for (final size in [phone.flipped, computer, phone]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      expect(password(), made, reason: '$size');
+    }
+  });
+
   testWidgets('the generator in the navigation stays open', (tester) async {
     await show(tester);
     await tap(tester, find.text(loc.navGenerator));
-    await tap(tester, find.text(loc.useAsDefault));
+    await tap(tester, find.text(loc.entryCopyAction));
     expect(find.byType(PasswordGeneratorScreen), findsOneWidget);
-    expect(find.text(loc.generatorDefaultSaved), findsOneWidget);
   });
 
   testWidgets('the tabs make room for the keyboard', (tester) async {

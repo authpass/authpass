@@ -1006,6 +1006,12 @@ abstract class AppLocalizations {
   /// **'Title'**
   String get fieldTitle;
 
+  /// Label of the field for a longer text in an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get fieldNotes;
+
   /// Label for fields of TOTP (Time based one time passwords)
   ///
   /// In en, this message translates to:
@@ -2155,12 +2161,6 @@ abstract class AppLocalizations {
   /// **'Done'**
   String get doneButtonLabel;
 
-  /// Button Label for Password generator settings: use as defaults
-  ///
-  /// In en, this message translates to:
-  /// **'Use as Default'**
-  String get useAsDefault;
-
   /// No description provided for @characterSetLowerCase.
   ///
   /// In en, this message translates to:
@@ -2176,7 +2176,7 @@ abstract class AppLocalizations {
   /// No description provided for @characterSetNumeric.
   ///
   /// In en, this message translates to:
-  /// **'Numeric (0-9)'**
+  /// **'Digits (0-9)'**
   String get characterSetNumeric;
 
   /// No description provided for @characterSetUmlauts.
@@ -2188,7 +2188,7 @@ abstract class AppLocalizations {
   /// No description provided for @characterSetSpecial.
   ///
   /// In en, this message translates to:
-  /// **'Special (@%+)'**
+  /// **'Symbols (@%+)'**
   String get characterSetSpecial;
 
   /// Length of password
@@ -2202,12 +2202,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Custom Length'**
   String get customLength;
-
-  /// Help text for custom length field
-  ///
-  /// In en, this message translates to:
-  /// **'Only used for length > {customMinLength}'**
-  String customLengthHelperText(Object customMinLength);
 
   /// Message displayed when files were saved. (One or more).
   ///
@@ -2347,29 +2341,71 @@ abstract class AppLocalizations {
   /// **'Share once'**
   String get autofillConfirmOnce;
 
-  /// Unchecked option in Android autofill to add the requesting app to this login’s saved destinations.
+  /// Android autofill confirmation when someone chose 'Always allow' for this login and app before, but the app has another signing certificate now. So it may come from somebody else.
   ///
   /// In en, this message translates to:
-  /// **'Remember this app for this login'**
-  String get autofillRememberApp;
+  /// **'This app is signed differently than when you always allowed it. It may be a fake. Only share this login if you trust it.'**
+  String get autofillChangedWarning;
 
-  /// Explanation under the Android checkbox for saving an app link. Future fills still need confirmation.
+  /// Unchecked option in the Android autofill confirmation. AuthPass then fills this login in this app without asking. The app can be the name of an app, or its package name.
   ///
   /// In en, this message translates to:
-  /// **'The link syncs with your vault. You’ll still confirm each fill.'**
-  String get autofillRememberHint;
+  /// **'Always allow in {app}'**
+  String autofillAlwaysApp(String app);
 
-  /// Button to fill once and save the app link for future suggestions.
+  /// Explanation under the checkbox autofillAlwaysApp. The permission stays on the device. The login also gets a link to the app if the vault can be changed, and that syncs.
   ///
   /// In en, this message translates to:
-  /// **'Share and remember'**
-  String get autofillShareAndRemember;
+  /// **'AuthPass then fills this login there without asking, on this device only. You can undo it in Settings, AutoFill. The app may also be added to the login in your vault.'**
+  String get autofillAlwaysAppHint;
 
-  /// Android notification when a requested app link could not be saved or the storage provider did not confirm the write.
+  /// Unchecked option in the Android autofill confirmation. Adds the website to the login, so that AuthPass fills it there without asking.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass couldn’t confirm the app link was saved. Check your vault.'**
-  String get autofillRememberFailed;
+  /// **'Always allow on {website}'**
+  String autofillAlwaysWebsite(String website);
+
+  /// Explanation under the checkbox autofillAlwaysWebsite. The website is saved in the vault, which can be on several devices.
+  ///
+  /// In en, this message translates to:
+  /// **'This adds the website to the login. AuthPass then fills it there without asking, on all your devices.'**
+  String get autofillAlwaysWebsiteHint;
+
+  /// Button of the Android autofill confirmation while the option to always allow the app or website is checked. Replaces autofillConfirmOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'Share and always allow'**
+  String get autofillShareAlways;
+
+  /// Android notification after a login was filled with 'Always allow', but the app or website could not be saved in the vault, or the storage provider did not confirm it.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t confirm that the app or website was added to the login. Check your vault.'**
+  String get autofillLinkFailed;
+
+  /// Heading in the Android autofill settings, above the apps in which AuthPass fills a login without asking.
+  ///
+  /// In en, this message translates to:
+  /// **'Always allowed apps'**
+  String get autofillAllowedApps;
+
+  /// Explanation below autofillAllowedApps.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass fills the logins you chose for these apps without asking.'**
+  String get autofillAllowedAppsHelp;
+
+  /// Tooltip of the button that removes an app from autofillAllowedApps. AuthPass then asks before it fills a login there.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask again in {app}'**
+  String autofillAllowedAppRemove(String app);
+
+  /// An app could not be removed from autofillAllowedApps.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t remove the app.'**
+  String get autofillAllowedAppFailed;
 
   /// Title for signing in with passkeys stored in AuthPass, in Android settings and on the unlock screen.
   ///
@@ -3683,6 +3719,108 @@ abstract class AppLocalizations {
   /// **'Chosen file is not a PNG.'**
   String get notPngError;
 
+  /// Label in the form of an entry, above the group which contains it. Tapping it moves the entry to another group.
+  ///
+  /// In en, this message translates to:
+  /// **'Group'**
+  String get entryFormGroup;
+
+  /// Title in the form of an entry, above the fields which the user added.
+  ///
+  /// In en, this message translates to:
+  /// **'More fields'**
+  String get entryFormMoreFields;
+
+  /// Short button inside the box for the password. Makes a new password.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate'**
+  String get entryFormGenerate;
+
+  /// In the form of an entry without one-time codes, on a phone or tablet. Tapping it opens the camera.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan a QR code or type a key'**
+  String get entryFormScanCode;
+
+  /// In the form of an entry without one-time codes, on a computer. The key comes from the website.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste or type a key'**
+  String get entryFormTypeCode;
+
+  /// Shown in the empty box for the title of an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'For example the website name'**
+  String get entryFormTitleHint;
+
+  /// Can be turned on for a field which the user added. The value then shows as dots.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide value'**
+  String get entryFormHideValue;
+
+  /// Removes a field which the user added to an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get entryFormRemoveField;
+
+  /// Button below a generated password. Puts it into the entry which is being edited.
+  ///
+  /// In en, this message translates to:
+  /// **'Use password'**
+  String get generatorUse;
+
+  /// Button in the password generator, next to 'Copy' or 'Use password'. Makes another password.
+  ///
+  /// In en, this message translates to:
+  /// **'Another'**
+  String get generatorAnother;
+
+  /// One of two kinds of passwords in the password generator, next to 'Words'. Random letters, digits and symbols.
+  ///
+  /// In en, this message translates to:
+  /// **'Characters'**
+  String get generatorCharacters;
+
+  /// One of two kinds of passwords in the password generator, next to 'Characters'. A few random words.
+  ///
+  /// In en, this message translates to:
+  /// **'Words'**
+  String get generatorWords;
+
+  /// Explains the kind of password called 'Words' in the password generator. The words are always English.
+  ///
+  /// In en, this message translates to:
+  /// **'Five random words. Easier to type on another device.'**
+  String get generatorWordsHint;
+
+  /// Opens the settings of the password generator for letters: lowercase, uppercase and umlauts. Below the switches for digits and symbols.
+  ///
+  /// In en, this message translates to:
+  /// **'Letters'**
+  String get generatorLetters;
+
+  /// Below the field for the length of a new password.
+  ///
+  /// In en, this message translates to:
+  /// **'From {min} to {max}'**
+  String generatorLengthRange(int min, int max);
+
+  /// In the menu of the one-time code of an entry. Replaces it with the code of another key or QR code.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up a new code'**
+  String get entryFormReplaceCode;
+
+  /// Button at the end of the form of an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete entry'**
+  String get entryFormDelete;
+
   ///
   ///
   /// In en, this message translates to:
@@ -3718,6 +3856,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Rename'**
   String get fieldRename;
+
+  /// menu action: move a custom entry field one position up
+  ///
+  /// In en, this message translates to:
+  /// **'Move Up'**
+  String get fieldMoveUp;
+
+  /// menu action: move a custom entry field one position down
+  ///
+  /// In en, this message translates to:
+  /// **'Move Down'**
+  String get fieldMoveDown;
 
   ///
   ///
@@ -6507,12 +6657,6 @@ abstract class AppLocalizations {
   /// **'Lock'**
   String get lockAction;
 
-  /// Shown after somebody chose the current length and characters of the password generator as the default.
-  ///
-  /// In en, this message translates to:
-  /// **'New passwords now start like this one.'**
-  String get generatorDefaultSaved;
-
   /// Tooltip of the button which adds a group to the only open vault.
   ///
   /// In en, this message translates to:
@@ -7167,13 +7311,13 @@ abstract class AppLocalizations {
   /// **'On paper, at home'**
   String get setupPartPaper;
 
-  /// Below setupPartPaper, if there is no sheet yet.
+  /// Below setupPartPaper, if that isn’t done yet.
   ///
   /// In en, this message translates to:
-  /// **'A sheet to fill in with a pen'**
+  /// **'Write it down with a pen'**
   String get setupPaperHint;
 
-  /// Title of a card which suggests to make a sheet of paper with the master password.
+  /// Title of a card which suggests to write the master password on paper.
   ///
   /// In en, this message translates to:
   /// **'Is your master password on paper?'**
@@ -7182,13 +7326,13 @@ abstract class AppLocalizations {
   /// Below the title setupPaperTitle.
   ///
   /// In en, this message translates to:
-  /// **'A sheet to fill in helps if you ever forget it.'**
+  /// **'A note in a drawer at home helps if you ever forget it.'**
   String get setupPaperText;
 
-  /// Button below setupPaperText. Shows the sheet, to print it or copy it by hand.
+  /// Button below setupPaperText. Shows what to write on paper, which can also be printed.
   ///
   /// In en, this message translates to:
-  /// **'Make a sheet'**
+  /// **'Write it down'**
   String get setupPaperAction;
 
   /// Title of a page which suggests to keep the vault in AuthPass Cloud, too. The placeholder device is "phone" or "other", which is a computer.
@@ -7461,11 +7605,17 @@ abstract class AppLocalizations {
   /// **'For your drawer at home'**
   String get paperTitle;
 
-  /// Below the title paperTitle.
+  /// Below the title paperTitle. "This" is what is shown below, for example the name of the vault.
   ///
   /// In en, this message translates to:
-  /// **'Print it or copy it by hand. The password goes on it with a pen, AuthPass doesn’t print it.'**
+  /// **'Write this on any piece of paper, with your master password. It is your way back if you ever forget the password.'**
   String get paperLead;
+
+  /// Below the title paperTitle after printing the sheet, instead of paperLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Now write your master password on the sheet with a pen. AuthPass doesn’t print it.'**
+  String get paperPrintedLead;
 
   /// Heading on the sheet of paper.
   ///
@@ -7485,13 +7635,13 @@ abstract class AppLocalizations {
   /// **'Where it is'**
   String get paperWhere;
 
-  /// On the sheet of paper, above a line to write on. About the account of the cloud storage.
+  /// On the sheet of paper, above a line to write on. About the account of the cloud storage, if AuthPass doesn’t know its name.
   ///
   /// In en, this message translates to:
   /// **'Account, and how to get into it'**
   String get paperAccount;
 
-  /// On the sheet of paper, above two lines to write on.
+  /// On the sheet of paper, above lines to write on.
   ///
   /// In en, this message translates to:
   /// **'Master password'**
@@ -7599,22 +7749,22 @@ abstract class AppLocalizations {
   /// **'How to open it: install AuthPass and choose “{open}”.'**
   String paperHowTo(String open);
 
-  /// Button below the sheet on the page paperTitle.
+  /// Second button on the page paperTitle, below paperByHand. "It" is the sheet of paper.
   ///
   /// In en, this message translates to:
-  /// **'Print'**
+  /// **'Print it instead'**
   String get paperPrint;
 
   /// Below the button paperPrint on a phone. “Print” is the text which the phone uses for it.
   ///
   /// In en, this message translates to:
-  /// **'Choose “Print” in the list which opens now, or send the sheet to a computer.'**
+  /// **'To print, choose “Print” in the list which opens, or send the sheet to a computer.'**
   String get paperPrintHint;
 
-  /// Button on the page paperTitle, instead of printing.
+  /// Main button on the page paperTitle, for who copied the sheet by hand.
   ///
   /// In en, this message translates to:
-  /// **'I wrote it by hand'**
+  /// **'I wrote it down'**
   String get paperByHand;
 
   /// Main button on the page paperTitle after printing the sheet. "It" is the sheet of paper.
@@ -7644,7 +7794,7 @@ abstract class AppLocalizations {
   /// In the dialog oldPasswordTitle, if somebody has the old password on paper.
   ///
   /// In en, this message translates to:
-  /// **'It is still on your sheet at home. Make a new one, or write the new password on it.'**
+  /// **'It is still on paper at home. Replace it with the new one.'**
   String get oldPasswordPaper;
 
   /// In the dialog oldPasswordTitle, if somebody saved a copy of the vault or has the old password on paper.

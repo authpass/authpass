@@ -3,6 +3,7 @@ package design.codeux.authpass
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.ImageButton
@@ -49,7 +50,8 @@ internal fun LinearLayout.heading(title: String, cancel: String, close: () -> Un
     })
 }
 
-internal fun LinearLayout.detail(icon: Int, title: String, value: String) {
+/** [name] is on a line of its own, so that it can't look like a part of [value]. */
+internal fun LinearLayout.detail(icon: Int, title: String, value: String, name: String? = null) {
     addView(LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         setPadding(0, context.dp(6), 0, context.dp(8))
@@ -58,13 +60,19 @@ internal fun LinearLayout.detail(icon: Int, title: String, value: String) {
         addView(LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(context.caption(title, 13f, R.color.popup_secondary))
+            if (name != null) addView(context.caption(name, 15f).apply {
+                isSingleLine = true
+                ellipsize = TextUtils.TruncateAt.END
+            })
             addView(context.caption(value, 15f).apply { textDirection = View.TEXT_DIRECTION_LTR })
         })
     })
 }
 
 internal fun LinearLayout.recipient(menu: Menu) {
-    detail(R.drawable.popup_app, menu.data["requester"] as String, menu.plan.activity.packageName)
+    val app = menu.plan.activity.packageName
+    val name = (context.applicationContext as PopupApplication).permissions.name(app)
+    detail(R.drawable.popup_app, menu.data["requester"] as String, app, name)
     if (menu.plan.site != null) {
         detail(R.drawable.popup_web, menu.data["claim"] as String, menu.data["target"] as String)
     }

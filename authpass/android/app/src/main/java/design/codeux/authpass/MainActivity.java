@@ -84,6 +84,11 @@ public class MainActivity extends FlutterFragmentActivity {
                 result.success("true".equals(Settings.System.getString(getContentResolver(), "firebase.test.lab")));
                 return;
             }
+            if ("copySecret".equals(call.method)) {
+                SecretClipboard.copy(this, call.<String>arguments());
+                result.success(null);
+                return;
+            }
             if ("collectAutofillOutcomes".equals(call.method) || "recordAutofillOutcome".equals(call.method)) {
                 File cache = new File(getCacheDir(), "autofill-outcomes");
                 outcomeWorker.execute(() -> {

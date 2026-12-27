@@ -1,10 +1,10 @@
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
-import 'package:authpass/ui/screens/mail/copy_button.dart';
+import 'package:authpass/ui/widgets/copy_button.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/mail_content.dart';
-import 'package:flutter/services.dart';
+import 'package:authpass/utils/secret_clipboard.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The code or the link of a mail, like the code of an entry in the key.
@@ -85,7 +85,7 @@ class FoundBand extends StatelessWidget {
             ],
           ),
           if (code case final code?) ...[
-            CopyButton(text: code, style: style),
+            CopyButton(text: code, isSecret: true, style: style),
           ],
           if (link != null) ...[
             Wrap(
@@ -97,9 +97,8 @@ class FoundBand extends StatelessWidget {
                     icon: Icon(AppIcons.copy, color: colors.onKeyBottom),
                     tooltip: loc.mailCopyLink,
                     onPressed: () async {
-                      await Clipboard.setData(
-                        ClipboardData(text: link.toString()),
-                      );
+                      // Often signs in whoever has it, like a code.
+                      await copySecret(link.toString());
                       if (context.mounted) {
                         context.showSnackBar(loc.copiedToClipboard);
                       }

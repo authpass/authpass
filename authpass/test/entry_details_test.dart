@@ -16,6 +16,7 @@ import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/entry_form.dart';
 import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/entry_totp.dart';
 import 'package:authpass/ui/screens/entry_view.dart';
@@ -28,6 +29,7 @@ import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
+import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:authpass_totp/otpauth.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
@@ -267,12 +269,13 @@ void _testTotp(
             ),
           ),
         );
-        final w = find
-            .descendant(
-              of: find.byType(EntryField),
-              matching: find.byType(Text),
-            )
-            .first;
+        final w = find.descendant(
+          of: find.byType(EntryField),
+          matching: find.descendant(
+            of: find.byType(OtpFieldEntryEditor),
+            matching: find.byType(Text),
+          ),
+        );
         expect(w, findsOneWidget);
         final otpCode = w.evaluate().single.widget as Text;
         expect(otpCode.data, expectCode);
@@ -394,7 +397,7 @@ void main() {
       expect(entry.getString(KdbxKey('OTPAuth')), isNull);
     });
 
-    testWidgets('add field menu offers a single TOTP entry, stored as otp', (
+    testWidgets('the button for a field asks for a name', (
       tester,
     ) async {
       KdbxKey? added;
@@ -413,11 +416,10 @@ void main() {
       );
       await tester.tap(find.byType(AddFieldButton));
       await tester.pumpAndSettle();
-      final totp = find.text(AppLocalizationsEn().fieldTotp);
-      expect(totp, findsOneWidget);
-      await tester.tap(totp);
+      await tester.enterText(find.byType(TextField), 'Security question');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
-      expect(added?.key, 'otp');
+      expect(added?.key, 'Security question');
     });
   });
 
@@ -550,12 +552,209 @@ void main() {
       expect(entryKeys(), ['Alpha', 'Gamma', 'Delta', 'Epsilon']);
     });
 
-    test('a rename to a new name moves the field to the end', () {
-      draft.renameKey(KdbxKey('Beta'), KdbxKey('BetaRenamed'));
-      expect(draftKeys(), ['Alpha', 'Gamma', 'Delta', 'BetaRenamed']);
+    test('a manual move swaps fields and survives commit and reopen', () {
+      expect(draft.moveKey(KdbxKey('Beta'), 1, canMove: (_) => true), isTrue);
+      expect(draftKeys(), ['Alpha', 'Gamma', 'Beta', 'Delta']);
+      // No value changed: the move alone must reach the entry.
       expect(draft.commit(), isTrue);
-      expect(draftKeys(), ['Alpha', 'Gamma', 'Delta', 'BetaRenamed']);
-      expect(entryKeys(), ['Alpha', 'Gamma', 'Delta', 'BetaRenamed']);
+      expect(entryKeys(), ['Alpha', 'Gamma', 'Beta', 'Delta']);
+      expect(EntryFieldDraft(entry).keys.map((k) => k.key).toList(), [
+        'Alpha',
+        'Gamma',
+        'Beta',
+        'Delta',
+      ]);
+    });
+
+    test('a manual move skips fields which cannot move', () {
+      bool fixed(KdbxKey key) => key.key == 'Gamma';
+      expect(
+        draft.moveKey(KdbxKey('Beta'), 1, canMove: (key) => !fixed(key)),
+        isTrue,
+      );
+      // Gamma stays at its position; Beta and Delta swap around it.
+      expect(draftKeys(), ['Alpha', 'Delta', 'Gamma', 'Beta']);
+    });
+
+    test('a manual move at the edge does nothing', () {
+      expect(
+        draft.moveKey(KdbxKey('Alpha'), -1, canMove: (_) => true),
+        isFalse,
+      );
+      expect(draft.moveKey(KdbxKey('Delta'), 1, canMove: (_) => true), isFalse);
+      expect(draftKeys(), ['Alpha', 'Beta', 'Gamma', 'Delta']);
+    });
+
+    test('only a move which happened reports a change', () {
+      var changes = 0;
+      final draft = EntryFieldDraft(entry, onChanged: () => changes++);
+      draft.moveKey(KdbxKey('Alpha'), -1, canMove: (_) => true);
+      expect(changes, 0);
+      draft.moveKey(KdbxKey('Alpha'), 1, canMove: (_) => true);
+      expect(changes, 1);
+    });
+
+    test('a field added elsewhere and then moved there is followed', () {
+      entry.setString(KdbxKey('Epsilon'), PlainValue('e'));
+      draft.refresh(hasPendingEdit: (_) => false);
+      expect(draftKeys(), ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon']);
+      entry.reorderStrings([KdbxKey('Epsilon')]);
+      draft.refresh(hasPendingEdit: (_) => false);
+      expect(draftKeys(), ['Epsilon', 'Alpha', 'Beta', 'Gamma', 'Delta']);
+    });
+
+    test('a field takes the place of another one', () {
+      bool canMove(KdbxKey key) => key.key != 'Beta';
+      bool moveTo(String key, String target) =>
+          draft.moveTo(KdbxKey(key), KdbxKey(target), canMove: canMove);
+      expect(moveTo('Delta', 'Alpha'), isTrue);
+      // Beta can't be moved and stays the second one.
+      expect(draftKeys(), ['Delta', 'Beta', 'Alpha', 'Gamma']);
+      expect(moveTo('Delta', 'Gamma'), isTrue);
+      expect(draftKeys(), ['Alpha', 'Beta', 'Gamma', 'Delta']);
+      for (final (key, target) in [
+        ('Alpha', 'Alpha'),
+        ('Alpha', 'Beta'),
+        ('Beta', 'Alpha'),
+        ('Alpha', 'Missing'),
+      ]) {
+        expect(moveTo(key, target), isFalse);
+      }
+      expect(draftKeys(), entryKeys());
+    });
+
+    test('a move skips a field deleted in the draft', () {
+      draft.removeString(KdbxKey('Beta'));
+      expect(draft.moveKey(KdbxKey('Alpha'), 1, canMove: (_) => true), isTrue);
+      expect(draftKeys(), ['Gamma', 'Alpha', 'Delta']);
+    });
+
+    test('renaming onto a deleted field name keeps a single slot', () {
+      draft.removeString(KdbxKey('Beta'));
+      draft.renameKey(KdbxKey('Gamma'), KdbxKey('Beta'));
+      expect(draftKeys(), ['Alpha', 'Beta', 'Delta']);
+      expect(draft.commit(), isTrue);
+      expect(entryKeys(), ['Alpha', 'Beta', 'Delta']);
+      expect(draft.getString(KdbxKey('Beta'))?.getText(), 'g');
+    });
+
+    test('an external reorder is adopted on refresh', () {
+      entry.reorderStrings([
+        KdbxKey('Delta'),
+        KdbxKey('Gamma'),
+        KdbxKey('Beta'),
+        KdbxKey('Alpha'),
+      ]);
+      draft.refresh(hasPendingEdit: (_) => false);
+      expect(draftKeys(), ['Delta', 'Gamma', 'Beta', 'Alpha']);
+    });
+
+    test('saving an unrelated edit keeps an external reorder', () {
+      entry.reorderStrings([
+        KdbxKey('Delta'),
+        KdbxKey('Gamma'),
+        KdbxKey('Beta'),
+        KdbxKey('Alpha'),
+      ]);
+      draft.setString(KdbxKey('Beta'), PlainValue('edited'));
+      expect(draft.commit(), isTrue);
+      expect(entryKeys(), ['Delta', 'Gamma', 'Beta', 'Alpha']);
+      expect(draft.getString(KdbxKey('Beta'))?.getText(), 'edited');
+    });
+
+    test('a local and an external reorder conflict', () {
+      draft.moveKey(KdbxKey('Alpha'), 1, canMove: (_) => true);
+      entry.reorderStrings([
+        KdbxKey('Delta'),
+        KdbxKey('Gamma'),
+        KdbxKey('Beta'),
+        KdbxKey('Alpha'),
+      ]);
+      draft.setString(KdbxKey('Beta'), PlainValue('edited'));
+      expect(draft.commit(), isFalse);
+      // The draft keeps its edit, the entry keeps the external order.
+      expect(draft.getString(KdbxKey('Beta'))?.getText(), 'edited');
+      expect(entryKeys(), ['Delta', 'Gamma', 'Beta', 'Alpha']);
+      expect(entry.getString(KdbxKey('Beta'))?.getText(), 'b');
+    });
+
+    group('a change of the fields elsewhere', () {
+      final typed = PlainValue('typed');
+      Set<KdbxKey> refresh() => draft.refresh(hasPendingEdit: (_) => false);
+      void renameElsewhere() =>
+          entry.renameKey(KdbxKey('Beta'), KdbxKey('Zeta'));
+
+      for (final refreshed in [true, false]) {
+        final when = refreshed ? 'after a refresh' : 'without a refresh';
+
+        test('keeps the place of a renamed field $when', () {
+          renameElsewhere();
+          if (refreshed) {
+            refresh();
+            expect(draftKeys(), ['Alpha', 'Zeta', 'Gamma', 'Delta']);
+          }
+          draft.setString(KdbxKey('Alpha'), typed);
+          expect(draft.commit(), isTrue);
+          expect(entryKeys(), ['Alpha', 'Zeta', 'Gamma', 'Delta']);
+          expect(draftKeys(), entryKeys());
+        });
+
+        test('keeps a rename next to a move in this editor $when', () {
+          renameElsewhere();
+          draft.moveKey(KdbxKey('Delta'), -1, canMove: (_) => true);
+          if (refreshed) {
+            refresh();
+          }
+          expect(draft.commit(), isTrue);
+          expect(entryKeys(), ['Alpha', 'Zeta', 'Delta', 'Gamma']);
+          expect(draftKeys(), entryKeys());
+        });
+
+        test('ignores a new spelling next to a move $when', () {
+          entry.renameKey(KdbxKey('Beta'), KdbxKey('BETA'));
+          draft.moveKey(KdbxKey('Delta'), -1, canMove: (_) => true);
+          if (refreshed) {
+            refresh();
+          }
+          expect(draft.commit(), isTrue);
+          expect(entryKeys(), ['Alpha', 'BETA', 'Delta', 'Gamma']);
+        });
+
+        test('leaves a new field where it was put $when', () {
+          draft.setString(KdbxKey('New'), typed);
+          draft.moveKey(KdbxKey('New'), -1, canMove: (_) => true);
+          expect(draftKeys(), ['Alpha', 'Beta', 'Gamma', 'New', 'Delta']);
+          entry.reorderStrings(
+            ['Beta', 'Alpha', 'Gamma', 'Delta'].map(KdbxKey.new),
+          );
+          if (refreshed) {
+            refresh();
+          }
+          expect(draft.commit(), isTrue);
+          expect(entryKeys(), ['Beta', 'Alpha', 'Gamma', 'New', 'Delta']);
+        });
+      }
+
+      test('is not taken for a move in this editor', () {
+        renameElsewhere();
+        refresh();
+        entry.reorderStrings(
+          ['Zeta', 'Delta', 'Gamma', 'Alpha'].map(KdbxKey.new),
+        );
+        refresh();
+        expect(draftKeys(), ['Zeta', 'Delta', 'Gamma', 'Alpha']);
+        draft.setString(KdbxKey('Alpha'), typed);
+        expect(draft.commit(), isTrue);
+        expect(entryKeys(), ['Zeta', 'Delta', 'Gamma', 'Alpha']);
+      });
+    });
+
+    test('a rename keeps the field in place after commit', () {
+      draft.renameKey(KdbxKey('Beta'), KdbxKey('BetaRenamed'));
+      expect(draftKeys(), ['Alpha', 'BetaRenamed', 'Gamma', 'Delta']);
+      expect(draft.commit(), isTrue);
+      expect(draftKeys(), ['Alpha', 'BetaRenamed', 'Gamma', 'Delta']);
+      expect(entryKeys(), ['Alpha', 'BetaRenamed', 'Gamma', 'Delta']);
     });
 
     test('a case-only rename keeps the field in place after commit', () {
@@ -564,6 +763,49 @@ void main() {
       expect(draft.commit(), isTrue);
       expect(draftKeys(), ['Alpha', 'BETA', 'Gamma', 'Delta']);
       expect(entryKeys(), ['Alpha', 'BETA', 'Gamma', 'Delta']);
+    });
+
+    testWidgets('move actions in the field menu report their direction', (
+      tester,
+    ) async {
+      final defaultValueCheck = Provider.debugCheckInvalidValueType;
+      Provider.debugCheckInvalidValueType = null;
+      try {
+        int? direction;
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales:
+                const [Locale('en')] + AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: MultiProvider(
+                providers: [
+                  Provider.value(value: CommonFields(AppLocalizationsEn())),
+                  Provider<AuthPassCloudBloc>.value(value: _FakeCloudBloc()),
+                  Provider<Analytics>.value(value: _FakeAnalytics()),
+                ],
+                child: EntryField(
+                  fieldType: FieldType.string,
+                  entry: draft,
+                  fieldKey: KdbxKey('Beta'),
+                  onValuesMoved: (_) {},
+                  onMove: (value) => direction = value,
+                  canMoveUp: true,
+                  canMoveDown: true,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.byIcon(AppIcons.more));
+        await tester.pumpAndSettle();
+        expect(find.text('Move Up'), findsOneWidget);
+        await tester.tap(find.text('Move Down'));
+        await tester.pumpAndSettle();
+        expect(direction, 1);
+      } finally {
+        Provider.debugCheckInvalidValueType = defaultValueCheck;
+      }
     });
 
     test('an external value refresh keeps the field in place', () {
@@ -635,9 +877,7 @@ void main() {
       return entry;
     }
 
-    testWidgets('edited password is not written before saving', (
-      tester,
-    ) async {
+    testWidgets('edited password is not written before saving', (tester) async {
       final entry = await pumpPasswordField(tester);
       await tester.enterText(find.byType(TextFormField), 'clobbered');
       // moving the focus to another field hides the password again.
@@ -645,10 +885,7 @@ void main() {
       await tester.pump();
       expect(find.byType(ObscuredEntryFieldEditor), findsOneWidget);
       // discarding the form: the entry must still have the saved password.
-      expect(
-        entry.getString(KdbxKeyCommon.PASSWORD)!.getText(),
-        'original',
-      );
+      expect(entry.getString(KdbxKeyCommon.PASSWORD)!.getText(), 'original');
     });
 
     testWidgets('edited password is written when saving', (tester) async {
@@ -675,10 +912,7 @@ void main() {
       await tester.tap(find.text(AppLocalizationsEn().fieldUnprotect));
       await tester.pumpAndSettle();
       // Neither the text nor its protection has changed in the entry.
-      expect(
-        entry.getString(KdbxKeyCommon.PASSWORD)!.getText(),
-        'original',
-      );
+      expect(entry.getString(KdbxKeyCommon.PASSWORD)!.getText(), 'original');
       expect(entry.getString(KdbxKeyCommon.PASSWORD), isA<ProtectedValue>());
       save();
       expect(entry.getString(KdbxKeyCommon.PASSWORD)!.getText(), 'clobbered');
@@ -785,10 +1019,7 @@ void main() {
       final entry = await pumpPasswordField(tester);
       await editAndHide(tester, 'stale');
       await menu(tester, AppLocalizationsEn().fieldGenerateEmail);
-      expect(
-        entry.getString(KdbxKeyCommon.PASSWORD)!.getText(),
-        'original',
-      );
+      expect(entry.getString(KdbxKeyCommon.PASSWORD)!.getText(), 'original');
       await menu(tester, AppLocalizationsEn().fieldProtect);
       save();
       expect(
@@ -924,10 +1155,7 @@ void main() {
       if (splitView) {
         tester
             .widget<PasswordList>(find.byType(PasswordList))
-            .onEntrySelected(
-              entry,
-              EntrySelectionType.activeOpen,
-            );
+            .onEntrySelected(entry, EntrySelectionType.activeOpen);
       } else {
         await tester.tap(find.text('open'));
       }
@@ -1066,9 +1294,7 @@ void main() {
       testWidgets('a counter token is not added from an $name', (tester) async {
         final entry = await pumpEntry(tester);
         final loc = AppLocalizationsEn();
-        await tester.tap(find.byType(AddFieldButton));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(loc.fieldTotp));
+        await tester.tap(find.text(loc.entryFormTypeCode));
         await tester.pumpAndSettle();
         await tester.enterText(
           find.descendant(
@@ -1088,6 +1314,19 @@ void main() {
         expect(entry.getString(KdbxKey('otp')), isNull);
       });
     }
+
+    testWidgets('a code is not listed among the other fields', (tester) async {
+      await pumpEntry(
+        tester,
+        extra: {
+          KdbxKey('TOTP Seed'): PlainValue('3TBQAZ2XLJ54LTUMVVLJTPAST5TZANMF'),
+        },
+      );
+      final loc = AppLocalizationsEn();
+      expect(fieldNamed('TOTP Seed'), findsOneWidget);
+      expect(find.text(loc.entryFormMoreFields), findsNothing);
+      expect(find.text(loc.entryFormTypeCode), findsNothing);
+    });
 
     testWidgets('unmounted preferred TOTP never copies a seed or legacy code', (
       tester,
@@ -1268,6 +1507,24 @@ void main() {
     }
 
     Future<void> menu(WidgetTester tester, Finder field, String label) async {
+      final loc = AppLocalizationsEn();
+      // A field of the user shows these without a menu.
+      final widget = tester.widget<EntryField>(field);
+      final direct = widget.commonField == null
+          ? {
+              loc.fieldRename: widget.fieldKey.key,
+              loc.fieldProtect: loc.entryFormHideValue,
+              loc.fieldUnprotect: loc.entryFormHideValue,
+              loc.deleteAction: loc.entryFormRemoveField,
+            }[label]
+          : null;
+      if (direct != null) {
+        await tester.tap(
+          find.descendant(of: field, matching: find.text(direct)),
+        );
+        await tester.pumpAndSettle();
+        return;
+      }
       await tester.tap(
         find.descendant(of: field, matching: find.byIcon(AppIcons.more)),
       );
@@ -1649,6 +1906,128 @@ void main() {
       expect(entry.getString(KdbxKey('Foo')), isNull);
     });
 
+    testWidgets('moving a field keeps its unsaved text and is saved', (
+      tester,
+    ) async {
+      final loc = AppLocalizationsEn();
+      final bloc = _FakeKdbxBloc();
+      final entry = await pumpEntry(
+        tester,
+        bloc: bloc,
+        extra: {
+          KdbxKey('Foo'): PlainValue('foo'),
+          KdbxKey('Bar'): PlainValue('bar'),
+          KdbxKey('Baz'): PlainValue('baz'),
+        },
+      );
+      List<String> entryKeys() =>
+          entry.stringEntries.map((e) => e.key.key).toList();
+      double top(String name) => tester.getTopLeft(fieldNamed(name)).dy;
+      await type(tester, fieldNamed('Foo'), 'foo edited');
+      await tester.tap(
+        find.descendant(
+          of: fieldNamed('Foo'),
+          matching: find.byIcon(AppIcons.more),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // The first custom field cannot move up.
+      expect(
+        tester
+            .widget<PopupMenuItem<EntryAction>>(
+              find.widgetWithText(
+                PopupMenuItem<EntryAction>,
+                loc.fieldMoveUp,
+              ),
+            )
+            .enabled,
+        isFalse,
+      );
+      await tester.tap(find.text(loc.fieldMoveDown));
+      await tester.pumpAndSettle();
+      expect(top('Bar'), lessThan(top('Foo')));
+      expect(top('Foo'), lessThan(top('Baz')));
+      expect(
+        find.descendant(
+          of: fieldNamed('Foo'),
+          matching: find.text('foo edited'),
+        ),
+        findsOneWidget,
+      );
+      // Like every other edit, the move stays in the form until Save.
+      expect(entryKeys(), ['Password', 'Title', 'Foo', 'Bar', 'Baz']);
+      await save(tester);
+      expect(bloc.saves, 1);
+      expect(entryKeys(), ['Password', 'Title', 'Bar', 'Foo', 'Baz']);
+      expect(textOf(entry, 'Foo'), 'foo edited');
+      expect(textOf(entry, 'Bar'), 'bar');
+      expect(textOf(entry, 'Baz'), 'baz');
+    });
+
+    testWidgets('the settings of a token stay where they are', (tester) async {
+      final loc = AppLocalizationsEn();
+      final entry = await pumpEntry(
+        tester,
+        extra: {
+          KdbxKey('Foo'): PlainValue('foo'),
+          KdbxTotp.settings: PlainValue('30;6'),
+          KdbxKey('Bar'): PlainValue('bar'),
+        },
+      );
+      await menu(tester, fieldNamed('Foo'), loc.fieldMoveDown);
+      await tester.tap(
+        find.descendant(
+          of: fieldNamed(KdbxTotp.settings.key),
+          matching: find.byIcon(AppIcons.more),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(loc.fieldPresent), findsOneWidget);
+      expect(find.text(loc.fieldMoveUp), findsNothing);
+      expect(
+        find.descendant(
+          of: fieldNamed(KdbxTotp.settings.key),
+          matching: find.byType(EntryFieldDragHandle),
+        ),
+        findsNothing,
+      );
+      await tester.tapAt(const Offset(1, 1));
+      await tester.pumpAndSettle();
+      await save(tester);
+      expect(entry.stringEntries.map((e) => e.key.key).toList(), [
+        'Password',
+        'Title',
+        'Bar',
+        KdbxTotp.settings.key,
+        'Foo',
+      ]);
+      expect(textOf(entry, 'Foo'), 'foo');
+      expect(textOf(entry, 'Bar'), 'bar');
+    });
+
+    testWidgets('a move alone counts as an edit and is saved', (tester) async {
+      final bloc = _FakeKdbxBloc();
+      final entry = await pumpEntry(
+        tester,
+        bloc: bloc,
+        extra: {
+          KdbxKey('Foo'): PlainValue('foo'),
+          KdbxKey('Bar'): PlainValue('bar'),
+        },
+      );
+      expect(bloc.holding, isFalse);
+      await menu(tester, fieldNamed('Bar'), AppLocalizationsEn().fieldMoveUp);
+      expect(bloc.holding, isTrue);
+      await save(tester);
+      expect(bloc.saves, 1);
+      expect(entry.stringEntries.map((e) => e.key.key).toList(), [
+        'Password',
+        'Title',
+        'Bar',
+        'Foo',
+      ]);
+    });
+
     testWidgets('renaming a custom field onto an empty default field keeps '
         'its value', (tester) async {
       final entry = await pumpEntry(
@@ -1740,10 +2119,15 @@ void main() {
           extra: {KdbxKey('otp'): original},
         );
         expect(find.text('287082'), findsOneWidget);
-        await tester.tap(find.byType(AddFieldButton));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(AppLocalizationsEn().fieldTotp));
-        await tester.pumpAndSettle();
+        expect(
+          find.text(AppLocalizationsEn().entryFormTypeCode),
+          findsNothing,
+        );
+        await menu(
+          tester,
+          fieldNamed('otp'),
+          AppLocalizationsEn().entryFormReplaceCode,
+        );
         await tester.enterText(
           find.descendant(
             of: find.byType(SimplePromptDialog),
@@ -2128,8 +2512,6 @@ void main() {
 
     Future<void> addCustomField(WidgetTester tester, String name) async {
       await tester.tap(find.byType(AddFieldButton));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(AppLocalizationsEn().entryCustomField));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.descendant(
