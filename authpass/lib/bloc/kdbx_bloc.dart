@@ -2809,6 +2809,7 @@ class KdbxBloc {
       databaseName,
       generator: Env.AuthPass,
     );
+    VaultProtection.standard.applyTo(kdbxFile);
     fill?.call(kdbxFile);
     final bytes = await _saveFileToBytes<Uint8List>(
       kdbxFile,

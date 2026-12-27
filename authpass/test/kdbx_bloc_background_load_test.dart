@@ -11,6 +11,7 @@ import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/bloc/kdbx/vault_protection.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
@@ -694,7 +695,8 @@ class _FakeAnalytics extends Fake implements Analytics {
 const _title = KdbxKeyCommon.TITLE;
 
 /// Pure-dart argon2; the default kdf parameters (1 MiB, 2 iterations) are
-/// cheap enough for a unit test.
+/// cheap enough for a unit test. Only the vault which the bloc creates itself
+/// gets 64 MiB, which takes about a second here.
 final _format = KdbxFormat();
 final _credentials = Credentials(ProtectedValue.fromString('asdf'));
 
@@ -759,7 +761,10 @@ void main() {
     final created = await creating;
     expect(bloc.openedFilesKdbx, isEmpty);
     await bloc.openFile(created, _credentials).last;
-    expect(bloc.openedFilesKdbx, hasLength(1));
+    expect(
+      VaultProtection.of(bloc.openedFilesKdbx.single),
+      VaultProtection.standard,
+    );
   });
 
   for (final retain in [false, true]) {
