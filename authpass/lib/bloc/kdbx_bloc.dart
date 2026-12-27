@@ -2604,8 +2604,9 @@ class KdbxBloc {
   }
 
   /// Vaults which are open with their copy for reading offline, because there
-  /// was no connection.
-  final offlineCopies = ValueNotifier<Map<FileSourceCloudStorage, OfflineCopy>>(
+  /// was no connection. The value is when the copy was the same as the stored
+  /// file, if that is known.
+  final offlineCopies = ValueNotifier<Map<FileSourceCloudStorage, DateTime?>>(
     const {},
   );
 
@@ -2629,10 +2630,7 @@ class KdbxBloc {
     // A save can have reached the storage meanwhile.
     final current = _openedFiles.value[source]?._acceptedOrigin;
     if (current != null && identical(current, accepted)) {
-      offlineCopies.value = {
-        ...offlineCopies.value,
-        source: (savedAt: savedAt, hasFailed: false),
-      };
+      offlineCopies.value = {...offlineCopies.value, source: savedAt};
     }
   }
 
@@ -2641,28 +2639,33 @@ class KdbxBloc {
   /// Loads the current version of all [offlineCopies]. Those which could not be
   /// loaded stay in there. Changes made meanwhile are kept, but not saved.
   ///
-  /// Throws if something else is wrong than the connection. Without [asked],
-  /// it does that only once for each vault, as it is called again and again.
-  Future<OfflineLoadResult> loadOfflineCopies({bool asked = false}) =>
-      _offlineCopiesLoading ??= _loadOfflineCopies(asked: asked).whenComplete(
+  /// Throws if something else is wrong than the connection.
+  Future<OfflineLoadResult> loadOfflineCopies() =>
+      _offlineCopiesLoading ??= _loadOfflineCopies().whenComplete(
         () => _offlineCopiesLoading = null,
       );
 
-  Future<OfflineLoadResult> _loadOfflineCopies({required bool asked}) async {
+  Future<OfflineLoadResult> _loadOfflineCopies() async {
     var result = OfflineLoadResult.done;
     (Object, StackTrace)? failed;
-    for (final MapEntry(key: source, value: copy)
-        in offlineCopies.value.entries.toList()) {
+    for (final source in offlineCopies.value.keys.toList()) {
       final opened = _openedFiles.value[source];
       if (opened == null) {
         _forgetOfflineCopy(source);
         continue;
       }
+      // Somebody can lock AuthPass meanwhile, and open the copy again.
+      bool isOpen() =>
+          identical(_openedFiles.value[source]?.kdbxFile, opened.kdbxFile);
       try {
-        if (await _loadOfflineCopy(source, opened)) {
+        final loaded = await _loadOfflineCopy(source, opened);
+        if (!isOpen()) {
+          continue;
+        }
+        if (loaded == OfflineLoadResult.done) {
           _forgetOfflineCopy(source);
         } else if (result == OfflineLoadResult.done) {
-          result = OfflineLoadResult.editing;
+          result = loaded;
         }
       } on StorageUnreachableException {
         _logger.fine('Still no connection for $source.');
@@ -2673,14 +2676,7 @@ class KdbxBloc {
       } catch (e, stackTrace) {
         // This can be the page for signing in to a wireless network.
         _logger.warning('Unable to load $source again.', e, stackTrace);
-        if (!offlineCopies.value.containsKey(source)) {
-          continue;
-        }
-        offlineCopies.value = {
-          ...offlineCopies.value,
-          source: (savedAt: copy.savedAt, hasFailed: true),
-        };
-        if (asked || !copy.hasFailed) {
+        if (isOpen()) {
           failed ??= (e, stackTrace);
         }
       }
@@ -2691,8 +2687,7 @@ class KdbxBloc {
     return result;
   }
 
-  /// Returns false if it has to wait, because somebody edits an entry or saves.
-  Future<bool> _loadOfflineCopy(
+  Future<OfflineLoadResult> _loadOfflineCopy(
     FileSourceCloudStorage source,
     KdbxOpenedFile opened,
   ) async {
@@ -2700,34 +2695,43 @@ class KdbxBloc {
     bool isBusy() =>
         _pendingForms[file]?.isNotEmpty == true || file.saveLock.locked;
     if (isBusy()) {
+      return OfflineLoadResult.editing;
+    }
+    if (!file.isDirty && !_saveAttempted.contains(file)) {
+      // Merging would leave something to save, although nobody changed it.
+      if (await _refreshOfflineCopy(source, opened)) {
+        return OfflineLoadResult.done;
+      }
+      if (isBusy()) {
+        return OfflineLoadResult.editing;
+      }
+    }
+    try {
+      return await reload(opened).last == ReloadStatus.error
+          ? OfflineLoadResult.needsRepair
+          : OfflineLoadResult.done;
+    } on StorageConflictException {
+      // Somebody started to edit an entry meanwhile.
+      return OfflineLoadResult.editing;
+    }
+  }
+
+  /// Loads the current version like opening the vault with a connection does.
+  /// Returns false if that is only possible by merging.
+  Future<bool> _refreshOfflineCopy(
+    FileSourceCloudStorage source,
+    KdbxOpenedFile opened,
+  ) async {
+    final content = await source.content().last;
+    final current = _openedFiles.value[source];
+    if (current == null || !_isCurrentLoad(source, opened)) {
       return false;
     }
-    if (file.isDirty || _saveAttempted.contains(file)) {
-      try {
-        await reload(opened).drain<void>();
-      } on StorageConflictException {
-        // Somebody started to edit an entry meanwhile.
-        return false;
-      }
-      return !isBusy();
+    if (ByteUtils.eq(current._acceptedOrigin.content, content.content)) {
+      _recordAcceptedContent(current, content, replacesVaultBytes: false);
+      return true;
     }
-    // Nothing would be left to merge, so this has to leave nothing to save.
-    // The same happens when the vault is opened with a connection.
-    await for (final content in source.content()) {
-      if (content.source != FileContentSource.origin) {
-        continue;
-      }
-      final current = _openedFiles.value[source];
-      if (current == null || !_isCurrentLoad(source, opened)) {
-        return !isBusy();
-      }
-      if (ByteUtils.eq(current._acceptedOrigin.content, content.content)) {
-        _recordAcceptedContent(current, content, replacesVaultBytes: false);
-      } else if (await _refreshFromOrigin(source, current, content) == null) {
-        return !isBusy();
-      }
-    }
-    return true;
+    return await _refreshFromOrigin(source, current, content) != null;
   }
 
   Future<void> continueLoadInBackground(
@@ -4661,11 +4665,6 @@ class AttachmentProviderAuthPassCloud extends AttachmentProvider {
   }
 }
 
-/// A vault which is open with its copy for reading offline. [savedAt] is when
-/// the copy was the same as the stored file, if that is known. With
-/// [hasFailed], the storage can be reached by now, but something else is wrong.
-typedef OfflineCopy = ({DateTime? savedAt, bool hasFailed});
-
 /// How [KdbxBloc.loadOfflineCopies] ended.
 enum OfflineLoadResult {
   done,
@@ -4675,6 +4674,9 @@ enum OfflineLoadResult {
 
   /// A vault has to wait, because somebody edits an entry or saves.
   editing,
+
+  /// Entries of a vault share a UUID. AuthPass asks about that by itself.
+  needsRepair,
 }
 
 enum ReloadStatus {

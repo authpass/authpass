@@ -3822,17 +3822,13 @@
       }
     }
   },
-  "offlineNoConnection": "No connection.",
-  "@offlineNoConnection": {
-    "description": "Above the list of logins, if a vault from a cloud storage was opened without a connection. offlineCopyToday or similar follows in the same paragraph."
-  },
-  "offlineFailed": "AuthPass can’t load the current version.",
-  "@offlineFailed": {
-    "description": "Instead of offlineNoConnection, if there is a connection again, but the storage has another problem."
+  "offlineNotLoaded": "AuthPass couldn’t load the current version.",
+  "@offlineNotLoaded": {
+    "description": "Above the list of logins, if a vault from a cloud storage was opened without a connection. offlineCopyToday or similar follows in the same paragraph. Also a short message of its own after the button offlineRetry. Don’t mention the connection, as the storage can also have another problem."
   },
   "offlineCopyToday": "This is the copy of “{name}” from today, {time}.",
   "@offlineCopyToday": {
-    "description": "After offlineNoConnection or offlineFailed. The device keeps a copy of a vault from a cloud storage. offlineCopyHint follows.",
+    "description": "After offlineNotLoaded. The device keeps a copy of a vault from a cloud storage. offlineCopyHint follows.",
     "placeholders": {
       "name": {
         "type": "String",
@@ -3900,9 +3896,9 @@
   "@offlineCopyHint": {
     "description": "After offlineCopyToday, in the same paragraph."
   },
-  "offlineCopySaving": "Changes can be saved when you are online again.",
+  "offlineCopySaving": "Changes can only be saved online.",
   "@offlineCopySaving": {
-    "description": "After offlineCopyHint, in the same paragraph. Not shown together with offlineFailed."
+    "description": "After offlineCopyHint, in the same paragraph. Saving needs a connection to the cloud storage."
   },
   "offlineRetry": "Try again",
   "@offlineRetry": {

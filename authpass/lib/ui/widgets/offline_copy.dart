@@ -89,6 +89,8 @@ class _OfflineCopyWatcherState extends State<OfflineCopyWatcher> {
     }
     try {
       await _kdbxBloc.loadOfflineCopies();
+    } catch (_) {
+      // Is in the log. Nobody asked for this, and the notice stays.
     } finally {
       if (mounted) {
         _schedule();
@@ -105,7 +107,7 @@ class OfflineCopyNotice extends StatefulWidget {
   const OfflineCopyNotice({super.key, required this.copies});
 
   /// Not empty, see [KdbxBloc.offlineCopies].
-  final Map<FileSourceCloudStorage, OfflineCopy> copies;
+  final Map<FileSourceCloudStorage, DateTime?> copies;
 
   @override
   State<OfflineCopyNotice> createState() => _OfflineCopyNoticeState();
@@ -120,10 +122,11 @@ class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
     final loc = AppLocalizations.of(context);
     setState(() => _isLoading = true);
     try {
-      final message = switch (await kdbxBloc.loadOfflineCopies(asked: true)) {
+      final message = switch (await kdbxBloc.loadOfflineCopies()) {
         OfflineLoadResult.done => null,
         OfflineLoadResult.offline => loc.offlineStill,
         OfflineLoadResult.editing => loc.offlineEditing,
+        OfflineLoadResult.needsRepair => loc.offlineNotLoaded,
       };
       if (message != null) {
         messenger
@@ -144,8 +147,7 @@ class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
         copies.map((copy) => copy.key.displayName).join(Nls.COMMA_SPACE),
       );
     }
-    final MapEntry(key: source, value: (:savedAt, hasFailed: _)) =
-        copies.single;
+    final MapEntry(key: source, value: savedAt) = copies.single;
     final name = source.displayName;
     if (savedAt == null) {
       return loc.offlineCopyUndated(name);
@@ -166,7 +168,6 @@ class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final hasFailed = widget.copies.values.every((copy) => copy.hasFailed);
     // It can appear while somebody already uses the list.
     return Semantics(
       container: true,
@@ -174,16 +175,10 @@ class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
       child: Notice(
         icon: AppIcons.cloudOff,
         text: [
-          if (hasFailed) ...[
-            loc.offlineFailed,
-          ] else ...[
-            loc.offlineNoConnection,
-          ],
+          loc.offlineNotLoaded,
           _copies(loc),
           loc.offlineCopyHint,
-          if (!hasFailed) ...[
-            loc.offlineCopySaving,
-          ],
+          loc.offlineCopySaving,
         ].join(Nls.SP),
         action: TextButton(
           onPressed: _isLoading ? null : _load,

@@ -5151,19 +5151,13 @@ abstract class AppLocalizations {
   /// **'AuthPass can’t reach {storage}. Try again when you are online.'**
   String noConnectionText(String storage);
 
-  /// Above the list of logins, if a vault from a cloud storage was opened without a connection. offlineCopyToday or similar follows in the same paragraph.
+  /// Above the list of logins, if a vault from a cloud storage was opened without a connection. offlineCopyToday or similar follows in the same paragraph. Also a short message of its own after the button offlineRetry. Don’t mention the connection, as the storage can also have another problem.
   ///
   /// In en, this message translates to:
-  /// **'No connection.'**
-  String get offlineNoConnection;
+  /// **'AuthPass couldn’t load the current version.'**
+  String get offlineNotLoaded;
 
-  /// Instead of offlineNoConnection, if there is a connection again, but the storage has another problem.
-  ///
-  /// In en, this message translates to:
-  /// **'AuthPass can’t load the current version.'**
-  String get offlineFailed;
-
-  /// After offlineNoConnection or offlineFailed. The device keeps a copy of a vault from a cloud storage. offlineCopyHint follows.
+  /// After offlineNotLoaded. The device keeps a copy of a vault from a cloud storage. offlineCopyHint follows.
   ///
   /// In en, this message translates to:
   /// **'This is the copy of “{name}” from today, {time}.'**
@@ -5199,10 +5193,10 @@ abstract class AppLocalizations {
   /// **'You can use the logins as usual.'**
   String get offlineCopyHint;
 
-  /// After offlineCopyHint, in the same paragraph. Not shown together with offlineFailed.
+  /// After offlineCopyHint, in the same paragraph. Saving needs a connection to the cloud storage.
   ///
   /// In en, this message translates to:
-  /// **'Changes can be saved when you are online again.'**
+  /// **'Changes can only be saved online.'**
   String get offlineCopySaving;
 
   /// Button below offlineCopyHint. Loads the current version of the vault, if there is a connection by now.

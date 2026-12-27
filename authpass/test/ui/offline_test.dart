@@ -332,22 +332,35 @@ void main() {
     expect(notice, findsOneWidget);
   });
 
-  testWidgets('tells if something else is wrong', (tester) async {
+  testWidgets('tells about another error only if somebody asked', (
+    tester,
+  ) async {
     await open(tester);
     await show(tester);
     harness.storage
       ..offline = false
       ..refusal = LoadFileException('synthetic');
-    await tester.runAsync(
-      () => harness.bloc.loadOfflineCopies().then<void>(
-        (_) {},
-        onError: (Object _) {},
-      ),
+    Future<void> elapse(Duration time) async {
+      await tester.pump(time);
+      await tester.runAsync(pumpEventQueue);
+      await tester.pump();
+    }
+
+    await elapse(OfflineCopyWatcher.firstWait);
+    await elapse(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+    expect(dialog, findsNothing);
+    expect(notice, findsOneWidget);
+
+    // The app shows what nobody caught, see main.dart.
+    final errors = <Object>[];
+    await runZonedGuarded(
+      () => tester.tap(find.text(loc.offlineRetry)),
+      (error, _) => errors.add(error),
     );
-    await tester.pump();
-    expect(find.textContaining(loc.offlineFailed), findsOneWidget);
-    expect(find.textContaining(loc.offlineNoConnection), findsNothing);
-    expect(find.textContaining(loc.offlineCopySaving), findsNothing);
+    await elapse(const Duration(seconds: 1));
+    expect(errors.single, isA<LoadFileException>());
+    expect(notice, findsOneWidget);
   });
 
   testWidgets('a new name of the vault is kept', (tester) async {

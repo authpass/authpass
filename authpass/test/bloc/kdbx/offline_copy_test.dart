@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+// Only this bypasses the duplicate check in addEntry.
+// ignore: implementation_imports
+import 'package:kdbx/src/kdbx_object.dart' show KdbxObjectInternal;
 
 import '../../util/offline_storage_util.dart';
 
@@ -26,10 +31,9 @@ void main() {
     harness.storage.offline = true;
     await harness.open();
     expect(harness.entry().label, 'Entry Vault');
-    final MapEntry(key: source, value: (:savedAt, :hasFailed)) =
+    final MapEntry(key: source, value: savedAt) =
         harness.bloc.offlineCopies.value.entries.single;
     expect(source, harness.sources.single);
-    expect(hasFailed, isFalse);
     expect(savedAt!.isAfter(before), isTrue);
     expect(savedAt.isAfter(DateTime.now()), isFalse);
   });
@@ -130,6 +134,51 @@ void main() {
     expect(harness.bloc.offlineCopies.value, isEmpty);
   });
 
+  test('stays a copy until duplicate entries are repaired', () async {
+    harness.storage.offline = true;
+    await harness.open();
+    final elsewhere = await harness.readStored();
+    final root = elsewhere.body.rootGroup;
+    final duplicate = KdbxEntry.create(elsewhere, root)
+      ..setString(KdbxKeyCommon.TITLE, PlainValue('Duplicate'));
+    root.addEntry(duplicate);
+    duplicate.forceSetUuid(root.entries.first.uuid);
+    harness.storage
+      ..changeElsewhere('Vault', await elsewhere.save())
+      ..offline = false;
+    for (var i = 0; i < 2; i++) {
+      expect(
+        await harness.bloc.loadOfflineCopies(),
+        OfflineLoadResult.needsRepair,
+      );
+      expect(harness.bloc.offlineCopies.value, hasLength(1));
+    }
+    expect(harness.bloc.takePendingDuplicateUuidReport(), isNotNull);
+
+    await harness.bloc.repairDuplicateUuidEntries(harness.file());
+    expect(harness.bloc.offlineCopies.value, isEmpty);
+    expect((await harness.readStored()).duplicateUuidsOnOpen, isEmpty);
+  });
+
+  test('a result which comes after locking is not for the vault which is '
+      'open by then', () async {
+    harness.storage.offline = true;
+    await harness.open();
+    final gate = harness.storage.loadGate = Completer<void>();
+    harness.storage.offline = false;
+    final loading = harness.bloc.loadOfflineCopies();
+    await pumpEventQueue();
+    await harness.bloc.closeAllFiles(clearQuickUnlock: false);
+    harness.storage
+      ..loadGate = null
+      ..offline = true;
+    await harness.open();
+    harness.storage.offline = false;
+    gate.complete();
+    await loading;
+    expect(harness.bloc.offlineCopies.value, hasLength(1));
+  });
+
   test('locking and closing forget the copies', () async {
     harness.storage.offline = true;
     await harness.open();
@@ -147,19 +196,21 @@ void main() {
     expect(harness.bloc.offlineCopies.value, isEmpty);
   });
 
-  test('and also when loading again, but not again and again', () async {
+  test('and also when loading again, for everybody who waits', () async {
     harness.storage.offline = true;
     await harness.open();
     harness.storage
       ..offline = false
       ..refusal = LoadFileException('synthetic');
     final fails = throwsA(isA<LoadFileException>());
-    await expectLater(harness.bloc.loadOfflineCopies(), fails);
-    await harness.bloc.loadOfflineCopies();
-    // Whoever asks gets an answer.
-    await expectLater(harness.bloc.loadOfflineCopies(asked: true), fails);
-    // It is still the old copy.
-    expect(harness.bloc.offlineCopies.value.values.single.hasFailed, isTrue);
+    for (var i = 0; i < 2; i++) {
+      await Future.wait([
+        expectLater(harness.bloc.loadOfflineCopies(), fails),
+        expectLater(harness.bloc.loadOfflineCopies(), fails),
+      ]);
+      // It is still the old copy.
+      expect(harness.bloc.offlineCopies.value, hasLength(1));
+    }
 
     harness.storage.refusal = null;
     await harness.bloc.loadOfflineCopies();

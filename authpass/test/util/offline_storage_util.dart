@@ -70,6 +70,9 @@ class OfflineStorage extends Fake implements CloudStorageProvider {
   /// The connection is lost right after something was saved.
   bool loseResponse = false;
 
+  /// Holds back loading until it completes.
+  Completer<void>? loadGate;
+
   /// Holds back a save until it completes.
   Completer<void>? saveGate;
 
@@ -137,6 +140,7 @@ class OfflineStorage extends Fake implements CloudStorageProvider {
 
   @override
   Future<FileContent> loadFile(Map<String, String?> fileInfo) async {
+    await loadGate?.future;
     _connect();
     final id = fileInfo['id']!;
     return FileContent(files[id]!, _metadata(id));

@@ -324,26 +324,16 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i15.Stream<void>);
 
   @override
-  _i11.ValueNotifier<
-    Map<_i16.FileSourceCloudStorage, ({bool hasFailed, DateTime? savedAt})>
-  >
+  _i11.ValueNotifier<Map<_i16.FileSourceCloudStorage, DateTime?>>
   get offlineCopies =>
       (super.noSuchMethod(
             Invocation.getter(#offlineCopies),
             returnValue:
                 _FakeValueNotifier_10<
-                  Map<
-                    _i16.FileSourceCloudStorage,
-                    ({bool hasFailed, DateTime? savedAt})
-                  >
+                  Map<_i16.FileSourceCloudStorage, DateTime?>
                 >(this, Invocation.getter(#offlineCopies)),
           )
-          as _i11.ValueNotifier<
-            Map<
-              _i16.FileSourceCloudStorage,
-              ({bool hasFailed, DateTime? savedAt})
-            >
-          >);
+          as _i11.ValueNotifier<Map<_i16.FileSourceCloudStorage, DateTime?>>);
 
   @override
   Iterable<_i6.KdbxOpenedFile> get openedWithQuickUnlock =>
@@ -660,9 +650,9 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i15.Future<void>);
 
   @override
-  _i15.Future<_i6.OfflineLoadResult> loadOfflineCopies({bool? asked = false}) =>
+  _i15.Future<_i6.OfflineLoadResult> loadOfflineCopies() =>
       (super.noSuchMethod(
-            Invocation.method(#loadOfflineCopies, [], {#asked: asked}),
+            Invocation.method(#loadOfflineCopies, []),
             returnValue: _i15.Future<_i6.OfflineLoadResult>.value(
               _i6.OfflineLoadResult.done,
             ),

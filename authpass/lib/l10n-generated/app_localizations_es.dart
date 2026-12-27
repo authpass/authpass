@@ -3198,10 +3198,7 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get offlineNoConnection => 'No connection.';
-
-  @override
-  String get offlineFailed => 'AuthPass can’t load the current version.';
+  String get offlineNotLoaded => 'AuthPass couldn’t load the current version.';
 
   @override
   String offlineCopyToday(String name, String time) {
@@ -3232,8 +3229,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get offlineCopyHint => 'You can use the logins as usual.';
 
   @override
-  String get offlineCopySaving =>
-      'Changes can be saved when you are online again.';
+  String get offlineCopySaving => 'Changes can only be saved online.';
 
   @override
   String get offlineRetry => 'Try again';
