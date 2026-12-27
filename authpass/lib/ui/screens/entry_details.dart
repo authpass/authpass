@@ -41,6 +41,7 @@ import 'package:authpass/utils/otp_migration.dart';
 import 'package:authpass/utils/password_generator.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:authpass/utils/secret_clipboard.dart';
 import 'package:authpass/utils/theme_utils.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
@@ -399,11 +400,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
                   : [
                       PopupMenuItem(
                         value: () {
-                          Clipboard.setData(
-                            ClipboardData(
-                              text: entry.toXml().toXmlString(pretty: true),
-                            ),
-                          );
+                          copySecret(entry.toXml().toXmlString(pretty: true));
                         },
                         child: ListTile(
                           leading: const Icon(AppIcons.bug),
@@ -774,8 +771,9 @@ class _EntryDetailsState extends State<EntryDetails> {
     if (value == null || value.getText() == null) {
       return false;
     }
-    await Clipboard.setData(
-      ClipboardData(text: value.getText() ?? CharConstants.empty),
+    await copyText(
+      value.getText() ?? CharConstants.empty,
+      isSecret: context.read<CommonFields>().isSecret(commonField.key, value),
     );
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -1228,6 +1226,7 @@ class _EntryDetailsState extends State<EntryDetails> {
     final totpCode = await SimplePromptDialog(
       title: loc.otpPromptTitle,
       helperText: loc.otpPromptHelperText,
+      isSecret: true,
     ).show(context);
     if (totpCode == null) {
       return null;
@@ -1617,6 +1616,10 @@ class _EntryFieldState extends State<EntryField>
     }
     return value is ProtectedValue;
   }
+
+  /// Whether the value must not show up in a preview of what was copied.
+  bool get _isSecret =>
+      _isProtected || _commonFields.isSecret(widget.fieldKey, _fieldValue);
 
   final Map<KdbxKey, String> _ownPendingEdits = {};
 
@@ -2053,7 +2056,7 @@ class _EntryFieldState extends State<EntryField>
       return;
     }
     final length = appData.passwordGeneratorLength ?? 16;
-    _generatedPassword(
+    await _generatedPassword(
       PasswordGenerator.singleton().generatePassword(
         CharacterSet.forQuickGeneration(appData.passwordGeneratorCharacterSets),
         length,
@@ -2078,11 +2081,11 @@ class _EntryFieldState extends State<EntryField>
       context,
     ).push(PasswordGeneratorScreen.route(finishButton: FinishButtonStyle.done));
     if (password != null && mounted) {
-      _generatedPassword(password);
+      await _generatedPassword(password);
     }
   }
 
-  void _generatedPassword(String password) {
+  Future<void> _generatedPassword(String password) async {
     setState(() {
       _pendingText = null;
       _isValueObscured = false;
@@ -2104,14 +2107,16 @@ class _EntryFieldState extends State<EntryField>
         state.didChange(password);
       }
     });
-    copyValue();
+    // Also a secret in a field without protection.
+    await copySecret(password);
+    _showCopied();
   }
 
+  void _showCopied() => _highlightWidgetKey.currentState?.triggerHighlight();
+
   Future<bool> copyValue() async {
-    _highlightWidgetKey.currentState!.triggerHighlight();
-    await Clipboard.setData(
-      ClipboardData(text: _valueCurrent ?? CharConstants.empty),
-    );
+    await copyText(_valueCurrent ?? CharConstants.empty, isSecret: _isSecret);
+    _showCopied();
     return true;
   }
 
@@ -2163,15 +2168,18 @@ class _EntryFieldState extends State<EntryField>
   }
 
   Widget _buildStringEntryFieldEditor() {
-    return StringEntryFieldEditor(
-      onSaved: (_) => _saveEdit(),
-      isProtected: _isProtected,
-      fieldKey: widget.fieldKey,
-      commonField: widget.commonField,
-      controller: _controller,
-      formFieldKey: _formFieldKey,
-      focusNode: _focusNode,
-      delegate: this,
+    return SecretTextField(
+      isSecret: _isSecret,
+      child: StringEntryFieldEditor(
+        onSaved: (_) => _saveEdit(),
+        isProtected: _isProtected,
+        fieldKey: widget.fieldKey,
+        commonField: widget.commonField,
+        controller: _controller,
+        formFieldKey: _formFieldKey,
+        focusNode: _focusNode,
+        delegate: this,
+      ),
     );
   }
 
@@ -2254,8 +2262,8 @@ class _OtpEntryFieldState extends _EntryFieldState {
     if (otp == null) {
       return false;
     }
-    _highlightWidgetKey.currentState!.triggerHighlight();
-    await Clipboard.setData(ClipboardData(text: otp.code));
+    await copySecret(otp.code);
+    _showCopied();
     return true;
   }
 
@@ -2276,7 +2284,7 @@ class _OtpEntryFieldState extends _EntryFieldState {
   Future<void> _handleMenuEntrySelected(EntryAction entryAction) async {
     if (entryAction == EntryAction.copyRawData) {
       try {
-        await Clipboard.setData(ClipboardData(text: _valueCurrent));
+        await copySecret(_valueCurrent);
       } on FormatException {
         if (mounted) {
           context.showSnackBar(AppLocalizations.of(context).otpInvalidKeyBody);
@@ -2417,6 +2425,7 @@ class StringEntryFieldEditor extends StatelessWidget {
           controller: controller,
           onChanged: (_) => AndroidPopupSession.userEdit(),
           onSaved: onSaved,
+          contextMenuBuilder: SecretTextField.contextMenu,
         ),
         ValueListenableBuilder<TextEditingValue>(
           valueListenable: controller!,
