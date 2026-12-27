@@ -428,6 +428,9 @@ A login saved for another registrable domain, or for none, needs its own
 confirmation showing both addresses. That approval covers one request.
 **Remember this website for this login** saves the origin after the fill, as
 the main URL if there is none and otherwise as the next free `KP2A_URL` alias.
+It is offered only for a login without a website, or with one on the same
+registrable domain. A login of another website can be filled once, so that one
+wrong choice on a fake page doesn't give it the login for good.
 
 **New login** saves an entry for the requesting origin before filling it.
 Both saves refuse a database with unsaved edits, an open editor or no write

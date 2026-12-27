@@ -189,5 +189,64 @@ void main() {
       expect(groups.otherLogins, [first, second]);
       expect(matcher.matchEntry(skipped), isNull);
     });
+
+    group('remembering this website', () {
+      for (final MapEntry(key: name, value: fields) in {
+        'without an address': <String, String>{},
+        'with an empty address': {'URL': '  '},
+        'with a note': {'URL': 'my bank'},
+        'of an app': {'URL': 'androidapp://com.example.app'},
+        'of another host here': {'URL': 'mail.example.com'},
+        'of another port here': {'URL': '$site:8443'},
+        'of this and another website': {
+          'URL': 'https://other.net',
+          'KP2A_URL': 'http://login.example.com',
+        },
+      }.entries) {
+        test('is possible for a login $name', () {
+          expect(matcher.canRemember(entry(fields)), isTrue);
+        });
+      }
+
+      for (final url in [
+        'https://other.net',
+        'other.net',
+        'https://example.com.other.net',
+        'https://example.com@other.net',
+        'https://192.168.1.1',
+        'https://nas/',
+        'localhost:8080',
+        'https://bücher.de',
+        'https://xn--bcher-kva.de',
+        '{REF:A@I:0123}',
+      ]) {
+        test('is refused for a login of $url', () {
+          expect(matcher.canRemember(entry({'URL': url})), isFalse);
+          expect(matcher.canRemember(entry({'KP2A_URL_1': url})), isFalse);
+        });
+      }
+
+      test('is refused for a protected address of another website', () {
+        final hidden = entry({})
+          ..setString(
+            KdbxKeyCommon.URL,
+            ProtectedValue.fromString('https://other.net'),
+          );
+        expect(matcher.canRemember(hidden), isFalse);
+      });
+
+      test('keeps customers of a shared host apart', () {
+        final page = HumanAutofillMatcher(frameOrigin: 'https://a.github.io');
+        expect(page.canRemember(entry({'URL': 'b.github.io'})), isFalse);
+        expect(page.canRemember(entry({'URL': 'x.a.github.io'})), isTrue);
+      });
+
+      test('needs a page with a valid https address', () {
+        for (final page in [null, 'http://example.com', 'https://1.2.3.4']) {
+          final matcher = HumanAutofillMatcher(frameOrigin: page);
+          expect(matcher.canRemember(entry({})), isFalse, reason: page);
+        }
+      });
+    });
   });
 }

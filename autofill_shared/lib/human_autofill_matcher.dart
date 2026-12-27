@@ -82,6 +82,32 @@ final class HumanAutofillMatcher {
     return best;
   }
 
+  /// Whether a person may save this website in [entry], which then matches it
+  /// for good. Not if the entry belongs to another website, because one wrong
+  /// choice on a fake page would be enough. An address that can't be read
+  /// counts as another website. The port makes no difference.
+  bool canRemember(KdbxEntry entry) {
+    final frame = _frame;
+    if (frame == null) {
+      return false;
+    }
+    final domain = registrableDomain;
+    final urls = entry.autofillUrls.map((url) => url.trim()).toList();
+    return urls.every(_isAppOrNote) ||
+        urls.any((url) {
+          final host = WebUrl.humanSuggestion(url)?.host;
+          return host != null &&
+              (host == frame.host ||
+                  (domain != null && _sharesDomain(host, domain)));
+        });
+  }
+
+  static final _addressCharacters = RegExp('[.:/]');
+
+  static bool _isAppOrNote(String url) =>
+      CredentialMatcher.applicationOf(url) != null ||
+      !_addressCharacters.hasMatch(url);
+
   /// Show `exactHost` first. `otherLogins` requires a separate choice.
   /// Each entry goes into at most one group, preserving input order in both.
   ({List<KdbxEntry> exactHost, List<KdbxEntry> otherLogins}) rank(
