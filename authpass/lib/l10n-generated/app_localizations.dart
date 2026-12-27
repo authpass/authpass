@@ -2176,7 +2176,7 @@ abstract class AppLocalizations {
   /// No description provided for @characterSetNumeric.
   ///
   /// In en, this message translates to:
-  /// **'Numeric (0-9)'**
+  /// **'Digits (0-9)'**
   String get characterSetNumeric;
 
   /// No description provided for @characterSetUmlauts.
@@ -2188,7 +2188,7 @@ abstract class AppLocalizations {
   /// No description provided for @characterSetSpecial.
   ///
   /// In en, this message translates to:
-  /// **'Special (@%+)'**
+  /// **'Symbols (@%+)'**
   String get characterSetSpecial;
 
   /// Length of password

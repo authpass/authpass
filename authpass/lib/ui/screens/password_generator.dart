@@ -341,21 +341,25 @@ class _PasswordPanel extends StatelessWidget {
       child: Container(
         // Two lines, so that nothing below moves with the usual lengths.
         constraints: const BoxConstraints(minHeight: 108, maxHeight: 220),
-        alignment: AlignmentDirectional.centerStart,
         decoration: BoxDecoration(
           color: colors.surfaceContainer,
           borderRadius: BorderRadius.circular(16),
         ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-          // Passwords are read from left to right in every language.
-          child: Text.rich(
-            TextSpan(children: spans),
-            textDirection: TextDirection.ltr,
-            style: AuthPassTheme.monoStyle.copyWith(
-              fontSize: 22,
-              height: 1.5,
-              color: colors.onSurface,
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          // No higher than the password needs.
+          heightFactor: 1,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+            // Passwords are read from left to right in every language.
+            child: Text.rich(
+              TextSpan(children: spans),
+              textDirection: TextDirection.ltr,
+              style: AuthPassTheme.monoStyle.copyWith(
+                fontSize: 22,
+                height: 1.5,
+                color: colors.onSurface,
+              ),
             ),
           ),
         ),

@@ -1270,7 +1270,7 @@
   "@characterSetUpperCase": {
     "context": "Password generator"
   },
-  "characterSetNumeric": "Numeric (0-9)",
+  "characterSetNumeric": "Digits (0-9)",
   "@characterSetNumeric": {
     "context": "Password generator"
   },
@@ -1278,7 +1278,7 @@
   "@characterSetUmlauts": {
     "context": "Password generator"
   },
-  "characterSetSpecial": "Special (@%+)",
+  "characterSetSpecial": "Symbols (@%+)",
   "@characterSetSpecial": {
     "context": "Password generator"
   },

@@ -1230,7 +1230,7 @@ class AppLocalizationsSi extends AppLocalizations {
   String get characterSetUpperCase => 'Uppercase (A-Z)';
 
   @override
-  String get characterSetNumeric => 'Numeric (0-9)';
+  String get characterSetNumeric => 'Digits (0-9)';
 
   @override
   String get characterSetUmlauts => 'Umlauts (ä)';
