@@ -375,8 +375,15 @@ the keyboard:
 - A long sign-up form: no delays while going through its fields.
 - The switch off: Android never asks.
 - Once with a release build.
-- Android 12: on a phone, or on an emulator if Herbert agrees. How Android starts the
-  window was only read in the current source, not in that of 12 to 14.
+
+**Untested: Android 12 on a device.** Herbert decided on 2026-12-27 to skip these
+tests, on a phone and on an emulator. Android 12 stays supported. Robolectric tests
+for it stay part of the numbers above; so far there is one, for number 2. They can't show:
+
+- how the save window opens there. How Android starts it was only read in the current
+  source, not in that of 12 to 14
+- how Back behaves in the save and unlock windows, which use another way than on
+  Android 13 and later
 
 ## Review
 
