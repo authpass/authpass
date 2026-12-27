@@ -19,7 +19,9 @@ import 'package:authpass/ui/widgets/android_autofill_settings.dart';
 import 'package:authpass/ui/widgets/android_timeouts.dart';
 import 'package:authpass/ui/widgets/android_vault_lock.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
+import 'package:authpass/ui/widgets/passphrase_card.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
+import 'package:authpass/utils/passphrase.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
@@ -96,6 +98,21 @@ class _DraftBloc extends Fake implements KdbxBloc {
       password == 'synthetic';
 }
 
+class _AppData extends Fake implements AppDataBloc {}
+
+final _usedBefore = AppData(
+  (b) => b.previousFiles.add(
+    OpenedFile(
+      (b) => b
+        ..uuid = 'synthetic'
+        ..sourceType = OpenedFilesSourceType.Local
+        ..sourcePath = '/synthetic.kdbx'
+        ..name = 'Synthetic'
+        ..lastOpenedAt = DateTime.utc(2026),
+    ),
+  ),
+);
+
 class _DraftDeps extends Fake implements Deps {
   _DraftDeps(this.kdbxBloc);
 
@@ -118,6 +135,7 @@ void main() {
   const identity = MethodChannel('app.authpass/autofill');
   const service = MethodChannel('codeux.design/autofill_service');
   const site = {'scheme': 'https', 'domain': 'login.example.com'};
+  final loginKey = Uint8List(32);
   final sent = <MethodCall>[];
   late _Analytics analytics;
   late KdbxFile file;
@@ -128,6 +146,7 @@ void main() {
     bool covered = true,
     List<Map<String, String?>> claims = const [site],
     bool? popupUsername,
+    KdbxEntry? tapped,
   }) {
     messenger.setMockMethodCallHandler(identity, (call) async {
       if (popupUsername != null && call.method == 'fill') {
@@ -139,6 +158,10 @@ void main() {
         if (popupUsername != null) ...{
           'popupPicker': true,
           'username': popupUsername,
+          'loginKey': loginKey,
+        },
+        if (tapped != null) ...{
+          'login': autofillLoginHash(tapped, loginKey),
         },
         'requester': package,
         'trustedBrowser': trusted,
@@ -172,7 +195,7 @@ void main() {
     return entry;
   }
 
-  KdbxOpenedFile vault({bool enabled = true}) {
+  KdbxOpenedFile vault({bool enabled = true, KdbxFile? copy}) {
     return KdbxOpenedFile(
       fileSource: FileSourceUrl(
         Uri.parse('https://vault.example/'),
@@ -187,7 +210,7 @@ void main() {
           ..sourcePath = 'fixture'
           ..name = 'fixture',
       ),
-      kdbxFile: file,
+      kdbxFile: copy ?? file,
       kdbxFileContent: FileContent(Uint8List(0)),
     );
   }
@@ -219,7 +242,12 @@ void main() {
     Future<Object?> invoke(String method, Map<String, Object> args) async {
       final response = await messenger.handlePlatformMessage(
         channel.name,
-        channel.codec.encodeMethodCall(MethodCall(method, args)),
+        channel.codec.encodeMethodCall(
+          MethodCall(method, {
+            if (method == 'matches') ...{'loginKey': loginKey},
+            ...args,
+          }),
+        ),
         null,
       );
       return response == null ? null : channel.codec.decodeEnvelope(response);
@@ -335,6 +363,10 @@ void main() {
           providers: [
             Provider<KdbxBloc>.value(value: draft),
             Provider<Deps>.value(value: _DraftDeps(draft)),
+            // For creating a vault. This isn't the first one.
+            Provider<Analytics>.value(value: _Analytics()),
+            Provider<AppDataBloc>.value(value: _AppData()),
+            Provider<AppData>.value(value: _usedBefore),
           ],
           child: MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -381,9 +413,12 @@ void main() {
         _DraftBloc(OpenedKdbxFiles({}), preserveOnLock: false),
         const CreateFile(),
       );
+      final loc = AppLocalizationsEn();
+      await tester.ensureVisible(find.text(loc.passphraseOwn));
+      await tester.tap(find.text(loc.passphraseOwn));
+      await tester.pumpAndSettle();
       final fields = find.byType(EditableText);
-      final name = tester.widget<EditableText>(fields.first).controller.text;
-      final password = fields.at(1);
+      final password = fields.first;
       final strength = find.byType(PasswordStrengthDisplay);
       await tester.enterText(password, 'synthetic');
       await tester.enterText(fields.last, 'synthetic');
@@ -397,11 +432,27 @@ void main() {
       final locked = lock.currentState!.lock(1);
       await tester.pumpAndSettle();
       await locked;
-      expect(tester.widget<EditableText>(fields.first).controller.text, name);
       expect(tester.widget<EditableText>(password).controller.text, isEmpty);
       expect(tester.widget<EditableText>(password).obscureText, isTrue);
       expect(tester.widget<EditableText>(fields.last).controller.text, isEmpty);
       expect(tester.widget<PasswordStrengthDisplay>(strength).strength, isNull);
+    });
+
+    testWidgets('locking keeps the words which somebody writes down', (
+      tester,
+    ) async {
+      final lock = await hostLock(
+        tester,
+        _DraftBloc(OpenedKdbxFiles({}), preserveOnLock: false),
+        const CreateFile(),
+      );
+      Passphrase passphrase() =>
+          tester.widget<PassphraseCard>(find.byType(PassphraseCard)).passphrase;
+      final drawn = passphrase();
+      final locked = lock.currentState!.lock(1);
+      await tester.pumpAndSettle();
+      await locked;
+      expect(passphrase(), same(drawn));
     });
 
     testWidgets('draft authentication hides current and late snackbars', (
@@ -722,6 +773,103 @@ void main() {
       expect(await share(2, 1, remember: true), isNotNull);
       expect(await remember(2), isFalse);
       verifyNever(bloc.addAutofillLink(any, any));
+    });
+
+    testWidgets('an old row finds its login again, with its new password', (
+      tester,
+    ) async {
+      final entry = add('Account', link);
+      await tester.pump();
+      final matches = await menu(1) as Map<Object?, Object?>;
+      final login = (matches['logins'] as List<Object?>).single as String;
+      // Any change ends the request, as the timeout does.
+      entry
+        ..setString(KdbxKeyCommon.TITLE, PlainValue('Renamed'))
+        ..setString(
+          KdbxKeyCommon.PASSWORD,
+          ProtectedValue.fromString('changed'),
+        );
+      await tester.pump();
+      expect(await choose(1, 0), isNull);
+
+      Future<Object?> find(int id, {String? hash}) => invoke('find', {
+        'id': id,
+        'revision': 1,
+        'login': hash ?? login,
+        'loginKey': loginKey,
+      });
+      expect(await find(1), isNull);
+      await menu(2);
+      expect(await find(2, hash: 'unknown'), {'rows': <Object>[]});
+      await menu(3);
+      expect(await find(3), {
+        'rows': [
+          {'label': 'Renamed · s•••', 'saved': link},
+        ],
+      });
+      expect(await share(3, 1, confirmed: false), isNull);
+      expect(await share(3, 1), {
+        'username': 'synthetic',
+        'password': 'changed',
+      });
+
+      entry.setString(
+        KdbxKeyCommon.URL,
+        PlainValue('androidapp://app.fixture.other'),
+      );
+      await tester.pump();
+      await menu(4);
+      expect(await find(4), {'rows': <Object>[]});
+    });
+
+    testWidgets('an old row chooses nothing from two copies of a vault', (
+      tester,
+    ) async {
+      final login = autofillLoginHash(add('Account', link), loginKey);
+      final copy = await tester.runAsync(
+        () async => file.kdbxFormat.read(await file.save(), file.credentials),
+      );
+      Future<Object?> find(int id) async {
+        await menu(id);
+        return invoke('find', {
+          'id': id,
+          'revision': 1,
+          'login': login,
+          'loginKey': loginKey,
+        });
+      }
+
+      await tester.pump();
+      final copied = copy!.body.rootGroup.entries.single;
+      expect(autofillLoginHash(copied, loginKey), login);
+      expect(((await find(1))! as Map)['rows'], hasLength(1));
+      final opened = [vault(), vault(copy: copy)];
+      files.add(
+        OpenedKdbxFiles({
+          for (final file in opened) ...{file.fileSource: file},
+        }),
+      );
+      await tester.pump();
+      expect(await find(2), {'rows': <Object>[]});
+    });
+
+    testWidgets('a search replaces the login of an old row', (tester) async {
+      final entry = add('Account', link);
+      add('Other');
+      await tester.pump();
+      await menu(1);
+      expect(
+        await invoke('find', {
+          'id': 1,
+          'revision': 1,
+          'login': autofillLoginHash(entry, loginKey),
+          'loginKey': loginKey,
+        }),
+        isNotNull,
+      );
+      expect((await search(1, 2, 'Other'))!['rows'], hasLength(1));
+      expect(await share(1, 1), isNull);
+      expect(await share(1, 2), isNotNull);
     });
 
     testWidgets('only commit the opted-in manual choice once', (tester) async {
@@ -1200,6 +1348,110 @@ void main() {
       'username': 'synthetic',
       'password': 'dummy',
     });
+  });
+
+  testWidgets('an old suggestion asks for its login after unlock', (
+    tester,
+  ) async {
+    final loc = AppLocalizationsEn();
+    add('Other', 'https://login.example.com');
+    final entry = add('Account', 'https://login.example.com');
+    request(popupUsername: true, tapped: entry);
+    await picker(tester);
+    // An exact website fills without a question only from a new suggestion.
+    expect(sent, isEmpty);
+    expect(find.text(loc.autofillOldWarning), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Account'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+    expect(find.byType(PasswordEntryTile), findsNWidgets(2));
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(sent.single.method, 'fill');
+  });
+
+  testWidgets('an old suggestion of an app keeps the usual warning', (
+    tester,
+  ) async {
+    const link = 'androidapp://app.example.reader';
+    final entry = add('Account', link);
+    request(
+      package: 'app.example.reader',
+      trusted: false,
+      claims: [],
+      popupUsername: true,
+      tapped: entry,
+    );
+    await picker(tester);
+    expect(find.text(AppLocalizationsEn().autofillWarning), findsOneWidget);
+    await tester.tap(find.text('Share once'));
+    await tester.pumpAndSettle();
+    expect(sent.single.arguments, {
+      'username': 'synthetic',
+      'password': 'dummy',
+    });
+  });
+
+  testWidgets('an old suggestion without its login shows the list', (
+    tester,
+  ) async {
+    final moved = add('Moved', 'https://other.example.com');
+    request(popupUsername: true, tapped: moved);
+    await picker(tester);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Moved'), findsOneWidget);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('an old suggestion never leaves an excluded vault', (
+    tester,
+  ) async {
+    final entry = add('Account', 'https://login.example.com');
+    request(popupUsername: true, tapped: entry);
+    await picker(tester, enabled: false);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('an old suggestion ignores the recycle bin', (tester) async {
+    final entry = add('Account', 'https://login.example.com');
+    request(popupUsername: true, tapped: entry);
+    file.deleteEntry(entry);
+    await picker(tester);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('an old suggestion fills nothing after an edit', (tester) async {
+    final entry = add('Account', 'https://login.example.com');
+    entry.times.lastModificationTime.set(DateTime.utc(2025));
+    request(popupUsername: true, tapped: entry);
+    await picker(tester);
+    entry.setString(
+      KdbxKeyCommon.PASSWORD,
+      ProtectedValue.fromString('changed'),
+    );
+    await tester.tap(find.text('Share once'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+  });
+
+  test('the hash of a login depends on the key and the login', () {
+    final entry = add('Account');
+    final hash = autofillLoginHash(entry, loginKey);
+    expect(autofillLoginHash(entry, loginKey), hash);
+    expect(
+      autofillLoginHash(entry, Uint8List(32)..first = 1),
+      isNot(hash),
+    );
+    expect(autofillLoginHash(add('Account'), loginKey), isNot(hash));
   });
 
   testWidgets('a refresh rebuilds Android URL matches', (tester) async {

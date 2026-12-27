@@ -24,6 +24,7 @@ import 'package:openapi_base/openapi_base.dart' show ApiUuid;
 import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
 
+import 'kdbx4_upgrade_util.dart';
 import 'test_util.dart';
 
 class _Events extends Fake implements AnalyticsEvents {
@@ -31,12 +32,30 @@ class _Events extends Fake implements AnalyticsEvents {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-class _Analytics extends Fake implements Analytics {
+class FakeAnalytics extends Fake implements Analytics {
+  FakeAnalytics({bool? enabled = false}) : enabled = ValueNotifier(enabled);
+
   @override
   final AnalyticsEvents events = _Events();
 
   @override
-  final enabled = ValueNotifier<bool?>(false);
+  final ValueNotifier<bool?> enabled;
+
+  final onboarding = <(OnboardingStep, OnboardingOutcome)>[];
+  final checks = <(OnboardingCheck, String)>[];
+
+  @override
+  void trackOnboardingCheck(
+    OnboardingCheck check,
+    Iterable<OnboardingStep> done,
+  ) => checks.add((check, done.map((step) => step.name).join(' ')));
+
+  @override
+  Future<void> setEnabled(bool value) async => enabled.value = value;
+
+  @override
+  void trackOnboarding(OnboardingStep step, OnboardingOutcome outcome) =>
+      onboarding.add((step, outcome));
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -294,8 +313,10 @@ class _Deps extends Fake implements Deps {
 }
 
 class _CloudStorage extends Fake implements CloudStorageBloc {
+  _CloudStorage(this.availableCloudStorage);
+
   @override
-  final Set<CloudStorageProvider> availableCloudStorage = {};
+  final Set<CloudStorageProvider> availableCloudStorage;
 
   @override
   CloudStorageProvider? providerById(String? id) => null;
@@ -318,22 +339,32 @@ Future<void> pumpMainApp(
   Locale? locale,
   TextScaler? textScaler,
   FakeMailCloud? cloud,
+  FakeAnalytics? analytics,
+  bool liveAppData = false,
+  Set<CloudStorageProvider> storages = const {},
+  Widget Function(Widget child)? wrapApp,
 }) async {
   await initializeDateFormatting('en');
   cloud ??= FakeMailCloud();
-  final analytics = _Analytics();
+  analytics ??= FakeAnalytics();
   addTearDown(cloud.cloudStatus.close);
   await tester.pumpWidget(
     MultiProvider(
       providers: [
         Provider<Env>.value(value: TestEnv(EnvSecretsFake(null))),
         Provider<Deps>.value(value: _Deps(bloc, analytics)),
-        Provider<CloudStorageBloc>.value(value: _CloudStorage()),
+        Provider<CloudStorageBloc>.value(value: _CloudStorage(storages)),
         Provider<Analytics>.value(value: analytics),
-        Provider<AppData>.value(
-          // There is no cache for them.
-          value: appData ?? AppData((b) => b.fetchWebsiteIcons = false),
-        ),
+        if (liveAppData) ...[
+          ValueListenableProvider<AppData>.value(
+            value: (bloc.appDataBloc as FakeAppDataBloc).changes,
+          ),
+        ] else ...[
+          Provider<AppData>.value(
+            // There is no cache for them.
+            value: appData ?? AppData((b) => b.fetchWebsiteIcons = false),
+          ),
+        ],
         Provider<AppDataBloc>.value(value: bloc.appDataBloc),
         Provider<KdbxBloc>.value(value: bloc),
         StreamProvider<OpenedKdbxFiles>.value(
@@ -345,15 +376,17 @@ Future<void> pumpMainApp(
         Provider.value(value: FormatUtils(locale: 'en')),
         Provider<DiacBloc>.value(value: _Diac()),
       ],
-      child: MaterialApp(
-        theme: theme,
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: home ?? MainAppScaffold(),
-        locale: locale,
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-          child: child!,
+      child: (wrapApp ?? (app) => app)(
+        MaterialApp(
+          theme: theme,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: home ?? MainAppScaffold(),
+          locale: locale,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+            child: child!,
+          ),
         ),
       ),
     ),

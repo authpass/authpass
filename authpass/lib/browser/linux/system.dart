@@ -11,6 +11,18 @@ import 'security.dart';
 import 'session.dart';
 
 class LinuxSystem implements DesktopSystem {
+  LinuxSystem({
+    this.pkaction = _pkaction,
+    this.pkcheck = _pkcheck,
+    this.subject = _self,
+  });
+
+  final String pkaction;
+  final String pkcheck;
+
+  /// Which process polkit decides about.
+  final String Function() subject;
+
   /// The same Chrome that the helper accepts, see build_host.sh.
   @NonNls
   static const _chrome = '/opt/google/chrome/chrome';
@@ -65,11 +77,29 @@ class LinuxSystem implements DesktopSystem {
   @override
   Future<int> canVerify() async {
     try {
-      final result = await Process.run(_pkaction, ['--action-id', _action]);
-      return result.exitCode == 0 ? 1 : 0;
-    } on ProcessException {
+      final result = await Process.run(pkaction, ['--action-id', _action]);
+      return result.exitCode == 0 && !await _approvesWithoutAsking() ? 1 : 0;
+    } on IOException {
       return 0;
     }
+  }
+
+  /// The administrator can set up polkit like that. Then its approval doesn't
+  /// say who is there.
+  Future<bool> _approvesWithoutAsking() async {
+    final result = await Process.run(pkcheck, _request());
+    return result.exitCode == 0;
+  }
+
+  @NonNls
+  List<String> _request() => ['--action-id', _action, '--process', subject()];
+
+  /// The start time makes sure that this is still about this process.
+  @NonNls
+  static String _self() {
+    final stat = File('/proc/self/stat').readAsStringSync();
+    final started = stat.substring(stat.lastIndexOf(')') + 2).split(' ')[19];
+    return '$pid,$started,$_uid';
   }
 
   int _cancelled = 0;
@@ -85,14 +115,14 @@ class LinuxSystem implements DesktopSystem {
     }
     Process? process;
     try {
-      // The start time makes sure that this is still about this process.
-      final stat = File('/proc/self/stat').readAsStringSync();
-      final started = stat.substring(stat.lastIndexOf(')') + 2).split(' ')[19];
-      process = await Process.start(_pkcheck, [
-        '--action-id',
-        _action,
-        '--process',
-        '$pid,$started,$_uid',
+      // The setup can change while AuthPass runs.
+      if (await _approvesWithoutAsking() ||
+          _pending != null ||
+          _cancelled >= token) {
+        return -1;
+      }
+      process = await Process.start(pkcheck, [
+        ..._request(),
         '--allow-user-interaction',
       ]);
       _pending = process;

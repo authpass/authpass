@@ -1,9 +1,13 @@
 import 'dart:async';
 
 import 'package:authpass/autofill/android_popup.dart';
+import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx/master_password_rating.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/bloc/onboarding_progress.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
@@ -11,21 +15,29 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/quick_unlock_offer.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/screens/vault/vault_summary.dart';
+import 'package:authpass/ui/widgets/passphrase_card.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
+import 'package:authpass/utils/passphrase.dart';
 import 'package:authpass/utils/password_strength.dart';
+import 'package:authpass/utils/platform.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
 import 'package:recase/recase.dart';
 
 final _logger = Logger('create_file');
 
+/// Suggests words as the master password of a new vault, and has them typed
+/// once. Somebody can also choose an own password.
 class CreateFile extends StatefulWidget {
-  const CreateFile({this.target});
+  const CreateFile({super.key, this.target});
+
   static PageRoute<void> route({CloudStorageSaveTarget? target}) =>
       MaterialPageRoute(
         settings: const RouteSettings(
@@ -39,7 +51,17 @@ class CreateFile extends StatefulWidget {
   final CloudStorageSaveTarget? target;
 
   @override
-  _CreateFileState createState() => _CreateFileState();
+  State<CreateFile> createState() => _CreateFileState();
+}
+
+enum _Page {
+  words(OnboardingStep.words),
+  typeWords(OnboardingStep.typeWords),
+  own(OnboardingStep.ownPassword);
+
+  const _Page(this.step);
+
+  final OnboardingStep step;
 }
 
 class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
@@ -48,13 +70,32 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
       borderRadius: BorderRadius.all(Radius.circular(10)),
     ),
   );
+  static const _gap = SizedBox(height: 16);
 
   final GlobalKey<FormState> _formKey = GlobalKey();
   final TextEditingController _databaseName = TextEditingController();
+  final TextEditingController _typed = TextEditingController();
   final TextEditingController _password = TextEditingController();
   final TextEditingController _repeat = TextEditingController();
+  final FocusNode _nameFocus = FocusNode();
   final FocusNode _passwordFocus = FocusNode();
   final FocusNode _repeatFocus = FocusNode();
+
+  late final OnboardingProgress _progress;
+  _Page _page = _Page.words;
+
+  /// Stays the same when Android locks the app. It protects nothing yet, and
+  /// the screen can turn off while somebody writes it down. Afterwards, other
+  /// words than those on the paper would be on the screen.
+  Passphrase _passphrase = Passphrase.draw();
+  bool _showWords = false;
+  bool _lookedAgain = false;
+
+  /// Whether the name was suggested already. Afterwards it can be empty.
+  bool _isNamed = false;
+  bool _changesName = false;
+  bool _canQuickUnlock = false;
+  bool _wantsQuickUnlock = true;
 
   PasswordRating? _strength;
   AndroidCredentialLock? _lock;
@@ -65,6 +106,8 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
     super.initState();
     _lock = context.read<AndroidCredentialLock?>();
     _lock?.addListener(_resetPassword);
+    _progress = OnboardingProgress.of(context)..seen(_page.step);
+    unawaited(_checkQuickUnlock());
   }
 
   void _resetPassword() {
@@ -76,12 +119,21 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
     });
   }
 
+  Future<void> _checkQuickUnlock() async {
+    final supported = await _supportsQuickUnlock(context.read<KdbxBloc>());
+    if (mounted && supported) {
+      setState(() => _canQuickUnlock = true);
+    }
+  }
+
   @override
   void dispose() {
     _lock?.removeListener(_resetPassword);
     _databaseName.dispose();
+    _typed.dispose();
     _password.dispose();
     _repeat.dispose();
+    _nameFocus.dispose();
     _passwordFocus.dispose();
     _repeatFocus.dispose();
     super.dispose();
@@ -91,93 +143,308 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final loc = AppLocalizations.of(context);
-    if (_databaseName.text.isEmpty) {
+    if (!_isNamed) {
+      _isNamed = true;
       _databaseName.text = loc.databaseCreateDefaultName;
     }
   }
 
+  void _show(_Page page) {
+    setState(() {
+      _page = page;
+      _showWords = false;
+      _lookedAgain = false;
+      _typed.clear();
+    });
+    _progress.seen(page.step);
+  }
+
+  void _back() {
+    _progress.outcome(_page.step, OnboardingOutcome.back);
+    _show(_Page.words);
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope(
+    canPop: _page == _Page.words,
+    onPopInvokedWithResult: (didPop, _) {
+      if (didPop) {
+        // Leaving for the new vault removes this page without asking here.
+        _progress
+          ..outcome(_page.step, OnboardingOutcome.back)
+          ..finished();
+      } else if (task == null) {
+        _back();
+      }
+    },
+    child: Form(
+      key: _formKey,
+      child: switch (_page) {
+        _Page.words => _wordsPage(context),
+        _Page.typeWords => _typeWordsPage(context),
+        _Page.own => _ownPage(context),
+      },
+    ),
+  );
+
+  Widget _wordsPage(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final target = widget.target;
-    const gap = SizedBox(height: 16);
     return SetupScaffold(
-      title: loc.setupCreate,
+      key: ValueKey(_page),
+      title: loc.passphraseTitle,
+      keyParts: const {},
+      lead: loc.passphraseLead,
       children: [
-        Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (target != null) ...[
-                _targetLine(target),
-                gap,
-              ],
-              TextFormField(
-                controller: _databaseName,
-                decoration: _decoration.copyWith(
-                  labelText: loc.createVaultName,
-                ),
-                textInputAction: TextInputAction.next,
-                onFieldSubmitted: (val) => _passwordFocus.requestFocus(),
-                validator: (val) {
-                  if (val!.isEmpty) {
-                    return loc.validatorNameMissing;
-                  }
-                  return null;
-                },
-              ),
-              gap,
-              PasswordInputField(
-                key: ValueKey(_passwordGeneration),
-                labelText: loc.masterPasswordLabel,
-                decoration: _decoration,
-                controller: _password,
-                focusNode: _passwordFocus,
-                textInputAction: TextInputAction.next,
-                onFieldSubmitted: (val) => _repeatFocus.requestFocus(),
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                onChanged: _updateStrength,
-                validator: (val) {
-                  if (val == null || val.isEmpty) {
-                    return loc.masterPasswordMissingCreate;
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 10),
-              PasswordStrengthDisplay(strength: _strength),
-              gap,
-              PasswordInputField(
-                key: ValueKey((#repeat, _passwordGeneration)),
-                labelText: loc.createVaultRepeat,
-                semanticsLabel: loc.createVaultRepeatSemantics,
-                decoration: _decoration,
-                controller: _repeat,
-                focusNode: _repeatFocus,
-                autofocus: false,
-                canReveal: false,
-                textInputAction: TextInputAction.done,
-                onFieldSubmitted: (val) => _submit(),
-                autovalidateMode: AutovalidateMode.onUserInteractionIfError,
-                validator: (val) =>
-                    (val ?? CharConstants.empty) == _password.text
-                    ? null
-                    : loc.createVaultMismatch,
-              ),
-              gap,
-              _WarningBox(text: loc.createVaultWarning),
-              const SizedBox(height: 20),
-              SetupButton(
-                key: const ValueKey('createVault'),
-                label: loc.createVaultAction,
-                busy: task != null,
-                onPressed: _submit,
-              ),
-            ],
-          ),
+        ..._targetLine(),
+        PassphraseCard(
+          passphrase: _passphrase,
+          actionIcon: AppIcons.generate,
+          actionLabel: loc.passphraseOther,
+          onAction: () {
+            _progress.outcome(_page.step, OnboardingOutcome.changed);
+            setState(() {
+              _passphrase = Passphrase.draw();
+            });
+          },
+        ),
+        _gap,
+        SetupHint(
+          icon: AppIcons.edit,
+          title: loc.passphrasePaper,
+          text: loc.passphrasePaperDetails,
+        ),
+        const SizedBox(height: 24),
+        SetupButton(
+          key: const ValueKey('wordsWritten'),
+          label: loc.passphraseWritten,
+          onPressed: () {
+            _progress.outcome(_page.step, OnboardingOutcome.done);
+            _show(_Page.typeWords);
+          },
+        ),
+        const SizedBox(height: 8),
+        SetupTextButton(
+          label: loc.passphraseOwn,
+          onPressed: () {
+            _progress.outcome(_page.step, OnboardingOutcome.own);
+            _show(_Page.own);
+          },
         ),
       ],
+    );
+  }
+
+  Widget _typeWordsPage(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final check = _passphrase.check(_typed.text);
+    final wrong = check.wrong;
+    return SetupScaffold(
+      key: ValueKey(_page),
+      title: loc.passphraseTypeTitle,
+      keyParts: const {},
+      lead: loc.passphraseTypeLead,
+      children: [
+        ..._targetLine(),
+        PassphraseCard(
+          passphrase: _passphrase,
+          hidden: !_showWords,
+          right: check.right,
+          actionIcon: _showWords ? AppIcons.hidden : AppIcons.visible,
+          actionLabel: _showWords ? loc.passphraseHide : loc.passphraseShow,
+          onAction: () => setState(() {
+            _showWords = !_showWords;
+            _lookedAgain = true;
+          }),
+        ),
+        _gap,
+        TextField(
+          key: const ValueKey('typeWords'),
+          controller: _typed,
+          autofocus: true,
+          enabled: task == null,
+          // No keyboard may learn the words, correct or capitalize them.
+          autocorrect: false,
+          enableSuggestions: false,
+          enableIMEPersonalizedLearning: false,
+          keyboardType: TextInputType.visiblePassword,
+          textInputAction: TextInputAction.done,
+          textDirection: TextDirection.ltr,
+          style: AuthPassTheme.monoStyle,
+          // Leaves room for the button below.
+          scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 150),
+          decoration: _decoration.copyWith(
+            labelText: loc.passphraseField,
+            helperText: check.isComplete
+                ? loc.passphraseRight
+                : loc.passphraseFieldHint,
+            helperMaxLines: 5,
+            errorText: switch (wrong) {
+              null => check.isInexact ? loc.passphraseInexact : null,
+              Passphrase.length => loc.passphraseTooMany,
+              _ => loc.passphraseWrong(wrong + 1),
+            },
+            errorMaxLines: 5,
+          ),
+          onChanged: (_) {
+            AndroidPopupSession.userEdit();
+            setState(() {});
+          },
+          onSubmitted: (_) => _submitWords(),
+        ),
+        ..._nameLine(),
+        _gap,
+        SetupButton(
+          key: const ValueKey('createVault'),
+          label: loc.createVaultAction,
+          busy: task != null,
+          onPressed: check.isComplete ? _submitWords : null,
+        ),
+      ],
+    );
+  }
+
+  Widget _ownPage(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    return SetupScaffold(
+      key: ValueKey(_page),
+      title: loc.ownPasswordTitle,
+      keyParts: const {},
+      lead: loc.ownPasswordLead,
+      children: [
+        ..._targetLine(),
+        PasswordInputField(
+          key: ValueKey(_passwordGeneration),
+          labelText: loc.masterPasswordLabel,
+          decoration: _decoration,
+          controller: _password,
+          focusNode: _passwordFocus,
+          textInputAction: TextInputAction.next,
+          onFieldSubmitted: (val) => _repeatFocus.requestFocus(),
+          autovalidateMode: AutovalidateMode.onUserInteraction,
+          onChanged: _updateStrength,
+          validator: (val) {
+            if (val == null || val.isEmpty) {
+              return loc.masterPasswordMissingCreate;
+            }
+            return null;
+          },
+        ),
+        const SizedBox(height: 10),
+        PasswordStrengthDisplay(strength: _strength, reasons: true),
+        _gap,
+        PasswordInputField(
+          key: ValueKey((#repeat, _passwordGeneration)),
+          labelText: loc.createVaultRepeat,
+          semanticsLabel: loc.createVaultRepeatSemantics,
+          decoration: _decoration,
+          controller: _repeat,
+          focusNode: _repeatFocus,
+          autofocus: false,
+          canReveal: false,
+          textInputAction: TextInputAction.done,
+          onFieldSubmitted: (val) => _submit(),
+          autovalidateMode: AutovalidateMode.onUserInteractionIfError,
+          validator: (val) => (val ?? CharConstants.empty) == _password.text
+              ? null
+              : loc.createVaultMismatch,
+        ),
+        _gap,
+        SetupHint(
+          icon: AppIcons.edit,
+          title: loc.ownPasswordPaper,
+          text: loc.ownPasswordPaperDetails,
+        ),
+        if (_canQuickUnlock) ...[
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(quickUnlockTexts(loc).title),
+            subtitle: Text(loc.ownPasswordQuickUnlockHint),
+            value: _wantsQuickUnlock,
+            onChanged: task != null
+                ? null
+                : (value) => setState(() => _wantsQuickUnlock = value),
+          ),
+        ],
+        ..._nameLine(),
+        _gap,
+        SetupButton(
+          key: const ValueKey('createVault'),
+          label: loc.createVaultAction,
+          busy: task != null,
+          onPressed: _submit,
+        ),
+        const SizedBox(height: 8),
+        SetupTextButton(
+          label: loc.ownPasswordSuggest,
+          onPressed: task != null ? null : _back,
+        ),
+      ],
+    );
+  }
+
+  /// The name is rarely worth a question. It can be changed later, too.
+  List<Widget> _nameLine() {
+    final loc = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final name = _databaseName.text;
+    return [
+      const SizedBox(height: 8),
+      if (_changesName) ...[
+        const SizedBox(height: 8),
+        TextFormField(
+          controller: _databaseName,
+          focusNode: _nameFocus,
+          enabled: task == null,
+          decoration: _decoration.copyWith(
+            labelText: loc.createVaultName,
+          ),
+          textInputAction: TextInputAction.done,
+          validator: (val) {
+            if (val == null || val.isEmpty) {
+              return loc.validatorNameMissing;
+            }
+            return null;
+          },
+        ),
+      ] else ...[
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              widget.target != null
+                  ? loc.createVaultNamed(name)
+                  : AuthPassPlatform.isWeb
+                  ? loc.createVaultNamedBrowser(name)
+                  : loc.createVaultNamedDevice(name),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            TextButton(
+              onPressed: task == null ? _changeName : null,
+              child: Text(
+                loc.createVaultChangeName,
+                semanticsLabel: loc.createVaultChangeNameSemantics,
+              ),
+            ),
+          ],
+        ),
+      ],
+    ];
+  }
+
+  void _changeName() {
+    setState(() => _changesName = true);
+    // The field can't have the focus while the vault is being created.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _nameFocus.requestFocus();
+      }
+    });
+    _databaseName.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _databaseName.text.length,
     );
   }
 
@@ -188,24 +455,31 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
     });
   }
 
-  Widget _targetLine(CloudStorageSaveTarget target) {
+  List<Widget> _targetLine() {
+    final target = widget.target;
+    if (target == null) {
+      return const [];
+    }
     final parent = target.parent;
-    return Row(
-      children: [
-        target.provider.displayIcon.iconData.widget(),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Text(
-            [
-              target.provider.displayName,
-              if (parent != null) ...[
-                parent.pathOrBaseName,
-              ],
-            ].join(' ${CharConstants.chevronRight} '), // NON-NLS
+    return [
+      Row(
+        children: [
+          target.provider.displayIcon.iconData.widget(),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Text(
+              [
+                target.provider.displayName,
+                if (parent != null) ...[
+                  parent.pathOrBaseName,
+                ],
+              ].join(' ${CharConstants.chevronRight} '), // NON-NLS
+            ),
           ),
-        ),
-      ],
-    );
+        ],
+      ),
+      _gap,
+    ];
   }
 
   /// Returns whether to use a password which is easy to guess.
@@ -222,14 +496,25 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
     );
   }
 
-  /// The vault exists by now, so a broken key store must not get in the way.
+  /// A broken key store must not get in the way of the vault.
   Future<bool> _supportsQuickUnlock(KdbxBloc kdbxBloc) async {
+    if (AndroidPopupSession.isAutofill) {
+      return false;
+    }
     try {
       return await kdbxBloc.quickUnlockStorage.supportsBiometricKeyStore();
     } on Exception catch (e, stackTrace) {
       _logger.warning('Unable to check for quick unlock.', e, stackTrace);
       return false;
     }
+  }
+
+  void _submitWords() {
+    // Enter also works while the vault is being created.
+    if (task != null || !_passphrase.check(_typed.text).isComplete) {
+      return;
+    }
+    _createCallback(_passphrase.password)?.call();
   }
 
   Future<void> _submit() async {
@@ -249,28 +534,62 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
         return;
       }
     }
-    _createCallback()?.call();
+    _createCallback(_password.text)?.call();
   }
 
-  VoidCallback? _createCallback() => asyncTaskCallback((progress) async {
+  VoidCallback? _createCallback(String password) => asyncTaskCallback((
+    progress,
+  ) async {
     if (_formKey.currentState!.validate()) {
       final kdbxBloc = Provider.of<KdbxBloc>(context, listen: false);
       try {
         final created = await kdbxBloc.createFile(
-          password: _password.text,
+          password: password,
           databaseName: _databaseName.text,
           openAfterCreate: true,
           target: widget.target,
         );
         _logger.finest('Created file $created');
-        final offerQuickUnlock =
-            !AndroidPopupSession.isAutofill &&
-            await _supportsQuickUnlock(kdbxBloc);
+        await kdbxBloc.appDataBloc.startSetup(
+          created.uuid,
+          isFirst: _progress.isFirst,
+          fileName: created is FileSourceLocal
+              ? path.basename(created.file.path)
+              : null,
+        );
+        final isOwn = _page == _Page.own;
+        _progress.outcome(
+          _page.step,
+          !isOwn && _lookedAgain
+              ? OnboardingOutcome.doneWithHelp
+              : OnboardingOutcome.done,
+        );
+        // On the page for an own password, the switch asked already.
+        final offerQuickUnlock = !isOwn && await _supportsQuickUnlock(kdbxBloc);
+        var typesPassword = !offerQuickUnlock;
+        if (isOwn && _canQuickUnlock) {
+          final enabled =
+              _wantsQuickUnlock && await kdbxBloc.enableQuickUnlock(created);
+          typesPassword = !enabled;
+          _progress.outcome(
+            OnboardingStep.quickUnlock,
+            enabled ? OnboardingOutcome.done : OnboardingOutcome.later,
+          );
+        }
+        if (typesPassword) {
+          await kdbxBloc.appDataBloc.updateSetup(
+            created.uuid,
+            (b) => b.paperFirst = true,
+          );
+        }
+        // The offer is a step of its own.
+        _progress.finished();
         if (!mounted) {
           return;
         }
         final vault = kdbxBloc.fileForFileSource(created);
         if (vault == null) {
+          _typed.clear();
           _password.clear();
           _repeat.clear();
           if (ModalRoute.isCurrentOf(context) == true) {
@@ -280,7 +599,7 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
           }
           return;
         }
-        unawaited(MasterPasswordRating.rate(vault.kdbxFile, _password.text));
+        unawaited(MasterPasswordRating.rate(vault.kdbxFile, password));
         final navigator = Navigator.of(context);
         final opened = navigator.pushAndRemoveUntil(
           MainAppScaffold.route(),
@@ -291,7 +610,9 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
           // after that, or else the keyboard would act on what it covers.
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (navigator.mounted) {
-              unawaited(navigator.push(QuickUnlockOffer.route(created)));
+              unawaited(
+                navigator.push(QuickUnlockOffer.route(created, _progress)),
+              );
             }
           });
         }
@@ -309,6 +630,9 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
           loc.databaseExistsErrorDescription(e.path),
           routeAppend: 'createFileExists',
         );
+        if (mounted) {
+          _changeName();
+        }
       } catch (e, stackTrace) {
         _logger.severe('Error while creating file.', e, stackTrace);
         rethrow;
@@ -319,16 +643,24 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
 
 /// Four bars and a word for the strength of a password.
 class PasswordStrengthDisplay extends StatelessWidget {
-  const PasswordStrengthDisplay({super.key, this.strength});
+  const PasswordStrengthDisplay({
+    super.key,
+    this.strength,
+    this.reasons = false,
+  });
 
   final PasswordRating? strength;
+
+  /// Whether to say why it isn't strong.
+  final bool reasons;
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final strength = this.strength?.strength;
+    final rating = this.strength;
+    final strength = rating?.strength;
     final (text, color) = switch (strength) {
       null => (loc.passwordStrengthHint, colors.onSurfaceVariant),
       PasswordStrength.weak => (loc.passwordStrengthWeak, colors.error),
@@ -371,41 +703,17 @@ class PasswordStrengthDisplay extends StatelessWidget {
             ),
           ),
         ),
-      ],
-    );
-  }
-}
-
-class _WarningBox extends StatelessWidget {
-  const _WarningBox({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: colors.warningContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(AppIcons.warning, color: colors.warning, size: 22),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              text,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: colors.warning,
-              ),
+        if (reasons &&
+            rating != null &&
+            strength != PasswordStrength.strong) ...[
+          Text(
+            passwordReasons(loc, rating),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onSurfaceVariant,
             ),
           ),
         ],
-      ),
+      ],
     );
   }
 }

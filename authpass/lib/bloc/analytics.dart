@@ -224,6 +224,10 @@ class Analytics {
             ? 'downgrade'
             : 'returning',
       );
+      final step = OnboardingStep.values.asNameMap()[data.onboardingStep];
+      if (step != null) {
+        _send('onboarding', 'stopped', step.name);
+      }
     } catch (_) {
       // Analytics failures must never enter the application's error reporter.
       _client?.close();
@@ -410,6 +414,24 @@ class Analytics {
     }
     _lastAutofillState = state;
     _send('autofill', 'provider', state ? 'enabled' : 'disabled');
+  }
+
+  /// Through `OnboardingProgress`, which counts only the first vault.
+  @NonNls
+  void trackOnboarding(OnboardingStep step, OnboardingOutcome outcome) =>
+      _send('onboarding', step.name, outcome.name);
+
+  /// Which steps were [done] by now. Also counts all who still use the vault,
+  /// to compare with.
+  @NonNls
+  void trackOnboardingCheck(
+    OnboardingCheck check,
+    Iterable<OnboardingStep> done,
+  ) {
+    _send('onboarding', check.name, 'opened');
+    for (final step in done) {
+      _send('onboarding', check.name, step.name);
+    }
   }
 
   @NonNls
@@ -620,6 +642,62 @@ abstract class AnalyticsEvents implements AnalyticsEventStubs {
   void trackBackupBanner(BannerAction action);
 
   void trackAutofillBanner(BannerAction action);
+}
+
+/// What somebody does while creating their first vault, and with it later.
+enum OnboardingStep {
+  words,
+  typeWords,
+  ownPassword,
+  quickUnlock,
+  firstLogin,
+  autofill,
+
+  /// The form for it, and the pages after that.
+  loginForm,
+  autofillSetup,
+  tryFilling,
+  secondPlace,
+
+  /// The page which offers AuthPass Cloud.
+  placeChoice,
+  cloudEmail,
+  cloudLink,
+  placeSaved,
+  paper,
+}
+
+/// When to count how far somebody got with their first vault.
+enum OnboardingCheck {
+  after7days(7),
+  after28days(28);
+
+  const OnboardingCheck(this.days);
+
+  final int days;
+}
+
+enum OnboardingOutcome {
+  seen,
+  done,
+
+  /// Only after looking at the words again.
+  doneWithHelp,
+
+  /// Asked for other words.
+  changed,
+
+  /// Chose an own password instead.
+  own,
+  later,
+  back,
+
+  /// Which second place.
+  cloud,
+  other,
+  copy,
+  printed,
+  failed,
 }
 
 enum BannerAction {

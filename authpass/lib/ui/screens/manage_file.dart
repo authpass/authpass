@@ -34,11 +34,9 @@ import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/logging_utils.dart';
 import 'package:authpass/utils/password_strength.dart';
 import 'package:authpass/utils/platform.dart';
-import 'package:clock/clock.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
-import 'package:intl/intl.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -577,37 +575,10 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
   }
 
   Future<void> _saveCopy() async {
-    final loc = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final source = _file!.fileSource;
-    SaveCopyResult? result;
-    await asyncRunTask((progress) async {
-      try {
-        result = await saveDatabaseCopy(
-          source: source,
-          bytes: await _kdbxBloc.copyToBytes(_file!.kdbxFile),
-          confirmButtonText: loc.vaultCopy,
-          suffix: DateFormat('yyyy-MM-dd').format(clock.now()), // NON-NLS
-        );
-      } catch (error, stackTrace) {
-        // Without details, which can have the path.
-        _logger.severe(
-          'Unable to make a copy. ${error.runtimeType}',
-          null,
-          stackTrace,
-        );
-        result = SaveCopyResult.failed;
-      }
-    }, label: loc.saving);
-    final message = switch (result) {
-      SaveCopyResult.saved => loc.vaultCopySaved,
-      SaveCopyResult.failed => loc.vaultCopyFailed,
-      SaveCopyResult.sameFile => loc.vaultCopySame,
-      SaveCopyResult.canceled || null => null,
-    };
-    if (message != null) {
-      messenger.showSnackBar(SnackBar(content: Text(message)));
-    }
+    await asyncRunTask(
+      (progress) => saveVaultCopy(context, _file!),
+      label: AppLocalizations.of(context).saving,
+    );
   }
 
   Future<void> _close() async {

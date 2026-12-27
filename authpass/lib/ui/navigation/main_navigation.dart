@@ -13,7 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 void _addEntry(BuildContext context) =>
-    Actions.maybeInvoke(context, NewEntryIntent());
+    Actions.maybeInvoke(context, const NewEntryIntent());
 
 /// The main navigation of a phone, below everything else.
 class BottomNavigation extends StatelessWidget {

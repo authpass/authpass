@@ -402,6 +402,10 @@ class Demo extends ChangeNotifier {
   bool fileError = false;
   final bool configured;
   Profile? profile;
+
+  /// Whether both sides compared the code and vaults were chosen. That stays
+  /// after a restart.
+  bool get isPaired => profile?.scope.isNotEmpty ?? false;
   Timer? _timeout;
   Request? _pending;
   bool busy = false;

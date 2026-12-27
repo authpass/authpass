@@ -105,7 +105,9 @@ The plan and its rules are in [passkeys.md](docs/autofill/passkeys.md). `authpas
 
 ### Cloud storage
 
-`lib/cloud_storage/` implements `CloudStorageProvider` for Dropbox, Google Drive, OneDrive, WebDAV and AuthPass Cloud. Providers declare their auth style via `UserAuthenticationPrompt` (`OAuthTokenFlowPromptData` vs. `UrlUsernamePasswordPromptData`) and the shared UI in `cloud_storage_ui*.dart` renders the right flow — a new provider should not need its own auth screen.
+`lib/cloud_storage/` implements `CloudStorageProvider` for Dropbox, Google Drive, OneDrive, WebDAV and AuthPass Cloud. Providers declare their auth style via `UserAuthenticationPrompt` (`OAuthTokenFlowPromptData`, `OAuthBrowserPromptData` or `UrlUsernamePasswordPromptData`) and the shared UI in `cloud_storage_ui*.dart` renders the right flow — a new provider should not need its own auth screen.
+
+Google Drive has two providers with the same id: `GoogleDriveProvider` uses the Google Sign-In plugin, `GoogleDriveBrowserProvider` the user's browser on Windows and Linux. The second one needs `googleDesktopClientId` and `googleDesktopClientSecret` in `EnvSecrets`, from an OAuth client of the type "Desktop app". Without them it isn't offered.
 
 ### Analytics
 
@@ -122,6 +124,14 @@ The mail of AuthPass Cloud is in `lib/ui/screens/mail/`. Its places are the inbo
 An entry opens in `EntryView` (`lib/ui/screens/entry_view.dart`), which only reads and copies. `EntryDetails` is the form behind the Edit button, and what a new entry starts with.
 
 The page about a vault is `ManageFileScreen`, with its parts in `lib/ui/screens/vault/`. `AppNavigation.showVault` leads to it. What it says about the master password (`MasterPasswordRating`) stays in memory: never log it, and never store it unencrypted. `VaultProtection` (`lib/bloc/kdbx/vault_protection.dart`) is how much work a guess takes. Change it only with `KdbxBloc.saveFile(updateProtection:)`, which undoes it if saving fails.
+
+A new vault starts with `CreateFile`, which suggests five words (`Passphrase` in `lib/utils/passphrase.dart`) and has them typed once. `OnboardingProgress` (`lib/bloc/onboarding_progress.dart`) counts the steps, only for the first vault. An event is a step and a fixed outcome, never anything about the password.
+
+What is left to do after that is a `SetupTask` (`lib/bloc/kdbx/setup_progress.dart`): `SetupCard` suggests one at a time in the list, `SetupSettings` shows all of them. The app data keeps a `VaultSetup` only for a vault which was created here. Change it with `AppDataBloc.updateSetup`. Other vaults keep the older notices in the list.
+
+`FirstLoginScreen` is the short form for the first login. A site which `LoginSite` (`lib/utils/login_site.dart`) knows gets the address of its sign-in page, as AutoFill finds logins by address. `AutofillSetupScreen` then leads to turning on AutoFill and to trying it. Ask with `AutofillSwitch.isOnHere`, which knows the system and Chrome.
+
+`SecondPlaceScreen` leads to AuthPass Cloud first, and carries on by itself once the link in the email is opened. `FileSourceCloudStorage` keeps the copy for reading offline in the persistent directory, never in a temporary one. `PaperSheet` (`lib/ui/screens/paper/`) is a sheet to write the master password on. It never has the password itself.
 
 Show the picture of an entry with `EntryAvatar` (`lib/ui/widgets/entry_avatar.dart`). Sort titles with `foldForSorting` (`lib/utils/text_sort.dart`), which ignores accents.
 

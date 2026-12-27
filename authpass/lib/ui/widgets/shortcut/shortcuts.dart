@@ -30,7 +30,7 @@ final defaultAuthPassShortcuts = [
     ),
     linux: _newEntryWithControl,
     windows: _newEntryWithControl,
-    intent: NewEntryIntent(),
+    intent: const NewEntryIntent(),
     label: (loc) => loc.addNewPassword,
     // Browsers open a new window instead.
     isAvailable: (_, {required isWeb}) => !isWeb,

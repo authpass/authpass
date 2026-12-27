@@ -24,6 +24,8 @@ const _unverifiedLegacyMetadata = <String, dynamic>{'legacyCache': true};
 
 const _headerSize = 2 * Uint32List.bytesPerElement;
 
+const _cacheName = 'cloud_storage_cache'; // NON-NLS
+
 const _stagingPrefix = '.cloud-cache-'; // NON-NLS
 const _stagedName = 'record'; // NON-NLS
 
@@ -36,9 +38,15 @@ class FileSourceCloudStorage extends FileSource {
     super.initialCachedContent,
   });
 
-  Future<Directory> _getCacheDir() => provider.pathUtil.getTemporaryDirectory(
-    subNamespace: 'cloud_storage_cache',
+  /// Without a connection, this copy is all there is. So it must not be where
+  /// the system cleans up.
+  Future<Directory> _getCacheDir() => provider.pathUtil.getPersistentDirectory(
+    subNamespace: _cacheName,
   );
+
+  /// Where the copy was before version 2.0. It moves with the next write.
+  Future<Directory> _getOldCacheDir() =>
+      provider.pathUtil.getTemporaryDirectory(subNamespace: _cacheName);
 
   final CloudStorageProvider provider;
 
@@ -98,9 +106,12 @@ class FileSourceCloudStorage extends FileSource {
   @NonNls
   File _cacheFile(Directory cacheDir) => cacheDir.childFile('$uuid.cache-v2');
 
+  Future<FileContent?> _readCache() async =>
+      await _readCacheFrom(await _getCacheDir()) ??
+      await _readCacheFrom(await _getOldCacheDir());
+
   @NonNls
-  Future<FileContent?> _readCache() async {
-    final directory = await _getCacheDir();
+  Future<FileContent?> _readCacheFrom(Directory directory) async {
     final file = _cacheFile(directory);
     if (file.existsSync()) {
       final record = await file.readAsBytes();
@@ -165,9 +176,12 @@ class FileSourceCloudStorage extends FileSource {
         e,
         stackTrace,
       );
-      throw LoadFileException(
-        'Error while loading from cloud storage. ${toStringDisplay()} ${cachedVersion != null ? 'Using cached version!' : ''}',
-      ).causedBy(e, stackTrace);
+      final message =
+          'Error while loading from cloud storage. ${toStringDisplay()} ${cachedVersion != null ? 'Using cached version!' : ''}'; // NON-NLS
+      throw (e is StorageSignInRequiredException
+              ? StorageSignInRequiredException(message)
+              : LoadFileException(message))
+          .causedBy(e, stackTrace);
     } catch (e, stackTrace) {
       _logger.severe(
         'Error while loading file from provider ${toString()}',
@@ -175,6 +189,26 @@ class FileSourceCloudStorage extends FileSource {
         stackTrace,
       );
       rethrow;
+    }
+  }
+
+  /// Removes the copy for reading offline, because nobody wants the vault here
+  /// any more.
+  Future<void> deleteCache() async {
+    await _deleteCacheFrom(await _getCacheDir());
+    await _deleteCacheFrom(await _getOldCacheDir());
+  }
+
+  @NonNls
+  Future<void> _deleteCacheFrom(Directory directory) async {
+    for (final file in [
+      _cacheFile(directory),
+      directory.childFile('$uuid.kdbx'),
+      directory.childFile('$uuid.kdbx.json'),
+    ]) {
+      if (file.existsSync()) {
+        await file.delete();
+      }
     }
   }
 
@@ -206,6 +240,7 @@ class FileSourceCloudStorage extends FileSource {
         directoryPrefix: _stagingPrefix,
         stagedName: _stagedName,
       );
+      await _deleteCacheFrom(await _getOldCacheDir());
     } catch (e, stackTrace) {
       _logger.severe('Error while writing cache for $uuid', e, stackTrace);
     } finally {

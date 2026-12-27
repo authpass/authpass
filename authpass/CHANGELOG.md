@@ -9,14 +9,17 @@ release notes. Untagged entries go everywhere.
 * A new look on every platform, in light and dark.
 * Everything is one tap away. Better search, and favorites.
 * Entries open for reading. One tap copies.
-* [android, ios] Swipe an entry right to copy its password, left for the username.
-* See how safe a vault is, and which passwords are weak or reused.
+* [android, ios] Swipe right to copy a password, left for the username.
+* See how safe a vault is, and which passwords are weak.
 * AuthPass Cloud mail shows codes and links right away.
+* Help with your first vault, step by step.
 * Databases are now called vaults.
 * Fix wrong one-time codes for some tokens.
 * [android] Fix unreadable AutoFill menus in dark mode.
 * [linux] Usage statistics include the name of your Linux distribution and desktop. You can turn them off in the settings.
+* [linux] Fix the Snap, which didn't start. It is only for Intel and AMD processors.
 * [linux, macos, windows] New shortcuts for adding an entry, generating a password and copying. The start page lists the most useful ones.
+* [linux, windows] Google Drive works again. You sign in with your browser.
 * [linux] Fill logins and one-time codes in Chrome with the AuthPass extension. Needs Chrome from google.com. Not in the Snap or Flatpak.
 * [macos, windows] Chrome: AuthPass can remember another address of the same website, but no longer a different website. You can still add one to the entry.
 * [web] Fix opening and saving vaults in the KDBX 3 format that have attachments.

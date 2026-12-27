@@ -1,10 +1,16 @@
 import 'package:flutter/widgets.dart';
+import 'package:kdbx/kdbx.dart';
 
 class SearchIntent extends Intent {
   const SearchIntent();
 }
 
-class NewEntryIntent extends Intent {}
+class NewEntryIntent extends Intent {
+  const NewEntryIntent({this.fillIn});
+
+  /// Adds what somebody typed already, before the form opens.
+  final void Function(KdbxEntry entry)? fillIn;
+}
 
 class EditEntryIntent extends Intent {}
 
