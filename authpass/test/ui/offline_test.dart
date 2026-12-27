@@ -12,6 +12,7 @@ import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/offline_copy.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:clock/clock.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
@@ -442,6 +443,18 @@ void main() {
   });
 
   group('a vault in the list of recent ones', () {
+    setUp(() {
+      // On Linux, the page to choose a vault tries to use the key store.
+      const channel = MethodChannel('biometric_storage');
+      final messenger =
+          TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger
+            ..setMockMethodCallHandler(
+              channel,
+              (call) async => call.method == 'init' ? true : null,
+            );
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    });
+
     Future<void> tapRecent(WidgetTester tester) async {
       final source = harness.sources.single;
       await show(
