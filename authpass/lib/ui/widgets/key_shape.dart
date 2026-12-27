@@ -19,7 +19,7 @@ class KeyShape extends StatelessWidget {
   final KeyBand top;
   final KeyBand middle;
 
-  /// Without it, only the teeth of the key are left.
+  /// Without it, this part of the key is lower and empty.
   final KeyBand? bottom;
 
   /// The width of the key around [context].
@@ -62,7 +62,18 @@ class KeyShape extends StatelessWidget {
                 ),
                 // Not the other way round, because it sets the size.
                 bottom ??
-                    SizedBox(height: _teeth.height + 8, width: double.infinity),
+                    DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: Theme.of(context).colorScheme.keyBottom,
+                        shape: const KeyBandBorder(
+                          position: KeyBandPosition.bottom,
+                        ),
+                      ),
+                      child: SizedBox(
+                        height: _teeth.height + 8,
+                        width: double.infinity,
+                      ),
+                    ),
               ],
             ),
           ],

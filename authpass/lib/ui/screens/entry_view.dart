@@ -33,10 +33,18 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 /// Shows an entry for reading and copying, without a way to change it by
 /// accident. The user name, the password and the code are the key.
 class EntryView extends StatefulWidget {
-  const EntryView({super.key, required this.vm, required this.onEdit});
+  const EntryView({
+    super.key,
+    required this.vm,
+    required this.onEdit,
+    this.onAddWebsite,
+  });
 
   final EntryViewModel vm;
   final VoidCallback onEdit;
+
+  /// Null if there is no point in adding one, as in the recycle bin.
+  final VoidCallback? onAddWebsite;
 
   @override
   State<EntryView> createState() => _EntryViewState();
@@ -277,6 +285,8 @@ class _EntryViewState extends State<EntryView> {
                         ? _codeBand(codeKey)
                         : urlInKey
                         ? _websiteBand(urlKey)
+                        : _entry.getString(urlKey).isNullOrEmpty()
+                        ? _addWebsiteBand(urlKey)
                         : null,
                   ),
                   const SizedBox(height: 12),
@@ -413,6 +423,24 @@ class _EntryViewState extends State<EntryView> {
       );
     },
   );
+
+  /// AutoFill finds a login by its website.
+  KeyBand? _addWebsiteBand(KdbxKey key) {
+    final onAddWebsite = widget.onAddWebsite;
+    if (onAddWebsite == null) {
+      return null;
+    }
+    return KeyBand(
+      position: KeyBandPosition.bottom,
+      onTap: onAddWebsite,
+      trailing: const [Icon(AppIcons.add, size: 20)],
+      child: _bandText(
+        key,
+        _label(key),
+        _FittedText(AppLocalizations.of(context).entryAddWebsite),
+      ),
+    );
+  }
 
   KeyBand _websiteBand(KdbxKey key) {
     final loc = AppLocalizations.of(context);
