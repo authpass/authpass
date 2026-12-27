@@ -394,6 +394,13 @@ class KdbxOpenedFile {
   // A reload accepts origin changes into the open KDBX without replacing its
   // header. Keep the revision for subsequent saves separate from mirror bytes.
   final FileContent _acceptedOrigin;
+
+  /// Whether AuthPass can save a new passkey here at all. Whether it can do so
+  /// right now is up to [KdbxBloc.canAddSavedEntry].
+  bool get canTakePasskeys =>
+      fileSource.supportsWrite &&
+      openedFile.autofillEnabledOrDefault &&
+      kdbxFile.duplicateUuidsOnOpen.isEmpty;
 }
 
 /// What [KdbxBloc.createEntry] knows about an entry it created, to tell later
@@ -882,7 +889,11 @@ class KdbxBloc {
     final isAutofillEnabled = newFile.openedFile.autofillEnabledOrDefault;
     if (wasAutofillEnabled != isAutofillEnabled) {
       if (isAutofillEnabled) {
-        await _mirrorFile(newFile.openedFile, newFile.kdbxFileContent.content);
+        await _mirrorFile(
+          newFile.openedFile,
+          newFile.kdbxFileContent.content,
+          canTakePasskeys: newFile.canTakePasskeys,
+        );
       }
       await _publishAutofillIdentities();
     }
@@ -1567,6 +1578,9 @@ class KdbxBloc {
       }
     }
 
+    final recent = _hasAutofillMirror
+        ? (await appDataBloc.load()).previousFiles
+        : null;
     final openedFile = await appDataBloc.openedFile(
       file,
       name: kdbxFile.body.meta.databaseName.get(),
@@ -1605,6 +1619,17 @@ class KdbxBloc {
         await _addToQuickUnlock(file, kdbxFile, epoch);
       }
       final current = _openedFileFor(kdbxFile);
+      if (recent != null && current != null) {
+        await _replaceAutofillCopies(current, [
+          for (final old in recent) ...[
+            if (old.uuid != openedFile.uuid &&
+                old.isSameFileAs(openedFile)) ...[
+              old.uuid,
+            ],
+          ],
+        ]);
+        await _removeUnknownAutofillCopies();
+      }
       if (_hasAutofillMirror && current != null) {
         final uuid = current.openedFile.uuid;
         if (current.openedFile.autofillEnabledOrDefault) {
@@ -1636,6 +1661,60 @@ class KdbxBloc {
       }
     }
     return kdbxOpenedFile;
+  }
+
+  /// Nothing updates a copy whose vault is not in the app data any more: the user
+  /// forgot it, or the app ended before [_replaceAutofillCopies].
+  Future<void> _removeUnknownAutofillCopies() async {
+    try {
+      final manifest = await autofillMirror.readManifest();
+      final known = {
+        for (final file in (await appDataBloc.load()).previousFiles) ...[
+          file.uuid,
+        ],
+        for (final file in _openedFiles.value.values) ...[
+          file.openedFile.uuid,
+        ],
+      };
+      for (final entry in manifest.entries) {
+        if (!known.contains(entry.fileUuid) &&
+            !await _removeAutofillCopy(
+              entry.fileUuid,
+              removeKeyOnFailure: true,
+            )) {
+          await _changeAutofillCopiesToRemove(
+            (uuids) => uuids.add(entry.fileUuid),
+          );
+        }
+      }
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to check the AutoFill copies.', e, stackTrace);
+    }
+  }
+
+  /// The user chose the file of [opened] again, which gave it another uuid. The
+  /// copies under the [old] ones would never be updated again.
+  Future<void> _replaceAutofillCopies(
+    KdbxOpenedFile opened,
+    List<String> old,
+  ) async {
+    for (final uuid in old) {
+      if (_openedFiles.value.values.any(
+        (file) => file.openedFile.uuid == uuid,
+      )) {
+        continue;
+      }
+      // First, so that the extension adds nothing more under this uuid.
+      if (!await _removeAutofillCopy(uuid, removeKeyOnFailure: true)) {
+        await _changeAutofillCopiesToRemove((uuids) => uuids.add(uuid));
+      }
+      // The place could have another vault by now.
+      await autofillMirror.moveWaitingPasskeys(
+        uuid,
+        opened.openedFile.uuid,
+        onlyFor: opened.kdbxFile,
+      );
+    }
   }
 
   /// Saves which were interrupted before they changed the open file, and which
@@ -2338,14 +2417,22 @@ class KdbxBloc {
         !current.openedFile.autofillEnabledOrDefault) {
       return;
     }
-    await _mirrorFile(current.openedFile, bytes);
+    await _mirrorFile(
+      current.openedFile,
+      bytes,
+      canTakePasskeys: current.canTakePasskeys,
+    );
     await _publishAutofillIdentities();
   }
 
   /// Writes the copy and the cached key, without asking whether it should.
   ///
   /// Never fatal: a publication failure leaves the prior revision available.
-  Future<void> _mirrorFile(OpenedFile openedFile, Uint8List bytes) async {
+  Future<void> _mirrorFile(
+    OpenedFile openedFile,
+    Uint8List bytes, {
+    required bool canTakePasskeys,
+  }) async {
     if (_autofillRevocations.containsKey(openedFile.uuid)) {
       return;
     }
@@ -2366,6 +2453,7 @@ class KdbxBloc {
         name: openedFile.name,
         credentials: _autofillKeys[bytes],
         bytes: bytes,
+        canTakePasskeys: canTakePasskeys,
       );
     } catch (e, stackTrace) {
       _logger.warning('Unable to update the autofill mirror.', e, stackTrace);
@@ -2412,7 +2500,20 @@ class KdbxBloc {
             file.openedFile.uuid: file.kdbxFile,
           },
       };
-      await autofillIdentities.publish(enabled);
+      await autofillIdentities.publish(
+        enabled,
+        waiting: {
+          for (final uuid in enabled.keys) ...{
+            uuid: [
+              for (final passkey in await autofillMirror.waitingPasskeys(
+                uuid,
+              )) ...[
+                passkey.entry,
+              ],
+            ],
+          },
+        },
+      );
     } catch (e, stackTrace) {
       _logger.warning(
         'Unable to refresh the autofill suggestions.',
@@ -3973,6 +4074,7 @@ class KdbxBloc {
         }
         rethrow;
       }
+      await autofillMirror.moveWaitingPasskeys(oldUuid, moved.openedFile.uuid);
       await _syncAutofillMirror(moved, moved.kdbxFileContent.content);
       if (!revoked) {
         await _reportAutofillCopiesLeft({oldUuid});

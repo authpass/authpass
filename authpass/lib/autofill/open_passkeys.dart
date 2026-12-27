@@ -5,7 +5,6 @@ import 'package:authpass_passkey/new_passkey_request.dart';
 import 'package:authpass_passkey/passkey.dart';
 import 'package:clock/clock.dart';
 import 'package:kdbx/kdbx.dart';
-import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 /// Why no passkey was created. The native sides have a message for each.
 enum NewPasskeyProblem {
@@ -27,11 +26,6 @@ class OpenPasskeys {
   OpenPasskeys(this._bloc);
 
   final KdbxBloc _bloc;
-
-  static final _unsafe = RegExp(
-    r'[\x00-\x1f\x7f-\x9f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060' // NON-NLS
-    r'\u2066-\u2069\ufeff]', // NON-NLS
-  );
 
   /// How long loading the current vault may take before creating a passkey.
   static const refreshLimit = Duration(seconds: 50);
@@ -108,30 +102,14 @@ class OpenPasskeys {
     // Nothing may fail after the vault was saved.
     final response = await respond(passkey);
     final saved = await _bloc.addSavedEntry(file, (entry) {
-      entry
-        ..setString(KdbxKeyCommon.TITLE, PlainValue(request.rpId))
-        ..setString(KdbxKeyCommon.USER_NAME, PlainValue(passkey.username))
-        ..setString(
-          KdbxKeyCommon.URL,
-          PlainValue('https://${request.rpId}'), // NON-NLS
-        );
-      KdbxPasskey.write(entry, passkey, origin: createdAt);
+      KdbxPasskey.writeNew(entry, passkey, origin: createdAt);
     });
     return saved ? (response, null) : (null, NewPasskeyProblem.failed);
   }
 
-  /// The system can lose the answer after the vault was saved, for example when
-  /// Android ends the browser's dialog to free memory, or when the user closes
-  /// the window on a Mac. The site never saw that passkey and does not list it,
-  /// so trying again returns it instead of refusing. Only for a short time:
-  /// later on, the user expects a new key.
-  bool _isRetry(KdbxEntry entry, String createdAt) {
-    final created = entry.times.creationTime.get();
-    return created != null &&
-        clock.now().difference(created).abs() < const Duration(minutes: 10) &&
-        plain(entry, KdbxPasskey.origin) == createdAt &&
-        _bloc.canAddSavedEntry(entry.file);
-  }
+  bool _isRetry(KdbxEntry entry, String createdAt) =>
+      KdbxPasskey.isRetry(entry, origin: createdAt, now: clock.now()) &&
+      _bloc.canAddSavedEntry(entry.file);
 
   static String? plain(KdbxEntry entry, KdbxKey key) {
     try {
@@ -141,14 +119,7 @@ class OpenPasskeys {
     }
   }
 
-  @NonNls
-  static String oneLine(String? text) =>
-      (text ?? '').replaceAll(_unsafe, '').trim();
+  static String oneLine(String? text) => NewPasskeyRequest.oneLine(text);
 
-  static String clean(String? text) {
-    final value = oneLine(text);
-    return value.length <= 100
-        ? value
-        : String.fromCharCodes(value.runes.take(100));
-  }
+  static String clean(String? text) => NewPasskeyRequest.cleanName(text);
 }

@@ -4056,6 +4056,53 @@
   "@databaseAutofillCopyNotRemoved": {
     "description": "Shown briefly after a database was closed or saved to another place. That worked, but the copy described in databaseAutofillCopyWarning is still there."
   },
+  "newPasskeyNotSaved": "A new passkey could not be saved in “{vaultName}” yet. Until then it only works on this device. AuthPass tries again when you return to the app.",
+  "@newPasskeyNotSaved": {
+    "description": "Shown briefly on an iPhone or iPad. The user created a passkey with AutoFill, which AuthPass adds to the vault later. That did not work now, for example without an internet connection.",
+    "placeholders": {
+      "vaultName": {
+        "type": "String"
+      }
+    }
+  },
+  "newPasskeyNotAllowed": "A new passkey can't be saved in “{vaultName}”. Turn on AutoFill for this vault, and check that AuthPass can change the vault.",
+  "@newPasskeyNotAllowed": {
+    "description": "Shown briefly on an iPhone or iPad. The user created a passkey with AutoFill, which AuthPass adds to the vault later. That is not possible now, because AutoFill was turned off for the vault or the vault is read-only.",
+    "placeholders": {
+      "vaultName": {
+        "type": "String"
+      }
+    }
+  },
+  "newPasskeyVaultTitle": "Add passkey to this vault?",
+  "@newPasskeyVaultTitle": {
+    "description": "Title of a question on an iPhone or iPad. AuthPass does not know for sure which vault a new passkey belongs to."
+  },
+  "newPasskeyVaultBody": "You created a passkey for {website} in a vault that isn't open. “{vaultName}” seems to be the same vault or a copy of it. Add the passkey there? Everyone who can open “{vaultName}” can then use it.",
+  "@newPasskeyVaultBody": {
+    "description": "Text of a question on an iPhone or iPad. The user created a passkey with AutoFill, but the vault it is for is not open, or was removed from the list of recent files.",
+    "placeholders": {
+      "website": {
+        "type": "String",
+        "example": "example.com"
+      },
+      "vaultName": {
+        "type": "String"
+      }
+    }
+  },
+  "newPasskeyVaultAdd": "Add passkey",
+  "@newPasskeyVaultAdd": {
+    "description": "Button which adds the new passkey to the vault."
+  },
+  "newPasskeyVaultNotNow": "Not now",
+  "@newPasskeyVaultNotNow": {
+    "description": "Button which leaves the new passkey out of the vault for now. AuthPass asks again another time."
+  },
+  "newPasskeyUnreadable": "AuthPass can't read a new passkey that wasn't in your vault yet. If you can't sign in to a website any more, create a new passkey there.",
+  "@newPasskeyUnreadable": {
+    "description": "Shown once on an iPhone or iPad. A passkey the user created with AutoFill is lost, for example because the device was restored from a backup before AuthPass could add the passkey to the vault."
+  },
   "databaseAutofillNeedsKdbx4": "AutoFill needs KDBX 4. Upgrade this vault below to use it.",
   "@databaseAutofillNeedsKdbx4": {
     "description": "Shown instead of the AutoFill switch for kdbx3 databases, which cannot be mirrored for the extension."

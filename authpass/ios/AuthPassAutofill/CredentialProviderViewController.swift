@@ -26,6 +26,21 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
     showPicker(for: serviceIdentifiers)
   }
 
+  /// The list for a website or app which also accepts a passkey.
+  override func prepareCredentialList(
+    for serviceIdentifiers: [ASCredentialServiceIdentifier],
+    requestParameters: ASPasskeyCredentialRequestParameters
+  ) {
+    let passkey = PasskeyQuery(
+      site: requestParameters.relyingPartyIdentifier,
+      clientDataHash: requestParameters.clientDataHash,
+      allowed: requestParameters.allowedCredentials,
+      suggestion: nil)
+    let site = ASCredentialServiceIdentifier(identifier: passkey.site, type: .domain)
+    showPicker(
+      for: serviceIdentifiers.isEmpty ? [site] : serviceIdentifiers, passkey: passkey)
+  }
+
   /// Reached when the user taps one of our QuickType suggestions.
   ///
   /// Registering an identity buys the suggestion, not the fill. iOS asks
@@ -35,23 +50,49 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
   /// controller nothing has populated, and the user sees a blank screen after
   /// tapping their own credential.
   override func prepareInterfaceToProvideCredential(for credentialRequest: ASCredentialRequest) {
-    showPicker(for: [credentialRequest.credentialIdentity.serviceIdentifier])
+    let site = credentialRequest.credentialIdentity.serviceIdentifier
+    switch credentialRequest.type {
+    case .password:
+      showPicker(for: [site])
+    case .passkeyAssertion:
+      // Only the passkey the user tapped can answer, never a list.
+      guard let request = credentialRequest as? ASPasskeyCredentialRequest,
+        let identity = request.credentialIdentity as? ASPasskeyCredentialIdentity,
+        let entry = PasskeyQuery.Entry(recordIdentifier: identity.recordIdentifier)
+      else { return cancel(.failed) }
+      showPicker(
+        for: [site],
+        passkey: PasskeyQuery(
+          site: identity.relyingPartyIdentifier, clientDataHash: request.clientDataHash,
+          allowed: [identity.credentialID], suggestion: entry))
+    default:
+      // One-time codes, and whatever later versions of iOS add.
+      cancel(.failed)
+    }
   }
 
-  private func showPicker(for serviceIdentifiers: [ASCredentialServiceIdentifier]) {
+  private func showPicker(
+    for serviceIdentifiers: [ASCredentialServiceIdentifier], passkey: PasskeyQuery? = nil
+  ) {
     let attempt = AutofillOutcomes.Attempt()
     let list = CredentialListViewController(
       attempt: attempt,
       engine: engine,
       serviceIdentifiers: serviceIdentifiers,
+      passkey: passkey,
       onPick: { [weak self] credential in
         guard let self else { return }
         self.extensionContext.completeRequest(withSelectedCredential: credential)
         attempt.finish(.submitted)
       },
+      onSign: { [weak self] credential in
+        guard let self else { return }
+        self.extensionContext.completeAssertionRequest(using: credential)
+        attempt.finish(.submitted)
+      },
       onCancel: { [weak self] in
         attempt.finish(.cancelled)
-        self?.cancel()
+        self?.cancel(.userCanceled)
       }
     )
 
@@ -72,12 +113,41 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
   }
 
   /// The fast path arrives in phase 2. Until then always ask for UI, which is
-  /// the sanctioned way to bail out of this callback.
+  /// the sanctioned way to bail out of this callback. A passkey always needs it,
+  /// for Face ID.
   override func provideCredentialWithoutUserInteraction(for credentialRequest: ASCredentialRequest) {
-    extensionContext.cancelRequest(
-      withError: NSError(
-        domain: ASExtensionErrorDomain,
-        code: ASExtensionError.userInteractionRequired.rawValue))
+    cancel(.userInteractionRequired)
+  }
+
+  /// The user chose AuthPass to save a new passkey.
+  override func prepareInterface(forPasskeyRegistration registrationRequest: ASCredentialRequest) {
+    guard let request = registrationRequest as? ASPasskeyCredentialRequest,
+      let identity = request.credentialIdentity as? ASPasskeyCredentialIdentity
+    else { return cancel(.failed) }
+    var excluded: [Data] = []
+    if #available(iOS 18.0, *) {
+      excluded = request.excludedCredentials?.map(\.credentialID) ?? []
+    }
+    let passkey = NewPasskey(
+      site: identity.relyingPartyIdentifier, account: identity.userName,
+      userHandle: identity.userHandle, clientDataHash: request.clientDataHash,
+      algorithms: request.supportedAlgorithms.map(\.rawValue), excluded: excluded)
+    let screen = NewPasskeyViewController(passkey: passkey, engine: engine) { [weak self] outcome in
+      guard let self else { return }
+      switch outcome {
+      case .created(let credential):
+        self.extensionContext.completeRegistrationRequest(using: credential)
+      case .registered:
+        if #available(iOS 18.0, *) {
+          self.cancel(.matchedExcludedCredential)
+        } else {
+          self.cancel(.failed)
+        }
+      case .cancelled:
+        self.cancel(.userCanceled)
+      }
+    }
+    install(UINavigationController(rootViewController: screen))
   }
 
   private func install(_ child: UIViewController) {
@@ -88,14 +158,12 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
     child.didMove(toParent: self)
   }
 
-  private func cancel() {
+  private func cancel(_ code: ASExtensionError.Code) {
     if isConfiguring {
       extensionContext.completeExtensionConfigurationRequest()
       return
     }
     extensionContext.cancelRequest(
-      withError: NSError(
-        domain: ASExtensionErrorDomain,
-        code: ASExtensionError.userCanceled.rawValue))
+      withError: NSError(domain: ASExtensionErrorDomain, code: code.rawValue))
   }
 }

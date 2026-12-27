@@ -2,6 +2,7 @@ import 'package:authpass/autofill/mac_autofill.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_passkey/passkey.dart';
+import 'package:authpass_passkey/waiting_passkey.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:flutter/services.dart';
 import 'package:kdbx/kdbx.dart';
@@ -65,7 +66,13 @@ class AutofillIdentities {
   ///
   /// Replace rather than merge: this is the only moment the whole set is known,
   /// and an entry the user deleted has to stop being offered.
-  Future<void> publish(Map<String, KdbxFile> filesByUuid) async {
+  ///
+  /// [waiting] are the new passkeys which the extension created for these vaults
+  /// and which are not in them yet.
+  Future<void> publish(
+    Map<String, KdbxFile> filesByUuid, {
+    Map<String, List<KdbxEntry>> waiting = const {},
+  }) async {
     if (!_isAvailable) {
       return;
     }
@@ -89,22 +96,27 @@ class AutofillIdentities {
           continue;
         }
         final user = entry.getString(KdbxKeyCommon.USER_NAME)?.getText() ?? '';
-        for (final host in _hostsOf(entry)) {
-          identities.add({
-            'serviceIdentifier': host, // NON-NLS
-            'user': user, // NON-NLS
-            'recordIdentifier': recordIdentifier(
-              file.key,
-              entry.uuid.uuid,
-            ), // NON-NLS
-          });
-        }
-        // The extension for iOS cannot sign in with passkeys yet.
-        if (macAutofill != null) {
-          final passkey = _passkeyIdentity(file.key, entry, user);
-          if (passkey != null) {
-            passkeys.add(passkey);
+        if (!KdbxPasskey.isWithoutPassword(entry)) {
+          for (final host in _hostsOf(entry)) {
+            identities.add({
+              'serviceIdentifier': host, // NON-NLS
+              'user': user, // NON-NLS
+              'recordIdentifier': recordIdentifier(
+                file.key,
+                entry.uuid.uuid,
+              ), // NON-NLS
+            });
           }
+        }
+        final passkey = _passkeyIdentity(file.key, entry, user);
+        if (passkey != null) {
+          passkeys.add(passkey);
+        }
+      }
+      for (final entry in waiting[file.key] ?? const <KdbxEntry>[]) {
+        final passkey = _passkeyIdentity(file.key, entry, '');
+        if (passkey != null && !WaitingPasskey.isIn(file.value, entry)) {
+          passkeys.add(passkey);
         }
       }
     }

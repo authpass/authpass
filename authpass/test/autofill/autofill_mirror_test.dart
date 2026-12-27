@@ -101,6 +101,25 @@ void main() {
     );
   });
 
+  test('tells the extension which vaults can take a passkey', () async {
+    expect(
+      (await mirror.readManifest()).entries.single.canTakePasskeys,
+      isFalse,
+    );
+    final second = await saveRevision('After');
+    await mirror.syncFile(
+      fileUuid: 'one',
+      name: 'Vault',
+      credentials: second.credentials,
+      bytes: second.bytes,
+      canTakePasskeys: true,
+    );
+    expect(
+      (await mirror.readManifest()).entries.single.canTakePasskeys,
+      isTrue,
+    );
+  });
+
   test(
     'failed manifest publication leaves the vault readable and retryable',
     () async {

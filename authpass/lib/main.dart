@@ -5,6 +5,7 @@ import 'package:another_flushbar/flushbar_route.dart' as flushbar_route;
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/autofill/engine_probe.dart';
 import 'package:authpass/autofill/mac_passkeys.dart';
+import 'package:authpass/autofill/waiting_passkeys.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -344,6 +345,11 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   AndroidEngineProbe? _engineProbe;
   AndroidPopupSession? _popup;
   MacPasskeys? _macPasskeys;
+  late final _waitingPasskeys = WaitingPasskeys(
+    _deps.kdbxBloc,
+    onProblem: _newPasskeyProblem,
+    askForVault: _askForVaultOfPasskey,
+  );
   final _vaultLock = GlobalKey<AndroidVaultLockState>();
 
   GlobalKey<NavigatorState>? get _navigatorKey => widget.navigatorKey;
@@ -352,9 +358,49 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   void dispose() {
     _popup?.dispose();
     _macPasskeys?.dispose();
+    _waitingPasskeys.dispose();
     _engineProbe?.dispose();
     _lifecycleListener.dispose();
     super.dispose();
+  }
+
+  Future<bool?> _askForVaultOfPasskey(String website, String vaultName) async {
+    final context = _navigatorKey?.currentContext;
+    if (context == null) {
+      return null;
+    }
+    final loc = AppLocalizations.of(context);
+    return DialogUtils.showConfirmDialogOrNull(
+      context: context,
+      params: ConfirmDialogParams(
+        title: loc.newPasskeyVaultTitle,
+        content: loc.newPasskeyVaultBody(website, vaultName),
+        positiveButtonText: loc.newPasskeyVaultAdd,
+        negativeButtonText: loc.newPasskeyVaultNotNow,
+      ),
+    );
+  }
+
+  void _newPasskeyProblem(WaitingPasskeyProblem problem, String vaultName) {
+    final context = _navigatorKey?.currentContext;
+    if (context == null) {
+      return;
+    }
+    final loc = AppLocalizations.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          switch (problem) {
+            WaitingPasskeyProblem.notSaved => loc.newPasskeyNotSaved(vaultName),
+            WaitingPasskeyProblem.notAllowed => loc.newPasskeyNotAllowed(
+              vaultName,
+            ),
+            WaitingPasskeyProblem.unreadable => loc.newPasskeyUnreadable,
+          },
+        ),
+        duration: const Duration(seconds: 10),
+      ),
+    );
   }
 
   @override
@@ -385,10 +431,12 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
       unawaited(passkeys.start());
     }
     unawaited(_deps.kdbxBloc.refreshAutofill());
+    _waitingPasskeys.start();
     _lifecycleListener = AppLifecycleListener(
       onResume: () {
         unawaited(_deps.kdbxBloc.refreshAutofill());
         unawaited(_macPasskeys?.listen());
+        unawaited(_waitingPasskeys.resume());
         unawaited(_deps.analytics.collectAutofillOutcomes());
       },
     );

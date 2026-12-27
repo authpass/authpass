@@ -3389,6 +3389,34 @@ class AppLocalizationsTr extends AppLocalizations {
       'The encrypted copy kept for AutoFill could not be removed. AuthPass will try again later.';
 
   @override
+  String newPasskeyNotSaved(String vaultName) {
+    return 'A new passkey could not be saved in “$vaultName” yet. Until then it only works on this device. AuthPass tries again when you return to the app.';
+  }
+
+  @override
+  String newPasskeyNotAllowed(String vaultName) {
+    return 'A new passkey can\'t be saved in “$vaultName”. Turn on AutoFill for this vault, and check that AuthPass can change the vault.';
+  }
+
+  @override
+  String get newPasskeyVaultTitle => 'Add passkey to this vault?';
+
+  @override
+  String newPasskeyVaultBody(String website, String vaultName) {
+    return 'You created a passkey for $website in a vault that isn\'t open. “$vaultName” seems to be the same vault or a copy of it. Add the passkey there? Everyone who can open “$vaultName” can then use it.';
+  }
+
+  @override
+  String get newPasskeyVaultAdd => 'Add passkey';
+
+  @override
+  String get newPasskeyVaultNotNow => 'Not now';
+
+  @override
+  String get newPasskeyUnreadable =>
+      'AuthPass can\'t read a new passkey that wasn\'t in your vault yet. If you can\'t sign in to a website any more, create a new passkey there.';
+
+  @override
   String get databaseAutofillNeedsKdbx4 =>
       'AutoFill needs KDBX 4. Upgrade this vault below to use it.';
 

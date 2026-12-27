@@ -5493,6 +5493,48 @@ abstract class AppLocalizations {
   /// **'The encrypted copy kept for AutoFill could not be removed. AuthPass will try again later.'**
   String get databaseAutofillCopyNotRemoved;
 
+  /// Shown briefly on an iPhone or iPad. The user created a passkey with AutoFill, which AuthPass adds to the vault later. That did not work now, for example without an internet connection.
+  ///
+  /// In en, this message translates to:
+  /// **'A new passkey could not be saved in “{vaultName}” yet. Until then it only works on this device. AuthPass tries again when you return to the app.'**
+  String newPasskeyNotSaved(String vaultName);
+
+  /// Shown briefly on an iPhone or iPad. The user created a passkey with AutoFill, which AuthPass adds to the vault later. That is not possible now, because AutoFill was turned off for the vault or the vault is read-only.
+  ///
+  /// In en, this message translates to:
+  /// **'A new passkey can\'t be saved in “{vaultName}”. Turn on AutoFill for this vault, and check that AuthPass can change the vault.'**
+  String newPasskeyNotAllowed(String vaultName);
+
+  /// Title of a question on an iPhone or iPad. AuthPass does not know for sure which vault a new passkey belongs to.
+  ///
+  /// In en, this message translates to:
+  /// **'Add passkey to this vault?'**
+  String get newPasskeyVaultTitle;
+
+  /// Text of a question on an iPhone or iPad. The user created a passkey with AutoFill, but the vault it is for is not open, or was removed from the list of recent files.
+  ///
+  /// In en, this message translates to:
+  /// **'You created a passkey for {website} in a vault that isn\'t open. “{vaultName}” seems to be the same vault or a copy of it. Add the passkey there? Everyone who can open “{vaultName}” can then use it.'**
+  String newPasskeyVaultBody(String website, String vaultName);
+
+  /// Button which adds the new passkey to the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Add passkey'**
+  String get newPasskeyVaultAdd;
+
+  /// Button which leaves the new passkey out of the vault for now. AuthPass asks again another time.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get newPasskeyVaultNotNow;
+
+  /// Shown once on an iPhone or iPad. A passkey the user created with AutoFill is lost, for example because the device was restored from a backup before AuthPass could add the passkey to the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can\'t read a new passkey that wasn\'t in your vault yet. If you can\'t sign in to a website any more, create a new passkey there.'**
+  String get newPasskeyUnreadable;
+
   /// Shown instead of the AutoFill switch for kdbx3 databases, which cannot be mirrored for the extension.
   ///
   /// In en, this message translates to:
