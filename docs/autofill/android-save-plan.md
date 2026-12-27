@@ -345,6 +345,10 @@ The user pastes it on the next screen. Bitwarden has
   it copies nothing, even if the user then allows it for good. The app in front can
   read the clipboard without a paste. One wrong answer on a fake app would
   otherwise give it the password and the code.
+- **Not later in the same sign-in either.** On separate screens the username screen
+  decides: if it asked, the password screen copies nothing. A permission for an app
+  counts only once it is five minutes old, so store when it was given. Otherwise a
+  fake app could say "wrong password" and get the code with the second fill.
 - **Which code.** The one `KdbxTotp.preferredField` selects, made with `Totp.at` at
   the moment of the tap. If less than five seconds are left, copy the next one,
   because the next screen takes longer to load. Test this with real websites: a
@@ -366,9 +370,10 @@ Galaxy A54 said "copied to your connected devices" for passwords marked as a sec
 too. So there is a switch under Settings → AutoFill, **Copy one-time code after
 filling**. Store it as unset, on or off, like the switch for saving.
 
-Not decided yet: whether it starts on. Proposal: on, but only with the limit under
-*Where*. It is then of use without any setup, and never adds the code to a wrong
-answer. Without that limit it should start off.
+Not decided yet: whether it starts on. Proposal: on, but only with the two limits
+above. It is then of use without any setup, and never copies a code in a sign-in
+that needed the question. A fake app that stays allowed for longer still gets codes.
+Without the limits it should start off.
 
 Later: a row in the field for the code itself. That needs no clipboard, but the
 form must be recognized safely, and the row must stand for the login that was just
@@ -392,7 +397,8 @@ password field. The second one works, but the user has to choose the login again
 - **Password screen.** The first row continues with the login that was just used.
   Tapping it is still necessary. If "Show matching accounts" is off, which is the
   default, it says **Continue with the same login**, without a title or username.
-- **Finding it again.** Remember that login in memory only, as a hash like for
+- **Finding it again.** Remember that login only after its username was filled, never
+  after "Cancel". Keep it in memory only, as a hash like for
   [old suggestions](#1-old-suggestions). `findLogin` can't be used as it is: it
   looks only at logins which match the app or website, and one from the search
   usually doesn't. Skip that rule here, but not the others: the vault must still be
@@ -433,8 +439,9 @@ Rules:
   [part 3](#what-the-user-sees).
 - **The time limit is necessary.** Android keeps such a screen until its activity is
   gone. In a browser that can take days, and a password could be saved with a
-  username from long ago. The request has no time in it. So keep the time in memory
-  for each request id, and treat an unknown id as too old.
+  username from long ago. The request has no time in it. So keep the time, the app
+  and the website in memory for each request id, and treat an unknown id as too old.
+  The five minutes end with the request to save.
 - If there are several usernames, use the last one before the password.
 - Each answer replaces the client state. Parts 3, 4 and 7 all use it, so every
   answer must contain all of it. The docs don't say whether it reaches another
