@@ -58,11 +58,10 @@ class _MasterPasswordCheckState extends State<_MasterPasswordCheck> {
       return;
     }
     final kdbxBloc = context.read<KdbxBloc>();
-    unawaited(
-      kdbxBloc.masterPasswordTyped(
-        kdbxBloc.fileForKdbxFile(widget.file).fileSource,
-      ),
-    );
+    // Syncing can have replaced the file since. That must not end the check.
+    if (kdbxBloc.fileSourceForKdbxFile(widget.file) case final source?) {
+      unawaited(kdbxBloc.masterPasswordTyped(source));
+    }
     await MasterPasswordRating.rate(widget.file, _password.text);
     if (!mounted) {
       return;

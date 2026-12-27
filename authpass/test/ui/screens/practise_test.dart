@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
@@ -288,6 +290,51 @@ void main() {
       await tapText(tester, loc.practisePart);
       await tapText(tester, loc.practisePart);
       expect(find.text(loc.practiseNext('Dec 2, 2026')), findsOneWidget);
+    });
+  });
+
+  testWidgets('asks again after locking, but not once it is put off', (
+    tester,
+  ) async {
+    Future<void> lockAndUnlock() async {
+      final navigator = tester.state<NavigatorState>(
+        find.byType(Navigator).first,
+      );
+      await tester.runAsync(
+        () => harness.bloc.closeAllFiles(clearQuickUnlock: false),
+      );
+      unawaited(
+        navigator.pushAndRemoveUntil(SelectFileScreen.route(), (_) => false),
+      );
+      await tester.pump();
+      for (
+        var i = 0;
+        i < 300 && find.byType(SelectFileScreen).evaluate().isNotEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      await move(tester);
+      expect(harness.bloc.openedFiles.values, hasLength(1));
+    }
+
+    await atTime(() async {
+      await unlock(tester);
+      await lockAndUnlock();
+      expect(find.byType(PractiseScreen), findsOneWidget);
+      expect(setup().practiseAt, isNull);
+
+      await tapText(tester, loc.practiseLater);
+      await lockAndUnlock();
+      expect(find.byType(PractiseScreen), findsNothing);
+      expect(find.byType(MainAppScaffold), findsOneWidget);
+
+      now = now.add(const Duration(days: 1));
+      await lockAndUnlock();
+      expect(find.byType(PractiseScreen), findsOneWidget);
     });
   });
 
