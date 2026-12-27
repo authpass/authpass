@@ -657,7 +657,7 @@
   "@shareUsageStatistics": {
     "description": "Preference for sending app statistics to AuthPass"
   },
-  "shareUsageStatisticsDetails": "Send app version, platform, distribution and basic feature and error counts to AuthPass via Matomo. Vault contents, file names and error messages are excluded.",
+  "shareUsageStatisticsDetails": "Send app version, platform, distribution and basic feature and error counts to AuthPass via Matomo. On Linux, this includes the name of the Linux distribution and desktop. Vault contents, file names and error messages are excluded.",
   "@shareUsageStatisticsDetails": {
     "description": "Describes which data the optional app analytics include and exclude"
   },
