@@ -549,18 +549,14 @@ class AndroidPopupSession {
       return null;
     }
     final name = title.getText()?.trim() ?? '';
-    final unsafe = RegExp(r'[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069@]');
-    if (name.isEmpty ||
-        name.length > 48 ||
-        name.contains(RegExp(r'[/\\]')) ||
-        unsafe.hasMatch(name)) {
+    if (!AndroidAutofillRequest.canShowTitle(name)) {
       return null;
     }
     if (user == null || user is ProtectedValue) {
       return name;
     }
     final local = user.getText()?.split('@').first ?? '';
-    if (local.length < 3 || unsafe.hasMatch(local)) {
+    if (local.length < 3 || AndroidAutofillRequest.unsafe.hasMatch(local)) {
       return name;
     }
     return '$name · ${String.fromCharCode(local.runes.first)}•••';

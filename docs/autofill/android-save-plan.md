@@ -253,6 +253,9 @@ without a permission. Measured with an optimized build, five requests each.
 
 ## 3. Save after signing in
 
+[How it gets built](android-save-build.md): the pull requests, and what a review of
+them changed.
+
 ### What the user sees
 
 1. They type a login and submit it. Android asks "Save to AuthPass?".

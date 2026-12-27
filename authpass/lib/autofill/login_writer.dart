@@ -1,0 +1,301 @@
+import 'package:authpass/autofill/android_autofill.dart';
+import 'package:authpass/autofill/open_passkeys.dart';
+import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:flutter/foundation.dart';
+import 'package:kdbx/kdbx.dart';
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
+
+/// A login somebody typed into an app or website, and wants to keep. Only the
+/// two values, never anything else of the form.
+@immutable
+class TypedLogin {
+  TypedLogin({
+    required this.request,
+    required String username,
+    required this.password,
+  }) : username = OpenPasskeys.oneLine(username);
+
+  /// The native side verified which app or website this was.
+  final AndroidAutofillRequest request;
+
+  /// Can be empty, if the form has no username or it wasn't recognized.
+  final String username;
+  final String password;
+
+  // Never let the values get into a log or an error message.
+  @override
+  String toString() => nonNls('TypedLogin');
+}
+
+/// What has to be decided before a login can be saved, or how that ended.
+sealed class LoginAnswer {
+  const LoginAnswer();
+}
+
+/// Android doesn't say for sure which app or website this is, or the website
+/// isn't encrypted. Trying again doesn't help.
+class LoginIsRefused extends LoginAnswer {
+  const LoginIsRefused();
+}
+
+/// Nothing is saved for this account yet.
+class LoginIsNew extends LoginAnswer {
+  const LoginIsNew();
+}
+
+/// The same username and password are saved already.
+class LoginIsSame extends LoginAnswer {
+  const LoginIsSame();
+}
+
+/// This account is saved with another password. More than one if the user has
+/// several entries for it. Never choose one for them.
+class LoginIsKnown extends LoginAnswer {
+  const LoginIsKnown(this.entries);
+
+  final List<KnownLogin> entries;
+}
+
+/// The vault has the login now.
+class LoginIsSaved extends LoginAnswer {
+  const LoginIsSaved(this.handle);
+
+  final String handle;
+}
+
+class LoginFailed extends LoginAnswer {
+  const LoginFailed(this.problem);
+
+  final SavedEntryProblem problem;
+}
+
+/// What the window shows about an entry before its password is replaced.
+class KnownLogin {
+  const KnownLogin({
+    required this.handle,
+    required this.title,
+    required this.username,
+    required this.vault,
+  });
+
+  final String handle;
+  final String title;
+  final String username;
+  final String vault;
+}
+
+/// Saves a login from another app into the open vaults.
+///
+/// Never log or throw anything that contains a login or an entry.
+class LoginWriter {
+  LoginWriter(this._bloc);
+
+  final KdbxBloc _bloc;
+
+  // An entry is only named by its ids, so that nothing here keeps a closed vault
+  // in memory.
+  final _handles = <String, _KnownEntry>{};
+
+  /// The open vaults which can take a new login.
+  Iterable<KdbxFile> vaults() => AndroidAutofillRequest.eligibleVaults(
+    _bloc,
+  ).where(_bloc.canAddSavedEntry);
+
+  String id(KdbxFile file) => _bloc.fileForKdbxFile(file).openedFile.uuid;
+
+  /// Why [vaults] is empty. Null if no vault is open at all.
+  SavedEntryProblem? get problem {
+    final problems = _bloc.openedFiles.values
+        .map((opened) => _bloc.savedEntryProblem(opened.kdbxFile))
+        .nonNulls
+        .toSet();
+    // An excluded vault is only the answer if there is no other one.
+    return problems
+            .where((problem) => problem != SavedEntryProblem.excluded)
+            .firstOrNull ??
+        problems.firstOrNull;
+  }
+
+  /// Looks for [login] in all open vaults, also in those which can't be written.
+  /// It would otherwise be saved a second time in another vault.
+  LoginAnswer check(TypedLogin login) {
+    if (login.request.newLink == null) {
+      return const LoginIsRefused();
+    }
+    final known = _find(login).toList();
+    if (known.any(
+      (entry) =>
+          OpenPasskeys.plain(entry, KdbxKeyCommon.PASSWORD) == login.password,
+    )) {
+      return const LoginIsSame();
+    }
+    return known.isEmpty
+        ? const LoginIsNew()
+        : LoginIsKnown([
+            for (final entry in known) ...[
+              KnownLogin(
+                handle: _handle(id(entry.file), entry),
+                title: _shown(entry, KdbxKeyCommon.TITLE),
+                username: _shown(entry, KdbxKeyCommon.USER_NAME),
+                vault: _bloc.fileForKdbxFile(entry.file).fileSource.displayName,
+              ),
+            ],
+          ]);
+  }
+
+  /// Saves [login] in a new entry of [vault].
+  ///
+  /// First loads the current file and looks for the login again. An earlier
+  /// attempt can have reached the storage although it seemed to fail. Two entries
+  /// for one account hide each other in the suggestions. If the file changes once
+  /// more before the write, it starts over instead of merging.
+  Future<LoginAnswer> save(TypedLogin login, {required String vault}) async {
+    final link = login.request.newLink;
+    final title = login.request.newTitle;
+    if (link == null || title == null) {
+      return const LoginIsRefused();
+    }
+    final file = _vault(vault);
+    if (file == null || login.password.isEmpty) {
+      return const LoginFailed(SavedEntryProblem.failed);
+    }
+    for (var attempt = 0; attempt < 2; attempt++) {
+      if (await _prepare(file) case final problem?) {
+        return LoginFailed(problem);
+      }
+      final now = check(login);
+      if (now is! LoginIsNew) {
+        return now;
+      }
+      late final KdbxEntry created;
+      final problem = await _bloc.addSavedLogin(file, (entry) {
+        created = entry
+          ..setString(KdbxKeyCommon.TITLE, PlainValue(title))
+          ..setString(KdbxKeyCommon.URL, PlainValue(link))
+          ..setString(KdbxKeyCommon.USER_NAME, PlainValue(login.username))
+          ..setString(
+            KdbxKeyCommon.PASSWORD,
+            ProtectedValue.fromString(login.password),
+          );
+      });
+      if (problem == null) {
+        return LoginIsSaved(_handle(vault, created));
+      }
+      if (problem != SavedEntryProblem.changed) {
+        return LoginFailed(problem);
+      }
+    }
+    return const LoginFailed(SavedEntryProblem.failed);
+  }
+
+  /// Replaces the password of the entry which the user chose from a
+  /// [LoginIsKnown]. If that entry is not the same any more, this changes nothing
+  /// and returns what there is to decide now.
+  Future<LoginAnswer> update(TypedLogin login, {required String handle}) async {
+    final chosen = _handles[handle];
+    if (login.password.isEmpty) {
+      return const LoginFailed(SavedEntryProblem.failed);
+    }
+    final file = chosen == null ? null : _vault(chosen.vault);
+    if (chosen == null || file == null) {
+      return check(login);
+    }
+    if (chosen.entry == null) {
+      // A damaged file. Nothing tells its entries apart later.
+      return const LoginFailed(SavedEntryProblem.failed);
+    }
+    if (await _prepare(file) case final problem?) {
+      return LoginFailed(problem);
+    }
+    final now = check(login);
+    final entry = _find(login)
+        .where((entry) => _KnownEntry(id(entry.file), entry) == chosen)
+        .firstOrNull;
+    if (entry == null || now is LoginIsSame) {
+      return now;
+    }
+    final problem = await _bloc.updateSavedPassword(
+      entry,
+      login.password,
+      loadLimit: OpenPasskeys.refreshLimit,
+    );
+    return switch (problem) {
+      // The vault can be closed by now.
+      null => LoginIsSaved(_handle(chosen.vault, entry)),
+      SavedEntryProblem.changed => check(login),
+      _ => LoginFailed(problem),
+    };
+  }
+
+  /// Once a save is over, nobody may use its entries any more.
+  void forget() => _handles.clear();
+
+  /// Only this part has a time limit, see [OpenPasskeys.refreshLimit].
+  Future<SavedEntryProblem?> _prepare(KdbxFile file) => _bloc
+      .prepareSavedEntry(file)
+      .timeout(
+        OpenPasskeys.refreshLimit,
+        onTimeout: () => SavedEntryProblem.unreachable,
+      );
+
+  KdbxFile? _vault(String vault) => AndroidAutofillRequest.eligibleVaults(
+    _bloc,
+  ).where((file) => id(file) == vault).firstOrNull;
+
+  Iterable<KdbxEntry> _find(TypedLogin login) =>
+      AndroidAutofillRequest.eligibleVaults(_bloc)
+          .expand((file) => file.body.rootGroup.getAllEntries())
+          .where(
+            (entry) =>
+                !entry.isRemovedByMerge &&
+                !entry.isInRecycleBin() &&
+                login.request.isSavedFor(entry) &&
+                OpenPasskeys.oneLine(
+                      OpenPasskeys.plain(entry, KdbxKeyCommon.USER_NAME),
+                    ) ==
+                    login.username,
+          );
+
+  String _handle(String vault, KdbxEntry entry) {
+    final handle = AppDataBloc.createUuid();
+    _handles[handle] = _KnownEntry(vault, entry);
+    return handle;
+  }
+
+  /// Whoever protected a title or username doesn't want to see it everywhere.
+  @NonNls
+  static String _shown(KdbxEntry entry, KdbxKey key) =>
+      entry.getString(key) is ProtectedValue
+      ? ''
+      : OpenPasskeys.clean(OpenPasskeys.plain(entry, key));
+}
+
+/// An entry with the fields which the user has seen.
+@immutable
+class _KnownEntry {
+  _KnownEntry(this.vault, KdbxEntry entry)
+    : entry = entry.uuidOrNull?.uuid,
+      _fields = Object.hashAllUnordered([
+        for (final field in entry.stringEntries) ...[
+          Object.hash(field.key, OpenPasskeys.plain(entry, field.key)),
+        ],
+      ]);
+
+  final String vault;
+  final String? entry;
+
+  /// The modification time isn't enough, because it only has seconds. Only a
+  /// hash, because this stays in memory after the vault is closed.
+  final int _fields;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _KnownEntry &&
+      other.vault == vault &&
+      other.entry == entry &&
+      other._fields == _fields;
+
+  @override
+  int get hashCode => Object.hash(vault, entry, _fields);
+}
