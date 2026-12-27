@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/utils/constants.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -282,6 +283,66 @@ class SetupButton extends StatelessWidget {
                 Flexible(child: Text(label, textAlign: TextAlign.center)),
               ],
             ),
+    );
+  }
+}
+
+/// The choice below the main button of a page.
+class SetupTextButton extends StatelessWidget {
+  const SetupTextButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+    onPressed: onPressed,
+    child: Text(label, textAlign: TextAlign.center),
+  );
+}
+
+/// Something to know before going on, with its first sentence in bold.
+class SetupHint extends StatelessWidget {
+  const SetupHint({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.text,
+  });
+
+  final IconData icon;
+  final String title;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 22, color: theme.colorScheme.primary),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: title,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const TextSpan(text: CharConstants.space),
+                TextSpan(text: text),
+              ],
+            ),
+            style: theme.textTheme.bodyMedium,
+          ),
+        ),
+      ],
     );
   }
 }

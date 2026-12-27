@@ -362,6 +362,10 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
   /// Values must be comma separated or `*` for all fields.
   String? get searchFields;
 
+  /// The step of creating the first vault which was on the screen last, a name
+  /// of `OnboardingStep`. Only while usage statistics are shared.
+  String? get onboardingStep;
+
   /// UUIDs of vaults which were closed or moved while their AutoFill copy could
   /// not be removed. The app tries again when it starts or comes back.
   BuiltSet<String>? get autofillCopiesToRemove;

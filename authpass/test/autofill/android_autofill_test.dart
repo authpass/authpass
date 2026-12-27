@@ -19,7 +19,9 @@ import 'package:authpass/ui/widgets/android_autofill_settings.dart';
 import 'package:authpass/ui/widgets/android_timeouts.dart';
 import 'package:authpass/ui/widgets/android_vault_lock.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
+import 'package:authpass/ui/widgets/passphrase_card.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
+import 'package:authpass/utils/passphrase.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
@@ -95,6 +97,21 @@ class _DraftBloc extends Fake implements KdbxBloc {
   bool verifyForResume(KdbxFile file, String password, Uint8List? keyFile) =>
       password == 'synthetic';
 }
+
+class _AppData extends Fake implements AppDataBloc {}
+
+final _usedBefore = AppData(
+  (b) => b.previousFiles.add(
+    OpenedFile(
+      (b) => b
+        ..uuid = 'synthetic'
+        ..sourceType = OpenedFilesSourceType.Local
+        ..sourcePath = '/synthetic.kdbx'
+        ..name = 'Synthetic'
+        ..lastOpenedAt = DateTime.utc(2026),
+    ),
+  ),
+);
 
 class _DraftDeps extends Fake implements Deps {
   _DraftDeps(this.kdbxBloc);
@@ -335,6 +352,10 @@ void main() {
           providers: [
             Provider<KdbxBloc>.value(value: draft),
             Provider<Deps>.value(value: _DraftDeps(draft)),
+            // For creating a vault. This isn't the first one.
+            Provider<Analytics>.value(value: _Analytics()),
+            Provider<AppDataBloc>.value(value: _AppData()),
+            Provider<AppData>.value(value: _usedBefore),
           ],
           child: MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -381,9 +402,12 @@ void main() {
         _DraftBloc(OpenedKdbxFiles({}), preserveOnLock: false),
         const CreateFile(),
       );
+      final loc = AppLocalizationsEn();
+      await tester.ensureVisible(find.text(loc.passphraseOwn));
+      await tester.tap(find.text(loc.passphraseOwn));
+      await tester.pumpAndSettle();
       final fields = find.byType(EditableText);
-      final name = tester.widget<EditableText>(fields.first).controller.text;
-      final password = fields.at(1);
+      final password = fields.first;
       final strength = find.byType(PasswordStrengthDisplay);
       await tester.enterText(password, 'synthetic');
       await tester.enterText(fields.last, 'synthetic');
@@ -397,11 +421,27 @@ void main() {
       final locked = lock.currentState!.lock(1);
       await tester.pumpAndSettle();
       await locked;
-      expect(tester.widget<EditableText>(fields.first).controller.text, name);
       expect(tester.widget<EditableText>(password).controller.text, isEmpty);
       expect(tester.widget<EditableText>(password).obscureText, isTrue);
       expect(tester.widget<EditableText>(fields.last).controller.text, isEmpty);
       expect(tester.widget<PasswordStrengthDisplay>(strength).strength, isNull);
+    });
+
+    testWidgets('locking keeps the words which somebody writes down', (
+      tester,
+    ) async {
+      final lock = await hostLock(
+        tester,
+        _DraftBloc(OpenedKdbxFiles({}), preserveOnLock: false),
+        const CreateFile(),
+      );
+      Passphrase passphrase() =>
+          tester.widget<PassphraseCard>(find.byType(PassphraseCard)).passphrase;
+      final drawn = passphrase();
+      final locked = lock.currentState!.lock(1);
+      await tester.pumpAndSettle();
+      await locked;
+      expect(passphrase(), same(drawn));
     });
 
     testWidgets('draft authentication hides current and late snackbars', (
