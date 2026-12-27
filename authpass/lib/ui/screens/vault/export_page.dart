@@ -18,6 +18,7 @@ import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 final _logger = Logger('export_page');
 
@@ -144,16 +145,15 @@ class _ExportPageState extends State<ExportPage> {
       case SaveCopyResult.canceled:
         return;
       case SaveCopyResult.failed:
-        await _showError(navigator, loc, loc.vaultExportFailed);
+        await _showError(navigator, loc, kdbxBloc, loc.vaultExportFailed);
       case SaveCopyResult.sameFile:
-        await _showError(navigator, loc, loc.vaultCopySame);
+        await _showError(navigator, loc, kdbxBloc, loc.vaultCopySame);
       case SaveCopyResult.saved:
-        await DialogUtils.showSimpleAlertDialog(
-          navigator.context,
-          loc.vaultExportDoneTitle,
-          loc.vaultExportDoneBody(export.count, name),
-          barrierDismissible: false,
-          routeAppend: 'vaultExportDone',
+        await _tell(
+          navigator,
+          title: loc.vaultExportDoneTitle,
+          text: loc.vaultExportDoneBody(export.count, name),
+          routeName: '/dialog/alert/vaultExportDone', // NON-NLS
         );
         if (mounted) {
           widget.onDone();
@@ -164,19 +164,53 @@ class _ExportPageState extends State<ExportPage> {
   Future<void> _showError(
     NavigatorState navigator,
     AppLocalizations loc,
+    KdbxBloc kdbxBloc,
     String error,
   ) async {
-    if (mounted) {
+    // After locking, the page is still there until the next frame.
+    if (mounted && kdbxBloc.openedFilesKdbx.contains(widget.file)) {
       setState(() => _error = error);
       return;
     }
-    await DialogUtils.showSimpleAlertDialog(
-      navigator.context,
-      loc.vaultExport,
-      error,
-      barrierDismissible: false,
-      routeAppend: 'vaultExportFailed',
+    await _tell(
+      navigator,
+      title: loc.vaultExport,
+      text: error,
+      routeName: '/dialog/alert/vaultExportFailed', // NON-NLS
     );
+  }
+
+  /// Locking removes everything from the [navigator], and the lock screen can
+  /// do that once more when it opens the list of vaults. Nobody has to have
+  /// seen the dialog by then, so it comes back until somebody closes it.
+  static Future<void> _tell(
+    NavigatorState navigator, {
+    required String title,
+    required String text,
+    @NonNls required String routeName,
+  }) async {
+    var isClosed = false;
+    while (!isClosed && navigator.mounted) {
+      await showDialog<void>(
+        context: navigator.context,
+        barrierDismissible: false,
+        routeSettings: RouteSettings(name: routeName),
+        builder: (context) => PopScope<void>(
+          // Not called if the dialog is only removed.
+          onPopInvokedWithResult: (didPop, _) => isClosed = didPop,
+          child: AlertDialog(
+            title: Text(title),
+            content: Text(text),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(MaterialLocalizations.of(context).okButtonLabel),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
   }
 
   Future<bool> _confirmLeftOut(AppLocalizations loc, CsvExport export) async {

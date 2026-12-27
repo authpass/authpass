@@ -7,6 +7,8 @@ import 'package:authpass/import/csv_table.dart';
 import 'package:authpass/import/password_export.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
+import 'package:authpass/ui/screens/locked_screen.dart';
+import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/ui/widgets/savefile/save_csv_export.dart';
 import 'package:clock/clock.dart';
@@ -139,16 +141,40 @@ void main() {
   }
 
   /// Files need real time, and every step of writing one needs another round.
+  Future<void> waitFor(
+    WidgetTester tester,
+    bool Function() isDone,
+    Future<void> Function() next,
+  ) async {
+    for (var round = 0; round < 500 && !isDone(); round++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await next();
+    }
+    expect(isDone(), isTrue);
+  }
+
+  /// Until there is a dialog, or the button can be used again.
+  Future<void> tapAndWait(WidgetTester tester, Finder button) async {
+    await tester.tap(button);
+    await tester.pump();
+    // A dialog with this button is gone afterwards.
+    await tester.pump(const Duration(milliseconds: 500));
+    await waitFor(
+      tester,
+      () =>
+          find.byType(AlertDialog).evaluate().isNotEmpty ||
+          tester.widget<PrimaryButton>(export).onPressed != null,
+      () => tester.pump(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+  }
+
   Future<void> tapExport(WidgetTester tester) async {
     await tester.ensureVisible(export);
     await tester.pumpAndSettle();
-    await tester.tap(export);
-    for (var step = 0; step < 16; step++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 30)),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+    await tapAndWait(tester, export);
   }
 
   Future<void> type(WidgetTester tester, String password) async {
@@ -234,34 +260,59 @@ void main() {
     ) async {
       dialogs.target = '${tempDir.path}/$target';
       final harness = await show(tester);
-      // What AndroidVaultLock does.
       final navigator = tester.state<NavigatorState>(
         find.byType(Navigator).first,
       );
-      dialogs.meanwhile = () async {
+      // What AndroidVaultLock does.
+      Future<void> lock() async {
         await harness.bloc.closeAllFiles(clearQuickUnlock: false);
         unawaited(
           navigator.pushAndRemoveUntil<void>(
             PageRouteBuilder<void>(
               settings: const RouteSettings(name: '/lock'),
-              pageBuilder: (_, _, _) => const Text('locked'),
+              pageBuilder: (_, _, _) => LockedScreen(),
             ),
             (_) => false,
           ),
         );
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      };
+      }
+
+      dialogs.meanwhile = lock;
       await type(tester, masterPassword);
-      await tapExport(tester);
-      expect(find.text('locked'), findsOneWidget);
+      await tester.ensureVisible(export);
+      await tester.pumpAndSettle();
+      await tester.tap(export);
+      // Nothing is drawn while another app is in front.
+      await waitFor(tester, () {
+        String? top;
+        navigator.popUntil((route) {
+          top = route.settings.name;
+          return true;
+        });
+        return top!.startsWith('/dialog/');
+      }, tester.idle);
+      expect(io.File(dialogs.target!).existsSync(), what == 'was saved');
+      await tester.pumpAndSettle();
+      // Without Quick Unlock, the lock screen leads there on its own.
+      expect(find.byType(SelectFileScreen), findsOneWidget);
       expect(export, findsNothing);
       expect(find.text(title), findsOneWidget);
-      await tester.tap(
-        find.text(const DefaultMaterialLocalizations().okButtonLabel),
-      );
+
+      await lock();
+      await tester.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+
+      // Back closes it as well as the button.
+      if (what == 'was saved') {
+        await tester.tap(
+          find.text(const DefaultMaterialLocalizations().okButtonLabel),
+        );
+      } else {
+        await tester.binding.handlePopRoute();
+      }
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
-      expect(find.text('locked'), findsOneWidget);
+      expect(find.byType(SelectFileScreen), findsOneWidget);
     });
   }
 
@@ -341,13 +392,7 @@ void main() {
 
     await type(tester, masterPassword);
     await tapExport(tester);
-    await tester.tap(find.text(loc.vaultExportLeftOutAction));
-    for (var step = 0; step < 8; step++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 30)),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+    await tapAndWait(tester, find.text(loc.vaultExportLeftOutAction));
     expect(read(target).single.title, 'Bank');
   });
 

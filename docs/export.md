@@ -7,7 +7,8 @@ again. The code is in `authpass/lib/export/`, and the page is
 The file is not encrypted. The page says so, asks for the master password again
 (and the key file, if AuthPass doesn't know it), and afterwards reminds the user
 to delete the file. The reminder also comes if the vault was locked while the
-system asked for the place, as the page is gone by then.
+system asked for the place. The page is gone by then, and locking can remove a
+dialog, so it comes back until somebody closes it.
 
 Never log a value or the place of the file, and never put one into an error
 message. Use made-up data in tests.
