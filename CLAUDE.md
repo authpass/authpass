@@ -70,7 +70,7 @@ flutter run --target=lib/env/development.dart --flavor=playstore
 
 CI mirrors this via `_tools/run_analyse.sh` (analyze workflow) and `_tools/test-coverage.sh` (unit test workflow). The WebDAV-tagged tests need the container in `test/cloud_storage/docker-compose.yaml`; CI runs `bytemark/webdav` as a service on port 10280.
 
-Android builds run on Java 25 (Gradle needs 9.1 or later for it), and always produce Java 17 bytecode. Set the bytecode version explicitly instead of a `jvmToolchain`, which would also need that exact Java wherever the app is built.
+Android builds run on Java 25 (Gradle needs 9.1 or later for it), and the app's own code always becomes Java 17 bytecode. Set the bytecode version explicitly instead of a `jvmToolchain`, which would also need that exact Java wherever the app is built.
 
 CI runs the Kotlin tests only when `authpass/android/` or `deps/autofill_service` changed. Start the workflow "android native tests" by hand for any other branch.
 
