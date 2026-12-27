@@ -22,8 +22,12 @@ if (flutterVersionName == null) {
     flutterVersionName = '1.0'
 }
 
+// Builds with any Java from 17, as Flutter's template does. The app itself is
+// always Java 17 bytecode.
 kotlin {
-    jvmToolchain(17)
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
 }
 
 android {
@@ -32,6 +36,10 @@ android {
 //    buildToolsVersion "29.0.2"
     ndkVersion System.getProperty("design.codeux.ndkVersion", "28.2.13676358")
 
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
 
     defaultConfig {
         applicationId "design.codeux.authpass"
