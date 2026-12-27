@@ -79,6 +79,9 @@ class OfflineStorage extends Fake implements CloudStorageProvider {
   /// How often somebody tried without a connection.
   int failed = 0;
 
+  /// How often somebody tried to load a file.
+  int loads = 0;
+
   void _connect() {
     if (offline) {
       failed++;
@@ -140,6 +143,7 @@ class OfflineStorage extends Fake implements CloudStorageProvider {
 
   @override
   Future<FileContent> loadFile(Map<String, String?> fileInfo) async {
+    loads++;
     await loadGate?.future;
     _connect();
     final id = fileInfo['id']!;
