@@ -64,3 +64,16 @@ class StoredFileUnreadableException extends StorageException {
 
   final String fileName;
 }
+
+/// There is no connection to the storage. Nobody knows whether a write whose
+/// response is missing was stored.
+class StorageUnreachableException extends StorageException {
+  /// Only the type of [cause] is kept, as its text has the address.
+  StorageUnreachableException(this.storageName, Object cause)
+    : super._(
+        StorageExceptionType.unknown,
+        'No connection to $storageName: ${cause.runtimeType}', // NON-NLS
+      );
+
+  final String storageName;
+}

@@ -28,6 +28,18 @@ import 'package:url_launcher/url_launcher_string.dart';
 
 final _logger = Logger('authpass.dialog_utils');
 
+/// What happens to a change which could not be saved.
+enum UnsavedChange {
+  /// It is still in the open vault, which can be saved again.
+  kept,
+
+  /// The open vault is like before.
+  undone,
+
+  /// Like [undone], but the stored vault may only open with the new one.
+  masterPassword,
+}
+
 class DialogUtils {
   static bool _errorDialogShown = false;
 
@@ -112,7 +124,27 @@ class DialogUtils {
 
   /// Tells why a database could not be saved. Returns whether the user solved
   /// it, so that it makes sense to save again.
-  static Future<bool> showSaveError(BuildContext context, Object error) async {
+  ///
+  /// [change] is what happens to whatever could not be saved.
+  static Future<bool> showSaveError(
+    BuildContext context,
+    Object error, {
+    UnsavedChange change = UnsavedChange.undone,
+  }) async {
+    if (error is StorageUnreachableException) {
+      final loc = AppLocalizations.of(context);
+      await showNoConnection(
+        context,
+        switch (change) {
+          UnsavedChange.kept => loc.noConnectionChangesKept(error.storageName),
+          UnsavedChange.undone => loc.noConnectionNotSaved(error.storageName),
+          UnsavedChange.masterPassword => loc.noConnectionPassword(
+            error.storageName,
+          ),
+        },
+      );
+      return false;
+    }
     if (error is CloudSignInRequiredException) {
       return await _signInToSave(context);
     }
@@ -136,6 +168,33 @@ class DialogUtils {
     );
     return false;
   }
+
+  /// Tells that a storage can't be reached. Nothing is wrong with AuthPass, so
+  /// there is no error to report.
+  ///
+  /// An error nobody caught can come here more than once, so this is only shown
+  /// if there is no such message yet.
+  static Future<void> showNoConnection(
+    BuildContext context,
+    String text,
+  ) async {
+    if (_noConnectionShown) {
+      return;
+    }
+    _noConnectionShown = true;
+    try {
+      await showSimpleAlertDialog(
+        context,
+        AppLocalizations.of(context).noConnectionTitle,
+        text,
+        routeAppend: 'noConnection',
+      );
+    } finally {
+      _noConnectionShown = false;
+    }
+  }
+
+  static bool _noConnectionShown = false;
 
   /// Returns whether the user is signed in to AuthPass Cloud afterwards.
   static Future<bool> _signInToSave(BuildContext context) async {

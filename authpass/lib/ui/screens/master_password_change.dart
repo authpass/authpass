@@ -194,11 +194,17 @@ class _MasterPasswordChangeFormState extends State<MasterPasswordChangeForm>
             ),
           );
           saved = true;
-        } on AuthenticationException catch (e) {
-          if (!mounted) {
+        } on StorageException catch (e) {
+          if (!mounted ||
+              (e is! AuthenticationException &&
+                  e is! StorageUnreachableException)) {
             rethrow;
           }
-          if (!await DialogUtils.showSaveError(context, e)) {
+          if (!await DialogUtils.showSaveError(
+            context,
+            e,
+            change: UnsavedChange.masterPassword,
+          )) {
             return;
           }
         }

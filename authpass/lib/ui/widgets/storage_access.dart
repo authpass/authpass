@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
@@ -116,6 +117,8 @@ class _StorageAccessWatcherState extends State<StorageAccessWatcher> {
       await _kdbxBloc.reload(opened).drain<void>();
     } on StorageAccessRequiredException {
       return false;
+    } on StorageUnreachableException {
+      await _kdbxBloc.addOfflineCopy(source);
     } catch (e, stackTrace) {
       // The vault stays as it is, and the next save looks at the storage again.
       _logger.severe('Unable to load the vault again.', e, stackTrace);

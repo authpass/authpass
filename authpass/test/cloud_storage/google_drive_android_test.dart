@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/google_drive/google_authorization.dart';
 import 'package:authpass/cloud_storage/google_drive/google_drive_android_provider.dart';
+import 'package:authpass/utils/connection_error.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -308,6 +309,15 @@ void main() {
       expect(provider.isAuthenticated, isTrue);
       token = () => 'token';
       expect((await withGoogle(provider.list)).results, hasLength(1));
+    });
+
+    test('Play services tell that there is no connection', () async {
+      token = () => throw PlatformException(code: 'offline');
+      await expectLater(
+        withGoogle(provider.list),
+        throwsA(predicate(isConnectionError)),
+      );
+      expect(provider.isAuthenticated, isTrue);
     });
   });
 
