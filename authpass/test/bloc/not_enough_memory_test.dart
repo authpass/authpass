@@ -13,13 +13,16 @@ import 'package:kdbx/kdbx.dart';
 import '../util/kdbx3_fixture.dart';
 import '../util/kdbx4_upgrade_util.dart';
 
-/// The real one, except for the next [failures].
+/// The real one, except for the next [failures] after the next [successes].
 class _Argon2 extends FlutterArgon2 {
+  int successes = 0;
   int failures = 0;
 
   @override
   Future<Uint8List> argon2Async(Argon2Arguments args) async {
-    if (failures > 0) {
+    if (successes > 0) {
+      successes--;
+    } else if (failures > 0) {
       failures--;
       throw const NotEnoughMemoryException();
     }
@@ -131,14 +134,38 @@ void main() {
 
   test('a save does not blame a change elsewhere', () async {
     final harness = await open();
-    harness.source.changeElsewhere(vault);
+    final elsewhere = await KdbxFormat(FlutterArgon2()).read(
+      vault,
+      kdbx3FixtureCredentials(),
+    );
+    // Another entry than the one which is changed here.
+    elsewhere.body.rootGroup
+        .getAllEntries()
+        .singleWhere((entry) => entry.label == 'Other')
+        .setString(KdbxKeyCommon.URL, PlainValue('elsewhere'));
+    harness.source.changeElsewhere(await elsewhere.save());
     edit(harness);
-    argon2.failures = always;
+    // Enough to find out that the vault was changed, but not to read the new
+    // version.
+    argon2
+      ..successes = 1
+      ..failures = always;
     await expectLater(
       harness.bloc.saveFile(harness.file),
       throwsNotEnoughMemory(),
     );
     expect(harness.source.written, isEmpty);
+    expect(harness.file.hasChangesToSave, isTrue);
+
+    argon2.failures = 0;
+    await harness.bloc.saveFile(harness.file);
+    expect(await storedTitles(harness), contains('Changed'));
+    expect(
+      (await harness.readStored()).body.rootGroup.getAllEntries().map(
+        (entry) => entry.getString(KdbxKeyCommon.URL)?.getText(),
+      ),
+      contains('elsewhere'),
+    );
   });
 
   test('unlocking neither blames the password nor offers an old '
