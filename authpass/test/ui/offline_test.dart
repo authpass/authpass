@@ -353,16 +353,6 @@ void main() {
     expect(dialog, findsNothing);
     expect(notice, findsOneWidget);
 
-    // Waiting doesn't help, and neither does looking at another window.
-    final loads = harness.storage.loads;
-    await elapse(OfflineCopyWatcher.longestWait * 3);
-    [
-      AppLifecycleState.inactive,
-      AppLifecycleState.resumed,
-    ].forEach(tester.binding.handleAppLifecycleStateChanged);
-    await elapse(const Duration(seconds: 1));
-    expect(harness.storage.loads, loads);
-
     // The app shows what nobody caught, see main.dart.
     final errors = <Object>[];
     await runZonedGuarded(
@@ -373,15 +363,69 @@ void main() {
     expect(errors.single, isA<LoadFileException>());
     expect(notice, findsOneWidget);
 
-    // It can be solved elsewhere.
+    // It can pass, for example after signing in to a wireless network.
     harness.storage.refusal = null;
+    await elapse(OfflineCopyWatcher.longestWait);
+    await waitFor(tester, () => notice.evaluate().isEmpty);
+  });
+
+  testWidgets('does not try again and again with another master password', (
+    tester,
+  ) async {
+    await open(tester);
+    await show(tester);
+    await tester.runAsync(() async {
+      final elsewhere = await harness.readStored()
+        ..credentials = Credentials(ProtectedValue.fromString('other'));
+      harness.storage.changeElsewhere('Vault', await elsewhere.save());
+    });
+    harness.storage
+      ..offline = false
+      ..loads = 0;
+    await tester.pump(OfflineCopyWatcher.firstWait);
+    expect(harness.storage.loads, 1);
+    // The same attempt, or another one if it is over.
+    Object? error;
+    await tester.runAsync(
+      () => harness.bloc.loadOfflineCopies().then<void>(
+        (_) {},
+        onError: (Object e) {
+          error = e;
+        },
+      ),
+    );
+    expect(error, isA<KdbxInvalidKeyException>());
+    await tester.pump();
+    final loads = harness.storage.loads;
+
+    // Neither waiting nor looking at another window helps.
+    await tester.pump(OfflineCopyWatcher.longestWait * 3);
+    [
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(tester.binding.handleAppLifecycleStateChanged);
+    await tester.pump();
+    expect(harness.storage.loads, loads);
+    expect(notice, findsOneWidget);
+    expect(dialog, findsNothing);
+
     [
       AppLifecycleState.inactive,
       AppLifecycleState.hidden,
       AppLifecycleState.inactive,
       AppLifecycleState.resumed,
     ].forEach(tester.binding.handleAppLifecycleStateChanged);
-    await waitFor(tester, () => notice.evaluate().isEmpty);
+    await tester.pump();
+    expect(harness.storage.loads, loads + 1);
+    await tester.runAsync(
+      () => harness.bloc.loadOfflineCopies().then<void>(
+        (_) {},
+        onError: (Object _) {},
+      ),
+    );
+    // The copy is written in the background.
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets('reloading explains it once, and shows the notice', (
