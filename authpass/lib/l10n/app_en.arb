@@ -4721,13 +4721,13 @@
   "@setupStatisticsOff": {
     "description": "Button after setupStatistics, stops sharing usage statistics."
   },
-  "setupStatisticsIsOff": "AuthPass doesn’t count anything.",
+  "setupStatisticsIsOff": "Turned off. Nothing is counted.",
   "@setupStatisticsIsOff": {
-    "description": "Replaces setupStatistics after setupStatisticsOff."
+    "description": "Replaces setupStatistics after setupStatisticsOff was pressed. The button setupStatisticsUndo follows."
   },
-  "setupStatisticsOn": "Turn on",
-  "@setupStatisticsOn": {
-    "description": "Button after setupStatisticsIsOff."
+  "setupStatisticsUndo": "Undo",
+  "@setupStatisticsUndo": {
+    "description": "Button after setupStatisticsIsOff, shares usage statistics again."
   },
   "createVaultName": "Name",
   "@createVaultName": {

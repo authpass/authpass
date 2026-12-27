@@ -81,15 +81,17 @@ void main() {
       await tapText(tester, loc.setupStatisticsOff);
       expect(analytics.enabled.value, isFalse);
       expect(find.text(loc.setupStatisticsIsOff), findsOneWidget);
-      await tapText(tester, loc.setupStatisticsOn);
+      await tapText(tester, loc.setupStatisticsUndo);
       expect(analytics.enabled.value, isTrue);
     });
 
-    testWidgets('says nothing where steps are never counted', (tester) async {
-      await show(tester, const OnboardingScreen(), statistics: null);
-      expect(find.text(loc.setupStatistics), findsNothing);
-      expect(find.text(loc.setupStatisticsIsOff), findsNothing);
-    });
+    for (final statistics in [null, false]) {
+      testWidgets('says nothing if statistics are $statistics', (tester) async {
+        await show(tester, const OnboardingScreen(), statistics: statistics);
+        expect(find.text(loc.setupStatistics), findsNothing);
+        expect(find.text(loc.setupStatisticsIsOff), findsNothing);
+      });
+    }
 
     Future<void> openWebAddress(WidgetTester tester) async {
       await tapText(tester, loc.setupOpen);

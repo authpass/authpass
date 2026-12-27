@@ -3898,10 +3898,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get setupStatisticsOff => 'Turn off';
 
   @override
-  String get setupStatisticsIsOff => 'AuthPass doesn’t count anything.';
+  String get setupStatisticsIsOff => 'Turned off. Nothing is counted.';
 
   @override
-  String get setupStatisticsOn => 'Turn on';
+  String get setupStatisticsUndo => 'Undo';
 
   @override
   String get createVaultName => 'Name';

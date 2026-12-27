@@ -6374,17 +6374,17 @@ abstract class AppLocalizations {
   /// **'Turn off'**
   String get setupStatisticsOff;
 
-  /// Replaces setupStatistics after setupStatisticsOff.
+  /// Replaces setupStatistics after setupStatisticsOff was pressed. The button setupStatisticsUndo follows.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass doesn’t count anything.'**
+  /// **'Turned off. Nothing is counted.'**
   String get setupStatisticsIsOff;
 
-  /// Button after setupStatisticsIsOff.
+  /// Button after setupStatisticsIsOff, shares usage statistics again.
   ///
   /// In en, this message translates to:
-  /// **'Turn on'**
-  String get setupStatisticsOn;
+  /// **'Undo'**
+  String get setupStatisticsUndo;
 
   /// Label of the field for the name of a new vault.
   ///

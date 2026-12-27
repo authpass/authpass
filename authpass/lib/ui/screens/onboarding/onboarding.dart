@@ -37,6 +37,7 @@ class OnboardingScreen extends StatelessWidget {
 }
 
 /// Tells that steps are counted before the first one is, and can stop it.
+/// Never asks somebody to share statistics who doesn't.
 class _Statistics extends StatefulWidget {
   const _Statistics();
 
@@ -45,6 +46,9 @@ class _Statistics extends StatefulWidget {
 }
 
 class _StatisticsState extends State<_Statistics> with FutureTaskStateMixin {
+  /// Whether it was turned off right here, so that this can be undone.
+  bool _turnedOff = false;
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
@@ -53,8 +57,8 @@ class _StatisticsState extends State<_Statistics> with FutureTaskStateMixin {
     return ValueListenableBuilder(
       valueListenable: analytics.enabled,
       builder: (context, enabled, _) {
-        // This build has no statistics.
-        if (enabled == null) {
+        // Null in a build which has no statistics.
+        if (enabled == null || (!enabled && !_turnedOff)) {
           return const SizedBox.shrink();
         }
         return Padding(
@@ -70,10 +74,13 @@ class _StatisticsState extends State<_Statistics> with FutureTaskStateMixin {
               ),
               TextButton(
                 onPressed: asyncTaskCallback(
-                  (progress) => analytics.setEnabled(!enabled),
+                  (progress) async {
+                    _turnedOff = enabled;
+                    await analytics.setEnabled(!enabled);
+                  },
                 ),
                 child: Text(
-                  enabled ? loc.setupStatisticsOff : loc.setupStatisticsOn,
+                  enabled ? loc.setupStatisticsOff : loc.setupStatisticsUndo,
                 ),
               ),
             ],
