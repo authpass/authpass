@@ -37,6 +37,11 @@ abstract class OAuthRedirect {
     required String failedMessage,
   });
 
+  /// Shows [page], for a redirect which doesn't use the browser. Tells whether
+  /// that worked, which can take until the user is done. Null if the browser has
+  /// to open it.
+  Future<bool>? openPage(String page) => null;
+
   /// Stops listening, which also ends [waitForAnswer].
   Future<void> close();
 
