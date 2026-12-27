@@ -15,6 +15,7 @@ release notes. Untagged entries go everywhere.
 * Help with your first vault, step by step.
 * Databases are now called vaults.
 * Import passwords from other password managers and browsers into a new vault. Thanks to 01000001x01001110x01010011x01001000 for the first version.
+* Export a vault as a CSV file, for moving to another password manager.
 * Fix wrong one-time codes for some tokens.
 * [android] Fix unreadable AutoFill menus in dark mode.
 * [linux] Usage statistics include the name of your Linux distribution and desktop. You can turn them off in the settings.

@@ -77,6 +77,10 @@ class PasswordExport {
   /// Throws an [UnknownColumnsException] if there is no column for passwords.
   factory PasswordExport.of(CsvTable table) => _Reader(table).read();
 
+  /// Takes apart what Bitwarden joins with commas.
+  static List<String> splitAddresses(String text) =>
+      _Reader._splitAddresses(text);
+
   final ExportSource source;
   final List<ExportedEntry> entries;
 
