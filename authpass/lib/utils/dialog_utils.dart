@@ -78,12 +78,11 @@ class DialogUtils {
       return await _signInToSave(context);
     }
     if (error is StorageAccessRequiredException) {
-      final accessible = await CloudStorageAuthentication.regainAccess(
+      return await CloudStorageAuthentication.regainAccessTo(
         context,
         error.source,
         saving: true,
       );
-      return identical(accessible, error.source);
     }
     final loc = AppLocalizations.of(context);
     await showErrorDialog(

@@ -1635,6 +1635,9 @@ class KdbxBloc {
 
   Stream<void> get unfinishedSavesChanged => _unfinishedSavesChanged.stream;
 
+  /// Whether the user still has to be asked, see [takeUnfinishedSave].
+  bool get hasUnfinishedSaves => _unfinishedSaves.isNotEmpty;
+
   /// The interrupted save which is newer than the opened [file], which is
   /// intact and was read from [stored].
   Future<UnfinishedSave?> _findUnfinishedSave(
@@ -2556,6 +2559,12 @@ class KdbxBloc {
 
   Stream<void> get accessRequiredChanged => _accessRequiredChanged.stream;
 
+  /// Has the user asked for access to [source], see [takeAccessRequired].
+  void requireAccess(FileSourceCloudStorage source) {
+    _accessRequired.add(source);
+    _accessRequiredChanged.add(null);
+  }
+
   /// The next open vault to ask the user about, which is then forgotten here.
   FileSourceCloudStorage? takeAccessRequired() {
     while (_accessRequired.isNotEmpty) {
@@ -2580,8 +2589,7 @@ class KdbxBloc {
       }
     } on StorageAccessRequiredException catch (e) {
       _logger.info('No access to the storage of $fileSource.');
-      _accessRequired.add(e.source);
-      _accessRequiredChanged.add(null);
+      requireAccess(e.source);
       return;
     } catch (e, stackTrace) {
       _logger.severe(
@@ -2714,6 +2722,7 @@ class KdbxBloc {
         _duplicateUuidsAnswered.remove(current.fileSource);
         _unfinishedSaves.remove(current.fileSource);
         _declinedSaves.remove(current.fileSource);
+        _accessRequired.remove(current.fileSource);
         await _publishAutofillIdentities();
         if (!revoked) {
           await _reportAutofillCopiesLeft({uuid});
@@ -2749,6 +2758,7 @@ class KdbxBloc {
     _duplicateUuidsAnswered.clear();
     _unfinishedSaves.clear();
     _declinedSaves.clear();
+    _accessRequired.clear();
     _openedFilesQuickUnlock.clear();
     if (clearQuickUnlock) {
       final closed = {

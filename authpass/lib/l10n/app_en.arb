@@ -2756,6 +2756,15 @@
       }
     }
   },
+  "cloudStorageChoseOtherVault": "You chose a different vault. AuthPass still needs your permission for “{vaultName}”.",
+  "@cloudStorageChoseOtherVault": {
+    "description": "Shown if the user was asked to choose a certain vault in a cloud storage again, to give AuthPass access to it, but chose another one.",
+    "placeholders": {
+      "vaultName": {
+        "example": "personal.kdbx"
+      }
+    }
+  },
   "cloudStorageBrowserLogInDone": "Done. You can close this page and go back to AuthPass.",
   "@cloudStorageBrowserLogInDone": {
     "description": "Shown in the browser after the user signed in to a cloud storage."

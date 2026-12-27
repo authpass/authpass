@@ -113,8 +113,14 @@ class GoogleDriveBrowserProvider
       final file =
           await files.get(id, $fields: 'id,name,size', supportsAllDrives: true)
               as File;
-      return (file, await _isVault(signedIn.client, file));
+      // Documents of Google itself have no size.
+      final size = int.tryParse(file.size ?? '') ?? 0;
+      return (
+        file,
+        size >= _vaultSignature.length && await _isVault(signedIn.client, id),
+      );
     });
+    _knownVaults[id] = isVault;
     if (!isVault) {
       throw ChosenFileNotAVaultException(file.name ?? '');
     }
@@ -132,19 +138,18 @@ class GoogleDriveBrowserProvider
     0x03, 0xD9, 0xA2, 0x9A, 0x67, 0xFB, 0x4B, 0xB5, //
   ];
 
-  /// Only downloads the start of [file]. Not with [DriveApi], which refuses a
+  /// Whether a file is a vault, by its id. AuthPass keeps access to everything
+  /// the user chose, even if it wasn't one.
+  final _knownVaults = <String, bool>{};
+
+  /// Only downloads the start of the file. Not with [DriveApi], which refuses a
   /// partial answer without the exact length, for example if it is compressed.
   @NonNls
-  Future<bool> _isVault(Client client, File file) async {
-    // Documents of Google itself have no size.
-    final size = int.tryParse(file.size ?? '') ?? 0;
-    if (size < _vaultSignature.length) {
-      return false;
-    }
+  Future<bool> _isVault(Client client, String id) async {
     final request =
         Request(
             'GET',
-            Uri.https('www.googleapis.com', '/drive/v3/files/${file.id}', {
+            Uri.https('www.googleapis.com', '/drive/v3/files/$id', {
               'alt': 'media',
               'supportsAllDrives': 'true',
             }),
@@ -155,6 +160,10 @@ class GoogleDriveBrowserProvider
     if (response.statusCode != HttpStatus.ok &&
         response.statusCode != HttpStatus.partialContent) {
       await response.stream.drain<void>();
+      if (response.statusCode == HttpStatus.requestedRangeNotSatisfiable) {
+        // It is empty.
+        return false;
+      }
       throw DetailedApiRequestError(
         response.statusCode,
         'Unable to read the chosen file.',
@@ -295,13 +304,47 @@ class GoogleDriveBrowserProvider
   @override
   Future<Client> driveClient() => requireAuthenticatedClient();
 
-  /// The folders of the files aren't accessible, so this has the files of all
-  /// of them.
+  /// The folders of the files aren't accessible, so this has the vaults of all
+  /// of them. Leaves out folders and documents of Google itself.
   @NonNls
   @override
-  Future<SearchResponse> list({CloudStorageEntity? parent}) => query(
-    "mimeType != '${GoogleDriveFiles.mimeTypeFolder}' and trashed = false",
-  );
+  Future<SearchResponse> list({CloudStorageEntity? parent}) async {
+    final found = await query(
+      "not mimeType contains 'application/vnd.google-apps' "
+      'and trashed = false',
+    );
+    final client = await driveClient();
+    final files = found.results.nonNulls.toList();
+    final areVaults = await Future.wait(
+      files.map((file) => _isListed(client, file)),
+    );
+    return found.rebuild(
+      (b) => b.results.replace([
+        for (final (index, file) in files.indexed) ...[
+          if (areVaults[index]) ...[file],
+        ],
+      ]),
+    );
+  }
+
+  /// Only looks into files whose name doesn't tell.
+  Future<bool> _isListed(Client client, CloudStorageEntity file) async {
+    if (_knownVaults[file.id] case final known?) {
+      return known;
+    }
+    if (file.name?.toLowerCase().endsWith(AppConstants.kdbxExtension) ??
+        false) {
+      return true;
+    }
+    try {
+      return _knownVaults[file.id] = await _isVault(client, file.id);
+    } on StorageSignInRequiredException {
+      rethrow;
+    } on Exception catch (e) {
+      _logger.warning('Unable to look into a file (${e.runtimeType}).');
+      return true;
+    }
+  }
 
   @override
   Future<FileContent> loadEntity(CloudStorageEntity file) =>

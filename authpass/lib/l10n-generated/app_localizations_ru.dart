@@ -2344,6 +2344,11 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
+  String cloudStorageChoseOtherVault(Object vaultName) {
+    return 'You chose a different vault. AuthPass still needs your permission for “$vaultName”.';
+  }
+
+  @override
   String get cloudStorageBrowserLogInDone =>
       'Done. You can close this page and go back to AuthPass.';
 
