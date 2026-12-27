@@ -1,8 +1,8 @@
 # Android: saving logins, and asking less often
 
-Status: [decided](#decisions) on 2026-12-26, after two reviews. Part 1 is built
-and tested on the Galaxy A54. The [test app](#what-the-test-app-showed) answered
-the open questions there.
+Status: [decided](#decisions) on 2026-12-26, after two reviews. Parts 1 and
+[2](#built) are built and tested on the Galaxy A54. The
+[test app](#what-the-test-app-showed) answered the open questions there.
 It follows the [suggestions plan](android-popup-plan.md) and uses the rules for
 writing from [passkeys.md](passkeys.md#android) and
 [autofill-and-save.md](../agent-access/autofill-and-save.md).
@@ -121,20 +121,19 @@ with the confirmation added.
 
 ## 2. Always allow
 
-Today an exact HTTPS match in a known browser fills without a question. These
-cases always ask "Share this login?":
+Before this, only an exact HTTPS match in a known browser filled without a
+question. These cases always asked "Share this login?":
 
 - every fill in an app, even for a login which is linked to it
 - every login chosen in the search, even if it is saved for that website
 
-One checkbox replaces "Remember this app for this login". It is off each time:
+One checkbox replaced "Remember this app for this login". It is off each time:
 **Always allow in *app*** or **Always allow on *website***.
 
 There are two windows which ask. The native one (`PopupSelectionActivity`)
 appears with an open vault. The Flutter dialog (`_confirm` in
-`android_autofill.dart`) appears after an unlock, has no checkbox today, and its
-vault is read-only. That is the usual case on a phone, so apps need the checkbox
-in both.
+`android_autofill.dart`) appears after an unlock, and its vault is read-only. That
+is the usual case on a phone, so apps have the checkbox in both.
 
 ### Apps
 
@@ -175,6 +174,60 @@ this exact website, fill it without a question.
 Settings → AutoFill lists allowed apps, with a remove button. Websites are in the
 entry, like today. Neither opens a locked vault: "always" only means without the
 question.
+
+### Built
+
+On 27 December 2026.
+
+- `AppPermissions` keeps the permissions and asks Android about the certificate:
+  for the suggestions, at the tap, and right before a fill after an unlock. Dart
+  gets hashes and decides which login they stand for.
+- The hash uses a key of its own, which is stored next to the permissions. The key
+  for old suggestions is new for each process and can't recognize a login later.
+- An app which Android hides from us has no checkbox, like one with several signers.
+- A website is compared by its registrable domain, over all addresses of the login,
+  also protected ones. An address that AuthPass can't read counts as another domain.
+- An old suggestion asks even if it only led to the search or the unlock, for every
+  login in that window. An allowed login then shows that the suggestion isn't new,
+  and no checkbox.
+- An app with another certificate shows the warning for every login, until one is
+  allowed again. That forgets the permissions with the old certificate.
+- The settings list each app once. Removing it asks again for all of its logins.
+  Permissions for a deleted login or vault stay in the list until then, because
+  they are only hashes.
+
+**Tested** with Kotlin and Dart tests: `AlwaysAllowTest` opens the real windows,
+with other certificates, properly replaced ones and several signers. Robolectric
+can't check a certificate itself, so a small replacement does it there.
+
+**Tested on the Galaxy A54** with Android 17, synthetic vaults and a small login app:
+
+| Case | Result |
+| --- | --- |
+| First fill in the app | Shows its name and package, asks, and offers the checkbox |
+| Again, from the search or directly from the suggestion | Fills without a question |
+| Again after an unlock, also with AuthPass stopped before | The same |
+| Another login in the same app | Asks |
+| A suggestion older than a minute | Asks after the unlock, and says that it isn't new |
+| The app signed with another key | Asks for every login, with the warning. Allowing it again works |
+| Removed in the settings, with the vault closed | Asks again |
+| Firefox, login without a website | The checkbox adds the website to the vault file. The next fill doesn't ask |
+| Firefox, login of another domain | No checkbox |
+| Firefox, after an unlock | No checkbox |
+
+**Large vaults.** The first version hashed every login once something was allowed in
+the app. With 5000 logins that took 1.5 seconds on the phone, so there was only
+"Unlock AuthPass". A Mac needed 12 ms for 2000 logins and didn't show the problem.
+Each permission now starts with two characters of the random id of its entry, and
+only logins which start the same are hashed. The same vault takes 41 to 118 ms, as
+without a permission. Measured with an optimized build, five requests each.
+
+**Untested**
+
+- Chrome, which wasn't set to use another service on that phone.
+- An app whose developer replaced the certificate properly.
+- Adding a website to a cloud vault.
+- How the windows look with long names, large text and in landscape.
 
 ## 3. Save after signing in
 
@@ -427,6 +480,8 @@ untested.
   app, not even with its window open. With a `<queries>` entry for apps in the
   launcher it can, already when it fills. Browsers were visible before. So
   [Always allow](#2-always-allow) and saving in apps need this entry.
+
+Steps 3 and 4 are built. See [what is untested](#built).
 
 Of step 2, two cases are covered only by unit tests: a tap after ten minutes, and
 one after the screen was off.

@@ -462,18 +462,17 @@ class _PasswordListContentState extends State<PasswordListContent>
     // Somebody already chose this login in an old suggestion. The list stays
     // behind the question, for choosing another one.
     if (request.tappedLogin(widget.kdbxBloc) case final entry?) {
-      await _fillAutofill(entry, old: true);
+      await _fillAutofill(entry);
     }
   }
 
-  Future<void> _fillAutofill(KdbxEntry entry, {bool old = false}) async {
+  Future<void> _fillAutofill(KdbxEntry entry) async {
     final analytics = context.read<Analytics>();
     if (await _autofillRequest?.fill(
           context,
           entry,
           context.read<CommonFields>(),
           analytics.trackAutofillOutcome,
-          old: old,
         ) ==
         true) {
       analytics.events.trackAutofillSelect();
