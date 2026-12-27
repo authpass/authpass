@@ -13,6 +13,14 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:theme="@style/PopupDialog" />
+        <!-- The app with the form starts it. Without an affinity it never ends up
+             on top of AuthPass itself. If the form closed before that, the window gets
+             a task of its own. It must be among the recent apps then: Android removes
+             a hidden task once somebody opens another app, and the login with it. -->
+        <activity android:name=".SaveActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/PopupDialog" />
         <activity android:name=".PopupUnlockActivity"
             android:exported="false"
             android:excludeFromRecents="true"
