@@ -72,6 +72,7 @@ public class MainActivity extends FlutterFragmentActivity {
     @Override
     public void configureFlutterEngine(@NotNull FlutterEngine flutterEngine) {
         super.configureFlutterEngine(flutterEngine);
+        GoogleAuthorization.addTo(flutterEngine);
         if (getApplication() instanceof EngineObserver) {
             EngineObserver observer = (EngineObserver) getApplication();
             boolean launcher = getClass() == MainActivity.class;
