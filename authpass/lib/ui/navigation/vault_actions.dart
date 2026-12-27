@@ -36,8 +36,13 @@ Future<void> lockVaults(BuildContext context) async {
   );
 }
 
+/// Shows the page about [vault], in the settings if there are any.
 void openVaultDetails(BuildContext context, FileSource vault) {
   context.read<Analytics>().events.trackActionPressed(action: 'manageFile');
+  if (AppNavigation.current case final navigation?) {
+    navigation.showVault(vault);
+    return;
+  }
   Navigator.of(
     context,
     rootNavigator: true,

@@ -17,10 +17,12 @@ import 'package:built_value/standard_json_plugin.dart';
 import 'package:clock/clock.dart';
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:file/local.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart' show Color, Locale;
 import 'package:simple_json_persistence/simple_json_persistence.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
+import 'package:synchronized/synchronized.dart';
 
 part 'app_data.g.dart';
 
@@ -181,10 +183,14 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
           ..filePickerIdentifier = fileSource.filePickerIdentifier
           ..name = dbName;
       } else if (fileSource is FileSourceWeb) {
+        // A vault does not need to have a name.
+        final name = dbName == null || dbName.isEmpty
+            ? fileSource.displayName
+            : dbName;
         b
           ..sourceType = OpenedFilesSourceType.LocalWeb
-          ..sourcePath = fileSource.fileName ?? dbName
-          ..name = dbName;
+          ..sourcePath = fileSource.fileName ?? name
+          ..name = name;
       } else if (fileSource is FileSourceUrl) {
         b
           ..sourceType = OpenedFilesSourceType.Url
@@ -210,6 +216,17 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
       }
     },
   );
+
+  /// A vault stored in the browser of which only the [uuid] is known. It gets
+  /// the [name] until it is opened, because its own is inside of it.
+  static OpenedFile lostWebFile(String uuid, {required String name}) =>
+      OpenedFile(
+        (b) => b
+          ..uuid = uuid
+          ..sourceType = OpenedFilesSourceType.LocalWeb
+          ..sourcePath = name
+          ..name = name,
+      );
 
   FileSource toFileSource(CloudStorageBloc cloudStorageBloc) {
     switch (sourceType) {
@@ -278,6 +295,17 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
   /// then [previousFiles] keeps its record, because it can still be open.
   Iterable<OpenedFile> get recentFiles =>
       previousFiles.reversed.where((file) => !file._isUnsavedWebFile);
+
+  /// Vaults stored in the browser which are missing in [previousFiles], for
+  /// example because an older version hid them. After [AppDataBloc.refresh],
+  /// because until then they can also come from another tab.
+  Iterable<String> get lostWebUuids => FileSourceWeb.storedUuids.where(
+    (uuid) => recentFileByUuid(uuid) == null,
+  );
+
+  /// Whether nobody opened a vault here yet.
+  bool get isFirstRun =>
+      previousFiles.isEmpty && FileSourceWeb.storedUuids.isEmpty;
 
   int? get passwordGeneratorLength;
 
@@ -453,10 +481,59 @@ class AppDataBloc {
 
   Future<AppData> load() => store.load();
 
+  final _webUpdateLock = Lock();
+
   Future<T> update<T>(
     T Function(AppDataBuilder builder, AppData data) updater,
   ) async {
-    final appData = await store.load();
+    if (!kIsWeb) {
+      return await _update(await store.load(), updater);
+    }
+    return await _webUpdateLock.synchronized(
+      () async => await _update(await _loadFromBrowser(), updater),
+    );
+  }
+
+  /// Takes over what another tab has changed since. Only the web has tabs.
+  Future<AppData> refresh() async {
+    if (kIsWeb) {
+      await _webUpdateLock.synchronized(() async {
+        final stored = await _loadFromBrowser();
+        if (stored != await store.load()) {
+          await store.save(stored);
+        }
+      });
+    }
+    return await store.load();
+  }
+
+  /// What the browser has stored now. Another tab can have changed it, but
+  /// [store] only reads it once. Saving that would undo the changes of the
+  /// other tab, and a vault saved there could no longer be found.
+  Future<AppData> _loadFromBrowser() async {
+    final cached = await store.load();
+    try {
+      final stored = await store.storeBackend.storeForFile(store.name);
+      if (!await stored.exists()) {
+        return cached;
+      }
+      final data = json.decode(await stored.load()) as Map<String, dynamic>;
+      return store.fromJson(data);
+    } catch (error, stackTrace) {
+      // The error can quote the data, which has the names of the vaults.
+      _logger.warning(
+        'Unable to read the stored app data: ${error.runtimeType}',
+        null,
+        stackTrace,
+      );
+      return cached;
+    }
+  }
+
+  Future<T> _update<T>(
+    AppData appData,
+    T Function(AppDataBuilder builder, AppData data) updater,
+  ) async {
     late T ret;
     final newAppData = appData.rebuild((b) => ret = updater(b, appData));
     await store.save(newAppData);
