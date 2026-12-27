@@ -178,7 +178,7 @@ void main() {
     return entry;
   }
 
-  KdbxOpenedFile vault({bool enabled = true}) {
+  KdbxOpenedFile vault({bool enabled = true, KdbxFile? copy}) {
     return KdbxOpenedFile(
       fileSource: FileSourceUrl(
         Uri.parse('https://vault.example/'),
@@ -193,7 +193,7 @@ void main() {
           ..sourcePath = 'fixture'
           ..name = 'fixture',
       ),
-      kdbxFile: file,
+      kdbxFile: copy ?? file,
       kdbxFileContent: FileContent(Uint8List(0)),
     );
   }
@@ -782,6 +782,56 @@ void main() {
       expect(await find(4), {'rows': <Object>[]});
     });
 
+    testWidgets('an old row chooses nothing from two copies of a vault', (
+      tester,
+    ) async {
+      final login = autofillLoginHash(add('Account', link), loginKey);
+      final copy = await tester.runAsync(
+        () async => file.kdbxFormat.read(await file.save(), file.credentials),
+      );
+      Future<Object?> find(int id) async {
+        await menu(id);
+        return invoke('find', {
+          'id': id,
+          'revision': 1,
+          'login': login,
+          'loginKey': loginKey,
+        });
+      }
+
+      await tester.pump();
+      final copied = copy!.body.rootGroup.entries.single;
+      expect(autofillLoginHash(copied, loginKey), login);
+      expect(((await find(1))! as Map)['rows'], hasLength(1));
+      final opened = [vault(), vault(copy: copy)];
+      files.add(
+        OpenedKdbxFiles({
+          for (final file in opened) ...{file.fileSource: file},
+        }),
+      );
+      await tester.pump();
+      expect(await find(2), {'rows': <Object>[]});
+    });
+
+    testWidgets('a search replaces the login of an old row', (tester) async {
+      final entry = add('Account', link);
+      add('Other');
+      await tester.pump();
+      await menu(1);
+      expect(
+        await invoke('find', {
+          'id': 1,
+          'revision': 1,
+          'login': autofillLoginHash(entry, loginKey),
+          'loginKey': loginKey,
+        }),
+        isNotNull,
+      );
+      expect((await search(1, 2, 'Other'))!['rows'], hasLength(1));
+      expect(await share(1, 1), isNull);
+      expect(await share(1, 2), isNotNull);
+    });
+
     testWidgets('only commit the opted-in manual choice once', (tester) async {
       final entry = add('Solo');
       add('Existing', link);
@@ -1318,6 +1368,50 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.text('Moved'), findsOneWidget);
     expect(sent, isEmpty);
+  });
+
+  testWidgets('an old suggestion never leaves an excluded vault', (
+    tester,
+  ) async {
+    final entry = add('Account', 'https://login.example.com');
+    request(popupUsername: true, tapped: entry);
+    await picker(tester, enabled: false);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('an old suggestion ignores the recycle bin', (tester) async {
+    final entry = add('Account', 'https://login.example.com');
+    request(popupUsername: true, tapped: entry);
+    file.deleteEntry(entry);
+    await picker(tester);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('an old suggestion fills nothing after an edit', (tester) async {
+    final entry = add('Account', 'https://login.example.com');
+    entry.times.lastModificationTime.set(DateTime.utc(2025));
+    request(popupUsername: true, tapped: entry);
+    await picker(tester);
+    entry.setString(
+      KdbxKeyCommon.PASSWORD,
+      ProtectedValue.fromString('changed'),
+    );
+    await tester.tap(find.text('Share once'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+  });
+
+  test('the hash of a login depends on the key and the login', () {
+    final entry = add('Account');
+    final hash = autofillLoginHash(entry, loginKey);
+    expect(autofillLoginHash(entry, loginKey), hash);
+    expect(
+      autofillLoginHash(entry, Uint8List(32)..first = 1),
+      isNot(hash),
+    );
+    expect(autofillLoginHash(add('Account'), loginKey), isNot(hash));
   });
 
   testWidgets('a refresh rebuilds Android URL matches', (tester) async {

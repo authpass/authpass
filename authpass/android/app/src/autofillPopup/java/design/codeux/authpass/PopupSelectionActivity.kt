@@ -49,15 +49,16 @@ class PopupSelectionActivity : Activity() {
         val token = intent.dataString
         val unlock = app.unlock?.takeIf { it.token == token }
         val menu = app.menu?.takeIf { token in it.tokens }
-        if (unlock?.started == true || menu?.selecting == true) return finish()
-        val current = when {
-            unlock != null && app.canUnlock(unlock) -> unlock.plan
-            menu != null && app.valid(menu.id) && !menu.consumed -> menu.plan
-            else -> return continueOldRow(token, actual)
-        }
-        if (actual != current) {
-            Log.i(TAG, "scope rejected")
-            return finish()
+        val request = unlock?.let { RowRequest(it.plan, it.started, app.canUnlock(it)) }
+            ?: menu?.let { RowRequest(it.plan, it.selecting, app.valid(it.id) && !it.consumed) }
+        val shown = app.shownRows.find(token, SystemClock.elapsedRealtime())
+        when (RowTap.of(request, shown?.plan, actual)) {
+            RowTap.IGNORE -> {
+                Log.i(TAG, "tap ignored")
+                return finish()
+            }
+            RowTap.OLD -> return continueOldRow(shown!!)
+            RowTap.CONTINUE -> Unit
         }
         if (unlock != null) return startUnlock(unlock)
         menu!!
@@ -81,12 +82,7 @@ class PopupSelectionActivity : Activity() {
     /** Android still shows rows whose request is over, or which were used
      * before. Start over with the login that was tapped. The app with the form
      * could have sent this tap, so it always leads to a question. */
-    private fun continueOldRow(token: String?, actual: PopupPlan?) {
-        val row = app.shownRows.find(token, SystemClock.elapsedRealtime()) ?: return finish()
-        if (actual != row.plan) {
-            Log.i(TAG, "old scope rejected")
-            return finish()
-        }
+    private fun continueOldRow(row: ShownRows.Row<PopupPlan>) {
         if (app.selection.get() != null) return finish()
         Log.i(TAG, "old row")
         val id = app.begin()
@@ -97,16 +93,13 @@ class PopupSelectionActivity : Activity() {
         }
         if (!app.valid(id)) return unlock()
         app.selection = WeakReference(this)
-        var done = false
-        val timeout = Runnable {
-            done = true
-            unlock()
-        }
+        val first = FirstReply { isFinishing || isDestroyed }
+        val timeout = Runnable { if (first.claim()) unlock() }
         app.handler.postDelayed(timeout, 1000)
         app.call(id, "matches", row.plan.arguments(id) +
             mapOf("previews" to false, "loginKey" to app.loginKey)) { data ->
             app.handler.removeCallbacks(timeout)
-            if (done || isFinishing || isDestroyed) return@call
+            if (!first.claim()) return@call
             if (data == null) return@call unlock()
             val menu = Menu(id, row.plan, data, emptyList())
             app.publish(menu)

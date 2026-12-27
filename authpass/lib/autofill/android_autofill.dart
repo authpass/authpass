@@ -19,7 +19,8 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 enum AutofillOutcome { submitted, cancelled, unavailable, failed }
 
 /// Recognizes the login of an old suggestion, without the native side knowing
-/// which one it is. That makes the key, new for each process.
+/// which one it is. The key is new for each process, so the hash is useless
+/// anywhere else.
 @NonNls
 String autofillLoginHash(KdbxEntry entry, Uint8List key) {
   final vault = entry.file.body.rootGroup.uuid.uuid;
