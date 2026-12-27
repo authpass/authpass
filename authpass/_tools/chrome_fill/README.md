@@ -383,9 +383,10 @@ The parts that differ from Windows are in [lib/browser/linux](../../lib/browser/
   anyway, it always says "not locked", and AuthPass doesn't notice the lock.
 - The desktop also needs a polkit agent, which shows the password prompt.
 - polkit shows the text of the policy, not the website. AuthPass shows that.
-- The administrator can set up polkit to approve without a password, or to
-  remember one for a few minutes. AuthPass asks polkit first whether it would,
-  and doesn't take that for a check. Chrome can't be paired then.
+- The administrator can set up polkit to approve without a password. AuthPass
+  asks polkit first whether it would, and doesn't take that for a check. Chrome
+  can't be paired then. If polkit remembers a password for a few minutes
+  instead, checks fail until it has forgotten it.
 - Wayland doesn't let AuthPass come to the front when Chrome asks for a login.
   GNOME shows a notification that it is ready. Hiding and showing the window
   would work, but Flutter 3.50 leaves it black.
