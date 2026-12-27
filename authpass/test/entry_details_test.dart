@@ -631,7 +631,7 @@ void main() {
             ),
           ),
         );
-        await tester.tap(find.byIcon(Icons.more_vert));
+        await tester.tap(find.byIcon(AppIcons.more));
         await tester.pumpAndSettle();
         expect(find.text('Move Up'), findsOneWidget);
         await tester.tap(find.text('Move Down'));

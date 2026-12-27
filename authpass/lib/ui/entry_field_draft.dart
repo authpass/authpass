@@ -205,40 +205,17 @@ class EntryFieldDraft {
       _entry.setString(change.key, change.value);
       _setOriginal(change.key, change.value);
     }
-    _applyOrderToEntry(keys.toList());
-    _changes.clear();
-    return true;
-  }
-
-  /// Write [_order] into the entry, whose string sequence is what the
-  /// KDBX file stores. Without a manual move or a rename this matches the
-  /// entry already and does nothing.
-  void _applyOrderToEntry(List<KdbxKey> ordered) {
-    final current = _entry.stringEntries.map((e) => e.key).toList();
-    final full = [
-      ...ordered,
-      ...current.where((key) => !ordered.contains(key)),
-    ];
-    var isCurrentOrder = full.length == current.length;
-    for (var i = 0; isCurrentOrder && i < full.length; i++) {
-      isCurrentOrder = full[i].key == current[i].key;
-    }
-    if (isCurrentOrder) {
-      return;
-    }
-    final values = Map<KdbxKey, StringValue?>.fromEntries(
-      _entry.stringEntries,
-    );
-    current.forEach(_entry.removeString);
-    for (final key in full) {
-      _entry.setString(key, values[key]);
-    }
-    // The stored order is now the draft's order.
+    // Write the draft's order into the entry, whose string sequence is
+    // what the KDBX file stores. Without a manual move or a rename this
+    // matches the entry already and changes nothing.
+    _entry.reorderStrings(keys);
     _order
       ..clear()
-      ..addAll(full);
+      ..addAll(_entry.stringEntries.map((e) => e.key));
     _original
       ..clear()
       ..addAll(Map.fromEntries(_entry.stringEntries));
+    _changes.clear();
+    return true;
   }
 }

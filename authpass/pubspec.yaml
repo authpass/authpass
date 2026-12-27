@@ -32,6 +32,8 @@ dependencies:
   # 2.10.0 keeps the data added by KDBX 4.1 and the protection of empty fields.
   # 2.11.1 logs no names, and opens KDBX 3 files with attachments on the web.
   # 2.11.2 adds, moves and merges thousands of entries without long waits.
+  # It also carries reorderStrings (since 2.9.0), which stores the custom
+  # field order of an entry.
   kdbx: ^2.11.2
 #  argon2_ffi: ^1.0.0+2
   argon2_ffi:
