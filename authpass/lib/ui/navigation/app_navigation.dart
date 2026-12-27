@@ -183,6 +183,9 @@ enum VaultPage {
 
   /// The entries whose password is easy to guess.
   easy,
+
+  /// How much work it is to guess the master password.
+  protection,
   format,
 }
 

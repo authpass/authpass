@@ -2573,6 +2573,134 @@ class AppLocalizationsEt extends AppLocalizations {
       'The newer format protects better against guessing';
 
   @override
+  String get vaultStatusBetter => 'Can be better';
+
+  @override
+  String get vaultStatusGood => 'Good';
+
+  @override
+  String get vaultProtection => 'Protection against guessing';
+
+  @override
+  String get vaultProtectionGood => 'Every guess takes a lot of work';
+
+  @override
+  String get vaultProtectionLow => 'This vault uses an old, light setting';
+
+  @override
+  String get vaultProtectionOld => 'This vault uses an older method';
+
+  @override
+  String get vaultProtectionAction => 'Make guessing slower';
+
+  @override
+  String get vaultProtectionWhy =>
+      'Whoever gets the file can only try to guess the master password. One change makes every guess much more work.';
+
+  @override
+  String get vaultProtectionIntro =>
+      'Whoever gets the file has to guess the master password. AuthPass makes every guess slow. Your devices do the same work each time you unlock or save.';
+
+  @override
+  String get vaultProtectionNow => 'Now';
+
+  @override
+  String vaultProtectionValues(String memory, int rounds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      rounds,
+      locale: localeName,
+      other: '$rounds rounds',
+      one: '1 round',
+    );
+    return '$memory, $_temp0';
+  }
+
+  @override
+  String get vaultProtectionLight => 'Light';
+
+  @override
+  String get vaultProtectionLightHint => 'For very old or slow devices.';
+
+  @override
+  String get vaultProtectionStandard => 'Standard';
+
+  @override
+  String get vaultProtectionStandardHint => 'Right for almost everybody.';
+
+  @override
+  String get vaultProtectionRecommended => 'Recommended';
+
+  @override
+  String get vaultProtectionInUse => 'In use';
+
+  @override
+  String vaultProtectionWork(String times) {
+    return 'Every guess takes about $times times as much work as now.';
+  }
+
+  @override
+  String get vaultProtectionLess => 'Every guess takes less work than now.';
+
+  @override
+  String get vaultProtectionMoreMemory =>
+      'Needs more memory than now, which stops graphics cards from guessing quickly.';
+
+  @override
+  String vaultProtectionTime(String seconds) {
+    return 'About $seconds s for each unlock and save on this device';
+  }
+
+  @override
+  String vaultProtectionFast(String seconds) {
+    return 'Less than $seconds s for each unlock and save on this device';
+  }
+
+  @override
+  String get vaultProtectionMeasuring =>
+      'Measuring how long this device needs …';
+
+  @override
+  String get vaultProtectionOwn => 'Own values';
+
+  @override
+  String get vaultProtectionMemoryHelp =>
+      'More memory makes graphics cards less useful for guessing.';
+
+  @override
+  String get vaultProtectionRoundsHelp =>
+      'More rounds take longer, but need no more memory.';
+
+  @override
+  String get vaultProtectionThreadsHelp =>
+      'More threads are faster on most computers, but hardly on phones.';
+
+  @override
+  String get vaultProtectionMemoryWarning =>
+      'More than 64 MiB can be too much for old phones, and for AutoFill of some other apps on an iPhone. They could not open the vault.';
+
+  @override
+  String vaultProtectionUse(String name) {
+    return 'Use $name';
+  }
+
+  @override
+  String get vaultProtectionUseValues => 'Use these values';
+
+  @override
+  String get vaultProtectionBack => 'Change back';
+
+  @override
+  String get vaultProtectionSaved => 'The new setting is saved';
+
+  @override
+  String get vaultProtectionNote =>
+      'You do this once for all your devices. Slower ones take longer. Copies of the file from before keep the old setting. A longer master password helps even more.';
+
+  @override
+  String get vaultProtectionUpgrade =>
+      'This vault uses an older version of its format. Upgrade it first, then you can change the setting.';
+
+  @override
   String get vaultFormat => 'Exact values';
 
   @override
