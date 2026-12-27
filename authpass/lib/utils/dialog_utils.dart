@@ -63,6 +63,44 @@ class DialogUtils {
     );
   }
 
+  /// Shows something which nobody may miss, also if the app is locked
+  /// meanwhile. So [title] and [text] must be fit for the lock screen.
+  ///
+  /// Locking removes everything from the [navigator], and the lock screen can
+  /// do that once more when it opens the list of vaults. Nobody has to have
+  /// seen the dialog by then, so it comes back until somebody closes it.
+  static Future<void> showUntilClosed(
+    NavigatorState navigator, {
+    required String title,
+    required String text,
+    @NonNls required String routeAppend,
+  }) async {
+    var isClosed = false;
+    while (!isClosed && navigator.mounted) {
+      await showDialog<void>(
+        context: navigator.context,
+        barrierDismissible: false,
+        routeSettings: RouteSettings(
+          name: nonNls('/dialog/alert/$routeAppend'),
+        ),
+        builder: (context) => PopScope<void>(
+          // Not called if the dialog is only removed.
+          onPopInvokedWithResult: (didPop, _) => isClosed = didPop,
+          child: AlertDialog(
+            title: Text(title),
+            content: Text(text),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(MaterialLocalizations.of(context).okButtonLabel),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+  }
+
   static Future<void> showAutofillRevocationError(BuildContext context) async {
     final loc = AppLocalizations.of(context);
     await showErrorDialog(

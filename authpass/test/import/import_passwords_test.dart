@@ -14,6 +14,7 @@ import 'package:authpass/import/import_into_vault.dart';
 import 'package:authpass/import/password_export.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/screens/import_passwords_screen.dart';
 import 'package:authpass/ui/widgets/passphrase_card.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
@@ -29,6 +30,7 @@ import 'package:provider/provider.dart';
 
 import '../util/kdbx3_fixture.dart';
 import '../util/kdbx4_upgrade_util.dart';
+import '../util/lock_util.dart';
 import '../util/main_app_util.dart';
 import '../util/setup_util.dart';
 
@@ -418,6 +420,40 @@ void main() {
       expect(find.text(loc.importPasswordsDoneTitle), findsOneWidget);
       expect(find.text(loc.importPasswordsDropped), findsNothing);
       expect(bloc.created!.body.rootGroup.getAllEntries(), hasLength(2));
+    });
+
+    testWidgets('reminds of the file if a lock removed the page', (
+      tester,
+    ) async {
+      await show(tester);
+      await tap(tester, loc.importPasswordsChoose);
+      await tap(tester, loc.importPasswordsContinue);
+      final gate = Completer<void>();
+      bloc.gate = gate.future;
+      await create(tester);
+      await tester.pump();
+      // Another vault was open.
+      lock.reset(forFilePicker: false, hasVault: true);
+      showLockScreen(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(CreateFile), findsNothing);
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(bloc.created!.body.rootGroup.getAllEntries(), hasLength(2));
+      expect(find.text(loc.importPasswordsDoneTitle), findsOneWidget);
+      expect(
+        find.text(loc.importPasswordsDoneBody(2, 'export.csv')),
+        findsOneWidget,
+      );
+      showLockScreen(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(loc.importPasswordsDoneTitle), findsOneWidget);
+
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(LockScreen), findsOneWidget);
     });
 
     testWidgets('can still create an empty vault', (tester) async {

@@ -609,6 +609,9 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
     if (_formKey.currentState!.validate()) {
       final kdbxBloc = Provider.of<KdbxBloc>(context, listen: false);
       final import = _import;
+      final loc = AppLocalizations.of(context);
+      // A lock can remove this page while the vault is being created.
+      final rootNavigator = Navigator.of(context, rootNavigator: true);
       try {
         final created = await kdbxBloc.createFile(
           password: password,
@@ -654,24 +657,19 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
         }
         // The offer is a step of its own.
         _progress.finished();
-        if (!mounted) {
-          return;
-        }
         if (import != null) {
-          final loc = AppLocalizations.of(context);
-          await DialogUtils.showSimpleAlertDialog(
-            context,
-            loc.importPasswordsDoneTitle,
-            loc.importPasswordsDoneBody(
+          await DialogUtils.showUntilClosed(
+            rootNavigator,
+            title: loc.importPasswordsDoneTitle,
+            text: loc.importPasswordsDoneBody(
               import.export.entries.length,
               import.fileName,
             ),
             routeAppend: 'importPasswordsDone',
-            barrierDismissible: false,
           );
-          if (!mounted) {
-            return;
-          }
+        }
+        if (!mounted) {
+          return;
         }
         final vault = kdbxBloc.fileForFileSource(created);
         if (vault == null) {
@@ -709,7 +707,6 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
           _logger.severe('context no longer mounted. not showing dialog.');
           return;
         }
-        final loc = AppLocalizations.of(context);
         await DialogUtils.showSimpleAlertDialog(
           context,
           loc.databaseExistsError,
