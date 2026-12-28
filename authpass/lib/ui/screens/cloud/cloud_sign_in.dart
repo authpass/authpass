@@ -1,0 +1,520 @@
+import 'dart:async';
+
+import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/day_and_time.dart';
+import 'package:authpass/ui/screens/second_place_screen.dart' show thisDevice;
+import 'package:authpass/ui/widgets/setup_scaffold.dart';
+import 'package:authpass/utils/constants.dart';
+import 'package:authpass/utils/dialog_utils.dart';
+import 'package:authpass/utils/email_typo.dart';
+import 'package:clock/clock.dart';
+import 'package:flutter_async_utils/flutter_async_utils.dart';
+import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:simple_form_field_validator/simple_form_field_validator.dart';
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
+
+final _logger = Logger('cloud_sign_in');
+
+enum _Page { email, link, tooMany }
+
+/// The pages for signing in to AuthPass Cloud: the address, and waiting for the
+/// link in the email to be opened. Fills the whole page.
+class CloudSignIn extends StatefulWidget {
+  const CloudSignIn({
+    super.key,
+    required this.onSignedIn,
+    required this.onClose,
+  });
+
+  /// Called once, also if somebody signed in elsewhere meanwhile.
+  final VoidCallback onSignedIn;
+
+  /// Somebody gives up for now.
+  final VoidCallback onClose;
+
+  @override
+  State<CloudSignIn> createState() => _CloudSignInState();
+}
+
+class _CloudSignInState extends State<CloudSignIn>
+    with FutureTaskStateMixin, WidgetsBindingObserver {
+  static const _checkInterval = Duration(seconds: 3);
+
+  /// Email takes a moment. Offering this earlier makes people send several.
+  static const _sendAgainAfter = Duration(seconds: 30);
+
+  /// The link counts for that long.
+  static const _linkWorks = Duration(hours: 1);
+
+  /// A connection can die while AuthPass is in the background, and then never
+  /// answers.
+  static const _checkTimeout = Duration(seconds: 10);
+
+  final _formKey = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  final _emailFocus = FocusNode();
+
+  late final Analytics _analytics;
+  late final AuthPassCloudBloc _bloc;
+  late _Page _page;
+
+  Timer? _checkTimer;
+  bool _isChecking = false;
+  bool _isSignedIn = false;
+
+  /// When the last link was sent, and where to. The address is not known any
+  /// more after a restart.
+  DateTime? _sentAt;
+  String? _sentTo;
+  bool _wasSentAgain = false;
+
+  /// Why the last email was not sent.
+  Object? _error;
+
+  /// What somebody probably meant instead of the address in the field.
+  String? _suggestion;
+
+  /// Looks like a typo, but somebody said that it isn't one.
+  String? _rightEmail;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _analytics = context.read<Analytics>();
+    _bloc = context.read<AuthPassCloudBloc>();
+    _bloc.addListener(_tokenChanged);
+    final sentAt = _bloc.tokenCreatedAt;
+    final isWaiting = _bloc.tokenStatus == TokenStatus.created;
+    // The system can close AuthPass while somebody reads their email.
+    if (isWaiting &&
+        sentAt != null &&
+        clock.now().difference(sentAt) < _linkWorks) {
+      _sentAt = sentAt;
+      _page = _Page.link;
+    } else {
+      _page = _Page.email;
+    }
+    _pageSeen();
+    // Not while the page is being created.
+    if (_bloc.tokenStatus == TokenStatus.confirmed) {
+      scheduleMicrotask(_signedIn);
+    } else if (isWaiting && _page == _Page.email) {
+      // The link has run out, but it can have been opened in time.
+      scheduleMicrotask(_check);
+    }
+  }
+
+  @override
+  void dispose() {
+    _bloc.removeListener(_tokenChanged);
+    WidgetsBinding.instance.removeObserver(this);
+    _checkTimer?.cancel();
+    if (_page == _Page.link && !_isSignedIn) {
+      _analytics.events.trackCloudAuth(CloudAuthAction.authCanceled);
+    }
+    _email.dispose();
+    _emailFocus.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _page == _Page.link) {
+      // Somebody probably comes back from opening the link.
+      _check();
+    }
+  }
+
+  void _tokenChanged() {
+    if (_bloc.tokenStatus == TokenStatus.confirmed) {
+      _signedIn();
+    }
+  }
+
+  void _signedIn() {
+    if (!mounted || _isSignedIn) {
+      return;
+    }
+    _isSignedIn = true;
+    _checkTimer?.cancel();
+    if (_page == _Page.link || _isChecking) {
+      _analytics.events.trackCloudAuth(CloudAuthAction.authSuccess);
+    }
+    widget.onSignedIn();
+  }
+
+  void _pageSeen() {
+    _checkTimer?.cancel();
+    switch (_page) {
+      case _Page.link:
+        _checkTimer = Timer.periodic(_checkInterval, (_) => _check());
+        scheduleMicrotask(_check);
+      case _Page.email:
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            _emailFocus.requestFocus();
+          }
+        });
+      case _Page.tooMany:
+        break;
+    }
+  }
+
+  void _show(_Page page) {
+    setState(() => _page = page);
+    _pageSeen();
+  }
+
+  bool _isSentSince(Duration duration) => switch (_sentAt) {
+    final sentAt? => clock.now().difference(sentAt) >= duration,
+    null => false,
+  };
+
+  bool get _hasRunOut => _isSentSince(_linkWorks);
+
+  Future<void> _check() async {
+    if (!mounted || _isChecking || _isSignedIn) {
+      return;
+    }
+    // Checks once more after that, for a link which was opened just in time.
+    final isLast = _page == _Page.link && _hasRunOut;
+    _isChecking = true;
+    try {
+      if (await _bloc.checkConfirmed().timeout(_checkTimeout)) {
+        _signedIn();
+      } else if (isLast) {
+        _checkTimer?.cancel();
+      }
+    } catch (error) {
+      // Offline, for example. The next time can work.
+      _logger.fine('Unable to check for the link. ${error.runtimeType}');
+    } finally {
+      _isChecking = false;
+    }
+    if (mounted && _page == _Page.link) {
+      // Sending it again can be possible by now.
+      setState(() {});
+    }
+  }
+
+  /// Returns whether the email was sent. Otherwise [_error] says why not.
+  Future<bool> _send(String email) async {
+    try {
+      await _bloc.authenticate(email);
+      _analytics.events.trackCloudAuth(CloudAuthAction.authSend);
+      _error = null;
+      _sentAt = clock.now();
+      _sentTo = email;
+      return true;
+    } catch (error, stackTrace) {
+      // Without details, which can have the address.
+      _logger.warning(
+        'Unable to send the link. ${error.runtimeType}',
+        null,
+        stackTrace,
+      );
+      _error = error;
+      return false;
+    }
+  }
+
+  void _submit() {
+    // Enter also works while it is being sent, or while there is a question.
+    if (task != null ||
+        _suggestion != null ||
+        !_formKey.currentState!.validate()) {
+      return;
+    }
+    final email = _email.text.trim();
+    final suggestion = emailWithoutTypo(email);
+    if (suggestion != null && email != _rightEmail) {
+      setState(() => _suggestion = suggestion);
+      return;
+    }
+    _sendFirst();
+  }
+
+  void _answerSuggestion({required bool take}) {
+    if (take) {
+      _email.text = _suggestion!;
+    } else {
+      _rightEmail = _email.text.trim();
+    }
+    setState(() => _suggestion = null);
+    _sendFirst();
+  }
+
+  Future<void> _sendFirst() => asyncRunTask((_) async {
+    final wasSent = await _send(_email.text.trim());
+    if (!mounted || _isSignedIn) {
+      return;
+    }
+    if (wasSent) {
+      _wasSentAgain = false;
+      _show(_Page.link);
+    } else if (_tooMany != null) {
+      _show(_Page.tooMany);
+    } else {
+      setState(() {});
+    }
+  });
+
+  Future<void> _sendAgain() => asyncRunTask((_) async {
+    _analytics.events.trackCloudAuth(CloudAuthAction.authResend);
+    final wasSent = await _send(_sentTo!);
+    if (!mounted || _isSignedIn) {
+      return;
+    }
+    _wasSentAgain = wasSent;
+    // Checks again, if the last link had run out.
+    _show(_Page.link);
+  });
+
+  Future<void> _useOtherAddress() => asyncRunTask((_) async {
+    try {
+      await _bloc.cancelSignIn();
+    } catch (error) {
+      // The next link replaces it anyway.
+      _logger.warning('Unable to forget the link. ${error.runtimeType}');
+    }
+    if (mounted) {
+      _error = null;
+      _show(_Page.email);
+    }
+  });
+
+  EmailRefusedException? get _tooMany => switch (_error) {
+    final EmailRefusedException error
+        when error.reason == EmailRefusal.tooMany =>
+      error,
+    _ => null,
+  };
+
+  /// Why no email went out, except for too many.
+  String? _problem(AppLocalizations loc) => switch (_error) {
+    null => null,
+    EmailRefusedException(reason: EmailRefusal.invalid) =>
+      loc.authPassCloudAuthEmailInvalid,
+    EmailRefusedException(reason: EmailRefusal.notWanted) =>
+      loc.cloudEmailNotWanted,
+    _ => loc.cloudEmailFailed,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    return switch (_page) {
+      _Page.email => _emailPage(loc),
+      _Page.link => _linkPage(loc),
+      _Page.tooMany => _tooManyPage(loc),
+    };
+  }
+
+  Widget _frame({
+    required String title,
+    String? lead,
+    required List<Widget> children,
+  }) => SetupScaffold(
+    // Starts at the top again.
+    key: ValueKey(_page),
+    title: title,
+    lead: lead,
+    children: children,
+  );
+
+  Widget _emailPage(AppLocalizations loc) => _frame(
+    title: loc.cloudEmailTitle,
+    lead: loc.cloudEmailLead,
+    children: [
+      Form(
+        key: _formKey,
+        child: TextFormField(
+          controller: _email,
+          focusNode: _emailFocus,
+          decoration: InputDecoration(
+            labelText: loc.cloudEmailLabel,
+            errorText: _problem(loc),
+            errorMaxLines: 5,
+          ),
+          // It has to stay the address which the email goes to.
+          readOnly: task != null,
+          keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.send,
+          autofillHints: const [AutofillHints.email],
+          autocorrect: false,
+          enableSuggestions: false,
+          onChanged: (_) {
+            if (_error != null || _suggestion != null) {
+              setState(() {
+                _error = null;
+                _suggestion = null;
+              });
+            }
+          },
+          onFieldSubmitted: (_) => _submit(),
+          validator: (value) =>
+              (SValidator.notEmpty(msg: loc.authPassCloudAuthEmailInvalid) +
+                      SValidator.email(msg: loc.authPassCloudAuthEmailInvalid))
+                  .call(value?.trim()),
+        ),
+      ),
+      const SizedBox(height: 20),
+      if (_suggestion case final suggestion?) ...[
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            loc.cloudEmailSuggest(suggestion),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        const SizedBox(height: 16),
+        SetupButton(
+          label: loc.cloudEmailSuggestYes,
+          onPressed: () => _answerSuggestion(take: true),
+        ),
+        const SizedBox(height: 8),
+        SetupTextButton(
+          label: loc.cloudEmailSuggestNo,
+          onPressed: () => _answerSuggestion(take: false),
+        ),
+      ] else ...[
+        SetupButton(
+          label: loc.cloudEmailSend,
+          busy: task != null,
+          onPressed: _submit,
+        ),
+        const SizedBox(height: 8),
+        SetupTextButton(
+          label: loc.cloudEmailAbout,
+          onPressed: () =>
+              DialogUtils.openUrl(AppConstants.authPassCloudInfoUrl),
+        ),
+        SetupTextButton(
+          label: loc.cloudEmailPrivacy,
+          onPressed: () =>
+              DialogUtils.openUrl(AppConstants.authPassCloudPrivacyUrl),
+        ),
+      ],
+    ],
+  );
+
+  Widget _linkPage(AppLocalizations loc) {
+    final theme = Theme.of(context);
+    final email = _sentTo;
+    final isLate = _isSentSince(_sendAgainAfter);
+    final hasRunOut = _hasRunOut;
+    final tooMany = _tooMany;
+    final problem = tooMany != null
+        ? [
+            loc.cloudTooManyTitle,
+            _tryAgain(loc, tooMany),
+          ].join(CharConstants.newLine)
+        : _problem(loc);
+    return _frame(
+      title: loc.cloudLinkTitle,
+      lead: email == null ? loc.cloudLinkLeadAgain : loc.cloudLinkLead(email),
+      children: [
+        const SizedBox(height: 8),
+        if (hasRunOut) ...[
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              loc.cloudLinkRanOut,
+              style: theme.textTheme.bodyLarge,
+            ),
+          ),
+        ] else ...[
+          Row(
+            children: [
+              const SizedBox.square(
+                dimension: 22,
+                child: CircularProgressIndicator(strokeWidth: 3),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  loc.cloudLinkWaiting,
+                  style: theme.textTheme.bodyLarge,
+                ),
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 24),
+        if (problem != null || (!hasRunOut && (_wasSentAgain || isLate))) ...[
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              problem ??
+                  (_wasSentAgain ? loc.cloudLinkSentAgain : loc.cloudLinkSpam),
+              style: problem != null
+                  ? theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.error,
+                    )
+                  : theme.textTheme.bodyMedium,
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (isLate && email != null) ...[
+          SetupTextButton(
+            label: loc.cloudLinkAgain,
+            onPressed: task == null ? _sendAgain : null,
+          ),
+        ],
+        SetupTextButton(
+          label: loc.cloudLinkOther,
+          onPressed: task == null ? _useOtherAddress : null,
+        ),
+      ],
+    );
+  }
+
+  Widget _tooManyPage(AppLocalizations loc) {
+    final theme = Theme.of(context);
+    return _frame(
+      title: loc.cloudTooManyTitle,
+      lead: loc.cloudTooManyLead,
+      children: [
+        Text(
+          [
+            _tryAgain(loc, _tooMany),
+            CharConstants.space,
+            loc.cloudTooManyLogins(thisDevice),
+          ].join(),
+          style: theme.textTheme.bodyLarge,
+        ),
+        const SizedBox(height: 24),
+        SetupButton(
+          label: MaterialLocalizations.of(context).okButtonLabel,
+          onPressed: widget.onClose,
+        ),
+        const SizedBox(height: 8),
+        SetupTextButton(
+          label: loc.cloudLinkOther,
+          onPressed: task == null ? _useOtherAddress : null,
+        ),
+      ],
+    );
+  }
+
+  @NonNls
+  String _tryAgain(AppLocalizations loc, EmailRefusedException? error) {
+    final nextAt = error?.nextAt;
+    return nextAt == null
+        ? loc.cloudTooManyAgain('other', '')
+        : loc.cloudTooManyAgain(
+            switch (daysAgo(nextAt)) {
+              0 => 'today',
+              -1 => 'tomorrow',
+              _ => 'other',
+            },
+            formatTime(context, nextAt),
+          );
+  }
+}

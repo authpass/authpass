@@ -92,6 +92,9 @@ class FakeMailCloud extends Fake
       _signedIn ? TokenStatus.confirmed : TokenStatus.none;
 
   @override
+  DateTime? get tokenCreatedAt => null;
+
+  @override
   final BehaviorSubject<EmailMessageList> messageList = BehaviorSubject.seeded(
     const EmailMessageList(messages: [], hasMore: false, nextPageToken: null),
   );
