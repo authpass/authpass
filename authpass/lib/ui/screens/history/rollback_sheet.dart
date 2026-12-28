@@ -55,6 +55,9 @@ class _RollbackSheet extends StatelessWidget {
       if (rollback.unknown.isNotEmpty) ...[
         loc.rollbackUnknown(rollback.unknown.length),
       ],
+      if (rollback.unplaced.isNotEmpty) ...[
+        loc.rollbackUnplaced(GroupActions.countOf(loc, rollback.unplaced)),
+      ],
       if (rollback.deletedForGood > 0) ...[
         loc.rollbackDeletedForGood(rollback.deletedForGood),
       ],

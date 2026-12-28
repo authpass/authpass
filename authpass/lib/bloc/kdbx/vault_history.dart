@@ -1,4 +1,5 @@
 import 'package:authpass/bloc/kdbx/entry_versions.dart';
+import 'package:authpass/bloc/kdbx/vault_rollback.dart';
 import 'package:collection/collection.dart';
 import 'package:kdbx/kdbx.dart';
 
@@ -125,6 +126,12 @@ class VaultHistory {
     final max? when max >= 0 => max,
     _ => null,
   };
+
+  final _rollbacks = <DateTime, VaultRollback>{};
+
+  /// Finds what takes the vault back to right before [time], but only once.
+  VaultRollback rollbackTo(DateTime time) =>
+      _rollbacks[time] ??= VaultRollback.of(file, time);
 
   List<VaultEvent> about(KdbxEntry entry) => [
     for (final event in events) ...[

@@ -44,6 +44,10 @@ class VaultRollback {
   /// as they are.
   final List<KdbxEntry> unknown = [];
 
+  /// These were moved since then, but nobody knows from where. The group is gone
+  /// or came later itself.
+  final List<KdbxObject> unplaced = [];
+
   /// How many entries and groups were deleted for good since then.
   int deletedForGood = 0;
 
@@ -55,6 +59,13 @@ class VaultRollback {
 
   bool get isEmpty =>
       restored.isEmpty && moved.isEmpty && trashed.isEmpty && values.isEmpty;
+
+  /// Whether everything is where this wanted it, and nothing was forgotten.
+  /// Only makes sense after [apply].
+  bool get isComplete =>
+      unknown.isEmpty &&
+      unplaced.isEmpty &&
+      [...restored, ...moved].every((move) => move.object.parent == move.to);
 
   TreeChange apply() => TreeChange.several(
     // Entries can go into groups which come back as well.
@@ -105,9 +116,14 @@ class VaultRollback {
         return null;
       }
       final former = groups[moves[next].from];
-      if (former == null) {
-        // Its group is gone, but it wasn't in the trash.
-        return object.parent == bin ? root : null;
+      if (former == null || isNew(former)) {
+        // It was somewhere else before, but not in the trash. A new group is no
+        // place for it, because that goes to the trash itself.
+        if (object.parent == bin) {
+          return root;
+        }
+        unplaced.add(object);
+        return null;
       }
       // It may have been in the trash for a moment only, after [time]. Nothing
       // goes there without a proof.

@@ -2826,6 +2826,16 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String rollbackDonePartly(String time) {
+    return 'The vault went back to before $time, but it doesn’t know everything from then';
+  }
+
+  @override
+  String rollbackUnplaced(String what) {
+    return 'The vault doesn’t know in which group this was, so it stays where it is: $what';
+  }
+
+  @override
   String rollbackRestored(String what) {
     return 'Out of the trash: $what';
   }
@@ -2910,7 +2920,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get rollbackNothingLost =>
-      'Nothing gets lost. What you have today stays in the history or in the trash, and you can undo this.';
+      'What you have today stays in the history or in the trash, and you can undo this.';
 
   @override
   String historyMoveBack(String group) {

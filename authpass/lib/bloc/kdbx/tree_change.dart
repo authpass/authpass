@@ -64,6 +64,9 @@ class TreeChange {
   >
   _values = [];
 
+  /// The older versions of each of these entries before anything changed.
+  final List<({KdbxEntry entry, List<KdbxEntry> versions})> _versions = [];
+
   bool get isEmpty =>
       _moves.isEmpty && _created == null && _edit == null && _values.isEmpty;
 
@@ -279,6 +282,7 @@ class TreeChange {
       return;
     }
     final before = entry.copyAsVersion();
+    _versions.add((entry: entry, versions: entry.history.toList()));
     for (final part in different) {
       _values.add((entry: entry, part: part, before: before, after: version));
       part.copy(version, entry);
@@ -355,6 +359,11 @@ class TreeChange {
         part.copy(before, entry);
       } else {
         complete = false;
+      }
+    }
+    for (final (:entry, :versions) in _versions) {
+      if (entry.isInTree) {
+        entry.restoreVersions(versions);
       }
     }
     for (final (:object, :from, :to, :wasTrash) in _moves.reversed) {

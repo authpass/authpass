@@ -7,7 +7,7 @@ The History page shows what happened in a vault, and leads back. So far it only 
 | What | Known |
 | --- | --- |
 | Values of an entry | The last versions, 20 unless the vault says otherwise |
-| Where an entry was | Before its last move. AuthPass keeps earlier moves in the versions of the entry while there is room, other apps don't |
+| Where an entry was | Before its last move. AuthPass keeps up to five earlier moves in the versions of the entry while there is room, other apps don't |
 | Where a group was | Only before its last move |
 | New entries | When they were created |
 | Deleted for good | Only how many and when |

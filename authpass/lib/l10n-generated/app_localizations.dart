@@ -4577,6 +4577,18 @@ abstract class AppLocalizations {
   /// **'The vault is as it was before {time}'**
   String rollbackDone(String time);
 
+  /// Message after rollbackConfirm in place of rollbackDone, if something had to stay as it is. With a button to undo it.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault went back to before {time}, but it doesn’t know everything from then'**
+  String rollbackDonePartly(String time);
+
+  /// Below what changes if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault doesn’t know in which group this was, so it stays where it is: {what}'**
+  String rollbackUnplaced(String what);
+
   /// Heading above what comes out of the trash if the vault goes back.
   ///
   /// In en, this message translates to:
@@ -4664,7 +4676,7 @@ abstract class AppLocalizations {
   /// Below what changes if the vault goes back.
   ///
   /// In en, this message translates to:
-  /// **'Nothing gets lost. What you have today stays in the history or in the trash, and you can undo this.'**
+  /// **'What you have today stays in the history or in the trash, and you can undo this.'**
   String get rollbackNothingLost;
 
   /// Button in the history. Moves an entry or group back to where it was.

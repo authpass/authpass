@@ -485,7 +485,12 @@ class GroupActions {
       _navigation?.leaveGroup(group, parent, isOnlyVault: _isOnlyVault);
     }
     _finishSelection(change.moved);
-    _done(change, _loc.rollbackDone(when));
+    _done(
+      change,
+      rollback.isComplete
+          ? _loc.rollbackDone(when)
+          : _loc.rollbackDonePartly(when),
+    );
   }
 
   // A single group

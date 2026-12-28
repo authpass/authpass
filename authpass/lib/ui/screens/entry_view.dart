@@ -824,8 +824,9 @@ class _Footer extends StatelessWidget {
     final theme = Theme.of(context);
     final format = Provider.of<FormatUtils>(context);
     final changed = entry.times.lastModificationTime.get();
-    final versions = entry.history.length;
-    final showsHistory = hasHistory && versions > 0 && changed != null;
+    final showsHistory =
+        hasHistory && entry.history.isNotEmpty && changed != null;
+    final versions = showsHistory ? entry.changeCount : 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -841,7 +842,7 @@ class _Footer extends StatelessWidget {
                 momentInSentence(context, changed, withTime: true),
               ),
             ),
-            subtitle: Text(loc.entryVersions(versions)),
+            subtitle: versions > 0 ? Text(loc.entryVersions(versions)) : null,
             trailing: const Icon(AppIcons.chevronRight),
             onTap: () =>
                 Navigator.of(context).push(EntryHistoryScreen.route(entry)),

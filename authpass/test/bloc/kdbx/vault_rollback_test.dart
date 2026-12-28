@@ -199,6 +199,74 @@ void main() {
     expect(bank.versions.map(password), ['first', 'second', 'first']);
   });
 
+  test('nothing old follows a new group into the trash', () {
+    final bank = at(1, () => add(work, 'Bank'));
+    final finance = at(3, () {
+      final finance = file.createGroup(parent: root, name: 'Finance');
+      TreeChange.move([work], finance);
+      return finance;
+    });
+    final money = at(4, () {
+      final money = file.createGroup(parent: root, name: 'Money');
+      TreeChange.move([work], money);
+      return money;
+    });
+    final rollback = before(2);
+    expect(rollback.trashed, [finance]);
+    expect(rollback.moved, isEmpty);
+    expect(rollback.unplaced, [work]);
+    at(5, rollback.apply);
+    expect(rollback.isComplete, isFalse);
+    expect(work.parent, money);
+    expect(bank.isInRecycleBin(), isFalse);
+
+    // It wasn't in the trash either.
+    at(6, () => TreeChange.move([work], root));
+    at(7, () => TreeChange.restore([finance]));
+    at(8, () => TreeChange.move([work], finance));
+    at(9, () => TreeChange.trash([work]));
+    at(10, () => before(2).apply());
+    expect(work.parent, root);
+    expect(bank.isInRecycleBin(), isFalse);
+  });
+
+  test('undo brings back a version which had to make room', () {
+    file.body.meta.historyMaxItems.set(2);
+    final bank = at(1, () => add(work, 'Bank'));
+    at(2, () => setPassword(bank, 'second'));
+    at(3, () => setPassword(bank, 'third'));
+    late TreeChange change;
+    void useFirst() => change = TreeChange.useAgain(
+      bank,
+      bank.versions.first,
+      const [FieldPart(KdbxKeyCommon.PASSWORD)],
+    );
+    withClock(Clock.fixed(day(4)), useFirst);
+    expect(bank.history.map(password), ['second', 'third']);
+    withClock(Clock.fixed(day(5)), change.undo);
+    expect(bank.versions.map(password), ['first', 'second', 'third', 'third']);
+
+    // The same after saving, and never twice.
+    at(6, useFirst);
+    at(7, change.undo);
+    expect(bank.versions.map(password).where((it) => it == 'first').length, 2);
+    expect(password(bank), 'third');
+  });
+
+  test('keeps only a few moves between two changes', () {
+    final bank = at(1, () => add(work, 'Bank'));
+    at(2, () => setPassword(bank, 'second'));
+    for (var i = 0; i < 10; i++) {
+      at(3 + i, () => TreeChange.move([bank], i.isEven ? museum : work));
+    }
+    expect(bank.history, hasLength(6));
+    expect(bank.changeCount, 1);
+    expect(password(bank.versions.first), 'first');
+    // The last ones.
+    expect(before(9).moved, isEmpty);
+    expect(before(10).moved, [(object: bank, to: museum)]);
+  });
+
   test('keeping a move costs no older version', () {
     file.body.meta.historyMaxItems.set(2);
     final bank = at(1, () => add(work, 'Bank'));

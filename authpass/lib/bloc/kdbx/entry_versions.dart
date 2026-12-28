@@ -352,6 +352,19 @@ extension EntryVersions on KdbxEntry {
     return different;
   }
 
+  /// How often something changed which this can show. A move or a star also
+  /// adds to the [history].
+  int get changeCount {
+    final versions = this.versions;
+    var count = 0;
+    for (var i = 1; i < versions.length; i++) {
+      if (EntryPart.different(versions[i - 1], versions[i]).isNotEmpty) {
+        count++;
+      }
+    }
+    return count;
+  }
+
   /// A version which has everything as it is now.
   KdbxEntry copyAsVersion() => KdbxEntry.read(
     ctx,
@@ -360,8 +373,12 @@ extension EntryVersions on KdbxEntry {
     isHistoryEntry: true,
   )..file = file;
 
+  /// So many moves are kept between two changes. Each takes the place of an
+  /// older version once the [history] is full.
+  static const _maxMoves = 5;
+
   /// Keeps where this was before its last move, which another move is about to
-  /// replace. Not if that would cost an older version.
+  /// replace. Not if there is no room for it now.
   void keepLastMove() {
     final max = file.body.meta.historyMaxItems.get();
     final moved = times.locationChanged.get();
@@ -373,19 +390,47 @@ extension EntryVersions on KdbxEntry {
         )) {
       return;
     }
+    final kept = history
+        .where(
+          (version) =>
+              version.versionTime == versionTime &&
+              EntryPart.different(version, this).isEmpty,
+        )
+        .sortedBy(
+          (version) =>
+              version.times.locationChanged.get() ?? version.versionTime,
+        );
+    if (kept.length >= _maxMoves) {
+      history.remove(kept.first);
+    }
     history.add(copyAsVersion());
   }
+
+  bool _hasVersion(KdbxEntry version) => history.any(
+    (other) =>
+        other == version ||
+        other.versionTime == version.versionTime &&
+            other.times.locationChanged.get() ==
+                version.times.locationChanged.get() &&
+            EntryPart.different(other, version).isEmpty,
+  );
 
   /// Keeps [version], which was just replaced. The entry does so by itself with
   /// the first change after saving, but not with those which follow.
   void keepVersion(KdbxEntry version) {
-    if (file.body.meta.historyMaxItems.get() != 0 &&
-        !history.any(
-          (other) =>
-              other.versionTime == version.versionTime &&
-              EntryPart.different(other, version).isEmpty,
-        )) {
+    if (file.body.meta.historyMaxItems.get() != 0 && !_hasVersion(version)) {
       history.add(version);
     }
+  }
+
+  /// Brings back those of [versions] which had to make room for a change that
+  /// was undone. Until the next change, there can be more than the limit.
+  void restoreVersions(Iterable<KdbxEntry> versions) {
+    final lost = [
+      for (final version in versions) ...[
+        if (!_hasVersion(version)) ...[version],
+      ],
+    ];
+    history.insertAll(0, lost);
   }
 }
