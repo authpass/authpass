@@ -7004,7 +7004,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get cloudLostText =>
-      'Somebody who is signed in to your AuthPass Cloud account did that on another device. Your vaults are still here. Open them with the master password.';
+      'Somebody who is signed in to your AuthPass Cloud account did that on another device. This one is signed out now. Your vaults are still here. Open them with the master password.';
 
   @override
   String get cloudDeviceSignOutText =>

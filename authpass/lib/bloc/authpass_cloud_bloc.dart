@@ -300,10 +300,6 @@ class AuthPassCloudBloc with ChangeNotifier {
       })();
 
   Future<bool> _doAskWhetherLost(String key) async {
-    final onLost = this.onLost;
-    if (onLost == null) {
-      return true;
-    }
     try {
       final client = await _clientWithKey(key);
       final response = await client.userDeviceEndedGet().timeout(_endTimeout);
@@ -311,9 +307,15 @@ class AuthPassCloudBloc with ChangeNotifier {
         body: DeviceEnded(isLost: true),
       )) {
         _logger.info('This device was reported as lost.');
+        final onLost = this.onLost;
+        if (onLost == null) {
+          // Keeps the key for the one which can lock.
+          return false;
+        }
         await onLost();
-        if (_storedToken?.authToken == key) {
-          await _signOut();
+        await _signOut(onlyKey: key);
+        if (_storedToken == null) {
+          await forgetLastEmail();
         }
       }
       return true;
@@ -383,8 +385,12 @@ class AuthPassCloudBloc with ChangeNotifier {
     );
   }
 
-  Future<void> _signOut() async {
+  /// With [onlyKey], does nothing if somebody signed in with another one.
+  Future<void> _signOut({String? onlyKey}) async {
     await _tokenLock.synchronized(() async {
+      if (onlyKey != null && _storedToken?.authToken != onlyKey) {
+        return;
+      }
       // If this fails, the user stays signed in and can try again.
       await _write(null, null);
       final before = _storedToken;

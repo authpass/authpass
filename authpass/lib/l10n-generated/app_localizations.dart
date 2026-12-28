@@ -10404,7 +10404,7 @@ abstract class AppLocalizations {
   /// Text of the message cloudLostTitle.
   ///
   /// In en, this message translates to:
-  /// **'Somebody who is signed in to your AuthPass Cloud account did that on another device. Your vaults are still here. Open them with the master password.'**
+  /// **'Somebody who is signed in to your AuthPass Cloud account did that on another device. This one is signed out now. Your vaults are still here. Open them with the master password.'**
   String get cloudLostText;
 
   /// On the page cloudDevicesTitle: at the end of each question before signing out other devices.

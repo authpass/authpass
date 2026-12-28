@@ -8591,7 +8591,7 @@
   "@cloudLostTitle": {
     "description": "Title of a message on a device which somebody signed out elsewhere with the checkbox cloudDeviceLost."
   },
-  "cloudLostText": "Somebody who is signed in to your AuthPass Cloud account did that on another device. Your vaults are still here. Open them with the master password.",
+  "cloudLostText": "Somebody who is signed in to your AuthPass Cloud account did that on another device. This one is signed out now. Your vaults are still here. Open them with the master password.",
   "@cloudLostText": {
     "description": "Text of the message cloudLostTitle."
   },

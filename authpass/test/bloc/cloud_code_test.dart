@@ -48,6 +48,9 @@ class _Server {
   final ended = <String, bool>{};
   bool isOffline = false;
 
+  /// It can't say why a key doesn't work any more.
+  bool isInTrouble = false;
+
   static http.Response _json(Object data, [int status = 200]) => http.Response(
     json.encode(data),
     status,
@@ -72,6 +75,9 @@ class _Server {
       return http.Response('Route not found', 404);
     }
     if (path == '/user/device/ended') {
+      if (isInTrouble) {
+        return http.Response('', 500);
+      }
       return switch (ended[key]) {
         final isLost? => _json({'isLost': isLost}),
         null => http.Response('', 401),
@@ -463,6 +469,28 @@ void main() {
         expect(locked, 1);
         expect(bloc.tokenStatus, TokenStatus.none);
       }, onLost: lock);
+      server.requests.clear();
+      await run((bloc) => pumpEventQueue(), onLost: lock);
+      expect(locked, 1);
+      expect(server.to('/user/device/ended'), isEmpty);
+    });
+
+    test('whoever can not lock leaves it to the app', () async {
+      server.ended[_alex] = true;
+      // Signed in, and after signing out without a connection.
+      for (final isSignedOut in [false, true]) {
+        if (isSignedOut) {
+          server.isOffline = true;
+          await run((bloc) async {
+            await pumpEventQueue();
+            await bloc.clearToken();
+            await pumpEventQueue();
+          }, onLost: lock);
+          server.isOffline = false;
+        }
+        await run((bloc) => pumpEventQueue());
+        expect(locked, 0);
+      }
       await run((bloc) => pumpEventQueue(), onLost: lock);
       expect(locked, 1);
     });
@@ -507,12 +535,27 @@ void main() {
       expect(locked, 1);
     });
 
+    test('it asks again if the server could not say', () async {
+      server
+        ..ended[_alex] = true
+        ..isInTrouble = true;
+      await run((bloc) async {
+        await pumpEventQueue();
+        expect(bloc.tokenStatus, TokenStatus.confirmed);
+        expect(locked, 0);
+        server.isInTrouble = false;
+        await expectLater(bloc.loadAccountEmail(), throwsA(anything));
+        await pumpEventQueue();
+        expect(locked, 1);
+      }, onLost: lock);
+    });
+
     test('it tries again if locking fails', () async {
       server.ended[_alex] = true;
-      await run(
-        (bloc) => pumpEventQueue(),
-        onLost: () => throw StateError('synthetic'),
-      );
+      await run((bloc) async {
+        await pumpEventQueue();
+        expect(bloc.tokenStatus, TokenStatus.confirmed);
+      }, onLost: () => throw StateError('synthetic'));
       await run((bloc) async {
         await pumpEventQueue();
         expect(bloc.tokenStatus, TokenStatus.none);
