@@ -309,6 +309,19 @@ class SaveUnlockTest {
         assertTrue(shows("Saved to Work"))
     }
 
+    @Test
+    fun whoeverLeavesTheListOfVaultsGetsNoNewWindow() {
+        val below = open(request())
+        val above = above(below)
+        above.get().unlock()
+        dart.answer("loginCheck", "failed", "message" to "excluded")
+        click(R.string.save_other_vault)
+        above.get().finish()
+        leave(above, below)
+        assertNull(started(below.get()))
+        assertTrue(shows(below, R.string.save_locked))
+    }
+
     /** Back is ignored during a write, but has to work for the list of vaults. */
     @Test
     fun backWorksAgainAfterAFailedWrite() {

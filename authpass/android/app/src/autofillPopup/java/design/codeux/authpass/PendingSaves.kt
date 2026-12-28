@@ -437,6 +437,8 @@ internal class PendingSave(
         if (unlock !== activity) return
         unlock = null
         unlocked = null
+        // Whatever was wanted last, the user left this window, or it locked.
+        opensUnlock = false
         if (writing) return app.vaultSaveLost(this)
         // The reason for a failure stays, and so does the result. A question can name
         // the vaults, so it has to wait until they are open again.
