@@ -510,6 +510,25 @@ Add a second letter if that makes them different, and otherwise a number. This c
 the suggestions of people who never turn saving on, so it is a pull request of its
 own. The plan lists it under part 4, but wants it before anything is saved.
 
+**As built:**
+
+- Until now one such pair left the menu without any suggestion, only with the search.
+- Rows with the same text get a second letter if that tells at least two of them apart:
+  "Shop · an•••" and "Shop · al•••". Those that still look the same get a number, for
+  example "Shop · a••• (1)". Other rows stay as they were.
+- A row never shows more than half of a username, and no second letter that nobody can
+  see. A title that already looks like a number was added keeps its text for itself.
+- The numbers count all fitting logins, also those which only the search shows. There,
+  rows with different addresses need nothing, because each shows its address.
+- The search shows ten results and asks to refine it only if there are more.
+
+**Limits:** the numbers follow the order in the vault, and say nothing about which login
+is which. The same login in two vaults now shows up twice. After a tap on a suggestion
+from before a lock, the window shows the row without the letter or number.
+
+**Tested:** Dart tests. Each rule was removed once, and a test failed. **Not tried on a
+phone yet.**
+
 ## 9. Turn it on
 
 - "Offer to save logins" under Settings → AutoFill, only from Android 12. Stored as
