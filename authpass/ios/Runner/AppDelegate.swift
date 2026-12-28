@@ -19,5 +19,10 @@ import Flutter
     AutofillIdentityChannel.register(with: messenger)
     SecureWindowChannel.register(with: messenger)
     SignInWindowChannel.register(with: messenger)
+    if let registrar = engineBridge.pluginRegistry.registrar(
+      forPlugin: "CloudLinkChannel")
+    {
+      CloudLinkChannel.register(with: registrar)
+    }
   }
 }

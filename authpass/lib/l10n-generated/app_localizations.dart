@@ -9816,7 +9816,7 @@ abstract class AppLocalizations {
   /// Below the title cloudEmailTitle.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass sends you a link. There is no new password to remember.'**
+  /// **'AuthPass sends you a link and a code. There is no new password to remember.'**
   String get cloudEmailLead;
 
   /// Label of the field on the page cloudEmailTitle.
@@ -9828,13 +9828,13 @@ abstract class AppLocalizations {
   /// Button on the page cloudEmailTitle.
   ///
   /// In en, this message translates to:
-  /// **'Send the link'**
+  /// **'Send the email'**
   String get cloudEmailSend;
 
   /// Error below the field on the page cloudEmailTitle.
   ///
   /// In en, this message translates to:
-  /// **'The link wasn’t sent. Check your connection and try again.'**
+  /// **'The email wasn’t sent. Check your connection and try again.'**
   String get cloudEmailFailed;
 
   /// Title of the page after sending a link by email.
@@ -9890,6 +9890,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Another address'**
   String get cloudLinkOther;
+
+  /// Title of the page after AuthPass Cloud sent an email with a code and a link for signing in.
+  ///
+  /// In en, this message translates to:
+  /// **'Look into your email'**
+  String get cloudCodeTitle;
+
+  /// Below the title cloudCodeTitle. cloudCodeHow comes after it.
+  ///
+  /// In en, this message translates to:
+  /// **'We wrote to {email}.'**
+  String cloudCodeLead(String email);
+
+  /// On the page cloudCodeTitle instead of cloudCodeLead, if AuthPass doesn't know the address any more.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent you an email.'**
+  String get cloudCodeLeadUnknown;
+
+  /// Below the title cloudCodeTitle, above the field for the code. The placeholder device is "phone", "mac" or "other". On the others, links can’t open AuthPass.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{Open the link on this phone, or type the code here:} mac{Open the link on this Mac, or type the code here:} other{Type the code from there here:}}'**
+  String cloudCodeHow(String device);
+
+  /// For screen readers: the field for the code on the page cloudCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Code from the email'**
+  String get cloudCodeLabel;
+
+  /// Error below the field for the code on the page cloudCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'That is not the code. {count, plural, =1{You can try once more.} other{You can try {count} more times.}}'**
+  String cloudCodeWrong(int count);
+
+  /// On the page cloudCodeTitle instead of the field for the code. Below it is the button cloudLinkNewEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'The code has run out. Get a new one to carry on.'**
+  String get cloudCodeRanOut;
+
+  /// On the page cloudCodeTitle instead of the field for the code, for example after typing five wrong ones. Below it is the button cloudLinkNewEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'This code doesn’t count any more. Get a new one to carry on.'**
+  String get cloudCodeEnded;
+
+  /// Error below the field for the code on the page cloudCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t check the code. Check your connection and try again.'**
+  String get cloudCodeFailed;
+
+  /// On the page cloudCodeTitle, after a while. The address is in cloudCodeLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing there? Have a look into the spam folder, too. And is the address right, letter by letter?'**
+  String get cloudCodeNothing;
+
+  /// On the page cloudCodeTitle, after the button cloudLinkAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent again, with the same code. It can take a few minutes to arrive.'**
+  String get cloudCodeSentAgain;
+
+  /// On the page cloudCodeTitle, after the button cloudLinkNewEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent, with a new code. The one before doesn’t count any more.'**
+  String get cloudCodeSentNew;
+
+  /// Button on the page cloudCodeTitle. Leads to the page cloudNoEmailTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'I can’t open my email'**
+  String get cloudCodeNoEmail;
+
+  /// Title of a page for somebody who wants to sign in to AuthPass Cloud, but can’t read the email with the code.
+  ///
+  /// In en, this message translates to:
+  /// **'You can’t open your email?'**
+  String get cloudNoEmailTitle;
+
+  /// Below the title cloudNoEmailTitle. Below it are cloudNoEmailPaperTitle, cloudNoEmailDeviceTitle and cloudNoEmailProviderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass has no other way to tell that it is you. But maybe one of these helps:'**
+  String get cloudNoEmailLead;
+
+  /// On the page cloudNoEmailTitle. cloudNoEmailPaper comes after it.
+  ///
+  /// In en, this message translates to:
+  /// **'Did you write something down?'**
+  String get cloudNoEmailPaperTitle;
+
+  /// On the page cloudNoEmailTitle, after cloudNoEmailPaperTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Maybe the way into your email is on paper at home.'**
+  String get cloudNoEmailPaper;
+
+  /// On the page cloudNoEmailTitle. cloudNoEmailDevice comes after it.
+  ///
+  /// In en, this message translates to:
+  /// **'Is AuthPass still on another device?'**
+  String get cloudNoEmailDeviceTitle;
+
+  /// On the page cloudNoEmailTitle, after cloudNoEmailDeviceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vault still opens there. Save it somewhere else.'**
+  String get cloudNoEmailDevice;
+
+  /// On the page cloudNoEmailTitle. cloudNoEmailProvider comes after it.
+  ///
+  /// In en, this message translates to:
+  /// **'Can you get your email back?'**
+  String get cloudNoEmailProviderTitle;
+
+  /// On the page cloudNoEmailTitle, after cloudNoEmailProviderTitle. "It" is the email.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask whoever runs it. Then come back here.'**
+  String get cloudNoEmailProvider;
+
+  /// Title of a page while the link from an email signs in to AuthPass Cloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in…'**
+  String get cloudLinkWorking;
+
+  /// Title of the page after the link from an email signed in to AuthPass Cloud.
+  ///
+  /// In en, this message translates to:
+  /// **'You are signed in'**
+  String get cloudLinkSignedIn;
+
+  /// Below the titles cloudLinkSignedIn and cloudLinkUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'To AuthPass Cloud as {email}.'**
+  String cloudLinkSignedInAs(String email);
+
+  /// Button on the page cloudLinkSignedIn. Shows the vaults in AuthPass Cloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Open your vault'**
+  String get cloudLinkOpenVault;
+
+  /// Title of the page if somebody opens the link from an email again.
+  ///
+  /// In en, this message translates to:
+  /// **'You are signed in already'**
+  String get cloudLinkUsed;
+
+  /// Title of the page if somebody opens the link from an email, but there was a newer one.
+  ///
+  /// In en, this message translates to:
+  /// **'This is an older email'**
+  String get cloudLinkOlderTitle;
+
+  /// Below the title cloudLinkOlderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the newest one.'**
+  String get cloudLinkOlder;
+
+  /// Title of the page if the link from an email has run out or was used.
+  ///
+  /// In en, this message translates to:
+  /// **'This link doesn’t count any more'**
+  String get cloudLinkEndedTitle;
+
+  /// Below the title cloudLinkEndedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Links and codes work once, and only for 10 minutes.'**
+  String get cloudLinkEnded;
+
+  /// Button on the pages cloudCodeTitle and cloudLinkEndedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get a new email'**
+  String get cloudLinkNewEmail;
+
+  /// Title of the page if AuthPass Cloud can’t be reached after opening the link from an email.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn’t work'**
+  String get cloudLinkFailedTitle;
+
+  /// Below the title cloudLinkFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection and try again.'**
+  String get cloudLinkFailed;
+
+  /// Title of the page if somebody opens the link from an email on another device than the one where they want to sign in.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{Nobody asked to sign in on this phone} other{Nobody asked to sign in on this computer}}'**
+  String cloudLinkUnknownTitle(String device);
+
+  /// Below the title cloudLinkUnknownTitle, above the code.
+  ///
+  /// In en, this message translates to:
+  /// **'If you asked on another device, type this code there:'**
+  String get cloudLinkUnknown;
+
+  /// On the page cloudLinkUnknownTitle, below the code.
+  ///
+  /// In en, this message translates to:
+  /// **'You didn’t ask at all? Then close this. Never pass the code on, also not to somebody who says they are from AuthPass.'**
+  String get cloudLinkUnknownWarning;
 
   /// Below the field on the page cloudEmailTitle, if the email address probably has a typo. The placeholder is the corrected address.
   ///

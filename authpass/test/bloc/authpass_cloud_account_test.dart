@@ -740,6 +740,8 @@ void main() {
       confirmed = {'synthetic'};
       sent = 0;
       server = (request) => switch (request.url.path) {
+        // From before there were codes.
+        '/user/signin' => http.Response('', 404),
         '/user/register' => ok({
           'userUuid': '00000000-0000-4000-8000-000000000001',
           'authToken': 'new ${++sent}'.replaceAll(' ', '-'),

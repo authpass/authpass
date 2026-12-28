@@ -1,0 +1,447 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/cloud_code.dart';
+import 'package:authpass/env/_base.dart';
+import 'package:clock/clock.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:logging/logging.dart';
+
+import '../util/test_util.dart';
+
+const _alex = 'alex@example.com';
+const _sam = 'sam@example.com';
+
+class _Env extends TestEnv {
+  _Env() : super(EnvSecretsFake(null));
+
+  @override
+  Future<AppInfo> getAppInfo() async => AppInfo(
+    (b) => b
+      ..appName = 'AuthPass'
+      ..version = '1.0.0'
+      ..buildNumber = 1
+      ..packageName = 'test',
+  );
+}
+
+/// AuthPass Cloud, whose keys are the addresses.
+class _Server {
+  /// From the secret to who asked.
+  final waiting = <String, ({String email, String linkId, String code})>{};
+  final requests = <http.Request>[];
+
+  /// Whether it is from before there were codes.
+  bool isOld = false;
+  int triesLeft = 5;
+  bool hasRunOut = false;
+  int _count = 0;
+
+  /// The next answer to a code waits for this.
+  Future<void>? delay;
+
+  static http.Response _json(Object data, [int status = 200]) => http.Response(
+    json.encode(data),
+    status,
+    headers: {'content-type': 'application/json'},
+  );
+
+  static http.Response _refused(String reason, [int triesLeft = 0]) =>
+      _json({'reason': reason, 'triesLeft': triesLeft}, 403);
+
+  Iterable<http.Request> to(String path) =>
+      requests.where((request) => request.url.path == path);
+
+  Future<http.Response> answer(http.Request request) async {
+    requests.add(request);
+    final key = request.headers['authorization']?.split(' ').last;
+    final path = request.url.path;
+    if (isOld && path.startsWith('/user/signin')) {
+      return http.Response('Route not found', 404);
+    }
+    switch (path) {
+      case '/user/register':
+        return _json({
+          'userUuid': '00000000-0000-4000-8000-000000000001',
+          'authToken': 'link',
+          'status': 'created',
+        });
+      case '/user/signin':
+        final body = json.decode(request.body) as Map<String, dynamic>;
+        final email = body['email'] as String;
+        var secret = body['secret'] as String?;
+        if (waiting[secret]?.email != email) {
+          waiting.remove(secret);
+          _count++;
+          secret = 'secret-$_count';
+          waiting[secret] = (
+            email: email,
+            linkId: 'link-id-$_count',
+            code: '48291$_count',
+          );
+        }
+        return _json({
+          'secret': secret,
+          'linkId': waiting[secret]!.linkId,
+          'codeLength': 6,
+          'expiresInSeconds': 600,
+        });
+      case '/user/signin/code':
+        await delay;
+        final body = json.decode(request.body) as Map<String, dynamic>;
+        final signIn = waiting[body['secret']];
+        if (signIn == null) {
+          return _refused('ended');
+        } else if (hasRunOut) {
+          return _refused('expired');
+        } else if (signIn.code != body['code']) {
+          return --triesLeft > 0
+              ? _refused('wrongCode', triesLeft)
+              : _refused('ended');
+        }
+        waiting.remove(body['secret']);
+        return _json({'authToken': signIn.email, 'isNewAccount': false});
+      case '/user':
+        return _json({
+          'emails': [
+            {'address': key, 'confirmedAt': '2026-01-01T00:00:00.000Z'},
+          ],
+        });
+    }
+    return http.Response('', 200);
+  }
+}
+
+void main() {
+  final messenger =
+      TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+  const channel = MethodChannel('biometric_storage');
+
+  late Map<String, String> stored;
+  late bool writeFails;
+  late _Server server;
+  late List<LogRecord> logs;
+  late DateTime now;
+
+  setUp(() {
+    stored = {};
+    writeFails = false;
+    server = _Server();
+    now = DateTime.utc(2026, 5, 4, 15);
+    logs = [];
+    final level = Logger.root.level;
+    Logger.root.level = Level.ALL;
+    final subscription = Logger.root.onRecord.listen(logs.add);
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'init') {
+        return true;
+      }
+      final arguments = call.arguments as Map;
+      final name = '${arguments['name']}'.split(RegExp('[^A-Za-z]')).last;
+      switch (call.method) {
+        case 'read':
+          return stored[name];
+        case 'write':
+          if (writeFails) {
+            throw PlatformException(code: 'test');
+          }
+          stored[name] = arguments['content'] as String;
+          return null;
+        case 'delete':
+          return stored.remove(name) != null;
+      }
+      throw UnimplementedError(call.method);
+    });
+    addTearDown(() async {
+      messenger.setMockMethodCallHandler(channel, null);
+      Logger.root.level = level;
+      await subscription.cancel();
+      for (final secret in ['@example.com', 'secret-', 'link-id-', '48291']) {
+        expect(
+          logs.map((log) => '${log.message} ${log.error}'),
+          everyElement(isNot(contains(secret))),
+        );
+      }
+    });
+  });
+
+  /// AuthPass after a start.
+  Future<void> run(
+    Future<void> Function(AuthPassCloudBloc bloc) body, {
+    String? language,
+  }) => withClock(
+    Clock(() => now),
+    () => http.runWithClient(() async {
+      final bloc = AuthPassCloudBloc(
+        env: _Env(),
+        featureFlags: FeatureFlags(
+          (b) => b
+            ..authpassCloud = true
+            ..authpassCloudUri = 'https://cloud.example.com/',
+        ),
+        language: () => language,
+      );
+      await bloc.client;
+      final before = server.requests.length;
+      await body(bloc);
+      await pumpEventQueue();
+      // Without a request there is nothing to close.
+      if (server.requests.length > before) {
+        bloc.dispose();
+      }
+    }, () => MockClient(server.answer)),
+  );
+
+  CloudSignInLink link(int number) =>
+      CloudSignInLink(id: 'link-id-$number', code: '48291$number');
+
+  Matcher refused(CloudCodeRefusal reason, [int triesLeft = 0]) => throwsA(
+    isA<CloudCodeRefusedException>()
+        .having((error) => error.reason, 'reason', reason)
+        .having((error) => error.triesLeft, 'triesLeft', triesLeft),
+  );
+
+  group('a link', () {
+    for (final (uri, isRight) in [
+      ('https://in.authpass.app/signin#abcdefgh_-12.482913', true),
+      ('authpass://signin#abcdefgh_-12.482913', true),
+      ('authpass://signin/#abcdefgh.4829134567', true),
+      ('https://in.authpass.app/signin', false),
+      ('https://in.authpass.app/signin#abcdefgh.48291', false),
+      ('https://in.authpass.app/signin#abcdefgh.48291345', false),
+      ('https://in.authpass.app/signin#482913', false),
+      ('https://in.authpass.app/other#abcdefgh.482913', false),
+      ('https://links.authpass.app/signin#abcdefgh.482913', false),
+      ('http://in.authpass.app/signin#abcdefgh.482913', false),
+      ('authpass://links/app/oauth/code?code=abcdefgh.482913', false),
+    ]) {
+      test('$uri: $isRight', () {
+        final link = CloudSignInLink.parse(Uri.parse(uri));
+        expect(link != null, isRight);
+        if (link != null) {
+          expect(uri, endsWith('${link.id}.${link.code}'));
+          expect('$link', isNot(contains(link.code)));
+        }
+      });
+    }
+  });
+
+  test('a code signs in', () async {
+    await run((bloc) async {
+      await bloc.authenticate(_alex);
+      expect(bloc.tokenStatus, TokenStatus.created);
+      expect(bloc.pendingEmail, _alex);
+      expect(bloc.waitingCode!.length, 6);
+      expect(await bloc.stateOfLink(link(1)), CloudSignInLinkState.waiting);
+      await bloc.signInWithCode('482911');
+      expect(bloc.tokenStatus, TokenStatus.confirmed);
+      expect(bloc.waitingCode, isNull);
+      expect(await bloc.loadAccountEmail(), _alex);
+      expect(await bloc.loadLastEmail(), _alex);
+      expect(await bloc.stateOfLink(link(1)), CloudSignInLinkState.used);
+      await expectLater(
+        bloc.signInWithCode('482911'),
+        refused(CloudCodeRefusal.ended),
+      );
+      expect(bloc.tokenStatus, TokenStatus.confirmed);
+    }, language: 'de-AT');
+    final [request] = server.to('/user/signin').toList();
+    expect(request.headers['accept-language'], 'de-AT');
+    expect(request.headers['user-agent'], startsWith('AuthPass/'));
+    await run((bloc) async {
+      expect(bloc.tokenStatus, TokenStatus.confirmed);
+      expect(await bloc.stateOfLink(link(1)), CloudSignInLinkState.used);
+      await bloc.clearToken();
+      expect(await bloc.stateOfLink(link(1)), CloudSignInLinkState.older);
+    });
+  });
+
+  test('goes on after a restart', () async {
+    await run((bloc) => bloc.authenticate(_alex));
+    now = now.add(const Duration(minutes: 9));
+    await run((bloc) async {
+      expect(bloc.tokenStatus, TokenStatus.created);
+      expect(bloc.pendingEmail, _alex);
+      expect(bloc.waitingCode!.hasRunOut, isFalse);
+      expect(await bloc.stateOfLink(link(1)), CloudSignInLinkState.waiting);
+      final sentAt = bloc.tokenCreatedAt;
+      await bloc.signInWithCode('482911');
+      expect(await bloc.loadAccountEmail(), _alex);
+      // The page for a second place looks for that.
+      expect(bloc.tokenCreatedAt, sentAt);
+    });
+  });
+
+  test('sending it again brings the same code and more time', () async {
+    await run((bloc) async {
+      await bloc.authenticate(_alex);
+      now = now.add(const Duration(minutes: 9));
+      await bloc.authenticate(_alex);
+      now = now.add(const Duration(minutes: 9));
+      expect(bloc.waitingCode!.hasRunOut, isFalse);
+      expect(await bloc.stateOfLink(link(1)), CloudSignInLinkState.waiting);
+      now = now.add(const Duration(minutes: 1));
+      expect(bloc.waitingCode!.hasRunOut, isTrue);
+    });
+  });
+
+  test('another address ends the code before', () async {
+    await run((bloc) async {
+      await bloc.authenticate('typo@example.com');
+      await bloc.cancelSignIn();
+      expect(bloc.tokenStatus, TokenStatus.none);
+      expect(await bloc.stateOfLink(link(1)), CloudSignInLinkState.older);
+      await bloc.authenticate(_alex);
+      expect(server.waiting.keys, ['secret-2']);
+      expect(await bloc.stateOfLink(link(1)), CloudSignInLinkState.older);
+      expect(await bloc.stateOfLink(link(2)), CloudSignInLinkState.waiting);
+      expect(await bloc.stateOfLink(link(3)), CloudSignInLinkState.unknown);
+    });
+    await run((bloc) async {
+      expect(await bloc.stateOfLink(link(1)), CloudSignInLinkState.older);
+    });
+  });
+
+  test('a wrong code can be typed again, but not for ever', () async {
+    await run((bloc) async {
+      await bloc.authenticate(_alex);
+      for (final triesLeft in [4, 3, 2, 1]) {
+        await expectLater(
+          bloc.signInWithCode('000000'),
+          refused(CloudCodeRefusal.wrong, triesLeft),
+        );
+        expect(bloc.waitingCode!.hasRunOut, isFalse);
+      }
+      await expectLater(
+        bloc.signInWithCode('000000'),
+        refused(CloudCodeRefusal.ended),
+      );
+      expect(bloc.waitingCode!.hasRunOut, isTrue);
+      expect(bloc.tokenStatus, TokenStatus.created);
+    });
+  });
+
+  test('says if the code had its time', () async {
+    server.hasRunOut = true;
+    await run((bloc) async {
+      await bloc.authenticate(_alex);
+      await expectLater(
+        bloc.signInWithCode('482911'),
+        refused(CloudCodeRefusal.expired),
+      );
+      expect(bloc.waitingCode!.hasRunOut, isTrue);
+    });
+  });
+
+  test('whoever is signed in stays so until the code counts', () async {
+    await run((bloc) async {
+      await bloc.authenticate(_alex);
+      await bloc.signInWithCode('482911');
+      final marker = bloc.signInMarker;
+      await bloc.authenticate(_sam);
+      expect(bloc.tokenStatus, TokenStatus.confirmed);
+      expect(bloc.signInMarker, marker);
+      expect(await bloc.loadAccountEmail(), _alex);
+      await bloc.signInWithCode('482912');
+      expect(await bloc.stateOfLink(link(1)), CloudSignInLinkState.older);
+      expect(await bloc.stateOfLink(link(2)), CloudSignInLinkState.used);
+      expect(bloc.signInMarker, isNot(marker));
+      expect(await bloc.loadAccountEmail(), _sam);
+      await pumpEventQueue();
+      // Or else this device would be there twice.
+      expect(server.to('/user/device/signout').single.headers, {
+        ...server.to('/user/device/signout').single.headers,
+        'authorization': 'Bearer $_alex',
+      });
+    });
+  });
+
+  test('a sign-in which somebody gave up meanwhile does not count', () async {
+    final gate = Completer<void>();
+    server.delay = gate.future;
+    await run((bloc) async {
+      await bloc.authenticate(_alex);
+      final signingIn = expectLater(
+        bloc.signInWithCode('482911'),
+        refused(CloudCodeRefusal.ended),
+      );
+      await pumpEventQueue();
+      await bloc.cancelSignIn();
+      gate.complete();
+      await signingIn;
+      await pumpEventQueue();
+      expect(bloc.tokenStatus, TokenStatus.none);
+      expect(server.to('/user/device/signout'), hasLength(1));
+    });
+  });
+
+  test('an older server only sends a link', () async {
+    server.isOld = true;
+    await run((bloc) async {
+      await bloc.authenticate(_alex);
+      expect(bloc.tokenStatus, TokenStatus.created);
+      expect(bloc.waitingCode, isNull);
+      expect(bloc.pendingEmail, _alex);
+      // The next one is already new.
+      server.isOld = false;
+      await bloc.authenticate(_alex);
+      expect(bloc.waitingCode, isNotNull);
+      await bloc.signInWithCode('482911');
+      expect(await bloc.loadAccountEmail(), _alex);
+    });
+  });
+
+  test('an older version of AuthPass does not see the code', () async {
+    await run((bloc) => bloc.authenticate(_alex));
+    expect(stored.keys, ['AuthPassCloudCode']);
+  });
+
+  test('works if nothing can be stored', () async {
+    await run((bloc) async {
+      writeFails = true;
+      await bloc.authenticate(_alex);
+      await bloc.signInWithCode('482911');
+      expect(await bloc.loadAccountEmail(), _alex);
+    });
+  });
+
+  for (final malformed in ['{', '[]', '{"older": 1, "waiting": {}}']) {
+    test('ignores what it can not read: $malformed', () async {
+      stored['AuthPassCloudCode'] = malformed;
+      await run((bloc) async {
+        expect(bloc.tokenStatus, TokenStatus.none);
+        await bloc.authenticate(_alex);
+      });
+      await run((bloc) async {
+        expect(bloc.tokenStatus, TokenStatus.created);
+      });
+    });
+  }
+
+  test('hands a link to the newest page which takes it', () async {
+    await run((bloc) async {
+      final taken = <String>[];
+      bool first(CloudSignInLink link) {
+        taken.add('first');
+        return true;
+      }
+
+      bool second(CloudSignInLink link) => link.id == 'link-id-2';
+
+      expect(bloc.handOver(link(1)), isFalse);
+      bloc
+        ..addLinkHandler(first)
+        ..addLinkHandler(second);
+      expect(bloc.handOver(link(2)), isTrue);
+      expect(taken, isEmpty);
+      expect(bloc.handOver(link(1)), isTrue);
+      expect(taken, ['first']);
+      bloc.removeLinkHandler(first);
+      expect(bloc.handOver(link(1)), isFalse);
+    });
+  });
+}
