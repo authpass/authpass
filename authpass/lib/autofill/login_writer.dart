@@ -97,8 +97,8 @@ class LoginWriter {
   // in memory.
   final _handles = <String, _KnownEntry>{};
 
-  /// Vaults of which only an older copy is open.
-  final _old = <String>{};
+  /// Vaults of which maybe only an older copy is open, and why.
+  final _old = <String, SavedEntryProblem>{};
 
   /// The open vaults which can take a new login.
   Iterable<KdbxFile> vaults() => AndroidAutofillRequest.eligibleVaults(
@@ -133,8 +133,10 @@ class LoginWriter {
 
   Future<void> _load(KdbxFile file) async {
     final vault = id(file);
-    if (await _prepare(file) == SavedEntryProblem.unreachable) {
-      _old.add(vault);
+    final problem = await _prepare(file);
+    // A read-only one is never loaded again, and still counts.
+    if (problem != null && problem != SavedEntryProblem.readOnly) {
+      _old[vault] = problem;
     }
   }
 
@@ -146,10 +148,10 @@ class LoginWriter {
     }
     final found = _find(login).toList();
     final known = found
-        .where((entry) => !_old.contains(id(entry.file)))
+        .where((entry) => !_old.containsKey(id(entry.file)))
         .toList();
     if (known.isEmpty && found.isNotEmpty) {
-      return const LoginFailed(SavedEntryProblem.unreachable);
+      return LoginFailed(_old[id(found.first.file)]!);
     }
     final same = known.where(
       (entry) =>

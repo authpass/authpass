@@ -94,8 +94,10 @@ open class SaveUnlockActivity : VaultUnlockActivity() {
 
     /** Shows the list of vaults again. The open ones stay open. */
     internal fun openAnother() {
-        another?.invoke("")
+        val list = another
+        // The next question can follow at once.
         another = null
+        list?.invoke("")
     }
 
     internal fun show() {

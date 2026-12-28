@@ -428,6 +428,16 @@ Limits:
 - If a storage needs a new sign-in, the window only says that it couldn't load the
   vault. The user has to open AuthPass for that.
 - Every save unlocks its own vault. Two saves ask twice for the master password.
+- With several vaults open in the window, one that can't be loaded doesn't stop a save to
+  another. If the login is only in its newer version, it's saved a second time.
+- If the copy of a vault that can't be loaded has the account, the login can't be saved
+  elsewhere either. The password can be copied.
+- With "lock at once", choosing a file in another app for a second vault closes the
+  window and its vaults. AuthPass itself locks then too.
+- AuthPass only reports a vault once it has opened it. If somebody unlocks AuthPass and
+  leaves it within that moment, while the window writes, AuthPass can hold an older copy
+  without anyone noticing. For a vault in a cloud its next save finds the conflict, for a
+  file on the phone it doesn't.
 
 **Tested** in Robolectric for Android 12 and 14 with the real windows, but without
 Flutter, and in Dart with a made-up storage. Each rule was removed once, and a test
@@ -446,6 +456,10 @@ vaults on the phone. AuthPass wasn't running before each save:
 
 This showed that the unlock window opened a second time after "Another vault" and Back.
 Fixed, and tried again.
+
+A review on the same day found that "Another vault" could report a login as saved after
+a write that AuthPass had disturbed. It isn't offered any more then, and the window looks
+into the vault that was written.
 
 If somebody turns on Quick Unlock while unlocking in AuthPass, Android's fingerprint
 question appears on top of the save window that comes back. Nothing gets lost, but it is

@@ -195,6 +195,7 @@ class SaveUnlockTest {
         val below = open(save)
         val above = above(below)
         assertNull(question)
+        assertTrue(above.get().window.decorView.filterTouchesWhenObscured)
         above.get().unlock()
         assertTrue(shows(R.string.save_saving))
         assertEquals(SECRET, dart.isNew(personal)!!["password"])
@@ -582,6 +583,48 @@ class SaveUnlockTest {
         assertEquals("1", authPass.isNew(personal, work, open = true)!!["vault"])
         authPass.answer("loginSave", "same", "message" to "already there")
         assertTrue(save.step is SaveStep.Done)
+    }
+
+    /** Personal has it already. */
+    @Test
+    fun offersNoOtherVaultOnceTheLoginWasStored() {
+        val save = writeWhileAuthPassOpens()
+        authPass.isNew(work, mapOf("id" to "3", "name" to "Family"), open = true)
+        val step = save.step as SaveStep.Failed
+        assertTrue(step.retry)
+        assertFalse(step.otherVault)
+    }
+
+    /** The one with the wrong vault can't tell whether AuthPass removed the login. */
+    @Test
+    fun aNewWindowLooksIntoTheVaultThatHasTheLogin() {
+        val save = writeWhileAuthPassOpens()
+        authPass.isNew(work, open = true)
+        app.foreground(authPass.engine, false)
+        authPass.tell("open", false)
+        save.retry()
+        val above = above(open(save))
+        above.get().unlock()
+        assertEquals("1", dart.isNew(work, open = false)!!["vault"])
+        assertEquals(1, above.get().missing)
+        assertNull(question)
+        above.get().unlock()
+        dart.answer("loginCheck", "same", "message" to "already there")
+        assertTrue(shows("Saved to Personal"))
+    }
+
+    @Test
+    fun waitsForAuthPassThatHasNoVaultYet() {
+        startAuthPass()
+        val save = request()
+        above(open(save)).get().unlock()
+        dart.isNew(personal)
+        app.foreground(authPass.engine, true)
+        dart.answer("loginSave", "saved")
+        assertTrue((save.step as SaveStep.Failed).closed)
+        authPass.tell("open", true)
+        assertEquals("1", authPass.answer("loginCheck", "same")!!["vault"])
+        assertEquals("Saved to Personal", (save.step as SaveStep.Done).message)
     }
 
     // Several at once

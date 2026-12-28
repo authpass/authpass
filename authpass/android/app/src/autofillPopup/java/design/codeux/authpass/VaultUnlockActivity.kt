@@ -45,6 +45,7 @@ abstract class VaultUnlockActivity : MainActivity(), EngineKeeper, VaultSaver {
         setResult(RESULT_CANCELED)
         if (savedInstanceState != null) return finish()
         version = app.vaultVersion
+        window.decorView.filterTouchesWhenObscured = true
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
     }
