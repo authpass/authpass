@@ -4,7 +4,7 @@ const bytes = text => new TextEncoder().encode(text);
 const encode = data => btoa(String.fromCharCode(...new Uint8Array(data)));
 const decode = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
 
-async function profileStore(value) {
+async function profileStore(value, key = 'human') {
   const db = await new Promise((resolve, reject) => {
     const request = indexedDB.open('authpass-demo', 1);
     request.onupgradeneeded = () => request.result.createObjectStore('profiles');
@@ -17,13 +17,27 @@ async function profileStore(value) {
       const store = tx.objectStore('profiles');
       // One human pairing per demo extension and Chrome profile. The run ID
       // changes on every launch and belongs only in the signed requests.
-      const request = value ? store.put(value, 'human') : store.get('human');
+      const request = value ? store.put(value, key) : store.get(key);
       tx.oncomplete = () => resolve(request.result);
       tx.onabort = () => reject(new Error('Profile unavailable'));
     });
   } finally {
     db.close();
   }
+}
+
+// Whether AuthPass can sign in with passkeys on this computer, as far as we
+// know, and the hosts where the user prefers Chrome. Only the worker writes it.
+let changing = Promise.resolve();
+async function passkeySettings(change) {
+  const read = async () => ({ available: false, chrome: [], ...await profileStore(undefined, 'passkeys') });
+  if (!change) return read();
+  // One after the other, so that none gets lost.
+  changing = changing.catch(() => {}).then(async () => {
+    const current = await read();
+    await profileStore({ ...current, ...change(current) }, 'passkeys');
+  });
+  return changing;
 }
 
 class IncompatibleBridge extends Error {}
@@ -74,10 +88,10 @@ const manualVersion = Promise.resolve(chrome.management?.getSelf()).then(
 
 // The origins above an embedded page go along only if there are any. AuthPass
 // 1.10.0 and earlier refuse such a request.
-async function signedRequest(profile, step, origin = DEMO_ORIGIN, nonce = crypto.randomUUID(), run, above) {
+async function signedRequest(profile, step, origin = DEMO_ORIGIN, nonce = crypto.randomUUID(), run, above, options) {
   const body = JSON.stringify({
     run: run ?? await discoverRun(), app: profile.app, origin, step, nonce,
-    manual: await manualVersion, above,
+    manual: await manualVersion, above, options,
   });
   const signature = await crypto.subtle.sign('Ed25519', profile.signing, bytes(body));
   return { body, signature: encode(signature) };
