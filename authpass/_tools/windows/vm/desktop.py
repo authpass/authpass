@@ -47,7 +47,8 @@ def prepare(args, job):
 """
     code = "\n".join([
         f"$job = '{job}'", f"$revision = '{args.revision or ''}'",
-        f"$diff = '{base64.b64encode(patch).decode()}'",
+        # Compressed before base64, or twice as much of it would remain.
+        f"$diff = '{base64.b64encode(gzip.compress(patch)).decode() if patch else ''}'",
         (HERE / "run.ps1").read_text(),
         steps,
         "if (!(Test-Path $exe)) { throw 'Missing AuthPass executable' }",

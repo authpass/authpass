@@ -182,8 +182,8 @@ Future<void> startDriver(
       showSettings();
       await WidgetsBinding.instance.endOfFrame;
     }
-    if (command.contains('@')) {
-      // The list ignores clicks at first, see Chooser.
+    if (command.contains('@') || command.startsWith('passkey-')) {
+      // Both ignore clicks at first, see Chooser and PasskeyScreen.
       await _rendered(command);
       await Future<void>.delayed(const Duration(milliseconds: 600));
     }
