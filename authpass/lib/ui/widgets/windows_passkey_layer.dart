@@ -54,7 +54,7 @@ class WindowsPasskeyLayer extends StatelessWidget {
             _Question(
               passkeys,
               request,
-              key: ObjectKey((request, request.stage)),
+              key: ValueKey((request, request.step)),
             ),
           ],
         ],
@@ -149,7 +149,8 @@ class _QuestionState extends State<_Question> {
       data: authPassDarkTheme,
       child: CallbackShortcuts(
         bindings: {
-          if (_request.stage == WindowsPasskeyStage.choose) ...{
+          if (_request.stage == WindowsPasskeyStage.choose ||
+              _request.stage == WindowsPasskeyStage.busy) ...{
             const SingleActivator(LogicalKeyboardKey.escape): passkeys.cancel,
           },
         },
@@ -223,11 +224,23 @@ class _QuestionState extends State<_Question> {
       ...(_request.isNew ? _vaults(loc) : _passkeys(loc)),
       const SizedBox(height: 16),
       TextButton(
+        onPressed: _when(widget.passkeys.openAnotherVault),
+        child: Text(loc.menuItemOpenAnotherFile),
+      ),
+      TextButton(
         onPressed: _when(widget.passkeys.cancel),
         child: Text(loc.cancel),
       ),
     ],
-    WindowsPasskeyStage.busy => [_progress(loc.windowsPasskeyWait)],
+    WindowsPasskeyStage.busy => [
+      _progress(loc.windowsPasskeyWait),
+      const SizedBox(height: 16),
+      // The question of Windows Hello can hide or get lost.
+      TextButton(
+        onPressed: _when(widget.passkeys.cancel),
+        child: Text(loc.cancel),
+      ),
+    ],
     WindowsPasskeyStage.saving => [_progress(loc.chromePasskeyCreateSaving)],
     WindowsPasskeyStage.problem => _problem(loc),
     WindowsPasskeyStage.savedOnly => [

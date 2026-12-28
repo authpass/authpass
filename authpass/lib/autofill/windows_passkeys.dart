@@ -66,6 +66,10 @@ class WindowsPasskeyRequest {
   @NonNls
   static WindowsPasskeyRequest _read(Map<Object?, Object?> args) {
     final site = args['site'] as String;
+    // A program can name any site, so none may look like another one.
+    if (!RegExp(r'^[a-z0-9._-]{1,253}$').hasMatch(site)) {
+      throw const FormatException('Not a site');
+    }
     final credentials = (args['credentials'] as List<Object?>)
         .cast<Uint8List>();
     return WindowsPasskeyRequest._(
@@ -87,7 +91,8 @@ class WindowsPasskeyRequest {
 
   final int _id;
 
-  /// Windows and the browser checked that the caller may ask for this site.
+  /// A browser has checked that the website may ask for it. For any other
+  /// program, nobody did.
   final String site;
   final Uint8List _clientDataHash;
   final List<Uint8List> _accepted;
@@ -115,6 +120,13 @@ class WindowsPasskeyRequest {
   /// Windows Hello couldn't check who is there.
   bool get failed => _failed;
   bool _failed = false;
+
+  /// Changes whenever there is something new to look at.
+  int get step => _step;
+  int _step = 0;
+
+  /// The passkey is in a vault which isn't open yet.
+  bool _wantsAnotherVault = false;
 
   final _cancelled = Completer<void>();
 
@@ -179,6 +191,10 @@ class WindowsPasskeys extends ChangeNotifier {
       notifyListeners();
       _files = _bloc.openedFilesChanged.listen((files) {
         unawaited(_quietly('setOpen', {'open': files.length > 0}));
+        // The list stays while the vaults are locked.
+        if (files.length > 0) {
+          unawaited(publish());
+        }
       });
       await refresh();
     } on Exception catch (e) {
@@ -208,9 +224,8 @@ class WindowsPasskeys extends ChangeNotifier {
     );
     if (_state != before) {
       notifyListeners();
-      if (_state == WindowsPasskeyState.waiting) {
-        await _setList(const []);
-      } else if (_bloc.openedFiles.length > 0) {
+      if (_state == WindowsPasskeyState.waiting ||
+          _bloc.openedFiles.length > 0) {
         await publish();
       }
     }
@@ -254,33 +269,46 @@ class WindowsPasskeys extends ChangeNotifier {
     }
   }
 
+  /// Null if nobody knows what Windows has.
   List<Map<String, Object>>? _published;
+  Future<void> _publishing = Future.value();
 
   /// Gives Windows the list it shows when a website asks, from the open vaults
   /// that may be used for AutoFill. Don't call this when the vaults are only
-  /// locked, because the list stays then.
+  /// locked, because the list stays then. Without open vaults it gets empty.
   @NonNls
-  Future<void> publish() async {
-    if (_state != WindowsPasskeyState.on) {
-      return;
+  Future<void> publish() => _publishing = _publishing.then((_) async {
+    try {
+      await _publish();
+    } catch (e) {
+      // Without details, which can have an entry.
+      _logger.warning('Unable to give Windows the list. ${e.runtimeType}');
     }
-    await _setList(<Map<String, Object>>[
-      for (final (entry, passkey) in _open.all()) ...[
-        {
-          'site': passkey.relyingParty,
-          'username': _label(entry, passkey),
-          'credentialId': passkey.credentialId,
-          'userHandle': passkey.userHandle,
-        },
-      ],
-    ]);
-  }
+  });
 
   @NonNls
-  Future<void> _setList(List<Map<String, Object>> passkeys) async {
+  Future<void> _publish() async {
+    if (!_isAvailable || _state == WindowsPasskeyState.off) {
+      return;
+    }
+    final passkeys = <Map<String, Object>>[
+      // Only while Windows uses it.
+      if (_state == WindowsPasskeyState.on) ...[
+        for (final (entry, passkey) in _open.all()) ...[
+          {
+            'site': passkey.relyingParty,
+            'username': _label(entry, passkey),
+            'credentialId': passkey.credentialId,
+            'userHandle': passkey.userHandle,
+          },
+        ],
+      ],
+    ];
     if (const DeepCollectionEquality().equals(passkeys, _published)) {
       return;
     }
+    // It replaces the list in two steps, and the second can fail.
+    _published = null;
     if (await _quietly('publish', {'passkeys': passkeys}) == true) {
       _published = passkeys;
     }
@@ -359,7 +387,9 @@ class WindowsPasskeys extends ChangeNotifier {
   void cancel() => _request?._cancel();
 
   void _show(WindowsPasskeyRequest request, WindowsPasskeyStage stage) {
-    request._stage = stage;
+    request
+      .._stage = stage
+      .._step += 1;
     if (_request == request) {
       notifyListeners();
     }
@@ -380,14 +410,35 @@ class WindowsPasskeys extends ChangeNotifier {
     return _orCancelled(request, question.future);
   }
 
+  /// Goes back to AuthPass, to open the vault with the passkey.
+  void openAnotherVault() {
+    _request?._wantsAnotherVault = true;
+    choose(false);
+  }
+
   /// Waits until a vault is open. False once the request is over.
   @NonNls
   Future<bool> _waitForVault(WindowsPasskeyRequest request) async {
-    while (_bloc.openedFiles.length == 0) {
+    while (_bloc.openedFiles.length == 0 || request._wantsAnotherVault) {
+      request._wantsAnotherVault = false;
       _show(request, WindowsPasskeyStage.open);
+      var known = {
+        for (final file in _bloc.openedFiles.entries) ...[
+          file.key,
+        ],
+      };
       await _orCancelled(
         request,
-        _bloc.openedFilesChanged.firstWhere((files) => files.length > 0),
+        _bloc.openedFilesChanged.firstWhere((files) {
+          final now = {
+            for (final file in files.entries) ...[
+              file.key,
+            ],
+          };
+          final opened = !known.containsAll(now);
+          known = now;
+          return opened;
+        }),
       );
       await _orCancelled(request, Future<Object?>.delayed(_settle));
       if (request.cancelled) {
@@ -502,6 +553,9 @@ class WindowsPasskeys extends ChangeNotifier {
         clientDataHash: request._clientDataHash,
         userVerified: true,
       );
+      if (request.cancelled) {
+        break;
+      }
       await _quietly('finish', {
         'id': request._id,
         'authenticatorData': assertion.authenticatorData,

@@ -317,7 +317,8 @@ HRESULT Provider::Perform(PCWEBAUTHN_PLUGIN_OPERATION_REQUEST request,
   if (closed_) {
     return NTE_USER_CANCELLED;
   }
-  if (current_) {
+  // One that is over can still wait for Windows Hello.
+  if (current_ && !current_->done) {
     return HRESULT_FROM_WIN32(ERROR_BUSY);
   }
   operation->request.id = ++last_id_;
@@ -356,7 +357,9 @@ HRESULT Provider::Perform(PCWEBAUTHN_PLUGIN_OPERATION_REQUEST request,
       events_.push_back({Event::Kind::kCancelled, id});
     }
   }
-  current_.reset();
+  if (current_ == operation) {
+    current_.reset();
+  }
   // Close waits for this.
   changed_.notify_all();
   lock.unlock();
@@ -484,6 +487,9 @@ namespace {
 HANDLE called = nullptr;
 HANDLE requested = nullptr;
 
+// How many callers hold the authenticator.
+std::atomic<long> references{0};
+
 // Both classes exist once, until the process ends.
 class Authenticator final : public IPluginAuthenticator {
  public:
@@ -495,13 +501,18 @@ class Authenticator final : public IPluginAuthenticator {
     }
     if (id == __uuidof(IUnknown) || id == __uuidof(IPluginAuthenticator)) {
       *result = static_cast<IPluginAuthenticator*>(this);
+      AddRef();
       return S_OK;
     }
     *result = nullptr;
     return E_NOINTERFACE;
   }
-  ULONG STDMETHODCALLTYPE AddRef() override { return 2; }
-  ULONG STDMETHODCALLTYPE Release() override { return 1; }
+  ULONG STDMETHODCALLTYPE AddRef() override {
+    return static_cast<ULONG>(++references);
+  }
+  ULONG STDMETHODCALLTYPE Release() override {
+    return static_cast<ULONG>(--references);
+  }
 
   HRESULT STDMETHODCALLTYPE
   MakeCredential(PCWEBAUTHN_PLUGIN_OPERATION_REQUEST request,
@@ -569,8 +580,9 @@ Server* Server::Start() {
   if (api == nullptr) {
     return nullptr;
   }
-  static Server server(*api);
-  static Factory factory(server.provider_);
+  // Never freed, as a thread of COM can still use them when the process ends.
+  static Server& server = *new Server(*api);
+  static Factory& factory = *new Factory(server.provider_);
   called = CreateEventW(nullptr, FALSE, FALSE, nullptr);
   requested = CreateEventW(nullptr, TRUE, FALSE, nullptr);
   server.stop_ = CreateEventW(nullptr, TRUE, FALSE, nullptr);
@@ -617,7 +629,9 @@ bool Server::WaitForRequest() {
       case WAIT_OBJECT_0 + 1:
         break;
       default:
-        return false;
+        if (references == 0) {
+          return false;
+        }
     }
   }
 }

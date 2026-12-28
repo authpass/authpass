@@ -288,6 +288,43 @@ void main() {
     expect(windows.finished?['credentialId'], passkey.credentialId);
   });
 
+  testWidgets('leads to a vault which is still locked', (tester) async {
+    await start(tester);
+    await ask(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(find.text('Open another vault'));
+    await settle(tester);
+    expect(find.text('The app').hitTestable(), findsOneWidget);
+    // Only saved, not opened.
+    files.add(opened);
+    await settle(tester);
+    expect(find.textContaining('Open your vault'), findsOneWidget);
+    final passkey = add('anna');
+    files.add(
+      OpenedKdbxFiles({
+        ...Map.fromEntries(opened.entries),
+        FileSourceUrl(
+          Uri.parse('https://other.example/'),
+          uuid: AppDataBloc.createUuid(),
+        ): opened.values.single,
+      }),
+    );
+    await settle(tester);
+    expect(windows.finished?['credentialId'], passkey.credentialId);
+  });
+
+  testWidgets('can be cancelled while Windows Hello asks', (tester) async {
+    add('anna');
+    await start(tester);
+    windows.hello = null;
+    await ask(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(find.text('Cancel'));
+    await settle(tester);
+    expect(windows.finished, isNull);
+    expect(windows.refused, 'cancelled');
+  });
+
   testWidgets('stops when Windows gives up', (tester) async {
     files.add(OpenedKdbxFiles({}));
     await start(tester);
@@ -369,6 +406,18 @@ void main() {
     await settle(tester);
     expect(windows.refused, 'failed');
     windows.refused = null;
+    for (final site in ['Example.com', 'moc.\u202eelpmaxe', '', 'a b']) {
+      await windows.send('request', {
+        'id': 4,
+        'new': false,
+        'site': site,
+        'clientDataHash': Uint8List(32),
+        'credentials': <Object?>[],
+      });
+      await settle(tester);
+      expect(windows.refused, 'failed');
+      windows.refused = null;
+    }
     await ask(tester, isNew: true, algorithms: [-257]);
     await tester.pump(const Duration(milliseconds: 600));
     await tester.tap(find.text('Personal'));
@@ -401,9 +450,16 @@ void main() {
     files.add(OpenedKdbxFiles({}));
     await passkeys.refresh();
     expect(windows.published, isNull);
+    windows.published = null;
+    // Opening a vault with other passkeys is enough.
+    add('bob', handle: 2);
     files.add(opened);
+    await settle(tester);
+    expect(windows.published, hasLength(2));
+    // Removed from the list of vaults while it was locked.
+    files.add(OpenedKdbxFiles({}));
     await passkeys.publish();
-    expect(windows.published, hasLength(1));
+    expect(windows.published, isEmpty);
     await passkeys.turnOff();
     expect(passkeys.state, WindowsPasskeyState.off);
   });

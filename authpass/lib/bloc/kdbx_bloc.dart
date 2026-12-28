@@ -552,8 +552,8 @@ class KdbxBloc {
   final AutofillMirror? _autofillMirrorOverride;
   late final autofillIdentities = AutofillIdentities();
 
-  /// Set on Windows. Called when the open vaults changed what AutoFill can
-  /// offer, but not when they were only locked.
+  /// Set on Windows. Called when AutoFill has to stop offering a vault, for
+  /// example because it was closed or removed, but not when it was only locked.
   Future<void> Function()? onAutofillChanged;
   // Keep the derived key with the exact bytes it opens. The in-memory KDBX
   // header can already describe a later save when the app mirrors these bytes.

@@ -7,6 +7,7 @@
 #include <ncrypt.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdio>
 #include <future>
@@ -62,7 +63,9 @@ const Key* user_key;
 // What Windows Hello does.
 HRESULT hello = S_OK;
 Bytes hello_signature;
-int hello_questions = 0;
+std::atomic<int> hello_questions{0};
+// Nobody answers while this is set.
+HANDLE hello_blocks = nullptr;
 
 HRESULT Give(const Bytes& data, DWORD* size, PBYTE* result) {
   *size = static_cast<DWORD>(data.size());
@@ -80,6 +83,9 @@ void WINAPI Free(PBYTE data) { CoTaskMemFree(data); }
 HRESULT WINAPI AskUser(PCWEBAUTHN_PLUGIN_USER_VERIFICATION_REQUEST,
                        DWORD* size, PBYTE* signature) {
   hello_questions++;
+  if (hello_blocks) {
+    WaitForSingleObject(hello_blocks, 5000);
+  }
   *size = 0;
   *signature = nullptr;
   return FAILED(hello) ? hello : Give(hello_signature, size, signature);
@@ -366,6 +372,35 @@ void Test(const Api& api) {
     const Bytes late = SignInRequest();
     EXPECT(Call(provider, late, windows_key->Sign(late), false).result ==
            NTE_USER_CANCELLED);
+  }
+
+  printf("goes on although Windows Hello still asks\n");
+  {
+    Provider provider(api);
+    hello_blocks = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    const int before = hello_questions;
+    auto first = Ask(provider, SignInRequest());
+    EXPECT(Next(provider, Event::Kind::kRequest, &event));
+    const int id = event.id;
+    EXPECT(provider.Verify(id, nullptr, "anna", "hint"));
+    while (hello_questions == before) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    EXPECT(provider.Refuse(id, NTE_USER_CANCELLED));
+    auto second = Ask(provider, SignInRequest());
+    EXPECT(Next(provider, Event::Kind::kRequest, &event));
+    const int next = event.id;
+    EXPECT(next != id);
+    SetEvent(hello_blocks);
+    EXPECT(first.get().result == NTE_USER_CANCELLED);
+    hello_blocks = nullptr;
+    // The late answer belongs to the first one.
+    EXPECT(!provider.Finish(next, SignInAnswer()));
+    EXPECT(provider.TakeEvents().empty());
+    EXPECT(provider.Verify(next, nullptr, "anna", "hint"));
+    EXPECT(Next(provider, Event::Kind::kVerification, &event));
+    EXPECT(provider.Finish(next, SignInAnswer()));
+    EXPECT(second.get().result == S_OK);
   }
 
   printf("refuses questions without a person, and broken ones\n");

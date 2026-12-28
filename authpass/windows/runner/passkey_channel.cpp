@@ -72,7 +72,8 @@ HRESULT Reason(const std::string& name) {
     return NTE_NOT_FOUND;
   }
   if (name == "notSupported") {
-    return NTE_NOT_SUPPORTED;
+    // NTE_NOT_SUPPORTED would be a ConstraintError.
+    return NTE_INVALID_PARAMETER;
   }
   return NTE_USER_CANCELLED;
 }
