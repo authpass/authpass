@@ -429,6 +429,9 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
 
   bool? get dismissedAutofillSuggestion;
 
+  /// Whether not to say again that Android can't use the passkeys of a vault.
+  bool? get dismissedPasskeySuggestion;
+
   double? get themeVisualDensity;
 
   double? get themeFontSizeFactor;

@@ -597,6 +597,14 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
           serializers.serialize(value, specifiedType: const FullType(bool)),
         );
     }
+    value = object.dismissedPasskeySuggestion;
+    if (value != null) {
+      result
+        ..add('dismissedPasskeySuggestion')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(bool)),
+        );
+    }
     value = object.themeVisualDensity;
     if (value != null) {
       result
@@ -777,6 +785,14 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
           break;
         case 'dismissedAutofillSuggestion':
           result.dismissedAutofillSuggestion =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(bool),
+                  )
+                  as bool?;
+          break;
+        case 'dismissedPasskeySuggestion':
+          result.dismissedPasskeySuggestion =
               serializers.deserialize(
                     value,
                     specifiedType: const FullType(bool),
@@ -1425,6 +1441,8 @@ class _$AppData extends AppData {
   @override
   final bool? dismissedAutofillSuggestion;
   @override
+  final bool? dismissedPasskeySuggestion;
+  @override
   final double? themeVisualDensity;
   @override
   final double? themeFontSizeFactor;
@@ -1462,6 +1480,7 @@ class _$AppData extends AppData {
     this.theme,
     this.dismissedBackupLocalFiles,
     this.dismissedAutofillSuggestion,
+    this.dismissedPasskeySuggestion,
     this.themeVisualDensity,
     this.themeFontSizeFactor,
     this.diacOptIn,
@@ -1496,6 +1515,7 @@ class _$AppData extends AppData {
         theme == other.theme &&
         dismissedBackupLocalFiles == other.dismissedBackupLocalFiles &&
         dismissedAutofillSuggestion == other.dismissedAutofillSuggestion &&
+        dismissedPasskeySuggestion == other.dismissedPasskeySuggestion &&
         themeVisualDensity == other.themeVisualDensity &&
         themeFontSizeFactor == other.themeFontSizeFactor &&
         diacOptIn == other.diacOptIn &&
@@ -1522,6 +1542,7 @@ class _$AppData extends AppData {
     _$hash = $jc(_$hash, theme.hashCode);
     _$hash = $jc(_$hash, dismissedBackupLocalFiles.hashCode);
     _$hash = $jc(_$hash, dismissedAutofillSuggestion.hashCode);
+    _$hash = $jc(_$hash, dismissedPasskeySuggestion.hashCode);
     _$hash = $jc(_$hash, themeVisualDensity.hashCode);
     _$hash = $jc(_$hash, themeFontSizeFactor.hashCode);
     _$hash = $jc(_$hash, diacOptIn.hashCode);
@@ -1553,6 +1574,7 @@ class _$AppData extends AppData {
           ..add('theme', theme)
           ..add('dismissedBackupLocalFiles', dismissedBackupLocalFiles)
           ..add('dismissedAutofillSuggestion', dismissedAutofillSuggestion)
+          ..add('dismissedPasskeySuggestion', dismissedPasskeySuggestion)
           ..add('themeVisualDensity', themeVisualDensity)
           ..add('themeFontSizeFactor', themeFontSizeFactor)
           ..add('diacOptIn', diacOptIn)
@@ -1620,6 +1642,11 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
   bool? get dismissedAutofillSuggestion => _$this._dismissedAutofillSuggestion;
   set dismissedAutofillSuggestion(bool? dismissedAutofillSuggestion) =>
       _$this._dismissedAutofillSuggestion = dismissedAutofillSuggestion;
+
+  bool? _dismissedPasskeySuggestion;
+  bool? get dismissedPasskeySuggestion => _$this._dismissedPasskeySuggestion;
+  set dismissedPasskeySuggestion(bool? dismissedPasskeySuggestion) =>
+      _$this._dismissedPasskeySuggestion = dismissedPasskeySuggestion;
 
   double? _themeVisualDensity;
   double? get themeVisualDensity => _$this._themeVisualDensity;
@@ -1695,6 +1722,7 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
       _theme = $v.theme;
       _dismissedBackupLocalFiles = $v.dismissedBackupLocalFiles?.toBuilder();
       _dismissedAutofillSuggestion = $v.dismissedAutofillSuggestion;
+      _dismissedPasskeySuggestion = $v.dismissedPasskeySuggestion;
       _themeVisualDensity = $v.themeVisualDensity;
       _themeFontSizeFactor = $v.themeFontSizeFactor;
       _diacOptIn = $v.diacOptIn;
@@ -1741,6 +1769,7 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
             theme: theme,
             dismissedBackupLocalFiles: _dismissedBackupLocalFiles?.build(),
             dismissedAutofillSuggestion: dismissedAutofillSuggestion,
+            dismissedPasskeySuggestion: dismissedPasskeySuggestion,
             themeVisualDensity: themeVisualDensity,
             themeFontSizeFactor: themeFontSizeFactor,
             diacOptIn: diacOptIn,

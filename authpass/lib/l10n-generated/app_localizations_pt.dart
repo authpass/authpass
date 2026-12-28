@@ -1836,7 +1836,31 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get androidPasskeysOff =>
-      'Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your vaults.';
+      'Turn this on to sign in with passkeys from your vaults.';
+
+  @override
+  String get androidPasskeysChooseTitle => 'Choose AuthPass once more';
+
+  @override
+  String get androidPasskeysChooseBody =>
+      'Android uses AuthPass for passwords, but not for passkeys yet. Choose AuthPass again in the list that opens now, and it is on for both. If you go back without choosing it, AutoFill stays off.';
+
+  @override
+  String get androidPasskeysChooseContinue => 'Continue';
+
+  @override
+  String get androidPasskeysNotChosen =>
+      'AutoFill is off now, because AuthPass wasn’t chosen. You can turn it on again in the AutoFill settings.';
+
+  @override
+  String get passkeySuggestion =>
+      'Your vault has passkeys, but Android doesn’t ask AuthPass for them yet.';
+
+  @override
+  String get passkeySuggestionAction => 'Turn on passkeys';
+
+  @override
+  String get passkeySuggestionDismiss => 'Don’t show this again';
 
   @override
   String get copiedToClipboard => 'Copiado para a área de transferência.';

@@ -28,8 +28,10 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
+import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
+import 'package:authpass/ui/screens/preferences.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/android_vault_lock.dart';
 import 'package:authpass/ui/widgets/platform_menu_bar.dart';
@@ -370,6 +372,30 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
 
   GlobalKey<NavigatorState>? get _navigatorKey => widget.navigatorKey;
 
+  Route<void>? _autofillPage;
+
+  /// Shows the page about AutoFill, if Android opened AuthPass for that.
+  Future<void> _showAutofillSettings() async {
+    if (!AndroidPopupSession.isLauncher ||
+        !await AndroidPopupSession.takeAutofillSettings()) {
+      return;
+    }
+    final navigator = _navigatorKey?.currentState;
+    if (navigator == null || (_autofillPage?.isCurrent ?? false)) {
+      return;
+    }
+    final navigation = AppNavigation.current;
+    if (navigation != null && !navigator.canPop()) {
+      navigation.showSection(AppSection.settings);
+      navigation.showSettingsPage(SettingsPage.autofill);
+      return;
+    }
+    final page = _autofillPage = PreferencesScreen.route(
+      page: SettingsPage.autofill,
+    );
+    await navigator.push(page);
+  }
+
   @override
   void dispose() {
     _popup?.dispose();
@@ -453,11 +479,15 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
     }
     unawaited(_deps.kdbxBloc.refreshAutofill());
     _waitingPasskeys.start();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => unawaited(_showAutofillSettings()),
+    );
     _lifecycleListener = AppLifecycleListener(
       onResume: () {
         unawaited(_deps.kdbxBloc.refreshAutofill());
         unawaited(_macPasskeys?.listen());
         unawaited(_waitingPasskeys.resume());
+        unawaited(_showAutofillSettings());
         unawaited(_deps.analytics.collectAutofillOutcomes());
         if (!AndroidPopupSession.isAutofill) {
           // Its timer stands still while the app or the device sleeps.
