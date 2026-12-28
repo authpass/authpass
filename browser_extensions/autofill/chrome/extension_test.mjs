@@ -292,7 +292,7 @@ async function testWorker(manifest = readManifest()) {
   const scripts = new Map();
   const origins = new Set();
   const messages = [];
-  let added, removed, installed, received, connected, navigating;
+  let added, removed, installed, received, connected, navigating, activated;
   const url = 'https://login.example.com:8444/path?test=true';
   const tab = { id: 8, active: true, url, status: 'complete' };
   // What Chrome reports for the tab. The first one is the page itself.
@@ -303,7 +303,8 @@ async function testWorker(manifest = readManifest()) {
   const settled = () => new Promise(resolve => setTimeout(resolve, 5));
   const chrome = {
     action: { onClicked: event, setBadgeText: async () => {}, setTitle: async ({ title }) => { profile.title = title; } },
-    tabs: { onUpdated: event, onActivated: event, onReplaced: event, onRemoved: event, query: async () => [tab],
+    tabs: { onUpdated: event, onActivated: { addListener(callback) { activated = callback; } }, onReplaced: event,
+      onRemoved: event, query: async () => [tab],
       get: async () => tab,
       sendMessage: async (_, message) => { messages.push(message); } },
     runtime: { onConnect: { addListener(callback) { connected = callback; } }, onStartup: event, getManifest: () => manifest, connectNative: () => host,
@@ -410,6 +411,11 @@ async function testWorker(manifest = readManifest()) {
           return got;
         },
       };
+    },
+    // The user goes to another tab of the same window.
+    leaveTab() {
+      tab.active = false;
+      activated({ tabId: 9, windowId: tab.windowId });
     },
     // What the page gets if AuthPass answers its request with this.
     async answered(step, answer) {
@@ -849,6 +855,28 @@ test('creating a passkey is a request of its own', async () => {
   // Signing in never tells that.
   const other = await passkey();
   assert.deepEqual(await other.answer({ error: 'InvalidStateError' }), []);
+});
+
+test('a new passkey reaches its website from another tab, a sign-in does not', async () => {
+  for (const kind of ['create', 'get']) {
+    const { passkey, profile, leaveTab, active } = await passkeyWorker();
+    profile.status.passkeys = ['get', 'create'];
+    const request = await passkey('{}', {}, kind);
+    leaveTab();
+    assert.equal(Boolean(active()), kind === 'create');
+    assert.deepEqual(await request.answer({ response: 'signed' }), kind === 'create' ? [{ response: 'signed' }] : []);
+    assert(!active());
+    if (kind === 'get') continue;
+    // It still belongs to that document only, and has to start in front.
+    assert.deepEqual((await passkey('{}', {}, kind)).got, chromeContinues);
+    const other = await passkeyWorker();
+    other.profile.status.passkeys = ['get', 'create'];
+    const left = await other.passkey('{}', {}, kind);
+    other.leaveTab();
+    other.navigate(0);
+    assert(!other.active());
+    assert.deepEqual(await left.answer({ response: 'signed' }), []);
+  }
 });
 
 test('Chrome continues before AuthPass was asked', async () => {

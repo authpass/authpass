@@ -173,8 +173,11 @@ export async function checkPasskeys({ page, site, worker, driver, screen, visit,
   driver.write('passkey-use\n');
   await delay(1500);
   capture('passkey-vaults');
+  // Looking at another tab meanwhile must not lose the new passkey.
+  const other = await worker(`chrome.tabs.create({ url: 'about:blank' }).then(it => it.id)`);
   driver.write('passkey-0\n');
   const created = await result();
+  await worker(`chrome.tabs.remove(${other})`);
   assert.equal(created.error, undefined, 'Not created');
   assert(created.real);
   const client = JSON.parse(bytes(created.client));

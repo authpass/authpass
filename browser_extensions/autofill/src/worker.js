@@ -326,7 +326,14 @@ function pausePasskeys(origin) {
 
 function passkeyTab(tab) {
   // The page may still be loading, unlike one with a form.
-  return Boolean(tab?.active && !tab.incognito && !tab.pendingUrl);
+  return Boolean(tab && !tab.incognito && !tab.pendingUrl);
+}
+
+// Saving a new passkey can take minutes. Its website has to get to know it,
+// also if the user looks at another tab meanwhile. AuthPass has asked the user,
+// and the answer has nothing secret.
+function createsPasskey(request) {
+  return Boolean(request.host) && request.page?.name === 'passkey:create';
 }
 
 function askPasskey(page) {
@@ -341,7 +348,7 @@ function askPasskey(page) {
       if (request && pending !== request) return;
       page.postMessage({ browser: true });
     };
-    if (!passkeyTab(sender.tab) || sender.frameId !== 0 || !sender.documentId ||
+    if (!passkeyTab(sender.tab) || !sender.tab.active || sender.frameId !== 0 || !sender.documentId ||
         sender.documentLifecycle !== 'active' || !sender.origin ||
         sender.origin !== eligibleOrigin(sender.url) || typeof options !== 'string' || pending) {
       return chromeContinues();
@@ -379,7 +386,8 @@ function askPasskey(page) {
 async function samePage(request, { documentId, origin }) {
   const tab = await chrome.tabs.get(request.tab.id);
   const frame = (await framesIn(tab)).find(it => it.frameId === 0);
-  return pending === request && passkeyTab(tab) && frame?.documentId === documentId &&
+  return pending === request && passkeyTab(tab) && (tab.active || createsPasskey(request)) &&
+    frame?.documentId === documentId &&
     frame.documentLifecycle === 'active' && eligibleOrigin(frame.url) === origin;
 }
 
@@ -468,7 +476,7 @@ chrome.tabs.onUpdated.addListener((id, change) => {
   if (pending?.tab.id === id && !pending.passkey && (change.status === 'loading' || change.url)) finish(pending);
 });
 chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
-  if (pending?.tab.windowId === windowId && pending.tab.id !== tabId) finish(pending);
+  if (pending?.tab.windowId === windowId && pending.tab.id !== tabId && !createsPasskey(pending)) finish(pending);
 });
 chrome.tabs.onReplaced.addListener((_, id) => {
   if (pending?.tab.id === id) finish(pending);
