@@ -6867,6 +6867,324 @@ abstract class AppLocalizations {
   /// **'Encrypted and separate from the vault, so it stays small. Only for vaults in AuthPass Cloud. Attachments you already have stay where they are.'**
   String get preferenceAuthPassCloudAttachmentSubtitle;
 
+  /// Leads to a page in the settings, which has the title cloudAttachmentsPageTitle. It lists the files which somebody has attached to entries and which AuthPass Cloud stores, and lets them delete those they no longer need.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments in AuthPass Cloud'**
+  String get cloudAttachmentsTitle;
+
+  /// Title above the page to which cloudAttachmentsTitle leads. Has to be short, or else it is cut off on a phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud attachments'**
+  String get cloudAttachmentsPageTitle;
+
+  /// Below cloudAttachmentsTitle, where the settings lead to the page.
+  ///
+  /// In en, this message translates to:
+  /// **'See what is there, and delete what you no longer need'**
+  String get cloudAttachmentsSubtitle;
+
+  /// On the page cloudAttachmentsTitle. How many files there are and how large they are together.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file} other{{count} files}}, {size}'**
+  String cloudAttachmentsSum(int count, String size);
+
+  /// On the page cloudAttachmentsTitle. Below cloudAttachmentsSum. “Their” are the files.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted: AuthPass Cloud knows neither their names nor what is in them.'**
+  String get cloudAttachmentsEncrypted;
+
+  /// In place of cloudAttachmentsEncrypted, as long as AuthPass Cloud has names which older versions of AuthPass have sent. AuthPass moves them into the vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted: AuthPass Cloud can’t see what is in them. It still has {count, plural, =1{the name of 1 older file} other{the names of {count} older files}}, and forgets each one once it is saved in its vault.'**
+  String cloudAttachmentsOldNames(int count);
+
+  /// On the page cloudAttachmentsTitle. Shown if there is nothing to list.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no attachments in AuthPass Cloud. When you add one to an entry, it shows up here.'**
+  String get cloudAttachmentsEmpty;
+
+  /// On the page cloudAttachmentsTitle. Above the list, which then only has what the vaults know.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no connection to AuthPass Cloud. These are the attachments your open vaults know. You can delete files once you are connected again.'**
+  String get cloudAttachmentsOffline;
+
+  /// On the page cloudAttachmentsTitle. Shown instead of the list, with the button saveSignInButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to AuthPass Cloud to see your attachments there.'**
+  String get cloudAttachmentsSignedOut;
+
+  /// On the page cloudAttachmentsTitle. Shown instead of the list after an unexpected problem, with the button cloudAttachmentsRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'The list couldn’t be loaded.'**
+  String get cloudAttachmentsFailed;
+
+  /// On the page cloudAttachmentsTitle. Button which loads the list again.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get cloudAttachmentsRetry;
+
+  /// On the page cloudAttachmentsTitle. Heading above files which can be deleted. cloudAttachmentsUnusedText explains it.
+  ///
+  /// In en, this message translates to:
+  /// **'Not used any more'**
+  String get cloudAttachmentsUnused;
+
+  /// On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsUnused.
+  ///
+  /// In en, this message translates to:
+  /// **'No open vault has them any more, and AuthPass Cloud knows no other vault which does.'**
+  String get cloudAttachmentsUnusedText;
+
+  /// On the page cloudAttachmentsTitle. Button beside the heading cloudAttachmentsUnused. Leads to the dialog cloudAttachmentsDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete it} =2{Delete both} other{Delete all {count}}}'**
+  String cloudAttachmentsDeleteAll(int count);
+
+  /// On the page cloudAttachmentsTitle. Heading above files which are only in the history of an entry. cloudAttachmentsEarlierText explains it.
+  ///
+  /// In en, this message translates to:
+  /// **'Only in earlier versions'**
+  String get cloudAttachmentsEarlier;
+
+  /// On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'They were removed from the entry, but its history can still bring them back.'**
+  String get cloudAttachmentsEarlierText;
+
+  /// On the page cloudAttachmentsTitle. Button beside the heading cloudAttachmentsEarlier. Leads to a dialog to choose what to delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get cloudAttachmentsChoose;
+
+  /// On the page cloudAttachmentsTitle. Heading above files which an entry has.
+  ///
+  /// In en, this message translates to:
+  /// **'In use'**
+  String get cloudAttachmentsInUse;
+
+  /// On the page cloudAttachmentsTitle. Heading above a list of vaults, with the number of files in each.
+  ///
+  /// In en, this message translates to:
+  /// **'From vaults which are not open'**
+  String get cloudAttachmentsClosed;
+
+  /// On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsClosed. “Their” are the files.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the vault to see their names, and which of them it still uses.'**
+  String get cloudAttachmentsClosedText;
+
+  /// On the page cloudAttachmentsTitle. Instead of the name of a vault, below the heading cloudAttachmentsClosed. For example, somebody else has shared the vault, and this device doesn’t know it any more.
+  ///
+  /// In en, this message translates to:
+  /// **'A vault which this device doesn’t know'**
+  String get cloudAttachmentsOtherVault;
+
+  /// On the page cloudAttachmentsTitle. Button beside a vault below the heading cloudAttachmentsClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Open vault'**
+  String get cloudAttachmentsOpenVault;
+
+  /// On the page cloudAttachmentsTitle. Heading above files which none of the open vaults knows. cloudAttachmentsUnknownText explains it.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in your open vaults'**
+  String get cloudAttachmentsUnknown;
+
+  /// On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsUnknown, and in the dialog about such a file.
+  ///
+  /// In en, this message translates to:
+  /// **'Maybe a vault outside of AuthPass Cloud still uses them, for example one on a computer.'**
+  String get cloudAttachmentsUnknownText;
+
+  /// On the page cloudAttachmentsTitle. Instead of the name of a file.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown file'**
+  String get cloudAttachmentsUnknownFile;
+
+  /// On the page cloudAttachmentsTitle. Leads to the files which were deleted and can still be brought back.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted'**
+  String get cloudAttachmentsDeletedTitle;
+
+  /// On the page cloudAttachmentsTitle. Below cloudAttachmentsDeletedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file} other{{count} files}}, kept for 30 days'**
+  String cloudAttachmentsDeletedText(int count);
+
+  /// On the page cloudAttachmentsTitle. Below a deleted file. From this day on, nobody can bring it back.
+  ///
+  /// In en, this message translates to:
+  /// **'Gone on {date}'**
+  String cloudAttachmentsGoneOn(String date);
+
+  /// On the page cloudAttachmentsTitle. Button beside a deleted file.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring back'**
+  String get cloudAttachmentsRestore;
+
+  /// On the page cloudAttachmentsTitle. Short message after bringing back deleted files.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The file is back} other{{count} files are back}}'**
+  String cloudAttachmentsRestored(int count);
+
+  /// On the page cloudAttachmentsTitle. Short message after deleting files, with the button undoButtonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file deleted} other{{count} files deleted}}'**
+  String cloudAttachmentsDeleted(int count);
+
+  /// On the page cloudAttachmentsTitle. Short message after deleting files.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file wasn’t deleted} other{{count} files weren’t deleted}}, because a vault might still need it'**
+  String cloudAttachmentsStillNeeded(int count);
+
+  /// On the page cloudAttachmentsTitle. Below the name of a file which only the history of an entry has.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier version of {entry}'**
+  String cloudAttachmentsEarlierOf(String entry);
+
+  /// On the page cloudAttachmentsTitle. Below the name of a file which no entry has any more.
+  ///
+  /// In en, this message translates to:
+  /// **'Was in {entry}'**
+  String cloudAttachmentsWasIn(String entry);
+
+  /// On the page cloudAttachmentsTitle. In the dialog about a file.
+  ///
+  /// In en, this message translates to:
+  /// **'The entry “{entry}” has this file. To delete it, remove it from the entry first.'**
+  String cloudAttachmentsInfoInUse(String entry);
+
+  /// About a file in AuthPass Cloud, in place of cloudAttachmentsInfoInUse: the vault as it is stored still has it in the entry, so it can't be deleted yet.
+  ///
+  /// In en, this message translates to:
+  /// **'It was removed from the entry “{entry}”, but the vault isn’t saved yet.'**
+  String cloudAttachmentsInfoNotSaved(String entry);
+
+  /// On the page cloudAttachmentsTitle. In the dialog about a file.
+  ///
+  /// In en, this message translates to:
+  /// **'It was removed from the entry “{entry}”. An earlier version of the entry still has it.'**
+  String cloudAttachmentsInfoEarlier(String entry);
+
+  /// On the page cloudAttachmentsTitle. In the dialog about a file.
+  ///
+  /// In en, this message translates to:
+  /// **'It was in the entry “{entry}”. No open vault has it any more.'**
+  String cloudAttachmentsInfoUnused(String entry);
+
+  /// About a file in AuthPass Cloud, in place of cloudAttachmentsInfoUnused, if the vault only knows its name.
+  ///
+  /// In en, this message translates to:
+  /// **'No open vault has it any more. Nothing tells in which entry it was.'**
+  String get cloudAttachmentsInfoNoEntry;
+
+  /// About a file in AuthPass Cloud from the section cloudAttachmentsUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'None of your open vaults knows this file. Maybe a vault outside of AuthPass Cloud still uses it, for example one on a computer.'**
+  String get cloudAttachmentsInfoUnknown;
+
+  /// On the page cloudAttachmentsTitle. In the dialog about a file. AuthPass Cloud keeps some of the versions of a vault which were saved before.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass Cloud keeps an earlier state of the vault which still has this file.'**
+  String get cloudAttachmentsInfoSavedState;
+
+  /// On the page cloudAttachmentsTitle. In the dialog about a file, instead of a button to delete it.
+  ///
+  /// In en, this message translates to:
+  /// **'It can’t be deleted yet. Either it was added less than a day ago, or AuthPass Cloud doesn’t know yet whether a vault still needs it. It knows once you have saved your vaults with the current version of AuthPass.'**
+  String get cloudAttachmentsInfoNotYet;
+
+  /// On the page cloudAttachmentsTitle. Label above the size of a file in AuthPass Cloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get cloudAttachmentsSize;
+
+  /// On the page cloudAttachmentsTitle. Label above the day on which the file was added.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get cloudAttachmentsAdded;
+
+  /// On the page cloudAttachmentsTitle. Label above the day on which AuthPass last found the file in a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Last seen in a vault'**
+  String get cloudAttachmentsSeen;
+
+  /// On the page cloudAttachmentsTitle. Button in the dialog about a file. Leads to the entry which has it.
+  ///
+  /// In en, this message translates to:
+  /// **'Show entry'**
+  String get cloudAttachmentsShowEntry;
+
+  /// On the page cloudAttachmentsTitle. Title of the dialog before files are deleted. With several files, somebody can choose some of them.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete the attachment?} other{Delete attachments?}}'**
+  String cloudAttachmentsDeleteTitle(int count);
+
+  /// On the page cloudAttachmentsTitle. In the dialog cloudAttachmentsDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier versions of “{entry}” still show its name, but can no longer open it.'**
+  String cloudAttachmentsDeleteEarlier(String entry);
+
+  /// On the page cloudAttachmentsTitle. In the dialog cloudAttachmentsDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'If another vault or an older copy of yours still has it, it can no longer open the file.'**
+  String get cloudAttachmentsDeleteUnused;
+
+  /// On the page cloudAttachmentsTitle. In the dialog cloudAttachmentsDeleteTitle, for a file which no open vault knows.
+  ///
+  /// In en, this message translates to:
+  /// **'If a vault somewhere else still has it, that vault can no longer open the file.'**
+  String get cloudAttachmentsDeleteUnknown;
+
+  /// On the page cloudAttachmentsTitle. In the dialog cloudAttachmentsDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You can bring back what you delete until {date}. If another vault still uses a file, open that vault before then, and AuthPass brings the file back.'**
+  String cloudAttachmentsDeleteUntil(String date);
+
+  /// The size of a file in kilobytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} KB'**
+  String sizeKilobytes(int size);
+
+  /// The size of a file in megabytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} MB'**
+  String sizeMegabytes(double size);
+
   /// input dialog for inputting secret share code to access password file in AuthPassCloud
   ///
   /// In en, this message translates to:
