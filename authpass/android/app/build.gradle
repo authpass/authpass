@@ -191,6 +191,8 @@ android {
             error: strings.saveLoginError, lost: strings.saveLoginLost,
             late: strings.saveLoginLate, known: strings.saveLoginKnown,
             several: strings.saveLoginKnownSeveral, update: strings.saveLoginUpdate,
+            undo: strings.undoButtonLabel, edit: strings.editAction,
+            undone: strings.saveLoginUndone, undo_failed: strings.saveLoginUndoFailed,
             entry: strings.fieldTitle, place: strings.entryVault, website: strings.fieldWebsite,
             app: strings.autofillRequester, close: strings.close, cancel: strings.cancel,
         ].each { name, text -> defaultConfig.resValue 'string', "save_$name", text }

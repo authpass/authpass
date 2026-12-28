@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:authpass/autofill/android_popup.dart';
+import 'package:authpass/autofill/android_saves.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
@@ -327,6 +328,155 @@ void main() {
       expect(answer!['outcome'], 'refused');
     });
 
+    group('a login which was just saved', () {
+      final edited = <KdbxEntry>[];
+      late String writtenTo;
+
+      setUp(() async {
+        edited.clear();
+        session.dispose();
+        session = AndroidPopupSession(harness.bloc, onEdit: edited.add)
+          ..localizations = AppLocalizationsEn();
+        writtenTo = await onlyVault();
+        final saved = await ask('loginSave', {
+          'save': '1',
+          'vault': writtenTo,
+        });
+        final account = saved!['account']! as Map<Object?, Object?>;
+        expect(account['title'], 'Fixture');
+        expect(account['username'], 'anna');
+      });
+
+      Future<Map<Object?, Object?>?> undo([String save = '1']) =>
+          ask('loginUndo', {'save': save});
+
+      test('can be undone', () async {
+        expect((await undo())!['outcome'], 'undone');
+        expect(await stored(), isEmpty);
+      });
+
+      test('can be undone at the second try', () async {
+        harness.source.failWrite = true;
+        final failed = await undo();
+        expect(failed!['outcome'], 'failed');
+        // The text for saving would be wrong here.
+        expect(failed['message'], isNull);
+        harness.source.failWrite = false;
+        expect((await undo())!['outcome'], 'undone');
+      });
+
+      test('stays if somebody changed it', () async {
+        harness.file.body.rootGroup
+            .getAllEntries()
+            .singleWhere(
+              (e) => e.getString(KdbxKeyCommon.TITLE)?.getText() == 'Fixture',
+            )
+            .setString(KdbxKeyCommon.TITLE, PlainValue('Renamed'));
+        await harness.bloc.saveFile(harness.file);
+        final answer = await undo();
+        expect(answer!['outcome'], 'changed');
+        expect(answer['message'], AppLocalizationsEn().saveLoginUndoChanged);
+        expect(await stored(), hasLength(1));
+      });
+
+      test('gets its old password back', () async {
+        final known = await ask('loginCheck', {'save': '2', 'password': 'b'});
+        final account =
+            (known!['accounts']! as List<Object?>).single!
+                as Map<Object?, Object?>;
+        await ask('loginUpdate', {
+          'save': '2',
+          'password': 'b',
+          'handle': account['handle'],
+        });
+        final answer = await undo('2');
+        expect(answer!['outcome'], 'undone');
+        expect('$answer', isNot(contains('synthetic')));
+        expect(
+          (await stored()).single.getString(KdbxKeyCommon.PASSWORD)?.getText(),
+          'synthetic',
+        );
+      });
+
+      test('a failed Undo says so before it says why', () async {
+        // Somebody edits another entry and hasn't saved it.
+        harness.file.body.rootGroup
+            .getAllEntries()
+            .firstWhere(
+              (e) => e.getString(KdbxKeyCommon.TITLE)?.getText() != 'Fixture',
+            )
+            .setString(KdbxKeyCommon.TITLE, PlainValue('edited'));
+        final answer = await undo();
+        final loc = AppLocalizationsEn();
+        expect(answer!['outcome'], 'failed');
+        expect(
+          answer['message'],
+          '${loc.saveLoginUndoFailed}\n\n${loc.saveLoginUnsavedEdits}',
+        );
+      });
+
+      Map<String, Object?> ben() => {
+        'requester': 'app.fixture.login',
+        'webDomains': <Object>[],
+        'trustedBrowser': false,
+        'webTargetsCovered': false,
+        'username': 'ben',
+        'password': 'synthetic',
+        'save': '3',
+        'vault': writtenTo,
+      };
+
+      test('stays forgotten if AuthPass locks during a write', () async {
+        final saves = AndroidLoginSaves(harness.bloc);
+        final loc = AppLocalizationsEn();
+        final save = saves.handle('loginSave', ben(), loc);
+        saves.forget();
+        expect((await save)['outcome'], 'saved');
+        expect(saves.savedEntry('3'), isNull);
+      });
+
+      test('says if only its vault was closed', () async {
+        // Nobody tells this one that a vault was closed, as if another one is
+        // still open.
+        final saves = AndroidLoginSaves(harness.bloc);
+        final loc = AppLocalizationsEn();
+        await saves.handle('loginSave', ben(), loc);
+        expect(saves.savedEntry('3'), isNotNull);
+        await harness.bloc.closeAllFiles(clearQuickUnlock: false);
+        final answer = await saves.handle('loginUndo', ben(), loc);
+        expect(answer['outcome'], 'closed');
+      });
+
+      test('opens its form', () async {
+        await ask('editLogin', {'save': 'other'});
+        expect(edited, isEmpty);
+        await ask('editLogin', {'save': '1'});
+        expect(
+          edited.single.getString(KdbxKeyCommon.TITLE)?.getText(),
+          'Fixture',
+        );
+      });
+
+      test('is forgotten once its window or the vault closes', () async {
+        await ask('forgetLogin', {'save': 'other'});
+        await ask('forgetLogin', {'save': '1'});
+        expect((await undo())!['outcome'], 'closed');
+        await ask('loginSave', {
+          'save': '1',
+          'vault': writtenTo,
+          'username': 'ben',
+        });
+        await harness.bloc.closeAllFiles(clearQuickUnlock: false);
+        await harness.bloc
+            .openFile(harness.source, kdbx3FixtureCredentials())
+            .last;
+        expect((await undo())!['outcome'], 'closed');
+        await ask('editLogin', {'save': '1'});
+        expect(edited, isEmpty);
+        expect(await stored(), hasLength(2));
+      });
+    });
+
     test('every problem has its own text', () async {
       final vault = await onlyVault();
       // Somebody edits an entry and hasn't saved it.
@@ -357,7 +507,9 @@ void main() {
       ]);
       for (final answer in answers) {
         expect('$answer', isNot(contains('synthetic')));
-        expect('$answer', isNot(contains('anna')));
+        // Only what the window shows about the entry has the username.
+        final rest = {...answer!}..remove('account');
+        expect('$rest', isNot(contains('anna')));
       }
     });
 
