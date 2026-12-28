@@ -124,11 +124,15 @@ class LoginWriter {
       return const LoginIsRefused();
     }
     final known = _find(login).toList();
-    if (known.any(
+    final same = known.where(
       (entry) =>
           OpenPasskeys.plain(entry, KdbxKeyCommon.PASSWORD) == login.password,
-    )) {
-      return const LoginIsSame();
+    );
+    if (same.isNotEmpty) {
+      final unsure = same.map((entry) => _unsure(entry.file)).toList();
+      return unsure.contains(null)
+          ? const LoginIsSame()
+          : LoginFailed(unsure.first!);
     }
     return known.isEmpty
         ? const LoginIsNew()
@@ -227,6 +231,27 @@ class LoginWriter {
       _ => LoginFailed(problem),
     };
   }
+
+  /// Why what is in the open [file] may not be stored, or null. While a save
+  /// runs, the entry can still go away again if that fails. And somebody can
+  /// have typed it there without saving, even into a read-only vault.
+  SavedEntryProblem? _unsure(KdbxFile file) {
+    final problem = _bloc.savedEntryProblem(file);
+    return _onlyForNow.contains(problem) || file.hasChangesToSave
+        ? problem
+        : null;
+  }
+
+  static const _onlyForNow = {
+    SavedEntryProblem.busy,
+    SavedEntryProblem.unsavedEdits,
+  };
+
+  /// Whether a vault is left out of [vaults] only for now. The user may want the
+  /// login there, so another one must not be taken without asking.
+  bool get hasOthers => AndroidAutofillRequest.eligibleVaults(
+    _bloc,
+  ).any((file) => _onlyForNow.contains(_bloc.savedEntryProblem(file)));
 
   /// Once a save is over, nobody may use its entries any more.
   void forget() => _handles.clear();
