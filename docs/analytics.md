@@ -65,6 +65,9 @@ visitor counts are unsuitable for counting unique people or retention.
   operations. One Quick Unlock can open multiple files.
 * Category `onboarding` follows the first vault of a profile, step by step.
   The action is the step and the event name is what happened, see below.
+* Category `cloud`, action `vaults` is what somebody finds in AuthPass Cloud
+  when they want to open a vault from there: `none`, `one`, `several` or
+  `failed`. Signing in comes before it and isn't counted here.
 * AutoFill setup requests and provider state changes are separate.
   Android match and selection events describe the picker. On iOS the
   mirror result describes preparation of the extension's local copy.

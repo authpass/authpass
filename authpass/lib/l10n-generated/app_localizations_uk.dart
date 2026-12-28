@@ -3678,6 +3678,35 @@ class AppLocalizationsUk extends AppLocalizations {
   String get offlineStill => 'Still no connection.';
 
   @override
+  String offlineServerTrouble(String storage) {
+    return '$storage has a problem right now.';
+  }
+
+  @override
+  String get offlineTriesAgain => 'AuthPass tries again by itself.';
+
+  @override
+  String serverTroubleNoCopy(String name) {
+    return 'There is no copy of “$name” on this device. Try again later.';
+  }
+
+  @override
+  String get offlineServerStill => 'The problem is still there.';
+
+  @override
+  String offlineSignedOut(String storage) {
+    return 'You are not signed in to $storage.';
+  }
+
+  @override
+  String get offlineSignInToSave => 'To save changes, sign in.';
+
+  @override
+  String offlineChooseToSave(String storage) {
+    return 'To save changes, choose the vault in $storage again.';
+  }
+
+  @override
   String errorWhileSavingBody(Object errorMessage) {
     return 'Неможливо зберегти файл: $errorMessage';
   }
@@ -6007,7 +6036,72 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get cloudVaultsLoading => 'Looking for your vaults';
+
+  @override
+  String cloudVaultsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Which vault?',
+      one: 'Your vault',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudVaultChangedToday(String time) {
+    return 'Changed today, $time';
+  }
+
+  @override
+  String get cloudVaultChangedYesterday => 'Changed yesterday';
+
+  @override
+  String cloudVaultChangedOn(String date) {
+    return 'Changed on $date';
+  }
+
+  @override
+  String get cloudVaultsNoneTitle => 'There is no vault here';
+
+  @override
+  String cloudVaultsNone(String email) {
+    return 'AuthPass Cloud has nothing for $email. Is the address right?';
+  }
+
+  @override
+  String get cloudVaultsNoneUnknown =>
+      'AuthPass Cloud has nothing for your email address. Is it the right one?';
+
+  @override
+  String get cloudVaultsOtherAddress => 'Use another address';
+
+  @override
+  String get cloudVaultsCreate => 'Create a vault here';
+
+  @override
+  String get cloudVaultsShared => 'Open a shared vault';
+
+  @override
+  String get cloudVaultsManage => 'Share or delete vaults';
+
+  @override
+  String get cloudVaultsFailed =>
+      'AuthPass Cloud doesn’t answer the way it should. Try again in a few minutes.';
+
+  @override
   String get placeSaving => 'Your vault is on its way';
+
+  @override
+  String get placeSavingLead => 'You can leave this page. Saving goes on.';
+
+  @override
+  String get placeFailedMessage =>
+      'Your vault couldn’t be saved in a second place. It is still here, and nothing is lost.';
+
+  @override
+  String get placeShow => 'Show';
 
   @override
   String get placeFailedTitle => 'That didn’t work';
@@ -6258,6 +6352,15 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get unlockWrongPasswordOrKeyFile =>
       'The password or the key file is not right. Nothing was cleared, check both and try again.';
+
+  @override
+  String get unlockCopyPassword =>
+      'This is the copy on this device. If you changed the master password somewhere else, the copy still has the old one.';
+
+  @override
+  String unlockCopySignIn(String storage) {
+    return 'Sign in to $storage';
+  }
 
   @override
   String get unlockOtherVault => 'Choose another vault';

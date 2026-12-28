@@ -508,6 +508,14 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
     return previousFiles.firstWhereOrNull((f) => f.uuid == uuid);
   }
 
+  /// The record of the same file as [source], which can have another UUID.
+  OpenedFile? recentFileLike(FileSource source) {
+    final file = OpenedFile.fromFileSource(source, source.displayName);
+    return previousFiles.reversed.firstWhereOrNull(
+      (other) => other.isSameFileAs(file),
+    );
+  }
+
   /// Quick Unlock credentials are keyed by this record's UUID. Keep it
   /// when Android supplies a fresh temporary copy of the same document.
   OpenedFile? recentAndroidDocument(String identifier) {
