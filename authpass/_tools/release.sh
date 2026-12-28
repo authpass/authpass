@@ -212,22 +212,29 @@ case "${flavor}" in
           track=beta
         fi
         echo "Pushing to ${track}"
-        # Deliberately not fatal — with one exception. Re-running a release for
-        # a buildnumber Play already holds fails, and that is a no-op rather
-        # than a broken build. But exit 3 is cux_ship's uploadCollisionExit:
-        # one build number has been used for two commits, and tolerating that
-        # would leave the provenance record naming the wrong one. The two used
-        # to be indistinguishable here, which is why the distinct code exists.
-        exitCode=success
+        # Re-running a release for a buildnumber Play already holds is a no-op
+        # rather than a broken build, and upload-android.sh says so with exit
+        # 10. Exit 11 is the daily limit of Play: nothing to fix, and a later
+        # build brings the changes to testers. Every other failure is fatal.
+        # They used to be tolerated too, so nobody noticed when no upload got
+        # through any more.
+        exitCode=0
         ./_tools/upload-android.sh -f playstoredev -t "${track}" -b $buildnumber || exitCode=$?
 
-        if [[ "${exitCode}" == "3" ]] ; then
-          echo "upload refused: build number ${buildnumber} already names a different commit" >&2
-          exit 3
-        fi
-        if [[ "${exitCode}" != "success" ]] ; then
-          echo "upload failed. maybe this buildnumber was uploaded before? exitCode:$exitCode"
-        fi
+        case "${exitCode}" in
+          0) ;;
+          10) echo "Google Play already has build ${buildnumber} or a newer one, nothing to upload" ;;
+          11) echo "::warning::Not uploaded, because Google Play's daily limit is reached. A later build brings these changes to testers." ;;
+          3)
+            # cux_ship's uploadCollisionExit: one build number, two commits.
+            echo "upload refused: build number ${buildnumber} already names a different commit" >&2
+            exit 3
+          ;;
+          *)
+            echo "::error::The upload to Google Play failed, see the log above. exitCode:${exitCode}" >&2
+            exit "${exitCode}"
+          ;;
+        esac
     ;;
     android | playstore)
         $FLT build -v appbundle -t lib/env/production.dart --release "${analytics_flags[@]}" --build-number $buildnumber --flavor playstore
