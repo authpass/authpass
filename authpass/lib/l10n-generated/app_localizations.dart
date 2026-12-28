@@ -5145,7 +5145,7 @@ abstract class AppLocalizations {
   /// **'AuthPass can’t reach {storage}, and there is no copy of “{name}” on this device. Try again when you are online.'**
   String noConnectionNoCopy(String storage, String name);
 
-  /// In the dialog noConnectionTitle, if the current version of a vault can’t be loaded.
+  /// In the dialog noConnectionTitle, if the current version of a vault can’t be loaded, or an attachment can’t be opened or added.
   ///
   /// In en, this message translates to:
   /// **'AuthPass can’t reach {storage}. Try again when you are online.'**
