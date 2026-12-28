@@ -19,8 +19,9 @@ places. A gap stays in the table until it is closed.
 **Never fill a password into a field for a code or a card, even if it is
 masked.** Some websites call their password "passcode", so that alone is fine.
 With "sms", "email", "security", "verification" or "one-time" in the same name
-it is a code. Next to a card number, something has to mark the form as a login,
-because a bank can ask for exactly these two fields.
+it is a code, also if those words are in the label or placeholder. Next to a card
+number, the page has to mark the form as a login, because a bank can ask for
+exactly these two fields. A guess of the browser isn't enough.
 
 Saving is stricter: a field called "passcode" gets filled, but never saved.
 

@@ -125,6 +125,13 @@ private fun AssistStructure.ViewNode.hints() =
     autofillHints.orEmpty().map { it.lowercase() }.toSet() +
         attribute("autocomplete")?.lowercase()?.split(' ').orEmpty()
 
+/** Only what the page itself says in autocomplete. Chromium has that as the hints.
+ * Firefox has the attribute, and hints of its own: "password" for every masked
+ * field, and "username" for its guess. */
+private fun AssistStructure.ViewNode.purposes(): Set<String> =
+    if (attribute("computed-autofill-hints") != null) hints()
+    else attribute("autocomplete")?.lowercase()?.split(' ').orEmpty().toSet()
+
 private fun AssistStructure.ViewNode.names() = listOfNotNull(
     attribute("name"), attribute("id"), attribute("placeholder") ?: hint
 )
@@ -187,11 +194,7 @@ internal class PopupForm(
         // A single request can cover the entire form, even when focus starts
         // on a contact field. Only the two classified IDs get a presentation.
         if (ambiguous || usernames.size > 1 || password in usernames) return null
-        // A bank can ask for a card number and a passcode to sign in, but so can a
-        // payment. Something has to say that it is a login.
-        // AutoFill rule: password-fields (docs/autofill/rules.md)
-        if (passcode && passwords.isEmpty() && usernames.isEmpty() &&
-            fields.any { it.names.any(::namesACard) }) return null
+        if (passcode && structure.isPayment(password)) return null
         val site = (target() ?: return null).site
         val username = if (!inferredUsername || (site != null && (currentPassword || unmarked) && webInputCount == 2)) {
             usernames.singleOrNull()
@@ -228,6 +231,26 @@ internal class PopupForm(
     }
 }
 
+/** Whether the form of [password] asks for a card. A bank can ask for a card number
+ * and a passcode to sign in, but then the page has to say that it is a login. What
+ * the browser guesses doesn't count.
+ * AutoFill rule: password-fields (docs/autofill/rules.md) */
+private fun AssistStructure.isPayment(password: AutofillId): Boolean {
+    var card = false
+    var login = false
+    fun visit(node: AssistStructure.ViewNode) {
+        if (node.htmlInfo?.tag == "input") {
+            if (node.webField().isForACard()) card = true
+            if (node.purposes().any { it == "username" || it == "current-password" }) login = true
+        }
+        for (index in 0 until node.childCount) {
+            visit(node.getChildAt(index))
+        }
+    }
+    visit(formOf(listOf(password))[password] ?: getWindowNodeAt(0).rootViewNode)
+    return card && !login
+}
+
 private fun AssistStructure.formOf(ids: List<AutofillId>): Map<AutofillId, AssistStructure.ViewNode?> {
     val found = mutableMapOf<AutofillId, AssistStructure.ViewNode?>()
     fun visit(node: AssistStructure.ViewNode, form: AssistStructure.ViewNode?) {
@@ -258,14 +281,23 @@ private val changeParts = listOf("change", "reset", "update", "set", "edit", "fo
 /** A code or a card. Not "code" alone in a longer name, as in "postal code".
  * AutoFill rule: password-fields (docs/autofill/rules.md) */
 private fun namesACode(name: String) = name.trim().equals("code", ignoreCase = true) ||
-    mentions(name, codeWords + cardWords + "tan", codeParts) ||
-    namesAPasscode(name) && mentions(name, sentWords, sentParts)
+    mentions(name, codeWords + cardWords + "tan", codeParts)
 
 /** Either a code or what a website calls its password. Good enough to fill it, but not
  * to save it. */
 private fun namesAPasscode(name: String) = mentions(name, emptySet(), listOf("passcode"))
 
-private fun namesACard(name: String) = mentions(name, cardWords, listOf("cardnumber"))
+/** Whether a passcode is a code, going by all that describes the field. The words can
+ * be apart, as in a field "passcode" with the placeholder "Sent via SMS". Without a
+ * real label, Chromium takes the text around the field. There, a single "email" or
+ * "security" can belong to something else.
+ * AutoFill rule: password-fields (docs/autofill/rules.md) */
+private fun WebField.isASentPasscode() = (names + label).any(::namesAPasscode) &&
+    (names.any { mentions(it, sentWords, sentParts) } || mentions(label, codeWords + "sms", codeLabels + sentParts))
+
+private fun WebField.isForACard() = names.any { mentions(it, cardWords, listOf("cardnumber")) } ||
+    hints.any { it.startsWith("cc-") || it.startsWith("creditcard") } ||
+    predictions.any { it.startsWith("CREDIT_CARD") }
 
 private fun namesTheOldPassword(name: String) =
     mentions(name, setOf("current", "old"), listOf("currentpass", "oldpass", "existingpass"))
@@ -338,7 +370,7 @@ internal fun Context.popupForm(structure: AssistStructure): PopupForm? {
             if (input && secret) {
                 val field = fields.last()
                 if (field.names.any(::namesAPasscode)) passcode = true
-                if (field.names.any(::namesACode) ||
+                if (field.names.any(::namesACode) || field.isASentPasscode() ||
                     field.predictions.any { it == "ONE_TIME_CODE" || it.startsWith("CREDIT_CARD") }) {
                     ambiguous = true
                 }
