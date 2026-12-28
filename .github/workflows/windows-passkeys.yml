@@ -8,9 +8,6 @@ on:
       - authpass/windows/runner/**
       - authpass/_tools/windows/passkeys/**
       - .github/workflows/windows-passkeys.yml
-  push:
-    branches:
-      - claude/windows-passkey-provider
 
 permissions:
   contents: read
