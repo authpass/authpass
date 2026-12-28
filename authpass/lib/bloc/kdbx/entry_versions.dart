@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:authpass/bloc/kdbx/entry_favorite.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
@@ -34,6 +35,30 @@ sealed class EntryPart {
       },
     },
   };
+
+  /// The parts which [a] and [b] don't have in common, the important ones
+  /// first. The star of a favorite is none.
+  static List<EntryPart> different(KdbxEntry a, KdbxEntry b) =>
+      [
+            ...of([a, b]),
+            const TagsPart(),
+            const IconPart(),
+            const ExpiryPart(),
+          ]
+          .where((part) => !part.isSame(a, b))
+          .sortedBy(
+            (part) => switch (part) {
+              FieldPart(key: KdbxKeyCommon.PASSWORD) => 0,
+              CodePart() => 1,
+              PasskeyPart() => 2,
+              FieldPart(key: KdbxKeyCommon.USER_NAME) => 3,
+              FieldPart(key: KdbxKeyCommon.TITLE) => 4,
+              FieldPart() => 5,
+              AttachmentPart() => 6,
+              TagsPart() || IconPart() || ExpiryPart() => 7,
+            },
+          )
+          .toList();
 
   static EntryPart _ofField(KdbxKey key) => KdbxPasskey.isField(key)
       ? const PasskeyPart()
@@ -174,6 +199,78 @@ class AttachmentPart extends EntryPart {
   @NonNls
   @override
   String toString() => 'AttachmentPart';
+}
+
+class TagsPart extends EntryPart {
+  const TagsPart();
+
+  @override
+  bool isIn(KdbxEntry entry) => entry.otherTags.isNotEmpty;
+
+  @override
+  bool isSame(KdbxEntry a, KdbxEntry b) =>
+      const ListEquality<String>().equals(a.otherTags, b.otherTags);
+
+  @override
+  void copy(KdbxEntry from, KdbxEntry to) {
+    if (!isSame(from, to)) {
+      final isFavorite = to.isFavorite;
+      to.tags.set(joinTagNames(from.otherTags));
+      to.setFavorite(isFavorite);
+    }
+  }
+}
+
+class IconPart extends EntryPart {
+  const IconPart();
+
+  @override
+  bool isIn(KdbxEntry entry) => true;
+
+  @override
+  bool isSame(KdbxEntry a, KdbxEntry b) =>
+      a.customIconUuid.get() == b.customIconUuid.get() &&
+      (a.customIconUuid.get() != null || a.icon.get() == b.icon.get());
+
+  @override
+  void copy(KdbxEntry from, KdbxEntry to) {
+    if (isSame(from, to)) {
+      return;
+    }
+    if (from.icon.get() case final icon? when icon != to.icon.get()) {
+      to.icon.set(icon);
+    }
+    // The vault may not have the picture any more.
+    final custom = from.customIconUuid.get();
+    to.customIcon = custom == null
+        ? null
+        : to.file.body.meta.customIcons[custom];
+  }
+}
+
+class ExpiryPart extends EntryPart {
+  const ExpiryPart();
+
+  static DateTime? of(KdbxEntry entry) =>
+      entry.times.expires.get() == true ? entry.times.expiryTime.get() : null;
+
+  @override
+  bool isIn(KdbxEntry entry) => of(entry) != null;
+
+  @override
+  bool isSame(KdbxEntry a, KdbxEntry b) => of(a) == of(b);
+
+  @override
+  void copy(KdbxEntry from, KdbxEntry to) {
+    if (isSame(from, to)) {
+      return;
+    }
+    final expiry = of(from);
+    to.times.expires.set(expiry != null);
+    if (expiry != null) {
+      to.times.expiryTime.set(expiry);
+    }
+  }
 }
 
 /// What a part of an entry was for some time.

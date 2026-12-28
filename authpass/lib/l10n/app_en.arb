@@ -2998,6 +2998,225 @@
       }
     }
   },
+  "entryCodeTotp": "One-time code (TOTP)",
+  "@entryCodeTotp": {
+    "description": "Full name of the one-time code of an entry, in its history."
+  },
+  "entryPartNone": "None",
+  "@entryPartNone": {
+    "description": "In place of a value which an entry didn’t have at that time, for example below “Password” and “Before”."
+  },
+  "entryVersions": "{count, plural, =1{1 earlier version} other{{count} earlier versions}}",
+  "@entryVersions": {
+    "description": "At the end of an entry, below when it was changed. A tap shows its history.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "entryChangedAt": "Changed {time}",
+  "@entryChangedAt": {
+    "description": "At the end of an entry. A tap shows its history.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "timeToday, timeYesterday or a date with the time",
+        "example": "today, 08:47"
+      }
+    }
+  },
+  "historyTitle": "History",
+  "@historyTitle": {
+    "description": "Leads to what happened in a vault: which entries were changed, added, moved or deleted, and when."
+  },
+  "historyHint": "See what changed, and use old passwords again",
+  "@historyHint": {
+    "description": "Below historyTitle on the page about a vault."
+  },
+  "historySearch": "Find in the history",
+  "@historySearch": {
+    "description": "In the empty search field above the history of a vault."
+  },
+  "historyEmpty": "What you change from now on shows up here.",
+  "@historyEmpty": {
+    "description": "In the history of a vault or of an entry in which nothing happened yet."
+  },
+  "historyNothingFound": "Nothing in the history fits your search.",
+  "@historyNothingFound": {
+    "description": "In place of the history, if the search finds nothing."
+  },
+  "historyChoose": "Choose a change",
+  "@historyChoose": {
+    "description": "Beside the history of a vault, until somebody opens a change in it."
+  },
+  "historyEndVersions": "Each entry keeps its last {count, plural, =1{version} other{{count} versions}}, and only its last move. What happened before that is missing here.",
+  "@historyEndVersions": {
+    "description": "Below the history of a vault or of an entry.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historyEnd": "Each entry keeps only its last move. Earlier ones are missing here.",
+  "@historyEnd": {
+    "description": "Below the history of a vault which keeps all versions of its entries."
+  },
+  "historyPartsChanged": "{names} changed",
+  "@historyPartsChanged": {
+    "description": "What happened to an entry. The names are what the app or the user calls the values, so they can stand anywhere in a sentence, but can’t be declined.",
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Password, User"
+      }
+    }
+  },
+  "historyPartsAdded": "{names} added",
+  "@historyPartsAdded": {
+    "description": "Like historyPartsChanged, if the entry had none of these values before.",
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Passkey"
+      }
+    }
+  },
+  "historyPartsRemoved": "{names} removed",
+  "@historyPartsRemoved": {
+    "description": "Like historyPartsChanged, if the entry has none of these values any more.",
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Passkey"
+      }
+    }
+  },
+  "historyPartsMore": "{names} and {count} more",
+  "@historyPartsMore": {
+    "description": "The names in historyPartsChanged, if there are many.",
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Password, User"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historyNewEntry": "New entry",
+  "@historyNewEntry": {
+    "description": "In the history, below the title of an entry: when it was added."
+  },
+  "historyAdded": "Added",
+  "@historyAdded": {
+    "description": "In the history, below how many entries were added at the same time, for example by an import."
+  },
+  "historyTrashed": "Put in the trash",
+  "@historyTrashed": {
+    "description": "In the history, below the name of an entry or group: what happened to it."
+  },
+  "historyRestored": "Taken out of the trash",
+  "@historyRestored": {
+    "description": "In the history, below the name of an entry or group: what happened to it."
+  },
+  "historyMoved": "Moved from {from} to {to}",
+  "@historyMoved": {
+    "description": "In the history, below the name of an entry or group. Both are the names of groups.",
+    "placeholders": {
+      "from": {
+        "type": "String",
+        "example": "Work"
+      },
+      "to": {
+        "type": "String",
+        "example": "Family"
+      }
+    }
+  },
+  "historyMovedTo": "Moved to {to}",
+  "@historyMovedTo": {
+    "description": "Like historyMoved, if nobody knows from where.",
+    "placeholders": {
+      "to": {
+        "type": "String",
+        "example": "Family"
+      }
+    }
+  },
+  "historyDeletedCount": "{count, plural, =1{1 entry or group} other{{count} entries or groups}}",
+  "@historyDeletedCount": {
+    "description": "In the history, above historyDeleted. The vault doesn’t say which.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historyDeleted": "Deleted for good",
+  "@historyDeleted": {
+    "description": "In the history, below how many entries and groups were deleted from the trash."
+  },
+  "historyDeletedHint": "Nothing is left of them in this vault. It only says when it happened.",
+  "@historyDeletedHint": {
+    "description": "Explains what was deleted from the trash."
+  },
+  "historyMasterPassword": "Master password",
+  "@historyMasterPassword": {
+    "description": "In the history, above historyMasterPasswordChanged."
+  },
+  "historyMasterPasswordChanged": "Changed",
+  "@historyMasterPasswordChanged": {
+    "description": "In the history, below “Master password”. A key file or the encryption can have changed instead."
+  },
+  "historyMasterPasswordHint": "Older copies of this vault still open only with the master password from before.",
+  "@historyMasterPasswordHint": {
+    "description": "Explains what it means that the master password was changed."
+  },
+  "historyBefore": "Before",
+  "@historyBefore": {
+    "description": "Above the value which an entry had before a change."
+  },
+  "historyAfter": "After",
+  "@historyAfter": {
+    "description": "Above the value which an entry got with a change."
+  },
+  "historyAfterCurrent": "After, still in use",
+  "@historyAfterCurrent": {
+    "description": "Like historyAfter, if the entry still has this value."
+  },
+  "historyUseOldPassword": "Use the old password again",
+  "@historyUseOldPassword": {
+    "description": "Button below an earlier password of an entry. Replaces the current one with it."
+  },
+  "historyUseOldCode": "Use the old setup again",
+  "@historyUseOldCode": {
+    "description": "Button below an earlier one-time code of an entry. Replaces the current one with it."
+  },
+  "historyUseOldPasskey": "Bring the passkey back",
+  "@historyUseOldPasskey": {
+    "description": "Button below an earlier passkey of an entry. Replaces the current one with it."
+  },
+  "historyUseOldValue": "Use the old value again",
+  "@historyUseOldValue": {
+    "description": "Button below an earlier value of an entry, for example its notes. Replaces the current one with it."
+  },
+  "historyOldKeyHint": "Works as long as the website still knows it.",
+  "@historyOldKeyHint": {
+    "description": "Below historyUseOldCode and historyUseOldPasskey."
+  },
+  "historyMoveBack": "Move back to {group}",
+  "@historyMoveBack": {
+    "description": "Button in the history. Moves an entry or group back to where it was.",
+    "placeholders": {
+      "group": {
+        "type": "String",
+        "example": "Work"
+      }
+    }
+  },
   "timeToday": "today, {time}",
   "@timeToday": {
     "description": "Within a sentence, for example “Until today, 08:47”.",

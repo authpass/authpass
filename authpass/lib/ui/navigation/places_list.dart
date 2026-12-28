@@ -130,6 +130,14 @@ class PlacesList extends StatelessWidget {
                 vault.kdbxFile.body.rootGroup,
                 withVaults ? 1 : 0,
               ),
+              if (!readOnly && !_showsTrash(navigation, vault)) ...[
+                _historyTile(
+                  context,
+                  navigation,
+                  vault.kdbxFile,
+                  withVaults ? 1 : 0,
+                ),
+              ],
             ],
             if (!readOnly &&
                 vaults.every(
@@ -267,6 +275,36 @@ class PlacesList extends StatelessWidget {
         navigation.place == GroupPlace(group),
   );
 
+  static bool _showsTrash(AppNavigation navigation, KdbxOpenedFile vault) =>
+      _shownIn(
+        navigation,
+        vault.kdbxFile.body.rootGroup,
+      ).contains(vault.kdbxFile.recycleBin);
+
+  Widget _historyTile(
+    BuildContext context,
+    AppNavigation navigation,
+    KdbxFile file,
+    int level,
+  ) {
+    final vault = context.read<KdbxBloc>().fileForKdbxFile(file).fileSource;
+    return PlaceTile(
+      key: ValueKey((AppSection.history, vault)),
+      icon: const Icon(AppIcons.history),
+      name: AppLocalizations.of(context).historyTitle,
+      level: level,
+      selected:
+          navigation.section == AppSection.history &&
+          navigation.historyVault == vault,
+      onTap: () {
+        onLeave?.call();
+        navigation.showHistory(vault);
+      },
+      // Has nothing to expand, but starts where the groups do.
+      onExpand: () {},
+    );
+  }
+
   static Iterable<KdbxGroup> _groupsIn(
     AppNavigation navigation,
     KdbxOpenedFile vault,
@@ -282,6 +320,10 @@ class PlacesList extends StatelessWidget {
     int level,
   ) sync* {
     for (final group in _shownIn(navigation, parent)) {
+      // The trash is the last one.
+      if (group == group.file.recycleBin && !readOnly) {
+        yield _historyTile(context, navigation, group.file, level);
+      }
       yield KeyedSubtree(
         key: ValueKey(group.uuid.uuid),
         child: _groupTile(context, navigation, group, level),

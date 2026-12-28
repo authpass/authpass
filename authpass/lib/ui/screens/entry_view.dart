@@ -7,6 +7,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
+import 'package:authpass/ui/day_and_time.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/navigation/places_list.dart';
 import 'package:authpass/ui/screens/entry_actions.dart';
@@ -14,6 +15,7 @@ import 'package:authpass/ui/screens/entry_code.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/groups/group_actions.dart';
+import 'package:authpass/ui/screens/history/history_screen.dart';
 import 'package:authpass/ui/screens/hud.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/earlier_values.dart';
@@ -335,7 +337,7 @@ class _EntryViewState extends State<EntryView> {
                   for (final part in removed) ...[_earlier(part)],
                   ..._attachments(loc),
                   const SizedBox(height: 24),
-                  _Footer(entry: _entry),
+                  _Footer(entry: _entry, hasHistory: widget.onEdit != null),
                 ],
               ),
             ),
@@ -353,7 +355,7 @@ class _EntryViewState extends State<EntryView> {
       key == _commonFields.title.key ||
           key == _commonFields.userName.key ||
           key == _commonFields.password.key,
-    PasskeyPart() || AttachmentPart() => false,
+    _ => false,
   };
 
   Widget _earlier(EntryPart part) => EarlierValues(
@@ -809,9 +811,12 @@ class _PlaceLine extends StatelessWidget {
 
 /// Where the entry is stored and when it changed, which is rarely needed.
 class _Footer extends StatelessWidget {
-  const _Footer({required this.entry});
+  const _Footer({required this.entry, required this.hasHistory});
 
   final KdbxEntry entry;
+
+  /// Whether this leads to the history. Not where somebody just needs a login.
+  final bool hasHistory;
 
   @override
   Widget build(BuildContext context) {
@@ -819,30 +824,58 @@ class _Footer extends StatelessWidget {
     final theme = Theme.of(context);
     final format = Provider.of<FormatUtils>(context);
     final changed = entry.times.lastModificationTime.get();
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: DefaultTextStyle.merge(
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 4,
-          children: [
-            for (final (label, value) in [
-              (loc.entryVault, entry.file.body.meta.databaseName.get()),
-              (
-                loc.entryChanged,
-                changed == null ? null : format.formatDateFull(changed),
+    final versions = entry.history.length;
+    final showsHistory = hasHistory && versions > 0 && changed != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (showsHistory) ...[
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            leading: const Icon(AppIcons.history),
+            title: Text(
+              loc.entryChangedAt(
+                momentInSentence(context, changed, withTime: true),
               ),
-            ]) ...[
-              if (value != null && value.isNotEmpty) ...[
-                Text(nonNls('$label: $value')),
+            ),
+            subtitle: Text(loc.entryVersions(versions)),
+            trailing: const Icon(AppIcons.chevronRight),
+            onTap: () =>
+                Navigator.of(context).push(EntryHistoryScreen.route(entry)),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: DefaultTextStyle.merge(
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 4,
+              children: [
+                for (final (label, value) in [
+                  (loc.entryVault, entry.file.body.meta.databaseName.get()),
+                  if (!showsHistory) ...[
+                    (
+                      loc.entryChanged,
+                      changed == null ? null : format.formatDateFull(changed),
+                    ),
+                  ],
+                ]) ...[
+                  if (value != null && value.isNotEmpty) ...[
+                    Text(nonNls('$label: $value')),
+                  ],
+                ],
               ],
-            ],
-          ],
+            ),
+          ),
         ),
-      ),
+      ],
     );
   }
 }

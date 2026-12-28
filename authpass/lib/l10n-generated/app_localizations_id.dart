@@ -2654,6 +2654,161 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get entryCodeTotp => 'One-time code (TOTP)';
+
+  @override
+  String get entryPartNone => 'None';
+
+  @override
+  String entryVersions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count earlier versions',
+      one: '1 earlier version',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String entryChangedAt(String time) {
+    return 'Changed $time';
+  }
+
+  @override
+  String get historyTitle => 'History';
+
+  @override
+  String get historyHint => 'See what changed, and use old passwords again';
+
+  @override
+  String get historySearch => 'Find in the history';
+
+  @override
+  String get historyEmpty => 'What you change from now on shows up here.';
+
+  @override
+  String get historyNothingFound => 'Nothing in the history fits your search.';
+
+  @override
+  String get historyChoose => 'Choose a change';
+
+  @override
+  String historyEndVersions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count versions',
+      one: 'version',
+    );
+    return 'Each entry keeps its last $_temp0, and only its last move. What happened before that is missing here.';
+  }
+
+  @override
+  String get historyEnd =>
+      'Each entry keeps only its last move. Earlier ones are missing here.';
+
+  @override
+  String historyPartsChanged(String names) {
+    return '$names changed';
+  }
+
+  @override
+  String historyPartsAdded(String names) {
+    return '$names added';
+  }
+
+  @override
+  String historyPartsRemoved(String names) {
+    return '$names removed';
+  }
+
+  @override
+  String historyPartsMore(String names, int count) {
+    return '$names and $count more';
+  }
+
+  @override
+  String get historyNewEntry => 'New entry';
+
+  @override
+  String get historyAdded => 'Added';
+
+  @override
+  String get historyTrashed => 'Put in the trash';
+
+  @override
+  String get historyRestored => 'Taken out of the trash';
+
+  @override
+  String historyMoved(String from, String to) {
+    return 'Moved from $from to $to';
+  }
+
+  @override
+  String historyMovedTo(String to) {
+    return 'Moved to $to';
+  }
+
+  @override
+  String historyDeletedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries or groups',
+      one: '1 entry or group',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historyDeleted => 'Deleted for good';
+
+  @override
+  String get historyDeletedHint =>
+      'Nothing is left of them in this vault. It only says when it happened.';
+
+  @override
+  String get historyMasterPassword => 'Master password';
+
+  @override
+  String get historyMasterPasswordChanged => 'Changed';
+
+  @override
+  String get historyMasterPasswordHint =>
+      'Older copies of this vault still open only with the master password from before.';
+
+  @override
+  String get historyBefore => 'Before';
+
+  @override
+  String get historyAfter => 'After';
+
+  @override
+  String get historyAfterCurrent => 'After, still in use';
+
+  @override
+  String get historyUseOldPassword => 'Use the old password again';
+
+  @override
+  String get historyUseOldCode => 'Use the old setup again';
+
+  @override
+  String get historyUseOldPasskey => 'Bring the passkey back';
+
+  @override
+  String get historyUseOldValue => 'Use the old value again';
+
+  @override
+  String get historyOldKeyHint =>
+      'Works as long as the website still knows it.';
+
+  @override
+  String historyMoveBack(String group) {
+    return 'Move back to $group';
+  }
+
+  @override
   String timeToday(String time) {
     return 'today, $time';
   }

@@ -71,11 +71,21 @@ class GroupActions {
     return entries + groups == 0 ? null : _contents(loc, entries, groups);
   }
 
-  String _nameOf(KdbxObject object) => switch (object) {
-    KdbxGroup() => groupName(_loc, object),
-    KdbxEntry() => object.label?.nullIfBlank() ?? _loc.unnamedEntryPlaceholder,
-    _ => CharConstants.empty,
-  };
+  /// How many [objects] there are, without what is in them.
+  static String countOf(AppLocalizations loc, List<KdbxObject> objects) {
+    final groups = objects.whereType<KdbxGroup>().length;
+    return _contents(loc, objects.length - groups, groups);
+  }
+
+  String _nameOf(KdbxObject object) => nameOf(_loc, object);
+
+  static String nameOf(AppLocalizations loc, KdbxObject object) =>
+      switch (object) {
+        KdbxGroup() => groupName(loc, object),
+        KdbxEntry() =>
+          object.label?.nullIfBlank() ?? loc.unnamedEntryPlaceholder,
+        _ => CharConstants.empty,
+      };
 
   /// [objects] within a sentence: the only one by its name, or how many. A
   /// new entry has no name until it is saved.
@@ -85,8 +95,7 @@ class GroupActions {
         (only is! KdbxEntry || only.label?.nullIfBlank() != null)) {
       return _loc.quotedTitle(_nameOf(objects.single));
     }
-    final groups = objects.whereType<KdbxGroup>().length;
-    return _contents(_loc, objects.length - groups, groups);
+    return countOf(_loc, objects);
   }
 
   /// The name of a group, or of the vault for its root group.
