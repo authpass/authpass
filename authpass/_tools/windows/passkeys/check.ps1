@@ -84,7 +84,7 @@ Import-Certificate -FilePath $public -CertStoreLocation 'Cert:\LocalMachine\Trus
 
 try {
   $file = Join-Path $Work 'authpass.msix'
-  Invoke-Tool $makeappx @('pack', '/o', '/q', '/d', $App, '/p', $file)
+  Invoke-Tool $makeappx @('pack', '/o', '/d', $App, '/p', $file)
   Invoke-Tool $signtool @('sign', '/fd', 'SHA256', '/sha1', $certificate.Thumbprint, $file)
   Add-AppxPackage -Path $file
   $package = Get-AppxPackage $name
