@@ -63,6 +63,9 @@ class PreferencesScreen extends HookWidget {
     final navigation = useListenable(this.navigation);
     final ownPage = useState(initialPage);
     final page = navigation == null ? ownPage.value : navigation.settingsPage;
+    final ownBeforeAttachments = useRef(SettingsPage.vaults);
+    final beforeAttachments =
+        navigation?.beforeAttachments ?? ownBeforeAttachments.value;
 
     final ownVault = useState<FileSource?>(null);
     final chosenVault = navigation == null
@@ -90,6 +93,11 @@ class PreferencesScreen extends HookWidget {
 
     void show(SettingsPage? page) {
       if (navigation == null) {
+        if (page == SettingsPage.cloudAttachments) {
+          ownBeforeAttachments.value = SettingsPage.backFromAttachments(
+            ownPage.value,
+          );
+        }
         ownVault.value = null;
         ownPage.value = page;
       } else {
@@ -141,7 +149,7 @@ class PreferencesScreen extends HookWidget {
             page != initialPage &&
             vault == null &&
             !fromAttachments;
-        void leaveAttachments() => show(SettingsPage.vaults);
+        void leaveAttachments() => show(beforeAttachments);
         final Widget child;
         if (wide) {
           final shown = page ?? SettingsPage.security;
@@ -160,7 +168,7 @@ class PreferencesScreen extends HookWidget {
                       title: loc.preferenceTitle,
                       child: _Overview(
                         selected: shown == SettingsPage.cloudAttachments
-                            ? SettingsPage.vaults
+                            ? beforeAttachments
                             : shown,
                         onSelected: show,
                         showSetup: navigation != null,
@@ -241,6 +249,7 @@ class PreferencesScreen extends HookWidget {
   ) => switch (page) {
     SettingsPage.cloudAccount => CloudAccountSettings(
       onVaultSelected: showVault,
+      onAttachments: () => show(SettingsPage.cloudAttachments),
       onMail: showMail,
     ),
     SettingsPage.setup => const SetupSettings(),

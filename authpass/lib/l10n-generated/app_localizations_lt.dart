@@ -6188,6 +6188,9 @@ class AppLocalizationsLt extends AppLocalizations {
   String get cloudAccountVaultsFailed => 'Your vaults didn’t load';
 
   @override
+  String get cloudAccountAttachments => 'Attachments';
+
+  @override
   String cloudAccountAddresses(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

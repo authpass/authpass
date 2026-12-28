@@ -7529,6 +7529,10 @@
   "@cloudAccountVaultsFailed": {
     "description": "On the page “AuthPass Cloud” of the settings, in place of the vaults, if AuthPass couldn’t get their list. placeTryAgain follows, and a tap does that."
   },
+  "cloudAccountAttachments": "Attachments",
+  "@cloudAccountAttachments": {
+    "description": "On the page “AuthPass Cloud” of the settings: leads to the page cloudAttachmentsPageTitle, which lists the files attached to entries that AuthPass Cloud stores."
+  },
   "cloudAccountAddresses": "{count, plural, =0{No mail address yet} =1{1 mail address} other{{count} mail addresses}}",
   "@cloudAccountAddresses": {
     "description": "On the page “AuthPass Cloud” of the settings: how many email addresses somebody has for websites. Leads to the mail.",
