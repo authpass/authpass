@@ -488,6 +488,103 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String chromePasskeyReason(String site) {
+    return 'sign in to $site with a passkey';
+  }
+
+  @override
+  String get chromePasskeyAsks => 'Sign in with a passkey';
+
+  @override
+  String chromePasskeyFor(String domain) {
+    return 'Asks for a passkey of $domain';
+  }
+
+  @override
+  String get chromePasskeyOffer =>
+      'Do you want to use a passkey from AuthPass? Another one can be in Chrome, on your phone or on a security key.';
+
+  @override
+  String get chromePasskeyUse => 'Use AuthPass';
+
+  @override
+  String get chromePasskeyOther => 'Use another passkey';
+
+  @override
+  String get chromePasskeyAlways => 'Always use Chrome on this website';
+
+  @override
+  String get chromePasskeyChoose => 'Which passkey do you want to use?';
+
+  @override
+  String get chromePasskeyNone =>
+      'AuthPass has no passkey for this website in the vaults that Chrome can use.';
+
+  @override
+  String chromePasskeyCreatedOn(String site) {
+    return 'Created on $site';
+  }
+
+  @override
+  String chromePasskeyLook(String username) {
+    return 'The passkey of $username wasn’t created on this website. Compare the addresses and only continue if you trust this one.';
+  }
+
+  @override
+  String get chromePasskeyBelongsTo => 'Passkey of';
+
+  @override
+  String get chromePasskeySignIn => 'Sign in';
+
+  @override
+  String chromePasskeyCreateReason(String site) {
+    return 'create a passkey for $site';
+  }
+
+  @override
+  String get chromePasskeyCreate => 'Create a passkey';
+
+  @override
+  String chromePasskeyCreateOffer(String username) {
+    return 'Do you want to save a passkey for $username in AuthPass? You can also save it in Chrome, on your phone or on a security key.';
+  }
+
+  @override
+  String get chromePasskeyCreateOther => 'Save it somewhere else';
+
+  @override
+  String chromePasskeyCreateLook(String domain) {
+    return 'This passkey will work on every website of $domain, not only on this one. Compare the addresses and only continue if you trust this website.';
+  }
+
+  @override
+  String get chromePasskeyCreateVault =>
+      'Which vault do you want to save the passkey in?';
+
+  @override
+  String get chromePasskeyCreateNoVault =>
+      'AuthPass can’t save a passkey in any vault that Chrome can use. A vault may have unsaved changes or be read-only.';
+
+  @override
+  String get chromePasskeyCreateSaving =>
+      'Saving the passkey. Stay on the website until this is done.';
+
+  @override
+  String get chromePasskeyCreateHide => 'Keep using AuthPass';
+
+  @override
+  String get chromePasskeyCreateExists =>
+      'AuthPass already has a passkey for this account. Use it to sign in, or remove it from its entry before you create a new one.';
+
+  @override
+  String get chromePasskeyCreateFailed =>
+      'AuthPass couldn’t save the passkey. Check your connection and that the vault has no unsaved changes.';
+
+  @override
+  String get chromePasskeySavedOnly =>
+      'The new passkey is saved, but the website didn’t get it. Create it on the website again within ten minutes, and AuthPass uses the same one.';
+
+  @override
   String chromeAddReason(String name) {
     return 'let Chrome also use $name';
   }
@@ -1614,6 +1711,16 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get saveLoginClosed =>
       'Open AuthPass and unlock your vault. This window then comes back.';
+
+  @override
+  String get saveLoginLocked => 'Unlock your vault to save this login.';
+
+  @override
+  String get saveLoginUnlock => 'Unlock';
+
+  @override
+  String get saveLoginNoVault =>
+      'Open the vault in which you want to save this login.';
 
   @override
   String get saveLoginExcluded => 'This vault is excluded from AutoFill.';
@@ -3933,6 +4040,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get logoutTooltip => 'Déconnexion';
 
   @override
+  String get signOutFailedTitle => 'You are not signed out';
+
+  @override
+  String signOutFailedBody(String storage) {
+    return 'AuthPass could not delete your sign-in to $storage from this device. Please try again.';
+  }
+
+  @override
   String get successfullyDeletedFileCloudStorage =>
       'Fichier supprimé avec succès.';
 
@@ -5339,6 +5454,84 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get setupPaperAction => 'Write it down';
+
+  @override
+  String get newVaultPlaceTitle => 'Where do you want to keep your vault?';
+
+  @override
+  String get newVaultPlaceLead =>
+      'It is encrypted, so only you can open it, wherever it is.';
+
+  @override
+  String newVaultPlaceCloud(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'This phone and AuthPass Cloud',
+        'browser': 'AuthPass Cloud',
+        'other': 'This computer and AuthPass Cloud',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String newVaultPlaceCloudHint(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone':
+            'Best for most people. If you lose the phone, sign in on a new one and your logins are there.',
+        'browser':
+            'Best for most people. Sign in on any device and your logins are there.',
+        'other':
+            'Best for most people. If the computer breaks, sign in on a new one and your logins are there.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String newVaultPlaceHere(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'Only this phone',
+        'browser': 'Only this browser',
+        'other': 'Only this computer',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String newVaultPlaceHereHint(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone':
+            'No email address needed. If you lose the phone, your logins are gone.',
+        'browser':
+            'No email address needed. If the data of the browser is deleted, your logins are gone.',
+        'other':
+            'No email address needed. If the computer breaks, your logins are gone.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String newVaultPlaceOther(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'This phone and another cloud',
+        'browser': 'Another cloud',
+        'other': 'This computer and another cloud',
+      },
+    );
+    return '$_temp0';
+  }
 
   @override
   String placeTitle(String device) {

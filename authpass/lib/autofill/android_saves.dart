@@ -11,9 +11,13 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 /// Every answer has the texts for the window, in the language of the user, and a
 /// fixed outcome. Never anything of an entry or an exception.
 class AndroidLoginSaves {
-  AndroidLoginSaves(this._bloc);
+  AndroidLoginSaves(this._bloc, {this.loadFirst = false});
 
   final KdbxBloc _bloc;
+
+  /// Whether the vaults were only just unlocked. They can come from a copy on
+  /// this device, so nothing may be decided before the current version is here.
+  final bool loadFirst;
 
   @NonNls
   Future<Map<String, Object>> handle(
@@ -24,7 +28,12 @@ class AndroidLoginSaves {
     try {
       final writer = LoginWriter(_bloc);
       final answer = switch (method) {
-        'loginCheck' => _check(writer, _typed(args), loc),
+        'loginCheck' => await _check(
+          writer,
+          _typed(args),
+          loc,
+          args['vault'] as String?,
+        ),
         'loginSave' => _answer(
           await writer.save(_typed(args), vault: args['vault'] as String),
           loc,
@@ -47,11 +56,15 @@ class AndroidLoginSaves {
   );
 
   @NonNls
-  Map<String, Object> _check(
+  Future<Map<String, Object>> _check(
     LoginWriter writer,
     TypedLogin login,
     AppLocalizations loc,
-  ) {
+    String? vault,
+  ) async {
+    if (loadFirst) {
+      await writer.load();
+    }
     final answer = writer.check(login);
     if (answer is! LoginIsNew) {
       return _answer(answer, loc);
@@ -63,6 +76,10 @@ class AndroidLoginSaves {
     return {
       'outcome': 'new',
       'others': writer.hasOthers,
+      // Whether the one the login may be in already is open here.
+      'open': _bloc.openedFiles.values.any(
+        (opened) => opened.openedFile.uuid == vault,
+      ),
       'vaults': [
         for (final file in vaults) ...[
           {
@@ -128,6 +145,8 @@ class AndroidLoginSaves {
     'unreadable': loc.saveLoginUnreadable,
     'different': loc.saveLoginDifferent,
     'closed': loc.saveLoginClosed,
+    'locked': loc.saveLoginLocked,
+    'unlock': loc.saveLoginUnlock,
     'error': loc.saveLoginError,
     'lost': loc.saveLoginLost('{time}'),
     'late': loc.saveLoginLate('{time}'),

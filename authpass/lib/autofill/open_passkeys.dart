@@ -37,8 +37,15 @@ class OpenPasskeys {
 
   String id(KdbxFile file) => _bloc.fileForKdbxFile(file).openedFile.uuid;
 
-  Iterable<(KdbxEntry, Passkey)> find(String rpId) sync* {
-    for (final file in AndroidAutofillRequest.eligibleVaults(_bloc)) {
+  Iterable<(KdbxEntry, Passkey)> find(String rpId) =>
+      findIn(AndroidAutofillRequest.eligibleVaults(_bloc), rpId);
+
+  /// Only in [files]. Chrome may not use every open vault.
+  static Iterable<(KdbxEntry, Passkey)> findIn(
+    Iterable<KdbxFile> files,
+    String rpId,
+  ) sync* {
+    for (final file in files) {
       for (final entry in file.body.rootGroup.getAllEntries()) {
         if (entry.isRemovedByMerge || entry.isInRecycleBin()) {
           continue;
@@ -68,11 +75,17 @@ class OpenPasskeys {
   /// The native side verified the caller for the site of [request].
   /// [createdAt] is where that caller runs. Returns what [respond] makes of the
   /// passkey, or the problem. Exactly one of them is null.
+  ///
+  /// Only looks at the vaults [within], if not all may be used. Asks [proceed]
+  /// right before saving, or answering with a passkey that is there already.
+  /// Nothing can stop it afterwards.
   Future<(T?, NewPasskeyProblem?)> create<T extends Object>(
     NewPasskeyRequest request, {
     required String vault,
     required String createdAt,
     required Future<T> Function(Passkey passkey) respond,
+    Iterable<KdbxFile>? within,
+    bool Function()? proceed,
   }) async {
     final file = AndroidAutofillRequest.eligibleVaults(
       _bloc,
@@ -85,7 +98,9 @@ class OpenPasskeys {
             .timeout(refreshLimit, onTimeout: () => false)) {
       return (null, NewPasskeyProblem.failed);
     }
-    final known = find(request.rpId).toList();
+    final known =
+        (within == null ? find(request.rpId) : findIn(within, request.rpId))
+            .toList();
     if (known.any((item) => request.excludes(item.$2))) {
       return (null, NewPasskeyProblem.registered);
     }
@@ -94,13 +109,19 @@ class OpenPasskeys {
         continue;
       }
       if (_isRetry(entry, createdAt)) {
-        return (await respond(passkey), null);
+        final response = await respond(passkey);
+        return proceed?.call() == false
+            ? (null, NewPasskeyProblem.failed)
+            : (response, null);
       }
       return (null, NewPasskeyProblem.exists);
     }
     final passkey = request.generate(username: clean(request.username));
     // Nothing may fail after the vault was saved.
     final response = await respond(passkey);
+    if (proceed?.call() == false) {
+      return (null, NewPasskeyProblem.failed);
+    }
     final saved = await _bloc.addSavedEntry(file, (entry) {
       KdbxPasskey.writeNew(entry, passkey, origin: createdAt);
     });

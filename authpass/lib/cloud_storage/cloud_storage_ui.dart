@@ -70,6 +70,36 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
     }
   }
 
+  Future<void> _signOut() async {
+    final provider = widget.provider;
+    try {
+      final done = provider.logout();
+      _signedOut();
+      await done;
+      _signedOut();
+    } catch (e) {
+      // Without the message, which could have a part of the credentials.
+      _logger.severe('Unable to delete the sign-in (${e.runtimeType}).');
+      try {
+        // It would be back at the next start, so don't hide it until then.
+        await provider.loadSavedAuth();
+      } catch (e) {
+        _logger.warning('Unable to load the sign-in (${e.runtimeType}).');
+      }
+      if (!mounted) {
+        return;
+      }
+      _signedOut();
+      final loc = AppLocalizations.of(context);
+      await DialogUtils.showErrorDialog(
+        context,
+        loc.signOutFailedTitle,
+        loc.signOutFailedBody(provider.displayName),
+        routeAppend: 'signOutFailed',
+      );
+    }
+  }
+
   void _open(CloudStorageEntity file) => Navigator.of(context).pop(
     CloudStorageSelectorLoadResult(
       FileSourceCloudStorage(
@@ -125,10 +155,7 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
                 ],
                 IconButton(
                   tooltip: loc.logoutTooltip,
-                  onPressed: () {
-                    widget.provider.logout();
-                    setState(() {});
-                  },
+                  onPressed: _signOut,
                   icon: const Icon(AppIcons.signOut),
                 ),
               ],

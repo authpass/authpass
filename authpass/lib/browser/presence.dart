@@ -59,11 +59,20 @@ class MacPresence extends ChangeNotifier {
     return !_revoked;
   }
 
-  Future<bool> unlock() async {
+  /// The [reason] names the request that waits, if there is one.
+  Future<bool> unlock([String? reason]) async {
     if (_revoked || checking || !configured) {
       return false;
     }
-    return _check(browserStrings.chromeUnlockReason);
+    return _check(reason ?? browserStrings.chromeUnlockReason);
+  }
+
+  /// Asks every time, whatever [frequency] says about filling logins.
+  Future<bool> passkey(String reason) async {
+    if (_revoked || checking || !configured) {
+      return false;
+    }
+    return _check(reason);
   }
 
   /// Approves one more database, which [database] names.

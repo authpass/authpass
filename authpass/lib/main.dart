@@ -192,6 +192,7 @@ Future<void> startApp(Env env) async {
   if (!AndroidPopupSession.isAutofill) {
     // The main app can be in the middle of an export.
     unawaited(CsvExportFile.deleteTemporaryFiles());
+    unawaited(PathUtils().deleteOldTempFiles());
   }
   deps.kdbxBloc.delegate = KdbxBlocDelegateHandler(navigatorKey);
   final appData = await deps.appDataBloc.store.load();
@@ -427,6 +428,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         _popup = AndroidPopupSession(
           _deps.kdbxBloc,
           readOnly: AndroidPopupSession.isPicker,
+          request: AndroidPopupSession.unlockRequest,
           onLock: (token, forFilePicker) async {
             final lock = _vaultLock.currentState;
             if (lock == null) {

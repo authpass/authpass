@@ -2,15 +2,22 @@ package design.codeux.authpass
 
 import android.content.SharedPreferences
 import android.util.Log
+import io.flutter.plugin.common.MethodChannel
 import java.util.UUID
 
 private const val CHECK_MS = 10_000L
+// A vault that was just unlocked is loaded from its storage first. Dart gives up
+// after 50 seconds.
+private const val LOAD_MS = 60_000L
 private const val NO_WINDOW_MS = 120_000L
 
 /** What the window for one login shows. */
 internal sealed interface SaveStep {
     /** Looking for the login, saving it, or waiting until another save is over. */
     object Working : SaveStep
+
+    /** No vault is open. The window can unlock one, see [SaveUnlockActivity]. */
+    object Locked : SaveStep
 
     object AskUsername : SaveStep
 
@@ -19,7 +26,8 @@ internal sealed interface SaveStep {
     /** Over, and there is nothing to decide any more. */
     class Done(val message: String, val saved: Boolean) : SaveStep
 
-    /** [closed] if AuthPass only has to be opened and unlocked. */
+    /** [closed] if only AuthPass itself may write, and has to be opened and unlocked
+     * for that. */
     class Failed(
         val message: String,
         val retry: Boolean,
@@ -64,6 +72,12 @@ internal class PendingSaves(private val app: PopupApplication, private val marke
     fun bringBack() {
         saves.values.firstOrNull { it.canComeBack }?.bringBack()
     }
+
+    /** AuthPass closed its vaults. A save doesn't need it any more then. */
+    fun vaultClosed() = saves.values.toList().forEach(PendingSave::vaultClosed)
+
+    /** The screen went off. */
+    fun lock() = saves.values.toList().forEach(PendingSave::lock)
 
     fun mark(token: String, saved: Boolean) {
         val time = markers.getString(token, null)?.substringBefore(' ') ?: System.currentTimeMillis().toString()
@@ -117,6 +131,10 @@ internal class PendingSave(
     /** Whether the user has to pick the vault, even if only one is left. */
     private var pickVault = false
 
+    /** Whether [vault] has the login already, but AuthPass opened its vaults meanwhile
+     * and could have an old copy of it. */
+    private var stored = false
+
     /** From Dart, in the language of the user. */
     var texts: Map<*, *> = emptyMap<Any, Any>()
         private set
@@ -124,7 +142,7 @@ internal class PendingSave(
         private set(value) {
             field = value
             seen = false
-            window?.show()
+            show()
         }
 
     /** Whether the window was in front with this [step]. */
@@ -138,6 +156,21 @@ internal class PendingSave(
         private set
     private var over = false
     private var window: SaveActivity? = null
+
+    /** On top of [window], from the master password until the login is saved. */
+    private var unlock: SaveUnlockActivity? = null
+
+    /** The vaults which are open in [unlock]. */
+    private var unlocked: MethodChannel? = null
+    val isUnlocked get() = unlocked != null
+
+    /** Whether the window may open [unlock] without being asked. Only after the user
+     * did something, so that nobody has to fight against it. */
+    private var opensUnlock = true
+
+    /** Where the last check looked. The answers of earlier ones don't count. */
+    private var checked: MethodChannel? = null
+    private var checks = 0
     private val alone = Runnable { closeWithoutWindow() }
 
     init {
@@ -172,12 +205,28 @@ internal class PendingSave(
             waiting = true
             return
         }
-        val channel = app.openVault() ?: return fail("closed")
-        channel.ask(app.handler, "loginCheck", arguments(typed), CHECK_MS) {
+        val channel = channel() ?: return noVault()
+        checked = channel
+        val check = ++checks
+        channel.ask(app.handler, "loginCheck", arguments(typed), if (channel === unlocked) LOAD_MS else CHECK_MS) {
+            if (check != checks) return@ask
             val data = take(it)
             // Another one can have started to write meanwhile, so that the vault was busy.
             if (app.vaultSaving && (data == null || data["outcome"] == "failed")) waiting = true else answer(data)
         }
+    }
+
+    /** Where the vaults are open. Nobody else may write what AuthPass itself has open. */
+    private fun channel(): MethodChannel? = when (val writer = app.vaultWriter(this)) {
+        is VaultWriter.Launcher -> writer.channel.also { closeUnlock() }
+        VaultWriter.Window -> unlocked
+        VaultWriter.Nobody -> null
+    }
+
+    private fun noVault() {
+        if (app.vaultWriter(this) === VaultWriter.Window) return ask(SaveStep.Locked)
+        closeUnlock()
+        fail("closed")
     }
 
     private fun arguments(typed: TypedLogin) = mapOf(
@@ -206,21 +255,31 @@ internal class PendingSave(
             "new" -> {
                 vaults = PasskeyVault.list(data["vaults"]).orEmpty()
                 if (vaults.isEmpty()) return fail("error")
-                // Never replace the one the user picked, if it can't take the login now.
                 val before = vault
+                if (stored) {
+                    // Only AuthPass can have an old copy, and it opened only other vaults.
+                    // The unlock window has to look into the right one.
+                    if (data["open"] != true) return if (checked === unlocked) openAnother() else saved()
+                    if (vaults.none { it.id == before?.id }) return fail("error")
+                }
+                // Never replace the one the user picked, if it can't take the login now.
                 vault = vaults.firstOrNull { it.id == before?.id }
                 if (before != null && vault == null || data["others"] == true) pickVault = true
                 question()?.let { ask(it) } ?: write()
             }
-            "saved" -> done(app.saveText(texts, "saved").replace("{vault}", target?.name.orEmpty()), saved = true)
+            "saved" -> saved()
             // It was compared without a username, so it can be another account.
-            "same", "known" -> if (needsUsername) ask(SaveStep.AskUsername)
+            "same", "known" -> if (stored && outcome == "same") saved()
+                else if (needsUsername) ask(SaveStep.AskUsername)
                 else if (outcome == "same") done(message ?: app.saveText(texts, "error"), saved = false)
                 else fail("error", message, retry = false)
             "refused" -> fail("error", message, retry = false)
             else -> fail("error", message)
         }
     }
+
+    private fun saved() =
+        done(app.saveText(texts, "saved").replace("{vault}", target?.name.orEmpty()), saved = true)
 
     private val needsUsername get() = username == null && !withoutUsername
 
@@ -245,21 +304,25 @@ internal class PendingSave(
         if (step !== SaveStep.AskUsername) return
         username = value?.takeIf { it.isNotBlank() }
         withoutUsername = username == null
+        opensUnlock = true
         start()
     }
 
     fun answerVault(value: PasskeyVault) {
         if (step !is SaveStep.AskVault) return
         vault = value
+        opensUnlock = true
         write()
     }
 
     /** An attempt that seemed to fail can have reached the storage. */
     fun retry(otherVault: Boolean = false) {
         if (step !is SaveStep.Failed) return
+        opensUnlock = true
         if (otherVault) {
             vault = null
             pickVault = true
+            if (vaults.size < 2 && unlocked != null) return openAnother()
         }
         start()
     }
@@ -268,32 +331,45 @@ internal class PendingSave(
         val typed = login
         if (over || typed == null) return
         step = SaveStep.Working
-        val writer = app.vaultWriter(this)
-        if (writer !is VaultWriter.Launcher) {
-            if (!app.vaultSaving) return fail("closed")
+        val channel = channel()
+        if (channel == null) {
+            if (!app.vaultSaving) return noVault()
             waiting = true
             return
         }
+        // AuthPass or another window has the vaults now. They can be other ones.
+        if (channel !== checked) return start()
         // From now on only the user may choose another one.
         vault = target
         writing = true
-        window?.show()
-        val stop = writer.channel.ask(app.handler, "loginSave", arguments(typed), SAVE_MS) {
+        val above = unlock
+        above?.beginSaving()
+        show()
+        val version = app.vaultVersion
+        val stop = channel.ask(app.handler, "loginSave", arguments(typed), SAVE_MS) {
             writing = false
+            val data = take(it)
+            // If AuthPass opened the vault meanwhile, its next save could remove the
+            // login again. Only AuthPass can tell, so ask there.
+            val disturbed = above != null &&
+                (app.vaultVersion != version || app.vaultWriter(this) !== VaultWriter.Window)
             try {
                 // Before the next one gets its turn.
-                answer(take(it))
+                if (!disturbed) answer(data) else if (data?.get("outcome") == "saved") stored = true
             } finally {
                 app.endVaultSave(this)
+                above?.endSaving()
             }
+            if (disturbed) start()
         }
-        app.beginVaultSave(this, writer.channel, stop)
+        app.beginVaultSave(this, channel, stop)
     }
 
     private fun fail(text: String, message: String? = null, retry: Boolean = true) {
         if (over) return
         step = SaveStep.Failed(message ?: app.saveText(texts, text), retry,
-            otherVault = retry && vaults.size > 1, closed = text == "closed")
+            // It would be there twice.
+            otherVault = retry && !stored && (vaults.size > 1 || unlocked != null), closed = text == "closed")
         // Nothing can bring its window back.
         if (closed) end(knows = false)
     }
@@ -317,15 +393,88 @@ internal class PendingSave(
         if (before !== activity) before?.finishAndRemoveTask()
     }
 
+    private fun show() {
+        window?.show()
+        unlock?.show()
+    }
+
+    /** The user wants to unlock a vault. AuthPass can have opened one by now. */
+    fun openVault() {
+        opensUnlock = true
+        start()
+    }
+
+    /** Whether the window should open [unlock] now. */
+    fun takeUnlock(): Boolean {
+        if (step !== SaveStep.Locked || unlock != null || !opensUnlock) return false
+        opensUnlock = false
+        return true
+    }
+
+    /** False if nobody needs this window. */
+    fun attach(activity: SaveUnlockActivity): Boolean {
+        if (over || step !== SaveStep.Locked || unlock != null) return false
+        unlock = activity
+        return true
+    }
+
+    /** Somebody unlocked a vault in this window. */
+    fun opened(activity: SaveUnlockActivity, channel: MethodChannel) {
+        if (over || unlock !== activity) return
+        unlocked = channel
+        start()
+        // It can still wait for another one.
+        activity.show()
+    }
+
+    /** The user wants the login in a vault that is still closed. */
+    private fun openAnother() {
+        unlocked = null
+        step = SaveStep.Locked
+        unlock?.openAnother()
+    }
+
+    /** The window closes, and its vaults with it. */
+    fun detach(activity: SaveUnlockActivity) {
+        if (unlock !== activity) return
+        unlock = null
+        unlocked = null
+        // Whatever was wanted last, the user left this window, or it locked.
+        opensUnlock = false
+        if (writing) return app.vaultSaveLost(this)
+        // The reason for a failure stays, and so does the result. A question can name
+        // the vaults, so it has to wait until they are open again.
+        if (over || waiting || step is SaveStep.Failed || step is SaveStep.Done) return
+        checks++
+        ask(SaveStep.Locked)
+    }
+
+    /** Never called while it writes. */
+    private fun closeUnlock() {
+        val activity = unlock ?: return
+        unlock = null
+        unlocked = null
+        activity.finish()
+    }
+
+    fun lock() {
+        unlock?.lock()
+    }
+
+    fun vaultClosed() {
+        if ((step as? SaveStep.Failed)?.closed == true) start()
+    }
+
     private var cameBack = false
 
     /** The window says that it comes back once the vault is open. Otherwise only once,
      * because whoever leaves it again wants to do something else. Somebody who read why
      * it failed may be in AuthPass to change that. */
     val canComeBack: Boolean get() {
-        if (window?.resumed == true) return false
+        if (window?.resumed == true || unlock?.resumed == true) return false
         return when (val now = step) {
             SaveStep.Working -> false
+            SaveStep.Locked -> true
             is SaveStep.Failed -> now.closed || !seen && !cameBack
             else -> !cameBack
         }
@@ -334,7 +483,7 @@ internal class PendingSave(
     fun bringBack() {
         cameBack = true
         // The vault can be open by now.
-        if ((step as? SaveStep.Failed)?.retry == true) start()
+        if (step === SaveStep.Locked || (step as? SaveStep.Failed)?.retry == true) start()
         app.bringSaveWindow(token)
     }
 
@@ -349,7 +498,9 @@ internal class PendingSave(
      * writes, nobody can take that back. */
     fun close(): Boolean {
         if (writing) return false
+        val below = window
         end(knows = true)
+        below?.finishAndRemoveTask()
         return true
     }
 
@@ -370,7 +521,9 @@ internal class PendingSave(
     /** While it writes, or waits until another one has written, there is still a way to
      * save it. Neither takes longer than a write may. */
     private fun closeWithoutWindow() {
-        if (step === SaveStep.Working) app.handler.postDelayed(alone, NO_WINDOW_MS) else end(knows = false)
+        // Android can remove the window below the one where somebody types a password.
+        if (step === SaveStep.Working || unlock != null) app.handler.postDelayed(alone, NO_WINDOW_MS)
+        else end(knows = false)
     }
 
     private fun end(knows: Boolean) {
@@ -382,6 +535,7 @@ internal class PendingSave(
         draft = ""
         username = null
         app.handler.removeCallbacks(alone)
+        closeUnlock()
         saves.remove(token, knows)
     }
 }

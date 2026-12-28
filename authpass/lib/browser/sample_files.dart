@@ -1,8 +1,11 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:authpass/autofill/open_passkeys.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/utils/extension_methods.dart';
+import 'package:authpass_passkey/new_passkey_request.dart';
+import 'package:authpass_passkey/passkey.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:kdbx/kdbx.dart';
@@ -39,6 +42,20 @@ abstract class ChromeFiles {
     required String origin,
     required String username,
     required String password,
+  });
+
+  /// Whether AuthPass can save a new passkey in [file] right now.
+  bool canAddPasskey(KdbxFile file);
+
+  /// Saves a new passkey in [file], see [OpenPasskeys.create]. Looks for the
+  /// ones that exist only in the vaults [within].
+  Future<(T?, NewPasskeyProblem?)> createPasskey<T extends Object>(
+    KdbxFile file,
+    NewPasskeyRequest request, {
+    required Iterable<KdbxFile> within,
+    required String createdAt,
+    required bool Function() proceed,
+    required Future<T> Function(Passkey passkey) respond,
   });
 }
 
@@ -89,6 +106,14 @@ class SampleFiles implements ChromeFiles {
   final Directory directory;
   final Map<Database, String> pins;
 
+  /// Fingerprints of what AuthPass saved itself since it started.
+  final saved = <String>{};
+
+  bool known(Database db, Uint8List content) {
+    final found = fingerprint(content);
+    return found == pins[db] || saved.contains(found);
+  }
+
   @override
   List<Database> get available => Database.values;
 
@@ -136,6 +161,19 @@ class SampleFiles implements ChromeFiles {
     required String username,
     required String password,
   }) async => null;
+
+  @override
+  bool canAddPasskey(KdbxFile file) => false;
+
+  @override
+  Future<(T?, NewPasskeyProblem?)> createPasskey<T extends Object>(
+    KdbxFile file,
+    NewPasskeyRequest request, {
+    required Iterable<KdbxFile> within,
+    required String createdAt,
+    required bool Function() proceed,
+    required Future<T> Function(Passkey passkey) respond,
+  }) async => (null, NewPasskeyProblem.failed);
 
   // Synchronous so the last check and the socket write share one event turn.
   // The generated files are under 2 KiB. Bound reads even after replacement.
