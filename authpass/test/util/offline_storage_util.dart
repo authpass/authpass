@@ -70,6 +70,12 @@ class OfflineStorage extends Fake implements CloudStorageProvider {
   /// Whether signing in works.
   bool acceptsSignIn = true;
 
+  /// Who was signed in last.
+  String? lastAccount;
+
+  @override
+  Future<String?> loadLastAccountName() async => lastAccount;
+
   /// How often somebody started to sign in.
   int signIns = 0;
 

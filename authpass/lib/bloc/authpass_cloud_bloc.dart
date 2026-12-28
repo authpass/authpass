@@ -104,6 +104,11 @@ class AuthPassCloudBloc with ChangeNotifier {
 
   /// Email address of the user [_storedToken] belongs to, once loaded.
   String? _accountEmail;
+
+  /// See [loadLastEmail]. Only counts once [_knowsLastEmail].
+  String? _lastEmail;
+  bool _knowsLastEmail = false;
+  final _lastEmailLock = Lock();
   final _tokenLock = Lock();
   Future<AuthPassCloudClient> get client => _getClient();
 
@@ -191,12 +196,18 @@ class AuthPassCloudBloc with ChangeNotifier {
   /// When the last link was sent.
   DateTime? get tokenCreatedAt => (_pendingToken ?? _storedToken)?.createdAt;
 
-  Future<BiometricStorageFile> _getStorageFile() async {
+  Future<BiometricStorageFile> _getStorageFile([
+    @NonNls String name = 'AuthPassCloud',
+  ]) async {
     return await BiometricStorage().getStorage(
-      nonNls('${env.storageNamespace ?? ''}AuthPassCloud'),
+      nonNls('${env.storageNamespace ?? ''}$name'),
       options: StorageFileInitOptions(authenticationRequired: false),
     );
   }
+
+  /// Not in the file with the key, which goes away when somebody signs out.
+  Future<BiometricStorageFile> _getLastEmailFile() =>
+      _getStorageFile('AuthPassCloudAddress'); // NON-NLS
 
   @NonNls
   static const _pendingKey = 'pending';
@@ -265,6 +276,7 @@ class AuthPassCloudBloc with ChangeNotifier {
         createdAt: pending.createdAt,
       );
       final wasSignedIn = _storedToken != null;
+      final email = _pendingEmail;
       _storedToken = token;
       _forgetPending();
       _accountEmail = null;
@@ -281,6 +293,12 @@ class AuthPassCloudBloc with ChangeNotifier {
       await _tryWrite(token, null);
       notifyListeners();
       unawaited(_reload(mailboxes: true, status: true));
+      if (email != null) {
+        unawaited(_rememberEmail(email));
+      } else {
+        // AuthPass was closed meanwhile. This remembers it, too.
+        loadAccountEmail().ignore();
+      }
       return true;
     });
   }
@@ -392,9 +410,18 @@ class AuthPassCloudBloc with ChangeNotifier {
     final client = await _getClient();
     final RegisterResponse response;
     try {
-      response = await client
-          .userRegisterPost(RegisterRequest(email: email))
-          .requireSuccess();
+      response = switch (await client.userRegisterPost(
+        RegisterRequest(email: email),
+      )) {
+        UserRegisterPostResponse200(:final body) => body,
+        UserRegisterPostResponse400() => throw const EmailRefusedException(
+          EmailRefusal.invalid,
+        ),
+        UserRegisterPostResponse429(:final body) => throw EmailRefusedException(
+          EmailRefusal.tooMany,
+          nextAt: body.nextAt,
+        ),
+      };
     } on UnexpectedResponseException catch (error) {
       if (await _refusalOf(error.response) case final refusal?) {
         throw refusal;
@@ -441,13 +468,7 @@ class AuthPassCloudBloc with ChangeNotifier {
       return null;
     }
     return switch ((response.status, body)) {
-      (400, _) => const EmailRefusedException(EmailRefusal.invalid),
       (403, Map()) => const EmailRefusedException(EmailRefusal.notWanted),
-      (429, {'nextAt': final String nextAt}) => EmailRefusedException(
-        EmailRefusal.tooMany,
-        nextAt: DateTime.tryParse(nextAt),
-      ),
-      (429, _) => const EmailRefusedException(EmailRefusal.tooMany),
       _ => null,
     };
   }
@@ -469,9 +490,60 @@ class AuthPassCloudBloc with ChangeNotifier {
     }
     final email = user.emails.map((e) => e.address).join(', '); // NON-NLS
     _accountEmail = email;
+    unawaited(_rememberEmail(user.emails.first.address));
     // Whoever asked without a connection can show it now.
     notifyListeners();
     return email;
+  }
+
+  /// The address which somebody signed in with last, also after signing out.
+  /// Null if there is none. Personal data, must never be logged.
+  Future<String?> loadLastEmail() =>
+      _lastEmailLock.synchronized(_readLastEmail);
+
+  /// Only with [_lastEmailLock].
+  Future<String?> _readLastEmail() async {
+    if (!_knowsLastEmail && !AuthPassPlatform.isWeb) {
+      try {
+        _lastEmail = await (await _getLastEmailFile()).read();
+        _knowsLastEmail = true;
+      } catch (error) {
+        // Then somebody types it.
+        _logger.warning('Unable to load the address. ${error.runtimeType}');
+      }
+    }
+    return _lastEmail;
+  }
+
+  Future<void> _rememberEmail(String email) =>
+      _lastEmailLock.synchronized(() async {
+        if (await _readLastEmail() != email) {
+          await _writeLastEmail(email);
+        }
+      });
+
+  /// For an account which was probably deleted.
+  Future<void> forgetLastEmail() =>
+      _lastEmailLock.synchronized(() => _writeLastEmail(null));
+
+  /// Only with [_lastEmailLock].
+  Future<void> _writeLastEmail(String? email) async {
+    _lastEmail = email;
+    _knowsLastEmail = true;
+    if (AuthPassPlatform.isWeb) {
+      // Others can use the same browser, and its storage isn't encrypted.
+      return;
+    }
+    try {
+      final file = await _getLastEmailFile();
+      if (email == null) {
+        await file.delete();
+      } else {
+        await file.write(email);
+      }
+    } catch (error) {
+      _logger.warning('Unable to store the address. ${error.runtimeType}');
+    }
   }
 
   /// Loads the mail addresses and how much mail is new. If that fails, the ones

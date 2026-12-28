@@ -1163,15 +1163,17 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i17.Future<_i19.Uint8List>);
 
   @override
+  _i17.Future<_i19.Uint8List> readCloudAttachment(
+    _i27.AuthPassExternalAttachment? info,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#readCloudAttachment, [info]),
+            returnValue: _i17.Future<_i19.Uint8List>.value(_i19.Uint8List(0)),
+          )
+          as _i17.Future<_i19.Uint8List>);
+
+  @override
   _i27.AuthPassExternalAttachment? attachmentInfo(_i9.KdbxBinary? binary) =>
       (super.noSuchMethod(Invocation.method(#attachmentInfo, [binary]))
           as _i27.AuthPassExternalAttachment?);
-
-  @override
-  bool attachmentIsFromCloud(_i9.KdbxBinary? binary) =>
-      (super.noSuchMethod(
-            Invocation.method(#attachmentIsFromCloud, [binary]),
-            returnValue: false,
-          )
-          as bool);
 }

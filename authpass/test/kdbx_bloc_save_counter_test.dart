@@ -78,6 +78,7 @@ void main() {
     expect(json.decode(remembered.values.single), {
       'name': 'in cloud.txt',
       'entry': 'Renamed',
+      'file': info.toJson().map((k, v) => MapEntry(k, v)),
     });
     expect(stored.header.version, KdbxVersion.V4);
   });

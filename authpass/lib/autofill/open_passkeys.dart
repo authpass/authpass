@@ -118,6 +118,7 @@ class OpenPasskeys {
       if (!request.isSameAccount(passkey)) {
         continue;
       }
+      // AutoFill rule: passkey-retry (docs/autofill/rules.md)
       if (identical(entry.file, file) && _isRetry(entry, createdAt)) {
         final response = await respond(passkey);
         return proceed?.call() == false
