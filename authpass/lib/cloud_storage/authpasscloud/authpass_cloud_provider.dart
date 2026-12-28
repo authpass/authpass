@@ -12,6 +12,7 @@ import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
@@ -175,6 +176,15 @@ class AuthPassCloudProvider extends CloudStorageProvider
         ),
     );
   }
+
+  /// The vaults of this account. The one which was changed last comes first.
+  Future<List<FileInfo>> listVaults() => reach(() async {
+    final c = await getClient();
+    final list = await _requireSignIn(
+      () => c.filecloudFileGet().requireSuccess(),
+    );
+    return list.files.sorted((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  });
 
   @override
   Future<FileContent> loadEntity(CloudStorageEntity file) async {

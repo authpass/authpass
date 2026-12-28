@@ -8853,6 +8853,84 @@ abstract class AppLocalizations {
   /// **'{device, select, phone{Your logins on this phone still open.} other{Your logins on this computer still open.}}'**
   String cloudTooManyLogins(String device);
 
+  /// Title of a page with a turning circle, right after signing in to AuthPass Cloud to open a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for your vaults'**
+  String get cloudVaultsLoading;
+
+  /// Title of the page with the vaults in AuthPass Cloud. A tap on one opens it. Below it is the email address of the account.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Your vault} other{Which vault?}}'**
+  String cloudVaultsTitle(int count);
+
+  /// Below the name of a vault on the page cloudVaultsTitle. The placeholder time is for example "18:00".
+  ///
+  /// In en, this message translates to:
+  /// **'Changed today, {time}'**
+  String cloudVaultChangedToday(String time);
+
+  /// Like cloudVaultChangedToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed yesterday'**
+  String get cloudVaultChangedYesterday;
+
+  /// Like cloudVaultChangedToday, for older ones. The placeholder date is for example "Mar 3, 2026".
+  ///
+  /// In en, this message translates to:
+  /// **'Changed on {date}'**
+  String cloudVaultChangedOn(String date);
+
+  /// Title of the page after signing in to AuthPass Cloud to open a vault, if the account has none. Often somebody took the wrong one of their email addresses.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no vault here'**
+  String get cloudVaultsNoneTitle;
+
+  /// On the page cloudVaultsNoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass Cloud has nothing for {email}. Is the address right?'**
+  String cloudVaultsNone(String email);
+
+  /// Like cloudVaultsNone, if AuthPass doesn’t know the address.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass Cloud has nothing for your email address. Is it the right one?'**
+  String get cloudVaultsNoneUnknown;
+
+  /// Button on the pages cloudVaultsNoneTitle and cloudVaultsTitle. Signs out of AuthPass Cloud, to sign in with another email address.
+  ///
+  /// In en, this message translates to:
+  /// **'Use another address'**
+  String get cloudVaultsOtherAddress;
+
+  /// Button on the page cloudVaultsNoneTitle. The new vault is saved in AuthPass Cloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a vault here'**
+  String get cloudVaultsCreate;
+
+  /// In the menu of the page cloudVaultsTitle. Asks for the code which somebody got from the owner of the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a shared vault'**
+  String get cloudVaultsShared;
+
+  /// In the menu of the page cloudVaultsTitle. Opens a list where each vault has a menu for that.
+  ///
+  /// In en, this message translates to:
+  /// **'Share or delete vaults'**
+  String get cloudVaultsManage;
+
+  /// Below placeFailedTitle, if AuthPass couldn’t get the list of vaults although there is a connection. Above the button placeTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass Cloud doesn’t answer the way it should. Try again in a few minutes.'**
+  String get cloudVaultsFailed;
+
   /// Title of a page while the vault is being saved in another place.
   ///
   /// In en, this message translates to:
