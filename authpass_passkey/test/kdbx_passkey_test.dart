@@ -84,6 +84,19 @@ void main() {
     expect(passkey.backedUp, isTrue);
   });
 
+  test('reads the account without the private key', () {
+    expect(KdbxPasskey.readAccount(entry), isNull);
+    final passkey = generate();
+    KdbxPasskey.write(entry, passkey);
+    entry.setString(KdbxPasskey.privateKey, PlainValue('not a key'));
+    final account = KdbxPasskey.readAccount(entry)!;
+    expect(account.relyingParty, passkey.relyingParty);
+    expect(account.username, passkey.username);
+    expect(account.credentialId, passkey.credentialId);
+    expect(account.userHandle, passkey.userHandle);
+    expect(() => KdbxPasskey.read(entry), throwsFormatException);
+  });
+
   test('reads flags as KeePassXC does', () {
     setKeePassXcFields();
     for (final (text, value) in [
