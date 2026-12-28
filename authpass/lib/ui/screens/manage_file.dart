@@ -174,6 +174,7 @@ class _ManageFileScreenState extends State<ManageFileScreen>
         VaultPage.overview => ManageFile(
           fileSource: fileSource,
           onShow: _show,
+          onHistory: widget.navigation?.showHistory,
           onClosed: _closed,
           onFileSourceChanged: (fileSource) {
             // The user can leave while the database is being saved.
@@ -250,11 +251,15 @@ class ManageFile extends StatefulWidget {
     required this.fileSource,
     required this.onFileSourceChanged,
     this.onShow,
+    this.onHistory,
     this.onClosed,
   });
 
   final FileSource fileSource;
   final void Function(FileSource newFileSource) onFileSourceChanged;
+
+  /// Leads to what happened in the vault, if that is possible from here.
+  final ValueChanged<FileSource>? onHistory;
 
   /// Leads to another part of the page.
   final ValueChanged<VaultPage>? onShow;
@@ -337,6 +342,14 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                   title: loc.vaultSectionLoss,
                   note: loc.vaultCopyNote,
                   children: [
+                    if (widget.onHistory case final onHistory?) ...[
+                      ListTile(
+                        leading: const Icon(AppIcons.history),
+                        title: Text(loc.historyTitle),
+                        subtitle: Text(loc.historyHint),
+                        onTap: () => onHistory(_file!.fileSource),
+                      ),
+                    ],
                     ListTile(
                       leading: const Icon(AppIcons.download),
                       title: Text(loc.vaultCopy),
