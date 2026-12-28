@@ -209,13 +209,14 @@ int Check() {
   CheckStart();
 
   FIND(WebAuthNPluginAddAuthenticator);
-  FIND(WebAuthNPluginAddAuthenticator2);
   FIND(WebAuthNPluginFreeAddAuthenticatorResponse);
   FIND(WebAuthNPluginGetAuthenticatorState);
   FIND(WebAuthNPluginRemoveAuthenticator);
   FIND(WebAuthNPluginAuthenticatorAddCredentials);
   FIND(WebAuthNPluginAuthenticatorRemoveAllCredentials);
-  FIND(WebAuthNPluginPerformUserVerification);
+  Line("user_verification",
+       GetProcAddress(library, "WebAuthNPluginPerformUserVerification") ? "yes"
+                                                                        : "no");
   if (!WebAuthNPluginAddAuthenticator_ || !WebAuthNPluginRemoveAuthenticator_ ||
       !WebAuthNPluginFreeAddAuthenticatorResponse_) {
     Line("provider_api", "no");

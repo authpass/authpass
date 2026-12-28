@@ -15,8 +15,13 @@ function Invoke-Tool([string] $tool, [string[]] $arguments) {
   if ($LASTEXITCODE -ne 0) { throw "$tool failed with $LASTEXITCODE" }
 }
 
+function Start-Probe([string] $program, [string] $log) {
+  $process = Start-Process $program -ArgumentList @('check', "`"$log`"") -PassThru -WindowStyle Hidden
+  if (-not $process.WaitForExit(60000)) { $process.Kill() }
+}
+
 function Read-Log([string] $name, [string] $log) {
-  $deadline = (Get-Date).AddSeconds(90)
+  $deadline = (Get-Date).AddSeconds(60)
   while ((Get-Date) -lt $deadline) {
     if ((Test-Path $log) -and (Select-String -Path $log -Pattern '^done=' -Quiet)) { break }
     Start-Sleep -Milliseconds 500
@@ -51,9 +56,13 @@ $build = Join-Path $Work 'build.cmd'
 @"
 @echo off
 call "$studio\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
-cl /nologo /std:c++20 /EHsc /W4 /MT /DUNICODE /D_UNICODE /DWIN32_LEAN_AND_MEAN /I "$Headers" /Fo"$Work\\" /Fe"$exe" "$PSScriptRoot\probe.cpp" ole32.lib kernel32.lib || exit /b 1
+cl /nologo /std:c++20 /EHsc /W4 /MT /DUNICODE /D_UNICODE /DWIN32_LEAN_AND_MEAN /I "$Headers" /Fo"$Work\\" /Fe"$exe" "$PSScriptRoot\probe.cpp" ole32.lib kernel32.lib > "$Work\build.log" 2>&1 || exit /b 1
 "@ | Set-Content -Encoding ascii $build
-Invoke-Tool 'cmd.exe' @('/c', $build)
+# Not through a pipe: a helper of the compiler stays and would keep it open.
+& cmd.exe /c $build
+$built = $LASTEXITCODE
+Get-Content (Join-Path $Work 'build.log') | Out-Host
+if ($built -ne 0) { throw "Building failed with $built" }
 
 $certificate = New-SelfSignedCertificate -Type Custom -Subject $publisher `
   -KeyUsage DigitalSignature -CertStoreLocation 'Cert:\CurrentUser\My' `
@@ -92,7 +101,7 @@ function New-Package([string] $name, [bool] $external) {
 $installed = @()
 try {
   $log = Join-Path $logs 'plain.log'
-  & $exe check $log
+  Start-Probe $exe $log
   Read-Log 'plain program' $log
 
   $store = New-Package 'AuthPassProbe.Store' $false
@@ -124,7 +133,7 @@ try {
   Add-AppxPackage -Path $identity -ExternalLocation $beside
   $installed += 'AuthPassProbe.Beside'
   $log = Join-Path $logs 'beside.log'
-  & $program check $log
+  Start-Probe $program $log
   Read-Log 'installer with an identity package' $log
 } finally {
   Get-Process passkey_probe -ErrorAction SilentlyContinue |

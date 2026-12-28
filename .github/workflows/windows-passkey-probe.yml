@@ -27,6 +27,7 @@ jobs:
           persist-credentials: false
       # Windows PowerShell, because its commands for packages need it.
       - shell: powershell
+        timeout-minutes: 5
         run: ./authpass/_tools/windows/passkeys/run.ps1 -Headers webauthn-headers -Work "$env:RUNNER_TEMP\probe"
       - uses: actions/upload-artifact@v4
         if: always()
