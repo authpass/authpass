@@ -657,9 +657,13 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
   @override
   _i15.Future<_i6.OfflineLoadResult> loadOfflineCopies({
     _i20.CloudStorageProvider? regained,
+    bool? all = true,
   }) =>
       (super.noSuchMethod(
-            Invocation.method(#loadOfflineCopies, [], {#regained: regained}),
+            Invocation.method(#loadOfflineCopies, [], {
+              #regained: regained,
+              #all: all,
+            }),
             returnValue: _i15.Future<_i6.OfflineLoadResult>.value(
               _i6.OfflineLoadResult.done,
             ),
