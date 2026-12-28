@@ -71,7 +71,9 @@ class _MailScreenState extends State<MailScreen> with WidgetsBindingObserver {
 
   Future<void> _refresh() async {
     await _load(_bloc.refreshMessageList);
-    if (mounted && _error == null && !_bloc.mailboxList.hasValue) {
+    if (mounted &&
+        _error == null &&
+        _bloc.mailboxList.valueOrNull?.mailboxes == null) {
       // They failed earlier, maybe for the same reason.
       _bloc.mailboxList.reload().ignore();
     }
@@ -363,7 +365,7 @@ class _MailListState extends State<_MailList> {
               ),
             ),
             PopupMenuItem(
-              value: () => signOutOfMail(context),
+              value: () => signOutOfCloud(context),
               child: ListTile(
                 leading: const Icon(AppIcons.signOut),
                 title: Text(loc.mailSignOut),
