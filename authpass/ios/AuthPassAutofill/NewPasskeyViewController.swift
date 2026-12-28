@@ -24,7 +24,7 @@ struct NewPasskey {
 /// exists only on this device.
 ///
 /// Never log anything about a request.
-final class NewPasskeyViewController: UIViewController {
+final class NewPasskeyViewController: AutofillPage {
   enum Outcome {
     case created(ASPasskeyRegistrationCredential)
     /// A vault has one of the `excluded` passkeys.
@@ -36,15 +36,27 @@ final class NewPasskeyViewController: UIViewController {
   private let engine: AutofillEngine
   private let onFinish: (Outcome) -> Void
 
+  /// None is chosen in advance: that one could be wrong without being noticed.
   private var vaults: [AutofillVaultStore.VaultStatus] = []
-  private var vault: AutofillVaultStore.VaultStatus?
+  private var state = State.choosing(nil) {
+    didSet { showState() }
+  }
   private var isFinished = false
   private var work: Task<Void, Never>?
 
-  private let note = UILabel()
-  private let problem = UILabel()
-  private let vaultButton = UIButton(configuration: .gray())
-  private let createButton = UIButton(configuration: .borderedProminent())
+  private enum State {
+    /// Every vault is a button, below what went wrong the last time.
+    case choosing(Problem?)
+    case creating(in: AutofillVaultStore.VaultStatus)
+    /// Trying again cannot help.
+    case stopped(String)
+  }
+
+  private struct Problem {
+    let text: String
+    /// The vault it is about, if another one could still work.
+    var fileUuid: String?
+  }
 
   private let logger = Logger(
     subsystem: "design.codeux.authpass", category: "autofill")
@@ -62,11 +74,12 @@ final class NewPasskeyViewController: UIViewController {
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    title = "AuthPass"
-    view.backgroundColor = .systemBackground
-    navigationItem.rightBarButtonItem = UIBarButtonItem(
+    navigationItem.leftBarButtonItem = UIBarButtonItem(
       barButtonSystemItem: .cancel, target: self, action: #selector(cancelTapped))
-    layOut()
+    layOut(
+      AutofillHeader(
+        keyHeight: 64, caption: autofillText("NewPasskeyFor"), title: passkey.site,
+        account: displayName(passkey.account)))
     findVaults()
   }
 
@@ -88,33 +101,31 @@ final class NewPasskeyViewController: UIViewController {
   private func findVaults() {
     let all = (try? AutofillVaultStore.statuses()) ?? []
     vaults = all.filter { $0.canTakePasskeys }
-    vault = vaults.first
-    guard passkey.algorithms.contains(Self.es256) else {
-      return stop("This website or app doesn't accept the kind of passkey AuthPass creates.")
+    if !passkey.algorithms.contains(Self.es256) {
+      state = .stopped(autofillText("PasskeyNotAccepted"))
+    } else if vaults.isEmpty {
+      state = .stopped(
+        all.isEmpty ? autofillText("NoVaultsForPasskey") : autofillText("CannotStorePasskey"))
+    } else {
+      state = .choosing(nil)
     }
-    guard vault != nil else {
-      return stop(
-        all.isEmpty
-          ? "Open AuthPass and enable AutoFill for a vault. Then try again."
-          : "AuthPass can't save a passkey in your vaults right now. Open your vault in "
-            + "AuthPass once, then try again.")
-    }
-    showVault()
   }
 
   /// The only kind AuthPass creates.
   private static let es256 = -7
 
-  @objc private func createTapped() {
-    guard let vault, createButton.isEnabled else { return }
-    problem.isHidden = true
-    setBusy(true)
+  private func choose(_ vault: AutofillVaultStore.VaultStatus) {
+    // A second tap must not create another one.
+    guard case .choosing = state, !isFinished else { return }
+    state = .creating(in: vault)
     work = Task {
-      defer { setBusy(false) }
       do {
         try await create(in: vault)
       } catch {
-        show(error)
+        show(error, vault)
+      }
+      if case .creating = state {
+        state = .choosing(nil)
       }
     }
   }
@@ -123,7 +134,7 @@ final class NewPasskeyViewController: UIViewController {
     // For this request only. The answer tells the site that the user was
     // verified, and what it refuses tells which accounts exist.
     let hasVaults = try await AutofillVaultStore.withVaults(
-      reason: "Create a passkey for \(passkey.site)"
+      reason: autofillText("FaceIdCreateReason", ["site": passkey.site])
     ) { vaults in
       try engine.start()
       _ = try await engine.invoke(
@@ -155,8 +166,8 @@ final class NewPasskeyViewController: UIViewController {
     guard !isFinished else { return }
     // Missing if this passkey was created a moment ago and the site never got it.
     // From here on the passkey exists, so the site has to get it.
-    navigationItem.rightBarButtonItem?.isEnabled = false
-    defer { navigationItem.rightBarButtonItem?.isEnabled = true }
+    navigationItem.leftBarButtonItem?.isEnabled = false
+    defer { navigationItem.leftBarButtonItem?.isEnabled = true }
     if let sealed = (created["sealed"] as? FlutterStandardTypedData)?.data {
       try AutofillVaultStore.storeNewPasskey(sealed, secret: secret, fileUuid: vault.fileUuid)
     }
@@ -185,148 +196,150 @@ final class NewPasskeyViewController: UIViewController {
 
   // MARK: - what the user sees
 
-  private func show(_ error: Error) {
+  private func show(_ error: Error, _ vault: AutofillVaultStore.VaultStatus) {
     guard !isFinished else { return }
     switch error {
     case AutofillVaultStore.StoreError.cancelled:
-      // Back to the button, without a word about it.
-      break
+      // Back to the vaults, without a word about it.
+      state = .choosing(nil)
     case let error as AutofillVaultStore.StoreError where error.explanation != nil:
-      show(problem: error.explanation!)
+      state = .choosing(Problem(text: error.explanation!))
     case AutofillVaultStore.StoreError.noVaults, AutofillEngineError.dart(code: "NOT_OPEN", _):
-      show(problem: "AuthPass could not open this vault. Open it in AuthPass once, then try again.")
+      state = .choosing(
+        Problem(text: autofillText("VaultNotOpened"), fileUuid: vault.fileUuid))
     case AutofillEngineError.dart(code: "REGISTERED", _):
       finish(.registered)
     case AutofillEngineError.dart(code: "EXISTS", _):
-      show(
-        problem: "Your vault has a passkey for this account. To replace it, delete the old one "
-          + "in AuthPass first, then try again.")
+      state = .choosing(Problem(text: autofillText("PasskeyExists")))
     case AutofillEngineError.dart(code: "NOT_SUPPORTED", _):
-      stop("This website or app doesn't accept the kind of passkey AuthPass creates.")
+      state = .stopped(autofillText("PasskeyNotAccepted"))
     default:
       // Only the kind of error: a message could name an account.
       let kind = error as NSError
       logger.error(
         "creating a passkey failed: \(kind.domain, privacy: .public) \(kind.code, privacy: .public)")
-      show(problem: "AuthPass could not create the passkey. Nothing was saved.")
+      state = .choosing(Problem(text: autofillText("PasskeyFailed")))
     }
   }
 
-  private func show(problem text: String) {
-    problem.text = text
-    problem.isHidden = false
-    UIAccessibility.post(notification: .layoutChanged, argument: problem)
+  private func showState() {
+    content.arrangedSubviews.forEach { $0.removeFromSuperview() }
+    switch state {
+    case .choosing(let problem):
+      showVaults(problem: problem)
+    case .creating(let vault):
+      showVaults(creatingIn: vault)
+    case .stopped(let text):
+      let box = problemBox(text)
+      content.addArrangedSubview(box)
+      content.addArrangedSubview(
+        mainButton(autofillText("Close")) { [weak self] in self?.finish(.cancelled) })
+      UIAccessibility.post(notification: .layoutChanged, argument: box)
+    }
   }
 
-  /// Trying again would not help.
-  private func stop(_ text: String) {
-    show(problem: text)
-    note.isHidden = true
-    vaultButton.isHidden = true
-    createButton.isHidden = true
-  }
+  private func showVaults(
+    problem: Problem? = nil, creatingIn busy: AutofillVaultStore.VaultStatus? = nil
+  ) {
+    if vaults.count > 1 {
+      let question = UILabel(
+        autofillText("WhichVault"), .headline, .bold, color: AutofillColors.onSurface)
+      question.accessibilityTraits = .header
+      content.addArrangedSubview(question)
+    }
+    let hint = note(
+      autofillText("OpenAfterwards"),
+      symbol: traitCollection.userInterfaceIdiom == .pad ? "ipad" : "iphone")
+    content.addArrangedSubview(hint)
+    content.setCustomSpacing(14, after: hint)
 
-  private func setBusy(_ isBusy: Bool) {
-    createButton.isEnabled = !isBusy
-    createButton.configuration?.showsActivityIndicator = isBusy
-    vaultButton.isEnabled = !isBusy && vaults.count > 1
-  }
-
-  private func showVault() {
-    vaultButton.configuration?.title = vault?.name
-    vaultButton.isEnabled = vaults.count > 1
-    vaultButton.showsMenuAsPrimaryAction = true
-    vaultButton.menu = UIMenu(
-      children: vaults.map { item in
-        UIAction(title: item.name, state: item.fileUuid == vault?.fileUuid ? .on : .off) {
-          [weak self] _ in
-          self?.vault = item
-          self?.showVault()
+    var toRead: UIView?
+    if let problem, vaults.count == 1 || problem.fileUuid == nil {
+      let box = problemBox(problem.text)
+      content.addArrangedSubview(box)
+      toRead = box
+    }
+    if let only = vaults.first, vaults.count == 1 {
+      let button = mainButton(autofillText("CreateInVault", ["vault": only.name])) {
+        [weak self] in self?.choose(only)
+      }
+      button.configuration?.showsActivityIndicator = busy != nil
+      button.isUserInteractionEnabled = busy == nil
+      content.addArrangedSubview(button)
+    } else {
+      for vault in vaults {
+        let isBusy = busy?.fileUuid == vault.fileUuid
+        let failed = problem?.fileUuid == vault.fileUuid ? problem?.text : nil
+        let button = VaultButton(vault.name, problem: failed, isBusy: isBusy) {
+          [weak self] in self?.choose(vault)
         }
-      })
+        button.isUserInteractionEnabled = busy == nil
+        button.alpha = busy == nil || isBusy ? 1 : 0.5
+        content.addArrangedSubview(button)
+        if failed != nil {
+          toRead = button
+        }
+      }
+    }
+    if let toRead {
+      UIAccessibility.post(notification: .layoutChanged, argument: toRead)
+    }
   }
 
-  private func layOut() {
-    let icon = UIImageView(image: UIImage(systemName: "person.badge.key.fill"))
-    icon.preferredSymbolConfiguration = .init(pointSize: 48)
-    icon.contentMode = .scaleAspectFit
-    icon.isAccessibilityElement = false
+  private func problemBox(_ text: String) -> UIView {
+    AutofillBox(
+      UILabel(text, .subheadline, color: AutofillColors.onErrorContainer),
+      color: AutofillColors.errorContainer)
+  }
+}
 
-    let heading = label(
-      "Create a passkey for \(passkey.site)?", style: .title2, color: .label)
-    heading.accessibilityTraits = .header
-    // Chosen by the website, so it may contain anything.
-    let account = label(Self.clean(passkey.account), style: .body, color: .secondaryLabel)
-    account.numberOfLines = 1
-    account.isHidden = account.text?.isEmpty != false
+/// Creates the passkey in one vault.
+private final class VaultButton: UIButton {
+  convenience init(
+    _ name: String, problem: String?, isBusy: Bool, action: @escaping () -> Void
+  ) {
+    var look = UIButton.Configuration.filled()
+    look.title = name
+    look.titleTextAttributesTransformer = Self.font(.body, .bold)
+    look.subtitle = problem
+    look.subtitleTextAttributesTransformer = Self.font(.footnote, .regular)
+    look.image = UIImage(
+      systemName: problem == nil ? "lock" : "exclamationmark.triangle",
+      withConfiguration: UIImage.SymbolConfiguration(textStyle: .body))
+    look.imagePadding = 13
+    look.titlePadding = 2
+    look.titleAlignment = .leading
+    look.showsActivityIndicator = isBusy
+    look.baseBackgroundColor =
+      problem == nil ? AutofillColors.primaryContainer : AutofillColors.errorContainer
+    look.baseForegroundColor =
+      problem == nil ? AutofillColors.onPrimaryContainer : AutofillColors.onErrorContainer
+    look.background.cornerRadius = 14
+    look.cornerStyle = .fixed
+    look.contentInsets = .init(top: 13, leading: 16, bottom: 13, trailing: 44)
+    self.init(configuration: look, primaryAction: UIAction { _ in action() })
+    contentHorizontalAlignment = .leading
+    accessibilityHint = autofillText("VaultHint")
 
-    configure(
-      note,
-      "AuthPass adds the passkey to your vault the next time you open AuthPass. Until then it "
-        + "only works on this device.", style: .footnote, color: .secondaryLabel)
-    configure(problem, nil, style: .callout, color: .systemRed)
-    problem.isHidden = true
-
-    vaultButton.configuration?.image = UIImage(systemName: "lock.square")
-    vaultButton.configuration?.imagePadding = 8
-    vaultButton.accessibilityLabel = "Vault"
-    createButton.configuration?.title = "Create passkey"
-    createButton.configuration?.buttonSize = .large
-    createButton.configuration?.imagePadding = 8
-    createButton.addTarget(self, action: #selector(createTapped), for: .touchUpInside)
-
-    let stack = UIStackView(
-      arrangedSubviews: [icon, heading, account, vaultButton, note, problem, createButton])
-    stack.axis = .vertical
-    stack.spacing = 16
-    stack.translatesAutoresizingMaskIntoConstraints = false
-    // Large text and small phones need more than one screen.
-    let scroll = UIScrollView()
-    scroll.translatesAutoresizingMaskIntoConstraints = false
-    scroll.addSubview(stack)
-    view.addSubview(scroll)
-    let content = scroll.contentLayoutGuide
-    let width = stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -48)
-    width.priority = .defaultHigh
+    let arrow = UIImageView(image: UIImage(systemName: "chevron.forward"))
+    arrow.preferredSymbolConfiguration = .init(textStyle: .footnote)
+    arrow.tintColor = look.baseForegroundColor
+    arrow.translatesAutoresizingMaskIntoConstraints = false
+    addSubview(arrow)
     NSLayoutConstraint.activate([
-      scroll.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
-      scroll.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
-      scroll.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
-      scroll.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
-      stack.topAnchor.constraint(equalTo: content.topAnchor, constant: 24),
-      stack.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -24),
-      stack.centerXAnchor.constraint(equalTo: scroll.frameLayoutGuide.centerXAnchor),
-      stack.widthAnchor.constraint(lessThanOrEqualToConstant: 440),
-      width,
+      heightAnchor.constraint(greaterThanOrEqualToConstant: 58),
+      arrow.centerYAnchor.constraint(equalTo: centerYAnchor),
+      arrow.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
     ])
   }
 
-  private func label(_ text: String, style: UIFont.TextStyle, color: UIColor) -> UILabel {
-    let label = UILabel()
-    configure(label, text, style: style, color: color)
-    return label
-  }
-
-  private func configure(
-    _ label: UILabel, _ text: String?, style: UIFont.TextStyle, color: UIColor
-  ) {
-    label.text = text
-    label.font = .preferredFont(forTextStyle: style)
-    label.adjustsFontForContentSizeCategory = true
-    label.textColor = color
-    label.textAlignment = .center
-    label.numberOfLines = 0
-  }
-
-  /// Removes controls, and characters that hide or reorder text.
-  private static func clean(_ text: String) -> String {
-    let scalars = text.unicodeScalars.filter {
-      switch $0.properties.generalCategory {
-      case .control, .format, .lineSeparator, .paragraphSeparator: false
-      default: true
-      }
+  private static func font(
+    _ style: UIFont.TextStyle, _ weight: UIFont.Weight
+  ) -> UIConfigurationTextAttributesTransformer {
+    .init { attributes in
+      var attributes = attributes
+      attributes.font = .autofill(style, weight)
+      return attributes
     }
-    return String(String.UnicodeScalarView(scalars.prefix(100)))
-      .trimmingCharacters(in: .whitespaces)
   }
 }

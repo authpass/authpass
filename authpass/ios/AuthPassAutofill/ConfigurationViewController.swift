@@ -10,7 +10,7 @@ import UIKit
 /// answers one question — is this actually going to work? — by reporting what
 /// the extension can see right now, rather than showing a welcome screen that
 /// would look identical whether or not anything was set up.
-final class ConfigurationViewController: UIViewController {
+final class ConfigurationViewController: AutofillPage {
   init(onDone: @escaping () -> Void) {
     self.onDone = onDone
     super.init(nibName: nil, bundle: nil)
@@ -22,37 +22,9 @@ final class ConfigurationViewController: UIViewController {
   }
 
   private let onDone: () -> Void
-  private let stack = UIStackView()
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    view.backgroundColor = .systemBackground
-    navigationItem.title = "AuthPass AutoFill"
-    navigationItem.rightBarButtonItem = UIBarButtonItem(
-      barButtonSystemItem: .done, target: self, action: #selector(doneTapped))
-
-    stack.axis = .vertical
-    stack.spacing = 12
-    stack.alignment = .fill
-    stack.translatesAutoresizingMaskIntoConstraints = false
-
-    let scroll = UIScrollView()
-    scroll.translatesAutoresizingMaskIntoConstraints = false
-    scroll.addSubview(stack)
-    view.addSubview(scroll)
-
-    let guide = view.safeAreaLayoutGuide
-    NSLayoutConstraint.activate([
-      scroll.topAnchor.constraint(equalTo: guide.topAnchor),
-      scroll.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
-      scroll.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
-      scroll.bottomAnchor.constraint(equalTo: guide.bottomAnchor),
-      stack.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 20),
-      stack.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -20),
-      stack.leadingAnchor.constraint(equalTo: scroll.frameLayoutGuide.leadingAnchor, constant: 20),
-      stack.trailingAnchor.constraint(equalTo: scroll.frameLayoutGuide.trailingAnchor, constant: -20),
-    ])
-
     describeState()
   }
 
@@ -74,24 +46,17 @@ final class ConfigurationViewController: UIViewController {
     } catch AutofillVaultStore.StoreError.noVaults {
       // No manifest at all, which is what "nothing has been enabled yet" looks
       // like — not a failure, and the state every user starts in.
-      add(title: "No vaults yet", body:
-        "Open AuthPass, choose a vault, and switch on AutoFill for it.\n\n"
-        + "Each vault is enabled separately, because enabling one keeps a "
-        + "copy of it for AutoFill until you switch it off again.")
-      return
+      return show(title: autofillText("SetupEmptyTitle"), text: autofillText("SetupEmpty"))
     } catch AutofillVaultStore.StoreError.noContainer {
-      add(title: "AutoFill is not ready", body:
-        "The shared container could not be opened, so no vaults can be "
-        + "read. This usually means the app group entitlement is missing from "
-        + "this build.")
-      return
+      // The app group entitlement is missing from this build.
+      return show(
+        title: autofillText("SetupBrokenTitle"), text: autofillText("SetupNoContainer"))
     } catch {
       // A manifest that exists but will not parse — worth showing verbatim,
       // since nothing the user can do in the app will fix it.
-      add(title: "AutoFill is not ready", body:
-        "The list of vaults could not be read.\n\n"
-        + "\(error.localizedDescription)")
-      return
+      return show(
+        title: autofillText("SetupBrokenTitle"),
+        text: autofillText("SetupUnreadable") + "\n\n" + error.localizedDescription)
     }
 
     let ready = statuses.filter { $0.hasKey }
@@ -99,46 +64,40 @@ final class ConfigurationViewController: UIViewController {
       // The manifest listed databases but none had a usable key: either the
       // app has not cached one yet, or every one of them went stale when the
       // database was saved somewhere else.
-      add(title: "Open AuthPass to finish setting up", body:
-        "AutoFill is switched on for at least one vault, but AuthPass has "
-        + "not shared a key for it yet — or the vault was saved elsewhere "
-        + "since. Open AuthPass and unlock it once.")
-      return
+      return show(title: autofillText("SetupNoKeyTitle"), text: autofillText("SetupNoKey"))
     }
+    show(
+      title: autofillText("SetupReadyTitle"), text: autofillText("SetupReady"),
+      vaults: ready.map(\.name))
+  }
 
-    add(title: ready.count == 1 ? "1 vault ready" : "\(ready.count) vaults ready",
-        body: "AuthPass will offer entries from these when an app or website "
-          + "asks for a password.")
-    for vault in ready {
-      add(row: vault.name)
+  private func show(title: String, text: String, vaults: [String] = []) {
+    layOut(AutofillHeader(keyHeight: 64, caption: autofillText("AutoFill"), title: title))
+    let explanation = UILabel(text, .body, color: AutofillColors.onSurface)
+    content.addArrangedSubview(explanation)
+    if !vaults.isEmpty {
+      let rows = UIStackView(arrangedSubviews: vaults.map(row))
+      rows.axis = .vertical
+      rows.spacing = 18
+      content.setCustomSpacing(16, after: explanation)
+      content.addArrangedSubview(AutofillBox(rows, color: AutofillColors.surfaceContainer))
+      content.setCustomSpacing(12, after: content.arrangedSubviews.last!)
+      content.addArrangedSubview(note(autofillText("SetupChange"), symbol: "info.circle"))
     }
+    content.setCustomSpacing(20, after: content.arrangedSubviews.last!)
+    content.addArrangedSubview(mainButton(autofillText("Done"), action: onDone))
   }
 
-  private func add(title: String, body: String) {
-    let titleLabel = UILabel()
-    titleLabel.text = title
-    titleLabel.font = .preferredFont(forTextStyle: .headline)
-    titleLabel.numberOfLines = 0
-
-    let bodyLabel = UILabel()
-    bodyLabel.text = body
-    bodyLabel.font = .preferredFont(forTextStyle: .body)
-    bodyLabel.textColor = .secondaryLabel
-    bodyLabel.numberOfLines = 0
-
-    stack.addArrangedSubview(titleLabel)
-    stack.addArrangedSubview(bodyLabel)
-  }
-
-  private func add(row name: String) {
-    let label = UILabel()
-    label.text = "•  \(name)"
-    label.font = .preferredFont(forTextStyle: .body)
-    label.numberOfLines = 0
-    stack.addArrangedSubview(label)
-  }
-
-  @objc private func doneTapped() {
-    onDone()
+  private func row(_ vault: String) -> UIView {
+    let ready = UIImageView(image: UIImage(systemName: "checkmark"))
+    ready.preferredSymbolConfiguration = .init(textStyle: .body)
+    ready.tintColor = AutofillColors.success
+    ready.setContentHuggingPriority(.required, for: .horizontal)
+    ready.setContentCompressionResistancePriority(.required, for: .horizontal)
+    let row = UIStackView(
+      arrangedSubviews: [UILabel(vault, .body, color: AutofillColors.onSurface), ready])
+    row.alignment = .firstBaseline
+    row.spacing = 13
+    return row
   }
 }
