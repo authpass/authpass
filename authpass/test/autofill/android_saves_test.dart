@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/widgets/lost_logins.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -195,6 +196,55 @@ void main() {
       expect(await stored(), isEmpty);
     });
 
+    group('in the window that unlocks a vault', () {
+      void unlockFor(UnlockRequest request) {
+        session.dispose();
+        session = AndroidPopupSession(
+          harness.bloc,
+          readOnly: true,
+          request: request,
+        )..localizations = AppLocalizationsEn();
+      }
+
+      test('a login is saved', () async {
+        unlockFor(UnlockRequest.login);
+        final saved = await ask('loginSave', {'vault': await onlyVault()});
+        expect(saved!['outcome'], 'saved');
+        expect(await stored(), hasLength(1));
+      });
+
+      test('the current version is loaded first', () async {
+        final before = harness.source.stored;
+        await ask('loginSave', {'vault': await onlyVault()});
+        final after = harness.source.stored;
+        // Somebody unlocks an older copy.
+        harness.source.changeElsewhere(before);
+        await harness.bloc.closeAllFiles(clearQuickUnlock: false);
+        await harness.bloc
+            .openFile(harness.source, kdbx3FixtureCredentials())
+            .last;
+        harness.source.changeElsewhere(after);
+        expect((await ask('loginCheck'))!['outcome'], 'new');
+        unlockFor(UnlockRequest.login);
+        expect((await ask('loginCheck'))!['outcome'], 'same');
+      });
+
+      test('nothing is saved for a passkey', () async {
+        final vault = await onlyVault();
+        unlockFor(UnlockRequest.passkey);
+        expect(await ask('loginCheck'), isNull);
+        expect(await ask('loginSave', {'vault': vault}), isNull);
+        expect(await stored(), isEmpty);
+      });
+    });
+
+    test('tells whether the vault of an earlier try is open', () async {
+      final vault = await onlyVault();
+      expect((await ask('loginCheck', {'vault': vault}))!['open'], isTrue);
+      expect((await ask('loginCheck', {'vault': 'else'}))!['open'], isFalse);
+      expect((await ask('loginCheck'))!['open'], isFalse);
+    });
+
     test('the texts come with every answer', () async {
       final texts = (await ask('loginTexts'))!['texts']! as Map;
       expect(texts['saved'], 'Saved to {vault}');
@@ -211,6 +261,68 @@ void main() {
         expect(window, contains('"$key" to R.string.save_$key,'));
       }
     });
+  });
+
+  testWidgets('unlocking for a login tells the native side', (tester) async {
+    const unlock = MethodChannel('app.authpass/passkey');
+    final calls = <String>[];
+    addTearDown(() async {
+      messenger
+        ..setMockMethodCallHandler(channel, null)
+        ..setMockMethodCallHandler(unlock, null);
+      await AndroidPopupSession.initialize();
+    });
+    // The name which the window has.
+    final window = File(
+      'android/app/src/autofillPopup/java/design/codeux/authpass/'
+      'SaveUnlockActivity.kt',
+    ).readAsStringSync();
+    final name = RegExp('session = "(.*)"').firstMatch(window)!.group(1);
+    String? answer;
+    messenger
+      ..setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return call.method == 'session' ? name : null;
+      })
+      ..setMockMethodCallHandler(unlock, (call) async {
+        calls.add(call.method);
+        return answer;
+      });
+    await AndroidPopupSession.initialize();
+    expect(AndroidPopupSession.unlockRequest, UnlockRequest.login);
+    // It has the rules of the picker, but typing keeps it open.
+    expect(AndroidPopupSession.isPicker, isTrue);
+    AndroidPopupSession.userEdit();
+    expect(calls, contains('userEdit'));
+
+    Future<void> open() async {
+      calls.clear();
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          onGenerateInitialRoutes: (_) => [MainAppScaffold.route()],
+          onGenerateRoute: (_) => null,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(calls, ['unlocked']);
+      expect(find.text('Save login'), findsOneWidget);
+      expect(find.byType(MainAppScaffold), findsNothing);
+    }
+
+    // The question is on top of it, so there is nothing to do here.
+    await open();
+    expect(find.byType(FilledButton), findsNothing);
+    // The user wants another vault.
+    answer = '';
+    await open();
+    expect(
+      find.text(AppLocalizationsEn().saveLoginNoVault),
+      findsOneWidget,
+    );
+    expect(find.text('Open Vault'), findsOneWidget);
   });
 
   group('lost logins', () {
