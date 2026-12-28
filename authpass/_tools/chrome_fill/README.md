@@ -662,8 +662,8 @@ direct launches.
 The Runner and launcher use the dedicated `64ZPC769JY.authpass.s1.chooser`
 App Group. The Runner checks the launcher before acknowledging the
 connection. The launcher checks the Runner's socket audit token, signature
-and enclosing bundle path before starting Dart. The Runner checks the
-runtime on that same socket before decoding the request.
+and enclosing bundle path before it reads the request. The Runner checks the
+launcher again on that same socket before decoding it.
 The [helper](Channel.c) relays a single length-prefixed
 message in each direction, capped at 1024 payload bytes. While the
 chooser is open it monitors Chrome's pipe for disconnects and extra input.
