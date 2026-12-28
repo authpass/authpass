@@ -18,6 +18,8 @@ Other apps don't keep earlier moves, and neither did AuthPass before 2.0.0. The 
 
 If a move is missing, something can still end up in another group than the one it was in. The preview lists where everything goes. The message afterwards only says that the vault went back, not that it is exactly the same.
 
+Going back is a move as well, and a vault only keeps the last move of a group. Whoever goes back and then goes back further can find a group where it was before the first time. The same happens to an entry which has no room left for earlier moves. To fix this, AuthPass has to keep earlier moves of groups, for example in their custom data.
+
 An app can turn off the versions of entries. Then there is only what was added, moved and deleted.
 
 ## What AuthPass Cloud can add
