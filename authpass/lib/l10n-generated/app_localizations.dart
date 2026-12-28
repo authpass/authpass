@@ -3962,50 +3962,8 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'For details visit {url}'**
-  String forDetailsVisitUrl(Object url);
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Enter email address to register or sign in.'**
-  String get authPassCloudAuthEmailInputLabel;
-
-  ///
-  ///
-  /// In en, this message translates to:
   /// **'Please enter a valid email address.'**
   String get authPassCloudAuthEmailInvalid;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm Address'**
-  String get authPassCloudAuthConfirmEmailButtonLabel;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Please check your emails to confirm your email address.'**
-  String get authPassCloudAuthConfirmEmail;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Keep this screen open until you visited the link you received by email.'**
-  String get authPassCloudAuthConfirmEmailExplain;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'If you have not received an email, please check your spam folder. Otherwise you can try to request a new confirmation link.'**
-  String get authPassCloudAuthResendExplain;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Request a new confirmation link'**
-  String get authPassCloudAuthResendButtonLabel;
 
   /// title in the app bar for the groups list
   ///
@@ -6798,24 +6756,6 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'I received email and visited link'**
-  String get authPassCloudAuthClickedLink;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Email address was not yet confirmed. Make sure to click the link in the email you received and solve the captcha to confirm your email address.'**
-  String get authPassCloudAuthNotConfirmed;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Get help in the forum'**
-  String get getHelpButton;
-
-  ///
-  ///
-  /// In en, this message translates to:
   /// **'Copy Username'**
   String get shortcutCopyUsername;
 
@@ -8718,14 +8658,80 @@ abstract class AppLocalizations {
   /// On the page cloudLinkTitle, after the button cloudLinkAgain.
   ///
   /// In en, this message translates to:
-  /// **'Sent again. Only the link in the newest email works.'**
+  /// **'Sent again. It can take a few minutes to arrive.'**
   String get cloudLinkSentAgain;
 
-  /// Button on the page cloudLinkTitle. Goes back to enter another email address.
+  /// On the page cloudLinkTitle instead of cloudLinkWaiting, if nobody opened the link in time. Below it are the buttons cloudLinkAgain and cloudLinkOther.
+  ///
+  /// In en, this message translates to:
+  /// **'The link worked for one hour. Get a new one to carry on.'**
+  String get cloudLinkRanOut;
+
+  /// Button on the pages cloudLinkTitle and cloudTooManyTitle. Goes back to enter another email address.
   ///
   /// In en, this message translates to:
   /// **'Another address'**
   String get cloudLinkOther;
+
+  /// Below the field on the page cloudEmailTitle, if the email address probably has a typo. The placeholder is the corrected address.
+  ///
+  /// In en, this message translates to:
+  /// **'Did you mean {email}?'**
+  String cloudEmailSuggest(String email);
+
+  /// Button below cloudEmailSuggest. Takes the corrected address.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, use that'**
+  String get cloudEmailSuggestYes;
+
+  /// Button below cloudEmailSuggest. Keeps the address as it was typed.
+  ///
+  /// In en, this message translates to:
+  /// **'No, mine is right'**
+  String get cloudEmailSuggestNo;
+
+  /// Error below the field on the page cloudEmailTitle. Emails to people without an account have a link to get no more of them.
+  ///
+  /// In en, this message translates to:
+  /// **'Somebody asked AuthPass Cloud not to write to this address. The link in the email where they did that takes it back.'**
+  String get cloudEmailNotWanted;
+
+  /// Button on the page cloudEmailTitle. Opens the privacy policy on the website.
+  ///
+  /// In en, this message translates to:
+  /// **'How AuthPass Cloud handles your data'**
+  String get cloudEmailPrivacy;
+
+  /// Button on the page cloudEmailTitle. Opens a page of the website.
+  ///
+  /// In en, this message translates to:
+  /// **'What is AuthPass Cloud?'**
+  String get cloudEmailAbout;
+
+  /// Title of a page after asking AuthPass Cloud for an email, and also shown on the page cloudLinkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No email can go out right now'**
+  String get cloudTooManyTitle;
+
+  /// Below the title cloudTooManyTitle. There is a limit of emails for each day.
+  ///
+  /// In en, this message translates to:
+  /// **'There were too many today.'**
+  String get cloudTooManyLead;
+
+  /// On the page cloudTooManyTitle. The placeholder time is for example "18:00".
+  ///
+  /// In en, this message translates to:
+  /// **'{day, select, today{Try again at {time}.} tomorrow{Try again tomorrow at {time}.} other{Try again tomorrow.}}'**
+  String cloudTooManyAgain(String day, String time);
+
+  /// On the page cloudTooManyTitle. The placeholder device is "phone" or "other", which is a computer.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{Your logins on this phone still open.} other{Your logins on this computer still open.}}'**
+  String cloudTooManyLogins(String device);
 
   /// Title of a page while the vault is being saved in another place.
   ///
