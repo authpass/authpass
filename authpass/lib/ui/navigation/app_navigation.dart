@@ -220,6 +220,9 @@ enum SettingsPage {
   appearance,
   search,
   vaults,
+
+  /// Belongs to [vaults], which leads there.
+  cloudAttachments,
   help,
 }
 

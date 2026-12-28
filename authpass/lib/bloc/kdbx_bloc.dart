@@ -24,6 +24,7 @@ import 'package:authpass/bloc/kdbx/practise.dart';
 import 'package:authpass/bloc/kdbx/recovery_copy.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx/unfinished_save.dart';
+import 'package:authpass/bloc/kdbx/vault_attachments.dart';
 import 'package:authpass/bloc/kdbx/vault_protection.dart';
 import 'package:authpass/bloc/kdbx_argon2_ffi.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx_argon2_web.dart';
@@ -1126,15 +1127,20 @@ class KdbxBloc {
       installed = openedFile;
       addToQuickUnlock = false;
 
-      if (file is FileSourceCloudStorage) {
-        final provider = file.provider;
-        if (provider is AuthPassCloudProvider) {
+      // With unsaved changes, it isn't what the storage has.
+      if (!openedFile.kdbxFile.hasChangesToSave) {
+        final attachments = VaultAttachments.of(openedFile.kdbxFile);
+        if (_isInAuthPassCloud(file) || attachments.inUse.isNotEmpty) {
           unawaited(
-            (() async {
-              await Future<void>.delayed(const Duration(seconds: 2));
-              _logger.fine('touch files.');
-              await provider.openedFile(this, openedFile);
-            })(),
+            Future.delayed(
+              const Duration(seconds: 2),
+              () => _tellAttachments(
+                openedFile.kdbxFile,
+                file,
+                fileContent,
+                attachments,
+              ),
+            ),
           );
         }
       }
@@ -1445,6 +1451,15 @@ class KdbxBloc {
   // and recording a Save As destination can also race an automatic close.
   // Count overlapping calls separately from the sticky background-load mark.
   final _activeSaves = Expando<int>();
+
+  /// By the bytes of a save, the attachments in it, until AuthPass Cloud knows.
+  final _savedAttachments = Expando<VaultAttachments>();
+
+  /// The attachments of which AuthPass Cloud has said that they are gone.
+  final _goneAttachments = Expando<Set<String>>();
+
+  /// Those of a vault which is elsewhere, once AuthPass Cloud keeps them.
+  final _keptAttachments = Expando<Set<String>>();
 
   /// Marks [file] before [save] runs, and leaves the mark in place afterwards.
   Future<T> _markedSave<T>(KdbxFile file, Future<T> Function() save) async {
@@ -3303,6 +3318,7 @@ class KdbxBloc {
       _rememberCloudAttachments(file);
     }
     return await file.saveTo((bytes) async {
+      _savedAttachments[bytes] = VaultAttachments.of(file);
       if (_hasAutofillMirror) {
         _autofillKeys[bytes] = file.transformedKeyCredentials;
       }
@@ -3320,26 +3336,70 @@ class KdbxBloc {
   /// vault. The server doesn't know them, and once somebody removes an
   /// attachment from its entry, nothing else would say what it was.
   void _rememberCloudAttachments(KdbxFile file) {
-    final customData = file.body.meta.customData;
-    final seen = <String>{};
-    for (final entry in file.body.rootGroup.getAllEntries()) {
-      // The newest first, so that its names win.
-      for (final version in [entry, ...entry.history.reversed]) {
-        for (final MapEntry(key: name, value: binary)
-            in version.binaryEntries) {
-          final info = attachmentInfo(binary);
-          if (info == null) {
-            continue;
-          }
-          final key = cloudAttachmentKeyPrefix + info.attachmentId;
-          final names = json.encode(
-            nonNls({'name': name.key, 'entry': version.label ?? ''}),
-          );
-          if (seen.add(key) && customData[key] != names) {
-            customData.setKeepingVersion(key, names);
-          }
-        }
+    final attachments = VaultAttachments.of(file);
+    void remember(String id, String data) => file.body.meta.customData
+        .setKeepingVersion(cloudAttachmentKeyPrefix + id, data);
+    for (final MapEntry(key: id, value: attachment)
+        in <MapEntry<String, VaultAttachment>>[
+          ...attachments.inUse.entries,
+          ...attachments.earlier.entries,
+        ]) {
+      remember(id, attachment.toCustomData());
+    }
+    for (final id in _goneAttachments[file] ?? const <String>{}) {
+      if (attachments.remembered.containsKey(id)) {
+        remember(id, VaultAttachments.forgotten);
       }
+    }
+  }
+
+  /// Tells AuthPass Cloud which attachments the vault with [content] needs, so
+  /// that nobody deletes them, and that it can delete what was never saved.
+  Future<void> _tellAttachments(
+    KdbxFile file,
+    FileSource source,
+    FileContent content,
+    VaultAttachments attachments,
+  ) async {
+    try {
+      final cloud = authPassCloud;
+      if (cloud == null || !cloud.isAuthenticated) {
+        return;
+      }
+      if (source is FileSourceCloudStorage && _isInAuthPassCloud(source)) {
+        final gone = await cloud.reach(
+          () => cloud.tellAttachments(source, content, attachments),
+        );
+        (_goneAttachments[file] ??= {}).addAll(gone);
+        return;
+      }
+      final kept = _keptAttachments[file] ??= {};
+      final added = attachments.inUse.keys.toSet().difference(kept);
+      if (added.isNotEmpty) {
+        await cloud.reach(() => cloud.restoreAttachments(added));
+        kept.addAll(added);
+      }
+    } catch (e) {
+      // The next time the vault is opened or saved does it as well. Only the
+      // type, as the message can contain the response.
+      _logger.info('Unable to tell about attachments. (${e.runtimeType})');
+    }
+  }
+
+  static bool _isInAuthPassCloud(FileSource source) =>
+      source is FileSourceCloudStorage &&
+      source.provider is AuthPassCloudProvider;
+
+  void _tellSavedAttachments(
+    KdbxFile file,
+    FileSource source,
+    FileContent saved,
+  ) {
+    final attachments = _savedAttachments[saved.content];
+    if (attachments != null) {
+      // Saving somewhere else gets here twice.
+      _savedAttachments[saved.content] = null;
+      unawaited(_tellAttachments(file, source, saved, attachments));
     }
   }
 
@@ -4109,6 +4169,7 @@ class KdbxBloc {
         rethrow;
       }
       elapsed.stop();
+      _tellSavedAttachments(file, fileSource, ret);
       await _syncAutofillMirrorAfterSave(file, ret.content);
       analytics.events.trackSave();
       analytics.trackTiming('saveFile', elapsed.elapsedMilliseconds);
@@ -4369,6 +4430,7 @@ class KdbxBloc {
         newFile.fileSource: newFile,
       }),
     );
+    _tellSavedAttachments(newFile.kdbxFile, output, fileContent);
     // Only the file which was left can have another password.
     _possibleCredentials[newFile.kdbxFile] = null;
     // Quick unlock is keyed by file source, so it has to follow the move.
@@ -4754,41 +4816,23 @@ class KdbxBloc {
   /// [AuthPassCloudProvider.loadAttachment] throws.
   Future<Uint8List> readAttachment(KdbxBinary binary) async {
     final info = attachmentInfo(binary);
-    if (info == null) {
-      return binary.value;
-    }
-    final provider = cloudStorageBloc.availableCloudStorage
-        .whereType<AuthPassCloudProvider>()
-        .single;
-    return await provider.reach(() => provider.loadAttachment(info));
+    return info == null ? binary.value : await readCloudAttachment(info);
   }
+
+  /// Like [readAttachment], also for one which is no longer in a vault.
+  Future<Uint8List> readCloudAttachment(AuthPassExternalAttachment info) async {
+    final cloud = authPassCloud!;
+    return await cloud.reach(() => cloud.loadAttachment(info));
+  }
+
+  AuthPassCloudProvider? get authPassCloud => cloudStorageBloc
+      .availableCloudStorage
+      .whereType<AuthPassCloudProvider>()
+      .firstOrNull;
 
   /// Returns null if the content of the attachment is in the vault.
-  AuthPassExternalAttachment? attachmentInfo(KdbxBinary binary) {
-    if (!attachmentIsFromCloud(binary)) {
-      return null;
-    }
-    final data = binary.value.sublist(
-      AuthPassExternalAttachment.prefixIdentifierBytes.length,
-    );
-    try {
-      final infoJson = json.decode(utf8.decode(data)) as Map<String, dynamic>;
-      return AuthPassExternalAttachment.fromJson(infoJson);
-    } catch (e) {
-      // Another file which only starts the same. Without the message, as it can
-      // quote the key.
-      _logger.warning('Not a valid cloud attachment. (${e.runtimeType})');
-      return null;
-    }
-  }
-
-  bool attachmentIsFromCloud(KdbxBinary binary) {
-    final cloudId = AuthPassExternalAttachment.prefixIdentifierBytes;
-    if (binary.value.length < cloudId.length) {
-      return false;
-    }
-    return ByteUtils.eq(binary.value.sublist(0, cloudId.length), cloudId);
-  }
+  AuthPassExternalAttachment? attachmentInfo(KdbxBinary binary) =>
+      AuthPassExternalAttachment.of(binary);
 }
 
 extension KdbxFileUnsavedChanges on KdbxFile {
