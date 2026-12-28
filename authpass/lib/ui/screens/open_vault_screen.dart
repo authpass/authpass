@@ -18,6 +18,7 @@ import 'package:authpass/cloud_storage/webdav/webdav_provider.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/ui/screens/cloud/cloud_vaults_screen.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/mobile_file_picker.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
@@ -107,6 +108,10 @@ class _OpenVaultScreenState extends State<OpenVaultScreen> {
   }
 
   Future<void> _loadFromCloudStorage(CloudStorageProvider cs) async {
+    if (cs is AuthPassCloudProvider) {
+      await Navigator.of(context).push(CloudVaultsScreen.route(cs));
+      return;
+    }
     final source = await Navigator.of(
       context,
     ).push(CloudStorageSelector.route(cs, CloudStorageOpenConfig()));

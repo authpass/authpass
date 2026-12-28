@@ -223,6 +223,20 @@ void main() {
     },
   );
 
+  test('what AuthPass Cloud has is a fixed name', () async {
+    final analytics = create();
+    await analytics.start(AppData());
+    CloudVaultsFound.values.forEach(analytics.trackCloudVaults);
+    await pumpEventQueue();
+    expect(
+      hits
+          .map((hit) => hit.bodyFields)
+          .where((fields) => fields['e_c'] == 'cloud')
+          .map((fields) => '${fields['e_a']} ${fields['e_n']}'),
+      ['vaults none', 'vaults one', 'vaults several', 'vaults failed'],
+    );
+  });
+
   test('steps of the first vault are fixed names', () async {
     final analytics = create();
     await analytics.start(AppData((b) => b..onboardingStep = 'typeWords'));
