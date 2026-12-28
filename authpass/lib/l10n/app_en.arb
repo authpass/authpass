@@ -5099,6 +5099,339 @@
   "@preferenceAuthPassCloudAttachmentSubtitle": {
     "description": "Below preferenceAuthPassCloudAttachmentTitle."
   },
+  "cloudAttachmentsTitle": "Attachments in AuthPass Cloud",
+  "@cloudAttachmentsTitle": {
+    "description": "Leads to a page in the settings, which has the title cloudAttachmentsPageTitle. It lists the files which somebody has attached to entries and which AuthPass Cloud stores, and lets them delete those they no longer need."
+  },
+  "cloudAttachmentsPageTitle": "Cloud attachments",
+  "@cloudAttachmentsPageTitle": {
+    "description": "Title above the page to which cloudAttachmentsTitle leads. Has to be short, or else it is cut off on a phone."
+  },
+  "cloudAttachmentsSubtitle": "See what is there, and delete what you no longer need",
+  "@cloudAttachmentsSubtitle": {
+    "description": "Below cloudAttachmentsTitle, where the settings lead to the page."
+  },
+  "cloudAttachmentsSum": "{count, plural, =1{1 file} other{{count} files}}, {size}",
+  "@cloudAttachmentsSum": {
+    "description": "On the page cloudAttachmentsTitle. How many files there are and how large they are together.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      },
+      "size": {
+        "type": "String",
+        "example": "31.2 MB"
+      }
+    }
+  },
+  "cloudAttachmentsEncrypted": "Encrypted: AuthPass Cloud knows neither their names nor what is in them.",
+  "@cloudAttachmentsEncrypted": {
+    "description": "On the page cloudAttachmentsTitle. Below cloudAttachmentsSum. “Their” are the files."
+  },
+  "cloudAttachmentsOldNames": "Encrypted: AuthPass Cloud can’t see what is in them. It still has {count, plural, =1{the name of 1 older file} other{the names of {count} older files}}, and forgets each one once it is saved in its vault.",
+  "@cloudAttachmentsOldNames": {
+    "description": "In place of cloudAttachmentsEncrypted, as long as AuthPass Cloud has names which older versions of AuthPass have sent. AuthPass moves them into the vaults.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudAttachmentsEmpty": "There are no attachments in AuthPass Cloud. When you add one to an entry, it shows up here.",
+  "@cloudAttachmentsEmpty": {
+    "description": "On the page cloudAttachmentsTitle. Shown if there is nothing to list."
+  },
+  "cloudAttachmentsOffline": "There is no connection to AuthPass Cloud. These are the attachments your open vaults know. You can delete files once you are connected again.",
+  "@cloudAttachmentsOffline": {
+    "description": "On the page cloudAttachmentsTitle. Above the list, which then only has what the vaults know."
+  },
+  "cloudAttachmentsSignedOut": "Sign in to AuthPass Cloud to see your attachments there.",
+  "@cloudAttachmentsSignedOut": {
+    "description": "On the page cloudAttachmentsTitle. Shown instead of the list, with the button saveSignInButton."
+  },
+  "cloudAttachmentsFailed": "The list couldn’t be loaded.",
+  "@cloudAttachmentsFailed": {
+    "description": "On the page cloudAttachmentsTitle. Shown instead of the list after an unexpected problem, with the button cloudAttachmentsRetry."
+  },
+  "cloudAttachmentsRetry": "Try again",
+  "@cloudAttachmentsRetry": {
+    "description": "On the page cloudAttachmentsTitle. Button which loads the list again."
+  },
+  "cloudAttachmentsUnused": "Not used any more",
+  "@cloudAttachmentsUnused": {
+    "description": "On the page cloudAttachmentsTitle. Heading above files which can be deleted. cloudAttachmentsUnusedText explains it."
+  },
+  "cloudAttachmentsUnusedText": "No open vault has them any more, and AuthPass Cloud knows no other vault which does.",
+  "@cloudAttachmentsUnusedText": {
+    "description": "On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsUnused."
+  },
+  "cloudAttachmentsDeleteAll": "{count, plural, =1{Delete it} =2{Delete both} other{Delete all {count}}}",
+  "@cloudAttachmentsDeleteAll": {
+    "description": "On the page cloudAttachmentsTitle. Button beside the heading cloudAttachmentsUnused. Leads to the dialog cloudAttachmentsDeleteTitle.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "cloudAttachmentsEarlier": "Only in earlier versions",
+  "@cloudAttachmentsEarlier": {
+    "description": "On the page cloudAttachmentsTitle. Heading above files which are only in the history of an entry. cloudAttachmentsEarlierText explains it."
+  },
+  "cloudAttachmentsEarlierText": "They were removed from the entry, but its history can still bring them back.",
+  "@cloudAttachmentsEarlierText": {
+    "description": "On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsEarlier."
+  },
+  "cloudAttachmentsChoose": "Choose",
+  "@cloudAttachmentsChoose": {
+    "description": "On the page cloudAttachmentsTitle. Button beside the heading cloudAttachmentsEarlier. Leads to a dialog to choose what to delete."
+  },
+  "cloudAttachmentsInUse": "In use",
+  "@cloudAttachmentsInUse": {
+    "description": "On the page cloudAttachmentsTitle. Heading above files which an entry has."
+  },
+  "cloudAttachmentsClosed": "From vaults which are not open",
+  "@cloudAttachmentsClosed": {
+    "description": "On the page cloudAttachmentsTitle. Heading above a list of vaults, with the number of files in each."
+  },
+  "cloudAttachmentsClosedText": "Open the vault to see their names, and which of them it still uses.",
+  "@cloudAttachmentsClosedText": {
+    "description": "On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsClosed. “Their” are the files."
+  },
+  "cloudAttachmentsOtherVault": "A vault which this device doesn’t know",
+  "@cloudAttachmentsOtherVault": {
+    "description": "On the page cloudAttachmentsTitle. Instead of the name of a vault, below the heading cloudAttachmentsClosed. For example, somebody else has shared the vault, and this device doesn’t know it any more."
+  },
+  "cloudAttachmentsOpenVault": "Open vault",
+  "@cloudAttachmentsOpenVault": {
+    "description": "On the page cloudAttachmentsTitle. Button beside a vault below the heading cloudAttachmentsClosed."
+  },
+  "cloudAttachmentsUnknown": "Not in your open vaults",
+  "@cloudAttachmentsUnknown": {
+    "description": "On the page cloudAttachmentsTitle. Heading above files which none of the open vaults knows. cloudAttachmentsUnknownText explains it."
+  },
+  "cloudAttachmentsUnknownText": "Maybe a vault outside of AuthPass Cloud still uses them, for example one on a computer.",
+  "@cloudAttachmentsUnknownText": {
+    "description": "On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsUnknown, and in the dialog about such a file."
+  },
+  "cloudAttachmentsUnknownFile": "Unknown file",
+  "@cloudAttachmentsUnknownFile": {
+    "description": "On the page cloudAttachmentsTitle. Instead of the name of a file."
+  },
+  "cloudAttachmentsDeletedTitle": "Deleted",
+  "@cloudAttachmentsDeletedTitle": {
+    "description": "On the page cloudAttachmentsTitle. Leads to the files which were deleted and can still be brought back."
+  },
+  "cloudAttachmentsDeletedText": "{count, plural, =1{1 file} other{{count} files}}, kept for 30 days",
+  "@cloudAttachmentsDeletedText": {
+    "description": "On the page cloudAttachmentsTitle. Below cloudAttachmentsDeletedTitle.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "cloudAttachmentsGoneOn": "Gone on {date}",
+  "@cloudAttachmentsGoneOn": {
+    "description": "On the page cloudAttachmentsTitle. Below a deleted file. From this day on, nobody can bring it back.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "Jan 27, 2027"
+      }
+    }
+  },
+  "cloudAttachmentsRestore": "Bring back",
+  "@cloudAttachmentsRestore": {
+    "description": "On the page cloudAttachmentsTitle. Button beside a deleted file."
+  },
+  "cloudAttachmentsRestored": "{count, plural, =1{The file is back} other{{count} files are back}}",
+  "@cloudAttachmentsRestored": {
+    "description": "On the page cloudAttachmentsTitle. Short message after bringing back deleted files.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "cloudAttachmentsDeleted": "{count, plural, =1{1 file deleted} other{{count} files deleted}}",
+  "@cloudAttachmentsDeleted": {
+    "description": "On the page cloudAttachmentsTitle. Short message after deleting files, with the button undoButtonLabel.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "cloudAttachmentsStillNeeded": "{count, plural, =1{1 file wasn’t deleted} other{{count} files weren’t deleted}}, because a vault might still need it",
+  "@cloudAttachmentsStillNeeded": {
+    "description": "On the page cloudAttachmentsTitle. Short message after deleting files.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "cloudAttachmentsEarlierOf": "Earlier version of {entry}",
+  "@cloudAttachmentsEarlierOf": {
+    "description": "On the page cloudAttachmentsTitle. Below the name of a file which only the history of an entry has.",
+    "placeholders": {
+      "entry": {
+        "type": "String",
+        "example": "Passport"
+      }
+    }
+  },
+  "cloudAttachmentsWasIn": "Was in {entry}",
+  "@cloudAttachmentsWasIn": {
+    "description": "On the page cloudAttachmentsTitle. Below the name of a file which no entry has any more.",
+    "placeholders": {
+      "entry": {
+        "type": "String",
+        "example": "Passport"
+      }
+    }
+  },
+  "cloudAttachmentsInfoInUse": "The entry “{entry}” has this file. To delete it, remove it from the entry first.",
+  "@cloudAttachmentsInfoInUse": {
+    "description": "On the page cloudAttachmentsTitle. In the dialog about a file.",
+    "placeholders": {
+      "entry": {
+        "type": "String",
+        "example": "Passport"
+      }
+    }
+  },
+  "cloudAttachmentsInfoNotSaved": "It was removed from the entry “{entry}”, but the vault isn’t saved yet.",
+  "@cloudAttachmentsInfoNotSaved": {
+    "description": "About a file in AuthPass Cloud, in place of cloudAttachmentsInfoInUse: the vault as it is stored still has it in the entry, so it can't be deleted yet.",
+    "placeholders": {
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAttachmentsInfoEarlier": "It was removed from the entry “{entry}”. An earlier version of the entry still has it.",
+  "@cloudAttachmentsInfoEarlier": {
+    "description": "On the page cloudAttachmentsTitle. In the dialog about a file.",
+    "placeholders": {
+      "entry": {
+        "type": "String",
+        "example": "Passport"
+      }
+    }
+  },
+  "cloudAttachmentsInfoUnused": "It was in the entry “{entry}”. No open vault has it any more.",
+  "@cloudAttachmentsInfoUnused": {
+    "description": "On the page cloudAttachmentsTitle. In the dialog about a file.",
+    "placeholders": {
+      "entry": {
+        "type": "String",
+        "example": "Passport"
+      }
+    }
+  },
+  "cloudAttachmentsInfoNoEntry": "No open vault has it any more. Nothing tells in which entry it was.",
+  "@cloudAttachmentsInfoNoEntry": {
+    "description": "About a file in AuthPass Cloud, in place of cloudAttachmentsInfoUnused, if the vault only knows its name."
+  },
+  "cloudAttachmentsInfoUnknown": "None of your open vaults knows this file. Maybe a vault outside of AuthPass Cloud still uses it, for example one on a computer.",
+  "@cloudAttachmentsInfoUnknown": {
+    "description": "About a file in AuthPass Cloud from the section cloudAttachmentsUnknown."
+  },
+  "cloudAttachmentsInfoSavedState": "AuthPass Cloud keeps an earlier state of the vault which still has this file.",
+  "@cloudAttachmentsInfoSavedState": {
+    "description": "On the page cloudAttachmentsTitle. In the dialog about a file. AuthPass Cloud keeps some of the versions of a vault which were saved before."
+  },
+  "cloudAttachmentsInfoNotYet": "It can’t be deleted yet. Either it was added less than a day ago, or AuthPass Cloud doesn’t know yet whether a vault still needs it. It knows once you have saved your vaults with the current version of AuthPass.",
+  "@cloudAttachmentsInfoNotYet": {
+    "description": "On the page cloudAttachmentsTitle. In the dialog about a file, instead of a button to delete it."
+  },
+  "cloudAttachmentsSize": "Size",
+  "@cloudAttachmentsSize": {
+    "description": "On the page cloudAttachmentsTitle. Label above the size of a file in AuthPass Cloud."
+  },
+  "cloudAttachmentsAdded": "Added",
+  "@cloudAttachmentsAdded": {
+    "description": "On the page cloudAttachmentsTitle. Label above the day on which the file was added."
+  },
+  "cloudAttachmentsSeen": "Last seen in a vault",
+  "@cloudAttachmentsSeen": {
+    "description": "On the page cloudAttachmentsTitle. Label above the day on which AuthPass last found the file in a vault."
+  },
+  "cloudAttachmentsShowEntry": "Show entry",
+  "@cloudAttachmentsShowEntry": {
+    "description": "On the page cloudAttachmentsTitle. Button in the dialog about a file. Leads to the entry which has it."
+  },
+  "cloudAttachmentsDeleteTitle": "{count, plural, =1{Delete the attachment?} other{Delete attachments?}}",
+  "@cloudAttachmentsDeleteTitle": {
+    "description": "On the page cloudAttachmentsTitle. Title of the dialog before files are deleted. With several files, somebody can choose some of them.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "cloudAttachmentsDeleteEarlier": "Earlier versions of “{entry}” still show its name, but can no longer open it.",
+  "@cloudAttachmentsDeleteEarlier": {
+    "description": "On the page cloudAttachmentsTitle. In the dialog cloudAttachmentsDeleteTitle.",
+    "placeholders": {
+      "entry": {
+        "type": "String",
+        "example": "Passport"
+      }
+    }
+  },
+  "cloudAttachmentsDeleteUnused": "If another vault or an older copy of yours still has it, it can no longer open the file.",
+  "@cloudAttachmentsDeleteUnused": {
+    "description": "On the page cloudAttachmentsTitle. In the dialog cloudAttachmentsDeleteTitle."
+  },
+  "cloudAttachmentsDeleteUnknown": "If a vault somewhere else still has it, that vault can no longer open the file.",
+  "@cloudAttachmentsDeleteUnknown": {
+    "description": "On the page cloudAttachmentsTitle. In the dialog cloudAttachmentsDeleteTitle, for a file which no open vault knows."
+  },
+  "cloudAttachmentsDeleteUntil": "You can bring back what you delete until {date}. If another vault still uses a file, open that vault before then, and AuthPass brings the file back.",
+  "@cloudAttachmentsDeleteUntil": {
+    "description": "On the page cloudAttachmentsTitle. In the dialog cloudAttachmentsDeleteTitle.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "Jan 27, 2027"
+      }
+    }
+  },
+  "sizeKilobytes": "{size} KB",
+  "@sizeKilobytes": {
+    "description": "The size of a file in kilobytes.",
+    "placeholders": {
+      "size": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "340"
+      }
+    }
+  },
+  "sizeMegabytes": "{size} MB",
+  "@sizeMegabytes": {
+    "description": "The size of a file in megabytes.",
+    "placeholders": {
+      "size": {
+        "type": "double",
+        "format": "decimalPatternDigits",
+        "optionalParameters": {
+          "decimalDigits": 1
+        },
+        "example": "2.4"
+      }
+    }
+  },
   "shareCodeInputDialogTitle": "Input Secret Share Code",
   "@shareCodeInputDialogTitle": {
     "description": "input dialog for inputting secret share code to access password file in AuthPassCloud"

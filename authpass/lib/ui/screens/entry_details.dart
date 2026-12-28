@@ -1340,6 +1340,27 @@ Future<T?> _withAttachment<T>(
   }
 }
 
+/// Opens an attachment with another program, and says why if it can't be
+/// loaded.
+Future<void> openAttachment(
+  NavigatorState navigator,
+  @NonNls String name,
+  Future<Uint8List> Function() read,
+) async {
+  final bytes = await _withAttachment(navigator, read);
+  if (bytes == null) {
+    return;
+  }
+  final f = await PathUtils().saveToTempDirectory(
+    bytes,
+    dirPrefix: 'openbinary',
+    fileName: name,
+  );
+  // Neither the path nor the message, which can have the name.
+  final result = await OpenFile.open(f.path);
+  _logger.fine('finished opening ${result.type}');
+}
+
 /// An attachment in a list. Tapping it shows what can be done with it.
 class AttachmentTile extends StatelessWidget {
   const AttachmentTile({
@@ -1408,18 +1429,12 @@ class AttachmentBottomSheet extends StatelessWidget {
           onTap: () async {
             analytics.events.trackAttachmentAction('open');
             Navigator.of(context).pop();
-            final bytes = await _read(context);
-            if (bytes == null) {
-              return;
-            }
-            final f = await PathUtils().saveToTempDirectory(
-              bytes,
-              dirPrefix: 'openbinary',
-              fileName: attachment.key.key,
+            final kdbxBloc = context.read<KdbxBloc>();
+            await openAttachment(
+              Navigator.of(context),
+              attachment.key.key,
+              () => kdbxBloc.readAttachment(attachment.value),
             );
-            // Neither the path nor the message, which can have the name.
-            final result = await OpenFile.open(f.path);
-            _logger.fine('finished opening ${result.type}');
           },
         ),
         // Linux has nothing to share files with.

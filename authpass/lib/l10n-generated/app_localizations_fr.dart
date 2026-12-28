@@ -4280,6 +4280,280 @@ class AppLocalizationsFr extends AppLocalizations {
       'Stocker séparément les pièces jointes chiffrées sur AuthPass Cloud.';
 
   @override
+  String get cloudAttachmentsTitle => 'Attachments in AuthPass Cloud';
+
+  @override
+  String get cloudAttachmentsPageTitle => 'Cloud attachments';
+
+  @override
+  String get cloudAttachmentsSubtitle =>
+      'See what is there, and delete what you no longer need';
+
+  @override
+  String cloudAttachmentsSum(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0, $size';
+  }
+
+  @override
+  String get cloudAttachmentsEncrypted =>
+      'Encrypted: AuthPass Cloud knows neither their names nor what is in them.';
+
+  @override
+  String cloudAttachmentsOldNames(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'the names of $count older files',
+      one: 'the name of 1 older file',
+    );
+    return 'Encrypted: AuthPass Cloud can’t see what is in them. It still has $_temp0, and forgets each one once it is saved in its vault.';
+  }
+
+  @override
+  String get cloudAttachmentsEmpty =>
+      'There are no attachments in AuthPass Cloud. When you add one to an entry, it shows up here.';
+
+  @override
+  String get cloudAttachmentsOffline =>
+      'There is no connection to AuthPass Cloud. These are the attachments your open vaults know. You can delete files once you are connected again.';
+
+  @override
+  String get cloudAttachmentsSignedOut =>
+      'Sign in to AuthPass Cloud to see your attachments there.';
+
+  @override
+  String get cloudAttachmentsFailed => 'The list couldn’t be loaded.';
+
+  @override
+  String get cloudAttachmentsRetry => 'Try again';
+
+  @override
+  String get cloudAttachmentsUnused => 'Not used any more';
+
+  @override
+  String get cloudAttachmentsUnusedText =>
+      'No open vault has them any more, and AuthPass Cloud knows no other vault which does.';
+
+  @override
+  String cloudAttachmentsDeleteAll(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete all $count',
+      two: 'Delete both',
+      one: 'Delete it',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudAttachmentsEarlier => 'Only in earlier versions';
+
+  @override
+  String get cloudAttachmentsEarlierText =>
+      'They were removed from the entry, but its history can still bring them back.';
+
+  @override
+  String get cloudAttachmentsChoose => 'Choose';
+
+  @override
+  String get cloudAttachmentsInUse => 'In use';
+
+  @override
+  String get cloudAttachmentsClosed => 'From vaults which are not open';
+
+  @override
+  String get cloudAttachmentsClosedText =>
+      'Open the vault to see their names, and which of them it still uses.';
+
+  @override
+  String get cloudAttachmentsOtherVault =>
+      'A vault which this device doesn’t know';
+
+  @override
+  String get cloudAttachmentsOpenVault => 'Open vault';
+
+  @override
+  String get cloudAttachmentsUnknown => 'Not in your open vaults';
+
+  @override
+  String get cloudAttachmentsUnknownText =>
+      'Maybe a vault outside of AuthPass Cloud still uses them, for example one on a computer.';
+
+  @override
+  String get cloudAttachmentsUnknownFile => 'Unknown file';
+
+  @override
+  String get cloudAttachmentsDeletedTitle => 'Deleted';
+
+  @override
+  String cloudAttachmentsDeletedText(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0, kept for 30 days';
+  }
+
+  @override
+  String cloudAttachmentsGoneOn(String date) {
+    return 'Gone on $date';
+  }
+
+  @override
+  String get cloudAttachmentsRestore => 'Bring back';
+
+  @override
+  String cloudAttachmentsRestored(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files are back',
+      one: 'The file is back',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudAttachmentsDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files deleted',
+      one: '1 file deleted',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudAttachmentsStillNeeded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files weren’t deleted',
+      one: '1 file wasn’t deleted',
+    );
+    return '$_temp0, because a vault might still need it';
+  }
+
+  @override
+  String cloudAttachmentsEarlierOf(String entry) {
+    return 'Earlier version of $entry';
+  }
+
+  @override
+  String cloudAttachmentsWasIn(String entry) {
+    return 'Was in $entry';
+  }
+
+  @override
+  String cloudAttachmentsInfoInUse(String entry) {
+    return 'The entry “$entry” has this file. To delete it, remove it from the entry first.';
+  }
+
+  @override
+  String cloudAttachmentsInfoNotSaved(String entry) {
+    return 'It was removed from the entry “$entry”, but the vault isn’t saved yet.';
+  }
+
+  @override
+  String cloudAttachmentsInfoEarlier(String entry) {
+    return 'It was removed from the entry “$entry”. An earlier version of the entry still has it.';
+  }
+
+  @override
+  String cloudAttachmentsInfoUnused(String entry) {
+    return 'It was in the entry “$entry”. No open vault has it any more.';
+  }
+
+  @override
+  String get cloudAttachmentsInfoNoEntry =>
+      'No open vault has it any more. Nothing tells in which entry it was.';
+
+  @override
+  String get cloudAttachmentsInfoUnknown =>
+      'None of your open vaults knows this file. Maybe a vault outside of AuthPass Cloud still uses it, for example one on a computer.';
+
+  @override
+  String get cloudAttachmentsInfoSavedState =>
+      'AuthPass Cloud keeps an earlier state of the vault which still has this file.';
+
+  @override
+  String get cloudAttachmentsInfoNotYet =>
+      'It can’t be deleted yet. Either it was added less than a day ago, or AuthPass Cloud doesn’t know yet whether a vault still needs it. It knows once you have saved your vaults with the current version of AuthPass.';
+
+  @override
+  String get cloudAttachmentsSize => 'Size';
+
+  @override
+  String get cloudAttachmentsAdded => 'Added';
+
+  @override
+  String get cloudAttachmentsSeen => 'Last seen in a vault';
+
+  @override
+  String get cloudAttachmentsShowEntry => 'Show entry';
+
+  @override
+  String cloudAttachmentsDeleteTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete attachments?',
+      one: 'Delete the attachment?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudAttachmentsDeleteEarlier(String entry) {
+    return 'Earlier versions of “$entry” still show its name, but can no longer open it.';
+  }
+
+  @override
+  String get cloudAttachmentsDeleteUnused =>
+      'If another vault or an older copy of yours still has it, it can no longer open the file.';
+
+  @override
+  String get cloudAttachmentsDeleteUnknown =>
+      'If a vault somewhere else still has it, that vault can no longer open the file.';
+
+  @override
+  String cloudAttachmentsDeleteUntil(String date) {
+    return 'You can bring back what you delete until $date. If another vault still uses a file, open that vault before then, and AuthPass brings the file back.';
+  }
+
+  @override
+  String sizeKilobytes(int size) {
+    final intl.NumberFormat sizeNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String sizeString = sizeNumberFormat.format(size);
+
+    return '$sizeString KB';
+  }
+
+  @override
+  String sizeMegabytes(double size) {
+    final intl.NumberFormat sizeNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+          locale: localeName,
+          decimalDigits: 1,
+        );
+    final String sizeString = sizeNumberFormat.format(size);
+
+    return '$sizeString MB';
+  }
+
+  @override
   String get shareCodeInputDialogTitle => 'Saisir le code de partage secret';
 
   @override
