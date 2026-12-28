@@ -28,6 +28,7 @@ release notes. Untagged entries go everywhere.
 * [ios, linux, macos, windows] Google Drive: a new vault shows its name, no longer a long ID.
 * [ios, linux, macos, windows] Without a connection, AuthPass says how old the copy of your vault is, and loads the current one later.
 * [ios, linux, macos, windows] Signing in to AuthPass Cloud notices typos in your email address, and says when you can ask for another email.
+* Before your first mail address, AuthPass says how mail differs from your vault.
 * [ios, macos] OneDrive: AuthPass asks you to sign in again when your sign-in has expired.
 * [ios, linux, macos, windows] Signing out of Dropbox, OneDrive or WebDAV also deletes the saved sign-in.
 * [ios, linux, macos, web, windows] Attachments in AuthPass Cloud open on every device, also if the setting for them is off there.
