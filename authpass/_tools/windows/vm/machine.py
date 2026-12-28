@@ -16,6 +16,7 @@ import desktop
 HERE = Path(__file__).resolve().parent
 PURPOSE = "authpass-windows-gui-v1"
 PREFIX = "AuthPass-GUI-"
+COMMANDS_ROLE = "AuthPassTestMachineCommands"
 
 
 def render(minutes):
@@ -34,9 +35,9 @@ def render(minutes):
     return template.replace(marker, textwrap.indent(script.rstrip(), " " * 10))
 
 
-def aws(region, *args):
+def aws(region, *args, env=None):
     cmd = ["aws", "--region", region, "--output", "json", "--no-cli-pager", *args]
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=100)
+    p = subprocess.run(cmd, capture_output=True, text=True, timeout=100, env=env)
     if p.returncode:
         raise RuntimeError(p.stderr.strip()[:800] or "AWS CLI request failed")
     return json.loads(p.stdout or "{}")
@@ -66,17 +67,58 @@ def instance(state, stack):
     return info
 
 
+class CommandsRole:
+    """Sends commands with the role of commands-role.yml, if the account has it.
+
+    Systems Manager refuses commands 12 hours after `aws login`, even though the
+    sign-in is still valid. The role doesn't have that limit.
+    """
+
+    def __init__(self):
+        self.env = None
+        self.renew = 0
+
+    def environment(self, state):
+        if time.time() < self.renew:
+            return self.env
+        account = state["stack"].split(":")[4]
+        try:
+            keys = aws(state["region"], "sts", "assume-role", "--role-arn",
+                       f"arn:aws:iam::{account}:role/{COMMANDS_ROLE}",
+                       "--role-session-name", PREFIX + state["token"])["Credentials"]
+        except RuntimeError as err:
+            # AWS says the same about a missing role.
+            if "AccessDenied" not in str(err):
+                raise
+            print("No role for commands, so they end 12 hours after the sign-in. See README.md.")
+            self.env = None
+        else:
+            self.env = {k: v for k, v in os.environ.items()
+                        if k not in ("AWS_PROFILE", "AWS_DEFAULT_PROFILE")}
+            self.env.update(AWS_ACCESS_KEY_ID=keys["AccessKeyId"],
+                            AWS_SECRET_ACCESS_KEY=keys["SecretAccessKey"],
+                            AWS_SESSION_TOKEN=keys["SessionToken"])
+        # The keys are valid for an hour.
+        self.renew = time.time() + 45 * 60
+        return self.env
+
+
+commands_role = CommandsRole()
+
+
 def command(state, node, script, timeout=90):
     region = state["region"]
     params = json.dumps({"commands": [script], "executionTimeout": [str(max(30, timeout))]})
     sent = aws(region, "ssm", "send-command", "--document-name", "AWS-RunPowerShellScript",
-               "--instance-ids", node, "--parameters", params, "--timeout-seconds", "60")
+               "--instance-ids", node, "--parameters", params, "--timeout-seconds", "60",
+               env=commands_role.environment(state))
     end = time.monotonic() + timeout + 30
     while time.monotonic() < end:
         time.sleep(3)
         try:
             r = aws(region, "ssm", "get-command-invocation", "--command-id",
-                    sent["Command"]["CommandId"], "--instance-id", node)
+                    sent["Command"]["CommandId"], "--instance-id", node,
+                    env=commands_role.environment(state))
         except RuntimeError as err:
             if "InvocationDoesNotExist" in str(err):
                 continue
@@ -84,7 +126,7 @@ def command(state, node, script, timeout=90):
         if r["Status"] == "Success":
             return r["StandardOutputContent"].strip()
         if r["Status"] not in ("Pending", "InProgress", "Delayed"):
-            raise RuntimeError(f"SSM {r['Status']}: {r['StandardErrorContent'][:700]}")
+            raise RuntimeError(f"SSM {r['Status']}: {r['StatusDetails']} {r['StandardErrorContent'][:700]}")
     raise TimeoutError("SSM command timed out")
 
 

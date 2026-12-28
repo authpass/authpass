@@ -5,6 +5,7 @@ import 'dart:io' show HttpHeaders, HttpStatus;
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/google_drive/google_authorization.dart';
 import 'package:authpass/cloud_storage/google_drive/google_drive_chosen_provider.dart';
+import 'package:authpass/utils/connection_error.dart';
 import 'package:http/http.dart';
 import 'package:logging/logging.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
@@ -125,6 +126,11 @@ class _GooglePlayClient extends BaseClient {
   /// Google Play services renew a token in time, so never keep it for long.
   static const _keep = Duration(minutes: 1);
 
+  /// An empty page on the server which also has the vaults.
+  @NonNls
+  static final _reachable = Uri.https('www.googleapis.com', '/generate_204');
+  static const _reachTimeout = Duration(seconds: 5);
+
   final GoogleAuthorization authorization;
   final String? account;
   final Future<Never> Function() onAccessLost;
@@ -144,7 +150,7 @@ class _GooglePlayClient extends BaseClient {
             !now.isBefore(since) &&
             now.difference(since) < _keep
         ? known
-        : _token = authorization.token(account);
+        : _token = _askForToken();
     if (!identical(token, known)) {
       _since = now;
     }
@@ -156,6 +162,29 @@ class _GooglePlayClient extends BaseClient {
     } on Exception {
       _forgetToken(token);
       rethrow;
+    }
+  }
+
+  /// Once their token expired, Google Play services also say without a
+  /// connection that the user has to sign in. Believing that would forget the
+  /// sign-in, so look first whether Google can be reached.
+  Future<String> _askForToken() async {
+    try {
+      return await authorization.token(account);
+    } on StorageSignInRequiredException {
+      await _reachGoogle();
+    }
+    // The connection can just have come back.
+    return await authorization.token(account);
+  }
+
+  /// Throws if there is no connection to Google. A page of a firewall or of a
+  /// wireless network has another status.
+  Future<void> _reachGoogle() async {
+    final response = await _inner.get(_reachable).timeout(_reachTimeout);
+    if (response.statusCode != HttpStatus.noContent) {
+      _logger.info('Something else answers (${response.statusCode}).');
+      throw const NoConnectionException();
     }
   }
 

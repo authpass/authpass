@@ -28,6 +28,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
+import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/android_vault_lock.dart';
@@ -437,6 +438,10 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
             }
             await lock.lock(token, forFilePicker: forFilePicker);
           },
+          onEdit: (entry) => MainAppScaffold.editEntry(
+            _navigatorKey?.currentState,
+            entry,
+          ),
         );
       } else if (kDebugMode && ping) {
         _engineProbe = AndroidEngineProbe(_deps.kdbxBloc);
@@ -454,6 +459,10 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         unawaited(_macPasskeys?.listen());
         unawaited(_waitingPasskeys.resume());
         unawaited(_deps.analytics.collectAutofillOutcomes());
+        if (!AndroidPopupSession.isAutofill) {
+          // Its timer stands still while the app or the device sleeps.
+          unawaited(PathUtils().deleteOldTempFiles());
+        }
       },
     );
     _appData = _deps.appDataBloc.store.cachedValue;
