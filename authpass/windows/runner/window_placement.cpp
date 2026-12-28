@@ -46,6 +46,9 @@ RECT Fit(RECT rect) {
 }  // namespace
 
 std::optional<WINDOWPLACEMENT> Load() {
+#ifdef AUTHPASS_PORTABLE
+  return std::nullopt;
+#else
   WINDOWPLACEMENT placement = {};
   DWORD size = sizeof(placement);
   if (RegGetValueW(HKEY_CURRENT_USER, kKey, kValue, RRF_RT_REG_BINARY, nullptr,
@@ -62,6 +65,7 @@ std::optional<WINDOWPLACEMENT> Load() {
   placement.flags = 0;
   placement.rcNormalPosition = Fit(placement.rcNormalPosition);
   return placement;
+#endif
 }
 
 void Show(HWND window, const std::optional<WINDOWPLACEMENT>& saved, int width,
@@ -85,11 +89,13 @@ void Show(HWND window, const std::optional<WINDOWPLACEMENT>& saved, int width,
 }
 
 void Save(HWND window) {
+#ifndef AUTHPASS_PORTABLE
   WINDOWPLACEMENT placement = {sizeof(placement)};
   if (GetWindowPlacement(window, &placement)) {
     RegSetKeyValueW(HKEY_CURRENT_USER, kKey, kValue, REG_BINARY, &placement,
                     sizeof(placement));
   }
+#endif
 }
 
 void LimitSize(HWND window, MINMAXINFO* info) {
