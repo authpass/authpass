@@ -189,8 +189,7 @@ does not apply to the extension.
   would need an older API for the check. Requiring macOS 15 for the connection
   alone is acceptable. Creating passkeys and Macs without Touch ID then need
   macOS 15.
-- *Apple Silicon:* the build script targets it, and the bundled Dart runtime
-  has no Intel code. The extension uses neither.
+- *Apple Silicon:* the build script targets it. The extension uses neither.
 
 **Sandbox and app group**
 

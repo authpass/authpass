@@ -222,7 +222,9 @@ Chrome ext ──native messaging──▶ authpass-bridge --native-host ─┤ 
 ```
 
 - **`authpass-bridge`** is one small Dart AOT binary inside the app bundle,
-  with two roles. `--mcp` is the stdio MCP server that Claude Code launches
+  with two roles. (Not possible on the Mac: Apple rejects apps with Dart's
+  own runtime, see the [S1 README](../../authpass/_tools/s1/README.md#why-the-helper-has-no-dart).
+  The helper is native since December 2026.) `--mcp` is the stdio MCP server that Claude Code launches
   (`package:dart_mcp`). The native host is what Chrome launches. Chrome runs
   the manifest's absolute path and passes the calling extension's origin as
   the first argument; the manifest cannot add arguments of its own. So the

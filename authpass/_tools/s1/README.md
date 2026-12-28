@@ -16,9 +16,8 @@ origin for testing. Never send secrets over this protocol.
 
 ## Socket peer check
 
-The launcher opens the App Group socket before replacing itself with the
-bundled Dart runtime. The Runner gets the peer's audit token directly from
-the accepted socket using Darwin's
+The launcher opens the App Group socket. The Runner gets the peer's audit
+token directly from the accepted socket using Darwin's
 [`LOCAL_PEERTOKEN`](https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/un.h)
 and passes it to Security.framework as
 [`kSecGuestAttributeAudit`](https://developer.apple.com/documentation/security/ksecguestattributeaudit).
@@ -27,12 +26,11 @@ location. Only then does it send a zero byte allowing the launcher to
 continue. The launcher reads the Runner's audit token from that same socket
 and requires the signing category, team, build's Runner identifier and enclosing
 app path. It uses `kSecGuestAttributeDynamicCode` to look up running code
-from inside the nested sandbox. Only a verified connection passes through `exec`.
-After the AOT program writes its ping, the Runner repeats the check for
-the runtime identifier and executable location before replying.
+from inside the nested sandbox. After the launcher writes its ping, the
+Runner repeats its check before replying.
 
 [PeerIdentity.swift](PeerIdentity.swift) uses the system-validated team
-`64ZPC769JY` and signing identifier for all three processes. It accepts
+`64ZPC769JY` and signing identifier for both processes. It accepts
 Developer ID, TestFlight and App Store validation categories. A local
 Apple Distribution upload package is not evidence of an installed Store
 signature. Follow the [installed build check](../chrome_fill/README.md#installed-testflight-and-mac-app-store-check)
@@ -41,7 +39,7 @@ Google's Developer ID signature.
 
 The signed tests cover an unrelated same-team group member, a copy of the
 genuine helper outside the app, and otherwise valid bundles with changed
-launcher, runtime or Runner signing identifiers. In the last case the
+launcher or Runner signing identifiers. In the last case the
 substitute Runner still acknowledges the genuine launcher. Each identifier
 test requires a signature rejection from the checking side. A failed
 connection alone cannot pass them.
@@ -71,20 +69,20 @@ can execute the binaries without Launch Services.
 
 | Signed S1 component | Architecture | Observed Mach-O minimum |
 |---|---|---|
-| Runner, native launcher and both copies of group.dylib | arm64 | 15.0 |
-| dartaotruntime | arm64 | 14.0 |
+| Runner, native launcher and group.dylib | arm64 | 15.0 |
 | FlutterMacOS.framework and App.framework in the Runner | arm64 | 12.0 |
-| bridge.dylib | arm64 | 10.15 |
 
-The SDK components already fit the 15.0 minimum. No custom Dart runtime
-build was needed. `build.sh` runs `check_platform.py` after signing to
-inspect both plists and all eight binaries with `lipo` and `vtool`. The
-check rejected a missing minimum, the old 27.0 target and an Intel binary
-in separate negative tests. The table describes build compatibility.
+The SDK components already fit the 15.0 minimum. `build.sh` runs
+`check_platform.py` after signing to inspect both plists and all five
+binaries with `lipo` and `vtool`. The check rejected a missing minimum,
+the old 27.0 target and an Intel binary in separate negative tests. The
+table describes build compatibility.
 **Execution was tested on macOS 27.0.1 only.** Repeat the browser tests on
 macOS 15 and 26 before release.
 
 ## Earlier connectivity results
+
+These are from the helper with the Dart runtime, see [below](#why-the-helper-has-no-dart).
 
 - macOS 27.0.1 (26A434), arm64, Flutter 3.50.3 / Dart 3.14.3 (the repo
   pins Flutter 3.50.0), Chrome for Testing 159.0.8154.112 headless. The Runner
@@ -121,52 +119,20 @@ macOS 15 and 26 before release.
   `invalid`. The helper accepts one exact JSON string per port and sends one
   byte over the socket (1 for ping, 2 for pong). Diagnostics go to stderr.
 
-## Why `dart compile exe` failed
+## Why the helper has no Dart
 
-Two independent failures occurred before Dart main on this Mac.
+The helper was a Dart program at first, in `S1Bridge.app` together with
+`dartaotruntime` of the Dart SDK. **Apple rejected AuthPass 1.10.0 for the
+Mac App Store on 2026-12-28**, because the app uses the private function
+`__dyld_find_unwind_sections`. That is part of the libunwind in
+`dartaotruntime`. An executable from `dart compile exe` contains the same
+runtime. Flutter's engine takes these functions from macOS and is fine.
 
-1. A bare executable in `Contents/MacOS` trapped in libsystem_secinit.
-   The signed Info.plist lacked CFBundleIdentifier. Passing an identifier
-   to codesign was insufficient. A nested `S1Bridge.app` fixed this.
-2. Even inside that bundle, macOS killed the signed executable (exit 137).
-   The kernel reported an invalid executable page with file `<nil>`,
-   `signed:0` and `wpmapped:1`. The outer signature verified on disk.
-
-In Dart 3.14.3, `otool -l` showed an `LC_NOTE` named `__dart_app_snap`
-pointing to a Mach-O dylib at byte 4734976. The nonzero offset selects
-[Dart's own loader](https://github.com/dart-lang/sdk/blob/a1c36d80a694895d4174b7229251261d7d524d2d/runtime/bin/snapshot_utils.cc#L338-L387).
-It [reserves non-executable memory](https://github.com/dart-lang/sdk/blob/a1c36d80a694895d4174b7229251261d7d524d2d/runtime/bin/macho_loader.cc#L288-L293)
-and [passes that address](https://github.com/dart-lang/sdk/blob/a1c36d80a694895d4174b7229251261d7d524d2d/runtime/bin/macho_loader.cc#L356-L405)
-to the [macOS file mapper](https://github.com/dart-lang/sdk/blob/a1c36d80a694895d4174b7229251261d7d524d2d/runtime/bin/file_macos.cc#L80-L159).
-For executable segments, the mapper copies bytes into that reservation and
-calls `mprotect` to make them executable. The existing reservation skips
-the fresh `mmap` branch. The copied pages lose their signed file backing.
-
-As a control, I extracted the 1131952-byte payload from the failed bare
-executable, signed it separately and passed it to a sandboxed, hardened
-`dartaotruntime`. It returned `pong` with the original Dart code. The key
-difference is that a standalone library starts at offset zero, so the SDK
-uses the native dynamic loader and macOS can validate the signed library.
-
-## Running without a Flutter engine
-
-`build.sh` uses `dart compile aot-snapshot` and signs the resulting
-`bridge.dylib` and the matching SDK's `dartaotruntime`. Chrome launches
-`AuthPass.app/Contents/Helpers/S1Bridge.app/Contents/MacOS/authpass-bridge`.
-This tiny Foundation launcher establishes its own sandbox and replaces
-itself via `execl`, preserving PID and stdio. It supplies the fixed bundled
-snapshot path before Chrome's origin. Only the runtime uses
-[sandbox inheritance](https://developer.apple.com/documentation/xcode/embedding-a-helper-tool-in-a-sandboxed-app).
-Neither helper executable needs JIT or unsigned executable memory permission.
-
-With the helper waiting for stdin, `lsof -a -p "$helper_pid" -d txt` showed
-`dartaotruntime` and `bridge.dylib` and no Flutter framework. The earlier
-helper in commit `797537e7` loaded FlutterMacOS and App.framework.
-The new nested bundle occupied 5972 KiB versus 1128 KiB for the old one,
-which shared the Runner's engine. Median launch-to-pong time was 144 ms
-versus 179 ms over 16 direct launches each, alternating which ran first
-with a 250 ms pause before each launch. Ranges overlapped (64–155 and
-120–235 ms). These are local pipe timings, excluding Chrome and teardown.
+The launcher now passes on the messages itself, with
+[Channel.c](../chrome_fill/Channel.c). [check_release.py](../chrome_fill/check_release.py)
+stops a release if any program or library in the app uses that function.
+Add others there if Apple names them. Exporting a package doesn't find
+them, only the review does.
 
 ## Reproduce
 
@@ -184,7 +150,7 @@ curl -fsSL https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.1
 ditto -x -k "$out/chrome.zip" "$out"
 bash _tools/s1/build.sh "$out" --fresh-direct >"$out/build.log" 2>&1
 cat "$out/build.log"
-(cd _tools/s1 && dart format --output=none --set-exit-if-changed bridge.dart group.dart main.dart && dart analyze)
+(cd _tools/s1 && dart format --output=none --set-exit-if-changed group.dart main.dart && dart analyze)
 python3 _tools/s1/check_peers.py "$out" >"$out/peers.log" 2>&1
 
 folder="$out/S1 Chrome/NativeMessagingHosts"
@@ -265,14 +231,8 @@ Omitting both selects the original S1 identifier.
 
 ## Mac App Store assessment
 
-The archive uses the separate signed AOT library. Apple
-[documents embedded command-line tools](https://developer.apple.com/documentation/xcode/embedding-a-helper-tool-in-a-sandboxed-app).
-I found no blanket prohibition on bundling an AOT runtime in
-[App Review Guidelines 2.4.5 and 2.5.2](https://developer.apple.com/app-store/review/guidelines/#hardware-compatibility).
-The launcher fixes the snapshot path and loads only code shipped in the
-bundle. The user needs no Dart installation. The runtime can load other
-AOT snapshots in general, so keep external code selection out of the
-integration and review the runtime's redistribution notices and API use.
+Apple [documents embedded command-line tools](https://developer.apple.com/documentation/xcode/embedding-a-helper-tool-in-a-sandboxed-app).
+The launcher loads only code shipped in the bundle.
 
 The open question is how review treats the per-user Chrome manifest.
 The folder grant establishes sandbox access. It cannot settle whether Apple
