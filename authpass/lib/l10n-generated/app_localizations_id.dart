@@ -6387,10 +6387,6 @@ class AppLocalizationsId extends AppLocalizations {
       'They are from before AuthPass Cloud listed devices. If you still have a device you haven’t used lately, it can be one of them. Then sign in there again.';
 
   @override
-  String get cloudDevicesUnused =>
-      'A device which isn’t used for 180 days is signed out by itself.';
-
-  @override
   String get cloudDevicesSignOutOthers => 'Sign out all others';
 
   @override

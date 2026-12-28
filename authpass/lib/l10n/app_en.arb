@@ -7712,7 +7712,7 @@
   },
   "cloudDevicesOlder": "{count, plural, =1{1 older sign-in} other{{count} older sign-ins}}",
   "@cloudDevicesOlder": {
-    "description": "On the page cloudDevicesTitle: one entry for all sign-ins which nobody used for a while. Earlier versions of AuthPass left them behind.",
+    "description": "On the page cloudDevicesTitle: one entry for all sign-ins which nobody used since AuthPass Cloud lists devices.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -7730,10 +7730,6 @@
   "cloudDevicesOlderSignOutText": "They are from before AuthPass Cloud listed devices. If you still have a device you haven’t used lately, it can be one of them. Then sign in there again.",
   "@cloudDevicesOlderSignOutText": {
     "description": "On the page cloudDevicesTitle: first part of the question cloudDevicesOlderSignOutTitle."
-  },
-  "cloudDevicesUnused": "A device which isn’t used for 180 days is signed out by itself.",
-  "@cloudDevicesUnused": {
-    "description": "On the page cloudDevicesTitle, below the list."
   },
   "cloudDevicesSignOutOthers": "Sign out all others",
   "@cloudDevicesSignOutOthers": {

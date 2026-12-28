@@ -20,29 +20,28 @@ final _logger = Logger('cloud_devices_settings');
 
 /// The devices which are signed in to an account at AuthPass Cloud.
 class CloudDevices {
-  CloudDevices(Iterable<UserDevice> devices)
-    : current = devices.firstWhereOrNull((device) => device.isCurrent),
+  CloudDevices(this.all)
+    : current = all.firstWhereOrNull((device) => device.isCurrent),
       others = [
-        for (final device in devices) ...[
+        for (final device in all) ...[
           if (!device.isCurrent && !_isOlder(device)) ...[device],
         ],
       ],
       older = [
-        for (final device in devices) ...[
+        for (final device in all) ...[
           if (!device.isCurrent && _isOlder(device)) ...[device],
         ],
       ];
+
+  /// In the order of the server.
+  final List<UserDevice> all;
 
   /// The one with this AuthPass.
   final UserDevice? current;
   final List<UserDevice> others;
 
-  /// Sign-ins nobody used since the server notes the use. Earlier versions of
-  /// AuthPass left them behind.
+  /// Sign-ins nobody used since the server notes the use.
   final List<UserDevice> older;
-
-  /// All but [current].
-  List<UserDevice> get rest => [...others, ...older];
 
   /// On this day, the server started to note when a device is used.
   static final _useKnownSince = DateTime.utc(2026, 12, 29);
@@ -168,8 +167,9 @@ class _CloudDevicesSettingsState extends State<CloudDevicesSettings> {
     ].join(CharConstants.newLine);
   }
 
-  Future<void> _signOut(
-    List<UserDevice> devices, {
+  /// Asks before it signs out the [chosen] devices, or all others.
+  Future<void> _signOut({
+    List<UserDevice>? chosen,
     required String title,
     required String about,
   }) async {
@@ -192,8 +192,27 @@ class _CloudDevicesSettingsState extends State<CloudDevicesSettings> {
     final messenger = ScaffoldMessenger.of(context);
     String? message;
     try {
-      await _cloud.signOutDevices(devices.map((device) => device.id));
+      final cloud = _cloud;
+      // Another one can have signed in since the list was loaded.
+      final all = chosen == null ? await cloud.listDevices() : _devices!.all;
+      final devices =
+          chosen ??
+          [
+            for (final device in all) ...[
+              if (!device.isCurrent) ...[device],
+            ],
+          ];
+      final ids = {
+        for (final device in devices) ...[device.id],
+      };
+      await cloud.signOutDevices(ids);
       message = loc.cloudDevicesSignedOut(devices.length);
+      // Loading the list again can fail.
+      _devices = CloudDevices([
+        for (final device in all) ...[
+          if (!ids.contains(device.id)) ...[device],
+        ],
+      ]);
     } on CloudSignInRequiredException {
       _leave();
     } on StorageUnreachableException {
@@ -237,8 +256,6 @@ class _CloudDevicesSettingsState extends State<CloudDevicesSettings> {
             );
     }
     final current = devices.current;
-    final rest = devices.rest;
-    final textTheme = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -264,7 +281,7 @@ class _CloudDevicesSettingsState extends State<CloudDevicesSettings> {
             onTap: _isSigningOut
                 ? null
                 : () => _signOut(
-                    [device],
+                    chosen: [device],
                     title: loc.cloudDeviceSignOutTitle,
                     about: _about(device),
                   ),
@@ -278,24 +295,19 @@ class _CloudDevicesSettingsState extends State<CloudDevicesSettings> {
             onTap: _isSigningOut
                 ? null
                 : () => _signOut(
-                    older,
+                    chosen: older,
                     title: loc.cloudDevicesOlderSignOutTitle,
                     about: loc.cloudDevicesOlderSignOutText,
                   ),
           ),
         ],
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Text(loc.cloudDevicesUnused, style: textTheme.bodySmall),
-        ),
-        if (rest.isNotEmpty) ...[
+        if (devices.others.isNotEmpty || devices.older.isNotEmpty) ...[
           Padding(
             padding: const EdgeInsets.all(16),
             child: OutlinedButton(
               onPressed: _isSigningOut
                   ? null
                   : () => _signOut(
-                      rest,
                       title: loc.cloudDevicesSignOutOthersTitle,
                       about: loc.cloudDevicesSignOutOthersText,
                     ),

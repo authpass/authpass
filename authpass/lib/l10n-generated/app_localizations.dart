@@ -9591,7 +9591,7 @@ abstract class AppLocalizations {
   /// **'Your devices could not be loaded'**
   String get cloudDevicesFailed;
 
-  /// On the page cloudDevicesTitle: one entry for all sign-ins which nobody used for a while. Earlier versions of AuthPass left them behind.
+  /// On the page cloudDevicesTitle: one entry for all sign-ins which nobody used since AuthPass Cloud lists devices.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 older sign-in} other{{count} older sign-ins}}'**
@@ -9614,12 +9614,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'They are from before AuthPass Cloud listed devices. If you still have a device you haven’t used lately, it can be one of them. Then sign in there again.'**
   String get cloudDevicesOlderSignOutText;
-
-  /// On the page cloudDevicesTitle, below the list.
-  ///
-  /// In en, this message translates to:
-  /// **'A device which isn’t used for 180 days is signed out by itself.'**
-  String get cloudDevicesUnused;
 
   /// On the page cloudDevicesTitle: button which signs out all devices but this one.
   ///

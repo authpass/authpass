@@ -274,14 +274,16 @@ class AuthPassCloudBloc with ChangeNotifier {
     }
     await _storeEndedKeys();
     for (final key in _endedKeys.toList()) {
-      if (!await _endSignIn(key)) {
-        if (!_isDisposed) {
-          _endAgain = Timer(_endAgainAfter, _endSignIns);
-        }
+      if (_isDisposed) {
         return;
       }
-      _endedKeys.remove(key);
-      await _storeEndedKeys();
+      if (await _endSignIn(key)) {
+        _endedKeys.remove(key);
+        await _storeEndedKeys();
+      }
+    }
+    if (_endedKeys.isNotEmpty && !_isDisposed) {
+      _endAgain = Timer(_endAgainAfter, _endSignIns);
     }
   });
 
@@ -355,15 +357,18 @@ class AuthPassCloudBloc with ChangeNotifier {
   }
 
   /// Without the storage, signing in still works until AuthPass is closed.
-  Future<void> _tryWrite(_StoredToken? token, _StoredToken? pending) async {
+  /// Returns whether it was stored.
+  Future<bool> _tryWrite(_StoredToken? token, _StoredToken? pending) async {
     try {
       await _write(token, pending);
+      return true;
     } catch (error, stackTrace) {
       _logger.warning(
         'Unable to store the sign-in. ${error.runtimeType}',
         null,
         stackTrace,
       );
+      return false;
     }
   }
 
@@ -396,8 +401,9 @@ class AuthPassCloudBloc with ChangeNotifier {
         _messageListReload();
       }
       // If this fails, the link is still stored, so the next start can use it.
-      await _tryWrite(token, null);
-      if (before != null) {
+      final isStored = await _tryWrite(token, null);
+      // Or else the next start still needs the one from before.
+      if (isStored && before != null) {
         _endLater(before);
       }
       notifyListeners();

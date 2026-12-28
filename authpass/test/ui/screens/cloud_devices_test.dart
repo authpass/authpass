@@ -162,6 +162,10 @@ void main() {
     addOlder();
     await show(tester);
     await tap(tester, find.text(loc.cloudDevicesTitle));
+    // One which isn't on the list yet.
+    cloud.devices.add(
+      FakeCloudVaults.device(UserDeviceSystem.linux, lastUsedAt: now),
+    );
     await tap(tester, find.text(loc.cloudDevicesSignOutOthers));
     expect(find.text(loc.cloudDevicesSignOutOthersTitle), findsOneWidget);
     await tap(tester, find.text(loc.mailSignOut));
@@ -212,6 +216,19 @@ void main() {
     await tap(tester, find.text(loc.mailSignOut));
     expect(find.text(loc.cloudDevicesSignOutFailed), findsOneWidget);
     expect(cloud.devices, hasLength(3));
+  });
+
+  testAt('one which was signed out is gone, even if loading fails', (
+    tester,
+  ) async {
+    addOthers();
+    await show(tester);
+    await tap(tester, find.text(loc.cloudDevicesTitle));
+    cloud.listDevicesError = StateError('synthetic');
+    await tap(tester, find.text('Android device'));
+    await tap(tester, find.text(loc.mailSignOut));
+    expect(find.text('Android device'), findsNothing);
+    expect(find.text('iPhone or iPad'), findsOneWidget);
   });
 
   testAt('Back leads to the account beside the overview, too', (tester) async {

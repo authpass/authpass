@@ -240,6 +240,20 @@ void main() {
       });
     }
 
+    test('one which fails does not hold up the others', () async {
+      storedToken = null;
+      storedEnded = json.encode(['first', 'second']);
+      server = (request) => http.Response(
+        '',
+        request.headers['authorization'] == 'Bearer first' ? 500 : 200,
+      );
+      await withBloc((bloc) async {
+        await pumpEventQueue();
+        expect(signOuts(), hasLength(2));
+        expect(json.decode(storedEnded!), ['first']);
+      });
+    });
+
     test('does not happen at the server if it fails here', () async {
       storedToken = token(confirmed: true);
       deleteFails = true;
@@ -852,6 +866,26 @@ void main() {
           (request) => request.url.path == '/user/device/signout',
         );
         expect(ended.map(keyOf), ['synthetic']);
+      });
+    });
+
+    test('keeps the old key if the new one can not be stored', () async {
+      storedToken = token(confirmed: true);
+      await withBloc((bloc) async {
+        await bloc.loadAccountEmail();
+        await bloc.authenticate(_email);
+        confirmed.add('new-1');
+        writeFails = true;
+        requests.clear();
+        expect(await bloc.checkConfirmed(), isTrue);
+        await pumpEventQueue();
+        // The next start finds it again.
+        expect(
+          requests.where(
+            (request) => request.url.path == '/user/device/signout',
+          ),
+          isEmpty,
+        );
       });
     });
 

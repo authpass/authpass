@@ -80,9 +80,12 @@ class FakeCloudVaults extends AuthPassCloudProvider {
 
   Object? devicesError;
 
+  /// Signing out still works then.
+  Object? listDevicesError;
+
   @override
   Future<List<UserDevice>> listDevices() async {
-    if (devicesError case final error?) {
+    if (devicesError ?? listDevicesError case final error?) {
       throw error;
     }
     return devices.toList();
