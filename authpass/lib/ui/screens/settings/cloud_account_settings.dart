@@ -26,17 +26,21 @@ import 'package:provider/provider.dart';
 
 final _logger = Logger('cloud_account_settings');
 
-/// The account at AuthPass Cloud: its address, vaults and mail, signing out and
-/// deleting it.
+/// The account at AuthPass Cloud: its address, vaults, attachments and mail,
+/// signing out and deleting it.
 class CloudAccountSettings extends StatefulWidget {
   const CloudAccountSettings({
     super.key,
     required this.onVaultSelected,
+    required this.onAttachments,
     this.onMail,
   });
 
   /// Leads to the page about a vault which is open.
   final ValueChanged<FileSource> onVaultSelected;
+
+  /// Leads to the attachments in AuthPass Cloud.
+  final VoidCallback onAttachments;
 
   /// Leads to the mail. Null if there is no way from here.
   final VoidCallback? onMail;
@@ -207,6 +211,11 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
         ),
         const Divider(),
         ..._vaultTiles(loc),
+        ListTile(
+          leading: const Icon(AppIcons.attachment),
+          title: Text(loc.cloudAccountAttachments),
+          onTap: widget.onAttachments,
+        ),
         MailBuilder(
           builder: (context, overview) => StreamBuilder(
             stream: _status,
