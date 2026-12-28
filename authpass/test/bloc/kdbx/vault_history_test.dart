@@ -51,6 +51,20 @@ void main() {
 
   test('a new vault has no history', () => expect(events(), isEmpty));
 
+  test('keeps the order of what happened in the same second', () {
+    final entry = at(1, () => add('Bank')..let(setPassword, 'first'));
+    at(2, () => setPassword(entry, 'second'));
+    at(
+      2,
+      () => TreeChange.useAgain(entry, entry.versions.first, [
+        const FieldPart(KdbxKeyCommon.PASSWORD),
+      ]),
+    );
+    final changes = events().whereType<EntryChanged>().toList();
+    expect(changes, hasLength(2));
+    expect(changes.first.after, entry);
+  });
+
   test('has what happened, the last one first', () {
     final entry = at(1, () => add('Bank')..let(setPassword, 'first'));
     at(2, () => setPassword(entry, 'second'));

@@ -3207,6 +3207,154 @@
   "@historyOldKeyHint": {
     "description": "Below historyUseOldCode and historyUseOldPasskey."
   },
+  "rollbackAction": "Take the whole vault back to before this",
+  "@rollbackAction": {
+    "description": "Button below something which happened in the vault. Leads to rollbackTitle."
+  },
+  "rollbackActionHint": "You see first what that changes.",
+  "@rollbackActionHint": {
+    "description": "Below rollbackAction."
+  },
+  "rollbackTitle": "Go back to before {time}?",
+  "@rollbackTitle": {
+    "description": "Above a list of what changes if the whole vault becomes as it was at that time.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "timeToday, timeYesterday or a date with the time",
+        "example": "yesterday, 18:30"
+      }
+    }
+  },
+  "rollbackConfirm": "Go back",
+  "@rollbackConfirm": {
+    "description": "Button below rollbackTitle. Makes the whole vault as it was then."
+  },
+  "rollbackDone": "The vault is as it was before {time}",
+  "@rollbackDone": {
+    "description": "Message after rollbackConfirm, with a button to undo it.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "timeToday, timeYesterday or a date with the time",
+        "example": "yesterday, 18:30"
+      }
+    }
+  },
+  "rollbackRestored": "Out of the trash: {what}",
+  "@rollbackRestored": {
+    "description": "Heading above what comes out of the trash if the vault goes back.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "contentsEntries, contentsGroups or contentsBoth",
+        "example": "3 entries"
+      }
+    }
+  },
+  "rollbackValues": "Older values: {what}",
+  "@rollbackValues": {
+    "description": "Heading above the entries which get older values, for example a password, if the vault goes back.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "contentsEntries",
+        "example": "3 entries"
+      }
+    }
+  },
+  "rollbackMoved": "Move back: {what}",
+  "@rollbackMoved": {
+    "description": "Heading above what goes back to another group if the vault goes back.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "contentsEntries, contentsGroups or contentsBoth",
+        "example": "3 entries"
+      }
+    }
+  },
+  "rollbackTrashed": "Into the trash: {what}",
+  "@rollbackTrashed": {
+    "description": "Heading above what goes to the trash if the vault goes back, because it was added later or was in there.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "contentsEntries, contentsGroups or contentsBoth",
+        "example": "3 entries"
+      }
+    }
+  },
+  "rollbackLosesPasskey": "{name} loses its passkey. The history keeps it.",
+  "@rollbackLosesPasskey": {
+    "description": "Warning before the vault goes back.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Title of an entry",
+        "example": "Shop"
+      }
+    }
+  },
+  "rollbackOlderPasskey": "{name} gets an older passkey. It may not work any more.",
+  "@rollbackOlderPasskey": {
+    "description": "Warning before the vault goes back.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Title of an entry",
+        "example": "Shop"
+      }
+    }
+  },
+  "rollbackLosesCode": "{name} loses its one-time code (TOTP). The history keeps it.",
+  "@rollbackLosesCode": {
+    "description": "Warning before the vault goes back.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Title of an entry",
+        "example": "Shop"
+      }
+    }
+  },
+  "rollbackOlderCode": "{name} gets an older one-time code (TOTP). It may not work any more.",
+  "@rollbackOlderCode": {
+    "description": "Warning before the vault goes back.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Title of an entry",
+        "example": "Shop"
+      }
+    }
+  },
+  "rollbackUnknown": "{count, plural, =1{1 entry stays as it is, because its version from then is gone.} other{{count} entries stay as they are, because their versions from then are gone.}}",
+  "@rollbackUnknown": {
+    "description": "Below what changes if the vault goes back.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rollbackDeletedForGood": "{count, plural, =1{1 entry or group which was deleted for good since then stays deleted.} other{{count} entries or groups which were deleted for good since then stay deleted.}}",
+  "@rollbackDeletedForGood": {
+    "description": "Below what changes if the vault goes back.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rollbackMasterPassword": "The master password stays the current one.",
+  "@rollbackMasterPassword": {
+    "description": "Below what changes if the vault goes back, if the master password was changed since then."
+  },
+  "rollbackNothingLost": "Nothing gets lost. What you have today stays in the history or in the trash, and you can undo this.",
+  "@rollbackNothingLost": {
+    "description": "Below what changes if the vault goes back."
+  },
   "historyMoveBack": "Move back to {group}",
   "@historyMoveBack": {
     "description": "Button in the history. Moves an entry or group back to where it was.",

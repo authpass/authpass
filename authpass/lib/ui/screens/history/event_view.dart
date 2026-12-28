@@ -1,6 +1,7 @@
 import 'package:authpass/bloc/kdbx/entry_versions.dart';
 import 'package:authpass/bloc/kdbx/tree_change.dart';
 import 'package:authpass/bloc/kdbx/vault_history.dart';
+import 'package:authpass/bloc/kdbx/vault_rollback.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/day_and_time.dart';
@@ -9,6 +10,7 @@ import 'package:authpass/ui/navigation/places_list.dart';
 import 'package:authpass/ui/screens/groups/group_actions.dart';
 import 'package:authpass/ui/screens/history/event_list.dart';
 import 'package:authpass/ui/screens/history/event_words.dart';
+import 'package:authpass/ui/screens/history/rollback_sheet.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/entry_avatar.dart';
 import 'package:authpass/ui/widgets/entry_part_value.dart';
@@ -20,9 +22,18 @@ import 'package:provider/provider.dart';
 
 /// What happened exactly, with a way back.
 class EventView extends StatelessWidget {
-  const EventView({super.key, required this.event, this.leadsToEntry = true});
+  const EventView({
+    super.key,
+    required this.event,
+    this.rollback,
+    this.leadsToEntry = true,
+  });
 
   final VaultEvent event;
+
+  /// Takes the whole vault back to before this. Null where this is only about
+  /// one entry.
+  final VaultRollback? rollback;
 
   /// Whether a tap on an entry opens it. Not where this was opened from it.
   final bool leadsToEntry;
@@ -30,6 +41,7 @@ class EventView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final event = this.event;
+    final rollback = this.rollback;
     final words = EventWords.of(context);
     final loc = words.loc;
     final theme = Theme.of(context);
@@ -102,6 +114,20 @@ class EventView extends StatelessWidget {
                     onPressed: () =>
                         context.read<AppNavigation>().showEntry(only),
                   ),
+                ),
+              ],
+              if (rollback case final rollback? when !rollback.isEmpty) ...[
+                const Divider(height: 33),
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  leading: const Icon(AppIcons.history),
+                  title: Text(loc.rollbackAction),
+                  subtitle: Text(loc.rollbackActionHint),
+                  trailing: const Icon(AppIcons.chevronRight),
+                  onTap: () => showRollback(context, rollback),
                 ),
               ],
             ],

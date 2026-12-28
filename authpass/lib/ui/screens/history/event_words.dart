@@ -29,6 +29,14 @@ class EventWords {
 
   String partName(EntryPart part) => entryPartName(loc, _fields, part);
 
+  /// The first few of [parts], and how many more there are.
+  String partNames(List<EntryPart> parts) {
+    final names = parts.take(_maxNames).map(partName).join(Nls.COMMA_SPACE);
+    return parts.length > _maxNames
+        ? loc.historyPartsMore(names, parts.length - _maxNames)
+        : names;
+  }
+
   String groupName(KdbxGroup group) => GroupPlace(group).name(loc, _files);
 
   /// What this is about.
@@ -56,10 +64,7 @@ class EventWords {
 
   String _changed(EntryChanged event) {
     final EntryChanged(:parts, :before, :after) = event;
-    var names = parts.take(_maxNames).map(partName).join(Nls.COMMA_SPACE);
-    if (parts.length > _maxNames) {
-      names = loc.historyPartsMore(names, parts.length - _maxNames);
-    }
+    final names = partNames(parts);
     return !parts.any((part) => part.isIn(before))
         ? loc.historyPartsAdded(names)
         : !parts.any((part) => part.isIn(after))

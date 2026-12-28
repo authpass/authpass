@@ -2799,6 +2799,98 @@ class AppLocalizationsPa extends AppLocalizations {
       'Works as long as the website still knows it.';
 
   @override
+  String get rollbackAction => 'Take the whole vault back to before this';
+
+  @override
+  String get rollbackActionHint => 'You see first what that changes.';
+
+  @override
+  String rollbackTitle(String time) {
+    return 'Go back to before $time?';
+  }
+
+  @override
+  String get rollbackConfirm => 'Go back';
+
+  @override
+  String rollbackDone(String time) {
+    return 'The vault is as it was before $time';
+  }
+
+  @override
+  String rollbackRestored(String what) {
+    return 'Out of the trash: $what';
+  }
+
+  @override
+  String rollbackValues(String what) {
+    return 'Older values: $what';
+  }
+
+  @override
+  String rollbackMoved(String what) {
+    return 'Move back: $what';
+  }
+
+  @override
+  String rollbackTrashed(String what) {
+    return 'Into the trash: $what';
+  }
+
+  @override
+  String rollbackLosesPasskey(String name) {
+    return '$name loses its passkey. The history keeps it.';
+  }
+
+  @override
+  String rollbackOlderPasskey(String name) {
+    return '$name gets an older passkey. It may not work any more.';
+  }
+
+  @override
+  String rollbackLosesCode(String name) {
+    return '$name loses its one-time code (TOTP). The history keeps it.';
+  }
+
+  @override
+  String rollbackOlderCode(String name) {
+    return '$name gets an older one-time code (TOTP). It may not work any more.';
+  }
+
+  @override
+  String rollbackUnknown(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count entries stay as they are, because their versions from then are gone.',
+      one: '1 entry stays as it is, because its version from then is gone.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String rollbackDeletedForGood(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count entries or groups which were deleted for good since then stay deleted.',
+      one:
+          '1 entry or group which was deleted for good since then stays deleted.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get rollbackMasterPassword =>
+      'The master password stays the current one.';
+
+  @override
+  String get rollbackNothingLost =>
+      'Nothing gets lost. What you have today stays in the history or in the trash, and you can undo this.';
+
+  @override
   String historyMoveBack(String group) {
     return 'Move back to $group';
   }

@@ -1,9 +1,11 @@
 import 'package:authpass/bloc/kdbx/vault_history.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/navigation/main_navigation.dart';
 import 'package:authpass/ui/navigation/places_list.dart';
 import 'package:authpass/ui/screens/entry_view.dart';
+import 'package:authpass/ui/screens/groups/group_sheet.dart';
 import 'package:authpass/ui/screens/history/event_list.dart';
 import 'package:authpass/ui/screens/history/event_view.dart';
 import 'package:authpass/ui/screens/history/history_screen.dart';
@@ -16,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../util/history_fixture.dart';
 import '../../../util/kdbx4_upgrade_util.dart';
 import '../../../util/main_app_util.dart';
+import '../../../util/passkey_fixture.dart';
 
 void main() {
   final loc = AppLocalizationsEn();
@@ -186,6 +189,64 @@ void main() {
     expect(find.text(loc.historyTrashed), findsOneWidget);
   });
 
+  testAt('takes the whole vault back, and undoes that', (tester, size) async {
+    final harness = await start(tester, size);
+    await openHistory(tester, size);
+    await tap(
+      tester,
+      find.text(loc.historyPartsRemoved(loc.entryPasskeyLabel)),
+    );
+    await tester.ensureVisible(find.text(loc.rollbackAction));
+    await tap(tester, find.text(loc.rollbackAction));
+    final sheet = find.byType(GroupSheetActions);
+    for (final text in [
+      loc.rollbackTitle('Dec 12, 11:05 AM'),
+      loc.rollbackRestored(loc.contentsEntries(1)),
+      loc.rollbackMoved(loc.contentsEntries(1)),
+      loc.rollbackValues(loc.contentsEntries(2)),
+      loc.restoreTo('Work'),
+    ]) {
+      expect(
+        find.text(text, skipOffstage: false),
+        findsWidgets,
+        reason: text,
+      );
+    }
+    // It has none now, so nothing can get lost.
+    expect(find.byIcon(AppIcons.warning), findsNothing);
+    await tap(
+      tester,
+      find.descendant(of: sheet, matching: find.text(loc.cancel)),
+    );
+    expect(password(entry(harness, 'Bank')), 'second of Bank');
+
+    await tap(tester, find.text(loc.rollbackAction));
+    await tap(tester, find.text(loc.rollbackConfirm));
+    expect(find.text(loc.rollbackDone('Dec 12, 11:05 AM')), findsOneWidget);
+    expect(password(entry(harness, 'Bank')), 'first of Bank');
+    expect(entry(harness, 'Mail').parent?.name.get(), 'Work');
+    expect(entry(harness, 'Tickets').parent?.name.get(), 'Work');
+    expect(KdbxPasskey.isPresent(entry(harness, 'Shop')), isTrue);
+
+    await tap(tester, find.text(loc.undoButtonLabel));
+    expect(password(entry(harness, 'Bank')), 'second of Bank');
+    expect(entry(harness, 'Mail').isInRecycleBin(), isTrue);
+    expect(entry(harness, 'Tickets').parent?.name.get(), 'Harbour Museum');
+    expect(KdbxPasskey.isPresent(entry(harness, 'Shop')), isFalse);
+  });
+
+  testAt('warns if an entry loses its passkey', (tester, size) async {
+    final harness = await start(tester, size);
+    final shop = entry(harness, 'Shop');
+    KdbxPasskey.write(shop, generatePasskey());
+    await tester.pumpAndSettle();
+    await openHistory(tester, size);
+    await tap(tester, inList(loc.historyTrashed));
+    await tester.ensureVisible(find.text(loc.rollbackAction));
+    await tap(tester, find.text(loc.rollbackAction));
+    expect(find.text(loc.rollbackLosesPasskey('Shop')), findsOneWidget);
+  });
+
   testAt('leads to the entry', (tester, size) async {
     await start(tester, size);
     await openHistory(tester, size);
@@ -252,6 +313,10 @@ void main() {
         find.textContaining(loc.historyPartsChanged('Password, User')).first,
       );
       expect(find.byType(EventView), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text(loc.rollbackAction));
+      await tap(tester, find.text(loc.rollbackAction));
+      expect(find.text(loc.rollbackConfirm), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

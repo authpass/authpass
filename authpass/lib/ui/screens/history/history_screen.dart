@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:authpass/bloc/kdbx/vault_history.dart';
+import 'package:authpass/bloc/kdbx/vault_rollback.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -151,7 +152,11 @@ class HistoryScreen extends StatelessWidget {
     final list = _HistoryList(layout: layout, history: history);
     final view = event == null
         ? null
-        : EventView(key: ValueKey(event.id), event: event);
+        : EventView(
+            key: ValueKey(event.id),
+            event: event,
+            rollback: VaultRollback.of(history.file, event.start),
+          );
     if (layout == MainLayout.phone) {
       return Stack(
         fit: StackFit.expand,

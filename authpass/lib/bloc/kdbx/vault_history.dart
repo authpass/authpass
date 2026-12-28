@@ -149,7 +149,8 @@ class VaultHistory {
 
     for (final entry in entries) {
       final versions = entry.versions;
-      for (var i = 1; i < versions.length; i++) {
+      // Sorting keeps this order for those with the same time.
+      for (var i = versions.length - 1; i > 0; i--) {
         final parts = EntryPart.different(versions[i - 1], versions[i]);
         if (parts.isNotEmpty) {
           events.add(
@@ -185,7 +186,7 @@ class VaultHistory {
 
     final moved = [
       for (final object in <KdbxObject>[...entries, ...groups.values]) ...[
-        if (_moveTime(object) case final time?
+        if (moveTime(object) case final time?
             when object != root && object != bin) ...[
           (time: time, item: object),
         ],
@@ -242,7 +243,7 @@ class VaultHistory {
   }
 
   /// Null if [object] is where it was created.
-  static DateTime? _moveTime(KdbxObject object) {
+  static DateTime? moveTime(KdbxObject object) {
     final moved = object.times.locationChanged.get();
     final created = object.times.creationTime.get();
     return moved != null &&

@@ -4547,6 +4547,108 @@ abstract class AppLocalizations {
   /// **'Works as long as the website still knows it.'**
   String get historyOldKeyHint;
 
+  /// Button below something which happened in the vault. Leads to rollbackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Take the whole vault back to before this'**
+  String get rollbackAction;
+
+  /// Below rollbackAction.
+  ///
+  /// In en, this message translates to:
+  /// **'You see first what that changes.'**
+  String get rollbackActionHint;
+
+  /// Above a list of what changes if the whole vault becomes as it was at that time.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back to before {time}?'**
+  String rollbackTitle(String time);
+
+  /// Button below rollbackTitle. Makes the whole vault as it was then.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back'**
+  String get rollbackConfirm;
+
+  /// Message after rollbackConfirm, with a button to undo it.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault is as it was before {time}'**
+  String rollbackDone(String time);
+
+  /// Heading above what comes out of the trash if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'Out of the trash: {what}'**
+  String rollbackRestored(String what);
+
+  /// Heading above the entries which get older values, for example a password, if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'Older values: {what}'**
+  String rollbackValues(String what);
+
+  /// Heading above what goes back to another group if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'Move back: {what}'**
+  String rollbackMoved(String what);
+
+  /// Heading above what goes to the trash if the vault goes back, because it was added later or was in there.
+  ///
+  /// In en, this message translates to:
+  /// **'Into the trash: {what}'**
+  String rollbackTrashed(String what);
+
+  /// Warning before the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} loses its passkey. The history keeps it.'**
+  String rollbackLosesPasskey(String name);
+
+  /// Warning before the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} gets an older passkey. It may not work any more.'**
+  String rollbackOlderPasskey(String name);
+
+  /// Warning before the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} loses its one-time code (TOTP). The history keeps it.'**
+  String rollbackLosesCode(String name);
+
+  /// Warning before the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} gets an older one-time code (TOTP). It may not work any more.'**
+  String rollbackOlderCode(String name);
+
+  /// Below what changes if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry stays as it is, because its version from then is gone.} other{{count} entries stay as they are, because their versions from then are gone.}}'**
+  String rollbackUnknown(int count);
+
+  /// Below what changes if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry or group which was deleted for good since then stays deleted.} other{{count} entries or groups which were deleted for good since then stay deleted.}}'**
+  String rollbackDeletedForGood(int count);
+
+  /// Below what changes if the vault goes back, if the master password was changed since then.
+  ///
+  /// In en, this message translates to:
+  /// **'The master password stays the current one.'**
+  String get rollbackMasterPassword;
+
+  /// Below what changes if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing gets lost. What you have today stays in the history or in the trash, and you can undo this.'**
+  String get rollbackNothingLost;
+
   /// Button in the history. Moves an entry or group back to where it was.
   ///
   /// In en, this message translates to:

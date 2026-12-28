@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/kdbx/entry_versions.dart';
 import 'package:authpass/bloc/kdbx/tree_change.dart';
+import 'package:authpass/bloc/kdbx/vault_rollback.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -461,6 +462,30 @@ class GroupActions {
       AttachmentPart() => _loc.earlierAttachmentBack(name),
       _ => _loc.earlierValueBack(name),
     });
+  }
+
+  /// Makes the whole vault as it was right before [time]. The user agreed to
+  /// that already. [when] says the same in a sentence.
+  void goBack(KdbxFile file, DateTime time, {required String when}) {
+    if (!_context.mounted || !_bloc.openedFilesKdbx.contains(file)) {
+      return;
+    }
+    // Another device can have changed something since the user agreed.
+    final rollback = VaultRollback.of(file, time);
+    final parents = {
+      for (final group in rollback.trashed.whereType<KdbxGroup>()) ...{
+        group: ?group.parent,
+      },
+    };
+    final change = _try(file, rollback.apply);
+    if (change == null || change.isEmpty) {
+      return;
+    }
+    for (final MapEntry(key: group, value: parent) in parents.entries) {
+      _navigation?.leaveGroup(group, parent, isOnlyVault: _isOnlyVault);
+    }
+    _finishSelection(change.moved);
+    _done(change, _loc.rollbackDone(when));
   }
 
   // A single group

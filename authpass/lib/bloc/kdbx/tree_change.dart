@@ -214,6 +214,43 @@ class TreeChange {
     }
   });
 
+  /// Does all of this in one step.
+  static TreeChange several({
+    Iterable<({KdbxObject object, KdbxGroup to})> moves = const [],
+    Iterable<KdbxObject> trash = const [],
+    Iterable<({KdbxEntry entry, KdbxEntry version, List<EntryPart> parts})>
+        values =
+        const [],
+  }) => _apply((change) {
+    // A group can be in the way of another one which goes the other way.
+    var waiting = moves.toList();
+    while (waiting.isNotEmpty) {
+      final later = <({KdbxObject object, KdbxGroup to})>[];
+      for (final move in waiting) {
+        if (canMove(move.object, move.to)) {
+          change._move(move.object, move.to);
+        } else {
+          later.add(move);
+        }
+      }
+      if (later.length == waiting.length) {
+        break;
+      }
+      waiting = later;
+    }
+    for (final object in trash) {
+      if (object.isInTree && !containsTrash(object)) {
+        final bin = object.file.getRecycleBinOrCreate();
+        if (object.parent != bin) {
+          change._move(object, bin);
+        }
+      }
+    }
+    for (final (:entry, :version, :parts) in values) {
+      change._useAgain(entry, version, parts);
+    }
+  });
+
   /// Makes [parts] of [entry] what they were in [version], which is one of its
   /// older ones. What they are now becomes an older version itself.
   static TreeChange useAgain(
