@@ -9,8 +9,11 @@ project(runner LANGUAGES CXX)
 add_executable(${BINARY_NAME} WIN32
   "flutter_window.cpp"
   "main.cpp"
+  "passkey_channel.cpp"
+  "passkey_provider.cpp"
   "utils.cpp"
   "win32_window.cpp"
+  "window_placement.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
   "Runner.rc"
   "runner.exe.manifest"
@@ -23,9 +26,18 @@ apply_standard_settings(${BINARY_NAME})
 # Disable Windows macros that collide with C++ standard library functions.
 target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 
+# The portable version, built with --dart-define=AUTHPASS_PORTABLE=true. Flutter
+# passes this on in base64.
+file(READ "${FLUTTER_MANAGED_DIR}/ephemeral/generated_config.cmake" FLUTTER_CONFIG)
+string(FIND "${FLUTTER_CONFIG}" "QVVUSFBBU1NfUE9SVEFCTEU9dHJ1ZQ==" PORTABLE_AT)
+if(NOT PORTABLE_AT EQUAL -1)
+  target_compile_definitions(${BINARY_NAME} PRIVATE "AUTHPASS_PORTABLE")
+endif()
+
 # Add dependency libraries and include directories. Add any application-specific
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
+target_link_libraries(${BINARY_NAME} PRIVATE bcrypt ncrypt)
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.

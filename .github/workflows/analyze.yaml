@@ -9,8 +9,10 @@ on:
       - main
 
 concurrency:
-  # Supersede only this workflow on the same PR. Give every push its own group.
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  # A new push to a PR replaces its older run. On main, a run finishes, and only
+  # the newest of the waiting ones follows. It also checks what the others would
+  # have checked, see ci-changes.yml.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -28,6 +30,10 @@ jobs:
           submodules: true
       - name: Check that all packages use the same kdbx version
         run: authpass/_tools/check_kdbx_versions.sh
+      - name: Check the length of the release notes
+        run: authpass/_tools/check_release_notes.py
+      - name: Check the texts of the AutoFill extensions
+        run: authpass/_tools/check-autofill-texts.sh
       - name: ci-install-deps
         env:
           SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}

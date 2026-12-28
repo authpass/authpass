@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({
@@ -26,7 +26,7 @@ class PrimaryButton extends StatelessWidget {
             children: <Widget>[
               icon!,
               const SizedBox(width: 8.0),
-              child!,
+              Flexible(child: child!),
             ],
           );
     final theme = Theme.of(context);

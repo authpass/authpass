@@ -1,23 +1,40 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:authpass/autofill/open_passkeys.dart';
+import 'package:authpass_passkey/new_passkey_request.dart';
+import 'package:authpass_passkey/passkey.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:uuid/uuid.dart';
 
+import 'codes.dart';
 import 'database.dart';
+import 'new_login.dart';
+import 'passkeys.dart';
 import 'presence.dart';
 import 'sample_files.dart';
 
-export 'database.dart' show Database;
+export 'database.dart' show Database, DatabaseState;
 
 /// The extension that belongs to this app. Has to match its manifest.
 @NonNls
-const extensionVersion = '0.5.2';
+const extensionVersion = '0.8.0';
 @NonNls
 final _version = RegExp(r'^\d{1,5}\.\d{1,5}\.\d{1,5}$');
+
+/// The steps that ask a person to choose or create something to fill.
+@NonNls
+const _fills = ['both', 'username', 'password', 'code', NewLoginForm.step];
+
+/// The steps for passkeys.
+const _passkeys = PasskeyPrompt.steps;
+
+/// The steps with `options`.
+const _described = {..._passkeys, NewLoginForm.step};
 
 // Each instance belongs to one app-initiated attempt. A later pairing gets
 // fresh keys and a new instance, even when it chooses the same databases.
@@ -73,10 +90,35 @@ class Profile {
     ));
   }
 
+  Future<String?>? _commitment;
+
+  /// Chrome tried to pair without asking for our commitment first.
+  bool get tooOld => _tooOld;
+  bool _tooOld = false;
+
+  /// Fixes our key before Chrome sends its own. Without that, a program between
+  /// the two could pick keys that make both sides show the same code.
+  ///
+  /// Asking again returns the same answer, and none once there is an offer.
+  @NonNls
+  Future<String?> commit() async => app != null
+      ? null
+      : await (_commitment ??= demoChannel.invokeMethod<String>('commit', {
+          'run': run,
+        }));
+
   @NonNls
   Future<String?> offer(Map<String, dynamic> data) async {
+    if (app == null && data.length == 3 && data.containsKey('box')) {
+      // Never pair this way, not even to be compatible.
+      _tooOld = true;
+      return null;
+    }
+    final commitment = await _commitment;
     if (app != null ||
-        data.length != 3 ||
+        commitment == null ||
+        data.length != 4 ||
+        data['commitment'] != commitment ||
         data['run'] != run ||
         data['signing'] is! String ||
         data['box'] is! String) {
@@ -88,6 +130,9 @@ class Profile {
     );
     code = result?['code'];
     app = result?['app'];
+    if (app != null) {
+      _tooOld = false;
+    }
     return app;
   }
 
@@ -112,7 +157,8 @@ class Profile {
     }
     final data = jsonDecode(body);
     if (data is! Map<String, dynamic> ||
-        data.length != (data.containsKey('manual') ? 6 : 5) ||
+        data.length !=
+            5 + ['manual', 'above', 'options'].where(data.containsKey).length ||
         data['run'] != run ||
         data['app'] != app) {
       return null;
@@ -124,12 +170,19 @@ class Profile {
     }
     final step = data['step'];
     final site = data['origin'];
+    final asks = _fills.contains(step) || _passkeys.contains(step);
+    if (_described.contains(step)
+        ? data['options'] is! String
+        : data.containsKey('options')) {
+      return null;
+    }
     // Control traffic always uses the pairing origin. Only a scoped,
     // signed fill can name a different destination.
-    if (site is! String ||
-        (site != origin &&
-            (scope.isEmpty ||
-                !const ['both', 'username', 'password'].contains(step)))) {
+    if (site is! String || (site != origin && (scope.isEmpty || !asks))) {
+      return null;
+    }
+    if (data.containsKey('above') &&
+        (!_fills.contains(step) || !_sameSite(site, data['above']))) {
       return null;
     }
     final nonce = data['nonce'];
@@ -144,22 +197,38 @@ class Profile {
       if (step != 'pair') {
         return null;
       }
-    } else if (!const [
-      'username',
-      'password',
-      'both',
-      'status',
-    ].contains(step)) {
+    } else if (step != 'status' && !asks) {
       return null;
     }
     // A verified request denied by the current site preference must not
     // become usable if the person later enables other sites.
     _used.add(nonce);
     _manual = manual as String?;
-    if (site != origin && allowSite?.call(site) != true) {
+    // Chrome can still take over a passkey for a site that isn't allowed, so
+    // the caller decides about that.
+    if (site != origin &&
+        !_passkeys.contains(step) &&
+        allowSite?.call(site) != true) {
       return null;
     }
     return step as String;
+  }
+
+  /// Whether every page [above] an embedded one belongs to the same site. Two
+  /// customers of a shared host don't, and only the public suffix list tells.
+  static bool _sameSite(String site, Object? above) {
+    final domain = HumanAutofillMatcher(frameOrigin: site).registrableDomain;
+    return domain != null &&
+        above is List &&
+        above.isNotEmpty &&
+        above.length <= 4 &&
+        above.every(
+          (page) =>
+              page is String &&
+              HumanAutofillMatcher(frameOrigin: page).registrableDomain ==
+                  domain &&
+              Uri.parse(page).origin == page,
+        );
   }
 
   @NonNls
@@ -170,10 +239,14 @@ class Profile {
         'reply': jsonEncode(reply),
       });
 
-  List<KdbxEntry> candidates(Map<Database, KdbxFile> databases) => [
+  /// The logins a person can choose from, or the entries with a usable [code].
+  List<KdbxEntry> candidates(
+    Map<Database, KdbxFile> databases, {
+    bool code = false,
+  }) => [
     for (final db in scope) ...[
       if (databases[db] case final file?) ...[
-        ...searchableEntries(file.body.rootGroup),
+        ...searchableEntries(file.body.rootGroup, code: code),
       ],
     ],
   ];
@@ -192,29 +265,87 @@ class Profile {
         'frequency': presence.frequency.name,
         'configured': presence.configured.toString(),
         'otherSites': otherSites.toString(),
+        'databases': ?_details(databases),
       }) ==
       true;
+
+  /// The names and locations, in the order of the scope. They only help people
+  /// and find a file again. Windows allows 4096 bytes for everything, so with
+  /// many databases the names are shortened or left out.
+  @NonNls
+  static String? _details(Set<Database> databases) {
+    for (final limit in const [120, 30, 0]) {
+      final details = jsonEncode([
+        for (final db in databases) ...[
+          {
+            if (db.named && limit > 0) ...{
+              'label': String.fromCharCodes(db.label.runes.take(limit)),
+            },
+            'location': ?db.location,
+          },
+        ],
+      ]);
+      // The record there quotes this text once more.
+      final size = utf8.encode(jsonEncode(details)).length;
+      if (size + 45 * databases.length < 3200) {
+        return details;
+      }
+    }
+    return null;
+  }
 }
 
 class Request {
-  Request(this.origin, this.step, this.entries);
+  Request(this.origin, this.step, this.entries, {this.top, this.form});
 
   final String origin;
+
+  /// Set if the page asks for a new password. Then nothing gets filled but the
+  /// login that this request created, never a saved password.
+  final NewLoginForm? form;
+
+  /// The page in the address bar, if it embeds the one that asks.
+  final String? top;
   final String step;
   final List<KdbxEntry> entries;
   final choice = Completer<KdbxEntry?>();
-  bool _cancelled = false;
-  bool get cancelled => _cancelled;
+  final _cancellation = Completer<void>();
+  bool get cancelled => _cancellation.isCompleted;
+  Future<void> get whenCancelled => _cancellation.future;
+
+  /// What the system's question says if the vaults have to be unlocked for
+  /// this request, or null for the usual text.
+  String? get checkReason => null;
+
+  /// The system confirmed who is there, with the text of [checkReason].
+  void checked() {}
+
+  /// Chrome asks for a one-time code instead of a login.
+  bool get code => step == 'code'; // NON-NLS
+
+  /// The code is about to expire, so AuthPass waits to fill the next one.
+  bool get waiting => _waiting;
+  bool _waiting = false;
 
   /// The one login a person confirmed for this site although it is saved for
   /// a different one, or for none.
   KdbxEntry? get elsewhere => _elsewhere;
   KdbxEntry? _elsewhere;
-  bool get remember => _remember;
-  bool _remember = false;
 
-  void choose(KdbxEntry entry) {
+  /// The login that gets this website after the fill, if a person asked for it.
+  KdbxEntry? get remember => _remember;
+  KdbxEntry? _remember;
+
+  /// The new login that was saved for this request.
+  KdbxEntry? _created;
+
+  /// Ends once a new login is saved or not, also after the website is gone.
+  Future<KdbxEntry?>? get creating => _creating;
+  Future<KdbxEntry?>? _creating;
+
+  void choose(KdbxEntry entry, {bool remember = false}) {
     if (!choice.isCompleted) {
+      _remember = remember ? entry : null;
       choice.complete(entry);
     }
   }
@@ -222,13 +353,14 @@ class Request {
   void chooseElsewhere(KdbxEntry entry, {required bool remember}) {
     if (!choice.isCompleted) {
       _elsewhere = entry;
-      _remember = remember;
-      choice.complete(entry);
+      choose(entry, remember: remember);
     }
   }
 
   void _cancel() {
-    _cancelled = true;
+    if (!cancelled) {
+      _cancellation.complete();
+    }
     if (!choice.isCompleted) {
       choice.complete(null);
     }
@@ -236,7 +368,17 @@ class Request {
 }
 
 class Demo extends ChangeNotifier {
-  Demo(this.run, this.origin, this._files, {required this.configured});
+  Demo(
+    this.run,
+    this.origin,
+    this._files, {
+    required this.configured,
+    this.passkeys = false,
+  });
+
+  /// Whether Chrome may ask for passkeys. Not on a Mac, where Chrome gets
+  /// them from the system.
+  final bool passkeys;
 
   final String run;
   final String origin;
@@ -267,7 +409,41 @@ class Demo extends ChangeNotifier {
   }
 
   List<Database> get available => _files.available;
-  String label(Database db) => _files.resolve(db.name).label;
+
+  /// The paired databases, and whether Chrome could use each of them now.
+  Map<Database, DatabaseState> get states => {
+    for (final MapEntry(key: db, value: found) in _find().entries) ...{
+      db: found.state,
+    },
+  };
+
+  /// The databases that are open, but not paired.
+  Map<Database, DatabaseState> get others =>
+      _files.others(profile?.scope ?? const {});
+
+  /// Those of [others] that could be added to the pairing now.
+  List<Database> get addable => [
+    for (final MapEntry(key: db, value: state) in others.entries) ...[
+      if (state == DatabaseState.ready) ...[db],
+    ],
+  ];
+
+  Map<Database, ({Database database, DatabaseState state})> _find() =>
+      _files.find(profile?.scope ?? const {});
+
+  Set<Database> get _usable => {
+    for (final MapEntry(key: db, value: state) in states.entries) ...{
+      if (state == DatabaseState.ready) ...{db},
+    },
+  };
+
+  /// The name of [db], see [DatabaseLabels.label].
+  String label(Database db) => _files.label(db, profile?.scope ?? const {});
+
+  /// [scope] with the names and locations that are known now.
+  Set<Database> _described(Set<Database> scope) => Set.unmodifiable({
+    for (final found in _files.find(scope).values) ...{found.database},
+  });
   final _watchers = <StreamSubscription<dynamic>>[];
   Map<Database, KdbxFile> _databases = const {};
   Map<Database, KdbxFile> get databases => _databases;
@@ -276,12 +452,42 @@ class Demo extends ChangeNotifier {
   bool fileError = false;
   final bool configured;
   Profile? profile;
+
+  /// Whether both sides compared the code and vaults were chosen. That stays
+  /// after a restart.
+  bool get isPaired => profile?.scope.isNotEmpty ?? false;
+
+  /// Whether somebody came from Chrome to pair it. The AutoFill page then
+  /// starts with Chrome, until it closes.
+  bool get pairingAsked => _pairingAsked;
+  bool _pairingAsked = false;
+
+  /// Only leads to where pairing starts. Starting it takes a click there.
+  /// Returns false while a request needs the attention.
+  bool askForPairing() {
+    if (busy || saving || pending != null || requestedUnlock) {
+      return false;
+    }
+    _pairingAsked = true;
+    notifyListeners();
+    return true;
+  }
+
+  void pairingPageClosed() => _pairingAsked = false;
   Timer? _timeout;
   Request? _pending;
   bool busy = false;
 
   void releaseSession() {
     busy = false;
+    // While a passkey is still being saved, the end of that decides.
+    if (_reloaded && !writing) {
+      _reloaded = false;
+      if (!locked && checkFiles()) {
+        lock();
+      }
+    }
+    _endIfMoreReady();
     notifyListeners();
   }
 
@@ -307,7 +513,20 @@ class Demo extends ChangeNotifier {
       if (!configured) {
         throw const FormatException();
       }
-      final scope = saved['scope']!.split(',').map(_files.resolve).toSet();
+      // Pairings made by AuthPass 1.10.0 or older have no names.
+      final ids = saved['scope']!.split(',');
+      final details = switch (saved['databases']) {
+        null => List.filled(ids.length, const <String, dynamic>{}),
+        final text => (jsonDecode(text) as List).cast<Map<String, dynamic>>(),
+      };
+      if (details.length != ids.length) {
+        throw const FormatException();
+      }
+      final scope = {
+        for (final (index, id) in ids.indexed) ...{
+          _saved(_files.resolve(id), details[index]),
+        },
+      };
       final frequency = Frequency.values.byName(saved['frequency']!);
       // Grants written before the site preference existed carry five
       // entries and keep the current default. Newer grants add a sixth.
@@ -317,8 +536,8 @@ class Demo extends ChangeNotifier {
         'false' => false,
         _ => throw const FormatException(),
       };
-      if ((saved.length != 5 && saved.length != 6) ||
-          (saved.length == 6) != saved.containsKey('otherSites') ||
+      final added = const ['otherSites', 'databases'].where(saved.containsKey);
+      if (saved.length != 5 + added.length ||
           saved['files'] != _files.identity(scope) ||
           saved['app']!.isEmpty ||
           saved['configured'] != 'true') {
@@ -331,6 +550,20 @@ class Demo extends ChangeNotifier {
     } on Object {
       storageError = true;
     }
+  }
+
+  @NonNls
+  static Database _saved(Database db, Map<String, dynamic> details) {
+    final label = details['label'] as String?;
+    final location = details['location'] as String?;
+    return label == null && location == null
+        ? db
+        : Database(
+            db.name,
+            label ?? db.label,
+            location: location,
+            named: label != null,
+          );
   }
 
   // Publish a complete selection only. A close, timeout or disconnect can
@@ -362,7 +595,11 @@ class Demo extends ChangeNotifier {
       opened.clear();
       _monitor = Timer.periodic(
         const Duration(seconds: 1),
-        (_) => checkFiles(),
+        (_) {
+          if (checkFiles()) {
+            _endIfMoreReady();
+          }
+        },
       );
       void invalidate() {
         if (before == generation) {
@@ -396,29 +633,57 @@ class Demo extends ChangeNotifier {
     }
   }
 
-  /// Whether every paired database is open and saved, so that Chrome access
-  /// can be unlocked.
-  bool get ready =>
-      profile != null && available.toSet().containsAll(profile!.scope);
+  /// Whether at least one paired database is open and saved, so that Chrome
+  /// access can be unlocked for it.
+  bool get ready => _usable.isNotEmpty;
 
   /// Whether [ready] held when the files last changed during a request.
   bool _wasReady = false;
 
+  /// An approval covers the databases that were ready at that time. When
+  /// another paired one becomes ready, ask again. That neither adds it
+  /// silently nor leaves people wondering why Chrome doesn't offer its logins.
+  void _endIfMoreReady() {
+    if (!locked &&
+        !busy &&
+        !writing &&
+        !opening &&
+        !saving &&
+        _pending == null &&
+        !databases.keys.toSet().containsAll(_usable)) {
+      lock();
+    }
+  }
+
+  /// What [unlock] asks about right now, until the vaults are open.
+  Set<Database>? _approving;
+
+  /// Whether the question of [unlock] can go on after a change. Others can open
+  /// meanwhile, as Quick Unlock opens one after the other. They don't count.
+  bool get _stillApproving =>
+      _approving != null && _usable.containsAll(_approving!);
+
   void filesChanged() {
-    if (profile != null && (profile!.scope.isEmpty || opening)) {
+    if (profile != null &&
+        (profile!.scope.isEmpty || (opening && !_stillApproving))) {
       lock();
       return;
     }
     if (!locked && !checkFiles()) {
+      if (locked) {
+        // Others can still be ready to unlock.
+        _filesReady(this.ready);
+      }
       return;
     }
-    // A request can wait until the person has opened the paired databases,
-    // whatever else changes meanwhile. Closing one of them ends it, and once
-    // approval starts, any change does.
+    _endIfMoreReady();
+    // A request can wait until the person has opened a paired database,
+    // whatever else changes meanwhile. Closing the last one ends it, and once
+    // approval starts, closing any of those it is about.
     final ready = this.ready;
     if (locked &&
         ((requestedUnlock && _wasReady && !ready) ||
-            (profile?.presence.checking ?? false))) {
+            ((profile?.presence.checking ?? false) && !_stillApproving))) {
       lock();
       return;
     }
@@ -429,7 +694,10 @@ class Demo extends ChangeNotifier {
   /// a request: a person may still have to save before they can unlock.
   void contentsChanged() {
     // Open sessions watch their own files, and an approval opens them again.
+    _endIfMoreReady();
     if (!locked || opening || (profile?.presence.checking ?? false)) {
+      // The settings also show the state of the other databases.
+      notifyListeners();
       return;
     }
     _filesReady(ready);
@@ -442,6 +710,12 @@ class Demo extends ChangeNotifier {
       fileError = false;
     }
     notifyListeners();
+    // With only some of them, the next one would need another question.
+    final request = _askWhenOpen;
+    if (request != null && ready && _usable.length == states.length) {
+      _askWhenOpen = null;
+      unawaited(unlockFor(request));
+    }
   }
 
   bool checkFiles() {
@@ -459,6 +733,7 @@ class Demo extends ChangeNotifier {
   void _close() {
     generation++;
     opening = false;
+    _approving = null;
     _monitor?.cancel();
     for (final watcher in _watchers) {
       unawaited(watcher.cancel());
@@ -492,6 +767,20 @@ class Demo extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Ends the session because a save loaded another version of a vault. A
+  /// request for a passkey that came meanwhile waits for the end of the save,
+  /// has seen nothing of the vaults, and goes on with a new approval.
+  void _endSession({Request? asking}) {
+    final waiting = _pending;
+    if (waiting is! PasskeyPrompt || waiting == asking) {
+      lock();
+      return;
+    }
+    _close();
+    profile?.presence.lock();
+    notifyListeners();
+  }
+
   String? unlockSite;
 
   Future<bool> requestUnlock([String? site]) {
@@ -502,6 +791,38 @@ class Demo extends ChangeNotifier {
     return request.future;
   }
 
+  /// The request which waits for the vaults to be opened, see [unlockFor].
+  Future<bool>? _askWhenOpen;
+
+  /// Asks the system by itself for the [request] of [requestUnlock], unless
+  /// that ended meanwhile. If no paired vault is open yet, as right after
+  /// AuthPass started, it asks once all of them are. A website can have its
+  /// visitors click again and again, so without success the next question needs
+  /// a click in AuthPass for a while.
+  Future<void> unlockFor(Future<bool> request) async {
+    final last = _unanswered;
+    if (_unlock?.future != request) {
+      return;
+    }
+    if (!ready) {
+      _askWhenOpen = request;
+      return;
+    }
+    if (last != null &&
+        clock.now().difference(last).abs() < const Duration(seconds: 30)) {
+      return;
+    }
+    // From the start, as the system can take a moment to end a question. An
+    // approval clears it.
+    _unanswered = clock.now();
+    if (!await unlock()) {
+      _unanswered = clock.now();
+    }
+  }
+
+  /// When [unlockFor] last asked, or its question ended without an approval.
+  DateTime? _unanswered;
+
   Future<bool> unlock() async {
     final current = profile;
     final before = generation;
@@ -509,28 +830,201 @@ class Demo extends ChangeNotifier {
         current.scope.isEmpty ||
         !locked ||
         opening ||
+        saving ||
         storageError ||
-        !configured) {
+        !configured ||
+        // A second attempt must not touch what the first one asks about.
+        current.presence.checking) {
       return false;
     }
-    if (!await current.presence.unlock() ||
+    // Another one can open while the person approves. That needs a new
+    // approval, so only these count.
+    final approved = _usable;
+    if (approved.isEmpty) {
+      return false;
+    }
+    _approving = approved;
+    try {
+      return await _unlockAll(approved, current, before);
+    } finally {
+      // Another question can have replaced a cancelled one.
+      if (identical(_approving, approved)) {
+        _approving = null;
+      }
+    }
+  }
+
+  Future<bool> _unlockAll(
+    Set<Database> approved,
+    Profile current,
+    int before,
+  ) async {
+    final waiting = _pending;
+    final site = requestedUnlock ? unlockSite : null;
+    final reason =
+        waiting?.checkReason ??
+        (site == null ? null : browserStrings.chromeUnlockForReason(site));
+    if (!await current.presence.unlock(reason) ||
         profile != current ||
         generation != before) {
       return false;
     }
-    if (!await _open(current.scope) || generation != before) {
+    if (_pending == waiting) {
+      waiting?.checked();
+    }
+    if (!await _open(approved) || generation != before) {
       // Unlike a cancelled presence prompt, retrying cannot fix a broken
       // bundle. Release Chrome's waiting request and clear the approval.
       if (generation == before && fileError) {
+        // The settings say why one isn't ready any more.
+        fileError = _usable.containsAll(approved);
         lock();
       }
       return false;
     }
+    await _keepDetails(current);
+    if (profile != current || generation != before) {
+      return false;
+    }
     _unlock?.complete(true);
     _unlock = null;
+    _unanswered = null;
     saveFailed = false;
+    savedOnly = false;
     notifyListeners();
     return true;
+  }
+
+  /// Remembers new names and locations. Only right after an approval, since a
+  /// failed write ends the pairing on some systems.
+  Future<void> _keepDetails(Profile current) async {
+    ({String label, String? location, bool named}) details(Database db) =>
+        (label: db.label, location: db.location, named: db.named);
+    final now = _described(current.scope);
+    if (listEquals(
+      now.map(details).toList(),
+      current.scope.map(details).toList(),
+    )) {
+      return;
+    }
+    current._scope = now;
+    await _store(current);
+  }
+
+  /// Writes the settings of [current]. If that fails, access ends.
+  @NonNls
+  Future<void> _store(Profile current) async {
+    saving = true;
+    notifyListeners();
+    var stored = false;
+    try {
+      stored = await current.save(
+        'update',
+        current.scope,
+        _files,
+        otherSites: _otherSites,
+      );
+    } on Exception {
+      // The same as a failed write.
+    } finally {
+      saving = false;
+      if (!stored && current == profile) {
+        storageError = true;
+        lock();
+      }
+      notifyListeners();
+    }
+  }
+
+  /// Whether the paired databases can be changed. Also while access is locked,
+  /// even if Chrome waits, because that is when people need it.
+  bool get canChangeDatabases =>
+      profile?.scope.isNotEmpty == true &&
+      !saving &&
+      !storageError &&
+      !opening &&
+      !writing &&
+      !(profile?.presence.checking ?? false) &&
+      (locked || !busy);
+
+  /// Allows Chrome to use [db] as well, after an approval that names it. Does
+  /// not unlock access, but if it is unlocked already, this includes [db].
+  /// Returns whether it was added.
+  Future<bool> add(Database db) async {
+    final current = profile;
+    if (current == null ||
+        !configured ||
+        !canChangeDatabases ||
+        !addable.contains(db)) {
+      return false;
+    }
+    var before = generation;
+    saving = true;
+    notifyListeners();
+    try {
+      if (!await current.presence.add(label(db)) ||
+          profile != current ||
+          generation != before ||
+          !addable.contains(db)) {
+        return false;
+      }
+      // It can be in the scope already, with a location that no longer fits.
+      // A set would keep that one.
+      current._scope = _described({
+        ...{...current.scope}..remove(db),
+        db,
+      });
+      await _store(current);
+      if (profile != current || storageError) {
+        return false;
+      }
+      // Locking meanwhile ends the session, but the approval was given.
+      if (!locked && generation == before) {
+        final session = {...databases.keys, db};
+        _close();
+        before = generation;
+        if (!await _open(session) && generation == before) {
+          lock();
+        }
+      }
+    } finally {
+      saving = false;
+      _filesReady(ready);
+    }
+    return true;
+  }
+
+  /// Takes [db] away from Chrome at once. Without any database left there is
+  /// nothing to pair with, so removing the last one disconnects Chrome.
+  Future<void> remove(Database db) async {
+    final current = profile;
+    if (current == null || saving || !current.scope.contains(db)) {
+      return;
+    }
+    final left = {...current.scope}..remove(db);
+    if (left.isEmpty) {
+      return forget();
+    }
+    current._scope = Set.unmodifiable(left);
+    final session = {...databases.keys}..remove(db);
+    if (current.presence.checking || opening) {
+      lock();
+    } else if (session.length < databases.length) {
+      if (session.isEmpty || busy || writing || _pending != null) {
+        lock();
+      } else {
+        // Nothing new, so the approval stays valid for the others.
+        _close();
+        final before = generation;
+        if (!await _open(session) && generation == before) {
+          lock();
+        }
+      }
+    }
+    if (profile == current) {
+      await _store(current);
+      _filesReady(ready);
+    }
   }
 
   @NonNls
@@ -543,16 +1037,7 @@ class Demo extends ChangeNotifier {
     notifyListeners();
     try {
       if (await current.presence.change(next) && current == profile) {
-        if (!await current.save(
-              'update',
-              current.scope,
-              _files,
-              otherSites: _otherSites,
-            ) &&
-            current == profile) {
-          storageError = true;
-          lock();
-        }
+        await _store(current);
       }
     } finally {
       saving = false;
@@ -570,31 +1055,21 @@ class Demo extends ChangeNotifier {
     if (current != profile || _otherSites != value) {
       return;
     }
-    saving = true;
-    notifyListeners();
-    try {
-      if (!await current.save(
-            'update',
-            current.scope,
-            _files,
-            otherSites: _otherSites,
-          ) &&
-          current == profile) {
-        storageError = true;
-        lock();
-      }
-    } finally {
-      saving = false;
-      notifyListeners();
-    }
+    await _store(current);
   }
 
   Request? get pending => _pending;
   set pending(Request? value) {
     // The finished request showed the failure. One that happened after a
     // fill, with no window open, stays until the next request has shown it.
-    if (value == null && _pending != null) {
+    // One that also ended the session stays until the next approval.
+    if (value == null && _pending != null && !locked) {
       saveFailed = false;
+    }
+    if (value != null && !_noticeIsNew) {
+      _savedForForm = false;
+      _passkeyNotice = null;
+      _noticeOf = null;
     }
     _pending = value;
     notifyListeners();
@@ -604,6 +1079,23 @@ class Demo extends ChangeNotifier {
     if (_pending == request) {
       request._cancel();
       profile?.presence.cancel();
+    }
+  }
+
+  /// Waits until the code of [entry] stays valid long enough to be used, or
+  /// until [request] is cancelled.
+  Future<void> waitForCode(Request request, KdbxEntry entry) async {
+    while (!request.cancelled) {
+      final delay = switch (fillableToken(entry)) {
+        null => Duration.zero,
+        final token => codeDelay(token, clock.now()),
+      };
+      if (delay == Duration.zero) {
+        return;
+      }
+      request._waiting = true;
+      notifyListeners();
+      await request._cancellation.future.timeout(delay, onTimeout: () {});
     }
   }
 
@@ -664,11 +1156,12 @@ class Demo extends ChangeNotifier {
     if (profile != attempt || !attempt._used.contains(attempt._challenge)) {
       return false;
     }
-    if (!await _open(attempt._selected) ||
+    final selected = _described(attempt._selected);
+    if (!await _open(selected) ||
         profile != attempt ||
         !await attempt.save(
           'remember',
-          attempt._selected,
+          selected,
           _files,
           otherSites: _otherSites,
         ) ||
@@ -678,15 +1171,18 @@ class Demo extends ChangeNotifier {
     }
     _timeout?.cancel();
     attempt._challenge = null;
-    attempt._scope = attempt._selected;
+    attempt._scope = selected;
     notifyListeners();
     return true;
   }
 
   bool allows(Profile session, KdbxEntry entry) =>
       profile == session &&
+      (pending?.form == null || identical(pending?._created, entry)) &&
       checkFiles() &&
-      session.candidates(databases).any((item) => identical(item, entry)) &&
+      session
+          .candidates(databases, code: pending?.code ?? false)
+          .any((item) => identical(item, entry)) &&
       allowsSite(pending?.origin ?? origin) &&
       (identical(pending?.elsewhere, entry) ||
           matchingUrl(
@@ -695,16 +1191,86 @@ class Demo extends ChangeNotifier {
               ) !=
               null);
 
+  /// Asks the system before [entry] is filled for [request]. If that also saves
+  /// something, it asks every time, whatever the person chose for filling.
+  Future<bool> approve(
+    Profile session,
+    Request request,
+    KdbxEntry entry,
+  ) async {
+    if (identical(request._created, entry)) {
+      // It asked right before it saved this.
+      return true;
+    }
+    return identical(request.remember, entry)
+        ? session.presence.always(
+            browserStrings.chromeRememberReason(request.origin),
+          )
+        : session.presence.fill(request.origin, code: request.code);
+  }
+
   Completer<void>? _write;
 
   /// Whether AuthPass is saving a login or website of its own.
   bool get writing => _write != null;
+
+  /// Whether Chrome waits for an answer, or somebody is just approving that.
+  /// Another version of a vault would end it, so loading one has to wait.
+  bool get isAnswering =>
+      busy ||
+      writing ||
+      opening ||
+      _pending != null ||
+      (profile?.presence.checking ?? false);
 
   /// Completes when no such save is running any more.
   Future<void> get written => _write?.future ?? Future.value();
 
   /// The last attempt to save a login or website did not work.
   bool saveFailed = false;
+
+  /// The last new login was saved, but could not be filled any more because
+  /// the session had ended. Asking again fills it.
+  bool savedOnly = false;
+
+  /// A new login for a [Request.form] was saved, but the website didn't get it.
+  /// Nothing can fill it there any more, so this stays until somebody could
+  /// read it.
+  bool get savedForForm => _savedForForm;
+  bool _savedForForm = false;
+
+  void tellSavedForForm() {
+    _savedForForm = _noticeIsNew = true;
+    notifyListeners();
+  }
+
+  /// What somebody still has to know about the last new passkey.
+  PasskeyNotice? get passkeyNotice => _passkeyNotice;
+  PasskeyNotice? _passkeyNotice;
+  NewPasskeyPrompt? _noticeOf;
+
+  /// Nobody could read it or [savedForForm] yet, so the next request must not
+  /// hide them.
+  bool _noticeIsNew = false;
+
+  void tellPasskey(PasskeyNotice notice, NewPasskeyPrompt prompt) {
+    _passkeyNotice = notice;
+    _noticeOf = prompt;
+    _noticeIsNew = true;
+    notifyListeners();
+  }
+
+  /// The settings with the notice were in front. The next request replaces it.
+  void noticeSeen() => _noticeIsNew = false;
+
+  /// The website got the passkey of [prompt], maybe with a second try.
+  void passkeyDelivered(NewPasskeyPrompt prompt) {
+    if (_noticeOf?.isSameAccount(prompt) ?? false) {
+      _passkeyNotice = null;
+      _noticeOf = null;
+      notifyListeners();
+    }
+  }
 
   bool canSave(KdbxFile file) => !locked && !writing && _files.canSave(file);
 
@@ -721,11 +1287,13 @@ class Demo extends ChangeNotifier {
 
   /// Runs a save of our own. Until it ends the file counts as changed, which
   /// blocks every request but keeps the session. Any other change still ends
-  /// the session afterwards.
+  /// the session afterwards, also if the save itself loaded a newer version of
+  /// the file. A new login is saved then, but not filled without an approval.
   Future<T?> _save<T extends Object>(
     KdbxFile? file,
-    Future<T?> Function(KdbxFile file) save,
-  ) async {
+    Future<T?> Function(KdbxFile file) save, {
+    Request? fills,
+  }) async {
     if (file == null || !canSave(file) || !checkFiles()) {
       saveFailed = true;
       notifyListeners();
@@ -733,8 +1301,14 @@ class Demo extends ChangeNotifier {
     }
     final before = generation;
     final session = profile;
+    // Loading another version replaces the body, our own changes do not.
+    final bodies = {
+      for (final file in databases.values) ...{file: file.body},
+    };
     final write = _write = Completer<void>();
     saveFailed = false;
+    savedOnly = false;
+    notifyListeners();
     T? result;
     try {
       result = await save(file);
@@ -747,8 +1321,20 @@ class Demo extends ChangeNotifier {
     } finally {
       _write = null;
       saveFailed = result == null && profile == session;
-      if (before == generation) {
-        checkFiles();
+      if (before == generation && checkFiles()) {
+        if (bodies.entries.any((it) => !identical(it.key.body, it.value))) {
+          _endSession();
+        }
+      }
+      if (fills != null &&
+          result != null &&
+          before != generation &&
+          profile == session) {
+        if (fills.form == null) {
+          savedOnly = true;
+        } else {
+          _savedForForm = _noticeIsNew = true;
+        }
       }
       notifyListeners();
       write.complete();
@@ -756,6 +1342,66 @@ class Demo extends ChangeNotifier {
     return before == generation ? result : null;
   }
 
+  /// Paired vaults that can take a new passkey.
+  List<Database> get passkeyVaults => [
+    for (final MapEntry(key: db, value: file) in databases.entries) ...[
+      if (!writing && _files.canAddPasskey(file)) ...[db],
+    ],
+  ];
+
+  /// Saving a passkey loaded another version of a vault. Nobody agreed to use
+  /// that for logins, so the session ends, together with the request if that is
+  /// still there.
+  bool _reloaded = false;
+
+  /// Saves a new passkey. Unlike [_save], nothing here ends the request, since
+  /// the website would never get to know a passkey that is saved already.
+  Future<(T?, NewPasskeyProblem?)> createPasskey<T extends Object>(
+    Database db,
+    NewPasskeyRequest request, {
+    required String createdAt,
+    required bool Function() proceed,
+    required Future<T> Function(Passkey passkey) respond,
+  }) async {
+    final file = databases[db];
+    if (file == null || !passkeyVaults.contains(db) || !checkFiles()) {
+      return (null, NewPasskeyProblem.failed);
+    }
+    final bodies = {
+      for (final file in databases.values) ...{file: file.body},
+    };
+    final asking = _pending;
+    final write = _write = Completer<void>();
+    try {
+      final result = await _files.createPasskey(
+        file,
+        request,
+        within: bodies.keys,
+        createdAt: createdAt,
+        proceed: proceed,
+        respond: respond,
+      );
+      // As in [_save], let our own change arrive before others count again.
+      await Future<void>.delayed(Duration.zero);
+      return result;
+    } catch (_) {
+      // Never log it: it could quote the request.
+      return (null, NewPasskeyProblem.failed);
+    } finally {
+      _write = null;
+      _reloaded |= bodies.entries.any(
+        (it) => !identical(it.key.body, it.value),
+      );
+      if (_reloaded && _pending != asking) {
+        _reloaded = false;
+        _endSession(asking: asking);
+      }
+      notifyListeners();
+      write.complete();
+    }
+  }
+
+  /// Adds the website after the fill. [approve] has asked for both at once.
   Future<void> rememberSite(KdbxEntry entry, String site) async {
     // Disconnecting or locking right after the fill also drops this.
     if (!locked) {
@@ -766,24 +1412,68 @@ class Demo extends ChangeNotifier {
     }
   }
 
+  /// The login that Chrome's vaults already have for [username] on the website
+  /// of [request]. Another one would only be hard to tell from it.
+  KdbxEntry? savedLogin(Request request, String username) => savedLogins(
+    databases.values,
+    origin: request.origin,
+    username: username,
+  ).firstOrNull;
+
+  /// Saves a new login, after asking the system. Returns null without asking if
+  /// there is a [savedLogin], or if the website doesn't take the [password].
   Future<KdbxEntry?> createLogin(
     Request request,
     Database db, {
     required String username,
     required String password,
   }) async {
-    if (_pending != request) {
+    final session = profile;
+    final file = databases[db];
+    // The session can end while this saves.
+    final files = databases.values.toList();
+    bool isNew() => savedLogins(
+      files,
+      origin: request.origin,
+      username: username,
+    ).isEmpty;
+    if (_pending != request ||
+        session == null ||
+        request._creating != null ||
+        !(request.form?.takes(password) ?? true) ||
+        !isNew()) {
       return null;
     }
-    return _save(
-      databases[db],
+    // Nobody has to confirm a save that can't work. It fails below.
+    if (file != null && canSave(file)) {
+      final before = generation;
+      final approved = await session.presence.always(
+        browserStrings.chromeSaveReason(request.origin),
+      );
+      if (!approved ||
+          request.cancelled ||
+          _pending != request ||
+          generation != before) {
+        return null;
+      }
+    }
+    final creating = request._creating = _save(
+      file,
       (file) => _files.createLogin(
         file,
         origin: request.origin,
         username: username,
         password: password,
+        isNew: isNew,
       ),
+      fills: request,
     );
+    final created = request._created = await creating;
+    if (created == null) {
+      // The person can try again.
+      request._creating = null;
+    }
+    return created;
   }
 
   @NonNls
@@ -803,6 +1493,7 @@ class Demo extends ChangeNotifier {
     _pending?._cancel();
     _pending = null;
     saveFailed = false;
+    savedOnly = false;
     saving = true;
     notifyListeners();
     storageError = await demoChannel.invokeMethod<bool>('forget') != true;

@@ -30,10 +30,22 @@ supply dimension 1. Adding a dimension does not populate historical visits.
 | 4 | Distribution | Known store or package marker, otherwise the Flutter build variant |
 | 5 | Release track | stable, beta, development or unknown |
 | 6 | Architecture | CPU family reported by the Dart runtime, or unknown |
+| 7 | Linux distribution | Known `ID` from os-release, other or unknown. Linux only |
+| 8 | Linux desktop | Known name from `XDG_CURRENT_DESKTOP`, other or unknown. Linux only |
+
+Dimensions 7 and 8 are new in 2.0.0. Create them for site 2 with the scope
+"visit", in this order, and check that Matomo gives them the IDs 7 and 8.
+Matomo ignores them until then. They show which systems to test. The lists in
+`authpass/lib/utils/linux_system.dart` are fixed. A name outside of them is
+reported as other, because a rare system could point to one person. Versions
+of the distribution or desktop are never sent. A Flatpak reads the file of the
+computer. The Snap isn't allowed to, so it always reports an unknown
+distribution. The `system-observe` plug would allow it, but also much more.
 
 The release scripts source `authpass/_tools/analytics-flags.sh`. Branches
 outside the short allowlist and local builds without a ref use unknown.
-The track describes the build branch. An artifact can be promoted later.
+The track describes the build branch, or `beta` for a tag like `v1.2.3-beta.4`.
+An artifact can be promoted later.
 A sandbox iOS receipt is labelled ios-sandbox and can include TestFlight.
 The Mac ZIP and store package reuse one archive. Linux archives and Debian
 packages also share a build. Recognized Snap and Flatpak environments have
@@ -52,6 +64,11 @@ visitor counts are unsuitable for counting unique people or retention.
 * Onboarding records a choice. Vault creation and opening record success.
   An unlock attempt, a Quick Unlock attempt and a file open are different
   operations. One Quick Unlock can open multiple files.
+* Category `onboarding` follows the first vault of a profile, step by step.
+  The action is the step and the event name is what happened, see below.
+* Category `cloud`, action `vaults` is what somebody finds in AuthPass Cloud
+  when they want to open a vault from there: `none`, `one`, `several` or
+  `failed`. Signing in comes before it and isn't counted here.
 * AutoFill setup requests and provider state changes are separate.
   Android match and selection events describe the picker. On iOS the
   mirror result describes preparation of the extension's local copy.
@@ -59,6 +76,71 @@ visitor counts are unsuitable for counting unique people or retention.
 * Timings are ranges. Error events contain the reporting source only.
   Offline requests and events during initialization can be lost. There
   is no retry queue. Only a pending startup duration is held during setup.
+
+## Steps of the first vault
+
+Filter category `onboarding`. Only a profile without any vault is counted,
+so somebody who adds a second vault does not show up. The start screen says
+that steps are counted, and has a button to turn it off.
+
+| Action | Page |
+| --- | --- |
+| words | Five suggested words |
+| typeWords | Typing them once |
+| ownPassword | Choosing an own password instead |
+| quickUnlock | Offer to unlock with biometrics. For an own password it is a switch, so it has no `seen` |
+| newVaultPlace | Where to keep the new vault: `cloud`, `other`, or `later` for only on this device. Skipped if a cloud was chosen before, without any storage, and in the AutoFill popup |
+| firstLogin | Suggestion to save a first login |
+| autofill | Suggestion to turn on AutoFill |
+| loginForm | The short form for the first login. `other` is the form with all fields |
+| autofillSetup | How to turn on AutoFill. `done` is when somebody went to do it, `autofill` tells whether it is on |
+| tryFilling | Trying it on a website. `done` is when the website was opened |
+| secondPlace | Suggestion to keep the vault in the cloud, too |
+| placeChoice | The page which offers AuthPass Cloud for that |
+| cloudEmail | Entering the email address for AuthPass Cloud |
+| cloudLink | Typing the code from the email, or opening its link. `failed` is a code which didn't sign in |
+| placeExists | AuthPass Cloud already has a vault. `done` opens that one, `cloud` keeps both |
+| placeSaved | Has no `seen`. The vault was saved in the second place |
+| paper | Suggestion to have the master password on paper |
+| practise | Typing the master password from memory, 1, 3, 7 and 14 days later and then monthly. `seen` is once for each time it asks, so again after locking. `later` is also Back. `other` is who forgot it and wants a new one, `doneWithHelp` is right after a wrong attempt |
+| after7days, after28days | How far somebody got by then, see below |
+| stopped | The app ended before the vault was there. The event name is the step |
+
+| Event name | Meaning |
+| --- | --- |
+| seen | The page was shown, again after going back |
+| done | Went on, or created the vault |
+| doneWithHelp | Typed the words after looking at them again |
+| changed | Asked for other words |
+| own | Chose an own password instead |
+| later | Did not want it now |
+| back | Went back |
+| cloud, other | Chose AuthPass Cloud or something else, or saved the vault there |
+| copy | Only saved a copy |
+| printed | Printed the sheet. `done` is when the password is on it |
+| failed | Sending the email, the code from it, saving or printing didn't work, or the password typed from memory was wrong |
+| never | Does not want to practise any more |
+
+To see where people leave, compare `seen` with `done` for each step, and
+look at `stopped`.
+
+The suggestions after creating the vault have `seen` once, `later` if somebody
+put them off, and `done` however it was done. A week and four weeks after
+creating the vault, its first use sends `opened` and the name of every step
+which is done by then. Compare those with `opened`, not with the vaults
+created: the rest did not come back. There, `practise` is who typed the master
+password at least once when it was time, on that page or to unlock.
+
+For AuthPass Cloud, the way is `newVaultPlace` cloud, or later
+`placeChoice` cloud, then `cloudEmail` done,
+`cloudLink` done and `placeSaved` cloud. On `cloudEmail`, `done` means that the
+email was sent. On `cloudLink`, it means that somebody signed in, and `changed` that
+somebody went back for another address. The address is never part of an event.
+
+The profile keeps the name of the last step until the
+next start. It is only written while statistics are shared, and discarded
+if they are off by then. The words, the strength of a
+password and the name of the vault are never part of an event.
 
 ## AutoFill handoffs
 
@@ -90,6 +172,22 @@ and request IDs. The app drains counts on launch or resume and discards
 older builds. Opt-out removes the cache. Contention, cache eviction,
 picker shutdown and interrupted writes can lose observations. Report
 dates reflect collection time.
+
+## Saved logins
+
+In Matomo Events, filter category `autofill` and action `save`. Android sends
+it when a login which somebody typed elsewhere was written to a vault, or a
+new password was. Nothing says which of the two it was.
+
+| Event name | Meaning |
+| --- | --- |
+| saved | The vault was saved |
+| failed | It wasn't saved. Also if AuthPass refused, for example because of an unsaved edit. Another try counts again |
+
+Questions, dismissing them and Undo aren't counted. Neither is a login which
+got lost before AuthPass could write it, for example because Android stopped the
+process. If AuthPass was closed, the window which unlocks the vault sends the event,
+and it can end before the request arrives.
 
 ## Verification
 

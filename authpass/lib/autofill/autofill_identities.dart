@@ -1,5 +1,8 @@
 import 'package:authpass/autofill/mac_autofill.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:authpass_passkey/kdbx_passkey.dart';
+import 'package:authpass_passkey/passkey.dart';
+import 'package:authpass_passkey/waiting_passkey.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:flutter/services.dart';
 import 'package:kdbx/kdbx.dart';
@@ -15,9 +18,10 @@ final _logger = Logger('autofill_identities');
 /// never asked for anything — `prepareCredentialList` is not called and the
 /// extension appears broken. Publishing here is what makes it reachable.
 ///
-/// Only a domain, a username and an opaque record id leave the app. The
-/// password stays in the vault and is read by the extension when a row is
-/// actually picked.
+/// Only a domain, a username and an opaque record id leave the app, and for a
+/// passkey also its credential id and user handle, which the system needs to
+/// find the right one. The password and the private key stay in the vault and
+/// are read by the extension when a row is actually picked.
 class AutofillIdentities {
   AutofillIdentities({MethodChannel? channel})
     : _channel = channel ?? const MethodChannel(_channelName);
@@ -30,6 +34,12 @@ class AutofillIdentities {
   @NonNls
   Future<Map<String, Object?>?> collectOutcomes(bool enabled) =>
       _channel.invokeMapMethod<String, Object?>('collectOutcomes', enabled);
+
+  /// The app group which this iOS build shares with its extension, or null if it
+  /// has none. It comes from the build and not from the `Env`, because
+  /// development builds have their own, whichever `Env` they use.
+  @NonNls
+  Future<String?> appGroup() => _channel.invokeMethod<String>('appGroup');
 
   /// Record id the extension gets back when the user picks a suggestion.
   ///
@@ -62,11 +72,18 @@ class AutofillIdentities {
   ///
   /// Replace rather than merge: this is the only moment the whole set is known,
   /// and an entry the user deleted has to stop being offered.
-  Future<void> publish(Map<String, KdbxFile> filesByUuid) async {
+  ///
+  /// [waiting] are the new passkeys which the extension created for these vaults
+  /// and which are not in them yet.
+  Future<void> publish(
+    Map<String, KdbxFile> filesByUuid, {
+    Map<String, List<KdbxEntry>> waiting = const {},
+  }) async {
     if (!_isAvailable) {
       return;
     }
     final identities = <Map<String, String>>[];
+    final passkeys = <Map<String, Object>>[];
     for (final file in filesByUuid.entries) {
       // A vault the extension cannot open must not be advertised. Only kdbx4
       // exposes a transformed key, and without one AutofillMirror refuses to
@@ -85,29 +102,71 @@ class AutofillIdentities {
           continue;
         }
         final user = entry.getString(KdbxKeyCommon.USER_NAME)?.getText() ?? '';
-        for (final host in _hostsOf(entry)) {
-          identities.add({
-            'serviceIdentifier': host, // NON-NLS
-            'user': user, // NON-NLS
-            'recordIdentifier': recordIdentifier(
-              file.key,
-              entry.uuid.uuid,
-            ), // NON-NLS
-          });
+        if (!KdbxPasskey.isWithoutPassword(entry)) {
+          for (final host in _hostsOf(entry)) {
+            identities.add({
+              'serviceIdentifier': host, // NON-NLS
+              'user': user, // NON-NLS
+              'recordIdentifier': recordIdentifier(
+                file.key,
+                entry.uuid.uuid,
+              ), // NON-NLS
+            });
+          }
+        }
+        final passkey = _passkeyIdentity(file.key, entry, user);
+        if (passkey != null) {
+          passkeys.add(passkey);
+        }
+      }
+      for (final entry in waiting[file.key] ?? const <KdbxEntry>[]) {
+        final passkey = _passkeyIdentity(file.key, entry, '');
+        if (passkey != null && !WaitingPasskey.isIn(file.value, entry)) {
+          passkeys.add(passkey);
         }
       }
     }
     try {
       await _channel.invokeMethod<bool>('replaceIdentities', {
         'identities': identities,
+        'passkeys': passkeys, // NON-NLS
       });
-      _logger.fine('published ${identities.length} autofill identities.');
+      _logger.fine(
+        'published ${identities.length} passwords and '
+        '${passkeys.length} passkeys for autofill.',
+      );
     } on PlatformException catch (e, stackTrace) {
       // Never fatal: failing to advertise a credential costs a suggestion, not
       // the user's data, and the surrounding operation is opening or saving a
       // database.
       _logger.warning('Unable to publish autofill identities.', e, stackTrace);
     }
+  }
+
+  /// Null if the entry has no passkey, or a damaged one that cannot sign in.
+  @NonNls
+  static Map<String, Object>? _passkeyIdentity(
+    String fileUuid,
+    KdbxEntry entry,
+    String user,
+  ) {
+    final Passkey? passkey;
+    try {
+      passkey = KdbxPasskey.read(entry);
+    } catch (_) {
+      // It must not hold back the other suggestions.
+      return null;
+    }
+    if (passkey == null) {
+      return null;
+    }
+    return {
+      'relyingParty': passkey.relyingParty,
+      'user': passkey.username.isEmpty ? user : passkey.username,
+      'credentialId': passkey.credentialId,
+      'userHandle': passkey.userHandle,
+      'recordIdentifier': recordIdentifier(fileUuid, entry.uuid.uuid),
+    };
   }
 
   /// Whether the user has switched AuthPass on as a credential provider.

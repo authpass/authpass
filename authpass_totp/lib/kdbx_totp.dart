@@ -16,11 +16,19 @@ abstract final class KdbxTotp {
   /// different account's token.
   static final fields = List<KdbxKey>.unmodifiable([otp, legacy, seed]);
 
-  /// Select by presence, independently of which widgets are mounted.
-  static KdbxKey? preferredField(KdbxFieldReader getString) =>
-      fields.where((key) => getString(key) != null).firstOrNull;
+  /// Whether [value] is anything but missing or empty. It can be invalid.
+  static bool hasValue(StringValue? value) => switch (value) {
+    ProtectedValue() => value.valueLength > 0,
+    PlainValue() => value.text?.isNotEmpty ?? false,
+    _ => false,
+  };
 
-  /// Returns null if the entry has no TOTP field.
+  /// Select by presence, independently of which widgets are mounted. Like a
+  /// removed field, an empty one holds no token.
+  static KdbxKey? preferredField(KdbxFieldReader getString) =>
+      fields.where((key) => hasValue(getString(key))).firstOrNull;
+
+  /// Returns null if the entry has no TOTP field, or only empty ones.
   static OtpAuth? read(KdbxEntry entry) {
     final key = preferredField(entry.getString);
     return key == null ? null : readField(entry.getString, key);

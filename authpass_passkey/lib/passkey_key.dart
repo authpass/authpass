@@ -195,23 +195,26 @@ final class _Rs256Key(
   this : super._();
 
   factory _Rs256Key._parse(Uint8List der) {
-    final key = DerReader(der).readSequence();
-    if (key.readInteger() != BigInt.zero) {
+    final numbers = DerReader(der).readSequence();
+    if (numbers.readInteger() != BigInt.zero) {
       throw const FormatException('Unsupported RSA key version');
     }
-    final modulus = key.readInteger();
-    final publicExponent = key.readInteger();
-    final privateExponent = key.readInteger();
-    final p = key.readInteger();
-    final q = key.readInteger();
+    final modulus = numbers.readInteger();
+    final publicExponent = numbers.readInteger();
+    final privateExponent = numbers.readInteger();
+    final p = numbers.readInteger();
+    final q = numbers.readInteger();
     if (modulus.bitLength < 2048 || p * q != modulus) {
       throw const FormatException('Invalid RSA private key');
     }
-    return _Rs256Key(
-      RSAPrivateKey(modulus, privateExponent, p, q),
-      publicExponent,
-      der,
-    );
+    final RSAPrivateKey key;
+    try {
+      key = RSAPrivateKey(modulus, privateExponent, p, q);
+    } on Object {
+      // Pointy Castle has no type of its own for numbers that do not fit.
+      throw const FormatException('Invalid RSA private key');
+    }
+    return _Rs256Key(key, publicExponent, der);
   }
 
   @override

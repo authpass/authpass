@@ -11,8 +11,6 @@ origin=chrome-extension://hemoldkfafeobimnghkipdlfgbkpnpcj/
 registrant=(Installer.swift)
 package=$PWD
 entry=main.dart
-helper=bridge.dart
-sources=("$out/Peer.o")
 pins=
 launcher=(-c)
 case ${2:-} in
@@ -32,7 +30,6 @@ case ${2:-} in
       group+=.smoke
     fi
     package="$PWD/../.."
-    helper=_tools/chrome_fill/bridge.dart
     ;;
   "") ;;
   *) exit 64 ;;
@@ -53,11 +50,9 @@ bin="$contents/MacOS"
 lib="$contents/Frameworks"
 host="$contents/Helpers/S1Bridge.app"
 bridge="$host/Contents/MacOS/authpass-bridge"
-runtime="$host/Contents/MacOS/dartaotruntime"
-snapshot="$host/Contents/Frameworks/bridge.dylib"
 runner=../../macos/Runner
 mkdir -p "$bin" "$lib" "$contents/Resources"
-mkdir -p "$host/Contents/MacOS" "$host/Contents/Frameworks"
+mkdir -p "$host/Contents/MacOS"
 
 if [[ ${2:-} == --release-host ]]; then
   # Stage only the signed components. Xcode embeds these before sealing
@@ -84,32 +79,23 @@ else
     ditto "$out/engine/$framework.framework" "$lib/$framework.framework"
   done
 fi
-# The standalone AOT snapshot and its runtime must come from the same SDK.
-sdk=$(cd "$package" && python3 -c 'import json, urllib.parse
-root = json.load(open(".dart_tool/package_config.json"))["flutterRoot"]
-print(urllib.parse.unquote(urllib.parse.urlparse(root).path) + "/bin/cache/dart-sdk")')
-(cd "$package" && "$sdk/bin/dart" compile aot-snapshot \
-  "-DDEMO_EXTENSION_ORIGIN=$origin" "$helper" -o "$snapshot")
-cp "$sdk/bin/dartaotruntime" "$runtime"
-mkdir -p "$host/Contents/Resources"
-cp "$sdk/LICENSE" "$host/Contents/Resources/Dart-LICENSE"
 flags=(-target "$target" -O2 -fobjc-arc "-DS1_GROUP=\"$group\"")
 clang "${flags[@]}" -c Group.m -o "$out/Group.o"
 clang "${flags[@]}" -c Peer.m -o "$out/Peer.o"
 clang "${flags[@]}" "-DS1_RUNNER=\"$bundle\"" "${launcher[@]}" Peer.m -o "$out/LauncherPeer.o"
 clang "${flags[@]}" "-DS1_ORIGIN=\"$origin\"" "${launcher[@]}" Bridge.m -o "$out/Bridge.o"
-if [[ ${2:-} == --chooser* || ${2:-} == --release-host ]]; then
-  clang -target "$target" -O2 -c ../chrome_fill/Channel.c -o "$out/Channel.o"
-  sources+=("$out/Channel.o")
-fi
-link=(-target "$target" -O -framework Foundation -framework Security -parse-as-library
+# Never ship Dart's own runtime here, see Channel.c.
+clang -target "$target" -O2 -Wall -Wextra -Werror -c ../chrome_fill/Channel.c -o "$out/Channel.o"
+link=(-target "$target" -O -framework AppKit -framework Security -parse-as-library
       PeerIdentity.swift "$out/Group.o")
-swiftc "${link[@]}" -emit-executable "$out/LauncherPeer.o" "$out/Bridge.o" -o "$bridge"
-swiftc "${link[@]}" -emit-library "${sources[@]}" -o "$lib/group.dylib"
+swiftc "${link[@]}" -emit-executable "$out/LauncherPeer.o" "$out/Bridge.o" \
+  "$out/Channel.o" -o "$bridge"
+swiftc "${link[@]}" -emit-library "$out/Peer.o" -o "$lib/group.dylib"
 if [[ ${2:-} != --chooser* && ${2:-} != --release-host ]]; then
   swiftc -target "$target" -O -module-name Runner -F "$lib" -framework FlutterMacOS \
     -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
-    "$runner/AppDelegate.swift" "$runner/MainFlutterWindow.swift" "${registrant[@]}" -o "$bin/AuthPass"
+    "$runner"/*.swift ../../macos/Shared/*.swift ../../ios/Runner/AutofillIdentityChannel.swift \
+    "${registrant[@]}" -o "$bin/AuthPass"
   ibtool --compile "$contents/Resources/MainMenu.nib" "$runner/Base.lproj/MainMenu.xib"
   plutil -create xml1 "$contents/Info.plist"
   plutil -insert CFBundleIdentifier -string "$bundle" "$contents/Info.plist"
@@ -129,14 +115,16 @@ plutil -insert CFBundleVersion -string 1 "$host/Contents/Info.plist"
 plutil -insert LSBackgroundOnly -bool YES "$host/Contents/Info.plist"
 plutil -insert LSMinimumSystemVersion -string "$minimum" "$host/Contents/Info.plist"
 
+buddy=/usr/libexec/PlistBuddy
 # The fixture has no provisioning profile. Keep the release app's original
 # keychain groups for Xcode to expand using its provisioning profile.
 cp "$runner/Release.entitlements" "$out/app.plist"
 if [[ ${2:-} != --release-host ]]; then
   plutil -remove keychain-access-groups "$out/app.plist"
+  # Only for signing in to Google Drive. The bridge works without it.
+  "$buddy" -c 'Delete :com.apple.security.network.server' "$out/app.plist"
 fi
 plutil -create xml1 "$out/host.plist"
-buddy=/usr/libexec/PlistBuddy
 # Appends, because the app may already belong to a group.
 add_group() {
   local key=:com.apple.security.application-groups
@@ -151,8 +139,6 @@ if [[ ${2:-} == --release-host && ${AUTHPASS_MAC_AUTOFILL:?set by build-macos.sh
   add_group "$out/app.plist" '$(AUTHPASS_APP_GROUP)'
 fi
 "$buddy" -c 'Add :com.apple.security.app-sandbox bool true' "$out/host.plist"
-cp "$out/host.plist" "$out/runtime.plist"
-"$buddy" -c 'Add :com.apple.security.inherit bool true' "$out/runtime.plist"
 for plist in "$out/app.plist" "$out/host.plist"; do
   add_group "$plist" "$group"
 done
@@ -163,9 +149,6 @@ sign() {
   codesign --force --options runtime --timestamp=none --sign "$identity" "$@"
 }
 sign "$lib/group.dylib"
-cp "$lib/group.dylib" "$host/Contents/Frameworks/"
-sign "$snapshot"
-sign -i "$bundle.runtime" --entitlements "$out/runtime.plist" "$runtime"
 sign --entitlements "$out/host.plist" "$host"
 if [[ ${2:-} == --release-host ]]; then
   codesign --verify --deep --strict "$host"

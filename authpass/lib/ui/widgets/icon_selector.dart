@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
-import 'package:authpass/ui/widgets/centered_icon.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
@@ -10,11 +12,10 @@ import 'package:authpass/utils/predefined_icons.dart';
 import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as path;
 
 part 'icon_selector.freezed.dart';
@@ -37,6 +38,7 @@ class IconSelectorDialog extends StatefulWidget {
   }) {
     return showDialog<SelectedIcon>(
       context: context,
+      routeSettings: const RouteSettings(name: '/dialog/icon'), // NON-NLS
       builder: (context) => IconSelectorDialog(
         initialSelection: initialSelection,
         kdbxFile: kdbxFile,
@@ -105,10 +107,11 @@ class _IconSelectorState extends State<IconSelector> {
   Widget build(BuildContext context) {
     //    return LayoutBuilder(builder: (context, constraints) {
     final mq = MediaQuery.of(context);
-    final width = mq.size.width * 0.8;
+    // Larger rows are harder to look through.
+    final width = math.min(560.0, mq.size.width * 0.8);
     return SizedBox(
       width: width,
-      height: mq.size.height * 0.8,
+      height: math.min(640.0, mq.size.height * 0.8),
       child: GridView.count(
         crossAxisCount: width ~/ 80,
         children: <Widget>[
@@ -116,7 +119,7 @@ class _IconSelectorState extends State<IconSelector> {
             onTap: () {
               _readFile();
             },
-            child: const FaIcon(FontAwesomeIcons.plus),
+            child: const Icon(AppIcons.add),
           ),
           ..._kdbxFile!.body.meta.customIcons.values.map(
             (value) => IconSelectorCustomIcon(
@@ -218,7 +221,7 @@ class IconSelectorIcon extends StatelessWidget {
     this.onTap,
   });
 
-  final FaIconData? iconData;
+  final IconDataWrapperBase? iconData;
   final bool? isSelected;
   final VoidCallback? onTap;
 
@@ -226,10 +229,14 @@ class IconSelectorIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Ink(
-      color: isSelected! ? theme.primaryColorLight : null,
+      color: isSelected! ? theme.colorScheme.primaryContainer : null,
       child: InkWell(
         onTap: onTap,
-        child: FaIcon(iconData, color: isSelected! ? null : theme.primaryColor),
+        child: iconData!.widget(
+          color: isSelected!
+              ? theme.colorScheme.onPrimaryContainer
+              : theme.colorScheme.primary,
+        ),
       ),
     );
   }
@@ -254,7 +261,7 @@ class IconSelectorCustomIcon extends StatelessWidget {
     final iconSize = iconTheme.size;
 
     return Ink(
-      color: isSelected! ? theme.primaryColorLight : null,
+      color: isSelected! ? theme.colorScheme.primaryContainer : null,
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -305,8 +312,8 @@ class IconSelectorFormField extends StatelessWidget {
         final value = formFieldState.value!;
 
         const iconSize = 48.0;
-        return Card(
-          elevation: 8,
+        return Card.outlined(
+          clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () async {
               final newIcon = await IconSelectorDialog.show(
@@ -332,11 +339,11 @@ class IconSelectorFormField extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: value.map(
-                      predefined: (predefined) => CenteredIcon(
-                        icon: PredefinedIcons.iconFor(predefined.icon).data,
-                        size: iconSize,
-                        color: theme.primaryColor,
-                      ),
+                      predefined: (predefined) =>
+                          PredefinedIcons.iconFor(predefined.icon).widget(
+                            size: iconSize,
+                            color: theme.colorScheme.primary,
+                          ),
                       custom: (custom) => Image.memory(
                         custom.custom.data,
                         width: iconSize,

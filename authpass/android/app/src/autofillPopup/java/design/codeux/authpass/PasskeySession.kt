@@ -89,7 +89,7 @@ internal class PasskeySession(private val handler: Handler) {
     private val close = Runnable { closeWindow() }
 
     // A window that saves a vault closes itself soon, whatever happens.
-    private val saving get() = (window.get() as? PasskeySaver)?.saving == true
+    private val saving get() = (window.get() as? VaultSaver)?.saving == true
 
     /** The window may hold an open vault, so it must not outlive the request.
      * A new request replaces the old one and closes its window. */
@@ -160,6 +160,7 @@ internal class PasskeySession(private val handler: Handler) {
     }
 
     fun release() {
+        pending = null
         val value = held ?: return
         held = null
         handler.removeCallbacks(expire)

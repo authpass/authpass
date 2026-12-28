@@ -11,10 +11,10 @@ import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging_appenders/logging_appenders.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
 
@@ -55,6 +55,43 @@ void main() {
       );
       when(kdbxBloc.fileForKdbxFile(any)).thenReturn(fakeKdbxOpenedFile);
     });
+
+    for (final (value, shown) in [
+      (ProtectedValue.fromString(''), AppLocalizationsEn().noUsername),
+      (PlainValue(''), AppLocalizationsEn().noUsername),
+      (ProtectedValue.fromString('hidden'), '**********'),
+      (PlainValue('someone'), 'someone'),
+    ]) {
+      testWidgets('the list shows $shown for a ${value.runtimeType}', (
+        tester,
+      ) async {
+        entry.setString(KdbxKeyCommon.USER_NAME, value);
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              Provider<Env>.value(value: await TestUtil.createEnv()),
+              Provider.value(
+                value: AppData((b) => b..fetchWebsiteIcons = false),
+              ),
+              Provider.value(value: CommonFields(AppLocalizationsEn())),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: PasswordEntryTile(
+                  vm: EntryViewModel(entry, kdbxBloc),
+                  isSelected: false,
+                  search: null,
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(find.text(shown), findsOneWidget);
+      });
+    }
+
     String? website(String value) {
       entry.setString(EntryViewModel.websiteKey, PlainValue(value));
       final vm = EntryViewModel(entry, kdbxBloc);
@@ -94,7 +131,7 @@ void main() {
               child: PasswordEntryTile(
                 vm: EntryViewModel(entry, kdbxBloc),
                 isSelected: false,
-                filterQuery: null,
+                search: null,
               ),
             ),
           ),
@@ -140,6 +177,52 @@ void main() {
       expect(website('\n\nauthpass.app\r\n'), 'http://authpass.app/');
       expect(website('\n\nauthpass.app//blubb\r\n'), 'http://authpass.app/');
       expect(website('   \n'), isNull);
+    });
+
+    for (final (url, expected) in [
+      ('https://alex:secret@example.com/a?b=c#d', 'https://example.com/'),
+      ('https://alex@example.com/a', 'https://example.com/'),
+      ('alex:secret@example.com/a', 'http://example.com/'),
+      ('alex@example.com', 'http://example.com/'),
+      ('https://example.com:8443/a', 'https://example.com:8443/'),
+      ('https://alex:secret@example.com:8443/a', 'https://example.com:8443/'),
+      (
+        'https://alex:secret@[2001:db8::1]:8443/a',
+        'https://[2001:db8::1]:8443/',
+      ),
+      ('https://alex:secret@example.com/a\nmore', 'https://example.com/'),
+      (
+        'alex:secret@example.com\r\nbo:hidden@example.org',
+        'http://example.com/',
+      ),
+    ]) {
+      test('only scheme, host and port are left of ${Uri.encodeFull(url)}', () {
+        expect(website(url), expected);
+      });
+    }
+
+    // Not valid like this, but people do paste it.
+    for (final url in [
+      'https://alex:se@cret@example.com/a',
+      'https://alex:se/cret@example.com/a',
+      'https://alex:se#cret@example.com/a',
+      'https://alex:se?cret@example.com/a',
+      r'https://alex:se\cret@example.com/a',
+      'https://alex:se cret@example.com/a',
+      'ftp://alex:secret@example.com/a',
+      'HTTPS://alex:secret@example.com/a',
+    ]) {
+      test('no part of the password is left of $url', () {
+        expect(website(url) ?? '', isNot(contains('cret')));
+      });
+    }
+
+    test('a protected address is never used', () {
+      entry.setString(
+        EntryViewModel.websiteKey,
+        ProtectedValue.fromString('https://alex:secret@example.com/'),
+      );
+      expect(EntryViewModel(entry, kdbxBloc).website, isNull);
     });
   });
 }

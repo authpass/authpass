@@ -6,9 +6,9 @@ import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
-import 'package:flutter/material.dart' show Color;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart' show Color;
 
 import 'util/test_util.dart';
 

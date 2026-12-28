@@ -4,12 +4,12 @@ import 'package:authpass/ui/widgets/shortcut/shortcuts.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/platform.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:hotkey_manager/hotkey_manager.dart';
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:window_manager/window_manager.dart';
@@ -130,8 +130,8 @@ class _KeyboardHandlerState extends State<KeyboardHandler> {
 
   @override
   Widget build(BuildContext context) {
-    final s = defaultAuthPassShortcuts;
     final theme = Theme.of(context);
+    final s = shortcutsFor(theme.platform);
     final shortcuts = Map.fromEntries(
       s.map((e) => MapEntry(e.triggerForPlatform(theme.platform), e.intent)),
     );
@@ -142,7 +142,7 @@ class _KeyboardHandlerState extends State<KeyboardHandler> {
           final descr = s
               .map(
                 (e) => [
-                  e.triggerForPlatform(theme.platform).debugDescribeKeys(),
+                  e.keysLabel(context),
                   e.label(loc),
                 ].join(CharConstants.colon + CharConstants.space),
               )
@@ -158,7 +158,8 @@ class _KeyboardHandlerState extends State<KeyboardHandler> {
       ),
     };
     return Shortcuts.manager(
-      manager: LoggingShortcutManager(shortcuts: shortcuts),
+      // Never log its events. They include what somebody types in a field.
+      manager: ShortcutManager(shortcuts: shortcuts),
       child: Provider<KeyboardShortcutEvents>.value(
         value: _keyboardShortcutEvents,
         child: Actions(
@@ -204,6 +205,7 @@ class KeyboardShortcutEvents with StreamSubscriberBase {
 
   void _removeActions(IntentActionRegistration registration) {
     registration._registeredActions.forEach(_intentActions.remove);
+    _intentActionsMap = Map.fromEntries(_intentActions);
     // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
     _changeNotifier.notifyListeners();
   }
@@ -221,25 +223,6 @@ class IntentActionRegistration {
 
   void dispose() {
     _registrar._removeActions(this);
-  }
-}
-
-/// A ShortcutManager that logs all keys that it handles.
-class LoggingShortcutManager extends ShortcutManager {
-  LoggingShortcutManager({required super.shortcuts});
-
-  @override
-  KeyEventResult handleKeypress(
-    BuildContext context,
-    KeyEvent event, {
-    LogicalKeySet? keysPressed,
-  }) {
-    final KeyEventResult result = super.handleKeypress(context, event);
-    _logger.info('handleKeyPress($event, $keysPressed) result: $result');
-    // if (result == KeyEventResult.handled) {
-    //   _logger.fine('Handled shortcut $event in $context');
-    // }
-    return result;
   }
 }
 

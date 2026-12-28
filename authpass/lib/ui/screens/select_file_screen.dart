@@ -2,66 +2,82 @@
 // ignore_for_file: use_build_context_synchronously
 
 import 'dart:async';
-import 'dart:io' as io;
 
 import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/deps.dart';
-import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
-import 'package:authpass/bloc/kdbx/file_source_local.dart';
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
+import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
+    if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
+import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
-import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
-import 'package:authpass/cloud_storage/cloud_storage_ui.dart';
-import 'package:authpass/env/_base.dart';
+import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/theme.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
-import 'package:authpass/ui/screens/create_file.dart';
+import 'package:authpass/ui/screens/cloud/cloud_link_screen.dart';
+import 'package:authpass/ui/screens/cloud/cloud_other_account.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
-import 'package:authpass/ui/widgets/authpass_progress_indicator.dart';
+import 'package:authpass/ui/screens/practise_screen.dart';
+import 'package:authpass/ui/screens/preferences.dart';
+import 'package:authpass/ui/screens/quick_unlock_offer.dart';
+import 'package:authpass/ui/widgets/key_shape.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
 import 'package:authpass/ui/widgets/mobile_file_picker.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
+import 'package:authpass/ui/widgets/savefile/download_vault.dart';
+import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
-import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/format_utils.dart';
-import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
-import 'package:authpass/utils/theme_utils.dart';
 import 'package:biometric_storage/biometric_storage.dart';
-import 'package:file/file.dart';
+import 'package:clock/clock.dart';
 import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:file_selector/file_selector.dart';
-import 'package:filesystem_picker/filesystem_picker.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
-import 'package:macos_secure_bookmarks/macos_secure_bookmarks.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
-import 'package:tinycolor/color_extension.dart';
-
-import '../../theme.dart';
 
 final _logger = Logger('authpass.select_file_screen');
+
+/// Shows [list] instead of the chooser of [context]. A page which Android or a
+/// link asked for meanwhile stays on top.
+@visibleForTesting
+void showInsteadOfChooser(BuildContext context, Route<void> list) {
+  final navigator = Navigator.of(context);
+  final chooser = ModalRoute.of(context);
+  if (chooser != null &&
+      ((PreferencesScreen.fromSystem?.isActive ?? false) ||
+          (CloudLinkScreen.last?.isActive ?? false))) {
+    navigator.replace<void>(oldRoute: chooser, newRoute: list);
+    return;
+  }
+  unawaited(navigator.pushReplacement(list));
+}
 
 class SelectFileScreen extends StatelessWidget {
   const SelectFileScreen({super.key, this.skipQuickUnlock = false});
 
+  static const routeName = '/selectFile'; // NON-NLS
+
   static Route<Object> route({bool skipQuickUnlock = false}) =>
       MaterialPageRoute(
-        settings: const RouteSettings(name: '/selectFile'),
+        settings: const RouteSettings(name: routeName),
         builder: (context) => SelectFileScreen(
           skipQuickUnlock: skipQuickUnlock,
         ),
@@ -72,71 +88,56 @@ class SelectFileScreen extends StatelessWidget {
     rootNavigator: true,
   ).pushAndRemoveUntil(SelectFileScreen.route(), (_) => false);
 
+  /// Leaves the vault which is about to be opened, for another one.
+  static void navigateBack(BuildContext context) {
+    final navigator = Navigator.of(context);
+    final from = ModalRoute.of(context);
+    Route<dynamic>? landed;
+    navigator.popUntil((route) {
+      landed = route;
+      // The first start has no list of vaults yet. The tour, which is the same
+      // page on top of that list, is left as well.
+      return route.isFirst || route.settings.name == routeName;
+    });
+    if (landed == from) {
+      navigator.pushReplacement(SelectFileScreen.route(skipQuickUnlock: true));
+    } else if (landed?.settings.name != routeName &&
+        landed?.settings.name != OnboardingScreen.routeName) {
+      navigator.push(SelectFileScreen.route(skipQuickUnlock: true));
+    }
+  }
+
   final bool skipQuickUnlock;
 
   @override
   Widget build(BuildContext context) {
-    final cloudBloc = context.watch<Deps>().cloudStorageBloc;
     final loc = AppLocalizations.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(loc.selectKeepassFile),
-        actions: <Widget>[
-          // Another vault may already be open here. The menu would let
-          // someone manage it, even change its password.
-          if (!AndroidPopupSession.isPasskey) ...[
-            AppBarMenu.createOverflowMenuButton(
-              context,
-              isOnOpenFileScreen: true,
-              secondaryBuilder: (context) {
-                return [
-                  PopupMenuItem(
-                    value: () {
-                      Navigator.of(context).pushAndRemoveUntil(
-                        OnboardingScreen.route(),
-                        (route) => false,
-                      );
-                    },
-                    child: ListTile(
-                      leading: const FaIcon(FontAwesomeIcons.route),
-                      title: Text(loc.onboardingBackToOnboarding),
-                      subtitle: Text(loc.onboardingBackToOnboardingSubtitle),
-                    ),
+    return SelectFileWidget(
+      skipQuickUnlock: skipQuickUnlock,
+      actions: [
+        // Another vault may already be open here. The menu would let
+        // someone manage it, even change its password.
+        if (AndroidPopupSession.unlockRequest == null) ...[
+          AppBarMenu.createOverflowMenuButton(
+            context,
+            isOnOpenFileScreen: true,
+            secondaryBuilder: (context) {
+              return [
+                PopupMenuItem(
+                  value: () {
+                    Navigator.of(context).push(OnboardingScreen.route());
+                  },
+                  child: ListTile(
+                    leading: const Icon(AppIcons.tour),
+                    title: Text(loc.onboardingBackToOnboarding),
+                    subtitle: Text(loc.onboardingBackToOnboardingSubtitle),
                   ),
-                  PopupMenuItem(
-                    value: () async {
-                      final navigator = Navigator.of(context);
-                      final source = await showDialog<FileSourceUrl>(
-                        context: context,
-                        builder: (context) => SelectUrlDialog(),
-                      );
-                      if (source != null) {
-                        // _loadAndGoToCredentials(source);
-                        await navigator.push(CredentialsScreen.route(source));
-                      }
-                    },
-                    child: ListTile(
-                      key: const ValueKey('downloadFromUrl'),
-                      leading: const FaIcon(FontAwesomeIcons.fileCode),
-                      title: Text(loc.loadFromRemoteUrl),
-                    ),
-                  ),
-                ];
-              },
-            ),
-          ],
-        ],
-      ),
-      body: Provider<CloudStorageBloc>.value(
-        value: cloudBloc,
-        child: SizedBox(
-          width: double.infinity,
-          height: double.infinity,
-          child: SelectFileWidget(
-            skipQuickUnlock: skipQuickUnlock,
+                ),
+              ];
+            },
           ),
-        ),
-      ),
+        ],
+      ],
     );
   }
 }
@@ -164,9 +165,7 @@ class ProgressOverlay extends StatelessWidget {
                     child: Center(
                       child: Container(
                         decoration: BoxDecoration(
-                          color: theme.cardColor.withAlpha(
-                            250,
-                          ), //Color(0xefffffff),
+                          color: theme.colorScheme.surfaceContainerHigh,
                           borderRadius: const BorderRadius.all(
                             Radius.circular(8),
                           ),
@@ -212,9 +211,11 @@ class SelectFileWidget extends StatefulWidget {
   const SelectFileWidget({
     super.key,
     this.skipQuickUnlock = false,
+    this.actions,
   });
 
   final bool skipQuickUnlock;
+  final List<Widget>? actions;
 
   @override
   _SelectFileWidgetState createState() => _SelectFileWidgetState();
@@ -229,8 +230,33 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
       'snap connect authpass:password-manager-service';
   int counter = 0;
 
-  @NonNls
-  static const _openLocalMarker = 'local';
+  /// Vaults in the browser without a record, not even one of another tab.
+  Set<String> _lostWebUuids = {};
+  StreamSubscription<void>? _changesInOtherTabs;
+
+  @override
+  void initState() {
+    super.initState();
+    if (AuthPassPlatform.isWeb) {
+      _refreshWebFiles();
+      _changesInOtherTabs = FileSourceWeb.changesInOtherTabs.listen(
+        (_) => _refreshWebFiles(),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _changesInOtherTabs?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refreshWebFiles() async {
+    final appData = await context.read<AppDataBloc>().refresh();
+    if (mounted) {
+      setState(() => _lostWebUuids = appData.lostWebUuids.toSet());
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -325,9 +351,17 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
         //            await Future<int>.delayed(const Duration(seconds: 3));
         //          }
         _logger.finer('Pushing main app scaffold. (mounted: $mounted)');
-        unawaited(
-          Navigator.of(context).pushReplacement(MainAppScaffold.route()),
-        );
+        final navigator = Navigator.of(context);
+        final due =
+            AndroidPopupSession.isAutofill ||
+                // Something else came first, for example a file to open.
+                ModalRoute.of(context)?.isCurrent == false
+            ? null
+            : PractiseScreen.due(kdbxBloc, context.read<AppData>());
+        showInsteadOfChooser(context, MainAppScaffold.route());
+        if (due != null) {
+          unawaited(navigator.push(PractiseScreen.route(due)));
+        }
         //          WidgetsBinding.instance.scheduleFrameCallback((timeStamp) {
         //            _logger.fine('Frame Callback. adding post frame callback.');
         //            WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
@@ -345,446 +379,222 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
 
   @override
   Widget build(BuildContext context) {
-    final appData = Provider.of<AppData>(context);
-    final appDataBloc = Provider.of<AppDataBloc>(context);
-    final cloudStorageBloc = Provider.of<CloudStorageBloc>(context);
+    final cloudStorageBloc = context.watch<CloudStorageBloc>();
     final loc = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return ProgressOverlay(
-      task: task,
-      child: Container(
-        alignment: Alignment.center,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.max,
-            children: <Widget>[
-              ...?(_showLinuxAppArmorMessage
-                  ? [
-                      const SizedBox(height: 16),
-                      Text(
-                        loc.linuxAppArmorWarning,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall!.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: theme.colorScheme.error,
-                        ),
-                      ),
-                      LinkButton(
-                        icon: const Icon(Icons.content_copy),
-                        onPressed: () async {
-                          await Clipboard.setData(
-                            const ClipboardData(text: _linuxAppArmorCommand),
-                          );
-                          ScaffoldMessenger.of(context)
-                            ..hideCurrentSnackBar()
-                            ..showSnackBar(
-                              SnackBar(
-                                content: Text(loc.copiedToClipboard),
-                              ),
-                            );
-                          await _linuxAppArmorCheck();
-                        },
-                        child: const Text(
-                          _linuxAppArmorCommand,
-                          style: TextStyle(
-                            fontFamily: AuthPassTheme.monoFontFamily,
-                          ),
-                          maxLines: null,
-                        ),
-                      ),
-                    ]
-                  : null),
-              const SizedBox(height: 16),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                child: Text(
-                  loc.selectKeepassFileLabel,
-                  style: theme.textTheme.bodySmall,
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 16,
-                runSpacing: 16,
-                children: <Widget>[
-                  ...cloudStorageBloc.availableCloudStorage
-                      .whereType<AuthPassCloudProvider>()
-                      .map(
-                        (cs) => SelectFileAction(
-                          icon: cs.displayIcon.iconData,
-                          label: cs.displayName,
-                          onPressed: () async {
-                            await _loadFromCloudStorage(context, cs);
-                          },
-                        ),
-                      ),
-                  SelectFileActionChrome(
-                    child: PopupMenuButton(
-                      tooltip: null,
-                      onSelected: (value) async {
-                        if (identical(value, _openLocalMarker)) {
-                          await _openLocalOrInternalFile(context);
-                        } else if (value is CloudStorageProvider) {
-                          await _loadFromCloudStorage(context, value);
-                        } else {
-                          throw StateError('Invalid action choice $value');
-                        }
-                      },
-                      itemBuilder: (context) => [
-                        PopupMenuItem<Object>(
-                          value: _openLocalMarker,
-                          child: ListTile(
-                            leading: const FaIcon(FontAwesomeIcons.hardDrive),
-                            title: Text(loc.openLocalFile),
-                          ),
-                        ),
-                        ...cloudStorageBloc.availableCloudStorage.map(
-                          (cs) => PopupMenuItem<Object>(
-                            value: cs,
-                            child: ListTile(
-                              leading: cs.displayIcon.iconData.widget(),
-                              title: Text(loc.loadFrom(cs.displayName)),
-                            ),
-                          ),
-                        ),
-                      ],
-                      child: SelectFileActionContent(
-                        icon: .faIconData(FontAwesomeIcons.folderOpen),
-                        label: loc.loadFromDropdownMenu,
-                      ),
-                      // icon: const FaIcon(FontAwesomeIcons.folderOpen),
-                    ),
-                  ),
-                  SelectFileAction(
-                    icon: .iconData(Icons.create_new_folder),
-                    label: loc.createNewFile,
-                    backgroundColor: theme.primaryColor.darken(),
-                    onPressed: () {
-                      Navigator.of(context).push(CreateFile.route());
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              IntrinsicWidth(
-                stepWidth: 100,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 400),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      Text(
-                        loc.labelLastOpenFiles,
-                        style: theme.textTheme.bodySmall,
-                        textAlign: TextAlign.center,
-                      ),
-                      ...ListTile.divideTiles(
-                        context: context,
-                        tiles:
-                            appData.previousFiles.reversed
-                                .where(
-                                  (file) =>
-                                      !AndroidPopupSession.isAutofill ||
-                                      file.autofillEnabledOrDefault,
-                                )
-                                .take(5)
-                                .takeIfNotEmpty()
-                                ?.map(
-                                  (f) => OpenedFileTile(
-                                    openedFile: f.toFileSource(
-                                      cloudStorageBloc,
-                                    ),
-                                    color: f.color,
-                                    onPressed: () {
-                                      final source = f.toFileSource(
-                                        cloudStorageBloc,
-                                      );
-                                      _loadAndGoToCredentials(source);
-                                    },
-                                    onLongPressed: () {
-                                      showDialog<void>(
-                                        context: context,
-                                        builder: (BuildContext context) {
-                                          return SimpleDialog(
-                                            title: Text(
-                                              f
-                                                  .toFileSource(
-                                                    cloudStorageBloc,
-                                                  )
-                                                  .displayName
-                                                  .toString(),
-                                            ),
-                                            children: [
-                                              SimpleDialogOption(
-                                                child: ListTile(
-                                                  leading: const Icon(
-                                                    Icons.remove_circle_outline,
-                                                  ),
-                                                  title: Text(
-                                                    loc.removerecentfile,
-                                                  ),
-                                                ),
-                                                onPressed: () async {
-                                                  await appDataBloc.update((
-                                                    builder,
-                                                    data,
-                                                  ) {
-                                                    builder.previousFiles
-                                                        .remove(f);
-                                                  });
-                                                  Navigator.of(context).pop();
-                                                },
-                                              ),
-                                            ],
-                                          );
-                                        },
-                                      );
-                                    },
-                                  ),
-                                ) ??
-                            [
-                              Padding(
-                                padding: const EdgeInsets.all(4.0),
-                                child: Text(
-                                  loc.noFilesHaveBeenOpenYet,
-                                  textAlign: TextAlign.center,
-                                ),
-                              ),
-                            ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
+    final appData = context.watch<AppData>();
+    // One can have been opened or deleted since.
+    final lostUuids = appData.lostWebUuids
+        .where(_lostWebUuids.contains)
+        .toList();
+    final recentFiles = [
+      for (final (index, file)
+          in appData.recentFiles
+              .where(
+                (file) =>
+                    !AndroidPopupSession.isAutofill ||
+                    file.autofillEnabledOrDefault,
+              )
+              .indexed) ...[
+        // This list is the only way to a vault which the browser stores.
+        if (index < 5 || file.sourceType == OpenedFilesSourceType.LocalWeb) ...[
+          file,
+        ],
+      ],
+      for (final uuid in lostUuids) ...[
+        OpenedFile.lostWebFile(
+          uuid,
+          // Several need something to tell them apart.
+          name: lostUuids.length > 1
+              ? '${loc.unnamedFilePlaceholder} · ${uuid.split('-').first}' // NON-NLS
+              : loc.unnamedFilePlaceholder,
         ),
-      ),
-    );
-  }
-
-  Future<void> _loadFromCloudStorage(
-    BuildContext context,
-    CloudStorageProvider cs,
-  ) async {
-    final source = await Navigator.of(
-      context,
-    ).push(CloudStorageSelector.route(cs, CloudStorageOpenConfig()));
-    if (source != null) {
-      await Navigator.of(
-        context,
-      ).push(CredentialsScreen.route(source.fileSource));
-    }
-  }
-
-  Future<void> _openLocalOrInternalFile(BuildContext context) async {
-    try {
-      // on windows this can throw permission errors.
-      // e.g. https://github.com/authpass/authpass/issues/301
-      // https://forum.authpass.app/t/authpass-on-windows-11-cannot-open-a-local-kdbx-file-tries-to-access-my-music-folder/503
-      final kdbxFiles = await _containsKdbxFiles(
-        await PathUtils().getAppDocDirectory(ensureCreated: false),
-      );
-      if (kdbxFiles) {
-        await showModalBottomSheet<void>(
-          context: context,
-          routeSettings: const RouteSettings(name: '/openfileLocal/chooser'),
-          builder: (context) => OpenFileBottomSheet(
-            openFilePickerWritable: () => _openLocalFile(context),
-          ),
-        );
-        return;
-      }
-      _logger.fine('No kdbx files found, open FilePickerWritable');
-    } catch (e, stackTrace) {
-      _logger.fine(
-        'Error while checking app doc directory for kdbx files.',
-        e,
-        stackTrace,
-      );
-      context.read<Analytics>().trackError(ErrorSource.openLocalFile);
-    }
-    await _openLocalFile(context);
-  }
-
-  Future<void> _openLocalFile(BuildContext context) async {
-    if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
-      await _openIosAndAndroidLocalFilePicker();
-    } else {
-      final file = await openFile();
-      if (file != null) {
-        String? macOsBookmark;
-        if (AuthPassPlatform.isMacOS) {
-          macOsBookmark = await SecureBookmarks().bookmark(io.File(file.path));
-        }
-        await Navigator.of(context).push(
-          CredentialsScreen.route(
-            FileSourceLocal(
-              FileSourceLocal.localFile(file.path),
-              uuid: AppDataBloc.createUuid(),
-              macOsSecureBookmark: macOsBookmark,
-              filePickerIdentifier: null,
+      ],
+    ];
+    final isFirstRun = recentFiles.isEmpty && !AndroidPopupSession.isAutofill;
+    return SetupScaffold(
+      title: isFirstRun ? loc.setupHeadline : loc.recentVaultsTitle,
+      lead: isFirstRun
+          ? loc.setupLead
+          : recentFiles.isEmpty
+          ? loc.noFilesHaveBeenOpenYet
+          : null,
+      actions: widget.actions,
+      wrapBody: (body) => ProgressOverlay(task: task, child: body),
+      children: [
+        if (_showLinuxAppArmorMessage) ...[
+          _linuxAppArmorWarning(loc),
+        ],
+        if (recentFiles.isNotEmpty) ...[
+          for (final file in recentFiles) ...[
+            _RecentVaultTile(
+              file: file,
+              source: file.toFileSource(cloudStorageBloc),
+              onTap: _loadAndGoToCredentials,
+              onDeleted: () {
+                // [AppData] does not change if it did not know the vault.
+                if (mounted) {
+                  setState(() {});
+                }
+              },
             ),
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _openIosAndAndroidLocalFilePicker() async {
-    final picker = MobileFilePicker(context);
-    final selected = await picker.pick(context);
-    if (!mounted || !picker.isCurrent || selected == null) {
-      return;
-    }
-    final identifier = selected.info.toJsonString();
-    final existing = context.read<AppData>().recentAndroidDocument(identifier);
-    if (AndroidPopupSession.isAutofill &&
-        existing != null &&
-        !existing.autofillEnabledOrDefault) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context).autofillExcludedVault),
-        ),
-      );
-      return;
-    }
-    await Navigator.of(context).push(
-      CredentialsScreen.route(
-        FileSourceLocal(
-          FileSourceLocal.localFile(selected.path),
-          uuid: existing?.uuid ?? AppDataBloc.createUuid(),
-          filePickerIdentifier: identifier,
-          initialCachedContent: FileContent(selected.bytes),
-        ),
-      ),
+          ],
+          const Divider(height: 24),
+        ],
+        VaultChoices(explain: isFirstRun),
+      ],
     );
   }
 
-  Future<bool> _containsKdbxFiles(Directory dir) async {
-    if (!dir.existsSync()) {
-      return false;
+  Widget _linuxAppArmorWarning(AppLocalizations loc) {
+    final theme = Theme.of(context);
+    return Column(
+      children: [
+        Text(
+          loc.linuxAppArmorWarning,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall!.copyWith(
+            fontWeight: FontWeight.bold,
+            color: theme.colorScheme.error,
+          ),
+        ),
+        LinkButton(
+          icon: const Icon(AppIcons.copy),
+          onPressed: () async {
+            await Clipboard.setData(
+              const ClipboardData(text: _linuxAppArmorCommand),
+            );
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(loc.copiedToClipboard),
+                ),
+              );
+            await _linuxAppArmorCheck();
+          },
+          child: const Text(
+            _linuxAppArmorCommand,
+            style: AuthPassTheme.monoStyle,
+            maxLines: null,
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
+  /// Gets the access which was missing to open [source], and opens it.
+  Future<void> _regainAccessAndRetry(FileSourceCloudStorage source) async {
+    final accessible = await CloudStorageAuthentication.regainAccess(
+      context,
+      source,
+    );
+    if (accessible != null && mounted) {
+      _loadAndGoToCredentials(accessible);
     }
-    await for (final f in dir.list(recursive: true)) {
-      if (f is Directory) {
-        continue;
-      }
-      _logger.finest('contains: ${dir.path}');
-      if (f.path.endsWith(Env.KeePassExtension)) {
-        // NON-NLS
-        return true;
-      }
+  }
+
+  Future<void> _openFromOtherAccount(FileSourceCloudStorage source) async {
+    final choice = await Navigator.of(context).push(
+      CloudOtherAccountScreen.route(
+        source,
+        hasCopy: source.lastContent != null,
+      ),
+    );
+    if (!mounted) {
+      return;
     }
-    return false;
+    switch (choice) {
+      case OtherAccountChoice.signedIn:
+        _loadAndGoToCredentials(source);
+      case OtherAccountChoice.copy:
+        await _openCopy(source, OfflineReason.otherAccount);
+      case null:
+        break;
+    }
+  }
+
+  /// Opens the copy on this device. `OfflineCopyNotice` tells the reason then.
+  Future<void> _openCopy(FileSource source, OfflineReason reason) async {
+    final accessible = await Navigator.of(
+      context,
+    ).push(CredentialsScreen.route(source, copyReason: reason));
+    if (accessible != null && mounted) {
+      _loadAndGoToCredentials(accessible);
+    }
   }
 
   void _loadAndGoToCredentials(FileSource source) {
     final loc = AppLocalizations.of(context);
-    asyncRunTask((progress) {
-      return source
-          .content()
-          .last
-          .then((value) {
-            return Navigator.of(context).push(CredentialsScreen.route(source));
-          })
-          .catchError((Object error, StackTrace stackTrace) {
-            _logger.fine('Error while trying to load file source $source');
-            DialogUtils.showErrorDialog(
-              context,
-              loc.errorLoadFileFromSourceTitle,
-              loc.errorLoadFileFromSourceBody(source, error),
-            );
-            return Future<dynamic>.error(error, stackTrace);
-          });
-    }, label: loc.loadingFile);
+    asyncRunTask((progress) => _open(source), label: loc.loadingFile);
     setState(() {});
   }
-}
 
-class OpenFileBottomSheet extends StatelessWidget {
-  const OpenFileBottomSheet({
-    super.key,
-    required this.openFilePickerWritable,
-  });
-
-  final Future<void> Function() openFilePickerWritable;
-
-  @override
-  Widget build(BuildContext context) {
+  Future<void> _open(FileSource source) async {
     final loc = AppLocalizations.of(context);
-    return Padding(
-      padding: EdgeInsets.only(
-        top: 16,
-        bottom: MediaQuery.of(context).padding.bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const ImageIcon(AssetImage('assets/images/logo_icon.png')),
-            title: Text(loc.internalFile),
-            subtitle: Text(loc.internalFileSubtitle),
-            onTap: () async {
-              final rootDirectory = await PathUtils().getAppDocDirectory(
-                ensureCreated: true,
-              );
-              _logger.fine('Opening picker for $rootDirectory');
-              final filePath = await FilesystemPicker.open(
-                context: context,
-                rootDirectory: rootDirectory,
-                fsType: FilesystemType.file,
-                allowedExtensions: [AppConstants.kdbxExtension],
-                fileTileSelectMode: FileTileSelectMode.wholeTile,
-              );
-              if (filePath == null) {
-                _logger.fine('User canceled FilesystemPicker.');
-                return;
-              }
-              await Navigator.of(context).push(
-                CredentialsScreen.route(
-                  FileSourceLocal(
-                    FileSourceLocal.localFile(filePath),
-                    uuid: AppDataBloc.createUuid(),
-                  ),
-                ),
-              );
-            },
-          ),
-          ListTile(
-            leading: const FaIcon(FontAwesomeIcons.hardDrive),
-            title: Text(loc.filePicker),
-            subtitle: Text(loc.filePickerSubtitle),
-            onTap: () async {
-              await openFilePickerWritable();
-            },
-          ),
-        ],
-      ),
-    );
+    try {
+      await source.content().last;
+    } catch (error) {
+      _logger.fine('Error while trying to load file source $source');
+      if (!mounted) {
+        return;
+      }
+      if (error is StorageOtherAccountException) {
+        return await _openFromOtherAccount(error.source);
+      }
+      final reason = OfflineReason.of(error);
+      if (reason != null && source.lastContent != null) {
+        return await _openCopy(source, reason);
+      }
+      if (error is StorageAccessRequiredException) {
+        unawaited(_regainAccessAndRetry(error.source));
+        return;
+      }
+      if (error is StorageUnreachableException) {
+        return await DialogUtils.showNoConnection(
+          context,
+          loc.noConnectionNoCopy(error.storageName, source.displayName),
+        );
+      }
+      if (reason == OfflineReason.serverTrouble) {
+        return await _showServerTroubleNoCopy(context, source);
+      }
+      unawaited(
+        DialogUtils.showErrorDialog(
+          context,
+          loc.errorLoadFileFromSourceTitle,
+          loc.errorLoadFileFromSourceBody(source.displayPath, error),
+        ),
+      );
+      rethrow;
+    }
+    if (mounted) {
+      await Navigator.of(context).push(CredentialsScreen.route(source));
+    }
   }
 }
 
-class OpenedFileTile extends StatelessWidget {
-  const OpenedFileTile({
-    super.key,
-    required this.openedFile,
-    this.onPressed,
-    this.onLongPressed,
-    required this.color,
+/// A vault which was open before, with its place in words. The exact path is
+/// one step further.
+class _RecentVaultTile extends StatelessWidget {
+  const _RecentVaultTile({
+    required this.file,
+    required this.source,
+    required this.onTap,
+    required this.onDeleted,
   });
 
-  final FileSource openedFile;
-  final VoidCallback? onPressed;
-  final VoidCallback? onLongPressed;
-  final Color? color;
+  final OpenedFile file;
+  final FileSource source;
+  final ValueChanged<FileSource> onTap;
 
-  String get _displayPath {
+  /// Called after the copy in the browser was deleted.
+  final VoidCallback onDeleted;
+
+  /// A cloud storage of which nothing is known anymore throws.
+  String _orEmpty(String Function() describe) {
     try {
-      return openedFile.displayPath;
+      return describe();
     } catch (e) {
       return CharConstants.empty;
     }
@@ -792,231 +602,206 @@ class OpenedFileTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final subtitleStyle = TextStyle(
-      color:
-          ListTileTheme.of(context).textColor ??
-          theme.textTheme.bodySmall!.color,
-    );
-    return InkWell(
-      onTap: onPressed,
-      onLongPress: onLongPressed,
-      child: Padding(
-        padding: const EdgeInsets.all(8.0),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          //        crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            openedFile.displayIcon.iconData.widget(
-              color: ThemeUtil.iconColor(theme, color),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    openedFile.displayName,
-                    style: const TextStyle(color: AuthPassTheme.linkColor),
-                  ),
-                  Text(
-                    _displayPath,
-                    style: subtitleStyle,
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                  ),
-                  //              Divider(),
-                ],
-              ),
-            ),
-            IconButton(
-              onPressed: onLongPressed,
-              icon: const Icon(Icons.more_vert),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class SelectFileActionChrome extends StatelessWidget {
-  const SelectFileActionChrome({
-    super.key,
-    this.backgroundColor,
-    required this.child,
-  });
-
-  final Widget child;
-  final Color? backgroundColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(
-        minWidth: 120,
-        maxWidth: 120,
-        minHeight: 96,
-      ),
-      // width: 120,
-      // height: 96,
-      child: Material(
-        //      shape: Border.all(),
-        borderRadius: const BorderRadius.all(Radius.circular(8)),
-        color: backgroundColor ?? theme.primaryColor,
-        elevation: 4,
-        child: child,
-      ),
-    );
-  }
-}
-
-class SelectFileAction extends StatelessWidget {
-  const SelectFileAction({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-    this.backgroundColor,
-  });
-
-  final IconDataWrapperBase icon;
-  final String label;
-  final Color? backgroundColor;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return SelectFileActionChrome(
-      backgroundColor: backgroundColor,
-      child: InkWell(
-        onTap: onPressed,
-        child: SelectFileActionContent(icon: icon, label: label),
-      ),
-    );
-  }
-}
-
-class SelectFileActionContent extends StatelessWidget {
-  const SelectFileActionContent({
-    super.key,
-    required this.icon,
-    required this.label,
-  });
-
-  final IconDataWrapperBase icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.all(8.0),
-      child: DefaultTextStyle(
-        style: theme.primaryTextTheme.bodyMedium!,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            icon.widget(
-              color: theme.primaryTextTheme.bodyMedium!.color!.withValues(
-                alpha: 0.8,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              style: theme.primaryTextTheme.bodyMedium!.copyWith(
-                letterSpacing: 0.9,
-              ),
-              strutStyle: const StrutStyle(leading: 0.2),
-              //                    style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class SelectUrlDialog extends StatefulWidget {
-  @override
-  _SelectUrlDialogState createState() => _SelectUrlDialogState();
-}
-
-class _SelectUrlDialogState extends State<SelectUrlDialog> {
-  final _formKey = GlobalKey<FormState>();
-  Uri? _enteredUrl;
-
-  String? Function(String? urlString) _parseUrl(AppLocalizations loc) {
-    return (urlString) {
-      try {
-        final uri = Uri.parse(urlString!);
-        if (!uri.scheme.startsWith(nonNls('http'))) {
-          // NON-NLS
-          _logger.fine(
-            'User entered url with invalid schema ${FormatUtils.anonymizeUrl(urlString)}',
-          );
-          return loc.loadFromUrlErrorEnterFullUrl;
-        }
-        _enteredUrl = uri;
-        return null;
-      } on FormatException catch (e) {
-        _logger.fine(
-          'User entered invalid url ${FormatUtils.anonymizeUrl(urlString!)}',
-          e,
-        );
-        return loc.loadFromUrlErrorInvalidUrl;
-      }
-    };
-  }
-
-  @override
-  Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final matLoc = MaterialLocalizations.of(context);
-    return AlertDialog(
-      title: Text(loc.loadFromUrl),
-      content: Form(
-        key: _formKey,
-        child: TextFormField(
-          validator: _parseUrl(loc),
-          onSaved: _parseUrl(loc),
-          decoration: InputDecoration(
-            icon: const Icon(Icons.cloud_download),
-            labelText: loc.loadFromUrlEnterUrl,
-            hintText: nonNls('https://'),
-          ),
-          keyboardType: TextInputType.url,
-          autofocus: true,
-        ),
+    final colors = Theme.of(context).colorScheme;
+    final location = _orEmpty(() => source.location(loc));
+    final color = file.color;
+    return SetupTile(
+      leading: source.displayIcon.iconData.widget(
+        color: colors.onSurfaceVariant,
       ),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () {
-            Navigator.of(context).pop();
-          },
-          child: Text(loc.cancel),
-        ),
-        TextButton(
-          onPressed: () {
-            if (_formKey.currentState!.validate()) {
-              _formKey.currentState!.save();
-              Navigator.of(
-                context,
-              ).pop(FileSourceUrl(_enteredUrl, uuid: AppDataBloc.createUuid()));
-            } else {
-              Navigator.of(context).pop();
-            }
-          },
-          child: Text(matLoc.okButtonLabel),
-        ),
-      ],
+      title: Row(
+        children: [
+          Flexible(
+            child: Text(
+              source.displayName,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (color != null) ...[
+            const SizedBox(width: 8),
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: Border.all(color: colors.outline, width: 0.5),
+              ),
+            ),
+          ],
+        ],
+      ),
+      subtitle: location,
+      trailing: IconButton(
+        tooltip: loc.recentVaultDetails(source.displayName),
+        onPressed: () => _showDetails(context, location),
+        icon: const Icon(AppIcons.more),
+      ),
+      onTap: () => onTap(source),
+      onLongPress: () => _showDetails(context, location),
     );
   }
+
+  Future<void> _showDetails(BuildContext context, String location) =>
+      showDialog<void>(
+        context: context,
+        routeSettings: const RouteSettings(name: '/dialog/recentVault'),
+        builder: (dialogContext) {
+          final loc = AppLocalizations.of(context);
+          final theme = Theme.of(context);
+          return AlertDialog(
+            scrollable: true,
+            title: Text(source.displayName),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(location),
+                const SizedBox(height: 16),
+                Text(loc.databasePath, style: theme.textTheme.labelMedium),
+                SelectableText(
+                  _orEmpty(() => source.displayPath),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              // Hiding the only way to a vault would leave its copy behind.
+              if (file.sourceType == OpenedFilesSourceType.LocalWeb) ...[
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(dialogContext).pop();
+                    unawaited(_delete(context));
+                  },
+                  child: Text(loc.deleteAction),
+                ),
+              ] else ...[
+                TextButton(
+                  onPressed: () async {
+                    await _forget(
+                      context.read<AppDataBloc>(),
+                      context.read<KdbxBloc>(),
+                    );
+                    if (dialogContext.mounted) {
+                      Navigator.of(dialogContext).pop();
+                    }
+                  },
+                  child: Text(loc.removerecentfile),
+                ),
+              ],
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(
+                  MaterialLocalizations.of(context).closeButtonLabel,
+                ),
+              ),
+            ],
+          );
+        },
+      );
+
+  Future<void> _forget(AppDataBloc appDataBloc, KdbxBloc kdbxBloc) async {
+    await appDataBloc.update((builder, data) {
+      // Another tab can have changed its name.
+      builder.previousFiles.removeWhere((other) => other.uuid == file.uuid);
+    });
+    await kdbxBloc.onAutofillChanged?.call();
+    if (source case final FileSourceCloudStorage source) {
+      try {
+        await source.deleteCache();
+      } on Exception catch (error, stackTrace) {
+        // Without details, which can have the path.
+        _logger.warning(
+          'Unable to remove a copy. ${error.runtimeType}',
+          null,
+          stackTrace,
+        );
+      }
+    }
+  }
+
+  /// Deletes the copy in the browser, after offering to download it.
+  Future<void> _delete(BuildContext context) async {
+    final appDataBloc = context.read<AppDataBloc>();
+    final kdbxBloc = context.read<KdbxBloc>();
+    // Never ask with an old name, or without one that another tab knows.
+    final stored = await appDataBloc.refresh();
+    if (!context.mounted) {
+      return;
+    }
+    final name = stored.recentFileByUuid(file.uuid)?.name ?? source.displayName;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      routeSettings: const RouteSettings(name: '/dialog/deleteStoredVault'),
+      builder: (context) {
+        final loc = AppLocalizations.of(context);
+        return AlertDialog(
+          scrollable: true,
+          title: Text(loc.deleteStoredVaultTitle(name)),
+          content: Text(loc.deleteStoredVaultBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+            ),
+            // Leaves the question open. The browser does not tell whether the
+            // download worked, so only the user can.
+            TextButton(
+              onPressed: () => _download(context),
+              child: Text(loc.deleteStoredVaultDownload),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(loc.deleteAction),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true) {
+      return;
+    }
+    FileSourceWeb.deleteStored(file.uuid);
+    // The list leaves out a record whose copy is gone, so it need not wait.
+    onDeleted();
+    await _forget(appDataBloc, kdbxBloc);
+  }
+
+  Future<void> _download(BuildContext context) async {
+    try {
+      final content = await source.content().last;
+      await downloadVault(source, content.content);
+    } catch (error, stackTrace) {
+      _logger.warning('Unable to download a vault.', error, stackTrace);
+      if (context.mounted) {
+        final loc = AppLocalizations.of(context);
+        await DialogUtils.showErrorDialog(
+          context,
+          loc.errorLoadFileFromSourceTitle,
+          loc.errorLoadFileFromSourceBody(source.displayPath, error),
+        );
+      }
+    }
+  }
+}
+
+/// Tells that [source] can't be opened now, neither from its storage nor from a
+/// copy.
+Future<void> _showServerTroubleNoCopy(BuildContext context, FileSource source) {
+  final loc = AppLocalizations.of(context);
+  return DialogUtils.showSimpleAlertDialog(
+    context,
+    null,
+    [
+      loc.offlineServerTrouble(source.storageName(loc) ?? source.displayName),
+      loc.serverTroubleNoCopy(source.displayName),
+    ].join(Nls.SP),
+    routeAppend: 'serverTrouble',
+  );
 }
 
 class CredentialsScreen extends StatefulWidget {
@@ -1024,14 +809,24 @@ class CredentialsScreen extends StatefulWidget {
     super.key,
     required this.kdbxFilePath,
     this.verifyDraft,
+    this.copyReason,
   });
 
   final bool Function(String, Uint8List?)? verifyDraft;
 
-  static Route<void> route(FileSource kdbxFilePath) => MaterialPageRoute<void>(
+  /// Set if only the copy on this device can be opened, and why.
+  final OfflineReason? copyReason;
+
+  /// With [copyReason], returns the vault to open instead if the user got access
+  /// to its storage meanwhile.
+  static Route<FileSource> route(
+    FileSource kdbxFilePath, {
+    OfflineReason? copyReason,
+  }) => MaterialPageRoute<FileSource>(
     settings: const RouteSettings(name: '/credentials'),
     builder: (context) => CredentialsScreen(
       kdbxFilePath: kdbxFilePath,
+      copyReason: copyReason,
     ),
   );
 
@@ -1075,7 +870,13 @@ class KeyFileInfo implements KeyFile {
 }
 
 class _CredentialsScreenState extends State<CredentialsScreen> {
-  final _formKey = GlobalKey<FormState>();
+  /// Takes its color from the band.
+  static const _bandLabel = TextStyle(fontSize: 13);
+
+  final _messageKey = GlobalKey();
+  final _passwordFocus = FocusNode();
+
+  /// The password which was just rejected.
   String? _invalidPassword;
 
   final _controller = TextEditingController();
@@ -1106,27 +907,45 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     }
     final picker = MobileFilePicker(context);
     final selected = await picker.pick(context, verifyingDraft: verifying);
-    if (mounted && picker.isCurrent) {
-      setState(() {
-        _keyFile = selected == null
-            ? null
-            : KeyFileInfo(fileInfo: selected.info, bytes: selected.bytes);
-      });
+    if (selected != null && picker.isCurrent) {
+      _useKeyFile(KeyFileInfo(fileInfo: selected.info, bytes: selected.bytes));
     }
   }
+
+  /// Like [CredentialsScreen.copyReason], until the current version is there.
+  OfflineReason? _copyReason;
 
   @override
   void initState() {
     super.initState();
     _lock = context.read<AndroidCredentialLock?>();
     _lock?.addListener(_resetCredentials);
-    if (widget.verifyDraft != null) {
+    _copyReason = widget.copyReason;
+    if (widget.verifyDraft != null || (_copyReason?.needsSignIn ?? false)) {
+      // The storage has just refused.
       return;
     }
     unawaited(
       (() async {
         _logger.finest('Precaching...');
-        await widget.kdbxFilePath.contentPreCache();
+        try {
+          await widget.kdbxFilePath.contentPreCache();
+          if (mounted && _copyReason != null) {
+            // Unlocking uses the current version now, which can have the
+            // password that was wrong for the copy.
+            setState(() {
+              _copyReason = null;
+              _invalidPassword = null;
+            });
+          }
+        } catch (e) {
+          final reason = OfflineReason.of(e);
+          if (reason == null) {
+            rethrow;
+          }
+          // Unlocking uses the copy on this device, or tells about it.
+          _logger.info('Unable to precache. ($reason)');
+        }
       })(),
     );
   }
@@ -1135,6 +954,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
   void dispose() {
     _lock?.removeListener(_resetCredentials);
     _controller.dispose();
+    _passwordFocus.dispose();
     super.dispose();
   }
 
@@ -1146,149 +966,345 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
       return;
     }
     _kdbxBloc.quickUnlockStorage.supportsBiometricKeyStore().then(
-      (biometricQuickUnlock) => setState(() {
-        _biometricQuickUnlockSupported = biometricQuickUnlock;
-        _biometricQuickUnlockActivated ??= true;
-      }),
+      (biometricQuickUnlock) {
+        if (mounted) {
+          setState(() {
+            _biometricQuickUnlockSupported = biometricQuickUnlock;
+            _biometricQuickUnlockActivated ??= true;
+          });
+        }
+      },
     );
+  }
+
+  /// Whether what is entered was tried already.
+  bool get _isRejected =>
+      _invalidPassword != null && _controller.text == _invalidPassword;
+
+  Future<void> _pickKeyFile() async {
+    if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
+      await _pickMobileKeyFile();
+    } else {
+      final file = await openFile();
+      if (file != null) {
+        _useKeyFile(KeyFileFile(file));
+      }
+    }
+  }
+
+  /// Another key file can make the same password valid, including an empty
+  /// one with a key file alone.
+  void _useKeyFile(KeyFile? keyFile) {
+    if (mounted) {
+      setState(() {
+        _keyFile = keyFile;
+        _invalidPassword = null;
+      });
+    }
+  }
+
+  void _reject(String password) {
+    setState(() {
+      _invalidPassword = password;
+    });
+    _passwordFocus.requestFocus();
+    WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
+      final message = _messageKey.currentContext;
+      if (message == null || !message.mounted) {
+        return;
+      }
+      // With large text, the message can also be above the button. The start
+      // comes last, because that is what to read if not all of it fits.
+      for (final policy in const [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        Scrollable.ensureVisible(message, alignmentPolicy: policy);
+      }
+    });
+  }
+
+  String _location(AppLocalizations loc) {
+    final source = widget.kdbxFilePath;
+    final location = source.location(loc);
+    final lastOpened = widget.verifyDraft != null
+        ? null
+        : context
+              .watch<AppData?>()
+              ?.recentFileByUuid(source.uuid)
+              ?.lastOpenedAt
+              ?.toLocal();
+    if (lastOpened == null) {
+      return location;
+    }
+    final now = clock.now();
+    return switch (DateTime.utc(now.year, now.month, now.day)
+        .difference(
+          DateTime.utc(lastOpened.year, lastOpened.month, lastOpened.day),
+        )
+        .inDays) {
+      0 => loc.vaultOpenedToday(location),
+      1 => loc.vaultOpenedYesterday(location),
+      _ => loc.vaultOpenedOn(
+        location,
+        MaterialLocalizations.of(context).formatShortDate(lastOpened),
+      ),
+    };
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final loc = AppLocalizations.of(context);
+    final notices = [
+      if (widget.verifyDraft != null && _kdbxBloc.preserveOnLock) ...[
+        loc.unlockDrafts,
+      ],
+      ?widget.kdbxFilePath.saveNotice(loc),
+    ];
+    final busy = _loadingFile != null;
     return Scaffold(
+      backgroundColor: colors.lockedSurface,
       appBar: AppBar(
-        title: Text(loc.credentialsAppBarTitle),
+        backgroundColor: Colors.transparent,
+        scrolledUnderElevation: 0,
       ),
-      body: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.all(32.0),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      widget.verifyDraft != null && _kdbxBloc.preserveOnLock
-                          ? loc.unlockDrafts
-                          : loc.credentialLabel,
-                    ),
-                    Text(
-                      widget.kdbxFilePath.displayName,
-                      style: theme.textTheme.headlineMedium,
-                    ),
-                    Text(
-                      widget.kdbxFilePath.displayPath,
-                      style: theme.textTheme.bodySmall,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+      body: SafeArea(
+        top: false,
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final notice in notices) ...[
+                    Text(notice, textAlign: TextAlign.center),
+                    const SizedBox(height: 16),
                   ],
-                ),
-              ),
-              Container(
-                alignment: Alignment.center,
-                padding: const EdgeInsets.only(top: 32, right: 32, left: 32),
-                //              constraints: BoxConstraints.expand(),
-                child: PasswordInputField(
-                  key: ValueKey(_attempt),
-                  controller: _controller,
-                  labelText: loc.masterPasswordInputLabel,
-                  autovalidateMode: _invalidPassword != null
-                      ? AutovalidateMode.always
-                      : AutovalidateMode.onUserInteraction,
-                  validator: invalidPasswordValidator(
-                    invalidValue: () => _invalidPassword,
-                    message: loc.masterPasswordIncorrectValidator,
+                  KeyShape(
+                    top: _vaultBand(loc, theme, busy: busy),
+                    middle: _passwordBand(loc, theme),
+                    bottom: _keyFileBand(loc, theme),
                   ),
-                  onEditingComplete: () async {
-                    FocusScope.of(context).unfocus();
-
-                    await _tryUnlock();
-                  },
-                ),
-              ),
-              Container(
-                alignment: Alignment.centerLeft,
-                padding: const EdgeInsets.only(right: 32, left: 32),
-                child: TextButton.icon(
-                  //                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  icon: FaIcon(
-                    _keyFile == null
-                        ? FontAwesomeIcons.folderOpen
-                        : FontAwesomeIcons.penToSquare,
-                  ),
-                  label: Text(
-                    _keyFile == null
-                        ? loc.useKeyFile
-                        : path.basename(_keyFile!.displayName!),
-                  ),
-                  onPressed: () async {
-                    _invalidPassword = null;
-                    if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
-                      await _pickMobileKeyFile();
-                    } else {
-                      final file = await openFile();
-                      if (file != null) {
-                        setState(() {
-                          _keyFile = KeyFileFile(file);
-                        });
-                      } else {
-                        setState(() {
-                          _keyFile = null;
-                        });
-                      }
-                    }
-                    // A key-file change can make the same password valid,
-                    // including an empty field with a key file alone.
-                    if (mounted) {
-                      _formKey.currentState?.validate();
-                    }
-                  },
-                ),
-              ),
-              ...(_biometricQuickUnlockSupported
-                  ? [
-                      CheckboxListTile(
-                        value: _biometricQuickUnlockActivated,
-                        dense: true,
-                        title: Text(
-                          loc.saveMasterPasswordBiometric,
-                          textAlign: TextAlign.right,
+                  if (_isRejected) ...[
+                    const SizedBox(height: 12),
+                    Semantics(
+                      key: _messageKey,
+                      liveRegion: true,
+                      child: Text(
+                        _keyFile == null
+                            ? loc.unlockWrongPassword
+                            : loc.unlockWrongPasswordOrKeyFile,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: colors.error,
                         ),
-                        onChanged: (value) => setState(() {
-                          _biometricQuickUnlockActivated = value;
-                        }),
                       ),
-                    ]
-                  : []),
-              Container(
-                alignment: Alignment.centerRight,
-                child: _loadingFile != null
-                    ? const Padding(
-                        padding: EdgeInsets.all(32),
-                        child: AuthPassProgressIndicator(),
-                      )
-                    : LinkButton(
-                        key: const ValueKey('continue'),
-                        onPressed: () async {
-                          await _tryUnlock();
-                        },
-                        child: Text(loc.dialogContinue),
+                    ),
+                    ..._copyHint(loc, theme),
+                  ],
+                  const SizedBox(height: 16),
+                  if (_biometricQuickUnlockSupported) ...[
+                    MergeSemantics(
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(quickUnlockTexts(loc).title),
+                          value: _biometricQuickUnlockActivated ?? false,
+                          onChanged: (value) => setState(() {
+                            _biometricQuickUnlockActivated = value;
+                          }),
+                        ),
                       ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  SetupButton(
+                    key: const ValueKey('continue'),
+                    icon: AppIcons.lock,
+                    label: loc.unlockVaultAction,
+                    busy: busy,
+                    onPressed: _tryUnlock,
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
+  /// The master password can have changed on another device since the copy was
+  /// made. Then the new one is right, but doesn't open it.
+  List<Widget> _copyHint(AppLocalizations loc, ThemeData theme) {
+    final source = widget.kdbxFilePath;
+    final reason = _copyReason;
+    if (reason == null || source is! FileSourceCloudStorage) {
+      return const [];
+    }
+    final storage = source.provider.displayName;
+    return [
+      const SizedBox(height: 12),
+      Text(loc.unlockCopyPassword, style: theme.textTheme.bodyLarge),
+      if (reason == OfflineReason.noAccess) ...[
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: LinkButton(
+            padding: EdgeInsets.zero,
+            onPressed: _loadingFile == null && !_isRegaining
+                ? () => _regainAccess(source)
+                : null,
+            child: Text(
+              source.provider is CloudStorageFileChooser
+                  ? loc.cloudStorageChooseVault
+                  : loc.unlockCopySignIn(storage),
+            ),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  bool _isRegaining = false;
+
+  Future<void> _regainAccess(FileSourceCloudStorage source) async {
+    setState(() => _isRegaining = true);
+    try {
+      final provider = source.provider;
+      final accessible = provider is CloudStorageFileChooser
+          ? await CloudStorageAuthentication.regainAccess(context, source)
+          : await CloudStorageAuthentication.signIn(context, provider)
+          ? source
+          : null;
+      if (accessible != null && mounted) {
+        Navigator.of(context).pop(accessible);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isRegaining = false);
+      }
+    }
+  }
+
+  KeyBand _vaultBand(
+    AppLocalizations loc,
+    ThemeData theme, {
+    required bool busy,
+  }) {
+    // The vault is open already, only its password is asked for.
+    final canChange = widget.verifyDraft == null;
+    return KeyBand(
+      position: KeyBandPosition.top,
+      tooltip: canChange ? loc.unlockOtherVault : null,
+      onTap: canChange && !busy
+          ? () => SelectFileScreen.navigateBack(context)
+          : null,
+      trailing: [
+        if (canChange) ...[
+          const Icon(AppIcons.expandMore),
+        ],
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(_location(loc), style: _bandLabel),
+          Semantics(
+            header: true,
+            child: Text(
+              widget.kdbxFilePath.displayName,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                color: theme.colorScheme.onKeyTop,
+                fontWeight: FontWeight.bold,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  KeyBand _passwordBand(AppLocalizations loc, ThemeData theme) {
+    final color = theme.colorScheme.onKeyMiddle;
+    return KeyBand(
+      position: KeyBandPosition.middle,
+      child: TextSelectionTheme(
+        data: TextSelectionThemeData(
+          cursorColor: color,
+          selectionColor: color.withValues(alpha: 0.3),
+          selectionHandleColor: color,
+        ),
+        child: PasswordInputField(
+          key: ValueKey(_attempt),
+          controller: _controller,
+          focusNode: _passwordFocus,
+          labelText: loc.masterPasswordLabel,
+          textInputAction: TextInputAction.done,
+          // The message and the button below.
+          scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 170),
+          style: TextStyle(color: color, fontSize: 18),
+          decoration: InputDecoration(
+            filled: false,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            contentPadding: const EdgeInsets.symmetric(vertical: 6),
+            floatingLabelBehavior: FloatingLabelBehavior.always,
+            // A label above the field is drawn at three quarters.
+            floatingLabelStyle: _bandLabel.copyWith(
+              color: color,
+              fontSize: 13 / 0.75,
+            ),
+            suffixIconColor: color,
+          ),
+          onChanged: (value) => setState(() {}),
+          onEditingComplete: _tryUnlock,
+        ),
+      ),
+    );
+  }
+
+  KeyBand _keyFileBand(AppLocalizations loc, ThemeData theme) {
+    final keyFile = _keyFile;
+    return KeyBand(
+      position: KeyBandPosition.bottom,
+      tooltip: loc.useKeyFile,
+      onTap: _pickKeyFile,
+      trailing: [
+        if (keyFile != null) ...[
+          IconButton(
+            tooltip: loc.keyFileRemove,
+            icon: const Icon(AppIcons.close),
+            onPressed: () => _useKeyFile(null),
+          ),
+        ],
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(loc.keyFileLabel, style: _bandLabel),
+          Text(
+            keyFile == null
+                ? loc.keyFileNone
+                : path.basename(keyFile.displayName ?? loc.keyFileLabel),
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: theme.colorScheme.onKeyBottom,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _tryUnlock() async {
-    if (_formKey.currentState!.validate()) {
+    if (!_isRejected && _loadingFile == null) {
       final deps = Provider.of<Deps>(context, listen: false);
       final loc = AppLocalizations.of(context);
       final analytics = deps.analytics;
@@ -1302,14 +1318,12 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
       final verify = widget.verifyDraft;
       if (verify != null) {
         if (!verify(pw, keyFileContents)) {
-          setState(() {
-            _invalidPassword = pw;
-            _formKey.currentState!.validate();
-          });
+          _reject(pw);
         }
         return;
       }
       final stopWatch = Stopwatch();
+      var restored = false;
       try {
         stopWatch.start();
         final openFileStream = kdbxBloc.openFileWithPassword(
@@ -1365,10 +1379,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           );
           return;
         }
-        setState(() {
-          _invalidPassword = pw;
-          _formKey.currentState!.validate();
-        });
+        _reject(pw);
       } on FileAlreadyOpenException catch (e, stackTrace) {
         if (!mounted || attempt != _attempt) {
           return;
@@ -1385,6 +1396,30 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           ),
           stopWatch: stopWatch,
         );
+      } on InterruptedSaveException catch (e, stackTrace) {
+        if (!mounted || attempt != _attempt) {
+          return;
+        }
+        _logger.warning('File was damaged by a save.', e, stackTrace);
+        if (AndroidPopupSession.isPicker) {
+          // It must not write. Only the app itself offers to restore the file.
+          await _handleOpenError(
+            analytics: analytics,
+            result: TryUnlockResult.failure,
+            errorTitle: loc.errorUnlockFileTitle,
+            errorBody: loc.interruptedSaveOpenApp(
+              widget.kdbxFilePath.displayName,
+            ),
+            stopWatch: stopWatch,
+          );
+          return;
+        }
+        analytics.trackTiming(
+          'tryUnlockFile',
+          stopWatch.elapsedMilliseconds,
+        );
+        analytics.events.trackTryUnlock(action: TryUnlockResult.failure);
+        restored = await _offerRestore(kdbxBloc, e);
       } on KdbxInvalidFileStructure catch (e, stackTrace) {
         if (!mounted || attempt != _attempt) {
           return;
@@ -1403,8 +1438,30 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           ),
           stopWatch: stopWatch,
         );
+      } on StorageUnreachableException catch (e) {
+        if (!mounted || attempt != _attempt) {
+          return;
+        }
+        analytics.trackTiming(
+          'tryUnlockFile',
+          stopWatch.elapsedMilliseconds,
+        );
+        analytics.events.trackTryUnlock(action: TryUnlockResult.failure);
+        await DialogUtils.showNoConnection(
+          context,
+          loc.noConnectionNoCopy(
+            e.storageName,
+            widget.kdbxFilePath.displayName,
+          ),
+        );
       } catch (e, stackTrace) {
         if (!mounted || attempt != _attempt) {
+          return;
+        }
+        if (OfflineReason.of(e) == OfflineReason.serverTrouble) {
+          _logger.info('The server has a problem.', e);
+          analytics.events.trackTryUnlock(action: TryUnlockResult.failure);
+          await _showServerTroubleNoCopy(context, widget.kdbxFilePath);
           return;
         }
         _logger.fine('Unable to open kdbx file. ', e, stackTrace);
@@ -1412,7 +1469,9 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           analytics: analytics,
           result: TryUnlockResult.failure,
           errorTitle: loc.errorUnlockFileTitle,
-          errorBody: loc.errorUnlockFileBody(e),
+          errorBody: e is NotEnoughMemoryException
+              ? loc.errorUnlockFileMemory(loc.vaultProtection)
+              : loc.errorUnlockFileBody(e),
           stopWatch: stopWatch,
         );
       } finally {
@@ -1427,6 +1486,44 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           );
         }
       }
+      if (restored && mounted && attempt == _attempt) {
+        await _tryUnlock();
+      }
+    }
+  }
+
+  /// Returns whether the user wanted the file to be restored, and it was.
+  Future<bool> _offerRestore(
+    KdbxBloc kdbxBloc,
+    InterruptedSaveException interrupted,
+  ) async {
+    final loc = AppLocalizations.of(context);
+    final body = interrupted.storedNothing
+        ? loc.unfinishedSaveBody
+        : loc.interruptedSaveBody;
+    final confirmed = await DialogUtils.showConfirmDialog(
+      context: context,
+      params: ConfirmDialogParams(
+        title: loc.interruptedSaveTitle,
+        content: body(
+          interrupted.fileSource.displayName,
+          context.read<FormatUtils>().formatDateFull(interrupted.copy.savedAt),
+        ),
+        positiveButtonText: loc.interruptedSaveRestore,
+      ),
+    );
+    if (!confirmed) {
+      return false;
+    }
+    try {
+      await kdbxBloc.restoreInterruptedSave(interrupted);
+      return true;
+    } catch (e, stackTrace) {
+      _logger.severe('Unable to restore the file.', e, stackTrace);
+      if (mounted) {
+        await DialogUtils.showSaveError(context, e);
+      }
+      return false;
     }
   }
 

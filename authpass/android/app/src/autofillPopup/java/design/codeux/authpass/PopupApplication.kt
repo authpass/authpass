@@ -24,6 +24,7 @@ import design.codeux.autofill_service.AutofillDelegateProvider
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.lang.ref.WeakReference
+import java.security.SecureRandom
 import java.util.UUID
 
 internal const val TAG = "AuthPassPopup"
@@ -46,10 +47,26 @@ private class RetainedPicker(val engine: FlutterEngine, val channel: MethodChann
 internal class Menu(val id: Int, val plan: PopupPlan, val data: Map<*, *>, val labels: List<String>) {
     // The dropdown may only show the target of this request. Other saved
     // destinations stay in the private search activity.
+    // For an app this includes logins which are only allowed there, and not linked.
     val rows = labels.map {
         PopupRow(it, R.drawable.ic_logo, data["target"] as String)
     } + PopupRow(data["search"] as String, R.drawable.popup_search)
     val tokens = rows.map { "authpass-popup:" + UUID.randomUUID() }
+
+    /** What [ShownRows] needs. Search has no login. */
+    val logins: Map<String, String?>
+        get() {
+            val hashes = (data["logins"] as List<*>).map { it as String }
+            require(hashes.size == labels.size)
+            return tokens.zip(hashes + null).toMap()
+        }
+
+    /** The login of a row, as [AppPermissions] knows it. Null for a website, and
+     * for a login which can't be allowed. */
+    fun permit(index: Int) = (data["permits"] as? List<*>)?.getOrNull(index) as? String
+
+    fun verified(index: Int) = plan.isSavedIn((data["addresses"] as? List<*>)?.getOrNull(index))
+
     var revision = 0
     var selecting = false
     var consumed = false
@@ -78,8 +95,19 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
     private var owner = WeakReference<FlutterEngine>(null)
     private val launchers = mutableMapOf<FlutterEngine, LauncherLock>()
     private val settings by lazy { getSharedPreferences("vault_timeouts", MODE_PRIVATE) }
+    internal val permissions by lazy { AppPermissions(this) }
+
+    /** Logins that somebody wants to save. */
+    internal val saves by lazy { PendingSaves(this, getSharedPreferences("pending_saves", MODE_PRIVATE)) }
     internal val previews get() = settings.getBoolean("previews", false)
+
+    /** Suggestions in the keyboard instead of the dropdown. */
+    internal val inline get() = settings.getBoolean("inline", false)
+
+    /** Off until somebody turns it on. If nothing is stored, nobody chose yet. */
+    internal val offerSave get() = settings.getBoolean("offerSave", false)
     private var policy = LockPolicy()
+    internal val lockPolicy get() = policy
     private val launcherLock get() = launchers[owner.get()]
     private var launcherChannel: MethodChannel? = null
     private var pendingGrant: PickerGrant? = null
@@ -94,6 +122,12 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
     internal var selection = WeakReference<Activity>(null)
     internal var unlock: UnlockOffer? = null
         private set
+
+    /** Outlives the menu, the unlock offer and the open vault. */
+    internal val shownRows = ShownRows<PopupPlan>()
+
+    /** Makes the hashes in [shownRows] useless outside of this process. */
+    internal val loginKey by lazy { ByteArray(32).also(SecureRandom()::nextBytes) }
     private var menuExpiry: MenuExpiry? = null
     private val expire = Runnable { invalidate() }
     // Independent of the menu timeout, even when there are no more requests.
@@ -109,7 +143,9 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         registerReceiver(object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 revoke()
+                shownRows.forgetLogins()
                 passkeySession.closeWindow()
+                saves.lock()
                 launchers.values.forEach { it.lock() }
             }
         }, IntentFilter(Intent.ACTION_SCREEN_OFF))
@@ -124,7 +160,11 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         if (!supported) return
         revoke()
         val messenger = engine.popupChannel()
-        val guard = LauncherLock(activity, messenger, handler, { policy }, ::revoke)
+        val guard = LauncherLock(activity, messenger, handler, { policy }) {
+            revoke()
+            // AuthPass keeps a vault with unsaved edits open behind its lock.
+            saves.vaultClosed()
+        }
         launchers[engine] = guard
         if (launchers.size == 1) {
             owner = WeakReference(engine)
@@ -134,13 +174,38 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
             when (call.method) {
                 "session" -> return@setMethodCallHandler result.success("launcher")
                 "previews" -> return@setMethodCallHandler result.success(previews)
+                "inline" -> return@setMethodCallHandler result.success(inline)
                 "passkeyStatus" -> return@setMethodCallHandler result.success(passkeyStatus())
                 "passkeySettings" -> return@setMethodCallHandler result.success(openPasskeySettings(activity))
-                "setPreviews" -> {
+                // Null if nobody chose yet.
+                "offerSave" -> return@setMethodCallHandler result.success(
+                    if (settings.contains("offerSave")) offerSave else null)
+                "setPreviews", "setInline", "setOfferSave" -> {
                     val enabled = call.arguments as? Boolean
                     if (guard.locked || enabled == null) return@setMethodCallHandler result.success(false)
                     invalidate()
-                    settings.edit().putBoolean("previews", enabled).apply()
+                    val key = when (call.method) {
+                        "setInline" -> "inline"
+                        "setOfferSave" -> "offerSave"
+                        else -> "previews"
+                    }
+                    settings.edit().putBoolean(key, enabled).apply()
+                    return@setMethodCallHandler result.success(true)
+                }
+                // Dart asks once somebody opened AuthPass and unlocked a vault.
+                "lostLogins" -> {
+                    result.success(saves.lost().map { mapOf("id" to it.id, "time" to it.time, "saved" to it.saved) })
+                    bringSaveBack()
+                    return@setMethodCallHandler
+                }
+                "forgetLostLogins" -> saves.forget((call.arguments as? List<*>).orEmpty().filterIsInstance<String>())
+                "allowedApps" -> return@setMethodCallHandler result.success(permissions.apps())
+                "removeAllowedApp" -> {
+                    val app = call.arguments as? String
+                    if (guard.locked || app == null) return@setMethodCallHandler result.success(false)
+                    // The current rows may be for a login which was only allowed.
+                    invalidate()
+                    permissions.remove(app)
                     return@setMethodCallHandler result.success(true)
                 }
                 "timeouts" -> return@setMethodCallHandler result.success(
@@ -165,8 +230,12 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                 "pickingFile" -> guard.pickingFile = call.arguments == true
                 "resumeDrafts" -> {
                     val ok = unlocked() && guard.resumeDrafts(call.arguments as? Int)
-                    if (ok) enableLauncher(guard)
-                    return@setMethodCallHandler result.success(ok)
+                    result.success(ok)
+                    if (ok) {
+                        enableLauncher(guard)
+                        bringSaveBack()
+                    }
+                    return@setMethodCallHandler
                 }
                 "open" -> {
                     if (call.arguments == true) vaultVersion++
@@ -174,9 +243,17 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                     if (call.arguments != true || picker != null) revoke()
                     if (call.arguments == true) {
                         if (unlocked()) enableLauncher(guard) else guard.lock()
+                        bringSaveBack()
+                    } else {
+                        saves.vaultClosed()
                     }
                 }
-                "invalidate" -> if (picker != null) revoke() else invalidate()
+                "invalidate" -> {
+                    // A separate unlocked engine may still have the old list
+                    // of eligible vaults, even if the launcher kept one open.
+                    passkeySession.release()
+                    if (picker != null) revoke() else invalidate()
+                }
                 else -> return@setMethodCallHandler result.notImplemented()
             }
             result.success(null)
@@ -237,11 +314,12 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         launchers.remove(engine)?.dispose()
         if (owner.get() !== engine) return
         revoke()
-        val save = passkeySave?.takeIf { it.channel === launcherChannel }
+        val save = vaultSave?.takeIf { it.channel === launcherChannel }
         launcherChannel = null
         owner.clear()
         foreground = false
         save?.stop()
+        saves.vaultClosed()
     }
 
     internal fun unlockState(id: Int): UnlockState {
@@ -266,38 +344,47 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
     internal fun passkeyChannel(): MethodChannel? = if (available()) channel else null
 
     // A replaced window can still be saving, so this is not the session's window.
-    private class PasskeySave(val activity: Activity, val channel: MethodChannel, val stop: () -> Unit)
+    private class VaultSave(val owner: Any, val channel: MethodChannel, val stop: () -> Unit)
 
-    private var passkeySave: PasskeySave? = null
-    internal val passkeySaving get() = passkeySave != null
+    private var vaultSave: VaultSave? = null
+    internal val vaultSaving get() = vaultSave != null
 
-    internal fun beginPasskeySave(activity: Activity, channel: MethodChannel, stop: () -> Unit) {
-        passkeySave = PasskeySave(activity, channel, stop)
+    /** [owner] is a window or one of the [saves]. */
+    internal fun beginVaultSave(owner: Any, channel: MethodChannel, stop: () -> Unit) {
+        vaultSave = VaultSave(owner, channel, stop)
     }
 
     /** The engine of this window is gone. Storage may still finish what it was
      * given, so leave it a moment before anyone else opens the vault. */
-    internal fun passkeySaveLost(activity: Activity) {
-        val save = passkeySave?.takeIf { it.activity === activity } ?: return
+    internal fun vaultSaveLost(owner: Any) {
+        val save = vaultSave?.takeIf { it.owner === owner } ?: return
         handler.postDelayed({ save.stop() }, 10_000)
     }
 
     /** Whoever opened a vault before this has an old copy of it. */
-    internal fun endPasskeySave(activity: Activity) {
-        if (passkeySave?.activity === activity) passkeySave = null
+    internal fun endVaultSave(owner: Any) {
+        if (vaultSave?.owner === owner) vaultSave = null
         vaultVersion++
         passkeySession.release()
         if (picker != null) revoke() else invalidate()
+        saves.next()
     }
 
-    /** Creating a passkey reveals no secrets and always verifies the user, so
-     * password reuse does not matter here. The app's own lock does. */
-    internal fun passkeyWriter(asking: Activity): PasskeyWriter {
-        if (passkeySave != null && passkeySave?.activity !== asking) return PasskeyWriter.Nobody
-        if (launchers.values.none { it.holdsVault || it.visible }) return PasskeyWriter.Window
-        val messenger = launcherChannel
-        return if (launchers.size == 1 && launcherLock?.eligible == true && messenger != null)
-            PasskeyWriter.Launcher(messenger) else PasskeyWriter.Nobody
+    /** The vaults which are open in the app itself, to read or write them. */
+    internal fun openVault(): MethodChannel? =
+        launcherChannel?.takeIf { launchers.size == 1 && launcherLock?.eligible == true }
+
+    /** Never while AuthPass is in the background, where a vault can be opened too. */
+    private fun bringSaveBack() {
+        if (foreground && openVault() != null) saves.bringBack()
+    }
+
+    /** Adding something to a vault reveals no secrets, so password reuse does not
+     * matter here. The app's own lock does. */
+    internal fun vaultWriter(asking: Any): VaultWriter {
+        if (vaultSave != null && vaultSave?.owner !== asking) return VaultWriter.Nobody
+        if (launchers.values.none { it.holdsVault || it.visible }) return VaultWriter.Window
+        return openVault()?.let { VaultWriter.Launcher(it) } ?: VaultWriter.Nobody
     }
 
     private fun available() = open && (picker != null || (launchers.size == 1 && launcherLock?.eligible == true)) &&
@@ -398,7 +485,10 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         return sequence
     }
 
-    internal fun offerUnlock(id: Int, plan: PopupPlan): UnlockOffer? {
+    /** [login] is the hash of the login that was tapped before, if any. */
+    internal fun offerUnlock(
+        id: Int, plan: PopupPlan, login: String? = null, old: Boolean = false,
+    ): UnlockOffer? {
         if (sequence != id || !unlocked() || menu != null) return null
         // A timed-out lookup can still reply. Discard its Dart handles.
         channel?.invokeMethod("cancel", mapOf("id" to id))
@@ -406,7 +496,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         menuExpiry = null
         handler.removeCallbacks(expire)
         handler.postDelayed(expire, WINDOW_MS)
-        return UnlockOffer(id, plan, SystemClock.elapsedRealtime() + WINDOW_MS).also { unlock = it }
+        return UnlockOffer(id, plan, SystemClock.elapsedRealtime() + WINDOW_MS, login, old).also { unlock = it }
     }
 
     internal fun canUnlock(offer: UnlockOffer) = unlock === offer && unlocked() &&
@@ -432,7 +522,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         fun failed() = Toast.makeText(this, failure, Toast.LENGTH_LONG).show()
         val messenger = channel
         if (picker != null || messenger == null || !valid(active.id) || !active.consumed ||
-            active !== menu || active.plan.site != null) return failed()
+            active !== menu) return failed()
         messenger.invokeMethod("remember", mapOf("id" to active.id), object : MethodChannel.Result {
             override fun success(result: Any?) {
                 if (result != true) failed()
@@ -440,6 +530,12 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
             override fun error(code: String, message: String?, details: Any?) = failed()
             override fun notImplemented() = failed()
         })
+    }
+
+    /** Asks for the logins of this form. The reply is the data of a [Menu]. */
+    internal fun matches(id: Int, plan: PopupPlan, previews: Boolean, reply: (Map<*, *>?) -> Unit) {
+        val args = mapOf("previews" to previews, "loginKey" to loginKey)
+        call(id, "matches", plan.arguments(id) + args + permissions.arguments(plan), reply)
     }
 
     internal fun call(id: Int, method: String, args: Map<String, Any?>, reply: (Map<*, *>?) -> Unit) {

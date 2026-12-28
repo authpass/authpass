@@ -6,8 +6,10 @@ import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/constants.dart';
+import 'package:authpass/utils/password_generator.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/uuid_util.dart';
 import 'package:built_collection/built_collection.dart';
@@ -17,10 +19,12 @@ import 'package:built_value/standard_json_plugin.dart';
 import 'package:clock/clock.dart';
 import 'package:collection/collection.dart' show IterableExtension;
 import 'package:file/local.dart';
-import 'package:flutter/material.dart' show Color, Locale;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart' show Color, Locale;
 import 'package:simple_json_persistence/simple_json_persistence.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
+import 'package:synchronized/synchronized.dart';
 
 part 'app_data.g.dart';
 
@@ -58,6 +62,67 @@ class SimpleEnumSerializer<T> extends PrimitiveSerializer<T> {
 
   @override
   String get wireName => T.toString();
+}
+
+/// What somebody did after creating a vault, and what they put off. See
+/// `SetupProgress`.
+abstract class VaultSetup implements Built<VaultSetup, VaultSetupBuilder> {
+  factory VaultSetup([void Function(VaultSetupBuilder b) updates]) =
+      _$VaultSetup;
+
+  VaultSetup._();
+
+  static Serializer<VaultSetup> get serializer => _$vaultSetupSerializer;
+
+  DateTime get createdAt;
+
+  /// Whether this was the first vault here. Only that one is counted.
+  bool get isFirst;
+
+  /// The name of the file in which it was created in the folder of AuthPass.
+  String? get fileName;
+
+  /// When a link to sign in was sent in order to save this vault in AuthPass
+  /// Cloud. A link sent for something else must not lead there.
+  DateTime? get cloudLinkSentAt;
+
+  /// Names of `SetupTask` which were suggested.
+  BuiltSet<String> get seen;
+
+  /// Names of `SetupTask` which were done.
+  BuiltSet<String> get done;
+
+  /// Names of `SetupTask` which are not suggested any more.
+  BuiltSet<String> get putOff;
+
+  /// When something was put off last.
+  DateTime? get putOffAt;
+
+  /// When only a copy was saved in a second place.
+  DateTime? get copySavedAt;
+
+  /// Whether there was no other way than to type the master password right after
+  /// creating the vault. Then having it on paper comes first.
+  bool? get paperFirst;
+
+  /// Since when the current master password is on paper.
+  DateTime? get paperAt;
+
+  /// How often somebody typed the master password when it was time to. See
+  /// `Practise`.
+  int? get practised;
+
+  /// When to ask for it next.
+  DateTime? get practiseAt;
+
+  /// Whether nobody wants to be asked for it.
+  bool? get practiseOff;
+
+  /// After how many days it was counted last what is done.
+  int? get checkedDays;
+
+  @BuiltValueHook(initializeBuilder: true)
+  static void _setDefaults(VaultSetupBuilder b) => b..isFirst = false;
 }
 
 abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
@@ -104,8 +169,25 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
   /// key. Android filters the open vaults and the unlock picker in memory.
   bool? get autofillEnabled;
 
+  /// The id of this file in the cloud storage with [storageId], or null if it
+  /// is somewhere else.
+  String? cloudFileId(String storageId) {
+    if (sourceType != OpenedFilesSourceType.CloudStorage) {
+      return null;
+    }
+    final source = json.decode(sourcePath) as Map<String, dynamic>;
+    return source[SOURCE_CLOUD_STORAGE_ID] == storageId
+        ? CloudStorageEntity.fromSimpleFileInfo(
+            (source[SOURCE_CLOUD_STORAGE_DATA] as Map).cast<String, String?>(),
+          ).id
+        : null;
+  }
+
   /// [autofillEnabled], with "never chosen" resolved. Read this, not the field.
   bool get autofillEnabledOrDefault => autofillEnabled ?? true;
+
+  /// Only for a vault which was created here.
+  VaultSetup? get setup;
 
   Color? get color => colorCode == null ? null : Color(colorCode!);
 
@@ -136,17 +218,55 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
     return null;
   }
 
+  /// Whether this is the document which Android calls [identifier].
+  bool isAndroidDocument(String identifier) {
+    final uri = _documentUri(identifier);
+    return uri != null && uri == _documentUri(filePickerIdentifier);
+  }
+
+  /// Where iOS says the chosen file is. The picker makes a temporary copy with
+  /// another name each time, so [sourcePath] does not tell.
+  @NonNls
+  static String? _fileUri(String? identifier) {
+    if (identifier == null || !identifier.startsWith('{')) {
+      return null;
+    }
+    try {
+      final info = jsonDecode(identifier);
+      if (info case {'uri': final String uri} when uri.startsWith('file://')) {
+        return uri;
+      }
+    } on FormatException {
+      return null;
+    }
+    return null;
+  }
+
   bool isSameFileAs(OpenedFile other) {
     if (sourceType != other.sourceType) {
       return false;
     }
-    final uri = _documentUri(filePickerIdentifier);
-    final otherUri = _documentUri(other.filePickerIdentifier);
+    if (sourceType == OpenedFilesSourceType.LocalWeb) {
+      // The browser hides where a chosen file is, and two files can have the
+      // same name. Each has its own copy in the browser.
+      return other.uuid == uuid;
+    }
+    final uri =
+        _documentUri(filePickerIdentifier) ?? _fileUri(filePickerIdentifier);
+    final otherUri =
+        _documentUri(other.filePickerIdentifier) ??
+        _fileUri(other.filePickerIdentifier);
     if (uri != null && otherUri != null) {
       return uri == otherUri;
     }
     return other.sourcePath == sourcePath;
   }
+
+  /// Whether this was chosen in the browser, but never saved there. The browser
+  /// does not let us read the chosen file again, so it cannot be reopened.
+  bool get _isUnsavedWebFile =>
+      sourceType == OpenedFilesSourceType.LocalWeb &&
+      !FileSourceWeb.isStored(uuid);
 
   static OpenedFile fromFileSource(
     FileSource fileSource,
@@ -164,10 +284,14 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
           ..filePickerIdentifier = fileSource.filePickerIdentifier
           ..name = dbName;
       } else if (fileSource is FileSourceWeb) {
+        // A vault does not need to have a name.
+        final name = dbName == null || dbName.isEmpty
+            ? fileSource.displayName
+            : dbName;
         b
           ..sourceType = OpenedFilesSourceType.LocalWeb
-          ..sourcePath = dbName
-          ..name = dbName;
+          ..sourcePath = fileSource.fileName ?? name
+          ..name = name;
       } else if (fileSource is FileSourceUrl) {
         b
           ..sourceType = OpenedFilesSourceType.Url
@@ -194,6 +318,17 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
     },
   );
 
+  /// A vault stored in the browser of which only the [uuid] is known. It gets
+  /// the [name] until it is opened, because its own is inside of it.
+  static OpenedFile lostWebFile(String uuid, {required String name}) =>
+      OpenedFile(
+        (b) => b
+          ..uuid = uuid
+          ..sourceType = OpenedFilesSourceType.LocalWeb
+          ..sourcePath = name
+          ..name = name,
+      );
+
   FileSource toFileSource(CloudStorageBloc cloudStorageBloc) {
     switch (sourceType) {
       case OpenedFilesSourceType.Local:
@@ -208,6 +343,8 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
         return FileSourceWeb(
           databaseName: name,
           uuid: uuid,
+          // The path of a database created here is only its name.
+          fileName: sourcePath == name ? null : sourcePath,
         );
       case OpenedFilesSourceType.Url:
         return FileSourceUrl(
@@ -253,9 +390,47 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
 
   BuiltList<OpenedFile> get previousFiles;
 
+  /// The [previousFiles] which can be opened again, the last one first.
+  ///
+  /// A file chosen in the browser appears as soon as it is saved there. Until
+  /// then [previousFiles] keeps its record, because it can still be open.
+  Iterable<OpenedFile> get recentFiles =>
+      previousFiles.reversed.where((file) => !file._isUnsavedWebFile);
+
+  /// Vaults stored in the browser which are missing in [previousFiles], for
+  /// example because an older version hid them. After [AppDataBloc.refresh],
+  /// because until then they can also come from another tab.
+  Iterable<String> get lostWebUuids => FileSourceWeb.storedUuids.where(
+    (uuid) => recentFileByUuid(uuid) == null,
+  );
+
+  /// Whether nobody opened a vault here yet.
+  bool get isFirstRun =>
+      previousFiles.isEmpty && FileSourceWeb.storedUuids.isEmpty;
+
   int? get passwordGeneratorLength;
 
   BuiltSet<String> get passwordGeneratorCharacterSets;
+
+  /// Whether new passwords are made of words.
+  bool? get passwordGeneratorWords;
+
+  /// How the last password was made, which is how the next one starts.
+  PasswordRecipe get passwordRecipe {
+    final sets = CharacterSet.characterSetFromIds(
+      passwordGeneratorCharacterSets,
+    );
+    return PasswordRecipe(
+      isWords: passwordGeneratorWords ?? false,
+      length:
+          passwordGeneratorLength?.clamp(
+            PasswordRecipe.minLength,
+            PasswordRecipe.maxLength,
+          ) ??
+          const PasswordRecipe().length,
+      characterSets: sets.isEmpty ? PasswordRecipe.standardCharacterSets : sets,
+    );
+  }
 
   String? get manualUserType;
 
@@ -268,6 +443,23 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
   BuiltList<String>? get dismissedBackupLocalFiles;
 
   bool? get dismissedAutofillSuggestion;
+
+  /// Whether not to say again that Android can't use the passkeys of a vault.
+  bool? get dismissedPasskeySuggestion;
+
+  /// Whether somebody has seen that Android can offer to save logins.
+  bool? get dismissedSaveLogins;
+
+  /// When the change of the address at AuthPass Cloud was asked for which
+  /// somebody knows about. Any other one is still to be shown.
+  DateTime? get accountChangeSeenAt;
+
+  /// Like [accountChangeSeenAt], for deleting the account.
+  DateTime? get accountDeletionSeenAt;
+
+  /// Whether not to say again that the account at AuthPass Cloud has an address
+  /// whose mail arrives there.
+  bool? get dismissedOwnMailAddress;
 
   double? get themeVisualDensity;
 
@@ -304,9 +496,13 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
   /// whether to register system wide global shortcuts.
   bool get systemWideShortcuts;
 
-  /// Fields used for searching. By default [CommonFields.defaultSearchFields]
+  /// Fields used for searching. By default all which are not hidden.
   /// Values must be comma separated or `*` for all fields.
   String? get searchFields;
+
+  /// The step of creating the first vault which was on the screen last, a name
+  /// of `OnboardingStep`. Only while usage statistics are shared.
+  String? get onboardingStep;
 
   /// UUIDs of vaults which were closed or moved while their AutoFill copy could
   /// not be removed. The app tries again when it starts or comes back.
@@ -321,6 +517,14 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
 
   OpenedFile? recentFileByUuid(String uuid) {
     return previousFiles.firstWhereOrNull((f) => f.uuid == uuid);
+  }
+
+  /// The record of the same file as [source], which can have another UUID.
+  OpenedFile? recentFileLike(FileSource source) {
+    final file = OpenedFile.fromFileSource(source, source.displayName);
+    return previousFiles.reversed.firstWhereOrNull(
+      (other) => other.isSameFileAs(file),
+    );
   }
 
   /// Quick Unlock credentials are keyed by this record's UUID. Keep it
@@ -341,6 +545,7 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
 @SerializersFor([
   AppData,
   OpenedFile,
+  VaultSetup,
 ])
 Serializers serializers =
     (_$serializers.toBuilder()
@@ -403,12 +608,17 @@ class AppDataBloc {
     // mirror stops being refreshed while the switch still reads as on.
     final autofillEnabled =
         recentFile?.autofillEnabled ?? oldFile?.autofillEnabled;
+    // As it is now. [oldFile] is from when the vault was opened.
+    final setup =
+        (recentFile == null ? null : data.recentFileByUuid(recentFile.uuid))
+            ?.setup;
     var openedFile = OpenedFile.fromFileSource(
       file,
       name,
       (b) => b
         ..colorCode = colorCode
-        ..autofillEnabled = autofillEnabled,
+        ..autofillEnabled = autofillEnabled
+        ..setup = setup?.toBuilder(),
     );
     // Choosing an existing path through the system picker can give it a
     // new UUID. Preserve an exclusion before replacing its recent record.
@@ -418,7 +628,25 @@ class AppDataBloc {
         )) {
       openedFile = openedFile.rebuild((b) => b.autofillEnabled = false);
     }
+    if (openedFile.setup == null) {
+      final same = data.previousFiles.firstWhereOrNull(
+        (f) => f.setup != null && f.isSameFileAs(openedFile),
+      );
+      if (same != null) {
+        openedFile = openedFile.rebuild((b) => b.setup.replace(same.setup!));
+      }
+    }
     _logger.finest('openedFile: $openedFile');
+    if (setup != null && recentFile!.uuid != file.uuid) {
+      // It goes with the vault. The file which is left behind can still be
+      // opened, but nothing is suggested or counted for it.
+      final old = data.previousFiles.indexWhere(
+        (file) => file.uuid == recentFile.uuid,
+      );
+      b.previousFiles[old] = data.previousFiles[old].rebuild(
+        (b) => b.setup = null,
+      );
+    }
     // TODO remove potential old storages?
     b.previousFiles.removeWhere((file) => file.isSameFileAs(openedFile));
     b.previousFiles.add(openedFile);
@@ -427,10 +655,58 @@ class AppDataBloc {
 
   Future<AppData> load() => store.load();
 
+  /// Each update starts with what the one before it stored.
+  final _updateLock = Lock();
+
   Future<T> update<T>(
     T Function(AppDataBuilder builder, AppData data) updater,
+  ) => _updateLock.synchronized(
+    () async => await _update(
+      kIsWeb ? await _loadFromBrowser() : await store.load(),
+      updater,
+    ),
+  );
+
+  /// Takes over what another tab has changed since. Only the web has tabs.
+  Future<AppData> refresh() async {
+    if (kIsWeb) {
+      await _updateLock.synchronized(() async {
+        final stored = await _loadFromBrowser();
+        if (stored != await store.load()) {
+          await store.save(stored);
+        }
+      });
+    }
+    return await store.load();
+  }
+
+  /// What the browser has stored now. Another tab can have changed it, but
+  /// [store] only reads it once. Saving that would undo the changes of the
+  /// other tab, and a vault saved there could no longer be found.
+  Future<AppData> _loadFromBrowser() async {
+    final cached = await store.load();
+    try {
+      final stored = await store.storeBackend.storeForFile(store.name);
+      if (!await stored.exists()) {
+        return cached;
+      }
+      final data = json.decode(await stored.load()) as Map<String, dynamic>;
+      return store.fromJson(data);
+    } catch (error, stackTrace) {
+      // The error can quote the data, which has the names of the vaults.
+      _logger.warning(
+        'Unable to read the stored app data: ${error.runtimeType}',
+        null,
+        stackTrace,
+      );
+      return cached;
+    }
+  }
+
+  Future<T> _update<T>(
+    AppData appData,
+    T Function(AppDataBuilder builder, AppData data) updater,
   ) async {
-    final appData = await store.load();
     late T ret;
     final newAppData = appData.rebuild((b) => ret = updater(b, appData));
     await store.save(newAppData);
@@ -448,4 +724,40 @@ class AppDataBloc {
     });
     return updated;
   }
+}
+
+/// Changes the [VaultSetup] of a vault.
+extension VaultSetups on AppDataBloc {
+  /// Remembers that the vault with this [uuid] was created here.
+  Future<void> startSetup(
+    String uuid, {
+    required bool isFirst,
+    String? fileName,
+  }) => _updateFile(
+    uuid,
+    (b) => b.setup
+      ..createdAt = clock.now().toUtc()
+      ..isFirst = isFirst
+      ..fileName = fileName,
+  );
+
+  /// Does nothing for a vault which was not created here.
+  Future<void> updateSetup(
+    String uuid,
+    void Function(VaultSetupBuilder b) updates,
+  ) => _updateFile(uuid, (b) {
+    if (b.build().setup != null) {
+      updates(b.setup);
+    }
+  });
+
+  Future<void> _updateFile(
+    String uuid,
+    void Function(OpenedFileBuilder b) updates,
+  ) => update((b, data) {
+    final index = data.previousFiles.indexWhere((file) => file.uuid == uuid);
+    if (index >= 0) {
+      b.previousFiles[index] = data.previousFiles[index].rebuild(updates);
+    }
+  });
 }

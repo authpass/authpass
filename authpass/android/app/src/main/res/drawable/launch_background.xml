@@ -4,5 +4,5 @@
     <item android:drawable="@android:color/white" />
 
     <!-- You can insert your own image assets here -->
-    <item android:drawable="@drawable/ic_launcher_foreground" android:gravity="center" />
+    <item android:drawable="@drawable/launch_logo" android:gravity="center" />
 </layer-list>

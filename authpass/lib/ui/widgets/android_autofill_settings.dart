@@ -1,9 +1,10 @@
+import 'package:authpass/autofill/android_passkey_switch.dart';
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:autofill_service/autofill_service.dart';
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Android and Chrome have independent switches. Refresh both on return from
 /// Settings, even if Android reports cancellation or Chrome reports nothing.
@@ -21,8 +22,14 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
   int _revision = 0;
   bool? _enabled;
   bool? _previews;
+  bool? _inline;
+  bool? _offerSave;
   bool? _passkeys;
+  List<({String package, String? name})> _allowed = [];
   bool _checking = true;
+
+  /// Android has had AutoFill since version 8.
+  bool _supported = true;
   List<BrowserAutofillStatus> _browsers = [];
 
   @override
@@ -40,6 +47,16 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
 
   Future<void> _refresh() async {
     final revision = ++_revision;
+    if (!AndroidPopupSession.isLauncher &&
+        !await _service.hasAutofillServicesSupport) {
+      if (mounted) {
+        setState(() {
+          _checking = false;
+          _supported = false;
+        });
+      }
+      return;
+    }
     bool? enabled;
     try {
       enabled = await _service.hasEnabledAutofillServices;
@@ -47,7 +64,14 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
       // Keep the retry visible even if device policy blocks the query.
     }
     final previews = await AndroidPopupSession.previews();
+    final inline = await AndroidPopupSession.inline();
+    final offerSave = AndroidPopupSession.isLauncher
+        ? await AndroidPopupSession.offerSave()
+        : null;
     final passkeys = await AndroidPopupSession.passkeyStatus();
+    final allowed = AndroidPopupSession.isLauncher
+        ? await AndroidPopupSession.allowedApps()
+        : _allowed;
     List<BrowserAutofillStatus> browsers;
     try {
       browsers = await _service.getBrowserAutofillStatus();
@@ -61,7 +85,10 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
       _checking = false;
       _enabled = enabled;
       _previews = previews;
+      _inline = inline;
+      _offerSave = offerSave;
       _passkeys = passkeys;
+      _allowed = allowed;
       _browsers = browsers;
     });
   }
@@ -79,6 +106,21 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
     if (mounted) {
       await _refresh();
     }
+  }
+
+  Future<void> _removeAllowed(String package) async {
+    final removed = await AndroidPopupSession.removeAllowedApp(package);
+    if (!mounted) {
+      return;
+    }
+    if (!removed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).autofillAllowedAppFailed),
+        ),
+      );
+    }
+    await _refresh();
   }
 
   void _settingsFailed() {
@@ -99,11 +141,17 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
     if (_checking) {
       return const LinearProgressIndicator();
     }
+    if (!_supported) {
+      return ListTile(
+        leading: const Icon(AppIcons.autofillOff),
+        title: Text(loc.androidAutofillUnsupported),
+      );
+    }
     return Column(
       children: [
         if (_enabled case final enabled?) ...[
           SwitchListTile(
-            secondary: const Icon(Icons.password),
+            secondary: const Icon(AppIcons.autofill),
             title: Text(loc.androidAutofillTitle),
             subtitle: Text(
               enabled ? loc.androidAutofillOn : loc.androidAutofillOff,
@@ -113,23 +161,23 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
           ),
         ] else ...[
           ListTile(
-            leading: const Icon(Icons.refresh),
+            leading: const Icon(AppIcons.refresh),
             title: Text(loc.androidAutofillUnknown),
             onTap: _refresh,
           ),
         ],
         if (_browsers.isEmpty) ...[
           ListTile(
-            leading: const Icon(Icons.language),
+            leading: const Icon(AppIcons.website),
             title: const Text('Chrome'), // NON-NLS
             subtitle: Text(loc.androidAutofillBrowserUnknown),
-            trailing: const Icon(Icons.refresh),
+            trailing: const Icon(AppIcons.refresh),
             onTap: _refresh,
           ),
         ],
         for (final browser in _browsers) ...[
           ListTile(
-            leading: const Icon(Icons.language),
+            leading: const Icon(AppIcons.website),
             title: Text(
               browser.thirdPartyModeEnabled
                   ? browser.label
@@ -140,7 +188,7 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
                   ? loc.androidAutofillBrowserOn
                   : loc.browserAutofillThirdPartyModeSubtitle(browser.label),
             ),
-            trailing: const Icon(Icons.open_in_new),
+            trailing: const Icon(AppIcons.open),
             onTap: () async {
               if (!await _service.openBrowserAutofillSettings(
                 browser.packageName,
@@ -151,38 +199,102 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
           ),
         ],
         if (_passkeys case final enabled?) ...[
-          ListTile(
-            leading: const Icon(Icons.key),
+          SwitchListTile(
+            secondary: const Icon(AppIcons.key),
             title: Text(loc.passkeys),
             subtitle: Text(
               enabled ? loc.androidPasskeysOn : loc.androidPasskeysOff,
             ),
-            trailing: const Icon(Icons.open_in_new),
-            onTap: () async {
-              if (!await AndroidPopupSession.openPasskeySettings()) {
-                _settingsFailed();
+            value: enabled,
+            onChanged: (enable) async {
+              await AndroidPasskeySwitch.change(context, enable: enable);
+              if (mounted) {
+                await _refresh();
               }
             },
           ),
         ],
-        SwitchListTile(
-          secondary: const Icon(Icons.badge_outlined),
-          title: Text(loc.androidAutofillPreviews),
-          subtitle: Text(loc.androidAutofillPreviewsHelp),
-          value: _previews == true,
-          onChanged: (value) async {
-            final saved = await AndroidPopupSession.setPreviews(value);
-            if (!context.mounted) {
-              return;
-            }
-            if (!saved) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(loc.androidAutofillPreviewsFailed)),
-              );
-            }
-            await _refresh();
-          },
-        ),
+        // Before Android 12, there is no menu which could show accounts.
+        if (AndroidPopupSession.isLauncher) ...[
+          SwitchListTile(
+            secondary: const Icon(AppIcons.identity),
+            title: Text(loc.androidAutofillPreviews),
+            subtitle: Text(loc.androidAutofillPreviewsHelp),
+            value: _previews == true,
+            onChanged: (value) async {
+              final saved = await AndroidPopupSession.setPreviews(value);
+              if (!context.mounted) {
+                return;
+              }
+              if (!saved) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(loc.androidAutofillPreviewsFailed)),
+                );
+              }
+              await _refresh();
+            },
+          ),
+          SwitchListTile(
+            secondary: const Icon(AppIcons.keyboard),
+            title: Text(loc.androidAutofillInline),
+            subtitle: Text(loc.androidAutofillInlineHelp),
+            value: _inline == true,
+            onChanged: (value) async {
+              final saved = await AndroidPopupSession.setInline(value);
+              if (!context.mounted) {
+                return;
+              }
+              if (!saved) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(loc.androidAutofillInlineFailed)),
+                );
+              }
+              await _refresh();
+            },
+          ),
+          SwitchListTile(
+            secondary: const Icon(AppIcons.save),
+            title: Text(loc.androidOfferSave),
+            subtitle: Text(loc.androidOfferSaveHelp),
+            value: _offerSave == true,
+            onChanged: (value) async {
+              final saved = await AndroidPopupSession.setOfferSave(value);
+              if (!context.mounted) {
+                return;
+              }
+              if (!saved) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(loc.androidOfferSaveFailed)),
+                );
+              }
+              await _refresh();
+            },
+          ),
+          if (_allowed.isNotEmpty) ...[
+            ListTile(
+              leading: const Icon(AppIcons.checkCircle),
+              title: Text(loc.autofillAllowedApps),
+              subtitle: Text(loc.autofillAllowedAppsHelp),
+            ),
+          ],
+          for (final (:package, :name) in _allowed) ...[
+            ListTile(
+              // Below the text of the heading, which has the icon.
+              leading: const SizedBox.shrink(),
+              title: Text(
+                name ?? package,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: name == null ? null : Text(package),
+              trailing: IconButton(
+                icon: const Icon(AppIcons.remove),
+                tooltip: loc.autofillAllowedAppRemove(name ?? package),
+                onPressed: () => _removeAllowed(package),
+              ),
+            ),
+          ],
+        ],
       ],
     );
   }

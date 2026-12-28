@@ -1,20 +1,10 @@
-import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The generated delegates only serve the Material library of the app. The one
-/// used here has its own, and can't build an app bar without them.
-const chromeLocalizations = <LocalizationsDelegate<dynamic>>[
-  AppLocalizations.delegate,
-  ...GlobalMaterialLocalizations.delegates,
-];
-
-/// The colors of the logo and of the AuthPass pages in Chrome.
+/// The look of the app, for the AuthPass pages in Chrome.
 ThemeData chromeTheme(Brightness brightness, {VisualDensity? density}) {
-  final colors = ColorScheme.fromSeed(
-    seedColor: AuthPassTheme.primaryColor,
-    brightness: brightness,
-  );
+  final colors = authPassColorScheme(brightness);
   // Flutter only tints a focused button, which is hard to see. Draw a ring
   // around it, with a gap.
   final ring = BorderSide(color: colors.onSurface, width: 2, strokeAlign: 3);
@@ -23,9 +13,11 @@ ThemeData chromeTheme(Brightness brightness, {VisualDensity? density}) {
       (states) => states.contains(WidgetState.focused) ? ring : null,
     ),
   );
-  return ThemeData(
-    colorScheme: colors,
-    useMaterial3: true,
+  final theme = switch (brightness) {
+    Brightness.light => authPassLightTheme,
+    Brightness.dark => authPassDarkTheme,
+  };
+  return theme.copyWith(
     // Desktop defaults make every control flat and small.
     visualDensity: density ?? VisualDensity.standard,
     filledButtonTheme: FilledButtonThemeData(style: focused),
@@ -211,7 +203,7 @@ class Notice extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(
-              icon ?? (error ? Icons.error_outline : Icons.info_outline),
+              icon ?? (error ? AppIcons.error : AppIcons.info),
               size: 20,
               color: foreground,
             ),

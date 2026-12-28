@@ -1,18 +1,26 @@
+import 'dart:convert';
+
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/bloc/kdbx/vault_protection.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
+import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/entry_form.dart';
 import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/entry_totp.dart';
-import 'package:authpass/ui/screens/group_edit.dart';
+import 'package:authpass/ui/screens/entry_view.dart';
+import 'package:authpass/ui/screens/mail/first_address_screen.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
@@ -20,16 +28,21 @@ import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/format_utils.dart';
+import 'package:authpass_cloud_shared/authpass_cloud_shared.dart' show Mailbox;
 import 'package:authpass_passkey/kdbx_passkey.dart';
+import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:authpass_totp/otpauth.dart';
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging_appenders/logging_appenders.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:meta/meta.dart';
+import 'package:openapi_base/openapi_base.dart' show ApiUuid;
+import 'package:otpauth_migration/generated/GoogleAuthenticatorImport.pb.dart';
+import 'package:otpauth_migration/otpauth_migration.dart';
 import 'package:provider/provider.dart';
 
 import 'util/passkey_fixture.dart';
@@ -40,6 +53,30 @@ class _FakeFeatureFlags extends Fake implements FeatureFlags {
 }
 
 class _FakeCloudBloc extends Fake implements AuthPassCloudBloc {
+  /// Whether the account has an address already.
+  static bool hasAddress = true;
+
+  final _addresses = LazyBehaviorSubject<MailboxList>(
+    () async => MailboxList(
+      mailboxes: [
+        if (hasAddress) ...[
+          Mailbox(
+            id: ApiUuid.secure(),
+            address: 'other@example.com',
+            label: 'Other',
+            entryUuid: '',
+            createdAt: DateTime.utc(2026),
+            isDisabled: false,
+          ),
+        ],
+      ],
+    ),
+  );
+
+  @override
+  ReloadableValueStream<MailboxList> get mailboxList =>
+      _addresses.streamReloadable();
+
   @override
   FeatureFlags get featureFlags => _FakeFeatureFlags();
 
@@ -101,6 +138,7 @@ class _FakeKdbxOpenedFile extends Fake implements KdbxOpenedFile {
 class _FakeKdbxBloc extends Fake implements KdbxBloc {
   bool writable = true;
   int saves = 0;
+  StorageException? saveError;
   Object? revision;
   bool holding = false;
 
@@ -121,6 +159,9 @@ class _FakeKdbxBloc extends Fake implements KdbxBloc {
   final List<KdbxFile> openedFilesKdbx = [];
 
   @override
+  bool isNewEntry(KdbxEntry entry) => false;
+
+  @override
   bool discardUntouchedNewEntry(KdbxEntry entry) => false;
 
   @override
@@ -131,8 +172,12 @@ class _FakeKdbxBloc extends Fake implements KdbxBloc {
     KdbxFile file, {
     FileSource? toFileSource,
     Credentials? updateCredentials,
+    VaultProtection? updateProtection,
   }) async {
     saves++;
+    if (saveError case final error?) {
+      throw error;
+    }
     return FileContent(Uint8List(0));
   }
 }
@@ -188,6 +233,27 @@ void _createFields(KdbxEntry entry, Map<String, String> fields) {
   }
 }
 
+const _counterToken =
+    'otpauth://hotp/sample?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&counter=1';
+
+/// A made-up QR code of Google Authenticator with one counter-based token.
+String _counterExport() => Uri(
+  scheme: OtpAuthMigration.uriScheme,
+  host: OtpAuthMigration.uriHost,
+  queryParameters: {
+    'data': base64.encode(
+      (GoogleAuthenticatorImport()
+            ..otpParameters.add(
+              GoogleAuthenticatorImport_OtpParameters()
+                ..name = 'sample'
+                ..secret = ascii.encode('12345678901234567890')
+                ..type = GoogleAuthenticatorImport_OtpType.OTP_TYPE_HOTP,
+            ))
+          .writeToBuffer(),
+    ),
+  },
+).toString();
+
 @isTest
 void _testTotp(
   String description, {
@@ -229,12 +295,13 @@ void _testTotp(
             ),
           ),
         );
-        final w = find
-            .descendant(
-              of: find.byType(EntryField),
-              matching: find.byType(Text),
-            )
-            .first;
+        final w = find.descendant(
+          of: find.byType(EntryField),
+          matching: find.descendant(
+            of: find.byType(OtpFieldEntryEditor),
+            matching: find.byType(Text),
+          ),
+        );
         expect(w, findsOneWidget);
         final otpCode = w.evaluate().single.widget as Text;
         expect(otpCode.data, expectCode);
@@ -356,7 +423,7 @@ void main() {
       expect(entry.getString(KdbxKey('OTPAuth')), isNull);
     });
 
-    testWidgets('add field menu offers a single TOTP entry, stored as otp', (
+    testWidgets('the button for a field asks for a name', (
       tester,
     ) async {
       KdbxKey? added;
@@ -375,11 +442,10 @@ void main() {
       );
       await tester.tap(find.byType(AddFieldButton));
       await tester.pumpAndSettle();
-      final totp = find.text(AppLocalizationsEn().fieldTotp);
-      expect(totp, findsOneWidget);
-      await tester.tap(totp);
+      await tester.enterText(find.byType(TextField), 'Security question');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
-      expect(added?.key, 'otp');
+      expect(added?.key, 'Security question');
     });
   });
 
@@ -407,6 +473,29 @@ void main() {
       expect(draft.commit(), isFalse);
       expect(entry.getString(password)?.getText(), 'rotated');
       expect(entry.getString(renamed), isNull);
+    });
+
+    test('a merge changing how an empty value is stored is no conflict', () {
+      for (final (before, after) in [
+        (ProtectedValue.fromString(''), PlainValue('')),
+        (PlainValue(''), ProtectedValue.fromString('')),
+      ]) {
+        entry.setString(password, before);
+        final draft = EntryFieldDraft(entry);
+        draft.setString(password, ProtectedValue.fromString('new'));
+        entry.setString(password, after);
+        expect(draft.commit(), isTrue);
+        expect(entry.getString(password)?.getText(), 'new');
+      }
+    });
+
+    test('a value which was empty before still blocks a stale edit', () {
+      entry.setString(password, ProtectedValue.fromString(''));
+      final draft = EntryFieldDraft(entry);
+      draft.setString(password, ProtectedValue.fromString('mine'));
+      entry.setString(password, ProtectedValue.fromString('theirs'));
+      expect(draft.commit(), isFalse);
+      expect(entry.getString(password)?.getText(), 'theirs');
     });
 
     test('a newer protected token blocks a stale repair', () {
@@ -489,12 +578,209 @@ void main() {
       expect(entryKeys(), ['Alpha', 'Gamma', 'Delta', 'Epsilon']);
     });
 
-    test('a rename to a new name moves the field to the end', () {
-      draft.renameKey(KdbxKey('Beta'), KdbxKey('BetaRenamed'));
-      expect(draftKeys(), ['Alpha', 'Gamma', 'Delta', 'BetaRenamed']);
+    test('a manual move swaps fields and survives commit and reopen', () {
+      expect(draft.moveKey(KdbxKey('Beta'), 1, canMove: (_) => true), isTrue);
+      expect(draftKeys(), ['Alpha', 'Gamma', 'Beta', 'Delta']);
+      // No value changed: the move alone must reach the entry.
       expect(draft.commit(), isTrue);
-      expect(draftKeys(), ['Alpha', 'Gamma', 'Delta', 'BetaRenamed']);
-      expect(entryKeys(), ['Alpha', 'Gamma', 'Delta', 'BetaRenamed']);
+      expect(entryKeys(), ['Alpha', 'Gamma', 'Beta', 'Delta']);
+      expect(EntryFieldDraft(entry).keys.map((k) => k.key).toList(), [
+        'Alpha',
+        'Gamma',
+        'Beta',
+        'Delta',
+      ]);
+    });
+
+    test('a manual move skips fields which cannot move', () {
+      bool fixed(KdbxKey key) => key.key == 'Gamma';
+      expect(
+        draft.moveKey(KdbxKey('Beta'), 1, canMove: (key) => !fixed(key)),
+        isTrue,
+      );
+      // Gamma stays at its position; Beta and Delta swap around it.
+      expect(draftKeys(), ['Alpha', 'Delta', 'Gamma', 'Beta']);
+    });
+
+    test('a manual move at the edge does nothing', () {
+      expect(
+        draft.moveKey(KdbxKey('Alpha'), -1, canMove: (_) => true),
+        isFalse,
+      );
+      expect(draft.moveKey(KdbxKey('Delta'), 1, canMove: (_) => true), isFalse);
+      expect(draftKeys(), ['Alpha', 'Beta', 'Gamma', 'Delta']);
+    });
+
+    test('only a move which happened reports a change', () {
+      var changes = 0;
+      final draft = EntryFieldDraft(entry, onChanged: () => changes++);
+      draft.moveKey(KdbxKey('Alpha'), -1, canMove: (_) => true);
+      expect(changes, 0);
+      draft.moveKey(KdbxKey('Alpha'), 1, canMove: (_) => true);
+      expect(changes, 1);
+    });
+
+    test('a field added elsewhere and then moved there is followed', () {
+      entry.setString(KdbxKey('Epsilon'), PlainValue('e'));
+      draft.refresh(hasPendingEdit: (_) => false);
+      expect(draftKeys(), ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon']);
+      entry.reorderStrings([KdbxKey('Epsilon')]);
+      draft.refresh(hasPendingEdit: (_) => false);
+      expect(draftKeys(), ['Epsilon', 'Alpha', 'Beta', 'Gamma', 'Delta']);
+    });
+
+    test('a field takes the place of another one', () {
+      bool canMove(KdbxKey key) => key.key != 'Beta';
+      bool moveTo(String key, String target) =>
+          draft.moveTo(KdbxKey(key), KdbxKey(target), canMove: canMove);
+      expect(moveTo('Delta', 'Alpha'), isTrue);
+      // Beta can't be moved and stays the second one.
+      expect(draftKeys(), ['Delta', 'Beta', 'Alpha', 'Gamma']);
+      expect(moveTo('Delta', 'Gamma'), isTrue);
+      expect(draftKeys(), ['Alpha', 'Beta', 'Gamma', 'Delta']);
+      for (final (key, target) in [
+        ('Alpha', 'Alpha'),
+        ('Alpha', 'Beta'),
+        ('Beta', 'Alpha'),
+        ('Alpha', 'Missing'),
+      ]) {
+        expect(moveTo(key, target), isFalse);
+      }
+      expect(draftKeys(), entryKeys());
+    });
+
+    test('a move skips a field deleted in the draft', () {
+      draft.removeString(KdbxKey('Beta'));
+      expect(draft.moveKey(KdbxKey('Alpha'), 1, canMove: (_) => true), isTrue);
+      expect(draftKeys(), ['Gamma', 'Alpha', 'Delta']);
+    });
+
+    test('renaming onto a deleted field name keeps a single slot', () {
+      draft.removeString(KdbxKey('Beta'));
+      draft.renameKey(KdbxKey('Gamma'), KdbxKey('Beta'));
+      expect(draftKeys(), ['Alpha', 'Beta', 'Delta']);
+      expect(draft.commit(), isTrue);
+      expect(entryKeys(), ['Alpha', 'Beta', 'Delta']);
+      expect(draft.getString(KdbxKey('Beta'))?.getText(), 'g');
+    });
+
+    test('an external reorder is adopted on refresh', () {
+      entry.reorderStrings([
+        KdbxKey('Delta'),
+        KdbxKey('Gamma'),
+        KdbxKey('Beta'),
+        KdbxKey('Alpha'),
+      ]);
+      draft.refresh(hasPendingEdit: (_) => false);
+      expect(draftKeys(), ['Delta', 'Gamma', 'Beta', 'Alpha']);
+    });
+
+    test('saving an unrelated edit keeps an external reorder', () {
+      entry.reorderStrings([
+        KdbxKey('Delta'),
+        KdbxKey('Gamma'),
+        KdbxKey('Beta'),
+        KdbxKey('Alpha'),
+      ]);
+      draft.setString(KdbxKey('Beta'), PlainValue('edited'));
+      expect(draft.commit(), isTrue);
+      expect(entryKeys(), ['Delta', 'Gamma', 'Beta', 'Alpha']);
+      expect(draft.getString(KdbxKey('Beta'))?.getText(), 'edited');
+    });
+
+    test('a local and an external reorder conflict', () {
+      draft.moveKey(KdbxKey('Alpha'), 1, canMove: (_) => true);
+      entry.reorderStrings([
+        KdbxKey('Delta'),
+        KdbxKey('Gamma'),
+        KdbxKey('Beta'),
+        KdbxKey('Alpha'),
+      ]);
+      draft.setString(KdbxKey('Beta'), PlainValue('edited'));
+      expect(draft.commit(), isFalse);
+      // The draft keeps its edit, the entry keeps the external order.
+      expect(draft.getString(KdbxKey('Beta'))?.getText(), 'edited');
+      expect(entryKeys(), ['Delta', 'Gamma', 'Beta', 'Alpha']);
+      expect(entry.getString(KdbxKey('Beta'))?.getText(), 'b');
+    });
+
+    group('a change of the fields elsewhere', () {
+      final typed = PlainValue('typed');
+      Set<KdbxKey> refresh() => draft.refresh(hasPendingEdit: (_) => false);
+      void renameElsewhere() =>
+          entry.renameKey(KdbxKey('Beta'), KdbxKey('Zeta'));
+
+      for (final refreshed in [true, false]) {
+        final when = refreshed ? 'after a refresh' : 'without a refresh';
+
+        test('keeps the place of a renamed field $when', () {
+          renameElsewhere();
+          if (refreshed) {
+            refresh();
+            expect(draftKeys(), ['Alpha', 'Zeta', 'Gamma', 'Delta']);
+          }
+          draft.setString(KdbxKey('Alpha'), typed);
+          expect(draft.commit(), isTrue);
+          expect(entryKeys(), ['Alpha', 'Zeta', 'Gamma', 'Delta']);
+          expect(draftKeys(), entryKeys());
+        });
+
+        test('keeps a rename next to a move in this editor $when', () {
+          renameElsewhere();
+          draft.moveKey(KdbxKey('Delta'), -1, canMove: (_) => true);
+          if (refreshed) {
+            refresh();
+          }
+          expect(draft.commit(), isTrue);
+          expect(entryKeys(), ['Alpha', 'Zeta', 'Delta', 'Gamma']);
+          expect(draftKeys(), entryKeys());
+        });
+
+        test('ignores a new spelling next to a move $when', () {
+          entry.renameKey(KdbxKey('Beta'), KdbxKey('BETA'));
+          draft.moveKey(KdbxKey('Delta'), -1, canMove: (_) => true);
+          if (refreshed) {
+            refresh();
+          }
+          expect(draft.commit(), isTrue);
+          expect(entryKeys(), ['Alpha', 'BETA', 'Delta', 'Gamma']);
+        });
+
+        test('leaves a new field where it was put $when', () {
+          draft.setString(KdbxKey('New'), typed);
+          draft.moveKey(KdbxKey('New'), -1, canMove: (_) => true);
+          expect(draftKeys(), ['Alpha', 'Beta', 'Gamma', 'New', 'Delta']);
+          entry.reorderStrings(
+            ['Beta', 'Alpha', 'Gamma', 'Delta'].map(KdbxKey.new),
+          );
+          if (refreshed) {
+            refresh();
+          }
+          expect(draft.commit(), isTrue);
+          expect(entryKeys(), ['Beta', 'Alpha', 'Gamma', 'New', 'Delta']);
+        });
+      }
+
+      test('is not taken for a move in this editor', () {
+        renameElsewhere();
+        refresh();
+        entry.reorderStrings(
+          ['Zeta', 'Delta', 'Gamma', 'Alpha'].map(KdbxKey.new),
+        );
+        refresh();
+        expect(draftKeys(), ['Zeta', 'Delta', 'Gamma', 'Alpha']);
+        draft.setString(KdbxKey('Alpha'), typed);
+        expect(draft.commit(), isTrue);
+        expect(entryKeys(), ['Zeta', 'Delta', 'Gamma', 'Alpha']);
+      });
+    });
+
+    test('a rename keeps the field in place after commit', () {
+      draft.renameKey(KdbxKey('Beta'), KdbxKey('BetaRenamed'));
+      expect(draftKeys(), ['Alpha', 'BetaRenamed', 'Gamma', 'Delta']);
+      expect(draft.commit(), isTrue);
+      expect(draftKeys(), ['Alpha', 'BetaRenamed', 'Gamma', 'Delta']);
+      expect(entryKeys(), ['Alpha', 'BetaRenamed', 'Gamma', 'Delta']);
     });
 
     test('a case-only rename keeps the field in place after commit', () {
@@ -503,6 +789,49 @@ void main() {
       expect(draft.commit(), isTrue);
       expect(draftKeys(), ['Alpha', 'BETA', 'Gamma', 'Delta']);
       expect(entryKeys(), ['Alpha', 'BETA', 'Gamma', 'Delta']);
+    });
+
+    testWidgets('move actions in the field menu report their direction', (
+      tester,
+    ) async {
+      final defaultValueCheck = Provider.debugCheckInvalidValueType;
+      Provider.debugCheckInvalidValueType = null;
+      try {
+        int? direction;
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales:
+                const [Locale('en')] + AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: MultiProvider(
+                providers: [
+                  Provider.value(value: CommonFields(AppLocalizationsEn())),
+                  Provider<AuthPassCloudBloc>.value(value: _FakeCloudBloc()),
+                  Provider<Analytics>.value(value: _FakeAnalytics()),
+                ],
+                child: EntryField(
+                  fieldType: FieldType.string,
+                  entry: draft,
+                  fieldKey: KdbxKey('Beta'),
+                  onValuesMoved: (_) {},
+                  onMove: (value) => direction = value,
+                  canMoveUp: true,
+                  canMoveDown: true,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.byIcon(AppIcons.more));
+        await tester.pumpAndSettle();
+        expect(find.text('Move Up'), findsOneWidget);
+        await tester.tap(find.text('Move Down'));
+        await tester.pumpAndSettle();
+        expect(direction, 1);
+      } finally {
+        Provider.debugCheckInvalidValueType = defaultValueCheck;
+      }
     });
 
     test('an external value refresh keeps the field in place', () {
@@ -574,9 +903,7 @@ void main() {
       return entry;
     }
 
-    testWidgets('edited password is not written before saving', (
-      tester,
-    ) async {
+    testWidgets('edited password is not written before saving', (tester) async {
       final entry = await pumpPasswordField(tester);
       await tester.enterText(find.byType(TextFormField), 'clobbered');
       // moving the focus to another field hides the password again.
@@ -584,10 +911,7 @@ void main() {
       await tester.pump();
       expect(find.byType(ObscuredEntryFieldEditor), findsOneWidget);
       // discarding the form: the entry must still have the saved password.
-      expect(
-        entry.getString(KdbxKeyCommon.PASSWORD)!.getText(),
-        'original',
-      );
+      expect(entry.getString(KdbxKeyCommon.PASSWORD)!.getText(), 'original');
     });
 
     testWidgets('edited password is written when saving', (tester) async {
@@ -609,15 +933,12 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('other')));
       await tester.pump();
       expect(find.byType(ObscuredEntryFieldEditor), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.tap(find.byIcon(AppIcons.more));
       await tester.pumpAndSettle();
       await tester.tap(find.text(AppLocalizationsEn().fieldUnprotect));
       await tester.pumpAndSettle();
       // Neither the text nor its protection has changed in the entry.
-      expect(
-        entry.getString(KdbxKeyCommon.PASSWORD)!.getText(),
-        'original',
-      );
+      expect(entry.getString(KdbxKeyCommon.PASSWORD)!.getText(), 'original');
       expect(entry.getString(KdbxKeyCommon.PASSWORD), isA<ProtectedValue>());
       save();
       expect(entry.getString(KdbxKeyCommon.PASSWORD)!.getText(), 'clobbered');
@@ -631,7 +952,7 @@ void main() {
       await tester.enterText(find.byType(TextFormField), 'P');
       await tester.tap(find.byKey(const ValueKey('other')));
       await tester.pump();
-      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.tap(find.byIcon(AppIcons.more));
       await tester.pumpAndSettle();
       await tester.tap(find.text(AppLocalizationsEn().fieldUnprotect));
       await tester.pumpAndSettle();
@@ -640,7 +961,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       await tester.enterText(find.byType(TextFormField), 'Q');
-      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.tap(find.byIcon(AppIcons.more));
       await tester.pumpAndSettle();
       await tester.tap(find.text(AppLocalizationsEn().fieldProtect));
       await tester.pumpAndSettle();
@@ -649,7 +970,7 @@ void main() {
     });
 
     Future<void> menu(WidgetTester tester, String label) async {
-      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.tap(find.byIcon(AppIcons.more));
       await tester.pumpAndSettle();
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
@@ -724,11 +1045,35 @@ void main() {
       final entry = await pumpPasswordField(tester);
       await editAndHide(tester, 'stale');
       await menu(tester, AppLocalizationsEn().fieldGenerateEmail);
+      expect(entry.getString(KdbxKeyCommon.PASSWORD)!.getText(), 'original');
+      await menu(tester, AppLocalizationsEn().fieldProtect);
+      save();
       expect(
         entry.getString(KdbxKeyCommon.PASSWORD)!.getText(),
-        'original',
+        'mailbox@example.com',
       );
-      await menu(tester, AppLocalizationsEn().fieldProtect);
+    });
+
+    testWidgets('says what to know before the first email address', (
+      tester,
+    ) async {
+      _FakeCloudBloc.hasAddress = false;
+      addTearDown(() => _FakeCloudBloc.hasAddress = true);
+      final loc = AppLocalizationsEn();
+      final entry = await pumpPasswordField(tester);
+      await editAndHide(tester, 'edited');
+      await menu(tester, loc.fieldGenerateEmail);
+      expect(find.byType(FirstAddressScreen), findsOneWidget);
+      // Whoever goes back keeps what was there.
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(FirstAddressScreen), findsNothing);
+      save();
+      expect(entry.getString(KdbxKeyCommon.PASSWORD)!.getText(), 'edited');
+
+      await menu(tester, loc.fieldGenerateEmail);
+      await tester.tap(find.text(loc.firstAddressCreate));
+      await tester.pumpAndSettle();
       save();
       expect(
         entry.getString(KdbxKeyCommon.PASSWORD)!.getText(),
@@ -742,7 +1087,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(AppBar),
-          matching: find.byIcon(Icons.save),
+          matching: find.byIcon(AppIcons.save),
         ),
       );
       await tester.pumpAndSettle();
@@ -764,13 +1109,24 @@ void main() {
       (w) => w is EntryField && w.fieldKey == KdbxKey(name),
     );
 
+    /// Leaves the form without saving.
+    Future<void> close(WidgetTester tester) async {
+      await tester.tap(find.byTooltip(AppLocalizationsEn().cancel));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> edit(WidgetTester tester) async {
+      await tester.tap(find.text(AppLocalizationsEn().editAction));
+      await tester.pumpAndSettle();
+    }
+
     Future<KdbxEntry> pumpEntry(
       WidgetTester tester, {
       Map<KdbxKey, StringValue> extra = const {},
       bool withPassword = true,
       bool withShortcuts = false,
-      bool groupEditor = false,
       bool splitView = false,
+      bool editing = true,
       _FakeKdbxBloc? bloc,
     }) async {
       tester.view.physicalSize = const Size(1000, 3000);
@@ -793,6 +1149,8 @@ void main() {
       }
       file.body.rootGroup.addEntry(entry);
       final kdbxBloc = bloc ?? _FakeKdbxBloc();
+      final openEntry = OpenEntry();
+      addTearDown(openEntry.dispose);
       // Exercise the real split-view selection callback without loading
       // the full vault list and its platform services.
       if (!splitView) {
@@ -820,18 +1178,19 @@ void main() {
                 : child,
           ),
           home: splitView
-              ? MainAppTabletScaffold()
+              ? ChangeNotifierProvider(
+                  create: (_) => AppNavigation(),
+                  child: MainAppTabletScaffold(
+                    openEntry: openEntry,
+                    listKey: GlobalKey(),
+                    layout: MainLayout.rail,
+                    hasNavigation: false,
+                  ),
+                )
               : Builder(
                   builder: (context) => TextButton(
                     onPressed: () => Navigator.of(context).push(
-                      groupEditor
-                          ? GroupEditScreen.route(
-                              file.createGroup(
-                                parent: file.body.rootGroup,
-                                name: 'folder',
-                              ),
-                            )
-                          : EntryDetailsScreen.route(entry: entry),
+                      EntryDetailsScreen.route(entry: entry),
                     ),
                     child: const Text('open'),
                   ),
@@ -841,14 +1200,14 @@ void main() {
       if (splitView) {
         tester
             .widget<PasswordList>(find.byType(PasswordList))
-            .onEntrySelected(
-              entry,
-              EntrySelectionType.activeOpen,
-            );
+            .onEntrySelected(entry, EntrySelectionType.activeOpen);
       } else {
         await tester.tap(find.text('open'));
       }
       await tester.pumpAndSettle();
+      if (editing) {
+        await edit(tester);
+      }
       return entry;
     }
 
@@ -941,6 +1300,79 @@ void main() {
       expect(find.text(loc.copiedFieldEmpty(loc.fieldTotp)), findsNothing);
     });
 
+    testWidgets('a counter token shows no code, only that it is unsupported', (
+      tester,
+    ) async {
+      final writes = recordClipboard(tester);
+      final entry = await pumpEntry(
+        tester,
+        withShortcuts: true,
+        extra: {
+          KdbxKey('OTPAuth'): ProtectedValue.fromString('MZXW6'),
+          KdbxKey('otp'): ProtectedValue.fromString(_counterToken),
+        },
+      );
+      await tester.pump();
+      final field = fieldNamed('otp');
+      final loc = AppLocalizationsEn();
+      expect(
+        find.descendant(
+          of: field,
+          matching: find.text(loc.otpUnsupportedTokenBody),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: field, matching: find.byType(OtpFieldEntryEditor)),
+        findsNothing,
+      );
+      Actions.invoke(tester.element(field), CopyTotpIntent());
+      await tester.pump();
+      expect(writes, isEmpty);
+      expect(entry.getString(KdbxKey('otp'))?.getText(), _counterToken);
+    });
+
+    for (final (name, input) in [
+      ('address', _counterToken),
+      ('Google Authenticator export', _counterExport()),
+    ]) {
+      testWidgets('a counter token is not added from an $name', (tester) async {
+        final entry = await pumpEntry(tester);
+        final loc = AppLocalizationsEn();
+        await tester.tap(find.text(loc.entryFormTypeCode));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(SimplePromptDialog),
+            matching: find.byType(TextField),
+          ),
+          input,
+        );
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        expect(find.text(loc.otpUnsupportedTokenTitle), findsOneWidget);
+        expect(find.text(loc.otpUnsupportedTokenBody), findsOneWidget);
+        await tester.tap(find.text('OK'));
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(fieldNamed('otp'), findsNothing);
+        expect(entry.getString(KdbxKey('otp')), isNull);
+      });
+    }
+
+    testWidgets('a code is not listed among the other fields', (tester) async {
+      await pumpEntry(
+        tester,
+        extra: {
+          KdbxKey('TOTP Seed'): PlainValue('3TBQAZ2XLJ54LTUMVVLJTPAST5TZANMF'),
+        },
+      );
+      final loc = AppLocalizationsEn();
+      expect(fieldNamed('TOTP Seed'), findsOneWidget);
+      expect(find.text(loc.entryFormMoreFields), findsNothing);
+      expect(find.text(loc.entryFormTypeCode), findsNothing);
+    });
+
     testWidgets('unmounted preferred TOTP never copies a seed or legacy code', (
       tester,
     ) async {
@@ -1024,28 +1456,6 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('a refresh rebuilds the open group and retires a deletion', (
-      tester,
-    ) async {
-      final bloc = _FakeKdbxBloc();
-      final entry = await pumpEntry(tester, bloc: bloc, groupEditor: true);
-      final file = entry.file;
-      expect(find.widgetWithText(TextFormField, 'folder'), findsOneWidget);
-      final remote = (await tester.runAsync(() async {
-        return file.kdbxFormat.read(await file.save(), file.credentials);
-      }))!;
-      final incoming = remote.body.rootGroup.groups.single;
-      incoming.name.set('renamed');
-      await refresh(tester, bloc, remote);
-      expect(find.widgetWithText(TextFormField, 'renamed'), findsOneWidget);
-      expect(bloc.holding, isFalse);
-      remote.deletePermanently(incoming);
-      await refresh(tester, bloc, remote);
-      expect(find.byType(GroupEdit), findsNothing);
-      expect(find.text('open'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
     testWidgets('a refresh rebuilds the open entry and retires a deletion', (
       tester,
     ) async {
@@ -1120,8 +1530,26 @@ void main() {
     }
 
     Future<void> menu(WidgetTester tester, Finder field, String label) async {
+      final loc = AppLocalizationsEn();
+      // A field of the user shows these without a menu.
+      final widget = tester.widget<EntryField>(field);
+      final direct = widget.commonField == null
+          ? {
+              loc.fieldRename: widget.fieldKey.key,
+              loc.fieldProtect: loc.entryFormHideValue,
+              loc.fieldUnprotect: loc.entryFormHideValue,
+              loc.deleteAction: loc.entryFormRemoveField,
+            }[label]
+          : null;
+      if (direct != null) {
+        await tester.tap(
+          find.descendant(of: field, matching: find.text(direct)),
+        );
+        await tester.pumpAndSettle();
+        return;
+      }
       await tester.tap(
-        find.descendant(of: field, matching: find.byIcon(Icons.more_vert)),
+        find.descendant(of: field, matching: find.byIcon(AppIcons.more)),
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text(label));
@@ -1200,6 +1628,38 @@ void main() {
       });
       expect(saved!.getString(KdbxKey('Secret')), isA<ProtectedValue>());
       expect(textOf(saved, 'Secret'), 'fresh');
+    });
+
+    // Older versions stored empty passwords like this.
+    testWidgets('a password for an unprotected empty field is protected', (
+      tester,
+    ) async {
+      final entry = await pumpEntry(
+        tester,
+        withPassword: false,
+        extra: {KdbxKeyCommon.PASSWORD: PlainValue('')},
+      );
+      await type(tester, passwordField, 'fresh');
+      await tester.tap(find.widgetWithText(TextFormField, 'title'));
+      await tester.pump();
+      expectShowsNoText(passwordField, 'fresh');
+      await save(tester);
+      expect(textOf(entry, 'Password'), 'fresh');
+      expect(entry.getString(KdbxKeyCommon.PASSWORD), isA<ProtectedValue>());
+    });
+
+    testWidgets('an empty password can be left unprotected', (tester) async {
+      final entry = await pumpEntry(
+        tester,
+        withPassword: false,
+        extra: {KdbxKeyCommon.PASSWORD: PlainValue('')},
+      );
+      final loc = AppLocalizationsEn();
+      await menu(tester, passwordField, loc.fieldUnprotect);
+      await type(tester, passwordField, 'fresh');
+      await save(tester);
+      expect(textOf(entry, 'Password'), 'fresh');
+      expect(entry.getString(KdbxKeyCommon.PASSWORD), isA<PlainValue>());
     });
 
     testWidgets('a plain field moved to an empty Password becomes protected', (
@@ -1469,6 +1929,128 @@ void main() {
       expect(entry.getString(KdbxKey('Foo')), isNull);
     });
 
+    testWidgets('moving a field keeps its unsaved text and is saved', (
+      tester,
+    ) async {
+      final loc = AppLocalizationsEn();
+      final bloc = _FakeKdbxBloc();
+      final entry = await pumpEntry(
+        tester,
+        bloc: bloc,
+        extra: {
+          KdbxKey('Foo'): PlainValue('foo'),
+          KdbxKey('Bar'): PlainValue('bar'),
+          KdbxKey('Baz'): PlainValue('baz'),
+        },
+      );
+      List<String> entryKeys() =>
+          entry.stringEntries.map((e) => e.key.key).toList();
+      double top(String name) => tester.getTopLeft(fieldNamed(name)).dy;
+      await type(tester, fieldNamed('Foo'), 'foo edited');
+      await tester.tap(
+        find.descendant(
+          of: fieldNamed('Foo'),
+          matching: find.byIcon(AppIcons.more),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // The first custom field cannot move up.
+      expect(
+        tester
+            .widget<PopupMenuItem<EntryAction>>(
+              find.widgetWithText(
+                PopupMenuItem<EntryAction>,
+                loc.fieldMoveUp,
+              ),
+            )
+            .enabled,
+        isFalse,
+      );
+      await tester.tap(find.text(loc.fieldMoveDown));
+      await tester.pumpAndSettle();
+      expect(top('Bar'), lessThan(top('Foo')));
+      expect(top('Foo'), lessThan(top('Baz')));
+      expect(
+        find.descendant(
+          of: fieldNamed('Foo'),
+          matching: find.text('foo edited'),
+        ),
+        findsOneWidget,
+      );
+      // Like every other edit, the move stays in the form until Save.
+      expect(entryKeys(), ['Password', 'Title', 'Foo', 'Bar', 'Baz']);
+      await save(tester);
+      expect(bloc.saves, 1);
+      expect(entryKeys(), ['Password', 'Title', 'Bar', 'Foo', 'Baz']);
+      expect(textOf(entry, 'Foo'), 'foo edited');
+      expect(textOf(entry, 'Bar'), 'bar');
+      expect(textOf(entry, 'Baz'), 'baz');
+    });
+
+    testWidgets('the settings of a token stay where they are', (tester) async {
+      final loc = AppLocalizationsEn();
+      final entry = await pumpEntry(
+        tester,
+        extra: {
+          KdbxKey('Foo'): PlainValue('foo'),
+          KdbxTotp.settings: PlainValue('30;6'),
+          KdbxKey('Bar'): PlainValue('bar'),
+        },
+      );
+      await menu(tester, fieldNamed('Foo'), loc.fieldMoveDown);
+      await tester.tap(
+        find.descendant(
+          of: fieldNamed(KdbxTotp.settings.key),
+          matching: find.byIcon(AppIcons.more),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(loc.fieldPresent), findsOneWidget);
+      expect(find.text(loc.fieldMoveUp), findsNothing);
+      expect(
+        find.descendant(
+          of: fieldNamed(KdbxTotp.settings.key),
+          matching: find.byType(EntryFieldDragHandle),
+        ),
+        findsNothing,
+      );
+      await tester.tapAt(const Offset(1, 1));
+      await tester.pumpAndSettle();
+      await save(tester);
+      expect(entry.stringEntries.map((e) => e.key.key).toList(), [
+        'Password',
+        'Title',
+        'Bar',
+        KdbxTotp.settings.key,
+        'Foo',
+      ]);
+      expect(textOf(entry, 'Foo'), 'foo');
+      expect(textOf(entry, 'Bar'), 'bar');
+    });
+
+    testWidgets('a move alone counts as an edit and is saved', (tester) async {
+      final bloc = _FakeKdbxBloc();
+      final entry = await pumpEntry(
+        tester,
+        bloc: bloc,
+        extra: {
+          KdbxKey('Foo'): PlainValue('foo'),
+          KdbxKey('Bar'): PlainValue('bar'),
+        },
+      );
+      expect(bloc.holding, isFalse);
+      await menu(tester, fieldNamed('Bar'), AppLocalizationsEn().fieldMoveUp);
+      expect(bloc.holding, isTrue);
+      await save(tester);
+      expect(bloc.saves, 1);
+      expect(entry.stringEntries.map((e) => e.key.key).toList(), [
+        'Password',
+        'Title',
+        'Bar',
+        'Foo',
+      ]);
+    });
+
     testWidgets('renaming a custom field onto an empty default field keeps '
         'its value', (tester) async {
       final entry = await pumpEntry(
@@ -1533,17 +2115,16 @@ void main() {
     });
 
     Future<void> discardAndReopen(WidgetTester tester) async {
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      await close(tester);
       final discard = find.text(
         AppLocalizationsEn().unsavedChangesDiscardActionLabel,
       );
       expect(discard, findsOneWidget);
       await tester.tap(discard);
       await tester.pumpAndSettle();
-      expect(find.byType(EntryDetailsScreen), findsNothing);
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
+      expect(find.byType(EntryDetails), findsNothing);
+      expect(find.byType(EntryView), findsOneWidget);
+      await edit(tester);
     }
 
     testWidgets('replacing a token updates the draft and Discard restores it', (
@@ -1561,10 +2142,15 @@ void main() {
           extra: {KdbxKey('otp'): original},
         );
         expect(find.text('287082'), findsOneWidget);
-        await tester.tap(find.byType(AddFieldButton));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(AppLocalizationsEn().fieldTotp));
-        await tester.pumpAndSettle();
+        expect(
+          find.text(AppLocalizationsEn().entryFormTypeCode),
+          findsNothing,
+        );
+        await menu(
+          tester,
+          fieldNamed('otp'),
+          AppLocalizationsEn().entryFormReplaceCode,
+        );
         await tester.enterText(
           find.descendant(
             of: find.byType(SimplePromptDialog),
@@ -1630,8 +2216,7 @@ void main() {
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
       expect(await copyField(tester, passwordField), 'changed');
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      await close(tester);
       await tester.tap(
         find.text(AppLocalizationsEn().unsavedChangesDiscardActionLabel),
       );
@@ -1726,9 +2311,9 @@ void main() {
       expectShowsNoText(fieldNamed('Custom'), 'hidden');
       expect(find.byType(ObscuredEntryFieldEditor), findsNWidgets(2));
       expect(await copyField(tester, passwordField), 'new password');
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(find.byType(EntryDetailsScreen), findsNothing);
+      await close(tester);
+      expect(find.byType(EntryDetails), findsNothing);
+      expect(find.byType(EntryView), findsOneWidget);
     });
 
     testWidgets('reload replaces the visible and copied TOTP immediately', (
@@ -1806,6 +2391,26 @@ void main() {
       await tester.pump();
       expect(tester.widget<OtpFieldEntryEditor>(token).period, 45);
       expect(tester.widget<OtpFieldEntryEditor>(token).otpCode, hasLength(8));
+    });
+
+    testWidgets('an edit survives a Save which fails, and can be saved again', (
+      tester,
+    ) async {
+      final bloc = _FakeKdbxBloc()
+        ..saveError = StorageException.unknown('offline');
+      final entry = await pumpEntry(tester, bloc: bloc);
+      await type(tester, fieldNamed('Title'), 'changed title');
+      await save(tester);
+      expect(bloc.saves, 1);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.byType(EntryView), findsOneWidget);
+      expect(find.text('changed title'), findsOneWidget);
+      expect(textOf(entry, 'Title'), 'changed title');
+      bloc.saveError = null;
+      await save(tester);
+      expect(bloc.saves, 2);
+      expect(find.byType(AlertDialog), findsNothing);
     });
 
     testWidgets('guard read-only Save keeps the draft discardable', (
@@ -1930,8 +2535,6 @@ void main() {
 
     Future<void> addCustomField(WidgetTester tester, String name) async {
       await tester.tap(find.byType(AddFieldButton));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(AppLocalizationsEn().entryCustomField));
       await tester.pumpAndSettle();
       await tester.enterText(
         find.descendant(
@@ -2099,9 +2702,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(loc.entryPasskeyInfoTitle), findsNothing);
       // Nothing changed, so leaving does not ask to discard.
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(find.byType(EntryDetailsScreen), findsNothing);
+      await close(tester);
+      expect(find.byType(EntryDetails), findsNothing);
+      expect(find.byType(EntryView), findsOneWidget);
     });
 
     testWidgets('a declined confirmation keeps the passkey', (tester) async {
@@ -2110,9 +2713,9 @@ void main() {
       expect(passkeyRow, findsOneWidget);
       expect(KdbxPasskey.read(entry), isNotNull);
       // Nothing changed, so leaving does not ask to discard.
-      await tester.pageBack();
-      await tester.pumpAndSettle();
-      expect(find.byType(EntryDetailsScreen), findsNothing);
+      await close(tester);
+      expect(find.byType(EntryDetails), findsNothing);
+      expect(find.byType(EntryView), findsOneWidget);
     });
 
     testWidgets('a removed passkey is kept until Save', (tester) async {
@@ -2286,6 +2889,7 @@ void main() {
       expect(textOf(entry, 'Title'), 'updated elsewhere');
       expect(textOf(entry, 'Password'), isNull);
       expect(textOf(entry, 'Renamed'), 'original');
+      await edit(tester);
       await delete(tester, renamedField);
       await discardAndReopen(tester);
       expect(textOf(entry, 'Renamed'), 'original');

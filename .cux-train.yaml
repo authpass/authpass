@@ -36,7 +36,9 @@
 # a `stable` push** — `ios.yaml` does not trigger on it, and `main.yml` leaves
 # out the `playstore` flavor there. Both at once would hand App Store Connect
 # the same build number twice. `ios.yaml`'s manual trigger is the way back if
-# the laptop cannot.
+# the laptop cannot. CI still makes them for the tester tags `vX.Y.Z-beta.N`
+# (all three) and `vX.Y.Z-internal.N` (Play only), see authpass/README.md; the
+# plain version tag `finish` pushes uploads nothing to the stores.
 #
 # **Two rows are filled at internal and have no step, and in both it is the
 # read rather than the stage.** `web` is readable and still cannot be waited

@@ -114,6 +114,8 @@ void main() {
     try {
       await source.content().last;
     } catch (error, stackTrace) {
+      // The start page offers to sign in for this one.
+      expect(error, isA<StorageAccessRequiredException>());
       Logger('test').severe('Error in caller', error, stackTrace);
       return AppLocalizationsEn().errorLoadFileFromSourceBody(source, error);
     }
@@ -159,7 +161,7 @@ void main() {
           expect(provider.isAuthenticated, isFalse);
 
           final errorText = await openFileErrorText(provider);
-          expect(errorText, contains('Error while loading from cloud storage'));
+          expect(errorText, contains('No access to ${provider.displayName}'));
           expect(errorText, isNot(contains(_marker)));
 
           final logs = formattedLogs();
@@ -178,6 +180,29 @@ void main() {
 
         await helper.saveCredentials(provider.id, json.encode(valid));
         expect(await provider.loadSavedAuth(), isTrue);
+      });
+
+      test('deletes only its own credentials on logout', () async {
+        final provider = create(env, helper);
+        await helper.saveCredentials(provider.id, json.encode(valid));
+        await helper.saveCredentials('another-storage', 'kept');
+        expect(await provider.loadSavedAuth(), isTrue);
+
+        final done = provider.logout();
+        // The page rebuilds without waiting.
+        expect(provider.isAuthenticated, isFalse);
+        await done;
+
+        expect(json.decode(secureStorage[credentialsStore]!), {
+          'another-storage': 'kept',
+        });
+        expect(await provider.loadSavedAuth(), isFalse);
+        expect(await create(env, helper).loadSavedAuth(), isFalse);
+        // An open vault asks to sign in again.
+        expect(
+          await openFileErrorText(provider),
+          contains('No access to ${provider.displayName}'),
+        );
       });
 
       test('ignores stored credentials which are not a string', () async {

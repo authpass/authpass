@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:authpass/autofill/mac_autofill.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:authpass_passkey/waiting_passkey.dart';
 import 'package:autofill_shared/autofill_manifest.dart';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:kdbx/kdbx.dart';
@@ -25,17 +26,18 @@ final _logger = Logger('autofill_mirror');
 /// container and caches the post-KDF transformed key in a shared keychain
 /// access group. See docs/autofill/plan.md.
 ///
-/// Read-only from the extension's side in v1, but the layout is meant to carry
-/// a staging file alongside the mirror later, for passkey registration.
+/// The extension never changes a copy. On iOS it puts each new passkey into a
+/// file of its own beside them, see [waitingPasskeys].
 ///
 /// iOS, and macOS builds with an AutoFill extension. Every method is a no-op
 /// elsewhere.
 class AutofillMirror {
   AutofillMirror({
-    required this.appGroupIdentifier,
+    required Future<String?> Function() appGroup,
     PathProviderFoundation? pathProvider,
     BiometricStorage? biometricStorage,
-  }) : _pathProvider = pathProvider,
+  }) : _loadAppGroup = appGroup,
+       _pathProvider = pathProvider,
        _biometricStorage = biometricStorage ?? BiometricStorage();
 
   /// Set on macOS once it is known that this build has an extension.
@@ -45,10 +47,30 @@ class AutofillMirror {
   /// user turned AutoFill on.
   Future<bool> Function()? mayPublish;
 
-  /// e.g. `group.design.codeux.authpass`. Doubles as the keychain access
-  /// group: an app group identifier is a valid `kSecAttrAccessGroup` and,
-  /// unlike a `keychain-access-groups` entry, needs no team id prefix.
-  final String appGroupIdentifier;
+  /// Asks the iOS build for its app group, e.g. `group.design.codeux.authpass`.
+  final Future<String?> Function() _loadAppGroup;
+
+  String? _appGroupCache;
+
+  /// The app group of this build, or null if it has none. Doubles as the
+  /// keychain access group: an app group identifier is a valid
+  /// `kSecAttrAccessGroup` and, unlike a `keychain-access-groups` entry, needs
+  /// no team id prefix.
+  ///
+  /// Never replace a missing one with a default. It could be the group of
+  /// another installed AuthPass.
+  Future<String?> _appGroup() async {
+    if (macAutofill case final mac?) {
+      return mac.appGroup;
+    }
+    final group = _appGroupCache ??= await _loadAppGroup();
+    return group == null || group.isEmpty ? null : group;
+  }
+
+  /// For the keychain, which would otherwise use the group of the app alone.
+  Future<String> _keychainGroup() async =>
+      await _appGroup() ??
+      (throw StateError('This build has no app group.')); // NON-NLS
 
   /// Constructed lazily, and only on iOS. `path_provider_foundation` is
   /// FFI-based and `dlopen`s Foundation.framework the moment it is
@@ -73,12 +95,22 @@ class AutofillMirror {
   @NonNls
   static const _vaultExtension = '.kdbx';
 
+  /// Names shared with AutofillVaultStore.swift in the iOS extension.
+  @NonNls
+  static const _waitingDirName = 'new_passkeys';
+
+  @NonNls
+  static const _waitingKeyPrefix = 'AutofillNewPasskey_';
+
   /// Names shared with AutofillFiles.swift in the macOS extension.
   @NonNls
   static const lockMarkerFileName = 'autofill_lock';
 
   @NonNls
   static const settingsFileName = 'autofill_settings.json';
+
+  @NonNls
+  static const switchedOnFileName = 'autofill_switched_on';
 
   // Only the app writes. Serialize its read-modify-publish sequences so two
   // vaults cannot replace the same manifest from different starting points.
@@ -103,13 +135,16 @@ class AutofillMirror {
     if (!AuthPassPlatform.isIOS) {
       return null;
     }
+    final group = await _appGroup();
+    if (group == null) {
+      _logger.warning('This build does not name its app group.');
+      return null;
+    }
     final provider = _pathProvider ??= PathProviderFoundation();
-    final path = await provider.getContainerPath(
-      appGroupIdentifier: appGroupIdentifier,
-    );
+    final path = await provider.getContainerPath(appGroupIdentifier: group);
     if (path == null) {
       _logger.warning(
-        'No container for $appGroupIdentifier — is the app group entitlement '
+        'No container for $group — is the app group entitlement '
         'missing from this build?',
       );
       return null;
@@ -141,6 +176,7 @@ class AutofillMirror {
     required String name,
     required TransformedKeyCredentials? credentials,
     required Uint8List bytes,
+    bool canTakePasskeys = false,
   }) => _writes.synchronized(() async {
     try {
       final dir = await container();
@@ -163,6 +199,7 @@ class AutofillMirror {
           updatedAt: DateTime.now().toUtc(),
           kdfFingerprint: credentials.kdfFingerprint,
           revision: revision,
+          canTakePasskeys: canTakePasskeys,
         ),
       );
       try {
@@ -172,16 +209,24 @@ class AutofillMirror {
         await _storeKey(revision, credentials);
         await _publishManifest(dir, next);
       } catch (e, stackTrace) {
-        _logger.warning('Unable to publish $name for autofill.', e, stackTrace);
+        _logger.warning(
+          'Unable to publish $fileUuid for autofill.',
+          e,
+          stackTrace,
+        );
         await _cleanVaults(dir, previous);
         return false;
       }
       await _removeLegacyEntry(dir, previous.byFileUuid(fileUuid));
       await _cleanVaults(dir, next);
-      _logger.fine('Mirrored $name (${bytes.length} bytes) for autofill.');
+      _logger.fine('Mirrored $fileUuid (${bytes.length} bytes) for autofill.');
       return true;
     } catch (e, stackTrace) {
-      _logger.warning('Unable to mirror $name for autofill.', e, stackTrace);
+      _logger.warning(
+        'Unable to mirror $fileUuid for autofill.',
+        e,
+        stackTrace,
+      );
       return false;
     }
   });
@@ -299,6 +344,28 @@ class AutofillMirror {
       await moved.rename(marker.path);
     } catch (e, stackTrace) {
       _logger.warning('Unable to change the lock marker.', e, stackTrace);
+    }
+  }
+
+  /// Leaves a note that the app knows whether AutoFill is on.
+  ///
+  /// macOS can start the extension before the app has noticed. Without the note
+  /// the extension says that AuthPass has to be opened first, instead of that
+  /// there is no database. Never throws: only that message depends on it.
+  Future<void> noteSwitchedOn(bool isOn) async {
+    try {
+      final dir = await container();
+      if (dir == null) {
+        return;
+      }
+      final note = File(p.join(dir.path, switchedOnFileName));
+      if (isOn) {
+        await note.create();
+      } else if (note.existsSync()) {
+        await note.delete();
+      }
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to note the AutoFill switch.', e, stackTrace);
     }
   }
 
@@ -461,6 +528,171 @@ class AutofillMirror {
     }
   }
 
+  // --- new passkeys of the extension -----------------------------------------
+
+  /// The uuids of the vaults with new passkeys. A vault can have another uuid by
+  /// now. Never throws.
+  Future<List<String>> vaultsWithWaitingPasskeys() async {
+    try {
+      final dir = await container();
+      final folder = dir == null
+          ? null
+          : Directory(p.join(dir.path, _waitingDirName));
+      if (folder == null || !folder.existsSync()) {
+        return const [];
+      }
+      return [
+        for (final item in folder.listSync(followLinks: false)) ...[
+          if (item is Directory) ...[
+            p.basename(item.path),
+          ],
+        ],
+      ];
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to look for new passkeys.', e, stackTrace);
+      return const [];
+    }
+  }
+
+  /// After a vault got another uuid. With [onlyFor], passkeys of another vault
+  /// stay, and those which cannot be read. Never throws.
+  Future<void> moveWaitingPasskeys(
+    String fromUuid,
+    String toUuid, {
+    KdbxFile? onlyFor,
+  }) async {
+    try {
+      final dir = await container();
+      if (dir == null || fromUuid == toUuid) {
+        return;
+      }
+      Directory folder(String uuid) =>
+          Directory(p.join(dir.path, _waitingDirName, _sanitize(uuid)));
+      final from = folder(fromUuid);
+      if (!from.existsSync()) {
+        return;
+      }
+      final files = onlyFor == null
+          ? from.listSync(followLinks: false)
+          : [
+              for (final passkey in await waitingPasskeys(fromUuid)) ...[
+                if (WaitingPasskey.isFor(onlyFor, passkey.entry)) ...[
+                  passkey._file,
+                ],
+              ],
+            ];
+      final to = await folder(toUuid).create(recursive: true);
+      for (final file in files) {
+        if (file is File) {
+          await file.rename(p.join(to.path, p.basename(file.path)));
+        }
+      }
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to move new passkeys.', e, stackTrace);
+    }
+  }
+
+  /// Sets aside the new passkeys which nobody can open any more, because the key
+  /// is missing or the file is damaged. Returns whether there were any, so that
+  /// the user is told once. Never throws.
+  Future<bool> setAsideUnreadablePasskeys(String fileUuid) async {
+    var found = false;
+    await _readWaiting(fileUuid, (file) async {
+      await file.rename('${file.path}.unreadable'); // NON-NLS
+      found = true;
+    });
+    return found;
+  }
+
+  /// The passkeys which the iOS extension created for a vault and which are not
+  /// in it yet. Leaves out what cannot be read. Never throws.
+  Future<List<WaitingPasskeyFile>> waitingPasskeys(String fileUuid) =>
+      _readWaiting(fileUuid, null);
+
+  Future<List<WaitingPasskeyFile>> _readWaiting(
+    String fileUuid,
+    Future<void> Function(File file)? onUnreadable,
+  ) async {
+    final waiting = <WaitingPasskeyFile>[];
+    try {
+      final dir = await container();
+      if (dir == null) {
+        return waiting;
+      }
+      final folder = Directory(
+        p.join(dir.path, _waitingDirName, _sanitize(fileUuid)),
+      );
+      if (!folder.existsSync()) {
+        return waiting;
+      }
+      await for (final file in folder.list(followLinks: false)) {
+        if (file is! File || p.extension(file.path) != _vaultExtension) {
+          continue;
+        }
+        final id = p.basenameWithoutExtension(file.path);
+        try {
+          final secret = await _waitingKey(id, (store) => store.read());
+          // The extension stores the key first, so it does not come later.
+          if (secret == null) {
+            await onUnreadable?.call(file);
+            continue;
+          }
+          final bytes = await file.readAsBytes();
+          final KdbxEntry entry;
+          try {
+            entry = await WaitingPasskey.open(
+              bytes,
+              secret: base64.decode(secret),
+            );
+          } on FormatException {
+            _logger.warning('A new passkey is damaged.');
+            await onUnreadable?.call(file);
+            continue;
+          }
+          waiting.add(WaitingPasskeyFile._(id, file, entry));
+        } catch (_) {
+          // Without the error. Perhaps it can be read later.
+          _logger.warning('Unable to read a new passkey.');
+        }
+      }
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to look for new passkeys.', e, stackTrace);
+    }
+    return waiting;
+  }
+
+  /// Only once the saved vault has the passkey. Never throws.
+  Future<void> removeWaitingPasskey(WaitingPasskeyFile passkey) async {
+    try {
+      // In this order. A key without its file is of no use to anybody.
+      await passkey._file.delete();
+      await _waitingKey(passkey.id, (store) => store.delete());
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to remove a saved passkey.', e, stackTrace);
+    }
+  }
+
+  /// The extension asks for Face ID before it uses such a key. The app does not
+  /// need to, because the vault is open.
+  @NonNls
+  Future<T> _waitingKey<T>(
+    String id,
+    Future<T> Function(BiometricStorageFile store) action,
+  ) async {
+    final store = await _biometricStorage.getStorage(
+      '$_waitingKeyPrefix$id',
+      options: StorageFileInitOptions(
+        authenticationRequired: false,
+        darwinKeychainAccessGroup: await _keychainGroup(),
+      ),
+    );
+    try {
+      return await action(store);
+    } finally {
+      await store.dispose();
+    }
+  }
+
   // --- the transformed key cache ---------------------------------------------
 
   /// The keychain item one cached key lives in: one per revision, or per file
@@ -472,12 +704,11 @@ class AutofillMirror {
   /// not survive re-enrolling Face ID. It is also only as powerful as the vault
   /// revision it belongs to: the next save rotates the kdf salt and strands it.
   @NonNls
-  Future<BiometricStorageFile> _keyStore(String keyId) =>
-      _biometricStorage.getStorage(
+  Future<BiometricStorageFile> _keyStore(String keyId) async =>
+      await _biometricStorage.getStorage(
         '$_keyStorePrefix$keyId',
         options: StorageFileInitOptions(
-          darwinKeychainAccessGroup:
-              macAutofill?.appGroup ?? appGroupIdentifier,
+          darwinKeychainAccessGroup: await _keychainGroup(),
         ),
       );
 
@@ -525,4 +756,13 @@ class AutofillMirror {
   /// File uuids are generated, but they end up in a path — do not trust them.
   static String _sanitize(String value) =>
       value.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_'); // NON-NLS
+}
+
+/// One passkey of [AutofillMirror.waitingPasskeys].
+class WaitingPasskeyFile {
+  WaitingPasskeyFile._(this.id, this._file, this.entry);
+
+  final String id;
+  final File _file;
+  final KdbxEntry entry;
 }

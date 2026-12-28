@@ -9,18 +9,18 @@ import 'package:authpass/bloc/kdbx/kdbx4_upgrade.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/manage_file.dart';
 import 'package:authpass/ui/widgets/kdbx4_upgrade_dialog.dart';
 import 'package:authpass/ui/widgets/savefile/save_database_copy.dart';
-// Keep the test host on the same Material library as AuthPassApp.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 // The package only creates new files as KDBX 4.
 // ignore: implementation_imports
 import 'package:kdbx/src/kdbx_header.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:rxdart/rxdart.dart';
 
 import '../../util/kdbx4_upgrade_util.dart';
 import '../../util/test_util.dart';
@@ -39,6 +39,10 @@ class _FakeBloc extends Fake implements KdbxBloc {
 
   @override
   MacAutofill? macAutofill;
+
+  @override
+  late final ValueStream<OpenedKdbxFiles> openedFilesChanged =
+      BehaviorSubject.seeded(OpenedKdbxFiles({source: opened})).stream;
 
   @override
   KdbxOpenedFile? fileForFileSource(FileSource fileSource) => opened;
@@ -136,6 +140,8 @@ void main() {
   }
 
   Future<void> choose(WidgetTester tester, String text) async {
+    await tester.ensureVisible(find.text(text));
+    await tester.pump();
     await tester.tap(find.text(text));
     await tester.pumpAndSettle();
   }
@@ -214,7 +220,7 @@ void main() {
       bloc.upgradeFailure = failure;
       await start(tester);
       await choose(tester, withoutCopy);
-      expect(find.text('Database not upgraded'), findsOneWidget);
+      expect(find.text('Vault not upgraded'), findsOneWidget);
       expect(find.textContaining(message), findsOneWidget);
       expect(success, findsNothing);
     });
@@ -225,7 +231,9 @@ void main() {
       app(ManageFile(fileSource: bloc.source, onFileSourceChanged: (_) {})),
     );
     await tester.pump();
-    await tester.tap(find.byIcon(Icons.upgrade));
+    await tester.ensureVisible(find.byIcon(AppIcons.upgrade));
+    await tester.pump();
+    await tester.tap(find.byIcon(AppIcons.upgrade));
     await tester.pumpAndSettle();
     expect(question, findsOneWidget);
     expect(bloc.upgraded, isEmpty);

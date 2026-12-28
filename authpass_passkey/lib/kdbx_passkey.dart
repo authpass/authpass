@@ -1,8 +1,18 @@
+import 'dart:typed_data';
+
 import 'package:kdbx/kdbx.dart';
 
 import 'passkey.dart';
 import 'passkey_key.dart';
 import 'src/encoding.dart';
+
+/// What a system may show about a passkey. It has no private key.
+typedef PasskeyAccount = ({
+  String relyingParty,
+  String username,
+  Uint8List credentialId,
+  Uint8List userHandle,
+});
 
 /// The `KPEX_PASSKEY_*` fields KeePassXC and other KeePass applications share.
 abstract final class KdbxPasskey {
@@ -45,6 +55,20 @@ abstract final class KdbxPasskey {
   static bool isPresent(KdbxEntry entry) =>
       _fields.any((field) => entry.getString(field) != null);
 
+  /// Whether the entry has a passkey but no password. AutoFill must not offer
+  /// such an entry as a password.
+  static bool isWithoutPassword(KdbxEntry entry) {
+    if (!isPresent(entry)) {
+      return false;
+    }
+    try {
+      return (entry.getString(KdbxKeyCommon.PASSWORD)?.getText() ?? '').isEmpty;
+    } on FormatException {
+      // There is one, even if it can't be read.
+      return false;
+    }
+  }
+
   /// Returns null if the entry has no passkey. Throws a [FormatException] if
   /// it is damaged or uses an unsupported key.
   static Passkey? read(KdbxEntry entry) {
@@ -53,14 +77,29 @@ abstract final class KdbxPasskey {
     }
     return Passkey(
       relyingParty: _required(entry, relyingParty),
-      username: _text(entry, legacyUsername) ?? _text(entry, username) ?? '',
-      credentialId: decodeBase64Url(
-        _text(entry, legacyCredentialId) ?? _required(entry, credentialId),
-      ),
+      username: _username(entry),
+      credentialId: _credentialId(entry),
       userHandle: decodeBase64Url(_required(entry, userHandle)),
       key: PasskeyKey.fromPem(_required(entry, privateKey)),
       backupEligible: _flag(entry, backupEligible),
       backedUp: _flag(entry, backedUp),
+    );
+  }
+
+  /// Like [read], but never looks at the private key. So it can't tell whether
+  /// that is damaged.
+  static PasskeyAccount? readAccount(KdbxEntry entry) {
+    if (!isPresent(entry)) {
+      return null;
+    }
+    if (entry.getString(privateKey) == null) {
+      throw const FormatException('Incomplete passkey');
+    }
+    return (
+      relyingParty: _required(entry, relyingParty),
+      username: _username(entry),
+      credentialId: _credentialId(entry),
+      userHandle: decodeBase64Url(_required(entry, userHandle)),
     );
   }
 
@@ -89,6 +128,53 @@ abstract final class KdbxPasskey {
       plain(KdbxPasskey.origin, origin);
     }
   }
+
+  /// Fills a new entry for a new [passkey], as every platform creates it.
+  static void writeNew(
+    KdbxEntry entry,
+    Passkey passkey, {
+    required String origin,
+  }) {
+    entry
+      ..setString(KdbxKeyCommon.TITLE, PlainValue(passkey.relyingParty))
+      ..setString(KdbxKeyCommon.USER_NAME, PlainValue(passkey.username))
+      ..setString(
+        KdbxKeyCommon.URL,
+        PlainValue('https://${passkey.relyingParty}'),
+      );
+    write(entry, passkey, origin: origin);
+  }
+
+  /// Whether [entry] was created at [origin] in the last ten minutes.
+  ///
+  /// The system can lose the answer after a passkey was stored, for example when
+  /// Android ends the browser's dialog to free memory, or when the user closes
+  /// the window on a Mac. The site never saw that passkey and does not list it,
+  /// so trying again returns it instead of refusing. Only for a short time:
+  /// later on, the user expects a new key.
+  static bool isRetry(
+    KdbxEntry entry, {
+    required String origin,
+    required DateTime now,
+  }) {
+    final created = entry.times.creationTime.get();
+    if (created == null ||
+        now.difference(created).abs() >= const Duration(minutes: 10)) {
+      return false;
+    }
+    try {
+      return _text(entry, KdbxPasskey.origin) == origin;
+    } on FormatException {
+      return false;
+    }
+  }
+
+  static String _username(KdbxEntry entry) =>
+      _text(entry, legacyUsername) ?? _text(entry, username) ?? '';
+
+  static Uint8List _credentialId(KdbxEntry entry) => decodeBase64Url(
+    _text(entry, legacyCredentialId) ?? _required(entry, credentialId),
+  );
 
   static String _required(KdbxEntry entry, KdbxKey key) {
     final text = _text(entry, key);

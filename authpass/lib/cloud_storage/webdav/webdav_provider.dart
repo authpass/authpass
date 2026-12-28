@@ -8,6 +8,7 @@ import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/webdav/webdav_models.dart';
+import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:http/http.dart';
 import 'package:http_auth/http_auth.dart';
@@ -43,7 +44,7 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
       builder.processing('xml', 'version="1.0"');
       builder.element(
         'd:propfind',
-        namespaces: {'DAV:': 'd'},
+        namespaceUris: {'d': 'DAV:'},
         nest: () {
           builder.element(
             'd:prop',
@@ -152,7 +153,7 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
     await _expectSuccessResponse(headResponse);
     final etag = headResponse.headers[HttpHeaders.etagHeader];
     if (etag == null) {
-      _logger.warning('No etag in HEAD response ${headResponse.headers}');
+      _logger.warning('No etag in HEAD response.');
     }
     return etag;
   }
@@ -167,6 +168,18 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
   Future<String?> loadAccountName() async {
     final client = await requireAuthenticatedClient();
     return client.credentials.username;
+  }
+
+  /// The ID is only a path. The same one can lead to another file on another
+  /// server, and on some servers also for another user.
+  @override
+  Future<String> loadFileIdentity(Map<String, String?> fileInfo) async {
+    final client = await requireAuthenticatedClient();
+    final uri = _uriForEntity(
+      client,
+      CloudStorageEntity.fromSimpleFileInfo(fileInfo),
+    );
+    return json.encode([uri.toString(), client.credentials.username]);
   }
 
   Uri _uriForEntity(WebDavClient client, CloudStorageEntity? entity) {
@@ -204,19 +217,22 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
     @NonNls
     final entities = doc.findAllElements(
       'response',
-      namespace: 'DAV:',
+      namespaceUri: 'DAV:',
     );
     _logger.finer('entities: ${entities.length}');
     final cloudStorageEntities = nonNls(
       entities
           .map((entity) {
-            final hrefEls = entity.findAllElements('href', namespace: 'DAV:');
+            final hrefEls = entity.findAllElements(
+              'href',
+              namespaceUri: 'DAV:',
+            );
             final href = hrefEls.isEmpty ? null : hrefEls.first.innerText;
             final resourcetype = entity
-                .findAllElements('resourcetype', namespace: 'DAV:')
+                .findAllElements('resourcetype', namespaceUri: 'DAV:')
                 .first;
             final isFolder = resourcetype
-                .findElements('collection', namespace: 'DAV:')
+                .findElements('collection', namespaceUri: 'DAV:')
                 .isNotEmpty;
             final isFile = resourcetype.children.isEmpty;
             //          _logger.fine('Got entity: $href ($isFolder,$isFile) (${entity.toXmlString(pretty: true)})');
@@ -277,18 +293,31 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
   @override
   Future<SearchResponse> list({CloudStorageEntity? parent}) async {
     final client = await requireAuthenticatedClient();
-    return propFind(client, parent);
+    try {
+      return await propFind(client, parent);
+    } on AuthenticationException {
+      throw _signInRequired();
+    }
   }
+
+  StorageSignInRequiredException _signInRequired() =>
+      StorageSignInRequiredException('Please sign in to WebDAV again.');
 
   @override
   Future<FileContent> loadEntity(CloudStorageEntity file) async {
     final client = await requireAuthenticatedClient();
     final uri = _uriForEntity(client, file);
     final response = await client.get(uri);
+    if (response.statusCode == HttpStatus.unauthorized) {
+      throw _signInRequired();
+    }
     if (response.statusCode == HttpStatus.notFound) {
       throw LoadFileNotFoundException(
         'File was not found on webdav server. $uri',
       );
+    }
+    if (isServerErrorStatus(response.statusCode)) {
+      throw StorageServerException(response.statusCode);
     }
     if (response.statusCode ~/ 100 != 2) {
       throw LoadFileException(
@@ -304,6 +333,49 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
     );
     return FileContent(response.bodyBytes, metadata.toJson());
   }
+
+  @override
+  Future<String?> loadVersion(Map<String, String?> fileInfo) async {
+    final client = await requireAuthenticatedClient();
+    final response = await client.head(
+      _uriForEntity(client, CloudStorageEntity.fromSimpleFileInfo(fileInfo)),
+    );
+    switch (response.statusCode) {
+      case HttpStatus.unauthorized:
+        throw _signInRequired();
+      case HttpStatus.notFound:
+        throw LoadFileNotFoundException(
+          'File was not found on webdav server.',
+        );
+      case HttpStatus.methodNotAllowed || HttpStatus.notImplemented:
+        return null;
+      case final status when isServerErrorStatus(status):
+        throw StorageServerException(status);
+      case final status when status ~/ 100 != 2:
+        throw LoadFileException(
+          'Unable to load the version from the webdav server. '
+          'Unexpected error code $status',
+        );
+    }
+    return _comparableEtag(response.headers[HttpHeaders.etagHeader]);
+  }
+
+  @override
+  String? versionOf(FileContent content) => switch (content.metadata) {
+    null => null,
+    final metadata => _comparableEtag(
+      WebDavFileMetadata.fromJson(metadata).etag,
+    ),
+  };
+
+  /// Some servers call the same version weak in only one of their answers.
+  static String? _comparableEtag(String? etag) =>
+      etag?.replaceFirst('W/', ''); // NON-NLS
+
+  @override
+  bool refusesOutdatedWrite(Map<String, dynamic>? previousMetadata) =>
+      previousMetadata != null &&
+      WebDavFileMetadata.fromJson(previousMetadata).etag != null;
 
   @override
   Future<Map<String, dynamic>> saveEntity(
@@ -330,6 +402,9 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
     }
     request.bodyBytes = bytes;
     final response = await client.send(request);
+    if (response.statusCode == HttpStatus.unauthorized) {
+      throw _signInRequired();
+    }
     await _expectSuccessResponse(response);
     final etag =
         response.headers[HttpHeaders.etagHeader] ??
@@ -346,9 +421,7 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
 
   Future<void> _expectSuccessResponse(StreamedResponse response) async {
     if (response.statusCode == 401) {
-      _logger.severe(
-        'Authentication error. ${response.statusCode} ${response.headers}',
-      );
+      _logger.severe('Authentication error. ${response.statusCode}');
       throw AuthenticationException(
         'Provided credentials were invalid. (Server Response ${response.statusCode}',
       );
@@ -366,9 +439,9 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
       //      }
       _logger.severe(
         'Error during call to webdav endpoint. '
-        '${response.statusCode} ${response.reasonPhrase} (${response.headers})',
+        '${response.request?.method} '
+        '${response.statusCode} ${response.reasonPhrase}',
       );
-      _logger.severe('webdav request to: ${response.request!.url}');
       throw StorageException.unknown(
         'Error during request. (${response.statusCode} ${response.reasonPhrase})',
         errorBody: [response.headers.toString(), body].join('\n'),

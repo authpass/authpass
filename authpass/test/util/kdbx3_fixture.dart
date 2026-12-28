@@ -34,7 +34,8 @@ Future<Uint8List> createKdbx3Fixture({bool compressed = true}) async {
   );
   file.body.meta
     ..addCustomIcon(icon)
-    ..customData['plugin'] = 'database';
+    // KDBX 3 has no date for this.
+    ..customData.setKeepingVersion('plugin', 'database');
 
   final group = file.createGroup(parent: root, name: 'Group');
   final entry = KdbxEntry.create(file, group);

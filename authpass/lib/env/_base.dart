@@ -37,6 +37,11 @@ abstract class EnvSecrets with _$EnvSecrets {
     required String? dropboxSecret,
     required String? microsoftClientId,
     required String? microsoftClientSecret,
+
+    /// An OAuth client of the type "Desktop app", for Windows, Linux and macOS.
+    /// Without it, AuthPass doesn't offer Google Drive on Windows and Linux.
+    String? googleDesktopClientId,
+    String? googleDesktopClientSecret,
   }) = _EnvSecrets;
 
   static const nullSecrets = EnvSecrets(
@@ -91,6 +96,12 @@ abstract class Env {
   String? get oauthRedirectUri;
   bool get oauthRedirectUriSupported;
 
+  /// The OAuth client of the type "iOS" for the app `design.codeux.authpass.ios`.
+  /// It has no secret, and its ID is public. Info.plist has it as well.
+  @NonNls
+  String? get googleIosClientId =>
+      '1078031902260-cvfomc83ig03h710rbr31rklfmacjqlc.apps.googleusercontent.com';
+
   bool get isDebug => type == EnvType.development;
 
   String get name => runtimeType.toString();
@@ -119,24 +130,6 @@ abstract class Env {
   /// e.g. for mac os to have a different configuration for
   /// debug build vs. production/app store build.
   String? get storageNamespace => storageNamespaceFromEnvironment;
-
-  /// App group shared between the app and the credential provider extension,
-  /// and the keychain access group the cached vault keys live in — an app
-  /// group identifier doubles as a `kSecAttrAccessGroup`.
-  ///
-  /// Must match `com.apple.security.application-groups` in the entitlements of
-  /// both targets. Not namespaced per environment: debug and release builds
-  /// have distinct bundle ids but share this container, which is fine because
-  /// only one of them is ever installed with autofill enabled.
-  ///
-  /// The `group.` prefix is required on iOS, where Apple adds the team id
-  /// behind the scenes. **macOS differs**: a sandboxed app needs the group
-  /// either prefixed with the team id, authorized by an embedded provisioning
-  /// profile, or distributed through the Mac App Store. AuthPass ships both MAS
-  /// and Developer ID builds, so the macOS extension (phase 5) may need
-  /// `$(AppIdentifierPrefix)group.design.codeux.authpass` here — which is the
-  /// style macos/Runner already uses for `keychain-access-groups`.
-  String get autofillAppGroupIdentifier => 'group.design.codeux.authpass';
 
   /// The numeric App Store id of the iOS app, as in
   /// `apps.apple.com/app/authpass-password-manager/id1479297675`.
@@ -182,10 +175,13 @@ abstract class Env {
     return null;
   }
 
-  /// Enabled only by desktop builds that bundle the native Chrome host.
+  /// Enabled only by desktop builds that bundle the native Chrome host. A Snap
+  /// or Flatpak can neither register it nor check which program connects.
   bool get featureChromeAutofill =>
       const bool.fromEnvironment('AUTHPASS_CHROME_BETA') && // NON-NLS
-      (AuthPassPlatform.isMacOS || AuthPassPlatform.isWindows);
+      (AuthPassPlatform.isMacOS ||
+          AuthPassPlatform.isWindows ||
+          (AuthPassPlatform.isLinux && !AuthPassPlatform.isConfinedLinux));
 
   /// allow disabling of "onboarding".
   bool get featureOnboarding => true;

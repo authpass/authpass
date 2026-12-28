@@ -10,7 +10,7 @@ class MacAutofill {
   const MacAutofill({required this.appGroup, required this.container});
 
   /// Development builds have a group of their own, so the native side reads it
-  /// from the build instead of `Env.autofillAppGroupIdentifier`.
+  /// from the build.
   final String appGroup;
 
   /// Path of the folder of [appGroup].

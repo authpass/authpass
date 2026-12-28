@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:authpass/autofill/mac_autofill.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
@@ -16,17 +17,22 @@ import 'package:authpass/browser/request_screen.dart';
 import 'package:authpass/browser/sample_files.dart';
 import 'package:authpass/browser/settings.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
-// Match the enclosing PreferencesScreen's Material and theme.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:material_ui/material_ui.dart' as ui;
+import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
 
 class _Bloc extends Fake implements KdbxBloc {
   final _files = BehaviorSubject.seeded(OpenedKdbxFiles({}));
+
+  @override
+  MacAutofill? get macAutofill => null;
+
+  @override
+  Future<void> refreshAutofill() async {}
 
   @override
   OpenedKdbxFiles get openedFiles => _files.value;
@@ -38,10 +44,11 @@ class _Bloc extends Fake implements KdbxBloc {
   Future<void> publish(
     KdbxFile file, {
     String uuid = 'source',
+    String path = 'sample.kdbx',
     bool enabled = true,
   }) async {
     final source = FileSourceLocal(
-      FileSourceLocal.localFile('sample.kdbx'),
+      FileSourceLocal.localFile(path),
       uuid: uuid,
     );
     final content = FileContent(await file.save());
@@ -97,6 +104,13 @@ void main() {
     expect(matchingUrl(matcher, entry), 'accounts.example.com:8443');
     entry.setString(KdbxKey('KP2A_URL2'), PlainValue('login.example.com:8443'));
     expect(matchingUrl(matcher, entry), 'login.example.com:8443');
+    // There is nothing to fill without a password.
+    for (final empty in [PlainValue(''), ProtectedValue.fromString('')]) {
+      entry.setString(KdbxKeyCommon.PASSWORD, empty);
+      expect(searchableEntries(root), isEmpty);
+    }
+    entry.setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString('demo'));
+    expect(searchableEntries(root), [entry]);
     entry.setString(
       KdbxKeyCommon.USER_NAME,
       ProtectedValue.fromString('hidden'),
@@ -111,8 +125,11 @@ void main() {
     await bloc.publish(original);
     final grant = files.available.single;
     expect(await files.open(grant), same(original));
-    await bloc.publish(original, uuid: 'other');
+    await bloc.publish(original, uuid: 'other', path: 'copies/sample.kdbx');
     expect(await files.open(grant), isNull);
+    // Choosing the same file again only gives it another ID.
+    await bloc.publish(original, uuid: 'other');
+    expect(await files.open(grant), same(original));
     await bloc.publish(sample());
     expect(grant.label, 'Same name · sample.kdbx');
     expect(files.available.single.label, grant.label);
@@ -165,6 +182,9 @@ void main() {
             return true;
           case 'elapsed':
             return 0;
+          case 'update':
+            // The pairing had no name for the database yet.
+            return true;
           default:
             fail('Unexpected method');
         }
@@ -221,9 +241,88 @@ void main() {
     },
   );
 
+  test('asks to unlock once all paired vaults are open', () async {
+    final bloc = _Bloc();
+    final files = OpenFiles(bloc);
+    await bloc.publish(sample());
+    final first = bloc.openedFiles;
+    await bloc.publish(sample(), uuid: 'other', path: 'other.kdbx');
+    final both = together(first, bloc.openedFiles);
+    bloc.openedFiles = both;
+    final scope = files.available.toSet();
+    expect(scope, hasLength(2));
+    var asked = 0;
+    final channel = demoChannel;
+    addTearDown(() => demoChannel = channel);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'restore':
+          return {
+            'scope': scope.map((db) => db.name).join(','),
+            'app': 'paired',
+            'frequency': 'recent',
+            'files': files.identity(scope),
+            'configured': 'true',
+          };
+        case 'authenticate':
+          asked++;
+          return true;
+        case 'elapsed':
+          return 0;
+        default:
+          return true;
+      }
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final demo = Demo(
+      'run',
+      'https://login.example.com:8443',
+      files,
+      configured: true,
+    );
+    addTearDown(demo.dispose);
+    final closed = OpenedKdbxFiles({});
+    void open(OpenedKdbxFiles now) {
+      bloc.openedFiles = now;
+      demo.filesChanged();
+    }
+
+    open(closed);
+    await demo.restore();
+    expect(demo.profile!.scope, scope);
+
+    // AuthPass just started for this request.
+    final waiting = demo.requestUnlock('https://shop.example');
+    await demo.unlockFor(waiting);
+    open(first);
+    await pumpEventQueue();
+    expect(demo.ready, isTrue);
+    expect(asked, 0);
+    open(both);
+    expect(await waiting, isTrue);
+    expect(asked, 1);
+
+    // Never for a request that is over.
+    open(closed);
+    demo.lock();
+    final over = demo.requestUnlock('https://shop.example');
+    await demo.unlockFor(over);
+    demo.lock();
+    expect(await over, isFalse);
+    open(both);
+    await pumpEventQueue();
+    expect(demo.locked, isTrue);
+    expect(asked, 1);
+  });
+
   testWidgets('Preferences exposes only an attached bridge', (tester) async {
-    const app = Scaffold(body: ChromeSettingsTile());
-    await tester.pumpWidget(const MaterialApp(home: app));
+    final app = Provider<KdbxBloc>.value(
+      value: _Bloc(),
+      child: const Scaffold(body: AutofillSettingsTile()),
+    );
+    await tester.pumpWidget(MaterialApp(home: app));
     expect(find.byType(ListTile), findsNothing);
     final panel = ValueNotifier<Widget?>(null);
     final visible = PreviewVisibility(false);
@@ -295,7 +394,12 @@ void main() {
       addTearDown(demo.dispose);
       await demo.restore();
       await tester.pumpWidget(
-        ChromePanel(demo, visible ?? shown(), appDataChanged: preferences),
+        ChromePanel(
+          demo,
+          visible ?? shown(),
+          files: files,
+          appDataChanged: preferences,
+        ),
       );
       await tester.pumpAndSettle();
       return (demo, bloc, calls);
@@ -331,6 +435,27 @@ void main() {
       expect(register, findsNothing);
     });
 
+    testWidgets('tells what became of a new login until the next approval', (
+      tester,
+    ) async {
+      final (demo, _, _) = await restore(tester, {'hostStatus': 'installed'});
+      final saved = find.textContaining('The new login is saved');
+      final failed = find.textContaining('couldn’t save the last change');
+      expect(saved, findsNothing);
+      expect(failed, findsNothing);
+      demo.savedOnly = true;
+      demo.lock();
+      await tester.pumpAndSettle();
+      expect(saved, findsOneWidget);
+      expect(failed, findsNothing);
+      demo.savedOnly = false;
+      demo.saveFailed = true;
+      demo.lock();
+      await tester.pumpAndSettle();
+      expect(saved, findsNothing);
+      expect(failed, findsOneWidget);
+    });
+
     testWidgets('leads to a closed database and continues once it is open', (
       tester,
     ) async {
@@ -349,7 +474,7 @@ void main() {
       expect(visible.value, isTrue);
       expect(find.text('Unlock'), findsNothing);
       expect(find.textContaining('https://shop.example'), findsOneWidget);
-      await tester.tap(find.text('Open database'));
+      await tester.tap(find.text('Open vault'));
       expect(visible.value, isFalse);
       bloc.openedFiles = files;
       demo.filesChanged();
@@ -422,7 +547,7 @@ void main() {
     });
 
     ui.ThemeData theme(WidgetTester tester) =>
-        ui.Theme.of(tester.element(find.text('Chrome autofill')));
+        ui.Theme.of(tester.element(find.text('AutoFill')));
 
     testWidgets('follows the preferences of AuthPass', (tester) async {
       final preferences = StreamController<AppData>();
@@ -463,6 +588,7 @@ void main() {
       expect(visible.value, isFalse);
       // Also while locked.
       expect(demo.locked, isTrue);
+      await tester.ensureVisible(find.text('Disconnect Chrome'));
       await tester.tap(find.text('Disconnect Chrome'));
       expect(calls, contains('forget'));
     });
@@ -531,10 +657,11 @@ void main() {
         await tester.runAsync(() => bloc.publish(sample(), uuid: '$i'));
         bloc.openedFiles = together(before, bloc.openedFiles);
       }
+      final files = OpenFiles(bloc);
       final demo = Demo(
         'run',
         'https://login.example.com',
-        OpenFiles(bloc),
+        files,
         configured: true,
       );
       final calls = <String>[];
@@ -545,6 +672,9 @@ void main() {
         if (call.method == 'openGuide' || call.method == 'forget') {
           return call.method == 'forget' ? replies['forget'] != 'failed' : null;
         }
+        if (call.method == 'commit') {
+          return 'promise';
+        }
         if (call.method == 'offer') {
           return {'app': 'session', 'code': '5EF0EDDB'};
         }
@@ -554,7 +684,7 @@ void main() {
       // Also cancels the pairing timeout.
       addTearDown(demo.dispose);
       await tester.pumpWidget(
-        ChromePanel(demo, shown()),
+        ChromePanel(demo, shown(), files: files),
       );
       await tester.pumpAndSettle();
       expect(calls, ['hostStatus']);
@@ -565,6 +695,7 @@ void main() {
     }
 
     Future<void> pair(WidgetTester tester) async {
+      await tester.ensureVisible(find.text('Pair Chrome'));
       await tester.tap(find.text('Pair Chrome'));
       await tester.pumpAndSettle();
     }
@@ -669,10 +800,29 @@ void main() {
       expect(demo.profile, isNotNull);
     });
 
-    Future<void> compare(WidgetTester tester, Demo demo) async {
+    testWidgets('asks to update an extension that is too old to pair', (
+      tester,
+    ) async {
+      final (demo, _) = await open(tester, {'hostStatus': 'installed'});
       await pair(tester);
       await demo.profile!.offer({
         'run': 'run',
+        'signing': 'profile',
+        'box': 'recipient',
+      });
+      demo.releaseSession();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('can’t pair with AuthPass'), findsOneWidget);
+      expect(find.text('Update the extension'), findsOneWidget);
+      expect(demo.profile!.comparing, isFalse);
+    });
+
+    Future<void> compare(WidgetTester tester, Demo demo) async {
+      await pair(tester);
+      await demo.profile!.commit();
+      await demo.profile!.offer({
+        'run': 'run',
+        'commitment': 'promise',
         'signing': 'profile',
         'box': 'recipient',
       });
@@ -695,7 +845,7 @@ void main() {
       await tester.tap(find.text('Same name · sample.kdbx'));
       await tester.pumpAndSettle();
       expect(confirm(tester), isNull);
-      expect(find.text('Choose at least one database.'), findsOneWidget);
+      expect(find.text('Choose at least one vault.'), findsOneWidget);
     });
 
     testWidgets('leaves the choice between databases open', (tester) async {
@@ -704,7 +854,7 @@ void main() {
       }, databases: 2);
       await compare(tester, demo);
       expect(confirm(tester), isNull);
-      expect(find.text('Choose at least one database.'), findsOneWidget);
+      expect(find.text('Choose at least one vault.'), findsOneWidget);
     });
 
     testWidgets('says that nobody answered in time', (tester) async {
@@ -733,10 +883,11 @@ void main() {
     tester,
   ) async {
     final visible = shown();
+    final files = OpenFiles(_Bloc());
     final demo = Demo(
       'run',
       'https://login.example.com',
-      OpenFiles(_Bloc()),
+      files,
       configured: true,
     );
     addTearDown(demo.dispose);
@@ -744,7 +895,9 @@ void main() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(demoChannel, (_) async => 'installed');
     addTearDown(() => messenger.setMockMethodCallHandler(demoChannel, null));
-    final panel = ValueNotifier<Widget?>(ChromePanel(demo, visible));
+    final panel = ValueNotifier<Widget?>(
+      ChromePanel(demo, visible, files: files),
+    );
     addTearDown(panel.dispose);
     await tester.pumpWidget(
       ChromeWorkspace(const MaterialApp(home: Text('Vault')), panel, visible),

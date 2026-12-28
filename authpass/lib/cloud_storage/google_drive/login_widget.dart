@@ -1,8 +1,8 @@
 import 'package:authpass/cloud_storage/google_drive/google_drive_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'login_widget/stub.dart'
     if (dart.library.js_util) 'login_widget/web.dart';

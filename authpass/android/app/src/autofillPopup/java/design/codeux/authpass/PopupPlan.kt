@@ -23,6 +23,13 @@ internal data class PopupPlan(
         "webTargetsCovered" to (site != null),
         "username" to (username != null)
     )
+
+    /** Whether a login with these [addresses] is saved for exactly the website
+     * that asks. Dart decides the same. Always false for an app. */
+    fun isSavedIn(addresses: Any?): Boolean {
+        if (site == null || !site.scheme.equals("https", ignoreCase = true)) return false
+        return "https://${site.domain.lowercase()}" in (addresses as? List<*>).orEmpty()
+    }
 }
 
 private val passwordTypes = setOf(
@@ -118,6 +125,13 @@ private fun AssistStructure.ViewNode.hints() =
     autofillHints.orEmpty().map { it.lowercase() }.toSet() +
         attribute("autocomplete")?.lowercase()?.split(' ').orEmpty()
 
+/** Only what the page itself says in autocomplete. Chromium has that as the hints.
+ * Firefox has the attribute, and hints of its own: "password" for every masked
+ * field, and "username" for its guess. */
+private fun AssistStructure.ViewNode.purposes(): Set<String> =
+    if (attribute("computed-autofill-hints") != null) hints()
+    else attribute("autocomplete")?.lowercase()?.split(' ').orEmpty().toSet()
+
 private fun AssistStructure.ViewNode.names() = listOfNotNull(
     attribute("name"), attribute("id"), attribute("placeholder") ?: hint
 )
@@ -136,19 +150,191 @@ private fun AssistStructure.ViewNode.webField() = WebField(
     ).flatMap { attribute(it).orEmpty().split(',') }.toSet()
 )
 
+/** What a walk over a form found. The plans for filling and for saving are both
+ * made from it, so that they can't disagree about its fields. */
+internal class PopupForm(
+    private val structure: AssistStructure,
+    private val activity: ComponentName,
+    private val scope: WebScope,
+    private val web: Boolean,
+    /** Whether the app is a browser which may name a website. */
+    private val trusted: Boolean,
+    private val usernames: List<AutofillId>,
+    private val newUsernames: List<AutofillId>,
+    private val passwords: List<AutofillId>,
+    /** Without a hint for the current password, also those in [newPasswords]. */
+    private val unmarkedPasswords: List<AutofillId>,
+    private val newPasswords: List<AutofillId>,
+    private val forms: List<List<String>>,
+    private val fields: List<WebField>,
+    /** Of every text field somebody can type into. */
+    private val hints: Set<String>,
+    private val webInputCount: Int,
+    private val inferredUsername: Boolean,
+    private val currentPassword: Boolean,
+    private val ambiguous: Boolean,
+    /** A field which claims two different purposes. */
+    private val contradictory: Boolean,
+    /** Whether the password can be a code, see [namesAPasscode]. */
+    private val passcode: Boolean,
+) {
+    private class Target(val site: WebDomain?)
+
+    /** Null if there is a website, but nobody can say for sure which one. */
+    private fun target(): Target? {
+        if (!web && scope.claims.isEmpty() && !BrowserSignatures.known(activity.packageName)) return Target(null)
+        if (!scope.coversAllTargets || !trusted) return null
+        return scope.claims.singleOrNull()?.takeIf { it.scheme == "https" }?.let(::Target)
+    }
+
+    fun fillPlan(): PopupPlan? {
+        val password = (passwords + unmarkedPasswords).singleOrNull() ?: return null
+        val unmarked = unmarkedPasswords.isNotEmpty()
+        if (unmarked && !unmarkedPasswordLogin(forms, fields)) return null
+        // A single request can cover the entire form, even when focus starts
+        // on a contact field. Only the two classified IDs get a presentation.
+        if (ambiguous || usernames.size > 1 || password in usernames) return null
+        if (passcode && structure.isPayment(password)) return null
+        val site = (target() ?: return null).site
+        val username = if (!inferredUsername || (site != null && (currentPassword || unmarked) && webInputCount == 2)) {
+            usernames.singleOrNull()
+        } else null
+        // A username search elsewhere on the page isn't part of this login.
+        if (site != null && username != null && forms.isNotEmpty()) {
+            val form = structure.formOf(listOf(username, password))
+            if (form[username] !== form[password]) return PopupPlan(activity, site, null, password)
+        }
+        return PopupPlan(activity, site, username, password)
+    }
+
+    /** A login, or a sign-up if there is only a new password. */
+    fun savePlan(): SavePlan? {
+        val login = fillPlan() ?: return signUp()
+        if (passcode) return null
+        return SavePlan(login.activity, login.site, login.username, login.password, null)
+    }
+
+    private fun signUp(): SavePlan? {
+        if (newPasswords.size !in 1..2 || passwords.isNotEmpty()) return null
+        // A password without a hint can be the current one.
+        if (unmarkedPasswords.size != newPasswords.size || contradictory) return null
+        // A page can have several forms. One may only search for a username.
+        val formOf = structure.formOf(usernames + newUsernames + newPasswords)
+        val form = formOf[newPasswords[0]]
+        if (newPasswords.any { formOf[it] !== form }) return null
+        val names = (usernames + newUsernames).filter { formOf[it] === form }
+        if (names.size > 1 || isForSomethingElse(forms, fields, hints)) return null
+        val site = (target() ?: return null).site
+        // Only an app has this hint, so the website was not checked for it.
+        if (site != null && newUsernames.isNotEmpty()) return null
+        return SavePlan(activity, site, names.singleOrNull(), newPasswords[0], newPasswords.getOrNull(1))
+    }
+}
+
+/** Whether the form of [password] asks for a card. A bank can ask for a card number
+ * and a passcode to sign in, but then the page has to say that it is a login. What
+ * the browser guesses doesn't count.
+ * AutoFill rule: password-fields (docs/autofill/rules.md) */
+private fun AssistStructure.isPayment(password: AutofillId): Boolean {
+    val owner = formOf(listOf(password))[password]
+    var card = false
+    var login = false
+    fun visit(node: AssistStructure.ViewNode) {
+        // A field outside a form belongs only with other fields outside forms.
+        if (node.htmlInfo?.tag == "form" && node !== owner) return
+        if (node.htmlInfo?.tag == "input") {
+            if (node.webField().isForACard()) card = true
+            if (node.purposes().any { it == "username" || it == "current-password" }) login = true
+        }
+        for (index in 0 until node.childCount) {
+            visit(node.getChildAt(index))
+        }
+    }
+    visit(owner ?: getWindowNodeAt(0).rootViewNode)
+    return card && !login
+}
+
+private fun AssistStructure.formOf(ids: List<AutofillId>): Map<AutofillId, AssistStructure.ViewNode?> {
+    val found = mutableMapOf<AutofillId, AssistStructure.ViewNode?>()
+    fun visit(node: AssistStructure.ViewNode, form: AssistStructure.ViewNode?) {
+        val inside = if (node.htmlInfo?.tag == "form") node else form
+        node.autofillId?.takeIf { it in ids }?.let { found[it] = inside }
+        for (index in 0 until node.childCount) {
+            visit(node.getChildAt(index), inside)
+        }
+    }
+    visit(getWindowNodeAt(0).rootViewNode, null)
+    return found
+}
+
+private val otherPurposes = listOf("one-time-code", "cc-", "creditcard")
+private val codeParts = listOf(
+    "onetime", "verificationcode", "confirmationcode", "securitycode", "smscode", "emailcode",
+    "authcode", "logincode", "cardnumber"
+)
+private val cardWords = setOf("cvv", "cvc", "csc")
+// A passcode with one of these is a code, not a password.
+private val sentWords = setOf("sms", "mail", "email", "security")
+private val sentParts = listOf("smspass", "mailpass", "securitypass", "verif")
+private val codeLabels = listOf("onetime", "verificationcode", "confirmationcode", "securitycode")
+private val changeWords = setOf("change", "reset", "recover", "recovery", "forgot")
+private val changeParts = listOf("change", "reset", "update", "set", "edit", "forgot", "recover")
+    .flatMap { listOf(it + "pass", it + "pw") }
+
+/** A code or a card. Not "code" alone in a longer name, as in "postal code".
+ * AutoFill rule: password-fields (docs/autofill/rules.md) */
+private fun namesACode(name: String) = name.trim().equals("code", ignoreCase = true) ||
+    mentions(name, codeWords + cardWords + "tan", codeParts)
+
+/** Either a code or what a website calls its password. Good enough to fill it, but not
+ * to save it. */
+private fun namesAPasscode(name: String) = mentions(name, emptySet(), listOf("passcode"))
+
+/** Whether a passcode is a code, going by all that describes the field. The words can
+ * be apart, as in a field "passcode" with the placeholder "Sent via SMS". Without a
+ * real label, Chromium takes the text around the field. There, a single "email" or
+ * "security" can belong to something else.
+ * AutoFill rule: password-fields (docs/autofill/rules.md) */
+private fun WebField.isASentPasscode() = (names + label).any(::namesAPasscode) &&
+    (names.any { mentions(it, sentWords, sentParts) } || mentions(label, codeWords + "sms", codeLabels + sentParts))
+
+private fun WebField.isForACard() = names.any { mentions(it, cardWords, listOf("cardnumber")) } ||
+    hints.any { it.startsWith("cc-") || it.startsWith("creditcard") } ||
+    predictions.any { it.startsWith("CREDIT_CARD") }
+
+private fun namesTheOldPassword(name: String) =
+    mentions(name, setOf("current", "old"), listOf("currentpass", "oldpass", "existingpass"))
+
+/** Whether a form with a new password also has a code or a card, or changes the
+ * password of an account that exists. [fields] must include the hidden and
+ * disabled ones, [hints] are those of all text fields. */
+internal fun isForSomethingElse(forms: List<List<String>>, fields: List<WebField>, hints: Set<String>) =
+    hints.any { hint -> "otp" in hint || otherPurposes.any { hint.startsWith(it) } } ||
+        fields.any { "current-password" in it.hints } ||
+        fields.any { it.type == "password" && it.names.any(::namesTheOldPassword) } ||
+        fields.flatMap { it.predictions }.any { it == "ONE_TIME_CODE" || it.startsWith("CREDIT_CARD") } ||
+        fields.flatMap { it.names }.any { namesACode(it) || namesAPasscode(it) } ||
+        fields.any { mentions(it.label, codeWords, codeLabels) } ||
+        forms.flatten().any { mentions(it, changeWords, changeParts) }
+
 /** Never inspect field contents, autofill values or extras. */
-internal fun Context.popupPlan(structure: AssistStructure): PopupPlan? {
+internal fun Context.popupForm(structure: AssistStructure): PopupForm? {
     val activity = structure.activityComponent ?: return null
     if (activity.packageName == packageName || structure.windowNodeCount != 1) return null
     val usernames = mutableListOf<AutofillId>()
+    val newUsernames = mutableListOf<AutofillId>()
     val passwords = mutableListOf<AutofillId>()
     val unmarkedPasswords = mutableListOf<AutofillId>()
+    val newPasswords = mutableListOf<AutofillId>()
     val forms = mutableListOf<List<String>>()
     val fields = mutableListOf<WebField>()
+    val allHints = mutableSetOf<String>()
     var webInputCount = 0
     var inferredUsername = false
     var currentPassword = false
     var ambiguous = false
+    var contradictory = false
+    var passcode = false
     var web = false
     val scope = inspectWebScope(
         roots = sequenceOf(structure.getWindowNodeAt(0).rootViewNode),
@@ -166,6 +352,7 @@ internal fun Context.popupPlan(structure: AssistStructure): PopupPlan? {
             if (node.autofillType != View.AUTOFILL_TYPE_TEXT ||
                 node.visibility != View.VISIBLE || !node.isEnabled) return@target false
             val hints = node.hints()
+            allHints.addAll(hints)
             val input = node.htmlInfo?.tag == "input"
             if (input) webInputCount++
             val type = node.attribute("type")?.lowercase()
@@ -178,33 +365,41 @@ internal fun Context.popupPlan(structure: AssistStructure): PopupPlan? {
             if (inferred) inferredUsername = true
             val user = "username" in hints || inferred
             val password = "password" in hints || "current-password" in hints
+            val newPassword = "new-password" in hints || "newpassword" in hints
+            val newUsername = "newusername" in hints
             if (input && "current-password" in hints) currentPassword = true
-            if ("new-password" in hints || "newpassword" in hints || "newusername" in hints ||
+            // A masked code or card number isn't a login password. Check this
+            // input only, since a login may also have a separate code field.
+            if (input && secret) {
+                val field = fields.last()
+                if (field.names.any(::namesAPasscode)) passcode = true
+                if (field.names.any(::namesACode) || field.isASentPasscode() ||
+                    field.predictions.any { it == "ONE_TIME_CODE" || it.startsWith("CREDIT_CARD") }) {
+                    ambiguous = true
+                }
+            }
+            if (newPassword || newUsername ||
                 (secret && !password && !input) || (password && !secret) || (user && (password || secret))) {
                 ambiguous = true
             }
+            if (newPassword && (!secret || user || newUsername)) contradictory = true
+            if (newUsername && !user) newUsernames.add(id)
             if (secret && !password) {
                 unmarkedPasswords.add(id)
+                if (newPassword) newPasswords.add(id)
                 return@target true
             }
             if (!password && !user) return@target false
-            if (hints.any { it.contains("otp") || it == "one-time-code" }) ambiguous = true
+            if (hints.any { hint -> "otp" in hint || otherPurposes.any { hint.startsWith(it) } }) ambiguous = true
             if (user) usernames.add(id) else passwords.add(id)
             true
         }
     )
-    val password = (passwords + unmarkedPasswords).singleOrNull() ?: return null
-    val unmarked = unmarkedPasswords.isNotEmpty()
-    if (unmarked && !unmarkedPasswordLogin(forms, fields)) return null
-    // A single request can cover the entire form, even when focus starts
-    // on a contact field. Only the two classified IDs get a presentation.
-    if (ambiguous || usernames.size > 1 || password in usernames) return null
-    val site = if (web || scope.claims.isNotEmpty() || BrowserSignatures.known(activity.packageName)) {
-        if (!scope.coversAllTargets || !BrowserSignatures.trusted(this, activity.packageName)) return null
-        scope.claims.singleOrNull()?.takeIf { it.scheme == "https" } ?: return null
-    } else null
-    val username = if (!inferredUsername || (site != null && (currentPassword || unmarked) && webInputCount == 2)) {
-        usernames.singleOrNull()
-    } else null
-    return PopupPlan(activity, site, username, password)
+    return PopupForm(
+        structure, activity, scope, web, BrowserSignatures.trusted(this, activity.packageName),
+        usernames, newUsernames, passwords, unmarkedPasswords, newPasswords, forms, fields, allHints, webInputCount, inferredUsername,
+        currentPassword, ambiguous, contradictory, passcode,
+    )
 }
+
+internal fun Context.popupPlan(structure: AssistStructure): PopupPlan? = popupForm(structure)?.fillPlan()

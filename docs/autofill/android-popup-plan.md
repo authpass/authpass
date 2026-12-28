@@ -23,6 +23,46 @@ the instructions and a manual recheck remain available.
 reuse. Enabling previews allows up to two titles and masked usernames in
 Android's dropdown. Turning them off invalidates active selections.
 Android may still display an old label until it refreshes the form.
+
+**Suggestions in the keyboard** starts off too. With it on, the same rows
+appear as chips above the keys, if the keyboard asked for them. Tapping one
+goes through the same checks as the dropdown. Android draws the chips, so the
+keyboard can't read them. If there is not enough room, accounts are left out,
+never Search. Each row keeps its dropdown version, which Android uses if the
+keyboard supports no chips. Some keyboards ask for chips and don't show them.
+That is what the switch is for. While it is off, Android still asks the
+keyboard, because the service configuration is fixed, but AuthPass adds no
+chips and Android shows the dropdown.
+
+Checked with a debug build and synthetic logins on the Galaxy A54 with
+Android 17 and Samsung Keyboard, on 26 December 2026:
+
+| Case | Result |
+| --- | --- |
+| Switch off | The dropdown as before, 76 ms after the request |
+| Open vault, previews off | One chip, **Search AuthPass**. Search, confirm and fill worked |
+| Previews on, two matches in an app | Both accounts, and Search after scrolling the strip. Cancelling the second kept the chips and the empty form. Choosing the first then filled both fields |
+| Chrome 159 over HTTPS, exact match | One tap filled only the login form. The new password field got no chips |
+| AuthPass not running | **Unlock AuthPass** after about a second, then fill |
+| Dark mode | Readable, with the logo in its own colors |
+
+A request lasts 60 seconds, even with an open vault, but Android keeps showing
+its rows. A tap on an old one continues with that login after a question, see the
+[save plan](android-save-plan.md#1-old-suggestions). Checked on 27 December 2026
+on the same phone, with rows older than a minute:
+
+| Case | Result |
+| --- | --- |
+| Account chip, reuse time ended | Unlock, then the question for the tapped login, then both fields filled |
+| **Unlock AuthPass** chip | Unlock, then the list with both accounts |
+| Account chip, vault still open | The small question for the tapped login, without unlocking |
+| Cancel, then tap the other old chip | The question for the other login, then both fields filled |
+| Account in the dropdown, vault still open | The question, then both fields filled, with the username changed in the meantime |
+
+With the default settings the reuse time is also 60 seconds. So an old row
+usually leads to the unlock first. Other keyboards and browsers and a release
+build are untested.
+
 The database's **AutoFill** switch excludes it from direct matches,
 private search and automatic reopening in the picker. The legacy picker
 also checks exclusions, including before handing credentials to Android.
@@ -519,6 +559,10 @@ preserved.
 
 ### Remember a manual choice in a native app
 
+**Always allow** replaced this on 27 December 2026, see the
+[save plan](android-save-plan.md#2-always-allow). The link is still written as
+described here, but the app can also fill without a question.
+
 [PR #528](https://github.com/authpass/authpass/pull/528) adds **Remember this app for this login** to
 the confirmation after Search. The box starts unchecked. Selecting it
 changes **Share once** to **Share and remember**. Future suggestions still
@@ -821,6 +865,9 @@ sequenceDiagram
 | `search` | Only after Search is tapped. A native sheet queries the same session for matching titles and usernames. Keep the destination visible and require confirmation for manual choices. |
 | `resolve` | Accept only a live handle scoped to this request and authorized selection. Recheck the live vault, entry, target, consent and allowed roles before reading the selected fields. Return unavailable on any discrepancy. |
 | `cancel` and `invalidate` | Drop request state or revoke a session generation. Never log channel payloads, query strings or identifiers. |
+
+The [save plan](android-save-plan.md#1-old-suggestions) changes what happens with
+expired rows and who remembers the entry.
 
 Keep Android field IDs and request scope in Kotlin. Keep file UUID, live
 file instance identity, entry UUID and revision in Dart. Handles must not
@@ -1169,5 +1216,5 @@ finishing. A cold process has no Dart vault to reuse.
    zero file chooser visits and zero repeat vault unlocks while eligible.
    Verify focus, keyboard, Back and another fill after clearing fields.
    Check API 30 fallback, API 31 and the A54 on API 37 in a release-like
-   build. Keep a feature flag for rollback. Add keyboard inline suggestions,
-   remembered account preferences and username-only forms separately.
+   build. Keep a feature flag for rollback. Add remembered account
+   preferences and username-only forms separately.

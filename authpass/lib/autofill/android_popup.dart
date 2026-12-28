@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/autofill/android_passkeys.dart';
+import 'package:authpass/autofill/android_saves.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -45,11 +46,32 @@ class AndroidCredentialLock extends ChangeNotifier {
   }
 }
 
+/// What a window of AuthPass that only unlocks a vault was opened for. It opens
+/// vaults under the same rules as the picker, but fills no passwords. The native
+/// side knows it by its name.
+enum UnlockRequest {
+  passkey,
+
+  /// To save a login which somebody typed into another app or a website.
+  login,
+}
+
 /// The native service holds only display labels and request-scoped row numbers.
 /// Keep one active menu. No handle can keep a closed vault alive.
 class AndroidPopupSession {
-  AndroidPopupSession(this._bloc, {this.readOnly = false, this.onLock})
-    : _passkeys = AndroidPasskeys(_bloc) {
+  AndroidPopupSession(
+    this._bloc, {
+    this.readOnly = false,
+    this.request,
+    this.onLock,
+    this.onEdit,
+    this.onSave,
+  }) : _passkeys = AndroidPasskeys(_bloc),
+       _saves = AndroidLoginSaves(
+         _bloc,
+         loadFirst: request == UnlockRequest.login,
+         onSave: onSave,
+       ) {
     _channel.setMethodCallHandler(_handle);
     _files = _bloc.openedFilesChanged.listen(_watch);
   }
@@ -62,10 +84,10 @@ class AndroidPopupSession {
     _session = await _channel.invokeMethod<String>('session');
   }
 
-  /// Unlocks for one passkey request. It fills no passwords, but opens vaults
-  /// under the same rules as the picker.
-  static bool get isPasskey => _session == 'passkey'; // NON-NLS
-  static bool get isPicker => _session == 'picker' || isPasskey; // NON-NLS
+  static UnlockRequest? get unlockRequest =>
+      UnlockRequest.values.asNameMap()[_session];
+  static bool get isPicker =>
+      _session == 'picker' || unlockRequest != null; // NON-NLS
   static bool get isAutofill => isPicker || _session == 'legacy'; // NON-NLS
   static bool get isLauncher => _session == 'launcher'; // NON-NLS
 
@@ -77,6 +99,76 @@ class AndroidPopupSession {
   static Future<bool> setPreviews(bool enabled) async =>
       await _channel.invokeMethod<bool>('setPreviews', enabled) == true;
 
+  /// Whether to offer suggestions in the keyboard instead of the dropdown.
+  @NonNls
+  static Future<bool> inline() async =>
+      await _channel.invokeMethod<bool>('inline') == true;
+
+  @NonNls
+  static Future<bool> setInline(bool enabled) async =>
+      await _channel.invokeMethod<bool>('setInline', enabled) == true;
+
+  /// Whether Android asks to save a login after signing in. Null if nobody has
+  /// chosen yet. It is off then, but a later version may turn it on.
+  @NonNls
+  static Future<bool?> offerSave() => _channel.invokeMethod<bool>('offerSave');
+
+  @NonNls
+  static Future<bool> setOfferSave(bool enabled) async {
+    final saved =
+        await _channel.invokeMethod<bool>('setOfferSave', enabled) == true;
+    if (saved) {
+      _offerSaveChanges.value++;
+    }
+    return saved;
+  }
+
+  /// Tells that the answer of [offerSave] is another one.
+  static ValueListenable<int> get offerSaveChanges => _offerSaveChanges;
+  static final _offerSaveChanges = ValueNotifier(0);
+
+  /// The apps in which a login is always allowed. The name is null if Android
+  /// doesn't tell, for example once the app is gone.
+  @NonNls
+  static Future<List<({String package, String? name})>> allowedApps() async {
+    final apps = await _channel.invokeListMethod<Map<Object?, Object?>>(
+      'allowedApps',
+    );
+    return [
+      for (final app in apps ?? const <Map<Object?, Object?>>[]) ...[
+        (package: app['package'] as String, name: app['name'] as String?),
+      ],
+    ];
+  }
+
+  @NonNls
+  static Future<bool> removeAllowedApp(String package) async =>
+      await _channel.invokeMethod<bool>('removeAllowedApp', package) == true;
+
+  /// Logins which somebody wanted to save, but which no window has reported yet.
+  /// They are usually lost. Nothing about them is known except the time.
+  @NonNls
+  static Future<List<({String id, DateTime time, bool saved})>>
+  lostLogins() async {
+    final logins = await _channel.invokeListMethod<Map<Object?, Object?>>(
+      'lostLogins',
+    );
+    return [
+      for (final login in logins ?? const <Map<Object?, Object?>>[]) ...[
+        (
+          id: login['id'] as String,
+          time: DateTime.fromMillisecondsSinceEpoch(login['time'] as int),
+          saved: login['saved'] == true,
+        ),
+      ],
+    ];
+  }
+
+  /// A window has shown them.
+  @NonNls
+  static Future<void> forgetLostLogins(List<String> ids) =>
+      _channel.invokeMethod<void>('forgetLostLogins', ids);
+
   /// Null if this Android version has no passkey providers.
   @NonNls
   static Future<bool?> passkeyStatus() =>
@@ -87,14 +179,23 @@ class AndroidPopupSession {
       await _channel.invokeMethod<bool>('passkeySettings') == true;
 
   @NonNls
-  static const _passkeyChannel = OptionalMethodChannel('app.authpass/passkey');
+  static const _misc = OptionalMethodChannel('app.authpass/misc');
 
-  /// Lets the native side answer from the vaults that are open now. Returns
-  /// null once it was answered. Otherwise returns the site that has no passkey
-  /// here, or an empty string if no vault can take a new one.
+  /// Whether Android asked for the settings of AutoFill. Only true once.
   @NonNls
-  static Future<String?> passkeyUnlocked() =>
-      _passkeyChannel.invokeMethod<String>('unlocked');
+  static Future<bool> takeAutofillSettings() async =>
+      await _misc.invokeMethod<bool>('takeAutofillSettings') == true;
+
+  @NonNls
+  static const _unlockChannel = OptionalMethodChannel('app.authpass/passkey');
+
+  /// Lets the native side answer [unlockRequest] from the vaults that are open
+  /// now. Returns null once it was answered. Otherwise returns the site that has
+  /// no passkey here, or an empty string if no vault can take a new one. For a
+  /// login, the empty string means that the user wants to open another vault.
+  @NonNls
+  static Future<String?> unlocked() =>
+      _unlockChannel.invokeMethod<String>('unlocked');
 
   static OpenedFile? soleVault(AppData data) => data.previousFiles
       .where((file) => file.autofillEnabledOrDefault)
@@ -104,11 +205,17 @@ class AndroidPopupSession {
   static const _channel = OptionalMethodChannel('app.authpass/popup/v1');
   final Future<void> Function(int token, bool forFilePicker)? onLock;
 
+  /// Whether saving a login or a new password worked, for the statistics.
+  final void Function({required bool success})? onSave;
+
+  /// Opens the form of a login which was just saved.
+  final void Function(KdbxEntry entry)? onEdit;
+
   /// Software keyboard input can bypass Activity.onUserInteraction.
   /// Call only from user edits. No text or field identity crosses the channel.
   @NonNls
   static void userEdit() {
-    if (isLauncher) {
+    if (isLauncher || unlockRequest == UnlockRequest.login) {
       unawaited(_channel.invokeMethod<void>('userEdit'));
     }
   }
@@ -135,11 +242,16 @@ class AndroidPopupSession {
 
   final KdbxBloc _bloc;
   final AndroidPasskeys _passkeys;
+  final AndroidLoginSaves _saves;
   // A detached picker has no activity for storage prompts and can coexist
   // with an expired launcher holding a different revision of the same file.
-  // Creating a passkey is the exception. The native side only asks for it in
-  // an attached window, and while no launcher has a file open.
+  // Creating a passkey and saving a login are the exceptions. The native side
+  // only asks for them in an attached window, and while no launcher has a file
+  // open.
   final bool readOnly;
+
+  /// What this window unlocks a vault for, if it does nothing else.
+  final UnlockRequest? request;
   late final StreamSubscription<OpenedKdbxFiles> _files;
   final _edits = <StreamSubscription<Object?>>[];
   AppLocalizations? localizations;
@@ -165,6 +277,9 @@ class AndroidPopupSession {
     final open = files.length > 0;
     if (_wasOpen != open) {
       _wasOpen = open;
+      if (!open) {
+        _saves.forget();
+      }
       unawaited(_channel.invokeMethod<void>('open', open));
     }
   }
@@ -244,12 +359,39 @@ class AndroidPopupSession {
     }.contains(call.method)) {
       return _handlePasskey(call);
     }
+    if (const {
+      'loginTexts',
+      'loginCheck',
+      'loginSave',
+      'loginUpdate',
+      'loginUndo',
+    }.contains(call.method)) {
+      final loc = localizations;
+      // Only the app itself and a window for this may write.
+      return readOnly && request != UnlockRequest.login || loc == null
+          ? null
+          : _saves.handle(
+              call.method,
+              (call.arguments as Map<Object?, Object?>).cast<String, dynamic>(),
+              loc,
+            );
+    }
+    if (const {'editLogin', 'forgetLogin'}.contains(call.method)) {
+      final save = (call.arguments as Map<Object?, Object?>)['save'] as String;
+      if (call.method == 'forgetLogin') {
+        _saves.forget(save);
+      } else if (_saves.savedEntry(save) case final entry?) {
+        onEdit?.call(entry);
+      }
+      return null;
+    }
     try {
       final forFilePicker = call.method == 'lockForFilePicker';
       if ((call.method == 'autoLock' || forFilePicker) &&
           !readOnly &&
           onLock != null) {
         _clear();
+        _saves.forget();
         await onLock!(call.arguments as int, forFilePicker);
         return true;
       }
@@ -260,6 +402,13 @@ class AndroidPopupSession {
           return _matches(id, args.cast<String, dynamic>());
         case 'search':
           return _search(id, args['revision'] as int, args['query'] as String);
+        case 'find':
+          return _find(
+            id,
+            args['revision'] as int,
+            args['login'] as String,
+            args['loginKey'] as Uint8List,
+          );
         case 'cancel':
           if (id == _pendingLink?.id) {
             _pendingLink = null;
@@ -275,13 +424,11 @@ class AndroidPopupSession {
           }
           return null;
         case 'resolveSearch':
-          if (args['confirmed'] != true) {
-            return null;
-          }
           return _resolve(
             id,
             args['index'] as int,
             revision: args['revision'] as int,
+            confirmed: args['confirmed'] == true,
             remember: args['remember'] == true,
           );
         case 'remember':
@@ -319,7 +466,7 @@ class AndroidPopupSession {
       return null;
     }
     final username = args['username'] == true;
-    final labels = <String>{};
+    final entries = <KdbxEntry>[];
     final candidates = args['previews'] == true
         ? _eligible(username)
         : const <KdbxEntry>[];
@@ -327,23 +474,38 @@ class AndroidPopupSession {
       if (!request.matchesPreview(entry)) {
         continue;
       }
-      final label = _label(entry);
-      if (label == null) {
-        continue;
-      }
-      if (!labels.add(label)) {
-        _choices.clear();
-        break;
-      }
-      // Leave the third visible row for Search. Keep scanning for duplicates.
-      if (_choices.length < 2) {
-        _choices.add(_Choice(entry, label));
+      if (_label(entry) != null) {
+        entries.add(entry);
       }
     }
+    // Leave the third visible row for Search. The text of a row depends on all
+    // of them, so that nobody takes it for one which isn't there.
+    final texts = _tellApart(entries);
+    for (final (index, entry) in entries.take(2).indexed) {
+      _choices.add(_Choice(entry, _label(entry)!, text: texts[index]));
+    }
     _request = (id: id, target: request, username: username);
+    final key = args['loginKey'] as Uint8List;
+    final (always, alwaysHint) = request.alwaysTexts(loc);
     return {
       'id': id,
-      'labels': _choices.map((choice) => choice.label).toList(),
+      'labels': _choices.map((choice) => choice.text).toList(),
+      'logins': [
+        for (final choice in _choices) ...[
+          autofillLoginHash(choice.reference.target!, key),
+        ],
+      ],
+      // One for each label, so that no login gets the permission of another one.
+      'permits': [
+        for (final choice in _choices) ...[
+          request.permit(choice.reference.target!),
+        ],
+      ],
+      'addresses': [
+        for (final choice in _choices) ...[
+          request.addresses(choice.reference.target!),
+        ],
+      ],
       'search': loc.autofillSearch,
       'clear': loc.clear,
       'hint': loc.autofillSearchHint,
@@ -356,16 +518,76 @@ class AndroidPopupSession {
       'warning': username
           ? loc.autofillWarning
           : loc.autofillPasswordOnlyWarning,
+      'oldWarning': loc.autofillOldWarning,
+      'changedWarning': loc.autofillChangedWarning,
       'requester': loc.autofillRequester,
       'destination': loc.autofillDestination,
       'target': target,
       'share': loc.autofillConfirmOnce,
-      'remember': loc.autofillRememberApp,
-      'rememberHint': loc.autofillRememberHint,
-      'shareAndRemember': loc.autofillShareAndRemember,
-      'rememberFailed': loc.autofillRememberFailed,
+      'always': always,
+      'alwaysHint': alwaysHint,
+      'shareAlways': loc.autofillShareAlways,
+      'rememberFailed': loc.autofillLinkFailed,
       'cancel': loc.cancel,
     };
+  }
+
+  /// The login of an old row, as the only search result. No result if it is
+  /// gone, or doesn't belong to the app or website any more.
+  @NonNls
+  Map<String, Object>? _find(
+    int id,
+    int revision,
+    String login,
+    Uint8List key,
+  ) {
+    final request = _request;
+    if (request == null || request.id != id || revision <= _revision) {
+      return null;
+    }
+    _revision = revision;
+    _results.clear();
+    final entry = request.target.findLogin(
+      _eligible(request.username),
+      login,
+      key,
+    );
+    final label = entry == null ? null : _label(entry);
+    if (entry != null && label != null) {
+      _results.add(_Choice(entry, label, destination: _saved(entry)));
+    }
+    return {
+      'rows': _results.map((result) => _row(request.target, result)).toList(),
+    };
+  }
+
+  /// A result for the protected window, which decides whether to ask.
+  @NonNls
+  static Map<String, Object> _row(
+    AndroidAutofillRequest target,
+    _Choice result,
+  ) {
+    final entry = result.reference.target!;
+    return {
+      'label': result.text,
+      'saved': result.destination!,
+      'permit': ?target.permit(entry),
+      if (target.isVerified(entry)) ...{
+        'verified': true,
+        'addresses': target.addresses(entry)!,
+      },
+      if (result.link != null) ...{'canRemember': true},
+    };
+  }
+
+  /// The app or website that can be added to [entry] after a confirmation.
+  String? _newLink(AndroidAutofillRequest target, KdbxEntry entry) {
+    if (readOnly ||
+        target.matchesPreview(entry) ||
+        !_bloc.canAddAutofillLink(entry.file)) {
+      return null;
+    }
+    return target.nativeLink ?? target.newWebsite(entry);
   }
 
   // Only the protected activity can request a search. Never send the query
@@ -379,54 +601,35 @@ class AndroidPopupSession {
     _revision = revision;
     _results.clear();
     final term = query.trim().toLowerCase();
-    final unique = <(String, String), _Choice?>{};
-    var refine = false;
+    final found = <KdbxEntry>[];
     if (term.isNotEmpty && query.length <= 128) {
       for (final entry in _eligible(request.username)) {
         if (!_contains(entry, KdbxKeyCommon.TITLE, term) &&
             !_contains(entry, KdbxKeyCommon.USER_NAME, term)) {
           continue;
         }
-        final label = _label(entry);
-        if (label == null) {
-          continue;
-        }
-        final destination = _saved(entry);
-        final key = (label, destination);
-        if (unique.containsKey(key)) {
-          unique[key] = null;
-          refine = true;
-        } else if (unique.length < 10) {
-          unique[key] = _Choice(
-            entry,
-            label,
-            destination: destination,
-            link:
-                !readOnly &&
-                    request.target.nativeLink != null &&
-                    !request.target.matchesPreview(entry) &&
-                    _bloc.canAddAutofillLink(entry.file)
-                ? request.target.nativeLink
-                : null,
-          );
-        } else {
-          refine = true;
+        if (_label(entry) != null) {
+          found.add(entry);
         }
       }
     }
-    _results.addAll(unique.values.whereType<_Choice>());
+    // Each row also shows where its login belongs.
+    final texts = _tellApart(found, place: _saved);
+    for (final (index, entry) in found.take(_searchRows).indexed) {
+      _results.add(
+        _Choice(
+          entry,
+          _label(entry)!,
+          text: texts[index],
+          destination: _saved(entry),
+          link: _newLink(request.target, entry),
+        ),
+      );
+    }
     return {
       'revision': revision,
-      'refine': refine,
-      'rows': [
-        for (final result in _results) ...[
-          {
-            'label': result.label,
-            'saved': result.destination!,
-            if (result.link != null) ...{'canRemember': true},
-          },
-        ],
-      ],
+      'refine': found.length > _searchRows,
+      'rows': _results.map((result) => _row(request.target, result)).toList(),
     };
   }
 
@@ -440,36 +643,106 @@ class AndroidPopupSession {
   static String _saved(KdbxEntry entry) =>
       AndroidAutofillRequest.savedDestinations(entry).take(3).join('\n');
 
+  static const _searchRows = 10;
+
+  /// The text of the row for each of [entries], which all have a [_label]. Those
+  /// with the same one in the same [place] show a second letter of the username.
+  /// If they still look the same, or if that doesn't help, they get a number.
   @NonNls
-  static String? _label(KdbxEntry entry) {
+  static List<String> _tellApart(
+    List<KdbxEntry> entries, {
+    String Function(KdbxEntry entry)? place,
+  }) {
+    final places = [
+      for (final entry in entries) ...[
+        place?.call(entry) ?? '',
+      ],
+    ];
+    final texts = [
+      for (final entry in entries) ...[
+        _label(entry)!,
+      ],
+    ];
+    Map<(String, String), List<int>> groups() {
+      final groups = <(String, String), List<int>>{};
+      for (final (index, text) in texts.indexed) {
+        groups.putIfAbsent((places[index], text), () => []).add(index);
+      }
+      return groups;
+    }
+
+    for (final same in groups().values) {
+      final longer = [
+        for (final index in same) ...[
+          _label(entries[index], letters: 2)!,
+        ],
+      ];
+      // Not a letter more than necessary.
+      if (longer.toSet().length > 1) {
+        for (final (position, index) in same.indexed) {
+          texts[index] = longer[position];
+        }
+      }
+    }
+    final found = groups();
+    final taken = found.keys.toSet();
+    for (final MapEntry(key: (place, text), value: same) in found.entries) {
+      if (same.length < 2) {
+        continue;
+      }
+      var number = 0;
+      for (final index in same) {
+        // A title can look like a number was added.
+        do {
+          number++;
+          texts[index] = '$text ($number)';
+        } while (!taken.add((place, texts[index])));
+      }
+    }
+    return texts;
+  }
+
+  /// What a row shows of [entry], or null if it can't have one. Shows [letters]
+  /// of the username, but never more than half of it.
+  // AutoFill rule: protected-names (docs/autofill/rules.md)
+  @NonNls
+  static String? _label(KdbxEntry entry, {int letters = 1}) {
     final title = entry.getString(KdbxKeyCommon.TITLE);
     final user = entry.getString(KdbxKeyCommon.USER_NAME);
     if (title == null || title is ProtectedValue) {
       return null;
     }
     final name = title.getText()?.trim() ?? '';
-    final unsafe = RegExp(r'[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069@]');
-    if (name.isEmpty ||
-        name.length > 48 ||
-        name.contains(RegExp(r'[/\\]')) ||
-        unsafe.hasMatch(name)) {
+    if (!AndroidAutofillRequest.canShowTitle(name)) {
       return null;
     }
     if (user == null || user is ProtectedValue) {
       return name;
     }
     final local = user.getText()?.split('@').first ?? '';
-    if (local.length < 3 || unsafe.hasMatch(local)) {
+    if (local.length < 3 || AndroidAutofillRequest.unsafe.hasMatch(local)) {
       return name;
     }
-    return '$name · ${String.fromCharCode(local.runes.first)}•••';
+    final runes = local.runes.toList();
+    // Some characters can't be seen.
+    final shown =
+        letters == 2 &&
+            runes.length >= 4 &&
+            _visible.hasMatch(String.fromCharCode(runes[1]))
+        ? 2
+        : 1;
+    return '$name · ${String.fromCharCodes(runes.take(shown))}•••';
   }
+
+  @NonNls
+  static final _visible = RegExp(r'[\p{L}\p{N}]', unicode: true);
 
   @NonNls
   Map<String, String>? _resolve(
     int id,
     int index, {
     int? revision,
+    bool confirmed = false,
     bool remember = false,
   }) {
     final request = _request;
@@ -482,8 +755,15 @@ class AndroidPopupSession {
       return null;
     }
     final choice = choices[index];
-    _clear();
     final entry = choice.reference.target;
+    if (revision != null &&
+        !confirmed &&
+        (entry == null ||
+            !request.target.isVerified(entry) &&
+                !request.target.isAllowed(entry))) {
+      return null;
+    }
+    _clear();
     if (entry == null ||
         !_eligible(request.username).any((item) => identical(item, entry)) ||
         (revision == null
@@ -530,18 +810,31 @@ class AndroidPopupSession {
         _saved(entry) != choice.destination) {
       return false;
     }
-    return _bloc.addAutofillLink(entry, pending.link);
+    return pending.link.startsWith(nonNls('https://'))
+        ? _bloc.addAutofillWebsite(entry, pending.link)
+        : _bloc.addAutofillLink(entry, pending.link);
   }
 }
 
 class _Choice {
-  _Choice(KdbxEntry entry, this.label, {this.destination, this.link})
-    : reference = WeakReference(entry),
-      modified = entry.times.lastModificationTime.get();
+  _Choice(
+    KdbxEntry entry,
+    this.label, {
+    String? text,
+    this.destination,
+    this.link,
+  }) : reference = WeakReference(entry),
+       text = text ?? label,
+       modified = entry.times.lastModificationTime.get();
 
   final WeakReference<KdbxEntry> reference;
   final DateTime? modified;
+
+  /// Of the entry alone, to notice if that changes.
   final String label;
+
+  /// What the row shows. It can differ if others look the same.
+  final String text;
   final String? destination;
   final String? link;
 }

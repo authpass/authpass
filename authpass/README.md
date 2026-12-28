@@ -86,6 +86,40 @@ docker run --rm --platform linux/amd64 debian:trixie bash -c '
 ```
 
 
+## Builds for testers
+
+Push a tag, usually on the newest commit of `main`. Its name says who gets the
+build:
+
+| Tag | Who gets it |
+|---|---|
+| `v1.2.3-internal.4` | The internal testers on Google Play |
+| `v1.2.3-beta.4` | The external testers on Google Play, TestFlight (iOS and macOS) and the Microsoft Store |
+| `v1.2.3` | Nobody. It marks a release, whose store builds the laptop uploads, see below |
+
+```shell
+git fetch --tags origin
+git tag --list 'v1.2.3-beta.*' # which number is next
+git tag v1.2.3-beta.4 origin/main
+git push origin v1.2.3-beta.4
+```
+
+* The version is the one in `pubspec.yaml`, and `CHANGELOG.md` needs a section
+  for it. The testers see those notes, except in the Microsoft Store.
+* The tag doesn't change the version in the app. Builds differ by their build
+  number, which belongs to the commit. An internal build becomes a beta if its
+  commit also gets a beta tag.
+* Apple and Google may review a beta first. Microsoft checks every build, for up
+  to three business days, and takes no other one meanwhile. The job
+  `microsoft-store` then fails. Run it again when the Store is free, for example
+  with `gh run rerun <run> --failed`.
+* External testers in the Microsoft Store are added by hand, in Partner Center
+  under Engage → Customer groups. TestFlight has a public link for each app.
+* If TestFlight already has a newer build, uploading an older one fails.
+* A beta tag puts nothing on data.authpass.app or web.authpass.app, and nothing
+  into the packages for Linux.
+* The workflows no longer use the `beta` branch.
+
 ## Releasing
 
 One day I have to automate this...

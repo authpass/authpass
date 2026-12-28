@@ -24,6 +24,35 @@ void main() {
   Map<String, Object?> decode(String json) =>
       jsonDecode(json) as Map<String, Object?>;
 
+  test('takes a request the platform has taken apart', () async {
+    NewPasskeyRequest create({
+      String rpId = 'example.com',
+      List<int> userHandle = const [1, 2, 3],
+      List<Uint8List> excluded = const [],
+    }) => NewPasskeyRequest(
+      rpId: rpId,
+      userHandle: Uint8List.fromList(userHandle),
+      username: 'anna',
+      algorithms: const [-7],
+      excluded: excluded,
+    );
+
+    final passkey = create().generate(username: 'anna');
+    expect(passkey.relyingParty, 'example.com');
+    expect(create().isSameAccount(passkey), isTrue);
+    expect(create(userHandle: [4]).isSameAccount(passkey), isFalse);
+    expect(create().excludes(passkey), isFalse);
+    expect(
+      create(excluded: [passkey.credentialId]).excludes(passkey),
+      isTrue,
+    );
+    // Without a challenge there is no client data to answer with.
+    await expectLater(create().respond(passkey), throwsStateError);
+    expect(() => create(rpId: ''), throwsFormatException);
+    expect(() => create(userHandle: []), throwsFormatException);
+    expect(() => create(userHandle: List.filled(65, 1)), throwsFormatException);
+  });
+
   test('answers with the new passkey', () async {
     final request = parse();
     final passkey = request.generate(username: 'anna');

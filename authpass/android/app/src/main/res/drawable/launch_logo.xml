@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by _tools/icons/make_icons.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+  <group
+      android:scaleX="0.05625"
+      android:scaleY="0.05625"
+      android:translateX="28.8"
+      android:translateY="36">
+    <path
+        android:fillColor="#626BC6"
+        android:pathData="M0.25,318.74L53.71,51.45C59.69,21.53 85.96,0 116.47,0L320,0L430.31,220.62C441.15,242.3 463.31,256 487.55,256L487.55,318.74Z" />
+    <path
+        android:fillColor="#3B4292"
+        android:pathData="M832,321.26L832,505.6C832,509.13 829.13,512 825.6,512L774.4,512C770.87,512 768,509.13 768,505.6L768,454.4C768,450.87 765.13,448 761.6,448L710.4,448C706.87,448 704,450.87 704,454.4L704,569.6C704,573.13 701.13,576 697.6,576L646.4,576C642.87,576 640,573.13 640,569.6L640,390.4C640,386.87 637.13,384 633.6,384L487.55,384C463.31,384 441.15,397.7 430.31,419.38L320,640L116.47,640C85.96,640 59.69,618.47 53.71,588.55L0.25,321.26Z" />
+    <path
+        android:fillColor="#9AA3F5"
+        android:pathData="M12.8,256L864,256C881.67,256 896,270.33 896,288L896,352C896,369.67 881.67,384 864,384L12.8,384L0.25,321.26C0.09,320.43 0.09,319.57 0.25,318.74Z" />
+  </group>
+</vector>

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
@@ -10,24 +12,30 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
+import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/screens/create_file.dart';
+import 'package:authpass/ui/screens/groups/selection_bar.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/android_autofill_settings.dart';
 import 'package:authpass/ui/widgets/android_timeouts.dart';
 import 'package:authpass/ui/widgets/android_vault_lock.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
+import 'package:authpass/ui/widgets/passphrase_card.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
-// Keep the test host on the same Material library as AuthPassApp.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
+import 'package:authpass/utils/passphrase.dart';
+import 'package:autofill_shared/credential_matcher.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
+import 'package:xml/xml.dart';
 
 import '../util/test_util.dart';
 import '../util/test_util.mocks.dart';
@@ -52,7 +60,13 @@ class _PromptSource extends Fake implements FileSource {
   String get displayName => 'Second vault';
 
   @override
-  String get displayPath => 'second.kdbx';
+  String get uuid => 'second';
+
+  @override
+  String location(AppLocalizations loc) => 'This device';
+
+  @override
+  String? saveNotice(AppLocalizations loc) => null;
 
   @override
   Future<void> contentPreCache() async {}
@@ -79,6 +93,15 @@ class _DraftBloc extends Fake implements KdbxBloc {
   @override
   final bool preserveOnLock;
 
+  /// Whether AuthPass must not load changes from elsewhere now.
+  bool Function()? holdsChanges;
+
+  @override
+  VoidCallback holdChangesWhile(bool Function() isBusy) {
+    holdsChanges = isBusy;
+    return () => holdsChanges = null;
+  }
+
   int cancellations = 0;
 
   @override
@@ -90,6 +113,21 @@ class _DraftBloc extends Fake implements KdbxBloc {
   bool verifyForResume(KdbxFile file, String password, Uint8List? keyFile) =>
       password == 'synthetic';
 }
+
+class _AppData extends Fake implements AppDataBloc {}
+
+final _usedBefore = AppData(
+  (b) => b.previousFiles.add(
+    OpenedFile(
+      (b) => b
+        ..uuid = 'synthetic'
+        ..sourceType = OpenedFilesSourceType.Local
+        ..sourcePath = '/synthetic.kdbx'
+        ..name = 'Synthetic'
+        ..lastOpenedAt = DateTime.utc(2026),
+    ),
+  ),
+);
 
 class _DraftDeps extends Fake implements Deps {
   _DraftDeps(this.kdbxBloc);
@@ -113,9 +151,27 @@ void main() {
   const identity = MethodChannel('app.authpass/autofill');
   const service = MethodChannel('codeux.design/autofill_service');
   const site = {'scheme': 'https', 'domain': 'login.example.com'};
+  final loginKey = Uint8List(32);
+  final permitKey = Uint8List(32)..first = 7;
   final sent = <MethodCall>[];
   late _Analytics analytics;
   late KdbxFile file;
+
+  String permit(KdbxEntry entry) =>
+      '${entry.uuid.uuid.substring(0, 2)}:'
+      '${autofillLoginHash(entry, permitKey)}';
+
+  /// What the native side knows about the app which is asking.
+  Map<String, Object> permission({
+    List<KdbxEntry> allowed = const [],
+    bool changed = false,
+    bool offered = true,
+  }) => {
+    'key': permitKey,
+    'offered': offered,
+    'allowed': allowed.map(permit).toList(),
+    'changed': changed,
+  };
 
   void request({
     String? package = 'com.android.chrome',
@@ -123,17 +179,29 @@ void main() {
     bool covered = true,
     List<Map<String, String?>> claims = const [site],
     bool? popupUsername,
+    KdbxEntry? tapped,
+    bool? old,
+    String? appName,
+    Map<String, Object>? permission,
+    bool accepted = true,
   }) {
     messenger.setMockMethodCallHandler(identity, (call) async {
       if (popupUsername != null && call.method == 'fill') {
         sent.add(call);
-        return true;
+        return accepted;
       }
       expect(call.method, 'getRequest');
       return {
+        'appName': appName,
+        'permission': permission,
         if (popupUsername != null) ...{
           'popupPicker': true,
           'username': popupUsername,
+          'loginKey': loginKey,
+        },
+        'old': old ?? tapped != null,
+        if (tapped != null) ...{
+          'login': autofillLoginHash(tapped, loginKey),
         },
         'requester': package,
         'trustedBrowser': trusted,
@@ -167,7 +235,7 @@ void main() {
     return entry;
   }
 
-  KdbxOpenedFile vault({bool enabled = true}) {
+  KdbxOpenedFile vault({bool enabled = true, KdbxFile? copy}) {
     return KdbxOpenedFile(
       fileSource: FileSourceUrl(
         Uri.parse('https://vault.example/'),
@@ -182,7 +250,7 @@ void main() {
           ..sourcePath = 'fixture'
           ..name = 'fixture',
       ),
-      kdbxFile: file,
+      kdbxFile: copy ?? file,
       kdbxFileContent: FileContent(Uint8List(0)),
     );
   }
@@ -214,18 +282,37 @@ void main() {
     Future<Object?> invoke(String method, Map<String, Object> args) async {
       final response = await messenger.handlePlatformMessage(
         channel.name,
-        channel.codec.encodeMethodCall(MethodCall(method, args)),
+        channel.codec.encodeMethodCall(
+          MethodCall(method, {
+            if (method == 'matches') ...{'loginKey': loginKey},
+            ...args,
+          }),
+        ),
         null,
       );
       return response == null ? null : channel.codec.decodeEnvelope(response);
     }
 
-    Future<Object?> menu(int id, {bool username = true}) => invoke('matches', {
+    Future<Object?> menu(
+      int id, {
+      bool username = true,
+      Map<String, Object>? permission,
+    }) => invoke('matches', {
       'id': id,
       'previews': true,
       'username': username,
       'requester': 'app.fixture.login',
       'webDomains': <Object>[],
+      'appName': 'Fixture',
+      'permission': ?permission,
+    });
+
+    Future<Object?> siteMenu(int id, [Object? website]) => invoke('matches', {
+      'id': id,
+      'requester': 'com.android.chrome',
+      'webDomains': [website ?? site],
+      'trustedBrowser': true,
+      'webTargetsCovered': true,
     });
 
     Future<Object?> choose(int id, int index) =>
@@ -274,12 +361,13 @@ void main() {
     Future<Object?> share(
       int id,
       int revision, {
+      int index = 0,
       bool confirmed = true,
       bool remember = false,
     }) => invoke('resolveSearch', {
       'id': id,
       'revision': revision,
-      'index': 0,
+      'index': index,
       'confirmed': confirmed,
       'remember': remember,
     });
@@ -330,6 +418,10 @@ void main() {
           providers: [
             Provider<KdbxBloc>.value(value: draft),
             Provider<Deps>.value(value: _DraftDeps(draft)),
+            // For creating a vault. This isn't the first one.
+            Provider<Analytics>.value(value: _Analytics()),
+            Provider<AppDataBloc>.value(value: _AppData()),
+            Provider<AppData>.value(value: _usedBefore),
           ],
           child: MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -376,13 +468,18 @@ void main() {
         _DraftBloc(OpenedKdbxFiles({}), preserveOnLock: false),
         const CreateFile(),
       );
+      final loc = AppLocalizationsEn();
+      await tester.ensureVisible(find.text(loc.passphraseOwn));
+      await tester.tap(find.text(loc.passphraseOwn));
+      await tester.pumpAndSettle();
       final fields = find.byType(EditableText);
-      final name = tester.widget<EditableText>(fields.first).controller.text;
+      final password = fields.first;
       final strength = find.byType(PasswordStrengthDisplay);
+      await tester.enterText(password, 'synthetic');
       await tester.enterText(fields.last, 'synthetic');
       await tester.tap(find.byTooltip(AppLocalizationsEn().passwordPlainText));
       await tester.pumpAndSettle();
-      expect(tester.widget<EditableText>(fields.last).obscureText, isFalse);
+      expect(tester.widget<EditableText>(password).obscureText, isFalse);
       expect(
         tester.widget<PasswordStrengthDisplay>(strength).strength,
         isNotNull,
@@ -390,10 +487,27 @@ void main() {
       final locked = lock.currentState!.lock(1);
       await tester.pumpAndSettle();
       await locked;
-      expect(tester.widget<EditableText>(fields.first).controller.text, name);
+      expect(tester.widget<EditableText>(password).controller.text, isEmpty);
+      expect(tester.widget<EditableText>(password).obscureText, isTrue);
       expect(tester.widget<EditableText>(fields.last).controller.text, isEmpty);
-      expect(tester.widget<EditableText>(fields.last).obscureText, isTrue);
       expect(tester.widget<PasswordStrengthDisplay>(strength).strength, isNull);
+    });
+
+    testWidgets('locking keeps the words which somebody writes down', (
+      tester,
+    ) async {
+      final lock = await hostLock(
+        tester,
+        _DraftBloc(OpenedKdbxFiles({}), preserveOnLock: false),
+        const CreateFile(),
+      );
+      Passphrase passphrase() =>
+          tester.widget<PassphraseCard>(find.byType(PassphraseCard)).passphrase;
+      final drawn = passphrase();
+      final locked = lock.currentState!.lock(1);
+      await tester.pumpAndSettle();
+      await locked;
+      expect(passphrase(), same(drawn));
     });
 
     testWidgets('draft authentication hides current and late snackbars', (
@@ -449,12 +563,12 @@ void main() {
       });
       expect(find.text('Second vault'), findsNothing);
       await tester.enterText(field, 'wrong');
-      await tester.tap(find.text('Continue'));
+      await tester.tap(find.text('Unlock'));
       await tester.pumpAndSettle();
       expect(allowed, isNull);
       expect(find.text('Second vault'), findsNothing);
       await tester.enterText(field, 'synthetic');
-      await tester.tap(find.text('Continue'));
+      await tester.tap(find.text('Unlock'));
       await tester.pumpAndSettle();
       await selection;
       expect(allowed, isTrue);
@@ -472,23 +586,58 @@ void main() {
       expect(find.text('Second vault'), findsNothing);
     });
 
-    testWidgets('a merge dialog can open after resuming a draft', (
+    testWidgets('Back still goes to Flutter after resuming a draft', (
       tester,
     ) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      var handlesBack = false;
+      const platform = SystemChannels.platform;
+      messenger.setMockMethodCallHandler(platform, (call) async {
+        if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+          handlesBack = call.arguments as bool;
+        }
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(platform, null));
       final lock = await hostLock(
         tester,
         _DraftBloc(files.value),
+        const PopScope(canPop: false, child: Scaffold(body: Text('Editor'))),
+      );
+      await tester.pumpAndSettle();
+      expect(handlesBack, isTrue);
+      final locked = lock.currentState!.lock(1);
+      await tester.pumpAndSettle();
+      await locked;
+      await tester.enterText(find.byType(TextFormField), 'synthetic');
+      await tester.tap(find.text('Unlock'));
+      await tester.pumpAndSettle();
+      expect(find.text('Editor'), findsOneWidget);
+      expect(handlesBack, isTrue);
+    });
+
+    testWidgets('a merge dialog can open after resuming a draft', (
+      tester,
+    ) async {
+      final bloc = _DraftBloc(files.value);
+      final lock = await hostLock(
+        tester,
+        bloc,
         const Scaffold(body: Text('Editor')),
       );
+      expect(bloc.holdsChanges!(), isFalse);
       final navigator = lock.currentState!.widget.navigatorKey;
       final locked = lock.currentState!.lock(1);
       await tester.pumpAndSettle();
       await locked;
       expect(find.text('Editor'), findsNothing);
+      // The vaults are still open, but nobody unlocked them.
+      expect(bloc.holdsChanges!(), isTrue);
       await tester.enterText(find.byType(TextFormField), 'synthetic');
-      await tester.tap(find.text('Continue'));
+      await tester.tap(find.text('Unlock'));
       await tester.pumpAndSettle();
       expect(find.text('Editor'), findsOneWidget);
+      expect(bloc.holdsChanges!(), isFalse);
       final dialog = showDialog<void>(
         context: navigator.currentState!.overlay!.context,
         builder: (_) => const AlertDialog(title: Text('Merged')),
@@ -505,10 +654,15 @@ void main() {
     ) async {
       const service = MethodChannel('codeux.design/autofill_service');
       var previews = false;
+      var inline = false;
+      bool? offerSave;
+      var refuse = true;
       var enabled = false;
-      addTearDown(() {
+      final allowed = ['app.fixture.login', 'app.fixture.gone'];
+      addTearDown(() async {
         messenger.setMockMethodCallHandler(channel, null);
         messenger.setMockMethodCallHandler(service, null);
+        await AndroidPopupSession.initialize();
       });
       messenger.setMockMethodCallHandler(service, (call) async {
         if (call.method == 'requestSetAutofillService') {
@@ -518,12 +672,47 @@ void main() {
         return enabled;
       });
       messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'session') {
+          return 'launcher';
+        }
         if (call.method == 'setPreviews') {
           previews = call.arguments as bool;
           return true;
         }
-        return previews;
+        if (call.method == 'setInline') {
+          // Android refuses while AuthPass is locked.
+          if (refuse) {
+            return false;
+          }
+          inline = call.arguments as bool;
+          return true;
+        }
+        if (call.method == 'offerSave') {
+          return offerSave;
+        }
+        if (call.method == 'setOfferSave') {
+          if (refuse) {
+            return false;
+          }
+          offerSave = call.arguments as bool;
+          return true;
+        }
+        if (call.method == 'allowedApps') {
+          return [
+            for (final app in allowed) ...[
+              {
+                'package': app,
+                'name': app == 'app.fixture.login' ? 'Fixture' : null,
+              },
+            ],
+          ];
+        }
+        if (call.method == 'removeAllowedApp') {
+          return !refuse && allowed.remove(call.arguments);
+        }
+        return call.method == 'inline' ? inline : previews;
       });
+      await AndroidPopupSession.initialize();
       final loc = AppLocalizationsEn();
       await tester.pumpWidget(
         MaterialApp(
@@ -547,6 +736,174 @@ void main() {
       await tester.tap(find.text(loc.androidAutofillPreviews));
       await tester.pumpAndSettle();
       expect(previews, isTrue);
+
+      expect(find.text(loc.autofillAllowedApps), findsOneWidget);
+      expect(find.text('app.fixture.login'), findsOneWidget);
+      // Android doesn't know the name of an app which is gone.
+      expect(find.text('app.fixture.gone'), findsOneWidget);
+      final remove = find.byTooltip(loc.autofillAllowedAppRemove('Fixture'));
+      await tester.ensureVisible(remove);
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+      expect(find.text(loc.autofillAllowedAppFailed), findsOneWidget);
+      expect(remove, findsOneWidget);
+      ScaffoldMessenger.of(tester.element(remove)).clearSnackBars();
+      await tester.pumpAndSettle();
+      refuse = false;
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+      expect(allowed, ['app.fixture.gone']);
+      expect(find.text('Fixture'), findsNothing);
+      final gone = find.byIcon(AppIcons.remove);
+      await tester.ensureVisible(gone);
+      await tester.tap(gone);
+      await tester.pumpAndSettle();
+      expect(find.text(loc.autofillAllowedApps), findsNothing);
+      refuse = true;
+
+      final keyboard = find.widgetWithText(
+        SwitchListTile,
+        loc.androidAutofillInline,
+      );
+      bool shown() => tester.widget<SwitchListTile>(keyboard).value;
+      expect(shown(), isFalse);
+      await tester.ensureVisible(keyboard);
+      await tester.tap(keyboard);
+      await tester.pumpAndSettle();
+      expect(find.text(loc.androidAutofillInlineFailed), findsOneWidget);
+      expect(shown(), isFalse);
+      refuse = false;
+      ScaffoldMessenger.of(tester.element(keyboard)).clearSnackBars();
+      await tester.pumpAndSettle();
+      await tester.tap(keyboard);
+      await tester.pumpAndSettle();
+      expect(inline, isTrue);
+      expect(shown(), isTrue);
+
+      final save = find.widgetWithText(SwitchListTile, loc.androidOfferSave);
+      bool offers() => tester.widget<SwitchListTile>(save).value;
+      expect(offers(), isFalse);
+      refuse = true;
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.text(loc.androidOfferSaveFailed), findsOneWidget);
+      expect(offers(), isFalse);
+      refuse = false;
+      ScaffoldMessenger.of(tester.element(save)).clearSnackBars();
+      await tester.pumpAndSettle();
+      for (final on in [true, false]) {
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        // Off is a choice too.
+        expect(offerSave, on);
+        expect(offers(), on);
+      }
+    });
+
+    testWidgets('passkeys turn on by choosing AuthPass again', (tester) async {
+      const service = MethodChannel('codeux.design/autofill_service');
+      final calls = <String>[];
+      var autofill = true;
+      var passkeys = false;
+      var chooses = false;
+      var choosesPasskeys = true;
+      addTearDown(() async {
+        messenger.setMockMethodCallHandler(channel, null);
+        messenger.setMockMethodCallHandler(service, null);
+        await AndroidPopupSession.initialize();
+      });
+      messenger.setMockMethodCallHandler(service, (call) async {
+        switch (call.method) {
+          case 'disableAutofillServices':
+            calls.add('disable');
+            autofill = false;
+          case 'requestSetAutofillService':
+            calls.add('request');
+            autofill = chooses;
+            passkeys = chooses && choosesPasskeys;
+            return chooses;
+          case 'getBrowserAutofillStatus':
+            return <Object>[];
+        }
+        return autofill;
+      });
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        switch (call.method) {
+          case 'session':
+            return 'launcher';
+          case 'passkeyStatus':
+            return passkeys;
+          case 'passkeySettings':
+            calls.add('settings');
+            return true;
+          case 'allowedApps':
+            return <Object>[];
+        }
+        return false;
+      });
+      await AndroidPopupSession.initialize();
+      final loc = AppLocalizationsEn();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const Scaffold(
+            body: SingleChildScrollView(child: AndroidAutofillSettings()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final row = find.widgetWithText(SwitchListTile, loc.passkeys);
+      bool shown() => tester.widget<SwitchListTile>(row).value;
+      Future<void> tapRow() async {
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+      }
+
+      expect(shown(), isFalse);
+
+      // Nothing happens to AutoFill before somebody agrees.
+      await tapRow();
+      expect(find.text(loc.androidPasskeysChooseBody), findsOneWidget);
+      Navigator.of(tester.element(row)).pop();
+      await tester.pumpAndSettle();
+      expect(calls, isEmpty);
+
+      await tapRow();
+      await tester.tap(find.text(loc.androidPasskeysChooseContinue));
+      await tester.pumpAndSettle();
+      expect(calls, ['disable', 'request']);
+      expect(find.text(loc.androidPasskeysNotChosen), findsOneWidget);
+      expect(find.text(loc.androidAutofillOff), findsOneWidget);
+      expect(shown(), isFalse);
+
+      // Then the page of Android has a switch for AuthPass.
+      calls.clear();
+      await tapRow();
+      expect(calls, ['settings']);
+
+      // Not every Android may turn on both.
+      calls.clear();
+      autofill = chooses = true;
+      choosesPasskeys = false;
+      await tapRow();
+      await tester.tap(find.text(loc.androidPasskeysChooseContinue));
+      await tester.pumpAndSettle();
+      expect(find.text(loc.androidPasskeysStillOff), findsOneWidget);
+      expect(shown(), isFalse);
+
+      calls.clear();
+      choosesPasskeys = true;
+      await tapRow();
+      await tester.tap(find.text(loc.androidPasskeysChooseContinue));
+      await tester.pumpAndSettle();
+      expect(calls, ['disable', 'request']);
+      expect(find.text(loc.androidAutofillOn), findsOneWidget);
+      expect(shown(), isTrue);
+
+      calls.clear();
+      await tapRow();
+      expect(calls, ['settings']);
     });
 
     testWidgets('only user input signals activity without sending text', (
@@ -616,6 +973,8 @@ void main() {
       ]) {
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text(choice));
+        await tester.pumpAndSettle();
         await tester.tap(find.text(choice));
         await tester.pumpAndSettle();
       }
@@ -648,6 +1007,113 @@ void main() {
       expect(await share(2, 1, remember: true), isNotNull);
       expect(await remember(2), isFalse);
       verifyNever(bloc.addAutofillLink(any, any));
+      // An app can be allowed, because that needs no write to the vault.
+      final other = file.body.rootGroup.entries.last;
+      await menu(3, permission: permission());
+      expect((await search(3, 1, 'other'))!['rows'], [
+        {'label': 'Other · s•••', 'saved': '', 'permit': permit(other)},
+      ]);
+      await siteMenu(4);
+      expect((await search(4, 1, 'other'))!['rows'], [
+        {'label': 'Other · s•••', 'saved': ''},
+      ]);
+    });
+
+    testWidgets('an old row finds its login again, with its new password', (
+      tester,
+    ) async {
+      final entry = add('Account', link);
+      await tester.pump();
+      final matches = await menu(1) as Map<Object?, Object?>;
+      final login = (matches['logins'] as List<Object?>).single as String;
+      // Any change ends the request, as the timeout does.
+      entry
+        ..setString(KdbxKeyCommon.TITLE, PlainValue('Renamed'))
+        ..setString(
+          KdbxKeyCommon.PASSWORD,
+          ProtectedValue.fromString('changed'),
+        );
+      await tester.pump();
+      expect(await choose(1, 0), isNull);
+
+      Future<Object?> find(int id, {String? hash}) => invoke('find', {
+        'id': id,
+        'revision': 1,
+        'login': hash ?? login,
+        'loginKey': loginKey,
+      });
+      expect(await find(1), isNull);
+      await menu(2);
+      expect(await find(2, hash: 'unknown'), {'rows': <Object>[]});
+      await menu(3);
+      expect(await find(3), {
+        'rows': [
+          {'label': 'Renamed · s•••', 'saved': link},
+        ],
+      });
+      expect(await share(3, 1, confirmed: false), isNull);
+      expect(await share(3, 1), {
+        'username': 'synthetic',
+        'password': 'changed',
+      });
+
+      entry.setString(
+        KdbxKeyCommon.URL,
+        PlainValue('androidapp://app.fixture.other'),
+      );
+      await tester.pump();
+      await menu(4);
+      expect(await find(4), {'rows': <Object>[]});
+    });
+
+    testWidgets('an old row chooses nothing from two copies of a vault', (
+      tester,
+    ) async {
+      final login = autofillLoginHash(add('Account', link), loginKey);
+      final copy = await tester.runAsync(
+        () async => file.kdbxFormat.read(await file.save(), file.credentials),
+      );
+      Future<Object?> find(int id) async {
+        await menu(id);
+        return invoke('find', {
+          'id': id,
+          'revision': 1,
+          'login': login,
+          'loginKey': loginKey,
+        });
+      }
+
+      await tester.pump();
+      final copied = copy!.body.rootGroup.entries.single;
+      expect(autofillLoginHash(copied, loginKey), login);
+      expect(((await find(1))! as Map)['rows'], hasLength(1));
+      final opened = [vault(), vault(copy: copy)];
+      files.add(
+        OpenedKdbxFiles({
+          for (final file in opened) ...{file.fileSource: file},
+        }),
+      );
+      await tester.pump();
+      expect(await find(2), {'rows': <Object>[]});
+    });
+
+    testWidgets('a search replaces the login of an old row', (tester) async {
+      final entry = add('Account', link);
+      add('Other');
+      await tester.pump();
+      await menu(1);
+      expect(
+        await invoke('find', {
+          'id': 1,
+          'revision': 1,
+          'login': autofillLoginHash(entry, loginKey),
+          'loginKey': loginKey,
+        }),
+        isNotNull,
+      );
+      expect((await search(1, 2, 'Other'))!['rows'], hasLength(1));
+      expect(await share(1, 1), isNull);
+      expect(await share(1, 2), isNotNull);
     });
 
     testWidgets('only commit the opted-in manual choice once', (tester) async {
@@ -784,24 +1250,281 @@ void main() {
     testWidgets('manual HTTPS choices still require explicit confirmation', (
       tester,
     ) async {
-      add('Other', 'androidapp://app.fixture.other');
+      final entry = add('Other', 'androidapp://app.fixture.other');
       when(bloc.canAddAutofillLink(file)).thenReturn(true);
+      when(bloc.addAutofillWebsite(any, any)).thenAnswer((_) async => true);
       await tester.pump();
-      await invoke('matches', {
-        'id': 1,
-        'requester': 'com.android.chrome',
-        'webDomains': [site],
-        'trustedBrowser': true,
-        'webTargetsCovered': true,
-      });
+      final matches = await siteMenu(1) as Map<Object?, Object?>;
+      final loc = AppLocalizationsEn();
+      expect(matches['always'], 'Always allow on login.example.com');
+      expect(matches['alwaysHint'], loc.autofillAlwaysWebsiteHint);
       final result = await search(1, 1, 'other');
       expect(result!['rows'], [
-        {'label': 'Other · s•••', 'saved': 'androidapp://app.fixture.other'},
+        {
+          'label': 'Other · s•••',
+          'saved': 'androidapp://app.fixture.other',
+          'canRemember': true,
+        },
+      ]);
+      expect(await share(1, 1, confirmed: false, remember: true), isNull);
+      expect(await remember(1), isFalse);
+      expect(await share(1, 1, remember: true), {'password': 'dummy'});
+      expect(await remember(1), isTrue);
+      verify(
+        bloc.addAutofillWebsite(entry, 'https://login.example.com'),
+      ).called(1);
+      verifyNever(bloc.addAutofillLink(any, any));
+    });
+
+    testWidgets('a website is never offered for a login of another domain', (
+      tester,
+    ) async {
+      when(bloc.canAddAutofillLink(file)).thenReturn(true);
+      Future<bool> offered(int id, List<String> urls) async {
+        final entry = add('Account $id');
+        for (final (index, url) in urls.indexed) {
+          entry.setString(KdbxKey('KP2A_URL_$index'), PlainValue(url));
+        }
+        await tester.pump();
+        await siteMenu(id);
+        final rows = (await search(id, 1, 'account $id'))!['rows']! as List;
+        return (rows.single as Map)['canRemember'] == true;
+      }
+
+      expect(await offered(1, []), isTrue);
+      expect(await offered(2, ['https://www.example.com/path']), isTrue);
+      expect(await offered(3, ['http://example.com:8080']), isTrue);
+      expect(await offered(4, ['https://example.org']), isFalse);
+      // One look at the first website is not enough.
+      expect(
+        await offered(5, ['https://example.com', 'https://example.org']),
+        isFalse,
+      );
+      expect(await offered(6, ['login.example.com.evil.test']), isFalse);
+      // Nobody can tell what this stands for.
+      expect(await offered(7, ['{REF:A@I:00}']), isFalse);
+      final hidden = add('Hidden')
+        ..setString(
+          KdbxKeyCommon.URL,
+          ProtectedValue.fromString('https://example.org'),
+        );
+      await tester.pump();
+      await siteMenu(8);
+      expect((await search(8, 1, 'hidden'))!['rows'], [
+        {'label': 'Hidden · s•••', 'saved': ''},
+      ]);
+      expect(hidden.autofillUrls, hasLength(1));
+    });
+
+    testWidgets('a website which the vault would refuse is not offered', (
+      tester,
+    ) async {
+      when(bloc.canAddAutofillLink(file)).thenReturn(true);
+      add('Account');
+      await tester.pump();
+      for (final (index, (host, offered)) in const [
+        ('login.example.com', true),
+        ('xn--bcher-kva.example', false),
+        ('192.168.1.1', false),
+      ].indexed) {
+        await siteMenu(index, {'scheme': 'https', 'domain': host});
+        final rows = (await search(index, 1, 'account'))!['rows']! as List;
+        expect((rows.single as Map)['canRemember'] == true, offered);
+      }
+    });
+
+    testWidgets('the search fills a verified website without a question', (
+      tester,
+    ) async {
+      add('Exact', 'https://login.example.com/path');
+      add('Related', 'https://www.example.com');
+      await tester.pump();
+      await siteMenu(1);
+      expect((await search(1, 1, 'exact'))!['rows'], [
+        {
+          'label': 'Exact · s•••',
+          'saved': 'https://login.example.com',
+          'verified': true,
+          'addresses': ['https://login.example.com'],
+        },
+      ]);
+      expect(await share(1, 1, confirmed: false), {'password': 'dummy'});
+      await siteMenu(2);
+      await search(2, 1, 'related');
+      expect(await share(2, 1, confirmed: false), isNull);
+      expect(await share(2, 1), {'password': 'dummy'});
+    });
+
+    testWidgets('the native side gets every address to check a website', (
+      tester,
+    ) async {
+      final entry = add('Account', 'https://login.example.com/path');
+      // The window shows only the first three.
+      for (final (index, host) in const ['a', 'b', 'c'].indexed) {
+        entry.setString(
+          KdbxKey('KP2A_URL_$index'),
+          PlainValue('https://$host.example.com'),
+        );
+      }
+      entry
+        ..setString(KdbxKeyCommon.URL, PlainValue('https://d.example.com'))
+        ..setString(
+          KdbxKey('KP2A_URL_3'),
+          PlainValue('https://login.example.com/path'),
+        );
+      await tester.pump();
+      final matches =
+          await invoke('matches', {
+                'id': 1,
+                'previews': true,
+                'requester': 'com.android.chrome',
+                'webDomains': [site],
+                'trustedBrowser': true,
+                'webTargetsCovered': true,
+              })
+              as Map<Object?, Object?>;
+      expect(matches['labels'], ['Account · s•••']);
+      final addresses = (matches['addresses']! as List).single as List;
+      expect(addresses, hasLength(5));
+      expect(addresses, contains('https://login.example.com'));
+      final row = ((await search(1, 1, 'account'))!['rows']! as List).single;
+      row as Map;
+      expect(row['saved'], isNot(contains('login.example.com')));
+      expect(row['verified'], isTrue);
+      expect(row['addresses'], addresses);
+
+      final app = await menu(2) as Map<Object?, Object?>;
+      expect(app['addresses'], isEmpty);
+    });
+
+    testWidgets('an allowed login matches its app without a link', (
+      tester,
+    ) async {
+      final entry = add('Allowed');
+      add('Other');
+      await tester.pump();
+      final allowed = permission(allowed: [entry]);
+      final matches =
+          await menu(1, permission: allowed) as Map<Object?, Object?>;
+      expect(matches['labels'], ['Allowed · s•••']);
+      expect(matches['permits'], [permit(entry)]);
+      expect(matches['always'], 'Always allow in Fixture');
+      expect(await choose(1, 0), isNotNull);
+
+      await menu(2, permission: allowed);
+      expect((await search(2, 1, 'allowed'))!['rows'], [
+        {'label': 'Allowed · s•••', 'saved': '', 'permit': permit(entry)},
+      ]);
+      expect(await share(2, 1, confirmed: false), isNotNull);
+      await menu(3, permission: allowed);
+      await search(3, 1, 'other');
+      expect(await share(3, 1, confirmed: false), isNull);
+      expect(await share(3, 1), isNotNull);
+
+      // An old suggestion still finds it, and none does once it is removed.
+      Future<Object?> find(int id) => invoke('find', {
+        'id': id,
+        'revision': 1,
+        'login': autofillLoginHash(entry, loginKey),
+        'loginKey': loginKey,
+      });
+      await menu(4, permission: allowed);
+      expect(((await find(4))! as Map)['rows'], hasLength(1));
+      final removed =
+          await menu(5, permission: permission()) as Map<Object?, Object?>;
+      expect(removed['labels'], isEmpty);
+      expect(await find(5), {'rows': <Object>[]});
+    });
+
+    testWidgets('a login with a similar id or none is not allowed', (
+      tester,
+    ) async {
+      final entry = add('Allowed');
+      // Only logins which start like an allowed one are hashed.
+      final id = entry.uuid.toBytes()..[15] ^= 1;
+      final similar = add('Similar');
+      similar.node.getElement('UUID')!.innerText = base64.encode(id);
+      final damaged = add('Damaged');
+      damaged.node.getElement('UUID')!.children.clear();
+      expect(similar.uuid, isNot(entry.uuid));
+      expect(permit(similar).split(':').first, permit(entry).split(':').first);
+      expect(damaged.uuid.uuid, isEmpty);
+      await tester.pump();
+      for (final (id, allowed, labels) in [
+        (1, [entry], ['Allowed · s•••']),
+        (2, <KdbxEntry>[], <String>[]),
+      ]) {
+        final matches =
+            await menu(id, permission: permission(allowed: allowed))
+                as Map<Object?, Object?>;
+        expect(matches['labels'], labels);
+      }
+    });
+
+    testWidgets('logins without an id never share a permission', (
+      tester,
+    ) async {
+      for (final (index, damage) in <void Function(XmlElement)>[
+        (id) => id.children.clear(),
+        (id) => id.remove(),
+        (id) => id.innerText = KdbxUuid.NIL.uuid,
+      ].indexed) {
+        final entry = add('Damaged $index', link);
+        damage(entry.node.getElement('UUID')!);
+        final linked = add('Linked $index', link);
+        // They are no duplicates for the vault, so AutoFill still uses it.
+        expect(file.findDuplicateUuidObjects(), isEmpty);
+        await tester.pump();
+        final forged = {
+          ...permission(allowed: [linked]),
+          'allowed': [
+            permit(linked),
+            '--:${autofillLoginHash(entry, permitKey)}',
+            'AA:${autofillLoginHash(entry, permitKey)}',
+          ],
+        };
+        final matches =
+            await menu(index, permission: forged) as Map<Object?, Object?>;
+        expect(matches['labels'], [
+          'Damaged $index · s•••',
+          'Linked $index · s•••',
+        ]);
+        // The second one stays with its own login.
+        expect(matches['permits'], [null, permit(linked)]);
+        final result = await search(index, 1, 'damaged $index');
+        expect(result!['rows'], [
+          {'label': 'Damaged $index · s•••', 'saved': link},
+        ]);
+        expect(await share(index, 1, confirmed: false), isNull);
+        expect(await share(index, 1), isNotNull);
+        for (final done in [entry, linked]) {
+          done.removeString(KdbxKeyCommon.URL);
+        }
+      }
+    });
+
+    testWidgets('a browser never uses the permission of an app', (
+      tester,
+    ) async {
+      final entry = add('Allowed');
+      await tester.pump();
+      final matches =
+          await invoke('matches', {
+                'id': 1,
+                'previews': true,
+                'requester': 'com.android.chrome',
+                'webDomains': [site],
+                'trustedBrowser': true,
+                'webTargetsCovered': true,
+                'permission': permission(allowed: [entry]),
+              })
+              as Map<Object?, Object?>;
+      expect(matches['labels'], isEmpty);
+      expect(matches['permits'], isEmpty);
+      expect((await search(1, 1, 'allowed'))!['rows'], [
+        {'label': 'Allowed · s•••', 'saved': ''},
       ]);
       expect(await share(1, 1, confirmed: false), isNull);
-      expect(await share(1, 1, remember: true), {'password': 'dummy'});
-      expect(await remember(1), isFalse);
-      verifyNever(bloc.addAutofillLink(any, any));
     });
 
     testWidgets(
@@ -880,10 +1603,126 @@ void main() {
       ]);
       add('Alpha', link);
       await tester.pump();
-      expect((await menu(3) as Map<Object?, Object?>)['labels'], isEmpty);
+      // The other one isn't in the menu, but in the search.
+      expect((await menu(3) as Map<Object?, Object?>)['labels'], [
+        'Alpha · s••• (1)',
+        'Beta · s•••',
+      ]);
     });
 
-    testWidgets('edit, close, exclusion and indistinguishable labels', (
+    group('rows that look the same', () {
+      KdbxEntry login(String username, {String title = 'Shop', String? url}) =>
+          add(title, url ?? link)
+            ..setString(KdbxKeyCommon.USER_NAME, PlainValue(username))
+            ..setString(
+              KdbxKeyCommon.PASSWORD,
+              ProtectedValue.fromString('of $username'),
+            );
+
+      var id = 0;
+
+      Future<Map<Object?, Object?>> open() async {
+        // A change of the vault closes the menu.
+        await pumpEventQueue();
+        return await menu(++id) as Map<Object?, Object?>;
+      }
+
+      Future<Object?> labels() async => (await open())['labels'];
+
+      Future<List<Object?>> found(String query) async {
+        await open();
+        final rows = (await search(id, 1, query))!['rows']! as List<Object?>;
+        return [
+          for (final row in rows) ...[
+            (row! as Map<Object?, Object?>)['label'],
+          ],
+        ];
+      }
+
+      for (final (names, expected) in [
+        (['anna', 'andy'], ['a••• (1)', 'a••• (2)']),
+        (['anna', 'alex'], ['an•••', 'al•••']),
+        (['anna', 'berta'], ['a•••', 'b•••']),
+        // Never more than half of a name.
+        (['ann', 'alex'], ['a•••', 'al•••']),
+        (['ann', 'alf'], ['a••• (1)', 'a••• (2)']),
+        // Nobody could see the difference.
+        (['a\u200bnna', 'a\u200cnna'], ['a••• (1)', 'a••• (2)']),
+        (['anna@one.example', 'anna@two.example'], ['a••• (1)', 'a••• (2)']),
+        (['😀😀nna', '😀😁nna'], ['😀••• (1)', '😀••• (2)']),
+      ]) {
+        test('${names.join(', ')} can be told apart', () async {
+          names.forEach(login);
+          final texts = expected.map((text) => 'Shop · $text');
+          expect(await labels(), texts);
+          expect(await found('shop'), texts);
+        });
+      }
+
+      test('only those that need it get a number', () async {
+        ['anna', 'alex', 'andy', 'berta'].forEach(login);
+        final texts = [
+          'Shop · an••• (1)',
+          'Shop · al•••',
+          'Shop · an••• (2)',
+          'Shop · b•••',
+        ];
+        expect(await labels(), texts.take(2));
+        expect(await found('shop'), texts);
+      });
+
+      test('get a number without a username to show', () async {
+        login('an');
+        login('bo');
+        expect(await labels(), ['Shop (1)', 'Shop (2)']);
+      });
+
+      test('never get the text of another title', () async {
+        login('an', title: 'Shop (1)');
+        login('an');
+        login('bo');
+        expect(await found('shop'), ['Shop (1)', 'Shop (2)', 'Shop (3)']);
+      });
+
+      test('need nothing if they show different addresses', () async {
+        login('anna');
+        login('alex', url: 'https://other.example');
+        expect(await found('shop'), ['Shop · a•••', 'Shop · a•••']);
+      });
+
+      test('fill the login which was chosen', () async {
+        login('anna');
+        login('andy');
+        for (final (index, name) in ['anna', 'andy'].indexed) {
+          await open();
+          expect(await choose(id, index), {
+            'username': name,
+            'password': 'of $name',
+          });
+          await open();
+          await search(id, 1, 'shop');
+          expect(await share(id, 1, index: index), {
+            'username': name,
+            'password': 'of $name',
+          });
+        }
+      });
+
+      test('are found up to a limit', () async {
+        for (var i = 0; i < 10; i++) {
+          login('anna');
+        }
+        await open();
+        expect((await search(id, 1, 'shop'))!['refine'], isFalse);
+        login('anna');
+        await open();
+        final results = await search(id, 1, 'shop');
+        expect(results!['refine'], isTrue);
+        expect(results['rows'], hasLength(10));
+      });
+    });
+
+    testWidgets('edit, close, exclusion and equal labels', (
       tester,
     ) async {
       final entry = add('Solo', link);
@@ -904,10 +1743,17 @@ void main() {
       files.add(open);
       add('Solo', link);
       await tester.pump();
-      expect((await menu(6) as Map<Object?, Object?>)['labels'], isEmpty);
-      final ambiguous = await search(6, 1, 'solo');
-      expect(ambiguous!['rows'], isEmpty);
-      expect(ambiguous['refine'], isTrue);
+      const labels = ['Solo · s••• (1)', 'Solo · s••• (2)'];
+      expect((await menu(6) as Map<Object?, Object?>)['labels'], labels);
+      final results = await search(6, 1, 'solo');
+      expect(results!['rows'], [
+        for (final label in labels) ...[
+          {'label': label, 'saved': link},
+        ],
+      ]);
+      expect(results['refine'], isFalse);
+      // An edit still invalidates the row.
+      entry.setString(KdbxKeyCommon.TITLE, PlainValue('Renamed'));
       expect(await share(6, 1), isNull);
     });
 
@@ -934,7 +1780,11 @@ void main() {
     });
   });
 
-  Future<void> picker(WidgetTester tester, {bool enabled = true}) async {
+  Future<void> picker(
+    WidgetTester tester, {
+    bool enabled = true,
+    AppNavigation? navigation,
+  }) async {
     final bloc = MockKdbxBloc();
     final opened = vault(enabled: enabled);
     when(bloc.fileForKdbxFile(any)).thenReturn(opened);
@@ -942,6 +1792,7 @@ void main() {
     when(
       bloc.openedFiles,
     ).thenReturn(OpenedKdbxFiles({opened.fileSource: opened}));
+    when(bloc.offlineCopies).thenReturn(ValueNotifier({}));
     final data = AppData((b) => b.fetchWebsiteIcons = false);
     final cloud = _Cloud();
     addTearDown(cloud.cloudStatus.close);
@@ -966,6 +1817,7 @@ void main() {
               kdbxBloc: bloc,
               openedKdbxFiles: [file],
               isAutofillSelector: true,
+              navigation: navigation,
               onEntrySelected: (_, type) =>
                   expect(type, EntrySelectionType.passiveHighlight),
             ),
@@ -1025,6 +1877,27 @@ void main() {
     expect(find.byType(PasswordEntryTile), findsOneWidget);
   });
 
+  testWidgets('the picker changes nothing in the vault', (tester) async {
+    lockedRequest();
+    add('Manual choice');
+    final navigation = AppNavigation();
+    addTearDown(navigation.dispose);
+    await picker(tester, navigation: navigation);
+    final row = find.byType(PasswordEntryTile);
+    final changes = file.dirtyObjects.length;
+    await tester.tap(row, buttons: kSecondaryButton);
+    await tester.pumpAndSettle();
+    await tester.longPress(row);
+    await tester.pumpAndSettle();
+    final loc = AppLocalizationsEn();
+    expect(find.text(loc.moveToAction), findsNothing);
+    expect(find.text(loc.trashAction), findsNothing);
+    expect(find.byType(SelectionBar), findsNothing);
+    expect(find.byTooltip(loc.selectionStop), findsNothing);
+    expect(navigation.isSelecting, isFalse);
+    expect(file.dirtyObjects, hasLength(changes));
+  });
+
   testWidgets('unlock picker retries consent and sends only the password', (
     tester,
   ) async {
@@ -1034,6 +1907,8 @@ void main() {
       'androidapp://app.example.reader',
     ).removeString(KdbxKeyCommon.USER_NAME);
     await picker(tester);
+    // Copying a password would go around the confirmation.
+    expect(find.byIcon(AppIcons.copy), findsNothing);
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
     expect(
@@ -1126,6 +2001,289 @@ void main() {
     });
   });
 
+  testWidgets('an old suggestion asks for its login after unlock', (
+    tester,
+  ) async {
+    final loc = AppLocalizationsEn();
+    add('Other', 'https://login.example.com');
+    final entry = add('Account', 'https://login.example.com');
+    request(popupUsername: true, tapped: entry);
+    await picker(tester);
+    // An exact website fills without a question only from a new suggestion.
+    expect(sent, isEmpty);
+    expect(find.text(loc.autofillOldWarning), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Account'),
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+    expect(find.byType(PasswordEntryTile), findsNWidgets(2));
+    // The list behind it belongs to the same old suggestion.
+    await tester.tap(find.text('Other'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+    expect(find.text(loc.autofillOldWarning), findsOneWidget);
+    await tester.tap(find.text('Share once'));
+    await tester.pumpAndSettle();
+    expect(sent.single.method, 'fill');
+  });
+
+  testWidgets('an old suggestion of an app keeps the usual warning', (
+    tester,
+  ) async {
+    const link = 'androidapp://app.example.reader';
+    final entry = add('Account', link);
+    request(
+      package: 'app.example.reader',
+      trusted: false,
+      claims: [],
+      popupUsername: true,
+      tapped: entry,
+    );
+    await picker(tester);
+    expect(find.text(AppLocalizationsEn().autofillWarning), findsOneWidget);
+    await tester.tap(find.text('Share once'));
+    await tester.pumpAndSettle();
+    expect(sent.single.arguments, {
+      'username': 'synthetic',
+      'password': 'dummy',
+    });
+  });
+
+  void appRequest(Map<String, Object> permission, {KdbxEntry? tapped}) =>
+      request(
+        package: 'app.example.reader',
+        trusted: false,
+        claims: [],
+        popupUsername: true,
+        appName: 'Reader',
+        permission: permission,
+        tapped: tapped,
+      );
+
+  testWidgets('an allowed login fills after an unlock without a question', (
+    tester,
+  ) async {
+    final entry = add('Account');
+    add('Other');
+    appRequest(permission(allowed: [entry]));
+    await picker(tester);
+    // It counts as a match, although nothing links it to the app.
+    expect(find.byType(PasswordEntryTile), findsOneWidget);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(sent.single.arguments, {
+      'username': 'synthetic',
+      'password': 'dummy',
+      // The native side checks the certificate again.
+      'allowed': permit(entry),
+    });
+  });
+
+  testWidgets('always allow is off, and only sent after sharing', (
+    tester,
+  ) async {
+    final loc = AppLocalizationsEn();
+    final entry = add('Account');
+    appRequest(permission());
+    await picker(tester);
+    for (final accept in [false, true]) {
+      await tester.tap(find.text('Account'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reader'), findsOneWidget);
+      expect(find.text('app.example.reader'), findsOneWidget);
+      final box = find.byType(CheckboxListTile);
+      expect(tester.widget<CheckboxListTile>(box).value, isFalse);
+      expect(find.text(loc.autofillConfirmOnce), findsOneWidget);
+      await tester.ensureVisible(box);
+      await tester.tap(find.text('Always allow in Reader'));
+      await tester.pumpAndSettle();
+      expect(sent, isEmpty);
+      await tester.tap(
+        find.text(accept ? loc.autofillShareAlways : loc.cancel),
+      );
+      await tester.pumpAndSettle();
+    }
+    expect(sent.single.arguments, {
+      'username': 'synthetic',
+      'password': 'dummy',
+      'always': permit(entry),
+    });
+  });
+
+  testWidgets('an app with another certificate asks with a warning', (
+    tester,
+  ) async {
+    add('Account', 'androidapp://app.example.reader');
+    appRequest(permission(changed: true));
+    await picker(tester);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(AppLocalizationsEn().autofillChangedWarning),
+      findsOneWidget,
+    );
+    expect(find.byType(CheckboxListTile), findsOneWidget);
+    expect(sent, isEmpty);
+    await tester.tap(find.text('Share once'));
+    await tester.pumpAndSettle();
+    expect(sent.single.arguments, {
+      'username': 'synthetic',
+      'password': 'dummy',
+    });
+  });
+
+  testWidgets('an old suggestion asks although its login is allowed', (
+    tester,
+  ) async {
+    final entry = add('Account');
+    appRequest(permission(allowed: [entry]), tapped: entry);
+    await picker(tester);
+    expect(sent, isEmpty);
+    expect(find.text(AppLocalizationsEn().autofillOldWarning), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsNothing);
+    await tester.tap(find.text('Share once'));
+    await tester.pumpAndSettle();
+    expect(sent.single.arguments, {
+      'username': 'synthetic',
+      'password': 'dummy',
+    });
+  });
+
+  testWidgets('an old search asks after an unlock too', (tester) async {
+    final entry = add('Account');
+    request(
+      package: 'app.example.reader',
+      trusted: false,
+      claims: [],
+      popupUsername: true,
+      permission: permission(allowed: [entry]),
+      old: true,
+    );
+    await picker(tester);
+    expect(find.byType(AlertDialog), findsNothing);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(find.text(AppLocalizationsEn().autofillOldWarning), findsOneWidget);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('an app that cannot be recognized has no checkbox', (
+    tester,
+  ) async {
+    add('Account');
+    appRequest(permission(offered: false));
+    await picker(tester);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsNothing);
+  });
+
+  testWidgets('a login without an id has no checkbox', (tester) async {
+    add('Account').node.getElement('UUID')!.children.clear();
+    appRequest(permission());
+    await picker(tester);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CheckboxListTile), findsNothing);
+    await tester.tap(find.text('Share once'));
+    await tester.pumpAndSettle();
+    expect(sent.single.arguments, {
+      'username': 'synthetic',
+      'password': 'dummy',
+    });
+  });
+
+  testWidgets('a website cannot be added after an unlock', (tester) async {
+    add('Account');
+    request(popupUsername: true, permission: permission());
+    await picker(tester);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsNothing);
+  });
+
+  testWidgets('a fill refused by the native side is no submission', (
+    tester,
+  ) async {
+    final entry = add('Account');
+    request(
+      package: 'app.example.reader',
+      trusted: false,
+      claims: [],
+      popupUsername: true,
+      permission: permission(allowed: [entry]),
+      accepted: false,
+    );
+    await picker(tester);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(analytics.outcomes, [AutofillOutcome.unavailable]);
+  });
+
+  testWidgets('an old suggestion without its login shows the list', (
+    tester,
+  ) async {
+    final moved = add('Moved', 'https://other.example.com');
+    request(popupUsername: true, tapped: moved);
+    await picker(tester);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Moved'), findsOneWidget);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('an old suggestion never leaves an excluded vault', (
+    tester,
+  ) async {
+    final entry = add('Account', 'https://login.example.com');
+    request(popupUsername: true, tapped: entry);
+    await picker(tester, enabled: false);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('an old suggestion ignores the recycle bin', (tester) async {
+    final entry = add('Account', 'https://login.example.com');
+    request(popupUsername: true, tapped: entry);
+    file.deleteEntry(entry);
+    await picker(tester);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(sent, isEmpty);
+  });
+
+  testWidgets('an old suggestion fills nothing after an edit', (tester) async {
+    final entry = add('Account', 'https://login.example.com');
+    entry.times.lastModificationTime.set(DateTime.utc(2025));
+    request(popupUsername: true, tapped: entry);
+    await picker(tester);
+    entry.setString(
+      KdbxKeyCommon.PASSWORD,
+      ProtectedValue.fromString('changed'),
+    );
+    await tester.tap(find.text('Share once'));
+    await tester.pumpAndSettle();
+    expect(sent, isEmpty);
+  });
+
+  test('the hash of a login depends on the key and the login', () {
+    final entry = add('Account');
+    final hash = autofillLoginHash(entry, loginKey);
+    expect(autofillLoginHash(entry, loginKey), hash);
+    expect(
+      autofillLoginHash(entry, Uint8List(32)..first = 1),
+      isNot(hash),
+    );
+    expect(autofillLoginHash(add('Account'), loginKey), isNot(hash));
+  });
+
   testWidgets('a refresh rebuilds Android URL matches', (tester) async {
     request();
     final removed = add('Obsolete', 'https://login.example.com');
@@ -1147,7 +2305,7 @@ void main() {
     add('Account new');
     add('Unrelated');
     await picker(tester);
-    await tester.tap(find.byIcon(Icons.search));
+    await tester.tap(find.byIcon(AppIcons.search));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(EditableText), 'Account');
     await tester.pumpAndSettle();
@@ -1182,7 +2340,10 @@ void main() {
       add('Other');
       add('Account', 'https://login.example.com/');
       await picker(tester);
-      expect(find.byType(EditableText), findsNothing);
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        isEmpty,
+      );
       expect(find.byType(PasswordEntryTile), findsNWidgets(2));
       await tester.tap(find.text('Account'));
       await tester.pumpAndSettle();
@@ -1248,9 +2409,8 @@ void main() {
       );
       add('Other');
       await picker(tester);
-      expect(find.byType(EditableText), findsNothing);
       expect(find.byType(PasswordEntryTile), findsNWidgets(2));
-      await tester.tap(find.byIcon(Icons.search));
+      await tester.tap(find.byIcon(AppIcons.search));
       await tester.pumpAndSettle();
       expect(find.byType(EditableText), findsOneWidget);
       await tester.enterText(find.byType(EditableText), 'login');

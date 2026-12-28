@@ -1,9 +1,10 @@
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/widgets/savefile/save_file.dart';
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class SaveFileAsDialogButton extends StatelessWidget {
@@ -19,7 +20,14 @@ class SaveFileAsDialogButton extends StatelessWidget {
   final OnSave? onSave;
   final bool includeLocal;
 
-  void _showBottomModal(BuildContext context) {
+  /// Lets somebody choose where else to save [file], but not in [without].
+  static void show(
+    BuildContext context, {
+    required KdbxOpenedFile file,
+    OnSave? onSave,
+    bool includeLocal = false,
+    CloudStorageProvider? without,
+  }) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -38,7 +46,13 @@ class SaveFileAsDialogButton extends StatelessWidget {
                 controller: scrollController,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  children: _getItems(context),
+                  children: _getItems(
+                    context,
+                    file: file,
+                    onSave: onSave,
+                    includeLocal: includeLocal,
+                    without: without,
+                  ),
                 ),
               ),
             ),
@@ -48,7 +62,13 @@ class SaveFileAsDialogButton extends StatelessWidget {
     );
   }
 
-  List<Widget> _getItems(BuildContext context) {
+  static List<Widget> _getItems(
+    BuildContext context, {
+    required KdbxOpenedFile file,
+    required OnSave? onSave,
+    required bool includeLocal,
+    required CloudStorageProvider? without,
+  }) {
     final cloudStorageBloc = context.watch<CloudStorageBloc>();
     final loc = AppLocalizations.of(context);
     return [
@@ -57,37 +77,50 @@ class SaveFileAsDialogButton extends StatelessWidget {
           title: loc.saveAs,
           file: file,
           onSave: (fileFuture) {
-            Navigator.of(context).pop();
+            // The user can close the sheet before the file picker opens.
+            if (context.mounted &&
+                (ModalRoute.of(context)?.isCurrent ?? false)) {
+              Navigator.of(context).pop();
+            }
             onSave?.call(fileFuture);
           },
-          icon: const FaIcon(FontAwesomeIcons.hardDrive),
+          icon: const Icon(AppIcons.localFile),
           subtitle: loc.saveAsEntryLocalFile,
         ),
-      ...cloudStorageBloc.availableCloudStorage.map(
-        (cs) => SaveFileAs(
-          title: loc.saveAs,
-          file: file,
-          onSave: (saveFuture) {
-            Navigator.of(context).pop();
-            onSave?.call(saveFuture);
-          },
-          cs: cs,
-        ),
-      ),
+      ...cloudStorageBloc.availableCloudStorage
+          .where((cs) => cs != without)
+          .map(
+            (cs) => SaveFileAs(
+              title: loc.saveAs,
+              file: file,
+              onSave: (saveFuture) {
+                Navigator.of(context).pop();
+                onSave?.call(saveFuture);
+              },
+              cs: cs,
+            ),
+          ),
     ];
   }
+
+  void _show(BuildContext context) => show(
+    context,
+    file: file,
+    onSave: onSave,
+    includeLocal: includeLocal,
+  );
 
   @override
   Widget build(BuildContext context) {
     if (child != null) {
       return TextButton(
-        onPressed: () => _showBottomModal(context),
+        onPressed: () => _show(context),
         child: child!,
       );
     }
     return IconButton(
-      icon: const Icon(Icons.more_vert),
-      onPressed: () => _showBottomModal(context),
+      icon: const Icon(AppIcons.more),
+      onPressed: () => _show(context),
     );
   }
 }

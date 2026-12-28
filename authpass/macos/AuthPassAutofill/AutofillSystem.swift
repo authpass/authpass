@@ -36,7 +36,7 @@ enum AutofillSystem {
 
   /// Apple documents neither this key nor the notification below. Sleep and the
   /// unlocked time do not depend on them.
-  private static func isScreenLocked() -> Bool {
+  static func isScreenLocked() -> Bool {
     let session = CGSessionCopyCurrentDictionary() as? [String: Any]
     return session?["CGSSessionScreenIsLocked"] as? Bool ?? false
   }
@@ -65,8 +65,13 @@ enum AutofillSystem {
 
   private static var screenLockObserver: ScreenLockObserver?
 
+  /// Nil if this build has no app group.
+  static func makePresence() -> (any PresenceCheck)? {
+    AutofillFiles.appGroup.map { TouchIDPresence(accessGroup: $0) }
+  }
+
   /// The app of AuthPass.app/Contents/PlugIns/AuthPassAutofill.appex.
-  private static var app: URL {
+  static var app: URL {
     Bundle.main.bundleURL
       .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
   }
@@ -119,7 +124,7 @@ final class EngineReader: VaultReader {
 
   func call(_ method: String, _ arguments: [String: Any]) async throws -> Any? {
     do {
-      return try await engine.invoke(method, arguments)
+      return Self.fromDart(try await engine.invoke(method, arguments.mapValues(Self.toDart)))
     } catch AutofillEngineError.dart(let code, _) {
       // Without the message, which may name an entry or a file.
       throw ReaderError(code: code)
@@ -128,5 +133,24 @@ final class EngineReader: VaultReader {
 
   func stop() {
     engine.stop()
+  }
+
+  // Flutter has a type of its own for bytes. Nothing outside knows about it.
+
+  private static func toDart(_ value: Any) -> Any {
+    switch value {
+    case let bytes as Data: return FlutterStandardTypedData(bytes: bytes)
+    case let list as [Data]: return list.map { FlutterStandardTypedData(bytes: $0) }
+    default: return value
+    }
+  }
+
+  private static func fromDart(_ answer: Any?) -> Any? {
+    switch answer {
+    case let bytes as FlutterStandardTypedData: return bytes.data
+    case let fields as [String: Any]: return fields.mapValues { fromDart($0) ?? $0 }
+    case let list as [Any]: return list.map { fromDart($0) ?? $0 }
+    default: return answer
+    }
   }
 }

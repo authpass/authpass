@@ -9,11 +9,11 @@ import unittest
 from ios_integration_test import run
 
 
-# Stands in for `flutter test`. Each run takes the next step of the plan.
+# Stands in for Flutter. Each run takes the next step of the plan.
 FAKE = '''
 import os, subprocess, sys, time
-folder, *plan = sys.argv[1:-1]
-report = sys.argv[-1].split("json:")[1]
+folder, *plan = sys.argv[1:]
+report = plan.pop().split("json:")[1]
 runs = os.path.join(folder, "runs")
 with open(runs, "a") as f:
     f.write("x")

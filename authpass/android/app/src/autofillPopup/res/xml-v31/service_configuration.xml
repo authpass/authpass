@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <autofill-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:settingsActivity="design.codeux.autofill_service.SettingsActivity">
+    android:settingsActivity="design.codeux.autofill_service.SettingsActivity"
+    android:supportsInlineSuggestions="true">
     <!-- Mirror the plugin's service_configuration except for stable Firefox.
          GeckoView supplies the focused form through native autofill. Android's
          compatibility bridge can request the whole page before Gecko has focus,

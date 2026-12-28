@@ -4,9 +4,9 @@ import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/dialog_utils.dart';
-import 'package:flutter/material.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 final _logger = Logger('duplicate_uuid_repair');
@@ -217,16 +217,13 @@ class _DuplicateUuidWatcherState extends State<DuplicateUuidWatcher> {
   bool _asking = false;
 
   @override
-  void initState() {
-    super.initState();
-    // a file which was open before this widget was mounted - the usual case,
-    // since unlocking is what navigates here.
-    _scheduleAsk();
-  }
-
-  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // a file which was open before this widget was mounted - the usual case,
+    // since unlocking is what navigates here. Depending on the route also calls
+    // this once nothing covers it anymore, see [_routeIsInFront].
+    ModalRoute.of(context);
+    _scheduleAsk();
     // and a file queued while we are up: one opened later, one whose remote
     // content turns out to have duplicates the cached content did not, or one
     // handed back because the dialog about it was destroyed unanswered.
@@ -257,8 +254,8 @@ class _DuplicateUuidWatcherState extends State<DuplicateUuidWatcher> {
     binding.scheduleFrame();
   }
 
-  /// Whether this watcher's route is still part of the navigator's history,
-  /// and so whether it is the one which should be asking.
+  /// Whether this watcher's route is in front, and so whether it is the one
+  /// which should be asking.
   ///
   /// Unlocking a second database over an open one does not replace the
   /// scaffold it starts from: the select file screen is *pushed* over it
@@ -268,10 +265,10 @@ class _DuplicateUuidWatcherState extends State<DuplicateUuidWatcher> {
   /// disposed as soon as the new one has finished animating in, and an answer
   /// into a dead element.
   ///
-  /// `isActive` turns false as soon as the route leaves the history, which is
-  /// well before it is disposed. Deliberately not `isCurrent`: a watcher with
-  /// the entry details screen pushed over it is still the right one to ask.
-  bool get _routeIsStaying => ModalRoute.of(context)?.isActive ?? true;
+  /// `isCurrent` turns false as soon as the route leaves the history, which is
+  /// well before it is disposed. It is also false while something covers the
+  /// route, for example the `PractiseScreen`. The file stays queued until then.
+  bool get _routeIsInFront => ModalRoute.of(context)?.isCurrent ?? true;
 
   Future<void> _askAboutPendingFiles() async {
     if (_asking) {
@@ -285,7 +282,7 @@ class _DuplicateUuidWatcherState extends State<DuplicateUuidWatcher> {
       // back up here: a file is only handed back when the route it was asked
       // from has gone, and that is this same condition, so the pass ends and
       // the watcher which replaces us gets the file instead.
-      while (mounted && _routeIsStaying) {
+      while (mounted && _routeIsInFront) {
         final fileSource = kdbxBloc.takePendingDuplicateUuidReport();
         if (fileSource == null) {
           return;

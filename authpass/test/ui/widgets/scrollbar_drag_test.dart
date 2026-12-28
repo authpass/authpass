@@ -1,7 +1,7 @@
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 Widget _app({
   required Widget child,

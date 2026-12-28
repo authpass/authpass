@@ -1,0 +1,69 @@
+name: android native tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  # Runs the tests of any branch by hand, whatever it changed.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new push to a PR replaces its older run. On main, a run finishes, and only
+  # the newest of the waiting ones follows. It also checks what the others would
+  # have checked, see ci-changes.yml. Runs by hand are on their own.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main') || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Gradle ran out of memory with the 2 GB of android/gradle.properties, which are
+# meant for a laptop. The runners have enough for more.
+env:
+  GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4G
+
+jobs:
+  changes:
+    if: github.event_name != 'workflow_dispatch'
+    uses: ./.github/workflows/ci-changes.yml
+    permissions:
+      contents: read
+      actions: read
+
+  # Needs no secrets, so it also runs for a fork.
+  kotlin_test:
+    needs: changes
+    if: >-
+      !cancelled() && (github.event_name == 'workflow_dispatch' ||
+      contains(fromJSON(needs.changes.outputs.suites || '[]'), 'kotlin'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@v4
+      # Robolectric downloads Android by itself, outside of Gradle's cache.
+      - name: Cache Android for Robolectric
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('authpass/android/app/build.gradle') }}
+          restore-keys: robolectric-
+      - name: Install Flutter
+        run: DEPS=~/deps ./authpass/_tools/install_flutter.sh
+      - name: Run the Kotlin tests
+        run: FLUTTER=~/deps/flutter/bin/flutter ./authpass/_tools/test-android-native.sh
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: kotlin-test-report
+          path: authpass/build/app/reports/tests

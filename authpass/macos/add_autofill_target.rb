@@ -23,8 +23,10 @@ EMBED_PHASE = 'Embed App Extensions'
 # Compiled from the iOS extension, so both platforms run the same code.
 SHARED_DIR = '../ios/AuthPassAutofill'
 SHARED_SOURCES = %w[AutofillEngine.swift].freeze
-# Compiled from the iOS app into the macOS app.
-SHARED_APP_SOURCE = '../ios/Runner/AutofillIdentityChannel.swift'
+# Compiled into the extension and into the app, which talk to each other.
+CONNECTION_DIR = 'Shared'
+# The app's own side of AutoFill. The first one comes from the iOS app.
+APP_SOURCES = %w[../ios/Runner/AutofillIdentityChannel.swift Runner/PasskeyListener.swift].freeze
 
 project = Xcodeproj::Project.open('Runner.xcodeproj')
 app = project.targets.find { |t| t.name == 'Runner' } or raise 'Runner target not found'
@@ -140,15 +142,24 @@ end
 
 # --- the app's side of it ------------------------------------------------------------
 
-raise "missing #{SHARED_APP_SOURCE}" unless File.exist?(SHARED_APP_SOURCE)
+connection = Dir.glob("#{CONNECTION_DIR}/*.swift").sort
+raise 'no connection sources' if connection.empty?
 
-project.files.select { |f| f.path&.end_with?(File.basename(SHARED_APP_SOURCE)) }.each do |file|
-  app.source_build_phase.remove_file_reference(file)
-  file.remove_from_project
-end
 runner = project.main_group.children.find { |g| g.display_name == 'Runner' }
-channel = runner.new_reference("../#{SHARED_APP_SOURCE}")
-app.source_build_phase.add_file_reference(channel)
+connection.each do |path|
+  target.add_file_references([group.new_reference("../#{path}")])
+end
+(APP_SOURCES + connection).each do |path|
+  raise "missing #{path}" unless File.exist?(path)
+
+  # Only what the app has, not the reference the extension just got.
+  runner.files.select { |f| f.path && File.basename(f.path) == File.basename(path) }.each do |file|
+    app.source_build_phase.remove_file_reference(file)
+    file.remove_from_project
+  end
+  inside = path.delete_prefix('Runner/')
+  app.source_build_phase.add_file_reference(runner.new_reference(inside == path ? "../#{path}" : inside))
+end
 
 # --- embed into the app ------------------------------------------------------------
 

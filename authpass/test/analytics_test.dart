@@ -11,12 +11,13 @@ import 'package:authpass/env/env.dart';
 import 'package:authpass/env/fdroid.dart';
 import 'package:authpass/env/web.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
-import 'package:authpass/ui/screens/preferences.dart';
-import 'package:flutter/material.dart';
+import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/ui/screens/settings/security_settings.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
 
 final info = AppInfo(
   (b) => b
@@ -138,6 +139,9 @@ void main() {
     a.events.trackAutofillMirror(success: false);
     a.events.trackAutofillFilter(matched: true);
     a.events.trackAutofillSelect();
+    a.events
+      ..trackAutofillSave(success: true)
+      ..trackAutofillSave(success: false);
     await pumpEventQueue();
     expect(hits.map((hit) => hit.bodyFields['e_a']), [
       'launch',
@@ -151,6 +155,8 @@ void main() {
       'mirror',
       'match',
       'selected',
+      'save',
+      'save',
     ]);
     expect(hits.map((hit) => hit.bodyFields['e_n']), [
       'upgrade',
@@ -164,6 +170,8 @@ void main() {
       'failure',
       'found',
       null,
+      'saved',
+      'failed',
     ]);
     for (final hit in hits) {
       expect(hit.url.toString(), 'https://stats.invalid/matomo.php');
@@ -187,6 +195,7 @@ void main() {
             'e_a',
             'e_n',
             for (var i = 1; i <= 6; i++) 'dimension$i',
+            if (Platform.isLinux) ...['dimension7', 'dimension8'],
           ]),
         ),
       );
@@ -213,6 +222,78 @@ void main() {
       ]);
     },
   );
+
+  test('what AuthPass Cloud has is a fixed name', () async {
+    final analytics = create();
+    await analytics.start(AppData());
+    CloudVaultsFound.values.forEach(analytics.trackCloudVaults);
+    await pumpEventQueue();
+    expect(
+      hits
+          .map((hit) => hit.bodyFields)
+          .where((fields) => fields['e_c'] == 'cloud')
+          .map((fields) => '${fields['e_a']} ${fields['e_n']}'),
+      ['vaults none', 'vaults one', 'vaults several', 'vaults failed'],
+    );
+  });
+
+  test('steps of the first vault are fixed names', () async {
+    final analytics = create();
+    await analytics.start(AppData((b) => b..onboardingStep = 'typeWords'));
+    analytics.trackOnboarding(OnboardingStep.words, OnboardingOutcome.seen);
+    analytics.trackOnboarding(
+      OnboardingStep.typeWords,
+      OnboardingOutcome.doneWithHelp,
+    );
+    await pumpEventQueue();
+    expect(
+      hits
+          .skip(1)
+          .map((hit) => hit.bodyFields)
+          .map((fields) => (fields['e_c'], fields['e_a'], fields['e_n'])),
+      [
+        ('onboarding', 'stopped', 'typeWords'),
+        ('onboarding', 'words', 'seen'),
+        ('onboarding', 'typeWords', 'doneWithHelp'),
+      ],
+    );
+
+    hits.clear();
+    final unknown = create();
+    await unknown.start(AppData((b) => b..onboardingStep = 'private'));
+    await pumpEventQueue();
+    expect(hits.map((hit) => hit.bodyFields['e_a']), ['launch']);
+  });
+
+  test('what is done after a while has fixed names, too', () async {
+    final analytics = create();
+    await analytics.start(AppData());
+    analytics.trackOnboardingCheck(OnboardingCheck.after7days, [
+      OnboardingStep.firstLogin,
+      OnboardingStep.secondPlace,
+    ]);
+    await pumpEventQueue();
+    expect(
+      hits.skip(1).map((hit) => (hit.bodyFields['e_a'], hit.bodyFields['e_n'])),
+      [
+        ('after7days', 'opened'),
+        ('after7days', 'firstLogin'),
+        ('after7days', 'secondPlace'),
+      ],
+    );
+  });
+
+  test('no step is sent after the opt-out', () async {
+    preference.enabled = false;
+    final analytics = create();
+    await analytics.start(AppData((b) => b..onboardingStep = 'words'));
+    analytics.trackOnboarding(OnboardingStep.words, OnboardingOutcome.done);
+    analytics.trackOnboardingCheck(OnboardingCheck.after28days, [
+      OnboardingStep.firstLogin,
+    ]);
+    await pumpEventQueue();
+    expect(hits, isEmpty);
+  });
 
   test('unrecognized build, installer and branch names are discarded', () {
     final dimensions = releaseDimensions(
@@ -542,7 +623,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<SwitchListTile>(tile).value, isFalse);
     expect(find.textContaining('Could not save'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.save));
+    await tester.tap(find.byIcon(AppIcons.save));
     await tester.pumpAndSettle();
     expect(preference.writes, [false, false]);
     expect(find.textContaining('Could not save'), findsNothing);
@@ -553,7 +634,7 @@ void main() {
     expect(a.enabled.value, isFalse);
     expect(await preference.isEnabled(), isFalse);
     expect(find.textContaining('Could not save'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.save));
+    await tester.tap(find.byIcon(AppIcons.save));
     await tester.pumpAndSettle();
     expect(preference.writes, [false, false, true, true]);
     expect(a.enabled.value, isTrue);

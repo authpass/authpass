@@ -65,7 +65,9 @@ void main() {
   test('every fill prompts even immediately after pairing', () async {
     expect(await presence.pair(Frequency.every, 'Personal'), isTrue);
     expect(await presence.fill(origin), isTrue);
-    expect(await presence.fill(origin), isTrue);
+    expect(reason, isNot(contains('one-time code')));
+    expect(await presence.fill(origin, code: true), isTrue);
+    expect(reason, allOf(contains('one-time code'), contains(origin)));
     expect(prompts, 3);
   });
 
@@ -79,6 +81,21 @@ void main() {
     expect(reason, contains('Never'));
     expect(await presence.fill(origin), isTrue);
     expect(prompts, 2);
+  });
+
+  test('always asks, whatever is set for filling', () async {
+    for (final frequency in Frequency.values) {
+      expect(await presence.pair(frequency, 'Personal'), isTrue);
+      prompts = 0;
+      expect(await presence.always('Save this'), isTrue);
+      expect(await presence.always('Save this'), isTrue);
+      expect(reason, 'Save this');
+      expect(prompts, 2);
+      authenticate = () async => false;
+      expect(await presence.always('Save this'), isFalse);
+      expect(presence.failed, isTrue);
+      authenticate = () async => true;
+    }
   });
 
   test('only loosening the setting requires a fresh check', () async {

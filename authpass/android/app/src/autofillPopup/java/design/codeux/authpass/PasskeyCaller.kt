@@ -54,7 +54,7 @@ internal fun assetLinksAllow(json: String, packageName: String, certificates: Se
     }
 }
 
-private fun sha256(signature: Signature) =
+internal fun sha256(signature: Signature) =
     MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())
 
 internal fun fingerprint(digest: ByteArray) = digest.joinToString(":") { "%02X".format(it) }

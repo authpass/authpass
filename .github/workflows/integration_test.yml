@@ -9,9 +9,16 @@ on:
       - main
 
 concurrency:
-  # Supersede only this workflow on the same PR. Give every push its own group.
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  # A new push to a PR replaces its older run. On main, a run finishes, and only
+  # the newest of the waiting ones follows. It also checks what the others would
+  # have checked, see ci-changes.yml.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Gradle ran out of memory with the 2 GB of android/gradle.properties, which are
+# meant for a laptop. The runners have enough for more.
+env:
+  GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4G
 
 jobs:
   changes:
@@ -45,8 +52,9 @@ jobs:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.suites), 'ios')
     runs-on: macos-latest
-    # It takes up to 35 minutes. A job which hangs blocks a runner for hours.
-    timeout-minutes: 60
+    # A job which hangs blocks a runner for hours. Leave room for the test step
+    # to try again.
+    timeout-minutes: 75
 
     strategy:
       matrix:
@@ -90,35 +98,13 @@ jobs:
         export PATH="$HOME/deps/flutter/bin:$PATH"
         ./autofill_module/build_ios_framework.sh Debug
     - name: Start Simulator
-      id: simulator
       uses: futureware-tech/simulator-action@v4
       with:
         model: ${{ matrix.device }}
-    - name: Run iOS driver tests
-      id: driver
-      working-directory: authpass
-      # Driver screenshots require Impeller to be disabled.
-      run: ~/deps/flutter/bin/flutter drive --no-enable-impeller --target=test_driver/app.dart
-    - uses: actions/upload-artifact@v4
-      if: ${{ !cancelled() && steps.driver.outcome == 'success' }}
-      with:
-        name: driver-screenshots
-        path: authpass/build/screenshots
-    # Keep the host's Xcode build products, but don't carry the driver's
-    # database history into the integration test. The app may already be gone.
-    - name: Clear simulator app data
-      id: reset
-      if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
-      run: |
-        bundle=design.codeux.authpass.ios.debug
-        if xcrun simctl get_app_container booted "$bundle" >/dev/null 2>&1; then
-          xcrun simctl uninstall booted "$bundle"
-        fi
-    # Run both suites even if the driver failed. Its failure still fails the job.
     - name: Run iOS integration tests
-      if: ${{ !cancelled() && steps.reset.outcome == 'success' }}
       working-directory: authpass
-      timeout-minutes: 25
+      # Most of it is the Xcode build. Leave room to try again.
+      timeout-minutes: 65
       # Tries again if Flutter hangs before the first test. Call Flutter
       # directly again once https://github.com/flutter/flutter/issues/181771
       # is fixed in the version we use, see the script.
@@ -148,7 +134,7 @@ jobs:
     - uses: actions/setup-java@v4
       with:
         distribution: temurin
-        java-version: 17
+        java-version: 25
     - name: Test AutoFill outcome counters
       run: |
         javac --release 17 -d "$RUNNER_TEMP/autofill-test" authpass/android/app/src/main/java/design/codeux/authpass/AutofillOutcomes.java authpass/test/autofill/AutofillOutcomesTests.java

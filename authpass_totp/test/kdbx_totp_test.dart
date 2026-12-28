@@ -64,9 +64,23 @@ void main() {
   });
 
   test('a broken preferred token never falls through to a stale one', () {
-    entry.setString(KdbxTotp.otp, PlainValue(''));
     entry.setString(KdbxTotp.legacy, PlainValue('MZXW6'));
-    expect(() => KdbxTotp.read(entry), throwsFormatException);
+    for (final broken in [' ', 'otpauth://totp/test', '!']) {
+      entry.setString(KdbxTotp.otp, ProtectedValue.fromString(broken));
+      expect(() => KdbxTotp.read(entry), throwsFormatException);
+    }
     expect(KdbxTotp.readField(entry.getString, KdbxTotp.legacy).digits, 6);
+  });
+
+  test('an empty field is like a missing one', () {
+    for (final empty in [PlainValue(''), ProtectedValue.fromString('')]) {
+      entry.setString(KdbxTotp.seed, null);
+      entry.setString(KdbxTotp.otp, empty);
+      entry.setString(KdbxTotp.legacy, empty);
+      expect(KdbxTotp.read(entry), isNull);
+      entry.setString(KdbxTotp.seed, ProtectedValue.fromString('MZXW6'));
+      expect(KdbxTotp.preferredField(entry.getString), KdbxTotp.seed);
+      expect(KdbxTotp.read(entry)!.digits, 6);
+    }
   });
 }

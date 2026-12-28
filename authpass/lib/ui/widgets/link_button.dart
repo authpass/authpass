@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class LinkButton extends StatelessWidget {
   const LinkButton({
@@ -23,7 +23,7 @@ class LinkButton extends StatelessWidget {
         ? TextButton(
             onPressed: onPressed,
             style: TextButton.styleFrom(
-              foregroundColor: theme.primaryColor,
+              foregroundColor: theme.colorScheme.primary,
               padding: padding,
               tapTargetSize: materialTapTargetSize,
             ),
@@ -34,7 +34,7 @@ class LinkButton extends StatelessWidget {
             icon: icon!,
             label: child,
             style: TextButton.styleFrom(
-              foregroundColor: theme.primaryColor,
+              foregroundColor: theme.colorScheme.primary,
               padding: padding,
               tapTargetSize: materialTapTargetSize,
             ),

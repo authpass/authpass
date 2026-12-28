@@ -12,6 +12,8 @@ on:
 
 permissions:
   contents: read
+  # To find the last successful run on main.
+  actions: read
 
 jobs:
   changes:
@@ -31,15 +33,25 @@ jobs:
       - name: Select jobs for this diff
         id: select
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          # A push can include more commits than the shallow checkout.
+          # On main, a newer run replaces a waiting one. Compare with the last
+          # commit where this workflow succeeded, so that no change is left out.
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            workflow="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .workflow_id)" &&
+              BASE="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?branch=main&event=push&status=success&per_page=30" \
+                --jq "[.workflow_runs[] | select(.run_number < $GITHUB_RUN_NUMBER)][0].head_sha // empty")" ||
+              BASE=
+            echo "Last successful commit: ${BASE:-unknown, running everything}"
+          fi
+          # It can be older than the shallow checkout.
           if [[ "$BASE" =~ ^[0-9a-f]{40}$ && "$BASE" != 0000000000000000000000000000000000000000 ]] &&
              ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
             git fetch --no-tags --filter=blob:none --depth=1 origin "$BASE" || echo "Base unavailable"
           fi
           python3 .github/ci/suites.py
-      # Only the integration workflow opts in, so the four callers run this once.
+      # Only the integration workflow opts in, so the callers run this only once.
       - name: Test Windows VM scripts offline
         if: inputs.check_windows_vm && contains(fromJSON(steps.select.outputs.suites), 'windows_vm')
         run: |

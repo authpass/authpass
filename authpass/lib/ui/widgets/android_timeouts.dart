@@ -1,8 +1,8 @@
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
-// Match the Material library used by PreferencesScreen.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
+import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/ui/widgets/choice_tile.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 class AndroidTimeouts extends StatefulWidget {
@@ -42,38 +42,17 @@ class _AndroidTimeoutsState extends State<AndroidTimeouts> {
           30 => loc.timeoutHalfMinute,
           _ => loc.timeoutMinutes(seconds ~/ 60),
         };
-        return ListTile(
-          leading: Icon(inactivity ? Icons.lock_clock : Icons.timer_outlined),
-          title: Text(title),
-          subtitle: Text(label(current)),
-          onTap: () async {
-            final choice = await showDialog<int>(
-              context: context,
-              builder: (context) => SimpleDialog(
-                title: Text(title),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
-                    child: Text(inactivity ? loc.idleLockHelp : loc.reuseHelp),
-                  ),
-                  for (final option in options.cast<int>()) ...[
-                    ListTile(
-                      selected: current == option,
-                      leading: Icon(
-                        current == option
-                            ? Icons.radio_button_checked
-                            : Icons.radio_button_unchecked,
-                      ),
-                      title: Text(label(option)),
-                      onTap: () => Navigator.pop(context, option),
-                    ),
-                  ],
-                ],
-              ),
-            );
-            if (!context.mounted || choice == null || choice == current) {
-              return;
-            }
+        return ChoiceTile<int>(
+          icon: inactivity ? AppIcons.lockTimer : AppIcons.timer,
+          title: title,
+          help: inactivity ? loc.idleLockHelp : loc.reuseHelp,
+          value: current,
+          choices: [
+            for (final option in {...options.cast<int>(), current}) ...[
+              Choice(option, label(option)),
+            ],
+          ],
+          onChanged: (choice) async {
             final newIdle = inactivity ? choice : idle;
             final newReuse = inactivity ? reuse : choice;
             final ok = await AndroidPopupSession.setTimeouts(newIdle, newReuse);

@@ -14,6 +14,10 @@ adopt-info: authpass
 #grade: devel # must be 'stable' to release into candidate/stable channels
 grade: stable
 confinement: strict
+# The tarball below contains only x64 programs.
+architectures:
+  - build-on: [amd64]
+    build-for: [amd64]
 
 parts:
   authpass:
@@ -22,9 +26,8 @@ parts:
     override-pull: |
       snapcraftctl pull
       snapcraftctl set-version $(cat version.txt)
-    stage-packages:
-      - libegl-mesa0
-      - libkeybinder-3.0-0
+    # No stage-packages: the gnome extension brings GTK, Mesa and libsecret. A
+    # second copy of Mesa doesn't match its drivers, and AuthPass can't start.
 
 apps:
   authpass:
@@ -34,7 +37,7 @@ apps:
       - opengl
       - home
       - network
+      # The browser returns to AuthPass after signing in to Google Drive.
+      - network-bind
       - password-manager-service
       - removable-media
-    environment:
-      __EGL_VENDOR_LIBRARY_DIRS: $SNAP/usr/share/glvnd/egl_vendor.d/

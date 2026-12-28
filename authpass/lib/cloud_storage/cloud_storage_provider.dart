@@ -4,6 +4,7 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
+import 'package:authpass/cloud_storage/oauth_redirect.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/path_util.dart';
 import 'package:built_collection/built_collection.dart';
@@ -35,6 +36,19 @@ class LoadFileException extends ExceptionWithMessage implements Exception {
   LoadFileException(super.message);
 }
 
+/// The user has to sign in to the cloud storage, for the first time or again.
+/// AuthPass Cloud has its own exception for this.
+class StorageSignInRequiredException extends LoadFileException {
+  StorageSignInRequiredException(super.message);
+}
+
+/// The storage answered that it has a problem itself. See `isServerTrouble` for
+/// those which have their own exception for this.
+class StorageServerException extends LoadFileException {
+  StorageServerException(int statusCode)
+    : super('The server has a problem ($statusCode).'); // NON-NLS
+}
+
 class LoadFileNotFoundException extends LoadFileException {
   LoadFileNotFoundException(super.message);
 
@@ -43,6 +57,44 @@ class LoadFileNotFoundException extends LoadFileException {
   String toString() {
     return 'LoadFileNotFoundException{message: $message}';
   }
+}
+
+/// The account which is signed in doesn't have the file. It can be in another
+/// one, or gone. See [CloudStorageProvider.loadFileAccount].
+class FileNotInAccountException extends LoadFileException {
+  FileNotInAccountException()
+    : super('The account does not have the file.'); // NON-NLS
+}
+
+/// Where a file is which the account doesn't have. The addresses are personal
+/// data, and must never be logged.
+class FileAccount {
+  const FileAccount({this.owner, this.current, this.isGone = false});
+
+  /// The last known address of the account with the file, if that is known.
+  final String? owner;
+
+  /// Who is signed in, if that could be loaded.
+  final String? current;
+
+  /// Whether it was in the account which is signed in.
+  final bool isGone;
+}
+
+/// The storage only gives access to files the user chose there, and this one
+/// isn't one of them. It can also be gone, the storage doesn't tell. See
+/// [CloudStorageFileChooser].
+class StorageFileChoiceRequiredException extends LoadFileException {
+  StorageFileChoiceRequiredException(super.message);
+}
+
+/// The user chose something which isn't a vault. The message doesn't have the
+/// [fileName], so that it stays out of the logs.
+class ChosenFileNotAVaultException extends ExceptionWithMessage {
+  ChosenFileNotAVaultException(this.fileName)
+    : super('The chosen file is not a vault.'); // NON-NLS
+
+  final String fileName;
 }
 
 enum CloudStorageEntityType {
@@ -97,6 +149,7 @@ abstract class SearchResponse
 
 enum PromptType {
   oauthTokenFlow,
+  oauthBrowser,
   urlUsernamePassword,
   authPassCloudAuth,
 }
@@ -106,6 +159,13 @@ abstract class UserAuthenticationPromptResult {}
 class OAuthTokenResult extends UserAuthenticationPromptResult {
   OAuthTokenResult(this.code);
   final String? code;
+}
+
+class OAuthBrowserResult extends UserAuthenticationPromptResult {
+  OAuthBrowserResult(this.answer);
+
+  /// Null if the user cancelled.
+  final OAuthAnswer? answer;
 }
 
 class UrlUsernamePasswordResult extends UserAuthenticationPromptResult {
@@ -127,6 +187,18 @@ class OAuthTokenFlowPromptData
   @override
   PromptType get type => PromptType.oauthTokenFlow;
   final String openUri;
+}
+
+/// The user signs in with the browser on this device, which hands the answer to
+/// [redirect].
+class OAuthBrowserPromptData
+    extends UserAuthenticationPromptData<OAuthBrowserResult> {
+  OAuthBrowserPromptData(this.openUri, this.redirect);
+
+  @override
+  PromptType get type => PromptType.oauthBrowser;
+  final String openUri;
+  final OAuthRedirect redirect;
 }
 
 /// Right now this is a pretty WebDAV specific prompt. But anyway.
@@ -171,6 +243,10 @@ abstract class CloudStorageProvider {
   /// whether we are initialized, authenticated and ready for requests.
   bool get isAuthenticated;
 
+  /// Another object after each new sign-in, and null without one. Only compare
+  /// it: whoever knows which sign-in was refused doesn't have to use it again.
+  Object? get signInMarker;
+
   String get id;
   String get displayName;
   FileSourceIcon get displayIcon;
@@ -180,8 +256,30 @@ abstract class CloudStorageProvider {
   /// asking for additional permissions. Throws if the request fails.
   Future<String?> loadAccountName() async => null;
 
+  /// The account which somebody signed in with last, also if nobody is signed
+  /// in now. Returns null if that isn't known. Must never be logged.
+  Future<String?> loadLastAccountName() async => null;
+
+  /// After a [FileNotInAccountException].
+  Future<FileAccount> loadFileAccount(Map<String, String?> fileInfo) async =>
+      const FileAccount();
+
+  /// Nobody wants the file on this device any more.
+  Future<void> forgetFile(Map<String, String?> fileInfo) async {}
+
+  /// Identifies the file for as long as it exists, whatever its name. Two
+  /// files have the same identity only if they are the same one. Providers
+  /// whose IDs also depend on the server or account have to include that.
+  ///
+  /// Throws if it is not available, for example when nobody is signed in.
+  Future<String> loadFileIdentity(Map<String, String?> fileInfo) async =>
+      CloudStorageEntity.fromSimpleFileInfo(fileInfo).id;
+
   bool get supportSearch => false;
   Future<bool> loadSavedAuth();
+
+  /// Returns whether the user signed in. Whoever cancels keeps the sign-in from
+  /// before, but the storage can have refused that one.
   Future<bool> startAuth<
     RESULT extends UserAuthenticationPromptResult,
     DATA extends UserAuthenticationPromptData<RESULT>
@@ -237,6 +335,20 @@ abstract class CloudStorageProvider {
   Future<FileContent> loadFile(Map<String, String?> fileInfo) =>
       loadEntity(CloudStorageEntity.fromSimpleFileInfo(fileInfo));
 
+  /// The version of the stored file, without downloading it. Another one means
+  /// that the file was changed, or at least can be. Returns null if the storage
+  /// doesn't tell. Throws the same as [loadFile].
+  Future<String?> loadVersion(Map<String, String?> fileInfo) async => null;
+
+  /// The version of what [loadFile] or [saveFile] had, in the words of
+  /// [loadVersion]. Returns null if it isn't known.
+  String? versionOf(FileContent content) => null;
+
+  /// Whether [saveFile] with [previousMetadata] fails with a conflict if the
+  /// file was changed in the meantime. Otherwise it would replace that file.
+  bool refusesOutdatedWrite(Map<String, dynamic>? previousMetadata) =>
+      previousMetadata != null;
+
   /// Saves the given bytes into the file source.
   /// [previousMetadata] will contain the metadata returned from the last [load] call.
   /// Can return a new metadata object for the next call.
@@ -264,6 +376,24 @@ abstract class CloudStorageProvider {
   Future<void> logout();
 
   bool isSupported() => true;
+
+  /// Whether the user can copy a code from the login page into AuthPass.
+  bool get supportsEnteringCode => true;
+}
+
+/// A storage which only gives AuthPass access to the files the user chose on a
+/// page of the storage, and to those AuthPass created. [CloudStorageProvider.list]
+/// has exactly these, without folders.
+abstract interface class CloudStorageFileChooser {
+  /// Lets the user choose a file, which also signs in. Returns null if the user
+  /// cancelled or chose nothing. Throws [ChosenFileNotAVaultException] if it is
+  /// some other file, as the page can't tell them apart.
+  ///
+  /// With [again], only offers that file, to get access to it.
+  Future<CloudStorageEntity?> chooseFile<
+    RESULT extends UserAuthenticationPromptResult,
+    DATA extends UserAuthenticationPromptData<RESULT>
+  >(PromptUserForCode<RESULT, DATA> prompt, {CloudStorageEntity? again});
 }
 
 abstract class CloudStorageHelperBase {
@@ -272,6 +402,8 @@ abstract class CloudStorageHelperBase {
   Future<String?> loadCredentials(String cloudStorageId);
 
   Future<void> saveCredentials(String cloudStorageId, String data);
+
+  Future<void> deleteCredentials(String cloudStorageId);
 }
 
 abstract class CloudStorageProviderClientBase<CLIENT>
@@ -284,13 +416,25 @@ abstract class CloudStorageProviderClientBase<CLIENT>
   bool get isAuthenticated => _client != null;
 
   @override
+  Object? get signInMarker => _client;
+
+  /// Forgets the sign-in on this device. Doesn't tell the storage, as that could
+  /// also sign out AuthPass on the user's other devices.
+  @override
   Future<void> logout() async {
+    // First, so that nothing can load the sign-in in between.
+    final deleted = helper.deleteCredentials(id);
     final c = _client;
     if (c is http.Client) {
       c.close();
     }
     _client = null;
+    await deleted;
   }
+
+  /// Signs in with [client].
+  @protected
+  void useClient(CLIENT client) => _client = client;
 
   @protected
   Future<String?> oAuthTokenPrompt(PromptUserForCode prompt, String uri) async {
@@ -330,7 +474,9 @@ abstract class CloudStorageProviderClientBase<CLIENT>
   Future<CLIENT> requireAuthenticatedClient() async {
     return (_client ??= await _loadStoredCredentials().then((client) async {
       if (client == null) {
-        throw LoadFileException('Unable to load cloud storage credentials.');
+        throw StorageSignInRequiredException(
+          'Unable to load cloud storage credentials.',
+        );
       }
       return client;
     }))!;
@@ -365,8 +511,12 @@ abstract class CloudStorageProviderClientBase<CLIENT>
     RESULT extends UserAuthenticationPromptResult,
     DATA extends UserAuthenticationPromptData<RESULT>
   >(PromptUserForCode<RESULT, DATA> prompt) async {
-    _client = await clientFromAuthenticationFlow(prompt);
-    return isAuthenticated;
+    final client = await clientFromAuthenticationFlow(prompt);
+    if (client == null) {
+      return false;
+    }
+    _client = client;
+    return true;
   }
 
   /// Creates a client from the value previously passed to [storeCredentials].

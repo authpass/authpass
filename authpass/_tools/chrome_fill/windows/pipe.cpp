@@ -11,7 +11,8 @@
 #pragma comment(lib, "bcrypt.lib")
 
 namespace {
-constexpr DWORD kMax = 1024 + 4;
+// The same as Frame.limit in the app. Passkeys need more than logins.
+constexpr DWORD kMax = 16 * 1024 + 4;
 
 std::wstring sibling(const wchar_t* name) {
   wchar_t path[MAX_PATH];
@@ -208,7 +209,8 @@ API HANDLE listenPipe(int first) {
   HANDLE pipe = CreateNamedPipeW(name.c_str(),
       PIPE_ACCESS_DUPLEX | (first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0),
       PIPE_TYPE_BYTE | PIPE_NOWAIT | PIPE_REJECT_REMOTE_CLIENTS,
-      8, 4096, 4096, 0, nullptr);
+      // AuthPass never waits for the reader, so a whole answer has to fit.
+      8, kMax, kMax, 0, nullptr);
   return pipe == INVALID_HANDLE_VALUE ? nullptr : pipe;
 }
 
@@ -281,6 +283,61 @@ bool browserPipes(HANDLE input, HANDLE output) {
       parentId(parent) == browser;
 }
 
+// The extension asks for this after a click, if nobody answers. AuthPass never
+// gets this message.
+constexpr char kStart[] = "{\"start\":true}";
+constexpr char kStarted[] = "{\"started\":true}";
+
+bool isStart(const BYTE* frame, DWORD size) {
+  return size == 4 + sizeof(kStart) - 1 && !memcmp(frame + 4, kStart, sizeof(kStart) - 1);
+}
+
+// The process of this copy of AuthPass, also if it isn't ready yet.
+DWORD running(const std::wstring& app) {
+  HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+  if (snapshot == INVALID_HANDLE_VALUE) return 0;
+  DWORD found = 0;
+  PROCESSENTRY32W entry{};
+  entry.dwSize = sizeof(entry);
+  if (Process32FirstW(snapshot, &entry)) {
+    do {
+      if (!_wcsicmp(entry.szExeFile, L"authpass.exe") && matches(entry.th32ProcessID, app)) {
+        found = entry.th32ProcessID;
+      }
+    } while (!found && Process32NextW(snapshot, &entry));
+  }
+  CloseHandle(snapshot);
+  return found;
+}
+
+// AuthPass inherits nothing. Chrome waits as long as anybody has the pipe for
+// the answer.
+bool startApp() {
+  const auto app = sibling(L"authpass.exe");
+  const auto id = directoryId();
+  if (app.empty() || id.empty()) return false;
+  // Two clicks must not start two copies. Windows gives it back when this
+  // program ends, and by then the first copy is there to be found.
+  HANDLE mutex = CreateMutexW(nullptr, FALSE, (L"Local\\AuthPass-start-" + id).c_str());
+  if (!mutex) return false;
+  const DWORD turn = WaitForSingleObject(mutex, 5000);
+  if (turn != WAIT_OBJECT_0 && turn != WAIT_ABANDONED) return false;
+  DWORD pid = running(app);
+  if (!pid) {
+    std::wstring command = L"\"" + app + L"\"";
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION process{};
+    if (!CreateProcessW(app.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr,
+                        sibling(L"").c_str(), &startup, &process)) return false;
+    pid = process.dwProcessId;
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+  }
+  AllowSetForegroundWindow(pid);
+  return true;
+}
+
 bool empty(HANDLE input) {
   DWORD available;
   return PeekNamedPipe(input, nullptr, 0, nullptr, &available, nullptr) && !available;
@@ -299,7 +356,7 @@ DWORD readFrame(HANDLE from, BYTE* bytes, DWORD timeout, HANDLE watch = nullptr)
       // On Windows a close with an outstanding Chrome write can surface
       // as a transport failure instead of EOF. Discard a single, bounded
       // buffered write before exiting. Never wait for more or forward it.
-      BYTE discard[4096];
+      BYTE discard[4 * kMax];
       DWORD ignored;
       if (!watch && available <= sizeof(discard)) {
         ReadFile(from, discard, available, &ignored, nullptr);
@@ -337,6 +394,13 @@ int wmain(int argc, wchar_t** argv) {
   BYTE frame[kMax];
   DWORD request = readFrame(input, frame, 3000);
   if (!request) return 1;
+  if (isStart(frame, request)) {
+    if (!empty(input) || !browserPipes(input, output) || !startApp()) return 1;
+    constexpr DWORD length = sizeof(kStarted) - 1;
+    memcpy(frame, &length, 4);
+    memcpy(frame + 4, kStarted, length);
+    return writeAll(output, frame, 4 + length) ? 0 : 1;
+  }
   const auto name = pipeName();
   if (name.empty()) return 1;
   HANDLE pipe = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
@@ -350,7 +414,9 @@ int wmain(int argc, wchar_t** argv) {
   // started may let AuthPass come forward. The server was verified above.
   AllowSetForegroundWindow(server);
   if (!writeAll(pipe, frame, request)) return 1;
-  DWORD reply = readFrame(pipe, frame, 305000, input);
+  // AuthPass has its own limits. Saving a passkey can take minutes, and its
+  // website has to get the answer.
+  DWORD reply = readFrame(pipe, frame, 905000, input);
   return reply && empty(input) && browserPipes(input, output) &&
       writeAll(output, frame, reply) ? 0 : 1;
 }

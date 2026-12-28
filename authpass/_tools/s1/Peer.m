@@ -90,16 +90,13 @@ bool s1CheckChrome(pid_t parent) {
 #endif
 
 #else // Runner library
-bool s1CheckPeer(const audit_token_t *token, bool runtime) {
+bool s1CheckPeer(const audit_token_t *token) {
     @autoreleasepool {
         NSString *identifier = [NSBundle.mainBundle.bundleIdentifier
-            stringByAppendingString:runtime ? @".runtime" : @".bridge"];
+            stringByAppendingString:@".bridge"];
         NSURL *helper = [NSBundle.mainBundle.bundleURL
             URLByAppendingPathComponent:@"Contents/Helpers/S1Bridge.app"];
-        NSURL *expected = runtime
-            ? [helper URLByAppendingPathComponent:@"Contents/MacOS/dartaotruntime"]
-            : helper;
-        return checkToken(token, runtime ? @"runtime" : @"launcher", identifier, expected);
+        return checkToken(token, @"launcher", identifier, helper);
     }
 }
 #endif

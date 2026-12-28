@@ -11,12 +11,14 @@ import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/bloc/kdbx/vault_protection.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/utils/path_util.dart';
 import 'package:autofill_shared/autofill_manifest.dart';
+import 'package:autofill_shared/credential_matcher.dart';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:file/file.dart';
 import 'package:file/memory.dart';
@@ -311,11 +313,17 @@ class _GatedKdbxFormat extends KdbxFormat {
 class _SaveGatedKdbxFormat extends KdbxFormat {
   final serialized = Completer<void>();
   final resumeSave = Completer<void>();
+  final reloadReading = Completer<void>();
+  final resumeReload = Completer<void>();
   final reloadRead = Completer<void>();
   bool trackReload = false;
 
   @override
   Future<KdbxFile> read(Uint8List input, Credentials credentials) async {
+    if (trackReload) {
+      reloadReading.complete();
+      await resumeReload.future;
+    }
     final file = await super.read(input, credentials);
     if (trackReload) {
       reloadRead.complete();
@@ -337,6 +345,9 @@ class _FakeAppDataBloc extends Fake implements AppDataBloc {
 
   final bool autofillEnabled;
   var updates = 0;
+
+  /// Instead of the usual record of an opened vault.
+  OpenedFile Function(String uuid)? record;
 
   /// Enough of it for [KdbxBloc.updateOpenedFile]: it rebuilds the stored
   /// [AppData] and hands the caller back whatever the updater returned.
@@ -363,14 +374,16 @@ class _FakeAppDataBloc extends Fake implements AppDataBloc {
     required String? name,
     OpenedFile? oldFile,
     Color? defaultColor,
-  }) async => OpenedFile(
-    (b) => b
-      ..uuid = file.uuid
-      ..sourceType = OpenedFilesSourceType.Url
-      ..sourcePath = file.displayPath
-      ..name = name
-      ..autofillEnabled = autofillEnabled,
-  );
+  }) async =>
+      record?.call(file.uuid) ??
+      OpenedFile(
+        (b) => b
+          ..uuid = file.uuid
+          ..sourceType = OpenedFilesSourceType.Url
+          ..sourcePath = file.displayPath
+          ..name = name
+          ..autofillEnabled = autofillEnabled,
+      );
 }
 
 /// The disk is full, which is also why the mirror cannot be removed.
@@ -465,8 +478,24 @@ class _CountingDelegate extends Fake implements KdbxBlocDelegate {
 }
 
 class _RecordingAutofillMirror extends Fake implements AutofillMirror {
+  @override
+  Future<List<WaitingPasskeyFile>> waitingPasskeys(String fileUuid) async =>
+      const [];
+
+  final moved = <(String, String)>[];
+
+  @override
+  Future<void> moveWaitingPasskeys(
+    String fromUuid,
+    String toUuid, {
+    KdbxFile? onlyFor,
+  }) async {
+    moved.add((fromUuid, toUuid));
+  }
+
   final synced = <String>[];
   final mirroredUuids = <String>{};
+  final takePasskeys = <String>{};
 
   /// The vaults AutoFill can still open. A copy without its key is not one.
   final uuidsWithKey = <String>{};
@@ -479,9 +508,15 @@ class _RecordingAutofillMirror extends Fake implements AutofillMirror {
   final resumeClear = Completer<void>();
   int locks = 0;
   int clears = 0;
+  bool? switchedOn;
 
   @override
   MacAutofill? macAutofill;
+
+  @override
+  Future<void> noteSwitchedOn(bool isOn) async {
+    switchedOn = isOn;
+  }
 
   @override
   Future<void> markLocked() async {
@@ -494,17 +529,35 @@ class _RecordingAutofillMirror extends Fake implements AutofillMirror {
     required String name,
     required TransformedKeyCredentials? credentials,
     required Uint8List bytes,
+    bool canTakePasskeys = false,
   }) async {
     final vault = await KdbxFormat().read(bytes, credentials!);
     synced.add(_titleOf(vault)!);
     mirroredUuids.add(fileUuid);
+    canTakePasskeys
+        ? takePasskeys.add(fileUuid)
+        : takePasskeys.remove(fileUuid);
     uuidsWithKey.add(fileUuid);
     return true;
   }
 
   @override
-  Future<AutofillManifest> readManifest() async =>
-      AutofillManifest(entries: []);
+  Future<AutofillManifest> readManifest() async => AutofillManifest(
+    entries: [
+      for (final uuid in left) ...[
+        AutofillManifestEntry(
+          fileUuid: uuid,
+          name: '',
+          fileName: '',
+          updatedAt: DateTime.utc(2025),
+          kdfFingerprint: '',
+        ),
+      ],
+    ],
+  );
+
+  /// Copies from earlier.
+  final left = <String>[];
 
   @override
   Future<bool> removeFile(
@@ -546,6 +599,14 @@ class _CachePaths extends Fake implements PathUtil {
       directory;
 
   @override
+  Future<Directory> getPersistentDirectory({
+    required String subNamespace,
+  }) => directory
+      .childDirectory('persistent')
+      .childDirectory(subNamespace)
+      .create(recursive: true);
+
+  @override
   Future<Directory> getCacheDirectory({String? subNamespace}) async {
     if (subNamespace == null) {
       return directory;
@@ -565,12 +626,28 @@ class _RevisionCheckingProvider extends Fake implements CloudStorageProvider {
   Uint8List bytes;
   var revision = 1;
   var offline = false;
+  var signedOut = false;
+
+  @override
+  bool get isAuthenticated => !signedOut;
+
+  @override
+  Object? get signInMarker => signedOut ? null : this;
+
+  @override
+  bool isSupported() => true;
+
+  @override
+  String get displayName => 'Test Drive';
 
   /// Delays downloads started while it is set.
   Completer<void>? hold;
   final savedAgainst = <Map<String, dynamic>?>[];
 
   Map<String, dynamic> get _metadata => {'revision': revision};
+
+  @override
+  bool refusesOutdatedWrite(Map<String, dynamic>? previousMetadata) => true;
 
   @override
   String get id => 'revision-checking';
@@ -586,6 +663,9 @@ class _RevisionCheckingProvider extends Fake implements CloudStorageProvider {
     final content = FileContent(bytes, _metadata);
     if (offline) {
       throw StateError('offline');
+    }
+    if (signedOut) {
+      throw StorageSignInRequiredException('test');
     }
     await hold?.future;
     return content;
@@ -660,7 +740,8 @@ class _FakeAnalytics extends Fake implements Analytics {
 const _title = KdbxKeyCommon.TITLE;
 
 /// Pure-dart argon2; the default kdf parameters (1 MiB, 2 iterations) are
-/// cheap enough for a unit test.
+/// cheap enough for a unit test. Only the vault which the bloc creates itself
+/// gets 64 MiB, which takes about a second here.
 final _format = KdbxFormat();
 final _credentials = Credentials(ProtectedValue.fromString('asdf'));
 
@@ -725,7 +806,10 @@ void main() {
     final created = await creating;
     expect(bloc.openedFilesKdbx, isEmpty);
     await bloc.openFile(created, _credentials).last;
-    expect(bloc.openedFilesKdbx, hasLength(1));
+    expect(
+      VaultProtection.of(bloc.openedFilesKdbx.single),
+      VaultProtection.standard,
+    );
   });
 
   for (final retain in [false, true]) {
@@ -838,7 +922,19 @@ void main() {
       expect(await bloc.addAutofillLink(entry, link), isTrue);
     });
 
-    const site = 'https://shop.example.net';
+    const site = 'https://shop.example.org';
+    test('a login of another website is left alone', () async {
+      final original = source.written;
+      final urls = entry.autofillUrls.toList();
+      expect(
+        await bloc.addAutofillWebsite(entry, 'https://example.org.fake.net'),
+        isFalse,
+      );
+      expect(entry.autofillUrls, urls);
+      expect(source.written, same(original));
+      expect(entry.file.isDirty, isFalse);
+    });
+
     test('a website never replaces the saved one', () async {
       expect(await bloc.addAutofillWebsite(entry, link), isFalse);
       expect(await bloc.addAutofillWebsite(entry, site), isTrue);
@@ -851,9 +947,16 @@ void main() {
       expect(entry.file.isDirty, isFalse);
     });
 
-    test('a website fills an empty main address', () async {
-      entry.setString(KdbxKeyCommon.URL, PlainValue(''));
+    Future<void> removeWebsites() async {
+      entry
+        ..setString(KdbxKeyCommon.URL, PlainValue(''))
+        ..setString(KdbxKey('kp2a_url'), PlainValue(''))
+        ..setString(KdbxKey('KP2A_URL_1'), PlainValue(''));
       await bloc.saveFile(entry.file);
+    }
+
+    test('a website fills an empty main address', () async {
+      await removeWebsites();
       expect(await bloc.addAutofillWebsite(entry, site), isTrue);
       expect(entry.getString(KdbxKeyCommon.URL)?.getText(), site);
       expect(entry.getString(alias), isNull);
@@ -861,8 +964,7 @@ void main() {
 
     test('a rejected website leaves the login as it was', () async {
       final past = DateTime.utc(2020);
-      entry.setString(KdbxKeyCommon.URL, PlainValue(''));
-      await bloc.saveFile(entry.file);
+      await removeWebsites();
       entry.times.lastModificationTime.set(past);
       final revisions = entry.history.length;
       source.rejectWrite = true;
@@ -872,6 +974,9 @@ void main() {
       // Neither may win a merge against an edit from another device.
       expect(entry.times.lastModificationTime.get(), past);
       expect(entry.history, hasLength(revisions));
+      // Only the failed write stood in the way.
+      source.rejectWrite = false;
+      expect(await bloc.addAutofillWebsite(entry, site), isTrue);
     });
 
     test('a rejected website keeps an edit made meanwhile', () async {
@@ -900,7 +1005,7 @@ void main() {
         (e) => e.uuid == created!.uuid,
       );
       String? text(KdbxKey key) => result.getString(key)?.getText();
-      expect(text(KdbxKeyCommon.TITLE), 'shop.example.net');
+      expect(text(KdbxKeyCommon.TITLE), 'shop.example.org');
       expect(text(KdbxKeyCommon.URL), site);
       expect(text(KdbxKeyCommon.USER_NAME), 'new@example.net');
       expect(text(KdbxKeyCommon.PASSWORD), 'secret');
@@ -1002,6 +1107,56 @@ void main() {
         ..bytes = await other.save()
         ..revision += 1;
     }
+
+    test('wait for access to the storage', () async {
+      final (file, provider) = await openCloud();
+      final source =
+          bloc.fileForKdbxFile(file).fileSource as FileSourceCloudStorage;
+      await bloc.close(file);
+      provider.signedOut = true;
+      await saveElsewhere(provider);
+
+      /// Like quick unlock: the first result is the copy for reading offline.
+      Future<KdbxFile> openOffline() async {
+        final open = StreamIterator(bloc.openFile(source, _credentials));
+        expect(await open.moveNext(), isTrue);
+        final opened = open.current.kdbxOpenedFile!.kdbxFile;
+        await bloc.continueLoadInBackground(
+          open,
+          debugName: 'test',
+          fileSource: source,
+        );
+        expect(bloc.offlineCopies.value.keys, [source]);
+        return opened;
+      }
+
+      final opened = await openOffline();
+      expect(titles(opened), ['cached']);
+
+      // What happens once the user signed in.
+      provider.signedOut = false;
+      await bloc.reload(bloc.fileForFileSource(source)!).drain<void>();
+      expect(titles(opened), unorderedEquals(['cached', 'other device']));
+      expect(bloc.offlineCopies.value, isEmpty);
+
+      // Nobody wants to know about a closed vault.
+      await bloc.close(opened);
+      for (final close in [
+        bloc.close,
+        (KdbxFile _) => bloc.closeAllFiles(clearQuickUnlock: false),
+      ]) {
+        provider.signedOut = true;
+        final copy = await openOffline();
+        bloc.requireAccess(source);
+        await close(copy);
+        // Opened again after access came back in another way.
+        provider.signedOut = false;
+        final again = await bloc.openFile(source, _credentials).last;
+        expect(bloc.offlineCopies.value, isEmpty);
+        expect(bloc.takeAccessRequired(), isNull);
+        await bloc.close(again.kdbxOpenedFile!.kdbxFile);
+      }
+    });
 
     test('are in the stored file', () async {
       final (file, source) = await openPlain();
@@ -1205,7 +1360,7 @@ void main() {
     );
 
     test(
-      'failed reload does not replace an accepted null precondition',
+      'failed reload does not let a save replace the unreadable file',
       () async {
         final versions = await twoVersions();
         final source = _GatedFileSource(
@@ -1222,8 +1377,17 @@ void main() {
           throwsA(isA<Error>()),
         );
         expect(source.lastContent!.metadata, {'revision': 'unreadable'});
+        // A save must not replace what could not be read.
+        await expectLater(
+          bloc.saveFile(opened.kdbxFile),
+          throwsA(isA<StoredFileUnreadableException>()),
+        );
+        expect(source.writtenBytes, isEmpty);
+        source
+          ..remote = versions.remote
+          ..remoteMetadata = {'revision': 'readable'};
         await bloc.saveFile(opened.kdbxFile);
-        expect(source.writtenMetadata.single, isNull);
+        expect(source.writtenMetadata.single, {'revision': 'readable'});
       },
     );
 
@@ -1289,6 +1453,7 @@ void main() {
         expect(mirror.mirroredUuids, isEmpty);
         await bloc.updateOpenedFile(opened, (b) => b.autofillEnabled = true);
         expect(mirror.mirroredUuids, {source.uuid});
+        expect(mirror.takePasskeys, {source.uuid});
         expect(mirror.synced, ['cached']);
 
         await bloc.saveFile(opened.kdbxFile);
@@ -1369,10 +1534,13 @@ void main() {
           (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
       source.gate.complete();
 
-      final save = bloc.saveFile(opened.kdbxFile);
-      await format.serialized.future;
+      // A reload waits for a save, but one can start while it is decrypting.
       format.trackReload = true;
       final reload = bloc.reload(opened).last;
+      await format.reloadReading.future;
+      final save = bloc.saveFile(opened.kdbxFile);
+      await format.serialized.future;
+      format.resumeReload.complete();
       await format.reloadRead.future;
       await Future<void>.delayed(Duration.zero);
       format.resumeSave.complete();
@@ -2713,7 +2881,9 @@ void main() {
 
       await bloc.followMacAutofillSwitch(null);
       expect(mirror.synced, ['cached']);
+      expect(mirror.switchedOn, isNull);
       await bloc.followMacAutofillSwitch(true);
+      expect(mirror.switchedOn, isTrue);
       expect(mirror.synced, ['cached', 'cached']);
       await bloc.followMacAutofillSwitch(true);
       expect(mirror.synced, ['cached', 'cached']);
@@ -2721,6 +2891,7 @@ void main() {
       expect(mirror.clears, 0);
       await bloc.followMacAutofillSwitch(false);
       expect(mirror.clears, 1);
+      expect(mirror.switchedOn, isFalse);
       // The first attempt failed, so it has to be tried again. Then never.
       mirror.canClear = true;
       await bloc.followMacAutofillSwitch(false);
@@ -3028,6 +3199,7 @@ void main() {
         expect(bloc.fileSourceForKdbxFile(opened.kdbxFile), output);
         expect(mirror.mirroredUuids, {oldUuid, output.uuid});
         expect(mirror.uuidsWithKey, {output.uuid});
+        expect(mirror.moved, [(oldUuid, output.uuid)]);
         expect(delegate.copiesNotRemoved, 1);
 
         mirror.canRemove = true;
@@ -3035,6 +3207,42 @@ void main() {
         expect(mirror.mirroredUuids, {output.uuid});
       },
     );
+
+    test('choosing the file again replaces its AutoFill copy', () async {
+      final before = opened.openedFile.uuid;
+      final bytes = opened.kdbxFileContent.content;
+      await bloc.closeAllFiles(clearQuickUnlock: false);
+      expect(mirror.mirroredUuids, {before});
+
+      // iOS makes a new temporary copy each time the file is chosen.
+      OpenedFile record(String uuid) => OpenedFile(
+        (b) => b
+          ..uuid = uuid
+          ..sourceType = OpenedFilesSourceType.Local
+          ..sourcePath = '/tmp/$uuid'
+          ..filePickerIdentifier = json.encode({
+            'identifier': 'Ym9va21hcms=',
+            'uri': 'file:///private/var/vault.kdbx',
+          })
+          ..name = 'vault',
+      );
+      final data = bloc.appDataBloc as _FakeAppDataBloc
+        ..record = record
+        ..appData = AppData((b) => b.previousFiles.add(record(before)));
+      // One was forgotten, the other one is only locked.
+      mirror.mirroredUuids.addAll(['forgotten', 'locked']);
+      mirror.left.addAll(['forgotten', 'locked', 'again']);
+      data.appData = data.appData.rebuild(
+        (b) => b.previousFiles.add(
+          record('locked').rebuild((b) => b.filePickerIdentifier = null),
+        ),
+      );
+      final again = _PlainFileSource(uuid: 'again')..written = bytes;
+      await bloc.openFile(again, _credentials).last;
+      expect(mirror.mirroredUuids, {'again', 'locked'});
+      expect(mirror.moved, [(before, 'again')]);
+      expect(data.copiesToRemove, isEmpty);
+    });
 
     test('a vault moved back keeps its mirror when locked', () async {
       mirror.canRemove = false;

@@ -101,6 +101,64 @@ void main() {
     );
   });
 
+  group('on iOS', () {
+    String? appGroup;
+    late AutofillMirror mirror;
+
+    setUp(() {
+      keys.items.clear();
+      keys.groups.clear();
+      mirror = _TestMirror(container, keys, appGroup: () async => appGroup);
+    });
+
+    Future<bool> publish() async {
+      final revision = await saveRevision('iOS');
+      return await mirror.syncFile(
+        fileUuid: 'two',
+        name: 'Vault',
+        credentials: revision.credentials,
+        bytes: revision.bytes,
+      );
+    }
+
+    test('the keys are in the group of the build', () async {
+      appGroup = 'group.test.debug';
+      expect(await publish(), isTrue);
+      expect(keys.items, hasLength(1));
+      expect(keys.groups, {'group.test.debug'});
+    });
+
+    for (final missing in [null, '']) {
+      test('nothing is shared if the group is "$missing"', () async {
+        appGroup = missing;
+        expect(await publish(), isFalse);
+        expect(keys.items, isEmpty);
+        expect(keys.groups, isEmpty);
+        final manifest = await mirror.readManifest();
+        expect(manifest.byFileUuid('two'), isNull);
+      });
+    }
+  });
+
+  test('tells the extension which vaults can take a passkey', () async {
+    expect(
+      (await mirror.readManifest()).entries.single.canTakePasskeys,
+      isFalse,
+    );
+    final second = await saveRevision('After');
+    await mirror.syncFile(
+      fileUuid: 'one',
+      name: 'Vault',
+      credentials: second.credentials,
+      bytes: second.bytes,
+      canTakePasskeys: true,
+    );
+    expect(
+      (await mirror.readManifest()).entries.single.canTakePasskeys,
+      isTrue,
+    );
+  });
+
   test(
     'failed manifest publication leaves the vault readable and retryable',
     () async {
@@ -375,6 +433,21 @@ void main() {
     expect(await publish(), isTrue);
   });
 
+  test('notes for the extension whether AutoFill is on', () async {
+    final note = File(
+      p.join(container.path, AutofillMirror.switchedOnFileName),
+    );
+    for (final isOn in [false, true, true, false]) {
+      await mirror.noteSwitchedOn(isOn);
+      expect(note.existsSync(), isOn);
+    }
+    // Must not throw, whatever happens.
+    await (_TestMirror(container, keys)..failResolution = true).noteSwitchedOn(
+      true,
+    );
+    expect(note.existsSync(), isFalse);
+  });
+
   test('stores how long Touch ID may be reused', () async {
     expect(await mirror.reuseSeconds(), 60);
     for (final seconds in MacAutofill.reuseChoices) {
@@ -391,8 +464,13 @@ void main() {
 }
 
 class _TestMirror extends AutofillMirror {
-  _TestMirror(this.directory, BiometricStorage storage)
-    : super(appGroupIdentifier: 'group.test', biometricStorage: storage);
+  _TestMirror(
+    this.directory,
+    BiometricStorage storage, {
+    super.appGroup = _testGroup,
+  }) : super(biometricStorage: storage);
+
+  static Future<String?> _testGroup() async => 'group.test';
 
   final Directory directory;
   bool failResolution = false;
@@ -408,6 +486,7 @@ class _TestMirror extends AutofillMirror {
 
 class _TestKeychain extends Fake implements BiometricStorage {
   final items = <String, String>{};
+  final groups = <String?>{};
   Completer<void>? writeStarted;
   Completer<void>? releaseWrite;
 
@@ -417,7 +496,10 @@ class _TestKeychain extends Fake implements BiometricStorage {
     StorageFileInitOptions? options,
     bool forceInit = false,
     PromptInfo promptInfo = PromptInfo.defaultValues,
-  }) async => BiometricStorageFile(this, name, promptInfo);
+  }) async {
+    groups.add(options?.darwinKeychainAccessGroup);
+    return BiometricStorageFile(this, name, promptInfo);
+  }
 
   @override
   Future<void> write(String name, String content, PromptInfo promptInfo) async {

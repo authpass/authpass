@@ -22,8 +22,12 @@ if (flutterVersionName == null) {
     flutterVersionName = '1.0'
 }
 
+// Builds with any Java from 17, as Flutter's template does. The app itself is
+// always Java 17 bytecode.
 kotlin {
-    jvmToolchain(17)
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
 }
 
 android {
@@ -32,6 +36,10 @@ android {
 //    buildToolsVersion "29.0.2"
     ndkVersion System.getProperty("design.codeux.ndkVersion", "28.2.13676358")
 
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
 
     defaultConfig {
         applicationId "design.codeux.authpass"
@@ -160,12 +168,48 @@ android {
         defaultConfig.resValue 'string', 'passkey_refused', strings.passkeyRefused
         defaultConfig.resValue 'string', 'passkey_failed', strings.passkeyFailed
         defaultConfig.resValue 'string', 'passkey_screen_lock', strings.passkeyScreenLock
+        defaultConfig.resValue 'string', 'passkey_new_for', strings.passkeyNewFor
+        defaultConfig.resValue 'string', 'passkey_account', strings.passkeyAccount
         defaultConfig.resValue 'string', 'passkey_choose_database', strings.passkeyChooseDatabase
         defaultConfig.resValue 'string', 'passkey_no_database', strings.passkeyNoDatabase
         defaultConfig.resValue 'string', 'passkey_exists', strings.passkeyExists
         defaultConfig.resValue 'string', 'passkey_not_saved', strings.passkeyNotSaved
         defaultConfig.resValue 'string', 'passkey_busy', strings.passkeyBusy
         defaultConfig.resValue 'string', 'passkey_slow', strings.passkeySlow
+        // The window for saving a login gets its texts from Dart. These are for
+        // when AuthPass isn't open. The names are those in android_saves.dart.
+        [
+            title: strings.saveLoginTitle, saving: strings.saveLoginSaving,
+            saved: strings.saveLoginSaved, no_username: strings.saveLoginNoUsername,
+            username: strings.saveLoginUsername, store: strings.saveLoginStore,
+            without: strings.saveLoginWithout, vault: strings.saveLoginVault,
+            failed: strings.saveLoginFailed, retry: strings.saveLoginRetry,
+            other_vault: strings.saveLoginOtherVault, copy: strings.saveLoginCopy,
+            copy_unavailable: strings.saveLoginCopyUnavailable, confirm_discard: strings.saveLoginConfirmDiscard,
+            discard: strings.saveLoginDiscard, unreadable: strings.saveLoginUnreadable,
+            different: strings.saveLoginDifferent, closed: strings.saveLoginClosed,
+            locked: strings.saveLoginLocked, unlock: strings.saveLoginUnlock,
+            error: strings.saveLoginError, lost: strings.saveLoginLost,
+            late: strings.saveLoginLate, known: strings.saveLoginKnown,
+            several: strings.saveLoginKnownSeveral, changed: strings.saveLoginChanged,
+            update: strings.saveLoginUpdate,
+            undo: strings.undoButtonLabel, edit: strings.editAction,
+            undone: strings.saveLoginUndone, undo_failed: strings.saveLoginUndoFailed,
+            entry: strings.fieldTitle, place: strings.entryVault, website: strings.fieldWebsite,
+            app: strings.autofillRequester, close: strings.close, cancel: strings.cancel,
+        ].each { name, text -> defaultConfig.resValue 'string', "save_$name", text }
+    }
+    // The sign-in for Google Drive. F-Droid has an empty one, without Google Play
+    // services.
+    productFlavors.all { flavor ->
+        if (flavor.name != 'fdroid') {
+            sourceSets.maybeCreate(flavor.name).java.srcDir 'src/googlePlay/java'
+        }
+    }
+    sourceSets.maybeCreate('testPlaystoredev').java.srcDir 'src/googlePlay/test'
+    testOptions {
+        // Robolectric opens the real windows, with their themes and texts.
+        unitTests.includeAndroidResources = true
     }
     lint {
         checkReleaseBuilds false
@@ -190,11 +234,22 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
     // Android's own copy throws in local unit tests.
     testImplementation 'org.json:json:20250517'
+    testImplementation 'org.robolectric:robolectric:4.18.1'
+    testImplementation 'org.mockito:mockito-core:5.25.0'
 
     implementation "androidx.appcompat:appcompat:1.6.1"
     implementation "androidx.fragment:fragment-ktx:1.6.2"
     // Only the core library. Its Play services companion is for callers.
     implementation "androidx.credentials:credentials:1.6.0"
+    // Suggestions in the keyboard.
+    implementation "androidx.autofill:autofill:1.3.0"
+
+    // Choosing vaults in Google Drive, see src/googlePlay.
+    android.productFlavors.all { flavor ->
+        if (flavor.name != 'fdroid') {
+            add("${flavor.name}Implementation", 'com.google.android.gms:play-services-auth:22.0.0')
+        }
+    }
 
     // logging
     implementation "org.slf4j:slf4j-api:2.0.7"

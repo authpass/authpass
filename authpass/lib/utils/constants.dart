@@ -20,6 +20,8 @@ class AppConstants {
   static const authPassHost = 'authpass.app';
   static const authPassUrl = 'https://$authPassHost';
   static const authPassCloudInfoUrl = '$authPassUrl/docs/authpass-cloud/';
+  static const authPassCloudPrivacyUrl =
+      '$authPassUrl/legal/privacy-policy/#authpass-cloud';
   static final authPassInstall = Uri.parse(
     'https://authpass.app/docs/getting-started/#installation--getting-started',
   );
@@ -52,7 +54,9 @@ class CharConstants {
   static const space = ' '; // NON-NLS
   static const curlyOpen = '{'; // NON-NLS
 
-  static const chevronRight = ' » '; // NON-NLS
+  /// Between the groups on the way to another one.
+  static const chevronRight = ' › '; // NON-NLS
+  static const middleDot = ' · '; // NON-NLS
 
   static const slash = '/'; // NON-NLS
   static const newLine = '\n'; // NON-NLS
@@ -71,19 +75,7 @@ class CharConstants {
 
 class AssetConstants {
   @NonNls
-  static const imageOnboardingHeader = 'assets/images/onboarding-header.webp';
-  @NonNls
-  static const imageOnboardingButtonOpen = 'assets/images/safe-filled-v2.webp';
-
-  @NonNls
-  static String imageOnboardingButtonCreate =
-      'assets/images/safe-empty-v2.webp';
-
-  @NonNls
-  static String logoWithText = 'assets/images/logo_with_text.png';
-
-  @NonNls
-  static String logoIcon = 'assets/images/logo_icon.png';
+  static const logoKey = 'assets/images/authpass-logo-fit-512w.webp';
 }
 
 class UrlConstants {

@@ -1,9 +1,37 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- AutoFill shows the name of the app that asks, and checks its certificate
+         before it fills without a question. Android tells us neither about other
+         apps, so ask for those in the launcher. Never for all packages. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
     <application android:name=".PopupApplication">
         <activity android:name=".PopupSelectionActivity"
             android:exported="false"
             android:excludeFromRecents="true"
             android:theme="@style/PopupDialog" />
+        <!-- The app with the form starts it, or AuthPass if it has to come back. It has a
+             task of its own, and without an affinity it never joins that of AuthPass. It must be among the recent
+             apps: Android removes a hidden task once somebody opens another app, and
+             the login with it. -->
+        <activity android:name=".SaveActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/PopupDialog" />
+        <!-- On top of the one above, in its task. -->
+        <activity android:name=".SaveUnlockActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:theme="@style/LaunchTheme"
+            android:windowSoftInputMode="adjustResize">
+            <meta-data android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/AuthPassAppTheme" />
+        </activity>
         <activity android:name=".PopupUnlockActivity"
             android:exported="false"
             android:excludeFromRecents="true"

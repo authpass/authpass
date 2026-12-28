@@ -13,8 +13,12 @@ import android.service.autofill.Dataset
 import android.service.autofill.FillCallback
 import android.service.autofill.FillRequest
 import android.service.autofill.FillResponse
+import android.service.autofill.InlinePresentation
+import android.service.autofill.SaveCallback
+import android.service.autofill.SaveRequest
 import android.util.Log
 import android.view.View
+import android.view.inputmethod.InlineSuggestionsRequest
 import android.widget.RemoteViews
 import design.codeux.autofill_service.AutofillDelegate
 
@@ -91,12 +95,26 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
         val structure = request.fillContexts.lastOrNull()?.structure ?: return callback.onSuccess(null)
         if (structure.activityComponent?.packageName == packageName) return callback.onSuccess(null)
         val id = app.begin()
-        val plan = runCatching { popupPlan(structure) }.getOrNull()
+        val form = runCatching { popupForm(structure) }.getOrNull()
+        val plan = runCatching { form?.fillPlan() }.getOrNull()
+        // The compatibility mode hides passwords, so there is nothing to save.
+        val canSave = app.offerSave && request.flags and FillRequest.FLAG_COMPATIBILITY_MODE_REQUEST == 0
+        val saving = if (canSave) runCatching {
+            // Without an answer, Android forgets what was typed into an earlier form.
+            form?.savePlan() ?: savePlan(request.fillContexts, SaveState.of(request.clientState))
+        }.getOrNull() else null
+        // Android only knows the last answer, so each one has to ask for it.
+        fun FillResponse.Builder.finish(): FillResponse {
+            saving?.let { it.addTo(this) }
+            return build()
+        }
+        fun nothingToFill() = saving?.let { FillResponse.Builder().finish() }
         if (plan == null) {
-            Log.i(TAG, "unsupported")
-            return callback.onSuccess(null)
+            Log.i(TAG, if (saving == null) "unsupported" else "only saving")
+            return callback.onSuccess(nothingToFill())
         }
 
+        val keyboard = if (app.inline) request.inlineSuggestionsRequest else null
         val lookup = app.beginLookup(id, start)
         val budget = lookup ?: WARM_BUDGET_MS
         var done = false
@@ -111,18 +129,22 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
                     val labels = (data["labels"] as List<*>).map { it as String }
                     require(labels.size <= 2 && (app.previews || labels.isEmpty()))
                     val menu = Menu(id, plan, data, labels)
-                    val result = offer(menu)
+                    val logins = menu.logins
+                    val result = offer(menu, keyboard).finish()
                     if (elapsed() < budget && !signal.isCanceled) {
                         app.publish(menu)
+                        app.shownRows.add(plan, logins, SystemClock.elapsedRealtime())
                         result
                     } else null
                 }.getOrNull()
             } else null
             val fallback = if (response == null && !signal.isCanceled) {
                 app.offerUnlock(id, plan)?.let { offer ->
+                    app.shownRows.add(plan, mapOf(offer.token to null), SystemClock.elapsedRealtime())
+                    val row = unlockRow()
                     FillResponse.Builder().addDataset(
-                        authenticated(plan, unlockRow(), offer.token)
-                    ).build()
+                        authenticated(plan, row, offer.token, chips(listOf(row), keyboard)[0])
+                    ).finish()
                 }
             } else null
             val outcome = when {
@@ -131,8 +153,8 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
                 elapsed() >= budget -> "timeout"
                 else -> "empty"
             }
-            Log.i(TAG, "$outcome ${elapsed()}ms")
-            if (!signal.isCanceled) callback.onSuccess(response ?: fallback)
+            Log.i(TAG, "$outcome ${elapsed()}ms" + if (keyboard != null) " inline" else "")
+            if (!signal.isCanceled) callback.onSuccess(response ?: fallback ?: nothingToFill())
         }
 
         if (lookup == null) {
@@ -155,7 +177,7 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
                 if (ready) complete(null)
                 else if (!signal.isCanceled) {
                     if (waited) Log.i(TAG, "keyguard blocked ${elapsed()}ms")
-                    callback.onSuccess(null)
+                    callback.onSuccess(nothingToFill())
                 }
             }
         }
@@ -163,22 +185,43 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
         val remaining = budget - elapsed()
         if (remaining <= 0) return complete(null)
         app.handler.postDelayed({ complete(null) }, remaining)
-        app.call(id, "matches", plan.arguments(id) + ("previews" to app.previews), ::complete)
+        app.matches(id, plan, app.previews, ::complete)
     }
 
-    private fun offer(menu: Menu): FillResponse {
+    /** No exception may leave this, or the process ends and the login with it. */
+    override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
+        val save = runCatching { app.saves.add { typedLogin(request) } }.getOrNull()
+        val window = save?.let { runCatching { saveWindow(it.token) }.getOrNull() }
+        Log.i(TAG, if (window != null) "save requested" else "save failed")
+        // Android disconnects the service soon, so the answer comes first.
+        runCatching { if (window != null) callback.onSuccess(window) else callback.onFailure("") }
+        save?.start()
+    }
+
+    private fun offer(menu: Menu, keyboard: InlineSuggestionsRequest?): FillResponse.Builder {
         val response = FillResponse.Builder()
+        val chips = chips(menu.rows, keyboard)
         menu.rows.forEachIndexed { index, item ->
-            response.addDataset(authenticated(menu.plan, item, menu.tokens[index]))
+            response.addDataset(authenticated(menu.plan, item, menu.tokens[index], chips[index]))
         }
-        return response.build()
+        return response
     }
 
-    private fun authenticated(plan: PopupPlan, item: PopupRow, token: String): Dataset {
+    // A keyboard with a broken request must not cost the user the dropdown.
+    private fun chips(rows: List<PopupRow>, keyboard: InlineSuggestionsRequest?) =
+        runCatching { inlineChips(rows, keyboard) }.getOrElse {
+            Log.w(TAG, "inline failed ${it.javaClass.simpleName}")
+            emptyMap()
+        }
+
+    private fun authenticated(
+        plan: PopupPlan, item: PopupRow, token: String, chip: InlinePresentation?,
+    ): Dataset {
         val intent = Intent(this, PopupSelectionActivity::class.java)
             .setAction(Intent.ACTION_VIEW).setData(Uri.parse(token))
         val auth = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_MUTABLE)
         val dataset = Dataset.Builder(row(item)).setAuthentication(auth.intentSender)
+        chip?.let { dataset.setInlinePresentation(it) }
         plan.username?.let { dataset.setValue(it, null) }
         dataset.setValue(plan.password, null)
         return dataset.build()

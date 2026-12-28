@@ -1,10 +1,12 @@
 const button = document.querySelector('#pair');
+const openApp = document.querySelector('#open');
 const code = document.querySelector('output');
 const message = document.querySelector('#status');
 const link = document.querySelector('a');
 const retry = document.querySelector('#retry');
 const get = document.querySelector('#get');
 const pin = document.querySelector('#pin');
+const embedded = document.querySelector('#embedded');
 const everywhere = document.querySelector('#everywhere');
 const later = document.querySelector('#later');
 const title = document.querySelector('h1');
@@ -18,20 +20,27 @@ function show(kind, label, heading, detail) {
   message.textContent = detail;
 }
 
+function updateApp() {
+  show('attention', 'Update required', 'Incompatible versions',
+    'Update the AuthPass desktop app and extension, then check the connection again.');
+}
+
 async function compare() {
-  const run = await discoverRun();
+  const offer = await pairingOffer();
+  const { run } = offer;
   const signing = await crypto.subtle.generateKey('Ed25519', false, ['sign', 'verify']);
   const box = await crypto.subtle.generateKey('X25519', false, ['deriveBits']);
   const hello = {
-    run,
+    ...offer,
     signing: encode(await crypto.subtle.exportKey('raw', signing.publicKey)),
     box: encode(await crypto.subtle.exportKey('raw', box.publicKey)),
   };
   const { app } = await chrome.runtime.sendNativeMessage('app.authpass.demo', hello);
+  await checkCommitment(offer, app);
   const peer = await crypto.subtle.importKey('raw', decode(app), 'X25519', false, []);
   const shared = await crypto.subtle.deriveBits({ name: 'X25519', public: peer }, box.privateKey, 256);
   const key = await crypto.subtle.importKey('raw', shared, 'HKDF', false, ['deriveBits', 'deriveKey']);
-  const salt = bytes(['AuthPass demo 1', run, app, hello.signing, hello.box].join('\n'));
+  const salt = bytes(['AuthPass demo 2', run, app, hello.signing, hello.box].join('\n'));
   const params = label => ({ name: 'HKDF', hash: 'SHA-256', salt, info: bytes(label) });
   const replies = await crypto.subtle.deriveKey(params('replies'), key,
     { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
@@ -40,7 +49,7 @@ async function compare() {
   code.textContent = [...new Uint8Array(comparison, 0, 4)]
     .map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase().replace(/....(?=.)/, '$& ');
   show('pairing', 'Pairing in progress', 'Check the code',
-    'Switch to AuthPass. If it shows the same code, choose your databases and confirm there. If not, choose Cancel there.');
+    'Switch to AuthPass. If it shows the same code, choose your vaults and confirm there. If not, choose Cancel there.');
   button.hidden = retry.hidden = true;
   const profile = { app, replies, signing: signing.privateKey };
   const proof = await signedRequest(profile, 'pair', DEMO_ORIGIN, crypto.randomUUID(), run);
@@ -55,7 +64,8 @@ async function compare() {
 }
 
 function connected(locked = false) {
-  button.hidden = true;
+  turn++;
+  openApp.hidden = button.hidden = true;
   show('connected', 'Connected to AuthPass', 'Ready to fill',
     (allSites.checked ? 'Click into an empty login field, then click the AuthPass button.'
       : 'Click AuthPass in the toolbar on a sign-in page.') +
@@ -64,13 +74,43 @@ function connected(locked = false) {
   link.hidden = false;
 }
 
-// The toolbar opens this page if it found nothing to fill. The worker keeps
-// that until this page can show it.
-async function explainNoForm() {
-  if (state.dataset.state === 'connected' && everywhere.hidden &&
-      await chrome.runtime.sendMessage('no-form').catch(() => {}) === true) {
+// The worker opens this page if it could not fill anything. It keeps the
+// reason until this page can show it.
+async function explain() {
+  if (state.dataset.state !== 'connected' || !everywhere.hidden) return;
+  const notice = await chrome.runtime.sendMessage('notice').catch(() => {});
+  if (notice) embedded.hidden = true;
+  if (notice === 'no-form') {
     show('connected', 'Connected to AuthPass', 'No empty sign-in form found',
-      'If a username or password is already filled in, clear it and click AuthPass again. Some sign-in pages aren’t supported yet.');
+      'If the password or code is already filled in, clear it and click AuthPass again. Some sign-in pages aren’t supported yet, such as those with a separate box for each digit of a code.');
+  } else if (notice === 'old-app') {
+    show('connected', 'Connected to AuthPass', 'Update AuthPass to fill one-time codes',
+      'Your version of the AuthPass app can only fill usernames and passwords. After the update, click AuthPass on the page again.');
+    get.hidden = false;
+  } else if (notice === 'old-app-frame') {
+    show('connected', 'Connected to AuthPass', 'Update AuthPass to fill this page',
+      'The sign-in form is embedded from another address of the same website. Your version of the AuthPass app can’t fill it yet. After the update, click AuthPass on the page again.');
+    get.hidden = false;
+  } else if (notice === 'old-app-new-login') {
+    show('connected', 'Connected to AuthPass', 'Update AuthPass to save new logins',
+      'This page asks for a new password. Your version of the AuthPass app can’t create a login for it yet. After the update, click AuthPass on the page again.');
+    get.hidden = false;
+  } else if (notice?.hosts) {
+    const hosts = notice.hosts.join(', ');
+    show('connected', 'Connected to AuthPass', 'Look for the sign-in form in an embedded page?',
+      'AuthPass found no empty sign-in form on the page itself. If the password is already filled in, clear it and click AuthPass again. The page also embeds ' + hosts +
+      '. To look there, AuthPass needs access in Chrome. Its button then appears in login fields there, too.');
+    link.hidden = true;
+    embedded.hidden = false;
+    embedded.onclick = async () => {
+      embedded.disabled = true;
+      const added = await changeSite(notice.hosts.map(host => 'https://' + host + '/*'), true);
+      embedded.disabled = false;
+      if (!added) return;
+      embedded.hidden = true;
+      show('connected', 'Connected to AuthPass', 'Ready to fill',
+        'Go back to the sign-in page and click AuthPass again.');
+    };
   }
 }
 
@@ -103,72 +143,204 @@ everywhere.onclick = async () => {
 };
 later.onclick = answered;
 
-// A local key alone does not mean the app still authorizes this profile.
-async function restore() {
-  retry.disabled = button.disabled = true;
-  button.hidden = link.hidden = get.hidden = true;
-  show('checking', 'Connection', 'Checking AuthPass…', '');
+// The link that starts AuthPass only exists on a Mac, where it also works before
+// Chrome knows the helper.
+const mac = chrome.runtime.getPlatformInfo().then(({ os }) => os === 'mac', () => false);
+let reachable = false;
+// Whether the helper is there, and an attempt to start AuthPass with it failed.
+let helper = false;
+let failed = false;
+
+// Waits until somebody chooses Pair Chrome in AuthPass, which only works there.
+// Ends if anything else happens here.
+let turn = 0;
+async function waitForPairing() {
+  const mine = ++turn;
+  for (let i = 0; i < 180; i++) {
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    if (mine !== turn) return;
+    if (reachable) {
+      await pairIfOffered();
+    } else if (await running()) {
+      // AuthPass just started. Older versions only answer this.
+      if (mine === turn) await restore();
+    }
+  }
+  if (mine === turn) await restore();
+}
+
+const running = () => discoverRun().then(() => true, () => false);
+
+// Shows the code as soon as somebody chose Pair Chrome in AuthPass.
+async function pairIfOffered() {
+  const mine = turn;
+  const offer = await chrome.runtime.sendNativeMessage(
+    'app.authpass.demo', { discover: true, pairing: 2 }).catch(() => {});
+  if (offer?.commitment && mine === turn) await pair();
+}
+
+// Returns whether AuthPass answers now.
+async function startHere() {
+  const mine = ++turn;
+  openApp.disabled = retry.disabled = true;
+  get.hidden = true;
+  show('checking', 'Connection', 'Starting AuthPass…', '');
+  let started = false;
   try {
-    const run = await discoverRun();
-    const profile = await profileStore();
-    if (profile) {
-      try {
-        const { locked } = await pairingStatus(profile, run);
-        await sitesShown;
-        connected(locked);
-        return await explainNoForm();
-      } catch {
-        // A stored key can outlive a disconnected or reset pairing.
-        show('attention', 'Connection unconfirmed', 'Check your pairing',
-          'Finish any open request in AuthPass, then check again. If you disconnected, choose Pair Chrome in the app.');
-      }
-    } else {
-      show('setup', 'Set up autofill', 'Connect to AuthPass',
-        'First choose Preferences → Chrome autofill → Pair Chrome in AuthPass. Then click Compare codes here.');
-    }
-    button.hidden = false;
-  } catch (error) {
-    if (error instanceof IncompatibleBridge) {
-      show('attention', 'Update required', 'Incompatible versions',
-        'Update the AuthPass desktop app and extension, then check the connection again.');
-    } else {
-      // Someone who has paired before only needs to start AuthPass.
-      const paired = Boolean(await profileStore().catch(() => {}));
-      show('attention', 'Not connected', 'Can’t reach AuthPass', paired
-        ? 'Open AuthPass, then come back here. If it’s already open, look at Preferences → Chrome autofill there.'
-        : 'Open AuthPass on this computer and choose Preferences → Chrome autofill → Pair Chrome. Don’t have it yet? Get AuthPass.');
-      get.hidden = paired;
-    }
+    await startApp();
+    started = true;
+    await startedRun(() => mine === turn);
+    return reachable = mine === turn;
+  } catch {
+    if (mine !== turn) return false;
+    const useLink = !started && await mac;
+    // Chrome asks first. The page itself stays open.
+    if (useLink) location.href = 'authpass://open/autofill';
+    failed = true;
+    await restore();
+    if (useLink && !reachable && mine === turn) void waitForPairing();
+    return false;
   } finally {
-    button.disabled = button.hidden;
-    retry.disabled = false;
+    openApp.disabled = false;
+    if (!pairing) retry.disabled = false;
   }
 }
 
-button.onclick = async () => {
+openApp.onclick = async () => {
+  if (!reachable) {
+    if (!await startHere()) return;
+    if (await profileStore().catch(() => {})) return restore();
+  }
+  openApp.disabled = true;
+  // The click can also be what brings somebody back to this page, which may
+  // already show the code before AuthPass answers here.
+  const mine = turn;
+  try {
+    const { run } = await chrome.runtime.sendNativeMessage('app.authpass.demo', { open: 'pairing' });
+    if (mine !== turn) return;
+    if (typeof run !== 'string') throw Error();
+    openApp.hidden = button.hidden = true;
+    show('setup', 'Set up autofill', 'Choose Pair Chrome in AuthPass',
+      'The code to compare then appears here by itself.');
+    void waitForPairing();
+  } catch {
+    // Somebody may have closed it since the last look.
+    const open = await running();
+    if (mine !== turn) return;
+    if (!open) return restore();
+    // Older versions can't, and others not while they ask something.
+    openApp.hidden = true;
+    show('setup', 'Set up autofill', 'Continue in AuthPass',
+      'Finish any open request there. Then choose Settings → AutoFill → Pair Chrome (Preferences → Chrome autofill in version 1.10.0), and click Compare codes here.');
+  } finally {
+    openApp.disabled = false;
+  }
+};
+
+let checks = 0;
+let pairing = false;
+// A local key alone does not mean the app still authorizes this profile.
+async function restore() {
+  const mine = ++checks;
+  const before = turn;
+  // Another check or pairing began meanwhile, and shows something newer.
+  const over = () => mine !== checks || before !== turn;
+  retry.disabled = button.disabled = true;
+  openApp.hidden = button.hidden = link.hidden = get.hidden = embedded.hidden = true;
+  show('checking', 'Connection', 'Checking AuthPass…', '');
+  try {
+    reachable = false;
+    const run = await discoverRun();
+    if (over()) return;
+    reachable = true;
+    failed = false;
+    const profile = await profileStore();
+    if (over()) return;
+    if (profile) {
+      try {
+        const status = await pairingStatus(profile, run);
+        void learned(status);
+        await sitesShown;
+        if (over()) return;
+        connected(status.locked);
+        return await explain();
+      } catch {
+        if (over()) return;
+        // A stored key can outlive a disconnected or reset pairing.
+        show('attention', 'Connection unconfirmed', 'Check your pairing',
+          'Finish any open request in AuthPass, then check again. If you disconnected, open AuthPass and choose Pair Chrome.');
+      }
+    } else {
+      show('setup', 'Set up autofill', 'Connect to AuthPass',
+        'Open AuthPass and choose Pair Chrome there. Then compare the codes in both.');
+    }
+    openApp.hidden = button.hidden = false;
+  } catch (error) {
+    if (over()) return;
+    if (error instanceof IncompatibleBridge) {
+      updateApp();
+    } else {
+      // Chrome says something else if it can't find or start the helper.
+      helper = /has exited|communicating/.test(error?.message);
+      // Someone who has paired before only needs to start AuthPass.
+      const paired = Boolean(await profileStore().catch(() => {}));
+      const onMac = await mac;
+      if (over()) return;
+      show('attention', 'Not connected', 'Can’t reach AuthPass', paired
+        ? 'Open AuthPass, then come back here. If it’s already open, look at Settings → AutoFill there (Preferences → Chrome autofill in version 1.10.0).'
+        : 'Open AuthPass and choose Pair Chrome there. It’s in Settings → AutoFill (Preferences → Chrome autofill in version 1.10.0). Don’t have it yet? Get AuthPass.');
+      get.hidden = paired;
+      openApp.hidden = !onMac && (!helper || failed);
+    }
+  } finally {
+    if (mine === checks && !pairing) {
+      button.disabled = button.hidden;
+      retry.disabled = false;
+    }
+  }
+}
+
+async function pair() {
+  turn++;
+  pairing = true;
+  openApp.hidden = true;
   retry.disabled = button.disabled = true;
   try {
     await compare();
+    // AuthPass is still finishing the last request.
+    setTimeout(() => profileStore().then(profile => pairingStatus(profile)).then(learned).catch(() => {}), 1000);
     if ((await fieldMatches()).includes(ALL_SITES)) connected();
     else askEverywhere();
-  } catch {
-    show('attention', 'Not connected', 'Try pairing again',
-      'AuthPass wasn’t waiting for Chrome, or pairing was cancelled or took longer than 90 seconds. Choose Pair Chrome in AuthPass again, then click Compare codes.');
+  } catch (error) {
+    if (error instanceof IncompatibleBridge) {
+      updateApp();
+    } else {
+      show('attention', 'Not connected', 'Try pairing again',
+        'AuthPass wasn’t waiting for Chrome, or pairing was cancelled or took longer than 90 seconds. Open AuthPass and choose Pair Chrome again.');
+      openApp.hidden = false;
+    }
     button.hidden = false;
     button.disabled = false;
   } finally {
+    pairing = false;
     code.textContent = '';
     retry.hidden = !everywhere.hidden;
     retry.disabled = false;
   }
+}
+button.onclick = pair;
+retry.onclick = () => {
+  turn++;
+  return restore();
 };
-retry.onclick = restore;
 // People leave this page to start or set up AuthPass. Look again when they
-// return, unless the page already offers to pair.
-addEventListener('focus', () => {
+// return, and go on if they chose Pair Chrome there.
+addEventListener('focus', async () => {
   void showPin();
-  void explainNoForm();
-  if (state.dataset.state === 'attention' && button.hidden && !retry.disabled) void restore();
+  void explain();
+  if (retry.disabled) return;
+  if (state.dataset.state === 'attention' && button.hidden) await restore();
+  if (!button.hidden && !button.disabled) await pairIfOffered();
 });
 chrome.commands.getAll().then(commands => {
   const shortcut = commands.find(c => c.name === '_execute_action')?.shortcut;
@@ -191,22 +363,42 @@ async function showSites() {
   const sites = await fieldSites();
   // Single sites change nothing while the button appears everywhere.
   allSites.checked = singleSites.hidden = (await fieldMatches()).includes(ALL_SITES);
-  siteList.replaceChildren(...sites.map(pattern => {
-    const item = document.createElement('li');
-    const host = new URL(pattern).hostname;
-    const remove = document.createElement('button');
-    remove.textContent = 'Remove';
-    remove.setAttribute('aria-label', 'Remove ' + host);
-    remove.onclick = () => changeSite(pattern, false);
-    item.append(host, remove);
-    return item;
-  }));
+  siteList.replaceChildren(...sites.map(pattern =>
+    siteRow(new URL(pattern).hostname, 'Remove', 'Remove ', () => changeSite(pattern, false))));
 }
 
-// Returns whether the change took effect.
+function siteRow(host, text, label, action) {
+  const item = document.createElement('li');
+  const button = document.createElement('button');
+  button.textContent = text;
+  button.setAttribute('aria-label', label + host);
+  button.onclick = action;
+  item.append(host, button);
+  return item;
+}
+
+async function showPasskeys() {
+  const { available, chrome: hosts } = await passkeySettings();
+  document.querySelector('#passkeys').hidden = !available;
+  const list = document.querySelector('#chrome-passkeys');
+  list.hidden = !hosts.length;
+  document.querySelector('#chrome-passkeys ul').replaceChildren(...hosts.map(host =>
+    siteRow(host, 'Ask again', 'Ask again on ', async () => {
+      await chrome.runtime.sendMessage({ askAgain: host }).catch(() => {});
+      await showPasskeys();
+    })));
+}
+
+// The worker adds or removes what passkeys need on websites.
+async function learned(status) {
+  await chrome.runtime.sendMessage({ status }).catch(() => {});
+  await showPasskeys().catch(() => {});
+}
+
+// Takes one pattern or several. Returns whether the change took effect.
 async function changeSite(pattern, add) {
   siteStatus.textContent = '';
-  const access = { origins: [pattern] };
+  const access = { origins: [pattern].flat() };
   try {
     // Request directly from the user's gesture, before any async work.
     if (add && !await chrome.permissions.request(access)) {
@@ -216,11 +408,11 @@ async function changeSite(pattern, add) {
     if (!add) await chrome.permissions.remove(access);
     if (!await chrome.runtime.sendMessage('sync-fields')) throw Error();
     const { origins } = await chrome.permissions.getAll();
-    if (origins.includes(pattern) !== add) throw Error();
+    if (access.origins.some(it => origins.includes(it) !== add)) throw Error();
     if (pattern === ALL_SITES) {
       siteStatus.textContent = add ? 'On for all websites. Reload open sign-in pages to see the button.'
         : 'Off for all websites. You can still use the toolbar.';
-    } else {
+    } else if (!Array.isArray(pattern)) {
       siteInput.value = '';
       siteStatus.textContent = add ? 'Site added. Reload its sign-in page to see the button.'
         : 'Site removed. You can still use the toolbar.';

@@ -1,4 +1,5 @@
 import 'dart:io' as io;
+import 'dart:typed_data';
 
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
@@ -8,17 +9,16 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/widgets/savefile/download_vault.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/platform.dart';
-import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:logging/logging.dart';
 import 'package:macos_secure_bookmarks/macos_secure_bookmarks.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
-import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 final _logger = Logger('manage_file');
 
@@ -43,27 +43,63 @@ class SaveFileAs extends StatefulWidget {
   final CloudStorageProvider? cs;
   bool get local => cs == null;
 
+  @visibleForTesting
+  static bool usesFilePicker =
+      AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid;
+
   @override
   _SaveFileAsState createState() => _SaveFileAsState();
 }
 
 class _SaveFileAsState extends State<SaveFileAs> with FutureTaskStateMixin {
+  /// The file picker only opens once the database is encrypted. Another tap
+  /// until then would open a second one after the first.
+  bool _savingWithFilePicker = false;
+
+  Future<void> _saveWithFilePicker(KdbxBloc kdbxBloc) async {
+    setState(() => _savingWithFilePicker = true);
+    final saving = kdbxBloc.saveAsPickedFile(
+      widget.file,
+      _createWithFilePicker,
+    );
+    // [onSave] shows errors, but it must not be called after a cancel.
+    final canceled = await saving.then(
+      (saved) => saved == null,
+      onError: (Object _) => false,
+    );
+    if (mounted) {
+      setState(() => _savingWithFilePicker = false);
+    }
+    if (!canceled) {
+      widget.onSave(saving.then((saved) => saved!));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final kdbxBloc = context.watch<KdbxBloc>();
     return ListTile(
+      enabled: !_savingWithFilePicker,
       leading: widget.icon ?? widget.cs!.displayIcon.iconData.widget(),
       title: Text(widget.title),
       subtitle: Text(widget.subtitle ?? widget.cs!.displayName),
       onTap: () async {
         _logger.fine('saving. ${widget.local}');
-        if (widget.local) {
+        if (widget.local && SaveFileAs.usesFilePicker) {
+          await _saveWithFilePicker(kdbxBloc);
+        } else if (widget.local && AuthPassPlatform.isWeb) {
+          widget.onSave(_download(kdbxBloc));
+        } else if (widget.local) {
           final fs = await _selectLocalFileSource();
           if (fs != null) {
             widget.onSave(kdbxBloc.saveAs(widget.file, fs));
           }
         } else {
-          final result = await _saveAsCloudStorage(widget.cs!);
+          final result = await chooseCloudPlace(
+            context,
+            widget.file,
+            widget.cs!,
+          );
           if (result != null) {
             widget.onSave(
               kdbxBloc.saveAsNewFile(widget.file, result, widget.cs!),
@@ -74,38 +110,26 @@ class _SaveFileAsState extends State<SaveFileAs> with FutureTaskStateMixin {
     );
   }
 
-  Future<FileSource?> _selectLocalFileSource() async {
-    if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
-      final fileInfo = await FileSourceLocal.createFileInNewTempDirectory(
-        path.basenameWithoutExtension(widget.file.fileSource.displayPath) +
+  /// A web page cannot write to a file on the device again after the browser
+  /// downloaded it. So the database stays where it is.
+  Future<KdbxOpenedFile> _download(KdbxBloc kdbxBloc) async {
+    final file = widget.file;
+    final bytes = await kdbxBloc.copyToBytes(file.kdbxFile);
+    await downloadVault(file.fileSource, bytes);
+    return file;
+  }
+
+  Future<FileSource?> _createWithFilePicker(Uint8List bytes) =>
+      FileSourceLocal.createWithFilePicker(
+        fileName:
+            path.basenameWithoutExtension(widget.file.fileSource.displayPath) +
             AppConstants.kdbxExtension,
-        (tempFile) async {
-          return await FilePickerWritable().openFileForCreate(
-            fileName:
-                path.basenameWithoutExtension(
-                  widget.file.fileSource.displayPath,
-                ) +
-                AppConstants.kdbxExtension,
-            writer: (file) async {
-              _logger.fine('Writing placeholder into $file');
-              await file.writeAsString(nonNls('<placeholder>'));
-            },
-          );
-        },
+        bytes: bytes,
+        uuid: AppDataBloc.createUuid(),
+        databaseName: widget.file.fileSource.displayName,
       );
 
-      if (fileInfo == null) {
-        _logger.info('User cancelled file picker.');
-        return null;
-      }
-      _logger.fine('writing to ${fileInfo.uri} / ${fileInfo.fileName}');
-      return FileSourceLocal(
-        FileSourceLocal.localFile(fileInfo.fileName!),
-        databaseName: widget.file.fileSource.displayName,
-        uuid: AppDataBloc.createUuid(),
-        filePickerIdentifier: fileInfo.toJsonString(),
-      );
-    }
+  Future<FileSource?> _selectLocalFileSource() async {
     final loc = AppLocalizations.of(context);
     final pathFile = await getSaveLocation(
       suggestedName: path.basename(widget.file.fileSource.displayPath),
@@ -129,21 +153,24 @@ class _SaveFileAsState extends State<SaveFileAs> with FutureTaskStateMixin {
       macOsSecureBookmark: macOsBookmark,
     );
   }
+}
 
-  Future<CloudStorageSelectorSaveResult?> _saveAsCloudStorage(
-    CloudStorageProvider cs,
-  ) async {
-    _logger.fine('pushing cloud storage selector.');
-    final createFileInfo = await Navigator.of(context).push(
-      CloudStorageSelector.route(
-        cs,
-        CloudStorageBrowserConfig(
-          defaultFileName: path.basename(widget.file.fileSource.displayPath),
-          isSave: true,
-        ),
+/// Lets somebody sign in to [cs], and choose a folder and a name for [file].
+Future<CloudStorageSelectorSaveResult?> chooseCloudPlace(
+  BuildContext context,
+  KdbxOpenedFile file,
+  CloudStorageProvider cs,
+) async {
+  _logger.fine('pushing cloud storage selector.');
+  final createFileInfo = await Navigator.of(context).push(
+    CloudStorageSelector.route(
+      cs,
+      CloudStorageBrowserConfig(
+        defaultFileName: path.basename(file.fileSource.displayPath),
+        isSave: true,
       ),
-    );
-    _logger.fine('done. $createFileInfo');
-    return createFileInfo;
-  }
+    ),
+  );
+  _logger.fine('done. $createFileInfo');
+  return createFileInfo;
 }

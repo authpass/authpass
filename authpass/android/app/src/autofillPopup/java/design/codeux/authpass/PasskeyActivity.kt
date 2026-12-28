@@ -4,13 +4,15 @@ import android.app.Activity
 import android.content.Intent
 import android.hardware.biometrics.BiometricManager.Authenticators
 import android.hardware.biometrics.BiometricPrompt
+import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
-import android.util.Log
 import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.Toast
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import androidx.annotation.RequiresApi
 import androidx.credentials.GetCredentialResponse
 import androidx.credentials.GetPublicKeyCredentialOption
@@ -23,12 +25,12 @@ import io.flutter.plugin.common.MethodChannel
 internal enum class UserCheck { VERIFIED, CANCELLED, UNAVAILABLE }
 
 /** Asks for a fingerprint, face or the screen lock, for this request only. */
-@RequiresApi(34)
-internal fun Activity.verifyUser(site: String, account: String?, signal: CancellationSignal, done: (UserCheck) -> Unit) {
+@RequiresApi(30)
+internal fun Activity.verifyUser(title: String, account: String?, signal: CancellationSignal, done: (UserCheck) -> Unit) {
     var retried = false
-    fun ask() {
+    fun ask(): Unit = try {
         BiometricPrompt.Builder(this)
-            .setTitle(site)
+            .setTitle(title)
             .apply { if (account != null) setSubtitle(account) }
             .setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL)
             .build()
@@ -37,7 +39,6 @@ internal fun Activity.verifyUser(site: String, account: String?, signal: Cancell
                     done(UserCheck.VERIFIED)
 
                 override fun onAuthenticationError(code: Int, text: CharSequence) {
-                    Log.i(TAG, "passkey user check ended: $code")
                     when (code) {
                         BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL,
                         BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS,
@@ -49,13 +50,17 @@ internal fun Activity.verifyUser(site: String, account: String?, signal: Cancell
                             if (!retried && !signal.isCanceled && !isFinishing) {
                                 retried = true
                                 window.decorView.postDelayed({
-                                    if (!isFinishing && hasWindowFocus()) ask() else done(UserCheck.CANCELLED)
+                                    if (!signal.isCanceled && !isFinishing && !isDestroyed && hasWindowFocus()) {
+                                        ask()
+                                    } else done(UserCheck.CANCELLED)
                                 }, 300)
                             } else done(UserCheck.CANCELLED)
                         else -> done(UserCheck.CANCELLED)
                     }
                 }
             })
+    } catch (_: RuntimeException) {
+        done(UserCheck.UNAVAILABLE)
     }
     ask()
 }
@@ -70,10 +75,19 @@ internal fun Activity.returnPasskey(json: String) {
 internal fun Activity.explain(message: Int) =
     Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
 
+/** Until the result is called or the activity is gone. This wins over the callback of
+ * Flutter. Android 12 has no such callbacks, see [MainActivity.blocksBack]. */
+internal fun Activity.ignoreBack(): () -> Unit {
+    if (Build.VERSION.SDK_INT < 33) return {}
+    val ignore = OnBackInvokedCallback {}
+    onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, ignore)
+    return { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(ignore) }
+}
+
 /** Signs in with a chosen passkey if its vault is still open, or creates one in
  * a vault that is open in the app. */
 @RequiresApi(34)
-class PasskeyActivity : Activity(), PasskeySaver {
+class PasskeyActivity : Activity(), VaultSaver {
     private val app get() = application as PopupApplication
     private val signal = CancellationSignal()
     private var started = false
@@ -98,21 +112,23 @@ class PasskeyActivity : Activity(), PasskeySaver {
 
     private fun create() {
         val passkey = newPasskey(intent) ?: return finish()
-        val channel = when (val writer = app.passkeyWriter(this)) {
-            is PasskeyWriter.Launcher -> writer.channel
-            PasskeyWriter.Window -> return unlock()
-            PasskeyWriter.Nobody -> {
-                explain(if (app.passkeySaving) R.string.passkey_slow else R.string.passkey_busy)
+        val channel = when (val writer = app.vaultWriter(this)) {
+            is VaultWriter.Launcher -> writer.channel
+            VaultWriter.Window -> return unlock()
+            VaultWriter.Nobody -> {
+                explain(if (app.vaultSaving) R.string.passkey_slow else R.string.passkey_busy)
                 return finish()
             }
         }
         PasskeyCreation(
             this, signal, channel, passkey, unlockedNow = false,
-            mayWrite = { (app.passkeyWriter(this) as? PasskeyWriter.Launcher)?.channel === channel },
+            mayWrite = { (app.vaultWriter(this) as? VaultWriter.Launcher)?.channel === channel },
             // The app itself saved it, even if it was locked meanwhile.
             undisturbed = { true },
             saving = {
                 saving = true
+                // The vault is saved either way. The site should learn of it.
+                ignoreBack()
                 // Uploading can take a while, and nothing else is on screen.
                 setContentView(FrameLayout(this).apply {
                     addView(ProgressBar(context), FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
@@ -123,13 +139,6 @@ class PasskeyActivity : Activity(), PasskeySaver {
                 finish()
             },
         ).start()
-    }
-
-    // The vault is saved either way. The site should learn of it.
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        @Suppress("DEPRECATION")
-        if (!saving) super.onBackPressed()
     }
 
     private fun begin(tries: Int = 0) {

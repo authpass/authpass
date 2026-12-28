@@ -1,11 +1,9 @@
 package design.codeux.authpass
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.os.CancellationSignal
 import android.util.Log
-import android.view.ContextThemeWrapper
 import androidx.annotation.RequiresApi
 import androidx.credentials.CreatePublicKeyCredentialRequest
 import androidx.credentials.CreatePublicKeyCredentialResponse
@@ -23,7 +21,7 @@ private const val ES256 = -7
 // Closing the unlock window stops its engine. A write that storage already has
 // could then still finish and replace what the next attempt saved. Dart limits
 // the time before it writes, so this is only for storage that never answers.
-private const val SAVE_MS = 300_000L
+internal const val SAVE_MS = 300_000L
 private const val SLOW_MS = 20_000L
 
 /** The site that wants a passkey, or null if AuthPass cannot create one for it.
@@ -38,7 +36,23 @@ internal fun newPasskeySite(request: String): String? = try {
     null
 }
 
-internal class PasskeyVault(val id: String, val name: String, val verified: Boolean) {
+/** The name of the account the site wants a passkey for. The site chooses it, so
+ * leave out what could hide or reorder a part of it. */
+internal fun newPasskeyAccount(request: String): String = try {
+    JSONObject(request).optJSONObject("user")?.optString("name").orEmpty()
+        // Not by Char: some invisible characters consist of two.
+        .codePoints().filter { Character.getType(it) !in HIDDEN }.limit(100)
+        .collect(::StringBuilder, StringBuilder::appendCodePoint, StringBuilder::append).toString().trim()
+} catch (_: JSONException) {
+    ""
+}
+
+private val HIDDEN = setOf(
+    Character.CONTROL, Character.FORMAT, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR,
+    // Half a character.
+    Character.SURROGATE).map { it.toInt() }
+
+internal data class PasskeyVault(val id: String, val name: String, val verified: Boolean, val choose: Boolean = false) {
     companion object {
         /** Null for anything but a complete list. */
         fun list(data: Any?): List<PasskeyVault>? = (data as? List<*>)?.map {
@@ -47,27 +61,10 @@ internal class PasskeyVault(val id: String, val name: String, val verified: Bool
                 row["id"] as? String ?: return null,
                 row["name"] as? String ?: return null,
                 row["verified"] == true,
+                row["choose"] == true,
             )
         }
     }
-}
-
-/** Who may write the vault now. Never two engines, or one would overwrite the
- * changes of the other. */
-internal sealed interface PasskeyWriter {
-    /** The app has a vault open, so only the app may save it. */
-    class Launcher(val channel: MethodChannel) : PasskeyWriter
-
-    /** No vault is open in the app. A new window may open and save one. */
-    object Window : PasskeyWriter
-
-    /** The app holds a vault but is locked, or runs twice. */
-    object Nobody : PasskeyWriter
-}
-
-/** An activity that must not be closed while it saves a vault. */
-internal interface PasskeySaver {
-    val saving: Boolean
 }
 
 internal class NewPasskey(val caller: CallingAppInfo, val request: CreatePublicKeyCredentialRequest, val site: String)
@@ -107,7 +104,7 @@ internal class PasskeyCreation(
 
     fun start() = channel.ask(app.handler, "passkeyVaults", emptyMap(), 10_000) { data ->
         if (gone) return@ask
-        val vaults = PasskeyVault.list(data)?.map { PasskeyVault(it.id, it.name, unlockedNow && it.verified) }
+        val vaults = PasskeyVault.list(data)?.map { it.copy(verified = unlockedNow && it.verified) }
         if (vaults.isNullOrEmpty()) return@ask noVault()
         verifyPasskeyCaller(passkey.caller, passkey.site, passkey.request.clientDataHash, app) { proof ->
             when {
@@ -133,13 +130,12 @@ internal class PasskeyCreation(
         }
     }
 
+    // AutoFill rule: passkey-vault (docs/autofill/rules.md)
     private fun choose(vaults: List<PasskeyVault>, next: (PasskeyVault) -> Unit) {
-        vaults.singleOrNull()?.let { return next(it) }
-        AlertDialog.Builder(ContextThemeWrapper(activity, android.R.style.Theme_DeviceDefault_DayNight))
-            .setTitle(R.string.passkey_choose_database)
-            .setItems(vaults.map { it.name }.toTypedArray()) { _, index -> if (!gone) next(vaults[index]) }
-            .setOnCancelListener { activity.finish() }
-            .show()
+        vaults.singleOrNull()?.takeUnless { it.choose }?.let { return next(it) }
+        PasskeyVaultSheet(activity, passkey.site, newPasskeyAccount(passkey.request.requestJson), vaults) {
+            if (!gone) next(it)
+        }.show()
     }
 
     private fun save(vault: PasskeyVault, proof: PasskeyProof) {
@@ -169,7 +165,7 @@ internal class PasskeyCreation(
             // The app may have read the vault before it was saved. Its next
             // save would then remove the passkey, so the site must not use it.
             val safe = undisturbed()
-            app.endPasskeySave(activity)
+            app.endVaultSave(activity)
             when {
                 gone -> Unit
                 json != null && safe -> {
@@ -184,7 +180,7 @@ internal class PasskeyCreation(
                 else -> fail(R.string.passkey_not_saved)
             }
         }
-        app.beginPasskeySave(activity, channel, stop)
+        app.beginVaultSave(activity, channel, stop)
     }
 
     private fun refuse(error: CreateCredentialException) {

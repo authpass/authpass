@@ -8,11 +8,23 @@ import os
 /// shared keychain group.
 ///
 /// The extension reads; the app writes. Nothing here can open a vault the app
-/// has not already mirrored and cached a key for.
+/// has not already mirrored and cached a key for. The one exception are new
+/// passkeys, see `storeNewPasskey`.
 enum AutofillVaultStore {
+  /// The group this build was signed for, see Flutter/Autofill.xcconfig.
+  /// Development builds have their own. Without one this throws, and must never
+  /// use the group of another build instead.
+  ///
   /// Doubles as the keychain access group — an app group identifier is a valid
   /// `kSecAttrAccessGroup` and needs no team prefix.
-  static let appGroupIdentifier = "group.design.codeux.authpass"
+  private static func appGroup() throws -> String {
+    guard let group = Bundle.main.object(forInfoDictionaryKey: "AuthPassAppGroup") as? String,
+      !group.isEmpty
+    else {
+      throw StoreError.noContainer
+    }
+    return group
+  }
 
   static let manifestFileName = "autofill_manifest.json"
 
@@ -34,6 +46,8 @@ enum AutofillVaultStore {
     let path: String
     let transformedKey: Data
     let kdfFingerprint: String
+    /// New passkeys which the app has not added to this vault yet.
+    let waiting: [NewPasskeyFile]
 
     /// The shape `openVaults` expects on the Dart side.
     var channelArguments: [String: Any] {
@@ -43,8 +57,17 @@ enum AutofillVaultStore {
         "path": path,
         "transformedKey": FlutterStandardTypedData(bytes: transformedKey),
         "kdfFingerprint": kdfFingerprint,
+        "waiting": waiting.map {
+          ["path": $0.path, "secret": FlutterStandardTypedData(bytes: $0.secret)]
+        },
       ]
     }
+  }
+
+  /// One new passkey, encrypted with a key of its own.
+  struct NewPasskeyFile {
+    let path: String
+    let secret: Data
   }
 
   enum StoreError: Error {
@@ -58,6 +81,8 @@ enum AutofillVaultStore {
     /// error because it is not a fault: the right response is to say nothing
     /// went wrong, rather than "AuthPass could not read your databases".
     case cancelled
+    /// Face ID ended without recognizing the user. Trying again may work.
+    case notRecognized(String)
     /// Biometry is locked out after too many failures. Separate because the
     /// user can fix it — one passcode unlock at the system level — and a
     /// message blaming the databases sends them to look in the wrong place.
@@ -68,6 +93,8 @@ enum AutofillVaultStore {
     /// No biometrics enrolled, so the cached keys are unreachable on this
     /// device. Also fixable, and also not about the databases.
     case biometryNotEnrolled
+    /// A new passkey could not be stored.
+    case notStored
   }
 
   /// One manifest entry plus whether a key for it exists — established without
@@ -76,12 +103,14 @@ enum AutofillVaultStore {
     let fileUuid: String
     let name: String
     let hasKey: Bool
+    /// Whether the app can add a new passkey to this vault.
+    let canTakePasskeys: Bool
   }
 
   static func containerUrl() throws -> URL {
     guard
       let url = FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: appGroupIdentifier)
+        forSecurityApplicationGroupIdentifier: try appGroup())
     else {
       throw StoreError.noContainer
     }
@@ -92,17 +121,19 @@ enum AutofillVaultStore {
   /// the manifest while Dart opens the vault paths, retry on the new snapshot
   /// with the same authenticated context.
   @MainActor
-  static func withVaults(_ open: ([Vault]) async throws -> Void) async throws -> Bool {
+  static func withVaults(
+    reason: String, _ open: ([Vault]) async throws -> Void
+  ) async throws -> Bool {
     let container = try containerUrl()
     let decoder = JSONDecoder()
     let initial = try decoder.decode(Manifest.self, from: manifestData(in: container))
     guard !initial.entries.isEmpty else { return false }
-    let context = try await authenticate()
+    let context = try await authenticate(reason: reason)
 
     for _ in 0..<3 {
       let data = try manifestData(in: container)
       let manifest = try decoder.decode(Manifest.self, from: data)
-      let vaults = vaults(in: container, manifest: manifest, keys: cachedKeys(context))
+      let vaults = vaults(in: container, manifest: manifest, keys: try cachedKeys(context))
       if !vaults.isEmpty {
         try await open(vaults)
       }
@@ -141,22 +172,23 @@ enum AutofillVaultStore {
         name: entry.name,
         path: container.appendingPathComponent(entry.fileName).path,
         transformedKey: transformedKey,
-        kdfFingerprint: key.kdfFingerprint
+        kdfFingerprint: key.kdfFingerprint,
+        waiting: newPasskeys(in: container, fileUuid: entry.fileUuid)
       )
     }
   }
 
   /// What the Settings screen shows: every mirrored vault, and whether a key
-  /// for it exists. Never prompts — see [accountsWithKeys].
+  /// for it exists. Never prompts — see [hasKey].
   static func statuses() throws -> [VaultStatus] {
     let data = try manifestData(in: containerUrl())
     let manifest = try JSONDecoder().decode(Manifest.self, from: data)
-    let withKeys = accountsWithKeys()
-    return manifest.entries.map {
+    return try manifest.entries.map {
       VaultStatus(
         fileUuid: $0.fileUuid,
         name: $0.name,
-        hasKey: withKeys.contains($0.keyId)
+        hasKey: try hasKey($0.keyId),
+        canTakePasskeys: $0.canTakePasskeys ?? false
       )
     }
   }
@@ -167,6 +199,88 @@ enum AutofillVaultStore {
       throw StoreError.noVaults
     }
     return data
+  }
+
+  // MARK: - new passkeys
+
+  /// Names shared with AutofillMirror in the app.
+  private static let newPasskeysFolder = "new_passkeys"
+  private static let newPasskeyAccountPrefix = "AutofillNewPasskey_"
+
+  /// A random key for one new passkey.
+  static func newSecret() throws -> Data {
+    var bytes = [UInt8](repeating: 0, count: 32)
+    guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
+      throw StoreError.notStored
+    }
+    return Data(bytes)
+  }
+
+  /// Keeps a new passkey until the app adds it to the vault. Each one has its
+  /// own file, which nobody changes, so the app and the extension can never
+  /// overwrite each other. Throws unless both the key and the file are stored.
+  static func storeNewPasskey(_ sealed: Data, secret: Data, fileUuid: String) throws {
+    let id = UUID().uuidString.lowercased()
+    let folder = newPasskeysUrl(in: try containerUrl(), fileUuid: fileUuid)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    // The key first. A file without one would be lost.
+    let query = try newPasskeyQuery(id)
+    var item = query
+    item[kSecValueData as String] = Data(secret.base64EncodedString().utf8)
+    // No biometrics on the item itself: they would tie it to this device and
+    // to the enrolled faces, and the app reads it while the vault is open.
+    // This extension only gets here after Face ID.
+    item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlocked
+    let status = SecItemAdd(item as CFDictionary, nil)
+    guard status == errSecSuccess else {
+      logger.error("storing a key failed: \(status, privacy: .public)")
+      throw StoreError.notStored
+    }
+    do {
+      try sealed.write(
+        to: folder.appendingPathComponent("\(id).kdbx"),
+        options: [.atomic, .completeFileProtection])
+    } catch {
+      SecItemDelete(query as CFDictionary)
+      throw StoreError.notStored
+    }
+  }
+
+  private static func newPasskeys(in container: URL, fileUuid: String) -> [NewPasskeyFile] {
+    let folder = newPasskeysUrl(in: container, fileUuid: fileUuid)
+    let files =
+      (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil))
+      ?? []
+    return files.filter { $0.pathExtension == "kdbx" }.compactMap { file in
+      guard var query = try? newPasskeyQuery(file.deletingPathExtension().lastPathComponent)
+      else { return nil }
+      query[kSecReturnData as String] = true
+      query[kSecMatchLimit as String] = kSecMatchLimitOne
+      var item: CFTypeRef?
+      guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
+        let text = item as? Data, let secret = Data(base64Encoded: text)
+      else {
+        logger.error("no key for a new passkey")
+        return nil
+      }
+      return NewPasskeyFile(path: file.path, secret: secret)
+    }
+  }
+
+  /// The same characters as `_sanitize` in the app.
+  private static func newPasskeysUrl(in container: URL, fileUuid: String) -> URL {
+    let name = fileUuid.replacingOccurrences(
+      of: "[^A-Za-z0-9_-]", with: "_", options: .regularExpression)
+    return container.appendingPathComponent(newPasskeysFolder).appendingPathComponent(name)
+  }
+
+  private static func newPasskeyQuery(_ id: String) throws -> [String: Any] {
+    [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: keychainService,
+      kSecAttrAccessGroup as String: try appGroup(),
+      kSecAttrAccount as String: newPasskeyAccountPrefix + id,
+    ]
   }
 
   // MARK: - the shared keychain item
@@ -197,16 +311,38 @@ enum AutofillVaultStore {
   /// passcode cannot open these items, so `.deviceOwnerAuthentication` would
   /// authenticate and still return nothing; and the keys are invalidated by
   /// re-enrolling Face ID, which is intended — the next save re-caches them.
-  private static func authenticate() async throws -> LAContext {
+  ///
+  /// iOS refuses to ask while it is still opening this screen, even if the view
+  /// has appeared already. So this tries again for a moment, unless the task
+  /// was cancelled.
+  private static func authenticate(reason: String) async throws -> LAContext {
+    let giveUp = ContinuousClock.now + .seconds(3)
+    while true {
+      do {
+        return try await askOnce(reason: reason)
+      } catch LAError.notInteractive {
+        guard ContinuousClock.now < giveUp else {
+          throw StoreError.cancelled
+        }
+        try await Task.sleep(for: .milliseconds(100))
+      }
+    }
+  }
+
+  private static func askOnce(reason: String) async throws -> LAContext {
     let context = LAContext()
+    // Hides the button for the passcode, which cannot open the cached keys.
+    context.localizedFallbackTitle = ""
     do {
       try await context.evaluatePolicy(
         .deviceOwnerAuthenticationWithBiometrics,
-        localizedReason: "Unlock AuthPass to fill a password")
+        localizedReason: reason)
     } catch let error as LAError {
       switch error.code {
       case .userCancel, .userFallback, .appCancel, .systemCancel:
         throw StoreError.cancelled
+      case .authenticationFailed:
+        throw StoreError.notRecognized(biometryName(context))
       case .biometryLockout:
         throw StoreError.biometryLockout(biometryName(context))
       case .biometryNotEnrolled, .biometryNotAvailable:
@@ -219,11 +355,11 @@ enum AutofillVaultStore {
     return context
   }
 
-  private static func cachedKeys(_ context: LAContext) -> [String: CachedKey] {
+  private static func cachedKeys(_ context: LAContext) throws -> [String: CachedKey] {
     let query: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: keychainService,
-      kSecAttrAccessGroup as String: appGroupIdentifier,
+      kSecAttrAccessGroup as String: try appGroup(),
       kSecReturnData as String: true,
       kSecReturnAttributes as String: true,
       kSecMatchLimit as String: kSecMatchLimitAll,
@@ -278,39 +414,32 @@ enum AutofillVaultStore {
     }
   }
 
-  /// Which accounts have a cached key, without reading one.
+  /// Whether there is a cached key, without reading it and without Face ID.
   ///
-  /// Attributes only — no `kSecReturnData` — so the keychain never decrypts
-  /// anything and never evaluates the access control. That is what lets the
-  /// Settings screen describe the state without demanding Face ID to do it,
-  /// which it should not: knowing *which* databases are usable needs no key
-  /// material, and the one prompt belongs at an actual fill.
-  private static func accountsWithKeys() -> Set<String> {
+  /// Asks for one item at a time. A search for all of them leaves out those
+  /// which need Face ID, so it would never find any. For a single one, iOS
+  /// answers that it may not ask the user, which also means the item exists.
+  private static func hasKey(_ keyId: String) throws -> Bool {
+    let context = LAContext()
+    context.interactionNotAllowed = true
     let query: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: keychainService,
-      kSecAttrAccessGroup as String: appGroupIdentifier,
-      kSecReturnAttributes as String: true,
-      kSecMatchLimit as String: kSecMatchLimitAll,
+      kSecAttrAccessGroup as String: try appGroup(),
+      kSecAttrAccount as String: keychainAccountPrefix + keyId,
+      kSecMatchLimit as String: kSecMatchLimitOne,
+      kSecUseAuthenticationContext as String: context,
     ]
-
-    var item: CFTypeRef?
-    let status = SecItemCopyMatching(query as CFDictionary, &item)
-    guard status == errSecSuccess, let entries = item as? [[String: Any]] else {
-      if status != errSecItemNotFound {
-        logger.error("keychain scan failed: \(status, privacy: .public)")
-      }
-      return []
+    let status = SecItemCopyMatching(query as CFDictionary, nil)
+    switch status {
+    case errSecSuccess, errSecInteractionNotAllowed:
+      return true
+    case errSecItemNotFound:
+      return false
+    default:
+      logger.error("keychain check failed: \(status, privacy: .public)")
+      return false
     }
-    return Set(
-      entries.compactMap { entry in
-        guard let account = entry[kSecAttrAccount as String] as? String,
-          account.hasPrefix(keychainAccountPrefix)
-        else {
-          return nil
-        }
-        return String(account.dropFirst(keychainAccountPrefix.count))
-      })
   }
 
   // MARK: - the manifest, as the app writes it
@@ -324,6 +453,8 @@ enum AutofillVaultStore {
       let fileName: String
       let kdfFingerprint: String
       let revision: String?
+      /// Missing in a manifest of an older version.
+      let canTakePasskeys: Bool?
 
       var keyId: String { revision ?? fileUuid }
     }

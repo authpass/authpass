@@ -7,6 +7,8 @@ import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
+import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,12 +17,15 @@ import 'package:simple_json_persistence/simple_json_persistence.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:uuid/uuid.dart';
 
+import 'codes.dart';
 import 'frame.dart';
 import 'group.dart';
-import 'look.dart';
+import 'linux/main.dart' as linux;
+import 'new_login.dart';
 import 'open_files.dart';
 import 'pairing.dart';
 import 'panel.dart';
+import 'passkeys.dart';
 import 'presence.dart';
 import 'request_screen.dart';
 import 'sample_files.dart';
@@ -33,15 +38,15 @@ part 'desktop.dart';
 bool get _headed =>
     !smoke || Platform.environment['DEMO_HEADED'] == '1'; // NON-NLS
 
-// The signed Mac launcher changes identity at exec. Check both identities
-// on the same connection, before and after the first frame.
+// Check the signed Mac launcher on the same connection, before and after the
+// first frame.
 Future<Stream<DemoConnection>> _bindMac() async {
   final server = await bindGroupSocket();
   return server.map(
     (socket) => DemoConnection(
       socket,
       () => acceptLauncher(socket),
-      () => trustedPeer(socket, runtime: true),
+      () => trustedPeer(socket),
       (bytes) async {
         socket.add(bytes);
         await socket.flush();
@@ -79,6 +84,8 @@ Future<void> _serve(
     files,
     configured:
         await demoChannel.invokeMethod<bool>('configured') == true, // NON-NLS
+    // On a Mac, the system asks AuthPass itself.
+    passkeys: Platform.isWindows || Platform.isLinux,
   );
   final Stream<DemoConnection> server;
   try {
@@ -86,9 +93,18 @@ Future<void> _serve(
   } on Object {
     return;
   }
+  // On a Mac, the page in Chrome can also start AuthPass with a link.
+  Future<void> showLink() async {
+    if (await demoChannel.invokeMethod<bool>(nonNls('takeLink')) ?? false) {
+      _showPairing(demo, visible);
+    }
+  }
+
   demoChannel.setMethodCallHandler((call) async {
     if (call.method == nonNls('lock')) {
       demo.lock();
+    } else if (call.method == nonNls('link')) {
+      await showLink();
     }
   });
   if (smoke && Platform.environment[nonNls('DEMO_RESET')] == nonNls('1')) {
@@ -99,16 +115,25 @@ Future<void> _serve(
   final panel = ChromePanel(
     demo,
     visible,
+    files: files,
     appData: preferences.cachedValue,
     appDataChanged: preferences.onValueChanged,
   );
   attach(demo, panel);
+  if (Platform.isMacOS) {
+    await showLink();
+  }
 
   if (smoke) {
     unawaited(
       startDriver(
         demo,
         showSettings: () => visible.value = true,
+        // On a Mac, AuthPass hides after each request, and draws nothing then.
+        comeBack: Platform.isMacOS && _headed
+            ? () =>
+                  demoChannel.invokeMethod<void>('activate') // NON-NLS
+            : null,
         closeSample: closeSample,
         reopenSample: reopenSample,
       ),
@@ -123,6 +148,20 @@ Future<void> _serve(
     demo.lock();
   }
 }
+
+bool _showPairing(Demo demo, PreviewVisibility visible) {
+  if (!demo.askForPairing()) {
+    return false;
+  }
+  visible.value = true;
+  return true;
+}
+
+/// Whether the extension gets nothing from the vaults, so that it doesn't
+/// matter if they are still open.
+@NonNls
+bool _isRefusal(Map<String, Object> reply) =>
+    reply.containsKey('use') || reply.containsKey('error');
 
 @NonNls
 Future<void> handle(
@@ -143,8 +182,19 @@ Future<void> handle(
   StreamSubscription<List<int>>? subscription;
   final input = Completer<List<int>?>();
   var closed = false;
+  // A passkey is being created, and what ends waiting for it.
+  Future<Map<String, Object>>? creating;
+  final late = Completer<Map<String, Object>>();
+  void giveUp() {
+    if (!late.isCompleted) {
+      late.complete(const {'error': 'NotAllowedError'});
+    }
+  }
+
   void withdraw() {
     closed = true;
+    // Saving goes on, but must not keep AuthPass busy.
+    giveUp();
     if (!input.isCompleted) {
       input.complete(null);
     }
@@ -197,6 +247,38 @@ Future<void> handle(
       await socket.send(Frame.encode({'run': demo.run}));
       return;
     }
+    // Before pairing, Chrome asks for our commitment. An answer without one
+    // means that AuthPass isn't waiting, no answer that it is too old. Unlike
+    // the question above, this tells anyone whether AuthPass is waiting.
+    if (data.length == 2 && data['discover'] == true && data['pairing'] == 2) {
+      // A connection from before a cancelled attempt must not replace the key
+      // of the current one.
+      final commitment = demo.profile == profile
+          ? await profile?.commit()
+          : null;
+      if (!closed) {
+        await socket.send(
+          Frame.encode({
+            'run': demo.run,
+            if (commitment != null && demo.profile == profile) ...{
+              'commitment': commitment,
+            },
+          }),
+        );
+      }
+      return;
+    }
+    // The page in Chrome leads to the one where pairing starts. This shows
+    // nothing else, changes nothing and tells nothing about the pairing.
+    if (data.length == 1 && data['open'] == 'pairing') {
+      if (_showPairing(demo, visible)) {
+        if (_headed) {
+          await demoChannel.invokeMethod<void>('activate');
+        }
+        await socket.send(Frame.encode({'run': demo.run}));
+      }
+      return;
+    }
     // Remembering a website can still be saving after the last fill.
     if (!demo.locked && !demo.writing && !demo.checkFiles()) {
       return;
@@ -223,13 +305,14 @@ Future<void> handle(
     if (data.length != 2 || body is! String || signature is! String) {
       return;
     }
+    // Simulated approvals can exercise only a second port on the fixture.
+    bool allowSite(String site) =>
+        (!smoke || site == 'https://login.example.com:8444') &&
+        demo.allowsSite(site);
     final step = await profile.authorize(
       body,
       signature,
-      // Simulated approvals can exercise only a second port on the fixture.
-      allowSite: (site) =>
-          (!smoke || site == 'https://login.example.com:8444') &&
-          demo.allowsSite(site),
+      allowSite: allowSite,
     );
     if (step == null ||
         (step != 'status' && (profile.presence.checking || demo.opening)) ||
@@ -238,8 +321,11 @@ Future<void> handle(
         generation != demo.generation) {
       return;
     }
-    if (step != 'status' && demo.writing) {
-      await demo.written;
+    // A passkey has a window for that, see [PasskeyPrompt.answer].
+    if (step != 'status' &&
+        !PasskeyPrompt.steps.contains(step) &&
+        demo.writing) {
+      await Future.any([demo.written, late.future]);
       if (closed || demo.profile != profile || generation != demo.generation) {
         return;
       }
@@ -264,15 +350,89 @@ Future<void> handle(
       paired = true;
       reply = {'paired': true};
     } else if (step == 'status') {
-      reply = {'paired': true, 'locked': demo.locked};
+      // AuthPass 1.10.0 can't fill codes or embedded pages, or save a login for
+      // a form with a new password. The extension asks to update it if these are
+      // missing.
+      reply = {
+        'paired': true,
+        'locked': demo.locked,
+        'codes': true,
+        'frames': true,
+        'newLogin': true,
+        // Without this, the extension leaves passkeys to Chrome.
+        if (demo.passkeys) ...{
+          'passkeys': ['get', 'create'],
+        },
+      };
+    } else if (PasskeyPrompt.steps.contains(step)) {
+      final data = jsonDecode(body) as Map<String, dynamic>;
+      final site = data['origin'] as String;
+      final prompt = demo.passkeys && (site == demo.origin || allowSite(site))
+          ? PasskeyPrompt.parse(
+              step: step,
+              origin: site,
+              options: data['options'] as String,
+            )
+          : null;
+      if (prompt == null) {
+        // Without a window. Nothing about the vaults decided this.
+        reply = {'use': 'browser'};
+      } else {
+        active = prompt;
+        waiting = asked = true;
+        demo.pending = prompt;
+        if (_headed) {
+          await demoChannel.invokeMethod<void>('activate');
+        }
+        if (smoke) {
+          await WidgetsBinding.instance.endOfFrame;
+          stdout.writeln('prompt');
+        }
+        final limit = Timer(const Duration(minutes: 5), () {
+          // Once saving started, only its end counts.
+          if (prompt.stage.value != PasskeyStage.saving) {
+            demo.cancel(prompt);
+            giveUp();
+          }
+        });
+        unawaited(
+          prompt.whenCancelled.then((_) {
+            // Loading the vault goes on, but nothing is saved any more.
+            if (demo.writing && prompt.stage.value != PasskeyStage.saving) {
+              giveUp();
+            }
+          }),
+        );
+        try {
+          final answer = prompt.answer(demo, profile);
+          if (prompt is NewPasskeyPrompt) {
+            creating = answer;
+          }
+          reply = await Future.any([answer, late.future]);
+        } finally {
+          limit.cancel();
+        }
+      }
     } else {
-      final site =
-          (jsonDecode(body) as Map<String, dynamic>)['origin'] as String;
+      final data = jsonDecode(body) as Map<String, dynamic>;
+      final site = data['origin'] as String;
+      final above = data['above'] as List<dynamic>?;
+      final form = step == NewLoginForm.step
+          ? NewLoginForm.parse(data['options'] as String)
+          : null;
+      if (step == NewLoginForm.step && form == null) {
+        return;
+      }
       if (demo.locked) {
         waiting = asked = true;
         final unlocked = demo.requestUnlock(site);
         if (_headed) {
           await demoChannel.invokeMethod<void>('activate');
+        }
+        // Whoever clicked in Chrome wants a login, so ask right away. If that
+        // fails, the page still has its button. The smoke test unlocks itself.
+        if (!smoke) {
+          unawaited(demo.unlockFor(unlocked));
         }
         // Leave time to open a paired database first.
         if (!await unlocked.timeout(const Duration(minutes: 5)) ||
@@ -290,7 +450,11 @@ Future<void> handle(
       final request = Request(
         site,
         step,
-        profile.candidates(demo.databases),
+        form == null
+            ? profile.candidates(demo.databases, code: step == 'code')
+            : const [],
+        top: above?.last as String?,
+        form: form,
       );
       active = request;
       asked = true;
@@ -312,7 +476,7 @@ Future<void> handle(
       if (entry != null) {
         if (request.cancelled ||
             !demo.allows(profile, entry) ||
-            !await profile.presence.fill(request.origin) ||
+            !await demo.approve(profile, request, entry) ||
             closed ||
             request.cancelled ||
             demo.pending != request ||
@@ -320,30 +484,53 @@ Future<void> handle(
           return;
         }
       }
-      final password = entry != null && step != 'username'
-          ? samplePasswordForFill(entry)
-          : null;
-      if (entry != null && step != 'username' && password == null) {
-        return;
+      if (entry != null && request.code) {
+        // Only after the approval, which can take longer than a code lasts.
+        await demo.waitForCode(request, entry);
+        if (closed ||
+            request.cancelled ||
+            demo.pending != request ||
+            !demo.allows(profile, entry)) {
+          return;
+        }
+        final code = codeForFill(entry, clock.now());
+        if (code == null) {
+          return;
+        }
+        reply = {'code': code};
+      } else {
+        final password = entry != null && step != 'username'
+            ? samplePasswordForFill(entry)
+            : null;
+        if (entry != null && step != 'username' && password == null) {
+          return;
+        }
+        reply = {
+          if (entry != null && (form?.fillsUsername ?? step != 'password')) ...{
+            'username': entry.getString(KdbxKeyCommon.USER_NAME)!.getText()!,
+          },
+          if (password != null) ...{
+            'password': password,
+          },
+        };
       }
-      reply = {
-        if (entry != null && step != 'password') ...{
-          'username': entry.getString(KdbxKeyCommon.USER_NAME)!.getText()!,
-        },
-        if (password != null) ...{
-          'password': password,
-        },
-      };
     }
     // A cancellation before selection still sends the bound empty reply.
     final sealed = await profile.seal(body, reply);
+    // A new passkey is in the vault already. Its website has to know that, and
+    // only gets the public key.
+    final created = active is NewPasskeyPrompt && active.saved;
     if (sealed == null ||
         closed ||
         demo.profile != profile ||
-        generation != demo.generation ||
-        (active != null &&
-            reply.isNotEmpty &&
-            (active.cancelled || !demo.checkFiles()))) {
+        (!created &&
+            // The end of a session cancels a request for a passkey, unless it
+            // still waits and has seen nothing of the vaults.
+            ((generation != demo.generation && active is! PasskeyPrompt) ||
+                (active != null &&
+                    reply.isNotEmpty &&
+                    !_isRefusal(reply) &&
+                    (active.cancelled || !demo.checkFiles()))))) {
       return;
     }
     await socket.send(Frame.encode({'sealed': sealed}));
@@ -352,9 +539,7 @@ Future<void> handle(
       // Chrome has one more question.
       await demoChannel.invokeMethod<void>('dismiss');
     }
-    if (active case Request(remember: true, :final elsewhere?)) {
-      remember = elsewhere;
-    }
+    remember = active?.remember;
   } on Exception {
     // Drop malformed, timed out and disconnected requests without logging input.
   } finally {
@@ -370,6 +555,54 @@ Future<void> handle(
     }
     // Also after disconnecting, which already ended the request.
     final shown = asked && visible.restore();
+    final created = active is NewPasskeyPrompt ? active : null;
+    final notice = created == null
+        ? null
+        : created.failedUnseen
+        ? PasskeyNotice.failed
+        : !delivered && created.saved
+        ? PasskeyNotice.savedOnly
+        : null;
+    if (delivered && created != null && created.saved) {
+      demo.passkeyDelivered(created);
+    }
+    if (notice != null) {
+      demo.tellPasskey(notice, created!);
+    } else if (created != null &&
+        created.stage.value == PasskeyStage.saving &&
+        !created.saved) {
+      // The website is gone. Tell how it ended once that is known.
+      unawaited(
+        creating
+            ?.whenComplete(() {
+              demo.tellPasskey(
+                created.saved ? PasskeyNotice.savedOnly : PasskeyNotice.failed,
+                created,
+              );
+              // Another request shows it once it ends.
+              if (demo.pending == null) {
+                visible.tell();
+              }
+            })
+            .catchError((_) => const <String, Object>{}),
+      );
+    }
+    if (active?.form != null && (!delivered || active!.cancelled)) {
+      // Saving goes on after the website is gone. Nobody would look for a login
+      // they never got to use.
+      unawaited(
+        active!.creating?.then((created) {
+          if (created != null) {
+            demo.tellSavedForForm();
+          }
+          // A lock during the write withholds the entry. The save itself
+          // sets the notice then. Another request shows it once it ends.
+          if (demo.savedForForm && demo.pending == null) {
+            visible.tell();
+          }
+        }),
+      );
+    }
     if (ended) {
       if (smoke) {
         // Retire the last chooser's controls before the next request can
@@ -377,9 +610,25 @@ Future<void> handle(
         await WidgetsBinding.instance.endOfFrame;
         stdout.writeln('idle');
       }
-      // On Mac, dismiss hides the entire application. A withdrawal or timeout
-      // must not interrupt someone who switched back to open their vault.
-      if (shown && _headed && demo.profile == profile && !demo.storageError) {
+      // This can also be about an earlier passkey or login, saved during this
+      // request.
+      if (demo.passkeyNotice != null ||
+          demo.savedForForm ||
+          shown &&
+              active != null &&
+              demo.locked &&
+              (demo.saveFailed || demo.savedOnly)) {
+        // Saving the new login also ended the session, which closed the
+        // chooser. The settings tell whether it was saved. Also after a new
+        // passkey that the website doesn't know.
+        visible.tell();
+      } else if (shown &&
+          _headed &&
+          demo.profile == profile &&
+          !demo.storageError) {
+        // On Mac, dismiss hides the entire application. A withdrawal or
+        // timeout must not interrupt someone who switched back to open their
+        // vault.
         await demoChannel.invokeMethod<void>('dismiss');
       }
     }

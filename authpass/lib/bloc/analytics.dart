@@ -7,6 +7,7 @@ import 'package:authpass/autofill/autofill_identities.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/ui/screens/password_list.dart';
+import 'package:authpass/utils/linux_system.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/uuid_util.dart';
@@ -69,6 +70,17 @@ Map<String, String> releaseDimensions(
     'dimension6': architecture ?? 'unknown',
   };
 }
+
+/// Which Linux systems are used, to know what to test. Only names from a fixed
+/// list are reported.
+@NonNls
+Map<String, String> linuxDimensions({
+  required String? osRelease,
+  required String? currentDesktop,
+}) => {
+  'dimension7': linuxDistribution(osRelease),
+  'dimension8': linuxDesktop(currentDesktop),
+};
 
 /// Other Flutter engines and desktop processes can write stale AppData
 /// snapshots. Only an explicit preference change may clear this marker.
@@ -192,6 +204,12 @@ class Analytics {
         'send_image': '0',
         'url': 'https://authpass.app/native/',
         ...releaseDimensions(info, installer: installer),
+        if (AuthPassPlatform.isLinux) ...{
+          ...linuxDimensions(
+            osRelease: readOsRelease(osReleasePaths(installer)),
+            currentDesktop: AuthPassPlatform.environment['XDG_CURRENT_DESKTOP'],
+          ),
+        },
       };
       _setEnabled(await _preference.isEnabled());
       final previous = data.lastBuildId;
@@ -206,6 +224,10 @@ class Analytics {
             ? 'downgrade'
             : 'returning',
       );
+      final step = OnboardingStep.values.asNameMap()[data.onboardingStep];
+      if (step != null) {
+        _send('onboarding', 'stopped', step.name);
+      }
     } catch (_) {
       // Analytics failures must never enter the application's error reporter.
       _client?.close();
@@ -290,6 +312,12 @@ class Analytics {
           'autofill',
           'mirror',
           params['success'] == true ? 'success' : 'failure',
+        );
+      case 'autofillSave':
+        _send(
+          'autofill',
+          'save',
+          params['success'] == true ? 'saved' : 'failed',
         );
       case 'autofillFilter':
         _send(
@@ -393,6 +421,29 @@ class Analytics {
     _lastAutofillState = state;
     _send('autofill', 'provider', state ? 'enabled' : 'disabled');
   }
+
+  /// Through `OnboardingProgress`, which counts only the first vault.
+  @NonNls
+  void trackOnboarding(OnboardingStep step, OnboardingOutcome outcome) =>
+      _send('onboarding', step.name, outcome.name);
+
+  /// Which steps were [done] by now. Also counts all who still use the vault,
+  /// to compare with.
+  @NonNls
+  void trackOnboardingCheck(
+    OnboardingCheck check,
+    Iterable<OnboardingStep> done,
+  ) {
+    _send('onboarding', check.name, 'opened');
+    for (final step in done) {
+      _send('onboarding', check.name, step.name);
+    }
+  }
+
+  /// What AuthPass Cloud has for somebody who wants to open a vault from there.
+  @NonNls
+  void trackCloudVaults(CloudVaultsFound found) =>
+      _send('cloud', 'vaults', found.name);
 
   @NonNls
   void trackError(ErrorSource source) => _send('error', source.eventAction);
@@ -578,6 +629,9 @@ abstract class AnalyticsEvents implements AnalyticsEventStubs {
 
   void trackAutofillFilter({required bool matched});
 
+  /// Saving a login or a new password from another app or a website.
+  void trackAutofillSave({required bool success});
+
   void trackAutofillSelect();
 
   void trackTryUnlock({required TryUnlockResult action});
@@ -604,6 +658,75 @@ abstract class AnalyticsEvents implements AnalyticsEventStubs {
   void trackAutofillBanner(BannerAction action);
 }
 
+/// What somebody does while creating their first vault, and with it later.
+enum OnboardingStep {
+  words,
+  typeWords,
+  ownPassword,
+  quickUnlock,
+
+  /// The page after creating a vault, which asks where to keep it.
+  newVaultPlace,
+  firstLogin,
+  autofill,
+
+  /// The form for it, and the pages after that.
+  loginForm,
+  autofillSetup,
+  tryFilling,
+  secondPlace,
+
+  /// The page which offers AuthPass Cloud.
+  placeChoice,
+  cloudEmail,
+  cloudLink,
+
+  /// The page which says that AuthPass Cloud already has a vault. `done` is for
+  /// opening that one, `cloud` for keeping both.
+  placeExists,
+  placeSaved,
+  paper,
+
+  /// Typing the master password from memory some days later.
+  practise,
+}
+
+/// When to count how far somebody got with their first vault.
+enum OnboardingCheck {
+  after7days(7),
+  after28days(28);
+
+  const OnboardingCheck(this.days);
+
+  final int days;
+}
+
+enum OnboardingOutcome {
+  seen,
+  done,
+
+  /// Only after looking at the words again.
+  doneWithHelp,
+
+  /// Asked for other words.
+  changed,
+
+  /// Chose an own password instead.
+  own,
+  later,
+  back,
+
+  /// Which second place.
+  cloud,
+  other,
+  copy,
+  printed,
+  failed,
+
+  /// Doesn't want to be asked again.
+  never,
+}
+
 enum BannerAction {
   shown,
   dismissed,
@@ -626,12 +749,7 @@ enum TryUnlockResult {
 
 enum QuickUnlockResult { success, empty, partial, canceled, failure }
 
-enum GroupDeleteResult {
-  hasSubgroups,
-  hasEntries,
-  deleted,
-  undo,
-}
+enum GroupDeleteResult { deleted }
 
 enum CloudAuthAction {
   authSend,
@@ -639,6 +757,8 @@ enum CloudAuthAction {
   authSuccess,
   authCanceled,
 }
+
+enum CloudVaultsFound { none, one, several, failed }
 
 enum AttachmentAddType {
   success,

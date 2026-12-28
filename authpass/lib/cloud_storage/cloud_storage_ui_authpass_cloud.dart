@@ -2,6 +2,7 @@ import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dar
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/barcodescan_screen.dart';
 import 'package:authpass/ui/screens/hud.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
@@ -15,11 +16,10 @@ import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
@@ -71,7 +71,7 @@ class _ShareFileScreenState extends State<ShareFileScreen> {
             onPressed: () async {
               _retryBuilder.currentState?.reload();
             },
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(AppIcons.refresh),
           ),
         ],
       ),
@@ -87,7 +87,7 @@ class _ShareFileScreenState extends State<ShareFileScreen> {
           _retryBuilder.currentState?.reload();
         },
         label: Text(loc.shareFileActionLabel),
-        icon: const Icon(Icons.share),
+        icon: const Icon(AppIcons.share),
       ),
       body: RetryFutureBuilder<List<FileTokenInfo>>(
         key: _retryBuilder,
@@ -124,7 +124,7 @@ class ShareFileBody extends StatelessWidget {
       itemBuilder: (context, index) {
         final token = tokens[index];
         return ListTile(
-          leading: const Icon(Icons.group),
+          leading: const Icon(AppIcons.people),
           title: Text(
             token.label.takeUnlessBlank() ?? loc.shareTokenNoLabel,
           ),
@@ -325,7 +325,7 @@ class ShareTokenPresent extends StatelessWidget {
                       const SizedBox(height: 8),
                       TextButton.icon(
                         onPressed: () => _copy(context),
-                        icon: const Icon(Icons.copy),
+                        icon: const Icon(AppIcons.copy),
                         label: Text(matLoc.copyButtonLabel),
                       ),
                     ],
@@ -406,28 +406,25 @@ class _ShareCodeInputDialogState extends State<ShareCodeInputDialog>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextButton.icon(
-              onPressed: () async {
-                final loc = AppLocalizations.of(context);
-                final result = await BarcodeScanHelper.scanBarcode(
-                  context,
-                  titleText: loc.scanQrCodeTitle,
-                  formats: [BarcodeFormat.qrCode],
-                );
-                if (result case ScanResultValid(barcode: final barcode)) {
-                  _controller.text = barcode.text;
-                  await _load();
-                }
-              },
-              icon: const Icon(Icons.qr_code_scanner),
-              label: Text(loc.shareCodeInputDialogScan),
-            ),
+            if (BarcodeScanHelper.isAvailable) ...[
+              TextButton.icon(
+                onPressed: () async {
+                  final scanned = await BarcodeScanHelper.scanQrCode(context);
+                  if (scanned != null) {
+                    _controller.text = scanned;
+                    await _load();
+                  }
+                },
+                icon: const Icon(AppIcons.qrCodeScan),
+                label: Text(loc.shareCodeInputDialogScan),
+              ),
+            ],
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 IconButton(
                   tooltip: loc.promptDialogPasteActionTooltip,
-                  icon: const FaIcon(FontAwesomeIcons.paste),
+                  icon: const Icon(AppIcons.paste),
                   onPressed: () async {
                     final text = await getClipboardText();
                     if (text != null) {
@@ -584,7 +581,7 @@ class _AuthPassCloudLoadFileLaunchState
             ] else ...[
               Icon(
                 AuthPassIcons.AuthPassLogo,
-                color: Theme.of(context).primaryColor,
+                color: Theme.of(context).colorScheme.primary,
                 size: 64,
               ),
               const SizedBox(height: 16),

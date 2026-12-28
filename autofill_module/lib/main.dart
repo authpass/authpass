@@ -2,6 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:authpass_passkey/kdbx_passkey.dart';
+import 'package:authpass_passkey/new_passkey_request.dart';
+import 'package:authpass_passkey/passkey.dart';
+import 'package:authpass_passkey/waiting_passkey.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:kdbx/kdbx.dart';
 
@@ -26,6 +30,15 @@ class AutofillErrors {
   static const notOpen = 'NOT_OPEN';
   static const failed = 'FAILED';
   static const noMatch = 'NO_MATCH';
+
+  /// The site says that it knows a passkey which is stored here.
+  static const registered = 'REGISTERED';
+
+  /// The account has a passkey here which the site did not mention.
+  static const exists = 'EXISTS';
+
+  /// The site accepts none of the keys AuthPass creates.
+  static const notSupported = 'NOT_SUPPORTED';
 }
 
 /// Holds the vaults the extension is currently working with.
@@ -63,6 +76,12 @@ class AutofillVaultService {
           return _searchEntries(_args(call));
         case 'fillEntry':
           return _fillEntry(_args(call));
+        case 'matchPasskeys':
+          return _matchPasskeys(_args(call));
+        case 'signPasskey':
+          return await _signPasskey(_args(call));
+        case 'createPasskey':
+          return await _createPasskey(_args(call));
         case 'credentialFor':
           final args = _args(call);
           final fileUuid = args['fileUuid'] as String?;
@@ -195,11 +214,13 @@ class AutofillVaultService {
       final name = vault['name'] as String? ?? '';
       try {
         final file = await _read(vault);
-        _files[fileUuid] = _OpenVault(name: name, file: file);
+        final waiting = await _readWaiting(vault, file);
+        _files[fileUuid] = _OpenVault(name: name, file: file, waiting: waiting);
         results.add({
           'fileUuid': fileUuid,
           'status': 'open', // NON-NLS
           'entryCount': file.body.rootGroup.getAllEntries().length,
+          'waiting': waiting.length,
         });
       } on PlatformException catch (e) {
         results.add({
@@ -214,6 +235,29 @@ class AutofillVaultService {
       }
     }
     return results;
+  }
+
+  /// The new passkeys which the app has not added to [file] yet.
+  Future<List<KdbxEntry>> _readWaiting(
+    Map<String, Object?> vault,
+    KdbxFile file,
+  ) async {
+    final entries = <KdbxEntry>[];
+    for (final item in vault['waiting'] as List<Object?>? ?? const []) {
+      final waiting = (item! as Map<Object?, Object?>).cast<String, Object?>();
+      try {
+        final entry = await WaitingPasskey.open(
+          await File(waiting['path']! as String).readAsBytes(),
+          secret: waiting['secret']! as Uint8List,
+        );
+        if (!WaitingPasskey.isIn(file, entry)) {
+          entries.add(entry);
+        }
+      } catch (_) {
+        // One damaged passkey must not hide the others.
+      }
+    }
+    return entries;
   }
 
   Future<KdbxFile> _read(Map<String, Object?> vault) async {
@@ -268,7 +312,9 @@ class AutofillVaultService {
     // the second.
     final ranked = _matcher.rank(
       requests,
-      _candidates(),
+      _candidates().where(
+        (candidate) => !KdbxPasskey.isWithoutPassword(candidate.entry),
+      ),
       (candidate) => candidate.entry.autofillUrls,
     );
 
@@ -304,6 +350,9 @@ class AutofillVaultService {
         if (!entry.isInRecycleBin()) ...[
           _Candidate(vault.key, vault.value.name, entry),
         ],
+      ],
+      for (final entry in vault.value.waiting) ...[
+        _Candidate(vault.key, vault.value.name, entry),
       ],
     ],
   ];
@@ -392,6 +441,172 @@ class AutofillVaultService {
     };
   }
 
+  /// The passkeys that can answer this sign-in, without anything secret.
+  List<Map<String, Object?>> _matchPasskeys(Map<String, Object?> args) => [
+    for (final (candidate, passkey) in _passkeys(args)) ...[
+      {
+        'fileUuid': candidate.fileUuid,
+        'fileName': candidate.fileName,
+        'uuid': candidate.entry.uuid.uuid,
+        'label': candidate.entry.label,
+        'username': passkey.username.isNotEmpty
+            ? passkey.username
+            : candidate.entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
+        'credentialId': passkey.credentialId,
+      },
+    ],
+  ];
+
+  /// Signs in with the passkey of one entry.
+  ///
+  /// The native side must have verified the user for this very request: the
+  /// answer tells the site so. The system has checked who is asking.
+  Future<Map<String, Object?>> _signPasskey(Map<String, Object?> args) async {
+    final fileUuid = args['fileUuid']! as String;
+    final entryUuid = args['uuid']! as String;
+    if (!_files.containsKey(fileUuid)) {
+      throw PlatformException(code: AutofillErrors.notOpen);
+    }
+    final passkey = _passkeys(args)
+        .where(
+          (found) =>
+              found.$1.fileUuid == fileUuid &&
+              found.$1.entry.uuid.uuid == entryUuid,
+        )
+        .firstOrNull
+        ?.$2;
+    if (passkey == null) {
+      throw PlatformException(code: AutofillErrors.noMatch);
+    }
+    final PasskeyAssertion assertion;
+    try {
+      assertion = await passkey.authenticate(
+        rpId: args['rpId']! as String,
+        clientDataHash: args['clientDataHash']! as Uint8List,
+        userVerified: true,
+      );
+    } catch (_) {
+      // Without the text, which may quote from the key.
+      throw PlatformException(code: AutofillErrors.failed);
+    }
+    return {
+      'credentialId': passkey.credentialId,
+      'userHandle': passkey.userHandle,
+      'authenticatorData': assertion.authenticatorData,
+      'signature': assertion.signature,
+    };
+  }
+
+  /// Creates a passkey for one vault, without writing anything.
+  ///
+  /// The native side must have verified the user for this very request, and it
+  /// must store `sealed` and its `secret` before it answers the site. `sealed`
+  /// is missing if the passkey is stored already.
+  Future<Map<String, Object?>> _createPasskey(Map<String, Object?> args) async {
+    final vault = _files[args['fileUuid']];
+    if (vault == null) {
+      throw PlatformException(code: AutofillErrors.notOpen);
+    }
+    try {
+      final request = NewPasskeyRequest(
+        rpId: args['rpId']! as String,
+        userHandle: args['userHandle']! as Uint8List,
+        username: args['username']! as String,
+        algorithms: (args['algorithms']! as List<Object?>).cast<int>(),
+        excluded: [
+          // A dropped id could create a second passkey for an account.
+          for (final id in args['excluded']! as List<Object?>) ...[
+            id! as Uint8List,
+          ],
+        ],
+      );
+      final known = _passkeys({
+        'rpId': request.rpId,
+        'allowed': const <Object?>[],
+      }).toList();
+      if (known.any((found) => request.excludes(found.$2))) {
+        throw PlatformException(code: AutofillErrors.registered);
+      }
+      for (final (candidate, passkey) in known) {
+        if (!request.isSameAccount(passkey)) {
+          continue;
+        }
+        if (!KdbxPasskey.isRetry(
+          candidate.entry,
+          origin: _createdAt,
+          now: DateTime.now(),
+        )) {
+          throw PlatformException(code: AutofillErrors.exists);
+        }
+        return await _created(passkey, candidate.fileUuid, candidate.entry);
+      }
+      final passkey = request.generate(
+        username: NewPasskeyRequest.cleanName(request.username),
+      );
+      final (sealed, entry) = await WaitingPasskey.seal(
+        passkey,
+        vault: vault.file,
+        secret: args['secret']! as Uint8List,
+        origin: _createdAt,
+      );
+      return {
+        ...await _created(passkey, args['fileUuid']! as String, entry),
+        'sealed': sealed,
+      };
+    } on PlatformException {
+      rethrow;
+    } on PasskeyNotSupportedException {
+      throw PlatformException(code: AutofillErrors.notSupported);
+    } catch (_) {
+      // Without the text, which may quote from the request.
+      throw PlatformException(code: AutofillErrors.failed);
+    }
+  }
+
+  /// The site itself is all iOS says about who asks.
+  static const _createdAt = 'ios';
+
+  Future<Map<String, Object?>> _created(
+    Passkey passkey,
+    String fileUuid,
+    KdbxEntry entry,
+  ) async => {
+    'fileUuid': fileUuid,
+    'uuid': entry.uuid.uuid,
+    'username': passkey.username,
+    'credentialId': passkey.credentialId,
+    'attestationObject': (await passkey.register(
+      userVerified: true,
+    )).attestationObject,
+  };
+
+  /// The passkeys of `rpId`. `allowed` holds the credential ids the site
+  /// accepts, and is empty if it accepts any.
+  Iterable<(_Candidate, Passkey)> _passkeys(Map<String, Object?> args) sync* {
+    final rpId = args['rpId']! as String;
+    // A dropped id could turn a short list into "any passkey".
+    final allowed = [
+      for (final id in args['allowed']! as List<Object?>) ...[id! as Uint8List],
+    ];
+    for (final candidate in _candidates()) {
+      final Passkey? passkey;
+      try {
+        // Read the private key only for the requesting site.
+        if (candidate.entry.getString(KdbxPasskey.relyingParty)?.getText() !=
+            rpId) {
+          continue;
+        }
+        passkey = KdbxPasskey.read(candidate.entry);
+      } catch (_) {
+        // One damaged passkey must not hide the others.
+        continue;
+      }
+      if (passkey != null && passkey.matches(rpId, allowed: allowed)) {
+        yield (candidate, passkey);
+      }
+    }
+  }
+
   Map<String, Object?> _credentialForIn(String fileUuid, String entryUuid) {
     final vault = _files[fileUuid];
     if (vault == null) {
@@ -415,10 +630,13 @@ class AutofillVaultService {
 }
 
 class _OpenVault {
-  _OpenVault({required this.name, required this.file});
+  _OpenVault({required this.name, required this.file, required this.waiting});
 
   final String name;
   final KdbxFile file;
+
+  /// New passkeys which belong to [file] but are not in it yet.
+  final List<KdbxEntry> waiting;
 }
 
 class _Candidate {

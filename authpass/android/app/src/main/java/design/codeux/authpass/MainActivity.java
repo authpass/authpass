@@ -1,5 +1,7 @@
 package design.codeux.authpass;
 
+import android.content.Intent;
+import android.os.Bundle;
 import android.provider.Settings;
 
 import org.jetbrains.annotations.NotNull;
@@ -16,6 +18,26 @@ import io.flutter.plugin.common.MethodChannel;
 public class MainActivity extends FlutterFragmentActivity {
     private static final String CHANNEL = "app.authpass/misc";
     private static final Executor outcomeWorker = Executors.newSingleThreadExecutor();
+
+    static final String AUTOFILL_SETTINGS = "design.codeux.authpass.AUTOFILL_SETTINGS";
+
+    /** Until Dart asks for it. */
+    private boolean autofillSettings;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        // Android repeats an old intent when it brings the app back.
+        autofillSettings = savedInstanceState == null
+                && (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0
+                && getIntent().getBooleanExtra(AUTOFILL_SETTINGS, false);
+        super.onCreate(savedInstanceState);
+    }
+
+    @Override
+    protected void onNewIntent(@NotNull Intent intent) {
+        super.onNewIntent(intent);
+        if (intent.getBooleanExtra(AUTOFILL_SETTINGS, false)) autofillSettings = true;
+    }
 
     public interface EngineObserver {
         void attach(FlutterEngine engine, boolean launcher);
@@ -34,11 +56,16 @@ public class MainActivity extends FlutterFragmentActivity {
         }
     }
 
+    // Only called before Android 13. LauncherLock and VaultUnlockActivity have a
+    // callback for the others.
     @Override
     public void onBackPressed() {
-        if (getApplication() instanceof EngineObserver &&
-                ((EngineObserver) getApplication()).blocksBack(getFlutterEngine())) return;
-        super.onBackPressed();
+        if (!blocksBack()) super.onBackPressed();
+    }
+
+    protected boolean blocksBack() {
+        return getApplication() instanceof EngineObserver &&
+                ((EngineObserver) getApplication()).blocksBack(getFlutterEngine());
     }
 
     @Override
@@ -71,6 +98,7 @@ public class MainActivity extends FlutterFragmentActivity {
     @Override
     public void configureFlutterEngine(@NotNull FlutterEngine flutterEngine) {
         super.configureFlutterEngine(flutterEngine);
+        GoogleAuthorization.addTo(flutterEngine);
         if (getApplication() instanceof EngineObserver) {
             EngineObserver observer = (EngineObserver) getApplication();
             boolean launcher = getClass() == MainActivity.class;
@@ -80,6 +108,16 @@ public class MainActivity extends FlutterFragmentActivity {
         new MethodChannel(flutterEngine.getDartExecutor().getBinaryMessenger(), CHANNEL).setMethodCallHandler((call, result) -> {
             if ("isFirebaseTestLab".equals(call.method)) {
                 result.success("true".equals(Settings.System.getString(getContentResolver(), "firebase.test.lab")));
+                return;
+            }
+            if ("takeAutofillSettings".equals(call.method)) {
+                result.success(autofillSettings);
+                autofillSettings = false;
+                return;
+            }
+            if ("copySecret".equals(call.method)) {
+                SecretClipboard.copy(this, call.<String>arguments());
+                result.success(null);
                 return;
             }
             if ("collectAutofillOutcomes".equals(call.method) || "recordAutofillOutcome".equals(call.method)) {

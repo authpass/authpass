@@ -19,7 +19,12 @@ internal data class Selection(
     val label: String,
     val saved: String,
     val revision: Int? = null,
-    val canRemember: Boolean = false
+    /** The app or website can be added to this login in the vault. */
+    val canRemember: Boolean = false,
+    /** Saved for exactly the website that asks. */
+    val verified: Boolean = false,
+    /** For [AppPermissions]. Null for a website, and for a login which can't be allowed. */
+    val permit: String? = null,
 )
 
 /** Search stays in the authenticated activity. Never use Android's searchable
@@ -116,7 +121,9 @@ internal class PopupSearch(
                 val saved = row["saved"] as? String ?: return@call activity.finish()
                 val choice = Selection(
                     index, label, saved, revision,
-                    canRemember = menu.plan.site == null && row["canRemember"] == true
+                    canRemember = row["canRemember"] == true,
+                    verified = row["verified"] == true && menu.plan.isSavedIn(row["addresses"]),
+                    permit = row["permit"] as? String,
                 )
                 val view = LayoutInflater.from(context).inflate(R.layout.popup_row, results, false)
                 results.addView(view.apply {

@@ -110,8 +110,8 @@ void main() {
       .map((entry) => entry.getString(KdbxKeyCommon.URL)?.getText());
 
   /// The open database is KDBX 4 as well and nothing is left to save.
-  void expectSaved(UpgradeHarness harness) {
-    expect(harness.file.header.version, KdbxVersion.V4);
+  void expectSaved(UpgradeHarness harness, {KdbxVersion? version}) {
+    expect(harness.file.header.version, version ?? KdbxVersion.V4);
     expect(harness.file.isDirty, isFalse);
     expect(harness.opened.kdbxFileContent.content, harness.source.stored);
   }
@@ -466,7 +466,9 @@ void main() {
       expect(harness.file.isDirty, isTrue);
       await harness.bloc.saveFile(harness.file);
       final stored = await harness.readStored();
-      expect(stored.header.version, KdbxVersion.V4);
+      // The date of the custom data needs KDBX 4.1.
+      final version = name == 'custom data' ? KdbxVersion.V4_1 : KdbxVersion.V4;
+      expect(stored.header.version, version);
       switch (name) {
         case 'move':
           expect(other(stored).parent!.name.get(), 'Group');
@@ -479,7 +481,7 @@ void main() {
         default:
           expect(urlsOf(stored), contains('only here'));
       }
-      expectSaved(harness);
+      expectSaved(harness, version: version);
       expect(harness.mirror.opened, hasLength(1));
     });
   }

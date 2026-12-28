@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:authpass/autofill/open_passkeys.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -10,24 +11,27 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/chooser.dart';
 import 'package:authpass/browser/frame.dart';
 import 'package:authpass/browser/main.dart' show DemoConnection, handle;
+import 'package:authpass/browser/new_login.dart';
 import 'package:authpass/browser/pairing.dart';
 import 'package:authpass/browser/presence.dart';
 import 'package:authpass/browser/request_screen.dart';
 import 'package:authpass/browser/sample_files.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
-// Keep the test host on the same Material library as AuthPassApp.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
+import 'package:authpass_passkey/new_passkey_request.dart';
+import 'package:authpass_passkey/passkey.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 // Duplicates have the same ID, which only the library can assign.
 // ignore: implementation_imports
 import 'package:kdbx/src/kdbx_object.dart' show KdbxObjectInternal;
+import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
 
@@ -56,6 +60,18 @@ class _Files implements ChromeFiles {
   Database resolve(String name) => Database.personal;
 
   @override
+  Map<Database, ({Database database, DatabaseState state})> find(
+    Set<Database> scope,
+  ) => {
+    for (final db in scope) ...{
+      db: (database: db, state: DatabaseState.ready),
+    },
+  };
+
+  @override
+  Map<Database, DatabaseState> others(Set<Database> scope) => const {};
+
+  @override
   String identity(Set<Database> scope) => 'pin';
 
   @override
@@ -73,6 +89,9 @@ class _Files implements ChromeFiles {
 
   /// Holds a save back until it completes.
   Future<void>? gate;
+
+  /// Loads this version of the file before a new login is added to it.
+  Uint8List? newer;
 
   Future<bool> _save() async {
     try {
@@ -102,7 +121,14 @@ class _Files implements ChromeFiles {
     required String origin,
     required String username,
     required String password,
+    required bool Function() isNew,
   }) async {
+    if (newer case final bytes?) {
+      expect((await file.prepareRefresh(bytes)).apply(), isNotNull);
+    }
+    if (!isNew()) {
+      return null;
+    }
     final entry = add(file, username, url: origin, password: password);
     if (await _save()) {
       return entry;
@@ -112,6 +138,19 @@ class _Files implements ChromeFiles {
     file.markClean([entry, file.body.rootGroup]);
     return null;
   }
+
+  @override
+  bool canAddPasskey(KdbxFile file) => false;
+
+  @override
+  Future<(T?, NewPasskeyProblem?)> createPasskey<T extends Object>(
+    KdbxFile file,
+    NewPasskeyRequest request, {
+    required Iterable<KdbxFile> within,
+    required String createdAt,
+    required bool Function() proceed,
+    required Future<T> Function(Passkey passkey) respond,
+  }) => throw UnimplementedError();
 }
 
 KdbxEntry add(
@@ -148,6 +187,10 @@ void main() {
   late GlobalKey<NavigatorState> navigator;
   late List<String> calls;
 
+  /// How the system answers the next checks. Without any, it agrees.
+  late List<Completer<bool>> checks;
+  late List<String> reasons;
+
   Future<Request> open(
     WidgetTester tester, {
     String site = origin,
@@ -155,6 +198,8 @@ void main() {
     Duration settle = const Duration(milliseconds: 500),
   }) async {
     calls = [];
+    checks = [];
+    reasons = [];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       demoChannel,
       (call) async => switch ((calls..add(call.method)).last) {
@@ -165,7 +210,10 @@ void main() {
           'files': 'pin',
           'configured': 'true',
         },
-        'authenticate' => true,
+        'authenticate' => await () async {
+          reasons.add(call.arguments as String);
+          return checks.isEmpty || await checks.removeAt(0).future;
+        }(),
         'elapsed' => 0,
         'verify' => true,
         'seal' => (call.arguments as Map<Object?, Object?>)['reply'],
@@ -214,6 +262,7 @@ void main() {
     final bloc = MockKdbxBloc();
     when(bloc.fileForKdbxFile(any)).thenReturn(opened);
     when(bloc.openedFiles).thenReturn(OpenedKdbxFiles({source: opened}));
+    when(bloc.offlineCopies).thenReturn(ValueNotifier({}));
     navigator = GlobalKey<NavigatorState>();
     visible = PreviewVisibility(false);
     addTearDown(visible.dispose);
@@ -223,6 +272,7 @@ void main() {
         providers: [
           Provider<Env>.value(value: TestEnv(EnvSecretsFake(null))),
           Provider<KdbxBloc>.value(value: bloc),
+          Provider.value(value: bloc.openedFiles),
           Provider.value(value: AppData((b) => b.fetchWebsiteIcons = false)),
           ChangeNotifierProvider<AuthPassCloudBloc>.value(value: _Cloud()),
           Provider<Analytics>.value(value: _Analytics()),
@@ -293,6 +343,7 @@ void main() {
     expect(rows(tester), ['match@example.com', 'related@example.com']);
     // Copying a password would go around the confirmation in AuthPass.
     expect(find.byType(Dismissible), findsNothing);
+    expect(find.byIcon(AppIcons.copy), findsNothing);
     // Nothing is highlighted yet, so a stray Return picks nothing.
     await enter(tester);
     expect(request.choice.isCompleted, isFalse);
@@ -453,7 +504,7 @@ void main() {
     // Nothing leads away from the request.
     expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.byType(PopupMenuButton<VoidCallback>), findsNothing);
-    expect(find.byIcon(Icons.menu), findsNothing);
+    expect(find.byIcon(AppIcons.menu), findsNothing);
     for (final query in ['CORNER', 'shop@', 'example.net', 'shop corner']) {
       await search(tester, query);
       expect(rows(tester), ['shop@example.com'], reason: query);
@@ -504,14 +555,14 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    expect(find.byIcon(Icons.arrow_back), findsNothing);
+    expect(find.byIcon(AppIcons.back), findsNothing);
     await tester.tap(find.text(loc.chromeSearch));
     await tester.pumpAndSettle();
     expect(rows(tester), hasLength(5));
     expect(find.text(loc.chromeSearch), findsNothing);
     await search(tester, 'router');
     expect(rows(tester), ['bare']);
-    await tester.tap(find.byIcon(Icons.arrow_back));
+    await tester.tap(find.byIcon(AppIcons.back));
     await tester.pumpAndSettle();
     expect(rows(tester), ['match@example.com', 'related@example.com']);
     // Escape does the same.
@@ -537,6 +588,32 @@ void main() {
     await tester.tap(find.text(loc.chromeOnce));
     expect(await request.choice.future, same(related));
     expect(request.elsewhere, isNull);
+    expect(request.remember, isNull);
+  });
+
+  testWidgets('a login of the same domain can remember the website', (
+    tester,
+  ) async {
+    final request = await open(tester);
+    await tester.tap(find.text('A related login'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(loc.chromeRememberSite));
+    await tester.pump();
+    await tester.tap(find.text(loc.chromeFillRemember));
+    expect(await request.choice.future, same(related));
+    expect(request.elsewhere, isNull);
+    expect(request.remember, same(related));
+  });
+
+  testWidgets('a file that cannot be saved remembers no website', (
+    tester,
+  ) async {
+    await open(tester);
+    files.refuse = true;
+    await tester.tap(find.text('A related login'));
+    await tester.pumpAndSettle();
+    expect(find.text(loc.chromeOnce), findsOneWidget);
+    expect(find.byType(Checkbox), findsNothing);
   });
 
   testWidgets('a request opens over the vault and gives it back', (
@@ -545,9 +622,12 @@ void main() {
     final request = await open(tester);
     expect(find.byType(Chooser), findsOneWidget);
     expect(find.text('Vault'), findsNothing);
+    // Another version of the vault would end the request.
+    expect(demo.isAnswering, isTrue);
     await tester.tap(find.text(loc.cancel));
     expect(await request.choice.future, isNull);
     demo.pending = null;
+    expect(demo.isAnswering, isFalse);
     expect(visible.restore(), isTrue);
     await tester.pumpAndSettle();
     expect(find.byType(Chooser), findsNothing);
@@ -604,6 +684,9 @@ void main() {
     // Both addresses look the same way, so they are easy to compare.
     expect(find.text('shop.example.net'), findsOneWidget);
     expect(find.text('login.example.com'), findsOneWidget);
+    // This could be an imitation, so it can't get the login for good.
+    expect(find.text(loc.chromeOnce), findsOneWidget);
+    expect(find.byType(Checkbox), findsNothing);
     await tester.tap(find.text(loc.chromeBackToLogins));
     await tester.pump();
     // The search is still there.
@@ -617,7 +700,7 @@ void main() {
     await tester.tap(find.text(loc.chromeFillRemember));
     expect(await request.choice.future, same(bare));
     expect(request.elsewhere, same(bare));
-    expect(request.remember, isTrue);
+    expect(request.remember, same(bare));
     expect(demo.allows(session, bare), isTrue);
     expect(demo.allows(session, shop), isFalse);
     // The confirmation belongs to this request alone.
@@ -743,6 +826,42 @@ void main() {
     expect(demo.locked, isTrue);
   });
 
+  testWidgets('a save which loads a newer file ends the session', (
+    tester,
+  ) async {
+    await open(tester);
+    final request = Request('https://unknown.example.org', 'both', []);
+    final created = await tester.runAsync(() async {
+      files.newer = await file.save();
+      // That already ended the session.
+      for (var i = 0; i < 500 && !demo.locked; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+      }
+      expect(await demo.unlock(), isTrue);
+      demo.pending = request;
+      return demo.createLogin(
+        request,
+        Database.personal,
+        username: 'me',
+        password: 'pw',
+      );
+    });
+    // It is saved, but only filled after another approval.
+    expect(created, isNull);
+    expect(demo.saveFailed, isFalse);
+    expect(file.isDirty, isFalse);
+    expect(
+      file.body.rootGroup.getAllEntries().map(
+        (entry) => entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
+      ),
+      contains('me'),
+    );
+    expect(demo.locked, isTrue);
+    expect(request.cancelled, isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byType(Chooser), findsNothing);
+  });
+
   testWidgets('a background refresh withdraws an approval', (tester) async {
     final request = await open(tester);
     final session = demo.profile!;
@@ -760,8 +879,15 @@ void main() {
   });
 
   var count = 0;
-  Future<Map<String, dynamic>?> ask(String step, {String? site}) async {
+  Future<Map<String, dynamic>?> ask(
+    String step, {
+    String? site,
+    List<String>? above,
+    Object? options,
+    Future<void>? leave,
+  }) async {
     final input = StreamController<List<int>>();
+    unawaited(leave?.then((_) => input.close()));
     Map<String, dynamic>? answer;
     final body = jsonEncode({
       'run': 'run',
@@ -769,6 +895,8 @@ void main() {
       'origin': site ?? demo.origin,
       'step': step,
       'nonce': '${count++}'.padLeft(36, '0'),
+      'above': ?above,
+      if (options != null) ...{'options': jsonEncode(options)},
     });
     input.add(Frame.encode({'body': body, 'signature': 'valid'}));
     await handle(
@@ -789,6 +917,56 @@ void main() {
     await input.close();
     return answer;
   }
+
+  testWidgets('an embedded page is matched by its own address', (tester) async {
+    await open(tester);
+    Map<String, dynamic>? answer;
+    Future<Request> request(List<String> above) async {
+      demo.pending = null;
+      await tester.pumpAndSettle();
+      answer = null;
+      unawaited(
+        ask('both', site: origin, above: above).then((it) => answer = it),
+      );
+      await settle(tester, () => demo.pending != null);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      return demo.pending!;
+    }
+
+    // The login saved for the page around it still counts as another host.
+    const top = 'https://www.example.com';
+    await request(['https://middle.example.com', top]);
+    expect(find.text(origin), findsOneWidget);
+    expect(find.text(loc.chromeFillEmbedded(top)), findsOneWidget);
+    expect(rows(tester), ['match@example.com', 'related@example.com']);
+    await tester.tap(find.text('match@example.com'));
+    await settle(tester, () => answer != null);
+    expect(answer!['username'], 'match@example.com');
+
+    // Chrome shows the address of the page around it, so name the receiver.
+    final host = Uri.parse(origin).host;
+    final receiver = find.textContaining('$host will get it');
+    final related = await request([top]);
+    await tester.tap(find.text('related@example.com'));
+    await tester.pumpAndSettle();
+    expect(receiver, findsOneWidget);
+    // Otherwise this question would not come again.
+    expect(find.byType(Checkbox), findsNothing);
+    expect(answer, isNull);
+    demo.cancel(related);
+    await settle(tester, () => answer != null);
+
+    final same = await request([origin]);
+    expect(find.text(origin), findsOneWidget);
+    expect(find.text(loc.chromeFillEmbedded(origin)), findsNothing);
+    await tester.tap(find.text('related@example.com'));
+    await tester.pumpAndSettle();
+    expect(receiver, findsNothing);
+    expect(find.byType(Checkbox), findsOneWidget);
+    demo.cancel(same);
+    await settle(tester, () => answer != null);
+  });
 
   testWidgets('an unanswered request closes after five minutes', (
     tester,
@@ -813,6 +991,583 @@ void main() {
     expect(find.text('Vault'), findsOneWidget);
     await settle(tester, () => finished);
     expect(answer, isNull);
+  });
+
+  group('a one-time code', () {
+    // The public test secret of RFC 6238.
+    const uri = 'otpauth://totp/sample?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+    late DateTime now;
+    late KdbxEntry token;
+    late bool finished;
+    Map<String, dynamic>? answer;
+
+    /// Asks for a code at this second, which is all that the test changes.
+    Future<Request> request(
+      WidgetTester tester, {
+      required int second,
+      bool offered = true,
+    }) async {
+      now = DateTime.fromMillisecondsSinceEpoch(second * 1000);
+      await open(
+        tester,
+        prepare: () {
+          if (offered) {
+            match.setString(KdbxKey('otp'), ProtectedValue.fromString(uri));
+            token = KdbxEntry.create(file, file.body.rootGroup)
+              ..setString(KdbxKeyCommon.TITLE, PlainValue('Code only'))
+              ..setString(KdbxKeyCommon.URL, PlainValue('https://a.example'))
+              ..setString(
+                KdbxKey('otp'),
+                ProtectedValue.fromString('$uri&digits=8'),
+              );
+            file.body.rootGroup.addEntry(token);
+          }
+          related.setString(
+            KdbxKey('otp'),
+            ProtectedValue.fromString('$uri&digits=5'),
+          );
+        },
+      );
+      demo.pending = null;
+      await tester.pumpAndSettle();
+      finished = false;
+      answer = null;
+      unawaited(
+        withClock(Clock(() => now), () => ask('code', site: origin)).then((it) {
+          answer = it;
+          finished = true;
+        }),
+      );
+      await settle(tester, () => demo.pending != null);
+      // The chooser ignores a click that comes too early.
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      return demo.pending!;
+    }
+
+    testWidgets('fills only the current code of the chosen login', (
+      tester,
+    ) async {
+      final pending = await request(tester, second: 30);
+      expect(find.text(loc.chromeFillCode), findsOneWidget);
+      expect(find.text(loc.chromeNewLogin), findsNothing);
+      expect(pending.entries, [match, token]);
+      expect(rows(tester), ['match@example.com']);
+      await tester.tap(find.text('match@example.com'));
+      await settle(tester, () => finished);
+      expect(answer, {'code': '287082'});
+      expect(pending.waiting, isFalse);
+    });
+
+    testWidgets('waits for the next code instead of an expiring one', (
+      tester,
+    ) async {
+      final pending = await request(tester, second: 58);
+      pending.choose(match);
+      await settle(tester, () => pending.waiting);
+      expect(find.text(loc.chromeNextCode), findsOneWidget);
+      // A timer that fires early must not send the old code either.
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester, () => true);
+      expect(finished, isFalse);
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await settle(tester, () => finished);
+      expect(answer, {'code': '359152'});
+    });
+
+    for (final MapEntry(key: name, value: stop) in {
+      'Cancel': () => demo.cancel(demo.pending!),
+      'a lock': () => demo.lock(),
+      'an edit': () => match.setString(
+        KdbxKeyCommon.TITLE,
+        PlainValue('Changed'),
+      ),
+    }.entries) {
+      testWidgets('$name while waiting fills nothing', (tester) async {
+        final pending = await request(tester, second: 58);
+        pending.choose(match);
+        await settle(tester, () => pending.waiting);
+        stop();
+        now = now.add(const Duration(seconds: 2));
+        await tester.pump(const Duration(seconds: 2));
+        await settle(tester, () => finished);
+        expect(answer, isNull);
+        await tester.pumpAndSettle();
+        expect(find.byType(Chooser), findsNothing);
+      });
+    }
+
+    testWidgets('of another website needs the usual confirmation', (
+      tester,
+    ) async {
+      final pending = await request(tester, second: 30);
+      await search(tester, 'Code only');
+      await enter(tester);
+      expect(find.text('a.example'), findsOneWidget);
+      expect(pending.choice.isCompleted, isFalse);
+      await tester.tap(find.text(loc.chromeOnce));
+      await settle(tester, () => finished);
+      expect(answer, {'code': '94287082'});
+    });
+
+    testWidgets('is never offered for logins without one', (tester) async {
+      final pending = await request(tester, second: 30, offered: false);
+      expect(pending.entries, isEmpty);
+      expect(find.text(loc.chromeNoCodes), findsOneWidget);
+      demo.cancel(pending);
+      await settle(tester, () => finished);
+      // Cancelling before a choice answers, but with nothing in it.
+      expect(answer, isEmpty);
+    });
+  });
+
+  group('a new password', () {
+    const site = 'https://unknown.example.org';
+    const username = ValueKey('new-username');
+    const password = ValueKey('new-password');
+    final save = find.widgetWithText(FilledButton, loc.chromeSaveFill);
+    late Map<String, dynamic>? answer;
+    late bool finished;
+    late Completer<void> leave;
+
+    /// Asks as the extension does for a form described by [options].
+    Future<void> request(
+      WidgetTester tester,
+      Object options, {
+      String origin = site,
+      void Function()? prepare,
+      Frequency frequency = Frequency.never,
+    }) async {
+      await open(tester, prepare: prepare);
+      demo.pending = null;
+      await tester.pumpAndSettle();
+      expect(await demo.profile!.presence.change(frequency), isTrue);
+      reasons.clear();
+      answer = null;
+      finished = false;
+      leave = Completer<void>();
+      unawaited(
+        ask(
+          'new-login',
+          site: origin,
+          options: options,
+          leave: leave.future,
+        ).then((it) {
+          answer = it;
+          finished = true;
+        }),
+      );
+      await settle(tester, () => finished || demo.pending != null);
+      // The chooser ignores a click that comes too early.
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+    }
+
+    String text(WidgetTester tester, Key key) =>
+        tester.widget<TextField>(find.byKey(key)).controller!.text;
+
+    bool canSave(WidgetTester tester) =>
+        tester.widget<FilledButton>(save).onPressed != null;
+
+    Iterable<KdbxEntry> saved(String name) =>
+        file.body.rootGroup.getAllEntries().where(
+          (entry) =>
+              entry.getString(KdbxKeyCommon.USER_NAME)?.getText() == name,
+        );
+
+    testWidgets('opens the form for a new login, without any saved one', (
+      tester,
+    ) async {
+      await request(tester, {'username': ''}, origin: origin);
+      expect(find.text(loc.chromeNewLoginFor), findsOneWidget);
+      expect(find.byType(PasswordEntryTile, skipOffstage: false), findsNothing);
+      expect(find.text(loc.chromeBackToLogins), findsNothing);
+      expect(find.text(loc.chromeNewLoginFromPage), findsNothing);
+      expect(demo.pending!.entries, isEmpty);
+      // Not even the login that matches the website.
+      expect(demo.allows(demo.profile!, match), isFalse);
+      expect(canSave(tester), isFalse);
+      final generated = text(tester, password);
+      expect(generated, hasLength(20));
+      expect(
+        tester.widget<TextField>(find.byKey(password)).obscureText,
+        isTrue,
+      );
+
+      await tester.enterText(find.byKey(username), 'me@example.org');
+      await tester.pump();
+      await tester.tap(save);
+      await settle(tester, () => finished);
+      expect(answer, {'username': 'me@example.org', 'password': generated});
+      expect(samplePasswordForFill(saved('me@example.org').single), generated);
+      expect(file.isDirty, isFalse);
+      // It asks although the person chose never to be asked, and only once.
+      expect(reasons, [loc.chromeSaveReason(origin)]);
+    });
+
+    testWidgets('asks once, also if every fill has to be confirmed', (
+      tester,
+    ) async {
+      await request(tester, {'username': ''}, frequency: Frequency.every);
+      await tester.enterText(find.byKey(username), 'me');
+      await tester.pump();
+      await tester.tap(save);
+      await settle(tester, () => finished);
+      expect(answer, containsPair('username', 'me'));
+      expect(reasons, [loc.chromeSaveReason(site)]);
+    });
+
+    testWidgets('keeps the username that the page has', (tester) async {
+      await request(tester, {'username': 'me@example.org'});
+      expect(text(tester, username), 'me@example.org');
+      expect(
+        tester.widget<TextField>(find.byKey(username)).readOnly,
+        isTrue,
+      );
+      expect(find.text(loc.chromeNewLoginFromPage), findsOneWidget);
+      final generated = text(tester, password);
+      await tester.tap(save);
+      await settle(tester, () => finished);
+      // The page has the username already.
+      expect(answer, {'password': generated});
+      expect(saved('me@example.org'), hasLength(1));
+    });
+
+    testWidgets('has the username exactly as the website does', (tester) async {
+      await request(tester, {'username': ' me '});
+      await tester.tap(save);
+      await settle(tester, () => finished);
+      expect(answer!.keys, ['password']);
+      expect(saved(' me '), hasLength(1));
+      expect(saved('me'), isEmpty);
+    });
+
+    testWidgets('is never shorter than the website takes', (tester) async {
+      await request(tester, {'username': 'me', 'minLength': 24});
+      expect(text(tester, password), hasLength(24));
+      expect(canSave(tester), isTrue);
+      await tester.enterText(find.byKey(password), 'a' * 23);
+      await tester.pump();
+      expect(find.text(loc.chromeNewLoginTooShort(24)), findsOneWidget);
+      expect(canSave(tester), isFalse);
+      demo.cancel(demo.pending!);
+      await settle(tester, () => finished);
+    });
+
+    testWidgets('can belong to a form without a username', (tester) async {
+      await request(tester, <String, Object?>{});
+      await tester.enterText(find.byKey(username), 'me');
+      await tester.pump();
+      await tester.tap(save);
+      await settle(tester, () => finished);
+      expect(answer!.keys, ['password']);
+      expect(saved('me'), hasLength(1));
+    });
+
+    testWidgets('is never longer than the website takes', (tester) async {
+      await request(tester, {'username': 'me', 'maxLength': 12});
+      expect(text(tester, password), hasLength(12));
+      expect(canSave(tester), isTrue);
+      await tester.enterText(find.byKey(password), 'a' * 13);
+      await tester.pump();
+      expect(find.text(loc.chromeNewLoginTooLong(12)), findsOneWidget);
+      expect(canSave(tester), isFalse);
+      // Return does the same as the button.
+      await enter(tester);
+      expect(
+        await demo.createLogin(
+          demo.pending!,
+          Database.personal,
+          username: 'me',
+          password: 'a' * 13,
+        ),
+        isNull,
+      );
+      expect(reasons, isEmpty);
+      expect(saved('me'), isEmpty);
+      await tester.tap(find.byTooltip(loc.generatePassword));
+      await tester.pump();
+      expect(text(tester, password), hasLength(12));
+      expect(canSave(tester), isTrue);
+      demo.cancel(demo.pending!);
+      await settle(tester, () => finished);
+      expect(answer, isEmpty);
+    });
+
+    testWidgets('is not saved for a login that exists', (tester) async {
+      await request(tester, {
+        'username': 'match@example.com',
+      }, origin: origin);
+      expect(find.text(loc.chromeNewLoginExists), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'login.example.com'), findsOne);
+      expect(canSave(tester), isFalse);
+      expect(
+        await demo.createLogin(
+          demo.pending!,
+          Database.personal,
+          username: 'match@example.com',
+          password: 'pw',
+        ),
+        isNull,
+      );
+      expect(reasons, isEmpty);
+      expect(saved('match@example.com'), hasLength(1));
+      leave.complete();
+      await settle(tester, () => finished);
+      expect(answer, isNull);
+    });
+
+    testWidgets('names an existing login only while its username is typed', (
+      tester,
+    ) async {
+      await request(
+        tester,
+        {'username': ''},
+        origin: origin,
+        prepare: () => add(
+          file,
+          'secret@example.com',
+          url: origin,
+          title: ProtectedValue.fromString('Hidden title'),
+        ),
+      );
+      await tester.enterText(find.byKey(username), 'secret@example.com');
+      await tester.pump();
+      expect(find.text(loc.chromeNewLoginExists), findsOneWidget);
+      expect(find.text('Hidden title'), findsNothing);
+      // The same person can have another login there.
+      await tester.enterText(find.byKey(username), 'secret2@example.com');
+      await tester.pump();
+      expect(find.text(loc.chromeNewLoginExists), findsNothing);
+      expect(canSave(tester), isTrue);
+      // Another website of the same company is another login.
+      await tester.enterText(find.byKey(username), 'related@example.com');
+      await tester.pump();
+      expect(canSave(tester), isTrue);
+      demo.cancel(demo.pending!);
+      await settle(tester, () => finished);
+    });
+
+    testWidgets('is not saved without the person, who can try again', (
+      tester,
+    ) async {
+      await request(tester, {'username': ''});
+      await tester.enterText(find.byKey(username), 'me');
+      await tester.pump();
+      final generated = text(tester, password);
+      final check = Completer<bool>();
+      checks = [check];
+      await tester.tap(save);
+      await settle(tester, () => reasons.isNotEmpty);
+      await tester.pump();
+      expect(demo.writing, isFalse);
+      expect(tester.widget<TextField>(find.byKey(username)).readOnly, isTrue);
+      expect(tester.widget<TextField>(find.byKey(password)).readOnly, isTrue);
+      final generate = find.widgetWithIcon(IconButton, AppIcons.generate);
+      expect(tester.widget<IconButton>(generate).onPressed, isNull);
+      final cancel = find.widgetWithText(TextButton, loc.cancel);
+      expect(tester.widget<TextButton>(cancel).onPressed, isNotNull);
+      check.complete(false);
+      await settle(tester, () => canSave(tester));
+      expect(find.text(loc.chromeFailed), findsOneWidget);
+      expect(tester.widget<TextField>(find.byKey(username)).readOnly, isFalse);
+      expect(tester.widget<TextField>(find.byKey(password)).readOnly, isFalse);
+      expect(tester.widget<IconButton>(generate).onPressed, isNotNull);
+      expect(saved('me'), isEmpty);
+      expect(file.isDirty, isFalse);
+      expect(text(tester, password), generated);
+      await tester.tap(save);
+      await settle(tester, () => finished);
+      expect(answer, {'username': 'me', 'password': generated});
+      expect(reasons, hasLength(2));
+    });
+
+    testWidgets('is not saved if the website goes away before', (tester) async {
+      await request(tester, {'username': 'me'});
+      final check = Completer<bool>();
+      checks = [check];
+      await tester.tap(save);
+      await settle(tester, () => reasons.isNotEmpty);
+      leave.complete();
+      await settle(tester, () => finished);
+      check.complete(true);
+      await tester.pumpAndSettle();
+      expect(answer, isNull);
+      expect(saved('me'), isEmpty);
+      expect(demo.savedOnly, isFalse);
+      expect(visible.value, isFalse);
+    });
+
+    testWidgets('that the website did not get is mentioned', (tester) async {
+      await request(tester, {'username': 'me'});
+      final gate = Completer<void>();
+      files.gate = gate.future;
+      await tester.tap(save);
+      await settle(tester, () => demo.writing);
+      leave.complete();
+      await settle(tester, () => finished);
+      expect(answer, isNull);
+      expect(demo.savedForForm, isFalse);
+
+      /// Goes back to Chrome and asks for a login there.
+      Future<void> login({required bool whileSaving}) async {
+        tester.binding.handleAppLifecycleStateChanged(.inactive);
+        var over = false;
+        unawaited(ask('both', site: origin).then((_) => over = true));
+        if (whileSaving) {
+          await tester.pump(const Duration(milliseconds: 20));
+          expect(demo.pending, isNull);
+          gate.complete();
+        }
+        await settle(tester, () => demo.pending != null);
+        expect(visible.value, isFalse);
+        demo.cancel(demo.pending!);
+        await settle(tester, () => over);
+      }
+
+      await login(whileSaving: true);
+      expect(saved('me'), hasLength(1));
+      expect(demo.locked, isFalse);
+      // Nobody has seen the message yet, so another request keeps it.
+      expect(demo.savedForForm, isTrue);
+      expect(visible.value, isTrue);
+      await login(whileSaving: false);
+      expect(demo.savedForForm, isTrue);
+      expect(visible.value, isTrue);
+      tester.binding.handleAppLifecycleStateChanged(.resumed);
+      await tester.pump();
+      expect(demo.savedForForm, isTrue);
+      await login(whileSaving: false);
+      expect(demo.savedForForm, isFalse);
+      expect(visible.value, isFalse);
+      tester.binding.handleAppLifecycleStateChanged(.resumed);
+    });
+
+    testWidgets('shows the notice if Chrome locks during a save', (
+      tester,
+    ) async {
+      await request(tester, {'username': 'me'});
+      final gate = Completer<void>();
+      files.gate = gate.future;
+      await tester.tap(save);
+      await settle(tester, () => demo.writing);
+      demo.lock();
+      await settle(tester, () => finished);
+      expect(answer, isNull);
+      expect(demo.savedForForm, isFalse);
+      gate.complete();
+      await settle(tester, () => !demo.writing);
+      expect(saved('me'), hasLength(1));
+      expect(demo.savedForForm, isTrue);
+      expect(visible.value, isTrue);
+    });
+
+    testWidgets('that ended the session with its save is mentioned', (
+      tester,
+    ) async {
+      await open(tester);
+      demo.pending = null;
+      await tester.runAsync(() async {
+        Future<void> until(bool Function() ready) async {
+          for (var i = 0; i < 500 && !ready(); i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 2));
+          }
+          expect(ready(), isTrue);
+        }
+
+        files.newer = await file.save();
+        // That already ended the session.
+        await until(() => demo.locked);
+        expect(await demo.unlock(), isTrue);
+        final answer = ask('new-login', site: site, options: {'username': ''});
+        await until(() => demo.pending != null);
+        await demo.createLogin(
+          demo.pending!,
+          Database.personal,
+          username: 'me',
+          password: 'pw',
+        );
+        expect(await answer, isNull);
+        expect(demo.locked, isTrue);
+        expect(demo.savedForForm, isTrue);
+        // That would say to ask again.
+        expect(demo.savedOnly, isFalse);
+        expect(visible.value, isTrue);
+        expect(calls, isNot(contains('dismiss')));
+      });
+    });
+
+    testWidgets('keeps the search shortcut away from the vault behind it', (
+      tester,
+    ) async {
+      await request(tester, {'username': ''});
+      expect(KeyboardHandler.searchInstead, isNotNull);
+      final focus = FocusManager.instance.primaryFocus;
+      KeyboardHandler.searchInstead!();
+      await tester.pumpAndSettle();
+      expect(FocusManager.instance.primaryFocus, same(focus));
+      demo.cancel(demo.pending!);
+      await settle(tester, () => finished);
+      await tester.pumpAndSettle();
+      expect(KeyboardHandler.searchInstead, isNull);
+    });
+
+    testWidgets('needs a vault that can be saved', (tester) async {
+      await open(tester);
+      demo.pending = null;
+      await tester.pumpAndSettle();
+      files.refuse = true;
+      final request = Request(
+        site,
+        NewLoginForm.step,
+        const [],
+        form: NewLoginForm.parse('{}'),
+      );
+      demo.pending = request;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(loc.chromeNewLoginNoVault), findsOneWidget);
+      expect(save, findsNothing);
+    });
+
+    testWidgets('is dropped if its description makes no sense', (tester) async {
+      await request(tester, {'username': 'two\nlines'});
+      expect(finished, isTrue);
+      expect(answer, isNull);
+      expect(demo.pending, isNull);
+    });
+  });
+
+  testWidgets('remembering a website always asks, and only once', (
+    tester,
+  ) async {
+    await open(tester);
+    demo.pending = null;
+    await tester.runAsync(() async {
+      Future<Map<String, dynamic>?> choose({required bool confirmed}) async {
+        reasons.clear();
+        checks = [Completer<bool>()..complete(confirmed)];
+        final answer = ask('both', site: origin);
+        for (var i = 0; i < 500 && demo.pending == null; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+        demo.pending!.chooseElsewhere(bare, remember: true);
+        final result = await answer;
+        // Without this, nothing asks although the person chose Never.
+        expect(reasons, [loc.chromeRememberReason(origin)]);
+        return result;
+      }
+
+      expect(await choose(confirmed: false), isNull);
+      expect(savedSites(bare), isEmpty);
+      expect(await choose(confirmed: true), {
+        'username': 'bare',
+        'password': 'demo',
+      });
+      expect(savedSites(bare), ['login.example.com']);
+    });
   });
 
   testWidgets('Chrome gets answers while a website is being remembered', (
@@ -840,7 +1595,13 @@ void main() {
       // Chrome is in front again before the save ends.
       await until(() => calls.contains('dismiss'));
       calls.clear();
-      expect(await ask('status'), {'paired': true, 'locked': false});
+      expect(await ask('status'), {
+        'paired': true,
+        'locked': false,
+        'codes': true,
+        'frames': true,
+        'newLogin': true,
+      });
       // The next step waits for the save instead of being dropped.
       final second = ask('both', site: origin);
       await Future<void>.delayed(const Duration(milliseconds: 20));
@@ -861,16 +1622,270 @@ void main() {
       // A locked session asks in the settings, then gives back the vault.
       visible.value = false;
       demo.lock();
+      final check = Completer<bool>();
+      checks = [check];
       final third = ask('both', site: origin);
       await until(() => demo.requestedUnlock);
       expect(visible.value, isTrue);
-      expect(await demo.unlock(), isTrue);
+      check.complete(true);
       await until(() => demo.pending != null);
       expect(visible.value, isFalse);
       demo.pending!.choose(bare);
       expect(await third, {'username': 'bare', 'password': 'demo'});
       await until(() => calls.contains('dismiss'));
       expect(visible.value, isFalse);
+    });
+  });
+
+  testWidgets('a click in Chrome asks to unlock without another click', (
+    tester,
+  ) async {
+    await open(tester);
+    demo.pending = null;
+    demo.lock();
+    await tester.pumpAndSettle();
+    calls.clear();
+    reasons.clear();
+    final first = Completer<bool>();
+    checks = [first];
+
+    Map<String, dynamic>? answer;
+    var finished = false;
+    unawaited(
+      ask('both', site: origin).then((value) {
+        answer = value;
+        finished = true;
+      }),
+    );
+    await settle(tester, () => reasons.isNotEmpty);
+    // It names the website that asks.
+    expect(reasons, [loc.chromeUnlockForReason(origin)]);
+    expect(demo.requestedUnlock, isTrue);
+    expect(demo.pending, isNull);
+
+    // Whoever declines can still go on with the button. It asks only once by
+    // itself.
+    first.complete(false);
+    await settle(tester, () => !demo.profile!.presence.checking);
+    await tester.pumpAndSettle();
+    expect(demo.requestedUnlock, isTrue);
+    expect(finished, isFalse);
+    expect(reasons, hasLength(1));
+    unawaited(demo.unlock());
+    await settle(tester, () => demo.pending != null);
+    expect(reasons, [
+      for (var i = 0; i < 2; i++) ...[
+        loc.chromeUnlockForReason(origin),
+      ],
+    ]);
+    demo.pending!.choose(match);
+    await settle(tester, () => finished);
+    expect(answer, {'username': 'match@example.com', 'password': 'demo'});
+  });
+
+  /// Requests a login while access is locked.
+  Future<({bool Function() finished, void Function() leave})> requestLocked(
+    WidgetTester tester,
+  ) async {
+    var finished = false;
+    final leave = Completer<void>();
+    unawaited(
+      ask('both', site: origin, leave: leave.future).then((_) {
+        finished = true;
+      }),
+    );
+    await settle(
+      tester,
+      () => demo.requestedUnlock || demo.pending != null || finished,
+    );
+    return (finished: () => finished, leave: leave.complete);
+  }
+
+  testWidgets('AuthPass asks by itself only once in a while', (tester) async {
+    await open(tester);
+    demo.pending = null;
+    demo.lock();
+    reasons.clear();
+    var now = DateTime(2026);
+    await withClock(Clock(() => now), () async {
+      // Whoever leaves the website takes the question along.
+      final question = Completer<bool>();
+      checks = [question];
+      var request = await requestLocked(tester);
+      await settle(tester, () => reasons.isNotEmpty);
+      request.leave();
+      await settle(tester, request.finished);
+      expect(calls, contains('cancelAuthentication'));
+      expect(demo.locked, isTrue);
+      expect(reasons, hasLength(1));
+
+      // The next click only opens the page with the button, even if the system
+      // takes its time to end the question.
+      now = now.add(const Duration(seconds: 29));
+      request = await requestLocked(tester);
+      await tester.pumpAndSettle();
+      expect(reasons, hasLength(1));
+      request.leave();
+      await settle(tester, request.finished);
+      question.complete(false);
+      await tester.pumpAndSettle();
+
+      now = now.add(const Duration(seconds: 30));
+      checks = [];
+      request = await requestLocked(tester);
+      await settle(tester, () => demo.pending != null);
+      expect(reasons, hasLength(2));
+      demo.cancel(demo.pending!);
+      await settle(tester, request.finished);
+
+      // An approval ends the wait.
+      demo.lock();
+      request = await requestLocked(tester);
+      await settle(tester, () => demo.pending != null);
+      expect(reasons, hasLength(3));
+      demo.cancel(demo.pending!);
+      await settle(tester, request.finished);
+    });
+  });
+
+  testWidgets('a request that is over never asks', (tester) async {
+    await open(tester);
+    demo.pending = null;
+    demo.lock();
+    reasons.clear();
+    final over = demo.requestUnlock(origin);
+    demo.lock();
+    expect(await over, isFalse);
+    await demo.unlockFor(over);
+    expect(reasons, isEmpty);
+
+    // Nor for the one that follows it.
+    final next = demo.requestUnlock(origin);
+    await demo.unlockFor(over);
+    expect(reasons, isEmpty);
+    await demo.unlockFor(next);
+    expect(await next, isTrue);
+    expect(reasons, [loc.chromeUnlockForReason(origin)]);
+  });
+
+  testWidgets('a website is saved for a login of the same domain', (
+    tester,
+  ) async {
+    await open(tester);
+    demo.pending = null;
+    await tester.runAsync(() async {
+      final answer = ask('both', site: origin);
+      for (var i = 0; i < 500 && demo.pending == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 2));
+      }
+      demo.pending!.choose(related, remember: true);
+      expect(await answer, {
+        'username': 'related@example.com',
+        'password': 'demo',
+      });
+      expect(related.getString(KdbxKey('KP2A_URL_9'))?.getText(), origin);
+      expect(file.isDirty, isFalse);
+    });
+  });
+
+  for (final saved in [true, false]) {
+    testWidgets(
+      'the settings tell that a new login was ${saved ? '' : 'not '}saved when '
+      'saving it ends the session',
+      (tester) async {
+        await open(tester);
+        demo.pending = null;
+        await tester.runAsync(() async {
+          Future<void> until(bool Function() ready) async {
+            for (var i = 0; i < 500 && !ready(); i++) {
+              await Future<void>.delayed(const Duration(milliseconds: 2));
+            }
+            expect(ready(), isTrue);
+          }
+
+          files.newer = await file.save();
+          // That already ended the session.
+          await until(() => demo.locked);
+          expect(await demo.unlock(), isTrue);
+          files.rejectWrite = !saved;
+          final answer = ask('both', site: 'https://unknown.example.org');
+          await until(() => demo.pending != null);
+          expect(visible.value, isFalse);
+          await demo.createLogin(
+            demo.pending!,
+            Database.personal,
+            username: 'me',
+            password: 'pw',
+          );
+          expect(await answer, isNull);
+          expect(demo.locked, isTrue);
+          expect(demo.pending, isNull);
+          expect(demo.savedOnly, saved);
+          expect(demo.saveFailed, !saved);
+          // AuthPass stays in front with the settings, which show it.
+          expect(visible.value, isTrue);
+          expect(calls, isNot(contains('dismiss')));
+
+          // The next request takes it away and gives back the vault.
+          final check = Completer<bool>();
+          checks = [check];
+          final next = ask('both', site: origin);
+          await until(() => demo.requestedUnlock);
+          expect(visible.value, isTrue);
+          check.complete(true);
+          await until(() => demo.pending != null);
+          expect(demo.savedOnly, isFalse);
+          expect(demo.saveFailed, isFalse);
+          demo.pending!.choose(match);
+          expect(await next, {
+            'username': 'match@example.com',
+            'password': 'demo',
+          });
+          await until(() => calls.contains('dismiss'));
+          expect(visible.value, isFalse);
+
+          // Locking without a save still goes back to Chrome. Settings which
+          // the person opened again stay open.
+          calls.clear();
+          visible.tell();
+          visible.toggle();
+          visible.toggle();
+          final last = ask('both', site: origin);
+          await until(() => demo.pending != null);
+          expect(visible.value, isFalse);
+          demo.lock();
+          expect(await last, isNull);
+          await until(() => calls.contains('dismiss'));
+          expect(visible.value, isTrue);
+        });
+      },
+    );
+  }
+
+  testWidgets('a message keeps settings open which already were', (
+    tester,
+  ) async {
+    await open(tester);
+    demo.pending = null;
+    visible.restore();
+    await tester.runAsync(() async {
+      Future<void> until(bool Function() ready) async {
+        for (var i = 0; i < 500 && !ready(); i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 2));
+        }
+        expect(ready(), isTrue);
+      }
+
+      visible
+        ..value = true
+        ..tell();
+      final answer = ask('both', site: origin);
+      await until(() => demo.pending != null);
+      expect(visible.value, isFalse);
+      demo.pending!.choose(match);
+      expect(await answer, isNotNull);
+      await until(() => calls.contains('dismiss'));
+      expect(visible.value, isTrue);
     });
   });
 

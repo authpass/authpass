@@ -281,7 +281,7 @@ void main() {
         expect(stored.refreshToken, _secret);
       });
 
-      test('keeps the reason when the server rejects a refresh', () async {
+      test('needs a new sign-in when the server rejects a refresh', () async {
         tokenResponse = () => _tokenResponse({
           'error': 'invalid_grant',
           'error_description': 'Token was revoked',
@@ -290,15 +290,8 @@ void main() {
 
         await expectLater(
           withServer(provider.list),
-          throwsA(
-            isA<oauth2.AuthorizationException>()
-                .having((e) => e.error, 'error', 'invalid_grant')
-                .having(
-                  (e) => e.description,
-                  'description',
-                  contains('revoked'),
-                ),
-          ),
+          // The file selection asks for it.
+          throwsA(isA<StorageSignInRequiredException>()),
         );
       });
     });

@@ -1,36 +1,44 @@
-import 'package:authpass/utils/platform.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
-
-final _logger = Logger('theme');
 
 class AuthPassTheme {
   @NonNls
+  static const fontFamily = 'Inter';
+
+  /// For passwords and codes, where l, 1, O and 0 must not look alike.
+  @NonNls
   static const monoFontFamily = 'JetBrainsMono';
 
-  //  static const Color linkColor = Colors.blueAccent;
-  static const int _primaryColorValue = 0xFF626bc6;
-  static const Color primaryColor = Color(_primaryColorValue);
-  static const Color linkColor = primaryColor;
-  static const MaterialColor primarySwatch = MaterialColor(
-    _primaryColorValue,
-    <int, Color>{
-      50: Color(0xFFecedf8),
-      100: Color(0xFFd0d3ee),
-      200: Color(0xffb1b5e3),
-      300: Color(0xFF9197d7),
-      400: Color(0xFF7a81cf),
-      500: Color(0xFF626bc6),
-      600: Color(0xFF5a63c0),
-      700: Color(0xFF5058b9),
-      800: Color(0xFF464eb1),
-      900: Color(0xFF343ca4),
-    },
+  /// Shows every character as it is. Both fonts would join some, for example
+  /// != to an unequal sign, and Inter turns the x of 0x1F into a times sign.
+  @NonNls
+  static const exactCharacters = [FontFeature.disable('calt')];
+
+  /// For passwords and codes.
+  static const monoStyle = TextStyle(
+    fontFamily: monoFontFamily,
+    fontFeatures: exactCharacters,
   );
 
+  /// The color of the logo. Text and controls take theirs from
+  /// [authPassColorScheme], because this one has too little contrast for them.
+  static const Color logoColor = Color(0xFF626bc6);
+
+  /// Behind the logo on the pages for setting up, the same in light and dark.
+  /// White text can be on it.
+  static const Color brandColor = Color(0xFF20245C);
+
+  /// The bands of the logo on [brandColor], from top to bottom.
+  static const keyOnBrand = [
+    Color(0xFF8790F0),
+    Color(0xFFCDD2FF),
+    Color(0xFF6871DA),
+  ];
+
+  /// Stored in people's settings, so a color must not be changed.
   static const defaultFileColors = [
     Colors.red,
     Colors.pink,
@@ -40,7 +48,7 @@ class AuthPassTheme {
     Colors.blue,
     Colors.lightBlue,
     Colors.cyan,
-    primaryColor,
+    logoColor,
     Colors.teal,
     Colors.green,
     Colors.lightGreen,
@@ -63,14 +71,150 @@ class AuthPassTheme {
 }
 
 abstract class Breakpoints {
-  static const TABLET_WIDTH = 720;
+  /// From here the entry has room beside the list, and the main navigation is
+  /// at the side.
+  static const twoColumns = 840;
+
+  /// A phone held sideways has little height for bars above and below, so there
+  /// the entry moves beside the list a bit earlier.
+  static const twoColumnsIfLow = 740;
+  static const low = 480;
+
+  /// From here the vaults and groups are always visible as well.
+  static const threeColumns = 1200;
+
+  /// Longer lines are hard to read, for example in the settings.
+  static const maxTextWidth = 720.0;
 }
 
-// during development use getters :-)
-//ThemeData get authPassLightTheme => createTheme();
-//ThemeData get authPassDarkTheme => createDarkTheme();
-final authPassLightTheme = createTheme();
-final authPassDarkTheme = createDarkTheme();
+/// The colors for each brightness, as decided in `docs/ux-audit/colors.md`.
+///
+/// Fixed, because [ColorScheme.fromSeed] would shift them.
+ColorScheme authPassColorScheme(Brightness brightness) => switch (brightness) {
+  Brightness.light => const ColorScheme(
+    brightness: Brightness.light,
+    primary: Color(0xFF4A52AE),
+    onPrimary: Color(0xFFFFFFFF),
+    primaryContainer: Color(0xFFDDE0FA),
+    onPrimaryContainer: Color(0xFF252B78),
+    secondary: Color(0xFF565A78),
+    onSecondary: Color(0xFFFFFFFF),
+    secondaryContainer: Color(0xFFE2E4F6),
+    onSecondaryContainer: Color(0xFF252B78),
+    error: Color(0xFFB3261E),
+    onError: Color(0xFFFFFFFF),
+    errorContainer: Color(0xFFF9DEDC),
+    onErrorContainer: Color(0xFF8C1D18),
+    surface: Color(0xFFFFFFFF),
+    onSurface: Color(0xFF181A33),
+    onSurfaceVariant: Color(0xFF565A78),
+    surfaceDim: Color(0xFFDDDFEE),
+    surfaceBright: Color(0xFFFFFFFF),
+    surfaceContainerLowest: Color(0xFFFFFFFF),
+    surfaceContainerLow: Color(0xFFF6F7FE),
+    surfaceContainer: Color(0xFFEFF0FC),
+    surfaceContainerHigh: Color(0xFFE9EBFA),
+    surfaceContainerHighest: Color(0xFFE2E4F6),
+    outline: Color(0xFF8286A6),
+    outlineVariant: Color(0xFFDDDFEE),
+    inverseSurface: Color(0xFF2D3049),
+    onInverseSurface: Color(0xFFEFF0FC),
+    inversePrimary: Color(0xFFB4BBFB),
+  ),
+  Brightness.dark => const ColorScheme(
+    brightness: Brightness.dark,
+    primary: Color(0xFFB4BBFB),
+    onPrimary: Color(0xFF1A1E55),
+    primaryContainer: Color(0xFF2F3568),
+    onPrimaryContainer: Color(0xFFE3E6FF),
+    secondary: Color(0xFFA9ADCB),
+    onSecondary: Color(0xFF1C1E30),
+    secondaryContainer: Color(0xFF2D3049),
+    onSecondaryContainer: Color(0xFFE3E6FF),
+    error: Color(0xFFFFB4AB),
+    onError: Color(0xFF561E19),
+    errorContainer: Color(0xFF5C1F1B),
+    onErrorContainer: Color(0xFFFFDAD6),
+    surface: Color(0xFF12131F),
+    onSurface: Color(0xFFE9EAF6),
+    onSurfaceVariant: Color(0xFFA9ADCB),
+    surfaceDim: Color(0xFF12131F),
+    surfaceBright: Color(0xFF373A55),
+    surfaceContainerLowest: Color(0xFF0C0D17),
+    surfaceContainerLow: Color(0xFF171828),
+    surfaceContainer: Color(0xFF1C1E30),
+    surfaceContainerHigh: Color(0xFF25273C),
+    surfaceContainerHighest: Color(0xFF2D3049),
+    outline: Color(0xFF7378A0),
+    outlineVariant: Color(0xFF2D3049),
+    inverseSurface: Color(0xFFE9EAF6),
+    onInverseSurface: Color(0xFF1C1E30),
+    inversePrimary: Color(0xFF4A52AE),
+  ),
+};
+
+/// What Material has no role for.
+extension AuthPassColors on ColorScheme {
+  Color _pick(Color light, Color dark) =>
+      brightness == Brightness.dark ? dark : light;
+
+  /// Something worked, for example copying a password.
+  Color get success => _pick(const Color(0xFF1C6B43), const Color(0xFF8ED8AE));
+  Color get onSuccess =>
+      _pick(const Color(0xFFFFFFFF), const Color(0xFF0F3320));
+
+  Color get warning => _pick(const Color(0xFF7A4300), const Color(0xFFF6BC78));
+  Color get warningContainer =>
+      _pick(const Color(0xFFFFEFD9), const Color(0xFF382A17));
+
+  /// The part of a text which matches the search.
+  Color get searchMatch =>
+      _pick(const Color(0xFFFFE08A), const Color(0xFF6B5A12));
+  Color get onSearchMatch =>
+      _pick(const Color(0xFF2B2200), const Color(0xFFFFF3C4));
+
+  /// The three bands of the key, which are those of the logo.
+  Color get keyTop => _pick(const Color(0xFF626BC6), const Color(0xFF7780DE));
+  Color get onKeyTop => _pick(const Color(0xFFFFFFFF), const Color(0xFF0C0E2A));
+  Color get keyMiddle =>
+      _pick(const Color(0xFF9AA3F5), const Color(0xFFB4BBFB));
+  Color get onKeyMiddle => const Color(0xFF14163A);
+  Color get keyBottom =>
+      _pick(const Color(0xFF3B4292), const Color(0xFF545CB4));
+  Color get onKeyBottom => const Color(0xFFFFFFFF);
+
+  /// The background and the letter of the tile for an entry without an icon.
+  ///
+  /// The same [id] always gets the same colors, on every device.
+  (Color, Color) letterTile(String id) {
+    final tiles = brightness == Brightness.dark ? _darkTiles : _lightTiles;
+    final sum = id.codeUnits.fold(0, (sum, unit) => (sum * 31 + unit) & 0xffff);
+    return tiles[sum % tiles.length];
+  }
+
+  static const _lightTiles = [
+    (Color(0xFFD9DDFB), Color(0xFF2B3182)),
+    (Color(0xFFD3EBDD), Color(0xFF17543A)),
+    (Color(0xFFFBE0D2), Color(0xFF7A3413)),
+    (Color(0xFFDCE9F5), Color(0xFF1C4B74)),
+    (Color(0xFFF6DCE9), Color(0xFF7A1F4E)),
+    (Color(0xFFECE6CF), Color(0xFF574813)),
+  ];
+  static const _darkTiles = [
+    (Color(0xFF343B7E), Color(0xFFD9DDFB)),
+    (Color(0xFF1F4735), Color(0xFFC4EBD5)),
+    (Color(0xFF5A3020), Color(0xFFFBDCCB)),
+    (Color(0xFF234560), Color(0xFFCFE5F8)),
+    (Color(0xFF572940), Color(0xFFF8D3E5)),
+    (Color(0xFF454024), Color(0xFFEEE6C2)),
+  ];
+
+  /// Behind the key while a vault is locked.
+  Color get lockedSurface => _pick(primaryContainer, surface);
+}
+
+final authPassLightTheme = _createTheme(Brightness.light);
+final authPassDarkTheme = _createTheme(Brightness.dark);
 
 ThemeData _customize(ThemeData base) {
   final pageTransitionBuilders = {...const PageTransitionsTheme().builders};
@@ -84,137 +228,68 @@ ThemeData _customize(ThemeData base) {
   );
 }
 
-bool _addedInterLicense = false;
-
-Typography _getTypography() {
-  if (defaultTargetPlatform == TargetPlatform.macOS &&
-      // macos 10.15 -> darwin 19.0
-      // https://en.wikipedia.org/wiki/MacOS_Mojave#Release_history
-      // https://en.wikipedia.org/wiki/MacOS_Catalina#Release_history
-      !_isDarwinVersion(minimumMajor: 19, minimumMinor: 0)) {
-    if (!_addedInterLicense) {
-      LicenseRegistry.addLicense(() async* {
-        final license = await rootBundle.loadString(
-          nonNls('assets/fonts/Inter-LICENSE.txt'),
-        );
-        yield LicenseEntryWithLineBreaks([nonNls('fonts_inter')], license);
-      });
-      _addedInterLicense = true;
+/// Lists the licenses of the fonts on the license page.
+void registerFontLicenses() {
+  LicenseRegistry.addLicense(() async* {
+    for (final (name, path) in nonNls([
+      ('Inter', 'assets/fonts/Inter-LICENSE.txt'),
+      ('JetBrains Mono', 'assets/fonts/jetbrains/LICENSE'),
+    ])) {
+      yield LicenseEntryWithLineBreaks(
+        [name],
+        await rootBundle.loadString(path),
+      );
     }
-    return Typography.material2018(
-      platform: defaultTargetPlatform,
-      black: Typography.blackCupertino.apply(fontFamily: nonNls('Inter')),
-      white: Typography.whiteCupertino.apply(fontFamily: nonNls('Inter')),
-    );
-  } else {
-    _logger.info(
-      'using default theme $defaultTargetPlatform -- ${AuthPassPlatform.operatingSystemVersion}',
-    );
-    return Typography.material2021(platform: defaultTargetPlatform);
-  }
+  });
 }
 
-final macOsVersionPattern = RegExp(r'Darwin (\d+)\.(\d+)');
-
-bool _isDarwinVersion({required int minimumMajor, required int minimumMinor}) {
-  final match = macOsVersionPattern.firstMatch(
-    AuthPassPlatform.operatingSystemVersion,
+/// The sizes of Material 3. Their letter spacing is made for Roboto, Inter has
+/// its own.
+Typography _typography(ColorScheme colors) {
+  final base = Typography.material2021(
+    platform: defaultTargetPlatform,
+    colorScheme: colors,
   );
-  if (match == null) {
-    _logger.severe(
-      'Unable to parse mac os version ${AuthPassPlatform.operatingSystemVersion}',
-    );
-    return false;
-  }
-  final major = int.parse(match.group(1)!);
-  final minor = int.parse(match.group(2)!);
-  _logger.info(
-    'Parsed ${AuthPassPlatform.operatingSystemVersion} as $major.$minor',
+  return base.copyWith(
+    englishLike: base.englishLike.apply(letterSpacingFactor: 0),
   );
-  _logger.finest(
-    'Parsed ${AuthPassPlatform.operatingSystemVersion} as $major.$minor',
-  );
-  return major > minimumMajor ||
-      (major == minimumMajor && minor >= minimumMinor);
 }
 
-ThemeData createTheme() {
+ThemeData _createTheme(Brightness brightness) {
+  final colors = authPassColorScheme(brightness);
   return _customize(
     ThemeData(
-      primarySwatch: AuthPassTheme.primarySwatch,
-      typography: _getTypography(),
+      colorScheme: colors,
+      // The default of the dark theme is the background.
+      primaryColor: colors.primary,
+      typography: _typography(colors),
+      fontFamily: AuthPassTheme.fontFamily,
       useMaterial3: true,
-    ),
-  );
-}
-
-ThemeData createDarkTheme() {
-  final colorScheme = ColorScheme.dark(
-    primary: AuthPassTheme.primaryColor,
-    onPrimary: Colors.white,
-    secondary: AuthPassTheme.primarySwatch[300]!,
-  );
-  return _customize(
-    ThemeData(
-      typography: _getTypography(),
-      primaryColor: colorScheme.primary,
-      useMaterial3: true,
-      textSelectionTheme: TextSelectionThemeData(
-        selectionHandleColor: AuthPassTheme.primarySwatch[800],
+      iconTheme: IconThemeData(
+        color: colors.onSurfaceVariant,
+        // The strokes are drawn for this size. The default is 48.
+        opticalSize: 24,
       ),
-      //    cursorColor: Colors.red,
-      brightness: Brightness.dark,
-      colorScheme: colorScheme,
-      primarySwatch: AuthPassTheme.primarySwatch,
-      checkboxTheme: CheckboxThemeData(
-        fillColor: WidgetStateProperty.resolveWith<Color?>((
-          Set<WidgetState> states,
-        ) {
-          if (states.contains(WidgetState.disabled)) {
-            return null;
-          }
-          if (states.contains(WidgetState.selected)) {
-            return colorScheme.primary;
-          }
-          return null;
-        }),
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (context) => Icon(
+          switch (Theme.of(context).platform) {
+            TargetPlatform.iOS || TargetPlatform.macOS => AppIcons.backApple,
+            _ => AppIcons.back,
+          },
+        ),
+        closeButtonIconBuilder: (_) => const Icon(AppIcons.close),
+        drawerButtonIconBuilder: (_) => const Icon(AppIcons.menu),
       ),
-      radioTheme: RadioThemeData(
-        fillColor: WidgetStateProperty.resolveWith<Color?>((
-          Set<WidgetState> states,
-        ) {
-          if (states.contains(WidgetState.disabled)) {
-            return null;
-          }
-          if (states.contains(WidgetState.selected)) {
-            return colorScheme.primary;
-          }
-          return null;
-        }),
+      appBarTheme: AppBarThemeData(
+        titleTextStyle: TextStyle(
+          fontFamily: AuthPassTheme.fontFamily,
+          fontSize: 22,
+          fontWeight: FontWeight.w600,
+          color: colors.onSurface,
+        ),
       ),
-      switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith<Color?>((
-          Set<WidgetState> states,
-        ) {
-          if (states.contains(WidgetState.disabled)) {
-            return null;
-          }
-          if (states.contains(WidgetState.selected)) {
-            return colorScheme.primary;
-          }
-          return null;
-        }),
-        trackColor: WidgetStateProperty.resolveWith<Color?>((
-          Set<WidgetState> states,
-        ) {
-          if (states.contains(WidgetState.disabled)) {
-            return null;
-          }
-          if (states.contains(WidgetState.selected)) {
-            return colorScheme.primary;
-          }
-          return null;
-        }),
+      inputDecorationTheme: InputDecorationThemeData(
+        fillColor: colors.surfaceContainer,
       ),
     ),
   );

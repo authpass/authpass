@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests mac_autofill_texts.py. test-macos-autofill.sh runs it."""
+"""Tests mac_autofill_texts.py. check-autofill-texts.sh runs it."""
 
 import json
 import plistlib
@@ -49,6 +49,13 @@ class Texts(unittest.TestCase):
             'zh-Hans': {FILL: '填充', SITE: 'For {site}'},
             'zh-Hant': {FILL: '填入', SITE: 'For {site}'},
         })
+
+    def test_ios_has_its_own_texts(self):
+        with tempfile.TemporaryDirectory() as folder:
+            mac_autofill_texts.main(Path(folder), prefix=mac_autofill_texts.IOS_PREFIX)
+            texts = plistlib.loads(Path(folder, 'en.lproj', 'Localizable.strings').read_bytes())
+        self.assertIn('iosAutofillWindowClose', texts)
+        self.assertNotIn(CANCEL, texts)
 
     def test_warning_needs_a_review(self):
         arbs = {

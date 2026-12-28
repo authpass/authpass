@@ -33,4 +33,15 @@ class FirefoxAutofillTest {
             popup.getAttribute("android:settingsActivity")
         )
     }
+
+    // The page of the plugin with this name is only an example.
+    @Test
+    fun androidOpensTheSettingsOfAuthPass() {
+        val name = service("src/autofillPopup/res/xml-v31/service_configuration.xml")
+            .getAttribute("android:settingsActivity")
+        val aliases = service("src/main/AndroidManifest.xml").getElementsByTagName("activity-alias")
+        val alias = (0 until aliases.length).map { aliases.item(it) as Element }
+            .single { it.getAttribute("android:name") == name }
+        assertEquals(".AutofillSettingsActivity", alias.getAttribute("android:targetActivity"))
+    }
 }

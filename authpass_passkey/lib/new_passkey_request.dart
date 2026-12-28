@@ -5,10 +5,37 @@ import 'client_data.dart';
 import 'passkey.dart';
 import 'src/encoding.dart';
 
-/// A request to create a passkey in the JSON form of the WebAuthn
-/// specification (`PublicKeyCredentialCreationOptionsJSON`), as Android passes
-/// it on.
+/// A request to create a passkey.
 final class NewPasskeyRequest {
+  /// A request the platform has taken apart, as on macOS. It has no challenge,
+  /// because the platform builds the client data itself. Answer it with
+  /// [Passkey.register] instead of [respond].
+  ///
+  /// Throws a [FormatException] without the input if it is malformed.
+  factory NewPasskeyRequest({
+    required String rpId,
+    required Uint8List userHandle,
+    required String username,
+    required List<int> algorithms,
+    required List<Uint8List> excluded,
+  }) {
+    if (rpId.isEmpty || userHandle.isEmpty || userHandle.length > 64) {
+      throw _invalid;
+    }
+    return NewPasskeyRequest._(
+      rpId: rpId,
+      userHandle: userHandle,
+      username: username,
+      challenge: null,
+      algorithms: algorithms,
+      excluded: excluded,
+      wantsProperties: false,
+    );
+  }
+
+  /// Reads the JSON form of the WebAuthn specification
+  /// (`PublicKeyCredentialCreationOptionsJSON`), as Android passes it on.
+  ///
   /// Throws a [FormatException] without the input if it is malformed.
   factory NewPasskeyRequest.parse(String text) {
     final Object? json;
@@ -78,12 +105,30 @@ final class NewPasskeyRequest {
   final String rpId;
   final Uint8List userHandle;
 
-  /// Chosen by the site. Clean it before showing or storing it.
+  /// Chosen by the site. Use [cleanName] before showing or storing it.
   final String username;
-  final Uint8List _challenge;
+  final Uint8List? _challenge;
   final List<int> _algorithms;
   final List<Uint8List> _excluded;
   final bool _wantsProperties;
+
+  /// Controls, and characters that hide or reorder text.
+  static final _unsafe = RegExp(
+    r'[\x00-\x1f\x7f-\x9f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060'
+    r'\u2066-\u2069\ufeff]',
+  );
+
+  /// [text] without characters that could mislead when it is shown.
+  static String oneLine(String? text) =>
+      (text ?? '').replaceAll(_unsafe, '').trim();
+
+  /// Makes a name chosen by a site safe to show and to store.
+  static String cleanName(String? text) {
+    final value = oneLine(text);
+    return value.length <= 100
+        ? value
+        : String.fromCharCodes(value.runes.take(100));
+  }
 
   /// Whether the site lists [passkey] as already registered. Report it as
   /// `InvalidStateError`, but only after the user agreed to the request.
@@ -112,6 +157,10 @@ final class NewPasskeyRequest {
     if (!isSameAccount(passkey)) {
       throw ArgumentError('The passkey belongs to another account');
     }
+    final challenge = _challenge;
+    if (challenge == null) {
+      throw StateError('The platform answers this request');
+    }
     final result = await passkey.register(userVerified: true);
     final id = encodeBase64Url(passkey.credentialId);
     return jsonEncode({
@@ -130,7 +179,7 @@ final class NewPasskeyRequest {
               ? utf8.encode('{}')
               : ClientData(
                   type: ClientDataType.create,
-                  challenge: _challenge,
+                  challenge: challenge,
                   origin: origin,
                 ).json,
         ),

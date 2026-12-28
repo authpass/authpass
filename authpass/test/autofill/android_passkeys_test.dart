@@ -12,11 +12,10 @@ import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_passkey/passkey.dart';
 import 'package:clock/clock.dart';
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
@@ -73,9 +72,9 @@ void main() {
     return entry;
   }
 
-  void open({bool enabled = true}) {
+  void open({bool enabled = true, String host = 'vault.example'}) {
     final source = FileSourceUrl(
-      Uri.parse('https://vault.example/'),
+      Uri.parse('https://$host/'),
       uuid: AppDataBloc.createUuid(),
     );
     files = OpenedKdbxFiles({
@@ -146,6 +145,18 @@ void main() {
     add(create(username: ''), title: 'My\u202e title');
     add(create(username: ''), title: '');
     expect(names(request()), ['My title', site]);
+  });
+
+  test('protected account names and titles stay out of Android rows', () {
+    final entry = add(create())
+      ..setString(KdbxKeyCommon.TITLE, ProtectedValue.fromString('Private'))
+      ..setString(KdbxPasskey.username, ProtectedValue.fromString('Secret'));
+    expect(names(request()), [site]);
+    expect(passkeys.matches(request()).single['title'], isEmpty);
+    entry
+      ..setString(KdbxPasskey.username, PlainValue('ignored'))
+      ..setString(KdbxPasskey.legacyUsername, ProtectedValue.fromString('Old'));
+    expect(names(request()), [site]);
   });
 
   test('the same passkey in two entries is offered once', () {
@@ -285,12 +296,41 @@ void main() {
         'id': files.values.single.openedFile.uuid,
         'name': files.values.single.fileSource.displayName,
         'verified': isA<bool>(),
+        'choose': false,
       });
       when(bloc.canAddSavedEntry(any)).thenReturn(false);
       expect(passkeys.vaults(), isEmpty);
       when(bloc.canAddSavedEntry(any)).thenReturn(true);
       open(enabled: false);
       expect(passkeys.vaults(), isEmpty);
+    });
+
+    test('does not silently choose or retry in another vault', () async {
+      expect(await run(creation()), contains('response'));
+      final personal = files.values.single;
+      file = TestUtil().createFile();
+      open(host: 'shared.example');
+      final shared = files.values.single;
+      files = OpenedKdbxFiles({
+        personal.fileSource: personal,
+        shared.fileSource: shared,
+      });
+      when(bloc.fileForKdbxFile(any)).thenAnswer(
+        (call) => files.values.singleWhere(
+          (open) => identical(open.kdbxFile, call.positionalArguments.first),
+        ),
+      );
+      when(bloc.canAddSavedEntry(personal.kdbxFile)).thenReturn(false);
+      expect(passkeys.vaults().single['choose'], isTrue);
+      when(bloc.canAddSavedEntry(personal.kdbxFile)).thenReturn(true);
+      final result = await passkeys.create(
+        creation(),
+        site: site,
+        vault: shared.openedFile.uuid,
+        createdAt: 'https://login.example.com',
+      );
+      expect(result, {'error': 'exists'});
+      expect(file.body.rootGroup.getAllEntries(), isEmpty);
     });
 
     test('stores a passkey that can sign in at once', () async {

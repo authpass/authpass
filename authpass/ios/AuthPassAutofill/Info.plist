@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>AuthPassAppGroup</key>
+	<string>$(AUTHPASS_APP_GROUP)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -24,11 +26,12 @@
 	<dict>
 		<key>NSExtensionAttributes</key>
 		<dict>
-			<!-- Declared from day one so passkeys and the ios 26.2 password
-			     save flows are a capability change, not a redesign. Only
-			     ProvidesPasswords is true until those ship. -->
+			<!-- Not declared: one-time codes, and saving passwords from
+			     iOS 26.2. -->
 			<key>ASCredentialProviderExtensionCapabilities</key>
 			<dict>
+				<key>ProvidesPasskeys</key>
+				<true/>
 				<key>ProvidesPasswords</key>
 				<true/>
 				<!-- Adds an entry point in Settings > AutoFill & Passwords, so

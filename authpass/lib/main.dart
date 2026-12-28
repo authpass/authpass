@@ -4,13 +4,19 @@ import 'package:another_flushbar/flushbar_helper.dart';
 import 'package:another_flushbar/flushbar_route.dart' as flushbar_route;
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/autofill/engine_probe.dart';
+import 'package:authpass/autofill/mac_passkeys.dart';
+import 'package:authpass/autofill/waiting_passkeys.dart';
+import 'package:authpass/autofill/windows_passkeys.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/cloud_code.dart';
 import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
+import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/stub.dart'
     if (dart.library.io) 'package:authpass/browser/main.dart'
@@ -22,12 +28,22 @@ import 'package:authpass/env/_base.dart';
 import 'package:authpass/env/fdroid.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
+import 'package:authpass/ui/navigation/app_navigation.dart';
+import 'package:authpass/ui/screens/cloud/cloud_link_screen.dart';
+import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
+import 'package:authpass/ui/screens/preferences.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/android_vault_lock.dart';
 import 'package:authpass/ui/widgets/platform_menu_bar.dart';
+import 'package:authpass/ui/widgets/sane_view_insets.dart';
+import 'package:authpass/ui/widgets/savefile/save_csv_export.dart';
+import 'package:authpass/ui/widgets/utils/old_material_bridge.dart';
+import 'package:authpass/ui/widgets/windows_passkey_layer.dart';
 import 'package:authpass/utils/cache_manager.dart';
+import 'package:authpass/utils/cloud_links.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/diac_utils.dart';
 import 'package:authpass/utils/dialog_utils.dart';
@@ -45,13 +61,13 @@ import 'package:diac_client/diac_client.dart';
 import 'package:file/local.dart';
 import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:flutter_store_listing/flutter_store_listing.dart';
 import 'package:flutter_windowmanager/flutter_windowmanager.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:logging_appenders/logging_appenders.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:simple_json_persistence/simple_json_persistence.dart';
@@ -85,12 +101,18 @@ Future<void> startApp(Env env) async {
 
   initIsolate(fromMain: true);
   _setTargetPlatformForDesktop();
+  // The log file would leave out what is in quotes, which Windows adds.
+  final osVersion = AuthPassPlatform.operatingSystemVersion.replaceAll(
+    nonNls('"'),
+    CharConstants.empty,
+  );
   _logger.info(
     'Initialized logger. '
-    '(${AuthPassPlatform.operatingSystem}, ${AuthPassPlatform.operatingSystemVersion}) ${startupStopwatch.elapsedMilliseconds}',
+    '(${AuthPassPlatform.operatingSystem}, $osVersion) ${startupStopwatch.elapsedMilliseconds}',
   );
   if (!AuthPassPlatform.isWeb) {
-    _logger.info('${AuthPassPlatform.debugInfo()}');
+    // The locations can contain the name of the user.
+    _logger.fine('${AuthPassPlatform.debugInfo()}');
     unawaited(
       Future<dynamic>.delayed(const Duration(seconds: 10)).then((
         dynamic value,
@@ -117,6 +139,20 @@ Future<void> startApp(Env env) async {
 
   FutureTaskStateMixin.defaultShowErrorDialog = (error) {
     navigatorKey.currentState?.overlay?.context.let((context) {
+      if (error.error case StorageUnreachableException(:final storageName)) {
+        DialogUtils.showNoConnection(
+          context,
+          AppLocalizations.of(context).noConnectionText(storageName),
+        );
+        return;
+      }
+      // All tasks which need a key also save.
+      if (error.error
+          case final Object cause && StoredFileUnreadableException() ||
+              final Object cause && NotEnoughMemoryException()) {
+        DialogUtils.showSaveError(context, cause);
+        return;
+      }
       DialogUtils.showErrorDialog(
         context,
         error.title,
@@ -132,6 +168,17 @@ Future<void> startApp(Env env) async {
         : error.toString();
     analytics?.trackError(ErrorSource.dart);
     navigatorKey.currentState?.overlay?.context.let((context) {
+      if (error is StoredFileUnreadableException) {
+        DialogUtils.showSaveError(context, error);
+        return;
+      }
+      if (error is StorageUnreachableException) {
+        DialogUtils.showNoConnection(
+          context,
+          AppLocalizations.of(context).noConnectionText(error.storageName),
+        );
+        return;
+      }
       String? message = 'Unexpected error: $errorString'; // NON-NLS
       try {
         message = AppLocalizations.of(context).unexpectedError(errorString);
@@ -144,24 +191,39 @@ Future<void> startApp(Env env) async {
   };
 
   WidgetsFlutterBinding.ensureInitialized();
+  registerFontLicenses();
+  shrinkUnusedIconFonts();
   if (AuthPassPlatform.isAndroid) {
     await AndroidPopupSession.initialize();
   }
   final deps = Deps(env: env, autofillOnly: AndroidPopupSession.isAutofill);
+  if (!AndroidPopupSession.isAutofill) {
+    // The main app can be in the middle of an export.
+    unawaited(CsvExportFile.deleteTemporaryFiles());
+    unawaited(PathUtils().deleteOldTempFiles());
+  }
   deps.kdbxBloc.delegate = KdbxBlocDelegateHandler(navigatorKey);
   final appData = await deps.appDataBloc.store.load();
   analytics = deps.analytics;
   unawaited(deps.analytics.start(appData));
+  if (appData.onboardingStep != null) {
+    // The start above reports it, once.
+    unawaited(
+      deps.appDataBloc.update((builder, _) => builder.onboardingStep = null),
+    );
+  }
   final app = AuthPassApp(
     env: env,
     deps: deps,
     navigatorKey: navigatorKey,
-    isFirstRun: appData.previousFiles.isEmpty,
+    isFirstRun: appData.isFirstRun,
   );
   runApp(
-    env.featureChromeAutofill
-        ? chrome.attach(deps.kdbxBloc, navigatorKey, app)
-        : app,
+    SaneViewInsets(
+      child: env.featureChromeAutofill
+          ? chrome.attach(deps.kdbxBloc, navigatorKey, app)
+          : app,
+    ),
   );
 }
 
@@ -235,6 +297,23 @@ class KdbxBlocDelegateHandler extends KdbxBlocDelegate {
       ),
     );
   }
+
+  @override
+  void passwordChangeConfirmed(FileSource fileSource) {
+    final context = navigatorKey.currentContext;
+    if (context == null) {
+      return;
+    }
+    final loc = AppLocalizations.of(context);
+    // Whoever misses this keeps trying the old password.
+    DialogUtils.showSimpleAlertDialog(
+      context,
+      loc.changeMasterPasswordScreenTitle,
+      loc.changeMasterPasswordConfirmed(fileSource.displayName),
+      barrierDismissible: false,
+      routeAppend: 'passwordChangeConfirmed',
+    );
+  }
 }
 
 /// If the current platform is desktop, override the default platform to
@@ -288,16 +367,91 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   late final AppLifecycleListener _lifecycleListener;
   AndroidEngineProbe? _engineProbe;
   AndroidPopupSession? _popup;
+
+  /// The language of AuthPass, once it shows something.
+  String? _languageTag;
+  MacPasskeys? _macPasskeys;
+  WindowsPasskeys? _windowsPasskeys;
+  late final _waitingPasskeys = WaitingPasskeys(
+    _deps.kdbxBloc,
+    onProblem: _newPasskeyProblem,
+    askForVault: _askForVaultOfPasskey,
+  );
   final _vaultLock = GlobalKey<AndroidVaultLockState>();
 
   GlobalKey<NavigatorState>? get _navigatorKey => widget.navigatorKey;
 
+  /// Shows the page about AutoFill, if Android opened AuthPass for that.
+  Future<void> _showAutofillSettings() async {
+    if (!AuthPassPlatform.isAndroid ||
+        AndroidPopupSession.isAutofill ||
+        !await AndroidPopupSession.takeAutofillSettings()) {
+      return;
+    }
+    final navigator = _navigatorKey?.currentState;
+    if (navigator == null ||
+        (PreferencesScreen.fromSystem?.isCurrent ?? false)) {
+      return;
+    }
+    final navigation = AppNavigation.current;
+    if (navigation != null && !navigator.canPop()) {
+      navigation.showSection(AppSection.settings);
+      navigation.showSettingsPage(SettingsPage.autofill);
+      return;
+    }
+    final page = PreferencesScreen.route(page: SettingsPage.autofill);
+    PreferencesScreen.fromSystem = page;
+    await navigator.push(page);
+  }
+
   @override
   void dispose() {
     _popup?.dispose();
+    _macPasskeys?.dispose();
+    _windowsPasskeys?.dispose();
+    _waitingPasskeys.dispose();
     _engineProbe?.dispose();
     _lifecycleListener.dispose();
     super.dispose();
+  }
+
+  Future<bool?> _askForVaultOfPasskey(String website, String vaultName) async {
+    final context = _navigatorKey?.currentContext;
+    if (context == null) {
+      return null;
+    }
+    final loc = AppLocalizations.of(context);
+    return DialogUtils.showConfirmDialogOrNull(
+      context: context,
+      params: ConfirmDialogParams(
+        title: loc.newPasskeyVaultTitle,
+        content: loc.newPasskeyVaultBody(website, vaultName),
+        positiveButtonText: loc.newPasskeyVaultAdd,
+        negativeButtonText: loc.newPasskeyVaultNotNow,
+      ),
+    );
+  }
+
+  void _newPasskeyProblem(WaitingPasskeyProblem problem, String vaultName) {
+    final context = _navigatorKey?.currentContext;
+    if (context == null) {
+      return;
+    }
+    final loc = AppLocalizations.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          switch (problem) {
+            WaitingPasskeyProblem.notSaved => loc.newPasskeyNotSaved(vaultName),
+            WaitingPasskeyProblem.notAllowed => loc.newPasskeyNotAllowed(
+              vaultName,
+            ),
+            WaitingPasskeyProblem.unreadable => loc.newPasskeyUnreadable,
+          },
+        ),
+        duration: const Duration(seconds: 10),
+      ),
+    );
   }
 
   @override
@@ -310,6 +464,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         _popup = AndroidPopupSession(
           _deps.kdbxBloc,
           readOnly: AndroidPopupSession.isPicker,
+          request: AndroidPopupSession.unlockRequest,
           onLock: (token, forFilePicker) async {
             final lock = _vaultLock.currentState;
             if (lock == null) {
@@ -318,16 +473,47 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
             }
             await lock.lock(token, forFilePicker: forFilePicker);
           },
+          onSave: _deps.analytics.events.trackAutofillSave,
+          onEdit: (entry) => MainAppScaffold.editEntry(
+            _navigatorKey?.currentState,
+            entry,
+          ),
         );
       } else if (kDebugMode && ping) {
         _engineProbe = AndroidEngineProbe(_deps.kdbxBloc);
       }
     }
+    if (AuthPassPlatform.isMacOS) {
+      final passkeys = _macPasskeys = MacPasskeys(_deps.kdbxBloc);
+      unawaited(passkeys.start());
+    }
+    if (AuthPassPlatform.isWindows) {
+      final passkeys = _windowsPasskeys = WindowsPasskeys(_deps.kdbxBloc);
+      _deps.kdbxBloc.onAutofillChanged = passkeys.publish;
+      unawaited(passkeys.start());
+    }
     unawaited(_deps.kdbxBloc.refreshAutofill());
+    _waitingPasskeys.start();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => unawaited(_showAutofillSettings()),
+    );
     _lifecycleListener = AppLifecycleListener(
       onResume: () {
         unawaited(_deps.kdbxBloc.refreshAutofill());
+        unawaited(_macPasskeys?.listen());
+        unawaited(_windowsPasskeys?.refresh());
+        unawaited(_waitingPasskeys.resume());
+        unawaited(_showAutofillSettings());
         unawaited(_deps.analytics.collectAutofillOutcomes());
+        unawaited(
+          _navigatorKey?.currentContext
+              ?.read<AuthPassCloudBloc>()
+              .checkSignIn(),
+        );
+        if (!AndroidPopupSession.isAutofill) {
+          // Its timer stands still while the app or the device sleeps.
+          unawaited(PathUtils().deleteOldTempFiles());
+        }
       },
     );
     _appData = _deps.appDataBloc.store.cachedValue;
@@ -375,16 +561,76 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
     }
   }
 
+  /// Returns whether it is a link from an email for signing in.
+  bool _takeCloudLink(Uri uri) {
+    final link = CloudSignInLink.parse(uri);
+    if (link != null) {
+      unawaited(_openCloudLink(link));
+    }
+    return link != null;
+  }
+
+  /// Somebody said on another device that this one was lost. From now on, only
+  /// the master password opens the vaults.
+  Future<void> _lockLostDevice() async {
+    await _deps.kdbxBloc.closeAllFiles(clearQuickUnlock: true);
+    // This can happen before there is anything on the screen.
+    unawaited(_tellAboutLostDevice());
+  }
+
+  Future<void> _tellAboutLostDevice() async {
+    final context = await _firstContext();
+    if (context == null || !context.mounted) {
+      return;
+    }
+    unawaited(SelectFileScreen.navigate(context));
+    final loc = AppLocalizations.of(context);
+    await DialogUtils.showUntilClosed(
+      Navigator.of(context),
+      title: loc.cloudLostTitle,
+      text: loc.cloudLostText,
+      routeAppend: 'cloudLost',
+    );
+  }
+
+  /// Waits a moment for the navigator, as AuthPass can have just started.
+  Future<BuildContext?> _firstContext() async {
+    for (var i = 0; i < 100; i++) {
+      final context = _navigatorKey?.currentContext;
+      if (context != null && context.mounted) {
+        return context;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    return null;
+  }
+
+  /// The link can also be what starts AuthPass.
+  Future<void> _openCloudLink(CloudSignInLink link) async {
+    final context = await _firstContext();
+    if (context == null || !context.mounted) {
+      _logger.warning('Giving up on a link.');
+      return;
+    }
+    if (!context.read<AuthPassCloudBloc>().handOver(link)) {
+      await Navigator.of(context).push(CloudLinkScreen.route(link));
+    }
+  }
+
   FilePickerState _initFilePickerState() {
     // file picker writable currently has only ios, android, macos support.
     if (AuthPassPlatform.isIOS ||
         AuthPassPlatform.isAndroid ||
         AuthPassPlatform.isMacOS) {
       _logger.fine('Register FilePickerWritable listeners.');
+      if (AuthPassPlatform.isIOS) {
+        unawaited(CloudLinks().listen(_takeCloudLink));
+      }
       return FilePickerWritable().init()
         ..registerUriHandler((uri) {
-          _logger.fine('we have received uri: $uri');
-          return false;
+          // It can contain the code of a cloud storage sign-in.
+          _logger.fine('we have received a uri');
+          return _takeCloudLink(uri);
         })
         ..registerFileOpenHandler((fileInfo, file) async {
           _logger.fine('got a new fileInfo: $fileInfo');
@@ -394,7 +640,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
               _logger.finest('No navigator yet. waiting. $i');
               await Future<void>.delayed(const Duration(milliseconds: 100));
               if (i++ > 100) {
-                _logger.warning('Giving up $fileInfo');
+                _logger.warning('Giving up on the file to open.');
                 return;
               }
             }
@@ -471,6 +717,9 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
             final bloc = AuthPassCloudBloc(
               env: _deps.env,
               featureFlags: featureFlags,
+              language: () => _languageTag,
+              // What AutoFill opens can't change what AuthPass has stored.
+              onLost: AndroidPopupSession.isAutofill ? null : _lockLostDevice,
             );
 
             _deps.cloudStorageBloc.availableCloudStorage
@@ -499,6 +748,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
           value: _deps.kdbxBloc.openedFilesChanged,
           initialData: _deps.kdbxBloc.openedFilesChanged.value,
         ),
+        ListenableProvider<WindowsPasskeys?>.value(value: _windowsPasskeys),
       ],
       child: MaterialApp(
         navigatorObservers: [AnalyticsNavigatorObserver(_deps.analytics)],
@@ -516,21 +766,31 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
           final mq = MediaQuery.of(context);
           final locale = Localizations.localeOf(context);
           final localizations = AppLocalizations.of(context);
+          _languageTag = locale.toLanguageTag();
           _popup?.localizations = localizations;
-          final Widget ret = MultiProvider(
-            providers: [
-              Provider.value(value: FormatUtils(locale: locale.toString())),
-              Provider<CommonFields>.value(value: CommonFields(localizations)),
-            ],
-            child: PlatformMenuBarWrapper(
-              navigatorKey: _navigatorKey!,
-              child: _popup != null && !_popup!.readOnly
-                  ? AndroidVaultLock(
-                      key: _vaultLock,
-                      navigatorKey: widget.navigatorKey,
-                      child: child ?? const SizedBox.shrink(),
-                    )
-                  : child ?? Container(),
+          final Widget ret = OldMaterialBridge(
+            child: MultiProvider(
+              providers: [
+                Provider.value(value: FormatUtils(locale: locale.toString())),
+                Provider<CommonFields>.value(
+                  value: CommonFields(localizations),
+                ),
+              ],
+              child: PlatformMenuBarWrapper(
+                navigatorKey: _navigatorKey!,
+                child: _popup != null && !_popup!.readOnly
+                    ? AndroidVaultLock(
+                        key: _vaultLock,
+                        navigatorKey: widget.navigatorKey,
+                        child: child ?? const SizedBox.shrink(),
+                      )
+                    : _windowsPasskeys != null
+                    ? WindowsPasskeyLayer(
+                        passkeys: _windowsPasskeys!,
+                        child: child ?? const SizedBox.shrink(),
+                      )
+                    : child ?? Container(),
+              ),
             ),
           );
           if (_appData?.themeFontSizeFactor != null) {

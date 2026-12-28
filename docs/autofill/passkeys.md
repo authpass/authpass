@@ -2,7 +2,8 @@
 
 Status: 2026-12-24. Creating passkeys and signing in on Android are built and
 work in Chrome, Firefox, Brave, Edge and Samsung Internet on a Samsung phone.
-Everything else is a proposal. This is the separate passkey plan that [plan.md](plan.md) asks for.
+Both are also built for the Mac and work in Safari and Chrome, see
+[macos.md](macos.md#creating-passkeys-as-built). Everything else is a proposal. This is the separate passkey plan that [plan.md](plan.md) asks for.
 Background is in [research.md](research.md). The rules for Chrome on the desktop stay in
 [autofill-and-save.md](../agent-access/autofill-and-save.md) (*Passkeys in
 Chrome*). This document covers the order of work, Android, macOS, iOS, Windows
@@ -16,23 +17,24 @@ how a request reaches AuthPass.
 | Platform | Route | Can we build it now? |
 |---|---|---|
 | Android 14+ | System API, `CredentialProviderService` | Yes. Covers apps and browsers that use Credential Manager |
-| macOS 14+, creating from 15 | System AutoFill extension | Yes, but AuthPass has no macOS AutoFill extension yet. It has to be built first |
-| Chrome on macOS and Windows | AuthPass extension | Probably, after a compatibility test. It conflicts with some other password managers |
-| Windows 11 | System API, passkey plugin | Yes for the Store build. The installer and portable ZIP lack the package identity it needs |
-| Chrome on Linux | AuthPass extension | Only after Linux gets the desktop helper the extension talks to |
+| macOS 14+, creating from 15 | System AutoFill extension | Yes. Signing in and creating are written, not released |
+| Chrome on macOS | The system AutoFill extension above | Works, see [the test](macos.md#7-chrome-on-macos-s15). Needs nothing from the Chrome extension |
+| Chrome on Windows | AuthPass extension | Yes, see [Chrome extension](#chrome-extension). Another password manager can be in the way |
+| Windows 11 | System API, passkey plugin | Yes for the Store build. Signing in and creating are written, not released. The installer and portable ZIP lack the package identity it needs |
+| Chrome on Linux | AuthPass extension | Yes, with the same code as on Windows. Not for Snap and Flatpak |
 | Linux system-wide | `credentialsd` and the desktop portal | No. There is no released interface for password managers |
-| iOS 17+ | System AutoFill extension | Yes, on top of the existing iOS extension in [plan.md](plan.md) |
+| iOS 17+ | System AutoFill extension | Yes. Signing in and creating are written, not released |
 
 Order:
 
 1. Shared core
 2. Android sign-in, then creating passkeys on Android
-3. macOS system provider, for Safari, native apps and probably Chrome
-4. Chrome extension on macOS, only if a test shows Chrome does not reach the
-   system provider
-5. iOS passkeys, in the AutoFill extension that already fills passwords
-6. Windows: system provider in the Store build, and the Chrome extension
-7. Linux helper and extension; adopt the system interface once it exists
+3. macOS system provider, for Safari, native apps and Chrome
+4. iOS passkeys, in the AutoFill extension that already fills passwords
+5. Chrome extension on Windows, then on Linux. Not needed on macOS, where
+   Chrome reaches the system provider
+6. Windows: system provider in the Store build
+7. Linux: adopt the system interface once it exists
 
 A system provider comes before the extension on each platform because the
 system checks the site for us and the provider also serves other browsers and
@@ -188,10 +190,14 @@ AutoFill is also excluded here.
 - The rules under [Shared core](#shared-core) apply, including saving before
   reporting success.
 
-**Settings.** Show a separate passkey status next to the AutoFill status, with
-a button that opens the system screen (`createSettingsPendingIntent()`).
-Existing users probably have to select AuthPass again after the update. Test
-this, and test Samsung's extra selection screens.
+**Settings.** A switch next to the one for AutoFill shows whether Android asks
+AuthPass for passkeys. Android stores the two apart. Whoever chose AuthPass as
+the preferred service before it had passkeys only has AutoFill, and the page of
+Android has no switch for the preferred service. Choosing AuthPass again turns on
+both (tested on 2026-12-28 on the A54, Android 17). Android opens that list only
+for an app which isn't the current AutoFill service, so `AndroidPasskeySwitch`
+explains it, turns AutoFill off and then asks for AuthPass. A notice in the list
+of entries suggests it if a vault has passkeys.
 
 **Prototype results** (2026-12-24, Android 16 emulator, Chrome 128, a separate
 test app on the branch `claude/passkey-android-probe`)
@@ -314,6 +320,9 @@ test app on the branch `claude/passkey-android-probe`)
 - Passkeys in Chrome also work without **Autofill using another service** and
   without AuthPass as the preferred service. Being turned on under *Additional
   services* is enough (tested on Android 16).
+- Scanning the QR code of a browser on a computer works, too. Google Play services
+  ask like a browser, and a locked AuthPass is offered as "Unlock AuthPass" (A54,
+  Android 17, Chrome on a Mac, 2026-12-28).
 - Brave 1.101 does need **Autofill using another service**. With its default
   settings, Google's dialog offers only security keys and other devices when
   creating a passkey, and there is no way to AuthPass.
@@ -327,12 +336,12 @@ test app on the branch `claude/passkey-android-probe`)
 ## macOS
 
 macOS 14 or later can ask a password manager's AutoFill extension for passkeys.
-Safari and native apps use this. AuthPass has such an extension on iOS only, so
-the macOS one must be built first. [macos.md](macos.md) has the design.
+Safari and native apps use this. [macos.md](macos.md) has the design, and
+[what is built](macos.md#phase-4-signing-in-with-passkeys-as-built).
 
-**Chrome probably uses it too.** Chrome's source and Apple's documentation say
-so ([details and a hands-on test](macos.md#7-chrome-on-macos-s15)). If the test
-confirms it, the Chrome extension does not need passkeys on macOS.
+**Chrome uses it too**, tested on 28 December 2026
+([details](macos.md#7-chrome-on-macos-s15)). The Chrome extension does not need
+passkeys on macOS.
 
 **Design**
 
@@ -345,10 +354,11 @@ confirms it, the Chrome extension does not need passkeys on macOS.
   passwords does not apply.
 - *Creating a passkey:* a website or app asks for one, macOS offers AuthPass and
   the extension shows the prompt. The AuthPass app then saves it, because it is
-  the only writer of the vault. If AuthPass is closed, the extension starts it.
-- That needs a connection between the extension and the app, which can reuse
-  code from the Chrome extension's connection. It requires macOS 15, so macOS 14
-  can sign in with passkeys but not create them.
+  the only writer of the vault. If AuthPass is closed, the extension offers to
+  open it.
+- The [connection](macos.md#creating-passkeys-as-built) between the extension and
+  the app requires macOS 15, so macOS 14 can sign in with passkeys but not create
+  them.
 
 ## iOS
 
@@ -363,6 +373,65 @@ passkeys to it after macOS.
   then the extension must be able to sign in with the staged passkey.
 - Tell the user when a new passkey is still waiting to be merged, because it is
   not in the vault or its backups yet.
+
+### Signing in, as built
+
+On 27 December 2026.
+
+- The extension declares `ProvidesPasskeys` and uses the same `matchPasskeys` and
+  `signPasskey` as macOS. The app publishes passkeys as suggestions, as on macOS.
+- Every request asks for Face ID or Touch ID first, and the prompt names the site.
+  One check may answer for a passkey for 60 seconds. After that, choosing one asks
+  again, because the answer tells the site that the user was verified.
+- A tapped suggestion can only be answered with that passkey, never with a list.
+- The list shows the passkeys of the site first, then its passwords.
+- iOS also offers AuthPass for new passkeys, because one capability covers both.
+
+### Creating, as built
+
+On 27 December 2026.
+
+- iOS offers AuthPass, and its screen names the site and the account. A tap
+  on a vault creates the passkey there. No vault is chosen in advance. Then Face ID or
+  Touch ID, for every new passkey. The screen says beforehand that the passkey
+  only works on this device until AuthPass was opened.
+- `createPasskey` in the module applies the rules of [Creating](#shared-core) to all
+  vaults the extension can open, and to the passkeys which still wait.
+- **One file per passkey**, not one per vault as decision 8 in [plan.md](plan.md)
+  describes. `WaitingPasskey` seals the passkey into a small kdbx with a random key
+  of its own. The extension stores it as `new_passkeys/<vault>/<id>.kdbx` in the app
+  group, and the key in the shared keychain. Only the extension creates these
+  files and only the app deletes them, so neither can overwrite the other.
+- `<vault>` is the uuid of the app's record of the vault. Choosing the file again
+  or Save As gives it a new one. The app then removes the copy under the old uuid
+  and moves the files to the new one. On iOS, `isSameFileAs` compares the original
+  location, because the picker makes a temporary copy each time.
+- The small kdbx also names the vault by the uuid of its root group. If the vault
+  itself isn't open, but one with this root group is, the app asks before it adds
+  the passkey there. That can be a copy which other people have.
+- Opening a vault also removes the AutoFill copies of vaults the app has no record
+  of any more.
+- The site only gets its answer once both the key and the file are stored.
+- iOS refuses Face ID (`LAError.notInteractive`) while it still opens the screen of
+  the extension, even after `viewDidAppear`. So `AutofillVaultStore.authenticate`
+  tries again for up to three seconds. This also concerns passwords.
+- A keychain search for all items leaves out those which need Face ID. To see
+  whether a vault has a key, ask for that single item.
+- The keychain item has no biometric protection, because the app reads it while
+  the vault is open. The extension reads it only after Face ID.
+- The extension opens waiting passkeys together with their vault, so they can sign
+  in at once. Below the list it says that a passkey is not in the vault yet.
+- `WaitingPasskeys` in the app adds them once the vault is open, and when the user
+  returns to the app. It loads the current vault first, saves with `addSavedEntry`
+  and only then deletes the file. It recognizes a passkey the vault already has, in
+  case the app ended in between. If saving fails, the file stays and a message says
+  so.
+- If the key is missing or the file is damaged, for example after restoring a
+  backup, the app renames the file to `.unreadable` and tells the user once.
+- The manifest says which vaults can take a passkey. After an update that needs
+  the vault to be opened once.
+- A vault which was switched off for AutoFill keeps its waiting passkeys, but they
+  can't sign in or be saved until it is switched on again.
 
 ## Windows
 
@@ -380,73 +449,287 @@ and provides [headers](https://github.com/microsoft/webauthn) and a
   `GetAssertion`, `CancelOperation` and `GetLockStatus`.
 - Registration through `WebAuthNPluginAddAuthenticator`, then the user enables
   AuthPass under **Settings → Accounts → Passkeys → Advanced options**.
-- A package identity. The sample is packaged as MSIX, and
-  [another developer](https://github.com/OlegG90/pswmanager/issues/274) found
-  that an unpackaged program is rejected with `APPMODEL_ERROR_NO_PACKAGE`.
-  Microsoft's page does not state this, so confirm it first.
+- A package identity. Microsoft's page does not state this, but Windows refuses
+  a program without one with `APPMODEL_ERROR_NO_PACKAGE`.
+
+**Tested** on 28 December 2026 with a small probe, on GitHub's Windows 11 25H2 for
+ARM (26200.10251):
+
+| Program | Registering | Windows starts it |
+|---|---|---|
+| Plain, like the portable ZIP | refused, `0x80073D54` | - |
+| MSIX, as in the Store | works | works |
+| Installed normally, with a signed identity package (`AllowExternalContent`) | works | works |
+
+- A new provider is turned off until the user turns it on in the settings.
+- Registering and filling the list for browsers worked without Windows Hello.
+- Windows Server 2025 (26100.34034) refuses all three with `E_NOTIMPL`, so our VM on
+  AWS can't test this.
+- Not tested: the switch in the settings, a request from a browser, Windows Hello,
+  and x64. That needs Windows 11 and a person.
 
 **What that means for our three Windows builds**
 
 | Build | Package identity | Plan |
 |---|---|---|
-| Microsoft Store (MSIX) | yes | First target |
-| Installer | no | Later: register a small identity package during installation |
+| Microsoft Store (MSIX) | yes | Built |
+| Installer | no | Later: register a small identity package during installation. It needs a certificate which Windows trusts |
 | Portable ZIP | no | Not supported. Use the Chrome extension |
 
 **Design**
 
-- A small C++ COM server receives requests, verifies Windows' request signature
-  and passes them to the running app. If AuthPass is closed it starts it.
-- Windows Hello verifies the user through
-  `WebAuthNPluginPerformUserVerification`.
-- Requests and responses are CTAP2 CBOR, which the shared core handles.
-- Windows shows accounts in browsers from a cache the provider fills with site,
-  account name and credential id. This reveals which accounts exist to
-  software running as the user. Make it a setting that explains this, and
-  clear the cache when AuthPass is disabled or the database is removed.
+- `authpass.exe` is the COM server itself. Windows calls the running app, or starts
+  it with `-PasskeyProvider`. Then a window opens only for a real request, because
+  Windows also starts it to ask whether it is locked.
+- `windows/runner/passkey_provider.cpp` has the rules and doesn't know Flutter. It
+  only accepts requests which Windows signed, one at a time. It only passes an
+  answer on after `WebAuthNPluginPerformUserVerification` returned a signature of
+  Windows Hello for this very request.
+- `WindowsPasskeys` answers. The site is always on the screen. A single matching
+  passkey goes straight to Windows Hello, several are a choice. A new passkey goes
+  into the vault which the user picks, as on phones. If no vault is open, a bar
+  above AuthPass says who asks until one is.
+- `WindowsPasskeyLayer` is above the navigator, because opening a vault replaces
+  the pages while the request goes on.
+- Questions without a person (`up` is false) are refused.
+- Windows shows accounts in browsers from a list the provider fills with site,
+  account name, credential id and user handle. This reveals which accounts exist
+  to software running as the user. The settings explain that. Only vaults with
+  AutoFill turned on are in it. It stays while they are locked, and is cleared when
+  a vault is closed or AuthPass is turned off. After AuthPass was started again it
+  only knows the vaults which were opened since, and drops the others with the first
+  one. Making the list reads no private key.
+- The class id in the package must never change.
+- `_tools/windows/passkeys/manifest.dart` declares the class in the package.
+  The [check](../../authpass/_tools/windows/passkeys/README.md) of it runs on GitHub.
 
 ## Chrome extension
 
-Yes, the new extension in `browser_extensions/autofill/` can support passkeys.
-It already has what they need: a paired connection to the desktop app, and
-device authentication on macOS and Windows. It currently ships for Chrome on
-those two systems. Passkeys come to macOS first, then Windows.
+Status: 2026-12-28. Signing in and creating are built and tested on Windows and Linux,
+but not released. See [the tests](#tests-of-the-extension). The rules are in
+[autofill-and-save.md](../agent-access/autofill-and-save.md) (*Passkeys in
+Chrome*). Where this section differs, it is newer and wins.
 
-**How it would work.** A script replaces `navigator.credentials.get` and
-`create` in the page and sends the request to the app. The app checks it, asks
-the user and signs. The private key never reaches the browser. The full rules
-are in [autofill-and-save.md](../agent-access/autofill-and-save.md) and apply
-unchanged, except that they name only Touch ID. Windows Hello, and on Linux the
-vault password entered for that request, must be accepted too.
+**Who answers.** AuthPass knows the computer it runs on, so AuthPass decides:
 
-**Evidence that supports that design's warnings**
+| Computer | Who answers in Chrome |
+|---|---|
+| Mac | Chrome and macOS. The extension does nothing, because Chrome reaches the system provider (S15) |
+| Windows, with a future system provider of AuthPass turned on | Windows. The extension does nothing |
+| Windows otherwise | The extension asks AuthPass |
+| Linux | The extension asks AuthPass |
 
-- *Two password managers clash.* Bitwarden's passkeys
-  [stopped working](https://github.com/bitwarden/clients/issues/20973) when
-  1Password's extension was installed too.
-- *Chrome's proxy API is not a way out.* Its
-  [documentation](https://developer.chrome.com/docs/extensions/reference/api/webAuthenticationProxy)
-  says it is for remote desktop software and allows one extension at a time.
-  Bitwarden [tried it and gave up](https://github.com/bitwarden/clients/pull/20849)
-  in October 2026.
+The encrypted status reply gets a list `passkeys` with what AuthPass can do:
+`get` and `create`. Without it, the extension doesn't even add its script
+to a page. It asks again before each request, because the answer can change.
 
-**Permissions.** The extension now gets access only on sites the user approves.
-Offering passkeys everywhere would need access to all sites. Keep per-site
-approval for the first version. The script must be in place before the page
-runs, so a newly approved site needs a reload.
+**What the tests showed (S14, 2026-12-27, Chrome 159 on a Mac).** A made-up
+extension, a made-up page and Chrome's virtual authenticator:
 
-**When both routes exist.** On Windows the system provider and the extension
-could both answer. If the system provider is enabled, the extension leaves
-passkey requests alone. The same applies on macOS if Chrome turns out to reach
-the system provider (spike S15).
+- A script registered for `document_start` in the page's own world is there before
+  any script of the page. Its answers pass for real ones (`instanceof
+  PublicKeyCredential`, `toJSON`).
+- The extension's own script can tell whether the user has just clicked and whether
+  the page may use passkeys at all (Permissions Policy). The page couldn't fake
+  either of them.
+- The request can still go to Chrome 8 seconds after the click, for signing in and
+  for creating. "Use another passkey" therefore works after a look at AuthPass.
+- Requests for Chrome's own suggestions in a field (`conditional`) go straight to
+  Chrome, and don't get in the way of a later click.
+- Another extension that simply replaces the functions and starts first is asked
+  when AuthPass passes a request on. One that locks them, as 1Password does, keeps
+  them in either order. AuthPass isn't asked then and nothing breaks. It must not
+  fight for them.
+- After an update of the extension, open pages keep the old script without a
+  connection. It has to pass everything on to Chrome.
+- Not tested: the real extensions of 1Password and Bitwarden, and real websites.
 
-**AI agents.** A system provider can also be reached from an agent's Chrome
-profile, with a prompt that does not name the agent. The design requires agents
-to run in a separate environment, or with the provider off, once the vault is
-exposed this way. That now applies to Windows as well as macOS.
+**Signing in**
 
-**Other browsers.** Edge and Brave need their own registration of the desktop
-helper and their own tests. Firefox needs a separate extension build.
+1. The script in the page takes over `navigator.credentials.get`. It only passes
+   messages on. Everything the page can touch counts as said by the page. The two
+   scripts talk through events on the document, never through `postMessage`, which an
+   advertisement in the page could use as well.
+2. The extension's own script and its worker check the request: top page only,
+   https, focused, just clicked, allowed by the Permissions Policy, on a site that
+   the user approved, with [options](#options) that AuthPass supports. The origin
+   always comes from Chrome.
+3. AuthPass checks the options again and the site id against the origin, with its own
+   component (`PasskeySite`) and the public suffix list. A missing site id becomes the
+   host of the origin. Then AuthPass comes to the front, names the website and offers
+   **Use AuthPass** and **Use another passkey**. It never says at this point whether
+   it has one, and looks the same with a locked vault. **Always use Chrome on this
+   website** ends the questions there.
+4. After **Use AuthPass** it unlocks if needed and shows the matching passkeys. Only
+   the vaults that are paired with Chrome and opened for this request count. If there
+   is none, the window says so and waits for the user.
+5. A passkey that wasn't created on exactly this host, while the site id is a parent
+   domain, needs a second look at both addresses. The list also says so if a passkey
+   was created on another host than the one asking. This replaces the older rule, which
+   didn't offer such passkeys at all. The second look comes before Windows Hello.
+6. Windows Hello names the website. The check belongs to this one request, with its
+   origin, site id and kind, and never to the pairing. It counts for 60 seconds, so a
+   check that unlocked the vault for this request is enough if it named the website.
+   The settings for passwords ("every 15 minutes", "never") don't apply.
+7. The extension hands over the answer only if it is still the same document and origin
+   and the active tab of its window. It can't ask for the focus, as AuthPass has that.
+   A new passkey also reaches a page whose tab is in the background: saving can take
+   long, the user has already agreed, and the answer has only public data.
+
+**When Chrome takes over.** Only in these two cases:
+
+- Before the request went to AuthPass: it doesn't fit, or AuthPass is busy, doesn't
+  offer passkeys, or is closed and can't be started. Every request has begun with a
+  click, so the extension may [start it](../agent-access/mode-a-trusted-fill.md#pairing-the-extension).
+- AuthPass says so in its encrypted reply: the user chose "another passkey" or "always
+  use Chrome", or the site id doesn't fit. In the last case no window opens.
+
+Everything else ends with `NotAllowedError`: cancelling, a refused Windows Hello, a time
+limit, a lost connection and silence. Otherwise Chrome could create a second passkey
+beside one that AuthPass has just saved. The page gets one answer, later ones are
+dropped.
+
+**Creating** follows the rules under [Shared core](#shared-core), within the paired
+vaults only. That includes the search for passkeys that exist already. The user picks
+one of these vaults. Creating for a parent domain needs the same second look.
+
+- *Until saving starts*, cancelling, leaving the page and a lost connection stop it. The
+  last check is right before saving.
+- *From then on* nothing stops it. The extension and the helper wait up to 15
+  minutes, the app without a limit. If the website goes, AuthPass takes other requests
+  again at once, and says how it ended later. A new request for a passkey opens its
+  window as usual and waits for the save only after "Use AuthPass", where Cancel still
+  works. Without a window, a second reload could end with Chrome creating a second passkey. Loading a newer version of the vault must not drop
+  the answer. The answer is made, and its size checked, before saving.
+- If the site can't get its answer any more, AuthPass says that the passkey was saved
+  and that the website didn't get it. That stays until AuthPass was in front with it, or
+  the website got the passkey after all. Trying again within ten minutes from the same
+  origin returns the same passkey. Some sites choose a new user id for each attempt, and
+  then get a second one.
+
+**Against prompt spam.** One click opens at most one window. A second request after the
+same click goes to Chrome. After a cancel, requests of the same origin are refused for
+1.5 seconds, also if the page itself ended the request. A new request always starts with a new window, whose buttons react
+only after a short moment, and none of them reacts to Enter by itself.
+
+### Options
+
+| Option | AuthPass answers | Goes to Chrome |
+|---|---|---|
+| `mediation` | missing, `optional`, `required` | `conditional`, `silent`, `immediate` and anything new |
+| Together with `password`, `federated`, `identity` or `otp` | never | always |
+| `authenticatorAttachment`, `hints` | missing, `platform`, `client-device` | `cross-platform`, or if the first hint is `security-key` or `hybrid` |
+| `pubKeyCredParams` | with ES256, or empty, which means the defaults | without ES256 |
+| `attestation` | `none`, `indirect`, `direct`. The answer is always `none` | `enterprise` |
+| `userVerification`, `residentKey` | any. AuthPass always checks the user and always stores the account | |
+| `extensions` | `credProps`. Others are ignored, as WebAuthn allows | `payment`, `largeBlob` if it is required |
+| `allowCredentials` | missing, or at least one that isn't only on a security key | all of them only on `usb`, `nfc`, `ble` or `smart-card` |
+| Challenge | 16 to 1024 bytes | longer or shorter |
+| Whole request | up to 12 KB | longer |
+
+**Whether a website offers passkeys.** Many websites first ask Chrome whether this
+computer has its own place for them. Without Windows Hello, and on Linux, Chrome
+says no, and they may never show their button. On approved websites the script
+therefore answers yes to `isUserVerifyingPlatformAuthenticatorAvailable`, and to the
+two entries of `getClientCapabilities` about the same (`passkeyPlatformAuthenticator`
+and `userVerifyingPlatformAuthenticator`). All other answers stay those of Chrome, also
+an error. It says yes even if AuthPass isn't open, because the website asks before any
+click. If another extension has locked `navigator.credentials`, the script changes nothing.
+
+This has a price. If AuthPass is closed or busy, the request goes to Chrome, which
+offers a phone or a security key. If the website insists on a passkey of this computer
+(`platform`), Chrome probably has nothing to offer and the request fails. And a website
+that asks without a click once it hears yes gets Chrome's window right away. Try both
+by hand on Linux.
+
+**What a website can notice.** Every approved website can tell that AuthPass is there,
+from the replaced functions, their answers and the focus moving away. The older rule kept them off
+until the vault holds a first passkey. It no longer applies: nobody could create the
+first one, and it would tell something about the vault.
+
+**What earlier work taught us**
+
+- Vaults can take minutes to save. A limit of a few seconds on the Mac lost passkeys
+  that were already saved. Only loading the current file has a limit (50 seconds).
+- A vault with unsaved edits is refused, and only one passkey is saved at a time.
+- One damaged passkey must not hide the others. Names chosen by the site are cleaned
+  before they are shown or saved.
+- An entry with only a passkey isn't a login. Don't offer it for passwords.
+- On the Mac, checking which program asks was not enough on its own, as a program can
+  turn into another one. Chrome's requests also carry a signature from the pairing.
+  Keep both checks.
+
+**Limits that have to change.** Chrome's messages to AuthPass may only have 1024
+bytes. Passkeys need more, so the app and its helpers go to 16 KB. Longer requests go
+to Chrome. The helpers ship with the app, but an older app refuses a long message, so
+the extension must see `passkeys` in the status reply first.
+
+**Traps in the extension's code**
+
+- AuthPass answers one request at a time and silently drops a second one. It also stays
+  busy for a few milliseconds after an answer. The question for the status and the
+  request itself must follow each other with that in mind, and both have to wait for
+  `checking` like a fill does.
+- `ready()` in the worker wants a page that has finished loading. A passkey button can
+  be clicked earlier, so passkeys need their own check.
+- `syncFields()` knows only the script for fields. The new scripts need the same care
+  when access to a site is added or removed.
+- Removing a script doesn't take it out of open pages. Without access to the site any
+  more, it has to pass everything on to Chrome.
+
+**Permissions.** No new ones. The extension still never asks for all sites by itself.
+A page that was open while the user approved its site needs a reload.
+
+**Security review of this plan**, 2026-12-27: no way to get a signature or a passkey
+without the user agreeing in AuthPass. Its ten findings are worked into the text above.
+Each part gets another review once it is built.
+
+**Security review of signing in and creating**, 2026-12-27: no signature without the
+user agreeing in AuthPass and a new check for that request. Its eleven findings are
+fixed. Most were requests that hung, or that failed where Chrome should have taken
+over. One gap stays: if the page goes just after AuthPass sent its answer, nobody says
+that the website doesn't know the new passkey. Trying again within ten minutes helps.
+
+**Second security review**, 2026-12-28, of those fixes and the part for Linux: again no
+way around the user. Its five findings are fixed. Three were about requests that arrive
+while the last passkey is still being saved.
+
+**Third review**, 2026-12-28, of all of it by another model: nothing serious. Four
+smaller findings are fixed. Changing the tab while a new passkey was being saved lost it
+for the website, a message about that could go unseen, a second try could keep a session
+open after the vault was reloaded, and a message blamed the check without a reason.
+
+**Not in the first version:** suggestions in a field, embedded pages, related domains
+(`/.well-known/webauthn`) and extensions such as PRF. All go to Chrome. AI agents
+don't get passkeys.
+
+**Parts**, each with its own pull request:
+
+1. AuthPass and its helpers answer sign-ins. Nothing uses that yet.
+2. The extension signs in, on Windows.
+3. Creating, in both.
+4. Linux: the same code with its own tests.
+
+<a id="tests-of-the-extension"></a>**Tests**, 2026-12-28, with Chrome 159 on Windows Server
+2025 and on Ubuntu 24.04 (GNOME, X11). The real app and the real extension used a made-up
+page, which checked each signature:
+
+- signing in, choosing between two accounts, and a vault that was locked before
+- creating a passkey, which was saved in the vault, and signing in with it
+- no second passkey for the same account
+- cancelling, a failed check, leaving the page, a long request, and "Always use Chrome"
+
+`run.mjs` in [chrome_fill](../../authpass/_tools/chrome_fill/README.md) runs all of it. It
+approves by itself, so these are still open: Windows Hello and the password prompt of
+Linux with a person, public websites, Wayland, and other password managers in the same
+Chrome.
+
+The texts in the Chrome Web Store and the privacy notice changed with extension 0.8.0,
+which has these parts. See the
+[store notes](../../browser_extensions/autofill/chrome/store/README.md).
+
+Edge and Brave need their own registration of the desktop helper and their own tests.
+Firefox needs a separate extension build.
 
 ## Linux
 
@@ -462,18 +745,15 @@ is building it:
 Do not build on the draft. Check it again every few months, or sooner if
 KeePassXC or another manager adopts it.
 
-**Chrome on Linux is possible through the extension.** Missing today:
+**Chrome on Linux is possible through the extension.** The helper, the secure
+connection to the app and the system password prompt (polkit) are there since
+2.0.0, for the regular Chrome package and AuthPass outside of a Snap or Flatpak.
+See the [Linux section](../../authpass/_tools/chrome_fill/README.md#linux) for the
+limits. A polkit rule of the administrator can approve without asking.
+`LinuxSystem.verify` refuses then, so its approval means that the user was asked.
 
-1. A native helper and secure connection to the app. Linux has none.
-2. User verification. Linux has no single equivalent of Touch ID or Windows
-   Hello. Start with entering the vault password for each request, and consider
-   the system password prompt (polkit) afterwards.
-3. Packaging. Sandboxed browsers and our snap package may not be able to start
-   the helper. Start with the regular Chrome package and a non-sandboxed
-   AuthPass build.
-
-The helper also brings password filling to Chrome on Linux. Build and ship that
-first, then add passkeys.
+Passwords and passkeys work. For passkeys the app is the same as on Windows, and the
+helper has its own size limit. See [the tests](#tests-of-the-extension).
 
 ## Steps
 
@@ -486,13 +766,13 @@ ones: 3–4 for the core, 5–8 for Android.
 | 1 | Shared core | M | Signs with keys made by KeePassXC and KeePassDX, and both can use ours |
 | 2 | Android sign-in | L | Works with open and locked vaults, in Chrome and in a native app |
 | 3 | Android creation | M | New passkeys survive sync conflicts and a stopped app |
-| 4 | Chrome tests on macOS (S15, then S14 and S16) | S | We know whether Chrome uses the system provider, and how the extension behaves beside other password managers |
+| 4 | Chrome tests on macOS (S15, then S14 and S16) | S | S14 and S15 are done. S16 comes with step 10 |
 | 5 | macOS prototype and password AutoFill ([macos.md](macos.md), phases 0–3) | L | The extension fills passwords and can reach the app |
 | 6 | macOS passkeys (phase 4 in macos.md) | L | Sign-in and creation work in Safari and a native app |
-| 7 | Chrome extension passkeys on macOS, if S15 shows they are needed | L | Passes the checklist in autofill-and-save.md |
+| 7 | Not needed, see S15: Chrome extension passkeys on macOS | L | Passes the checklist in autofill-and-save.md |
 | 8 | iOS passkeys | M | Sign-in and creation work in Safari and an app, and a staged passkey reaches the vault |
 | 9 | Windows prototype | S | The Store package registers and signs in from Chrome, Edge and Firefox |
-| 10 | Windows provider, and the extension on Windows | L | Sign-in and creation work with Windows Hello |
+| 10 | The extension on Windows first, then the Windows provider | L | Sign-in and creation work with Windows Hello |
 | 11 | Linux helper, passwords first | L | Chrome on Linux fills passwords, then uses passkeys |
 
 Steps 0, 4, 5 and 9 answer questions that could change the plan. Step 4 can run

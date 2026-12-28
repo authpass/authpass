@@ -68,6 +68,7 @@ Future<RenderBox> _rendered(String name) async {
 Future<void> startDriver(
   Demo demo, {
   required void Function() showSettings,
+  Future<void> Function()? comeBack,
   Future<void> Function()? closeSample,
   Future<void> Function()? reopenSample,
 }) async {
@@ -178,12 +179,16 @@ Future<void> startDriver(
       stdout.writeln('confirm');
       continue;
     }
+    if (demo.pending == null) {
+      // Nothing has brought AuthPass to the front, so a person has to.
+      await comeBack?.call();
+    }
     if (command == 'lock' || command == 'disconnect') {
       showSettings();
       await WidgetsBinding.instance.endOfFrame;
     }
-    if (command.contains('@')) {
-      // The list ignores clicks at first, see Chooser.
+    if (command.contains('@') || command.startsWith('passkey-')) {
+      // Both ignore clicks at first, see Chooser and PasskeyScreen.
       await _rendered(command);
       await Future<void>.delayed(const Duration(milliseconds: 600));
     }

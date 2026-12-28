@@ -109,7 +109,7 @@ void main() {
       'vaults': [vault],
     });
     expect(result, [
-      {'fileUuid': 'plain', 'status': 'open', 'entryCount': 1},
+      {'fileUuid': 'plain', 'status': 'open', 'entryCount': 1, 'waiting': 0},
     ]);
   });
 

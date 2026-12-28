@@ -1,7 +1,7 @@
 # Privacy in the AuthPass extension for Chrome
 
-This Chrome extension fills logins from the AuthPass desktop app for Mac
-and Windows. AuthPass offers logins only from databases you open there
+This Chrome extension fills logins from the AuthPass desktop app for Mac,
+Windows and Linux. AuthPass offers logins only from databases you open there
 and approve for this Chrome profile.
 
 ## What stays on your device
@@ -39,6 +39,43 @@ the page and to anyone with access to it. The extension never submits the form.
 If you installed the extension by hand instead of from the Chrome Web Store,
 it also tells the app its version, so the app can say when it is out of date.
 
+From version 0.7.0, the extension can also fill the current one-time code
+for a page that asks for one. You choose the entry in AuthPass in the same
+way. The app returns only that code, which works for a short time. The key
+that creates your codes never leaves the app. The extension looks for a code
+field whenever it looks for a login form, under the same conditions.
+
+Also from version 0.7.0, the extension can fill a sign-in form that a website
+embeds from another of its own addresses. It then looks for a form in those
+embedded pages too, under the same conditions. If Chrome doesn't allow that yet,
+the extension names the addresses and asks you first. When you request a login
+there, it sends AuthPass the origin of the embedded page and the origins of the
+pages around it. AuthPass uses them to check that they all belong to the same
+website, and shows you the page in the address bar.
+
+From version 0.8.0, the extension can also sign you in with a passkey from
+AuthPass, and create new ones there, on computers where AuthPass handles passkeys. This works only on
+websites where you allowed the button in login fields. When such a website asks
+for a passkey just after you clicked something or pressed a key, the extension
+sends its origin and its request to AuthPass on the same computer. The request
+has a random number from the website and can name the passkeys it accepts. For a
+new passkey, it also has the name and number of your account on that website.
+AuthPass then asks you whether to use one of yours, and checks each time that it
+is you. The private key of a passkey never leaves the app. The website only gets the
+proof that signs you in, or the public key of a new passkey. You can always choose a passkey from somewhere else, or let Chrome
+handle passkeys on a website. The extension keeps the names of those websites in
+your Chrome profile, and you can remove them in its options.
+
+If a website already filled in your username on a login form, the extension fills
+only the password. It doesn't tell AuthPass that username.
+
+Also from version 0.8.0, the extension can create a login on a form that asks
+for a new password, such as a sign-up. When you request it there, the extension
+sends AuthPass the username that is already in the form, if any, and how short or
+long the password may be. The username can also be in a field that the website
+hides. AuthPass shows you that username. It saves a login only after you confirm
+it, and then fills in the new password.
+
 AuthPass allows requests from other HTTPS sites by default, once you pair
 Chrome. You still choose each login yourself. To stop filling on websites,
 turn off **Fill logins on websites** in AuthPass. The app saves your choice
@@ -51,7 +88,7 @@ installed and open its pairing page. No other website can.
 In AuthPass you can also save a new login for the page, or remember its
 address for a login you already have. AuthPass does this only when you
 choose it. It saves the page’s origin, and for a new login the username and
-password you enter, in your own database. If you keep that database in cloud
+password you see there, in your own database. If you keep that database in cloud
 storage, they sync there with it.
 
 The extension does not keep a password database, send data to AuthPass
@@ -62,8 +99,8 @@ servers, use analytics, or share or sell your information to third parties.
 The use of information received from Google APIs will adhere to the
 [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq),
 including the Limited Use requirements. The extension uses page and login
-information only to fill the login you choose, or to save it in your own
-database when you ask for that. Nobody at AuthPass can read it.
+information only to fill the login or one-time code you choose, to sign you in
+with the passkey you choose, or to save a login in your own database when you ask for that. Nobody at AuthPass can read it.
 
 ## Disconnect and remove
 

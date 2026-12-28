@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 import 'dart:ui' show Color;
 
 import 'package:authpass/autofill/autofill_mirror.dart';
@@ -12,31 +11,38 @@ import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:autofill_shared/autofill_manifest.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:simple_json_persistence/simple_json_persistence.dart';
 
 import 'kdbx3_fixture.dart';
 import 'test_util.dart';
 
 /// A storage which knows revisions, like most cloud storages.
 class UpgradeFileSource extends FileSource {
-  UpgradeFileSource(this.stored, {Uint8List? cached})
-    : super(
-        databaseName: 'Synthetic',
-        uuid: 'upgrade-source',
-        initialCachedContent: cached == null
-            ? null
-            : FileContent(
-                cached,
-                <String, dynamic>{'revision': 0},
-                FileContentSource.cache,
-              ),
-      );
+  UpgradeFileSource(
+    this.stored, {
+    Uint8List? cached,
+    super.uuid = 'upgrade-source',
+  }) : super(
+         databaseName: 'Synthetic',
+         initialCachedContent: cached == null
+             ? null
+             : FileContent(
+                 cached,
+                 <String, dynamic>{'revision': 0},
+                 FileContentSource.cache,
+               ),
+       );
 
   Uint8List stored;
   int revision = 1;
   bool offline = false;
   bool failWrite = false;
+
+  /// Like a vault in AuthPass Cloud after signing out.
+  bool signedOut = false;
   bool readOnly = false;
   bool conflictOnWrite = false;
 
@@ -46,9 +52,15 @@ class UpgradeFileSource extends FileSource {
   /// False for a storage which overwrites whatever is there.
   bool knowsRevisions = true;
 
+  /// Compares the stored file before it is written, like a local file.
+  bool comparesContent = false;
+
   /// Holds back a download until it completes.
   Completer<void>? loadGate;
   final written = <Uint8List>[];
+
+  /// Called right before storage looks at the revision.
+  Future<void> Function()? beforeWrite;
 
   /// Called while the file is written, before storage acknowledges it.
   FutureOr<void> Function()? duringWrite;
@@ -63,6 +75,9 @@ class UpgradeFileSource extends FileSource {
 
   @override
   Stream<FileContent> load() async* {
+    if (signedOut) {
+      throw CloudSignInRequiredException();
+    }
     if (offline) {
       throw StateError('offline');
     }
@@ -77,9 +92,13 @@ class UpgradeFileSource extends FileSource {
     Uint8List bytes,
     Map<String, dynamic>? previousMetadata,
   ) async {
+    if (signedOut) {
+      throw CloudSignInRequiredException();
+    }
     if (failWrite) {
       throw StateError('offline');
     }
+    await beforeWrite?.call();
     if (conflictOnWrite ||
         knowsRevisions && previousMetadata?['revision'] != revision) {
       throw StorageConflictException('synthetic');
@@ -92,6 +111,10 @@ class UpgradeFileSource extends FileSource {
     }
     return _metadata;
   }
+
+  @override
+  Future<bool> wasReplaced(FileContent accepted) async =>
+      comparesContent && !ByteUtils.eq(stored, accepted.content);
 
   @override
   bool get supportsWrite => !readOnly;
@@ -109,8 +132,25 @@ class UpgradeFileSource extends FileSource {
   FileSource copyWithDatabaseName(String databaseName) => this;
 }
 
+class _FakeStore extends Fake
+    implements SimpleJsonPersistenceWithDefault<AppData> {
+  _FakeStore(this._bloc);
+
+  final FakeAppDataBloc _bloc;
+
+  @override
+  Stream<AppData> get onValueChangedAndLoad => Stream.value(_bloc.appData);
+}
+
 class FakeAppDataBloc extends Fake implements AppDataBloc {
-  var appData = AppData();
+  /// Tells the app about changes, if it was pumped with `liveAppData`.
+  final changes = ValueNotifier(AppData());
+
+  AppData get appData => changes.value;
+  set appData(AppData value) => changes.value = value;
+
+  @override
+  late final SimpleJsonPersistenceWithDefault<AppData> store = _FakeStore(this);
 
   @override
   Future<AppData> load() async => appData;
@@ -130,15 +170,31 @@ class FakeAppDataBloc extends Fake implements AppDataBloc {
     required String? name,
     OpenedFile? oldFile,
     Color? defaultColor,
-  }) async => OpenedFile(
-    (b) => b
-      ..lastOpenedAt = DateTime.utc(2026)
-      ..uuid = file.uuid
-      ..sourceType = OpenedFilesSourceType.Url
-      ..sourcePath = file.displayPath
-      ..name = name
-      ..autofillEnabled = true,
-  );
+  }) async {
+    final opened = OpenedFile(
+      (b) => b
+        ..lastOpenedAt = DateTime.utc(2026)
+        ..uuid = file.uuid
+        ..sourceType = OpenedFilesSourceType.Url
+        ..sourcePath = file.displayPath
+        ..name = name
+        ..autofillEnabled = true,
+    );
+    final old = oldFile == null || oldFile.uuid == file.uuid
+        ? null
+        : appData.recentFileByUuid(oldFile.uuid);
+    if (old?.setup case final setup?) {
+      // It moves with the vault, like with the real one.
+      await update((b, data) {
+        b.previousFiles
+          ..[data.previousFiles.indexOf(old!)] = old.rebuild(
+            (b) => b.setup = null,
+          )
+          ..add(opened.rebuild((b) => b.setup.replace(setup)));
+      });
+    }
+    return opened;
+  }
 }
 
 class _FakeEvents extends Fake implements AnalyticsEvents {
@@ -158,6 +214,17 @@ class _FakeCloudStorageBloc extends Fake implements CloudStorageBloc {}
 
 /// Remembers the vaults AutoFill can open with the key it was given.
 class RecordingMirror extends Fake implements AutofillMirror {
+  @override
+  Future<List<WaitingPasskeyFile>> waitingPasskeys(String fileUuid) async =>
+      const [];
+
+  @override
+  Future<void> moveWaitingPasskeys(
+    String fromUuid,
+    String toUuid, {
+    KdbxFile? onlyFor,
+  }) async {}
+
   final opened = <KdbxFile>[];
 
   @override
@@ -169,6 +236,7 @@ class RecordingMirror extends Fake implements AutofillMirror {
     required String name,
     required TransformedKeyCredentials? credentials,
     required Uint8List bytes,
+    bool canTakePasskeys = false,
   }) async {
     if (credentials == null) {
       return false;
@@ -178,15 +246,31 @@ class RecordingMirror extends Fake implements AutofillMirror {
   }
 
   @override
+  Future<bool> removeFile(
+    String fileUuid, {
+    bool removeKeyOnFailure = false,
+  }) async => true;
+
+  @override
   Future<void> markLocked() async {}
+
+  @override
+  Future<bool> clear() async => true;
 
   @override
   Future<AutofillManifest> readManifest() async =>
       AutofillManifest(entries: []);
 }
 
-/// Quick unlock is not used here, but must not be touched either.
-class UntouchedQuickUnlock extends Fake implements QuickUnlockStorage {}
+/// Quick unlock is not used here, but must not be touched either. The settings
+/// ask whether there is any.
+class UntouchedQuickUnlock extends Fake implements QuickUnlockStorage {
+  @override
+  bool get supportsBiometricKeystoreAlready => false;
+
+  @override
+  Future<bool> supportsBiometricKeyStore() async => false;
+}
 
 class UpgradeHarness {
   UpgradeHarness._(this.source, this.bloc, this.mirror);
@@ -204,6 +288,7 @@ class UpgradeHarness {
   static Future<UpgradeHarness> create(
     UpgradeFileSource source, {
     KdbxFormat? format,
+    QuickUnlockStorage? quickUnlock,
   }) async {
     final mirror = RecordingMirror();
     final bloc = KdbxBloc(
@@ -212,7 +297,7 @@ class UpgradeHarness {
       analytics: _FakeAnalytics(),
       cloudStorageBloc: _FakeCloudStorageBloc(),
       kdbxFormat: format ?? KdbxFormat(),
-      quickUnlockStorage: UntouchedQuickUnlock(),
+      quickUnlockStorage: quickUnlock ?? UntouchedQuickUnlock(),
       autofillMirror: mirror,
     );
     return UpgradeHarness._(source, bloc, mirror);

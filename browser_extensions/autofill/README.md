@@ -6,7 +6,8 @@ It currently uses Chrome APIs. [chrome](chrome) owns the manifest, packaging,
 tests and [store materials](chrome/store/README.md). Add sibling browser
 directories when another target exists. Put a different extension alongside
 `autofill/`. The [desktop integration](../../authpass/lib/browser)
-ships in both Mac exports and in the Windows installer and portable ZIP.
+ships in both Mac exports, in the Windows installer and portable ZIP, and in
+the .deb and tarball for Linux.
 Connecting a Chrome profile remains optional. Test with the
 [Windows beta installer](https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe)
 or [portable ZIP](https://data.authpass.app/data/artifacts/AuthPass-portable-latest.zip)
@@ -41,13 +42,13 @@ Extracting it by hand produces an unrelated ID. The ZIP writer uses a
 seekable file so each stored entry has its size in the local header.
 
 The ZIP contains only the allowlisted client files with a root manifest.
-Run `bash browser_extensions/autofill/icons.sh` with librsvg after changing
-the [AuthPass logo](../../_docs/authpass-logo.svg). Check in the PNGs.
+The icons are made by [make_icons.py](../../authpass/_tools/icons/make_icons.py)
+from the [brand files](../../docs/ux-audit/brand/README.md).
 
 ## Build a ZIP for manual installation
 
-Until the extension is in the store, people can load it by hand with the
-[Windows guide](https://authpass.app/docs/chrome-extension-windows/).
+For people who can’t use the store. The
+[installation page](https://authpass.app/docs/chrome-extension-manual/) links this ZIP.
 
 ```sh
 node browser_extensions/autofill/chrome/package.mjs "$out/release" --manual
@@ -63,16 +64,15 @@ AuthPass its version if it was installed by hand. AuthPass compares it with
 `extensionVersion` in [pairing.dart](../../authpass/lib/browser/pairing.dart)
 and links to the [manual installation page](https://authpass.app/docs/chrome-extension-manual/)
 if it is older. A test keeps that constant and the manifest version equal.
-Once the extension is in the store, change that page to send people there.
-Then increase both versions, so AuthPass tells them to move. Betas before
+That page sends people to the store first. Betas before
 this check, such as build 2508, ignore requests from a manual installation.
 
 ## Registered identity
 
 Use the existing [Chrome Web Store dashboard](https://chrome.google.com/webstore/devconsole)
-item `ihihmaghjcnhlgihikkiopeikigoicli` for all updates. Version 0.4.0
-is an unpublished draft. The [manifest](chrome/manifest.json)
-contains its [public key](https://developer.chrome.com/docs/extensions/reference/manifest/key).
+item `ihihmaghjcnhlgihikkiopeikigoicli` for all updates. The
+[store notes](chrome/store/README.md) say which version it has. The
+[manifest](chrome/manifest.json) contains its [public key](https://developer.chrome.com/docs/extensions/reference/manifest/key).
 The [build](chrome/extension_key.mjs) verifies that the key yields the
 registered ID before emitting the origin compiled into the native launcher
 and Dart bridge. The signed companion uses the same key to register exactly
@@ -96,12 +96,60 @@ another port, a subdomain, and removal on an open page and after reloading.
 It then checks all websites, and that turning them off keeps the single
 site. No login is requested.
 
+## Which fields it fills
+
+[fields.js](src/fields.js) decides. To try it on many small forms in headless
+Chrome, without AuthPass or a pairing, run
+`node authpass/_tools/chrome_fill/check_fields.mjs "$chrome" "$out"`.
+
+A site can name its username field in a way that says nothing, such as a bank
+with its own customer numbers. It still counts as the username if the form has
+nothing else to fill in but this field and then one password. Fields that look
+like a search, a code, a card number or a company are left out.
+
+If the username is already there and the password is empty, only the password
+is filled. The extension never changes that username and never overwrites a
+password. The request ends if the username changes. AuthPass isn't told the
+username of a login form, so choose the login that belongs to it.
+
+A form can also be in a page embedded in others, if all of them belong to the
+same site and use https. See the
+[rule for embedded forms](../../docs/agent-access/autofill-and-save.md#embedded-sign-in-forms).
+To try the real extension on such pages in headless Chrome, again without
+AuthPass, run
+`node authpass/_tools/chrome_fill/check_frames.mjs "$chrome" "$out"`. The
+decision about shared hosts is in AuthPass and has its tests there.
+
+A one-time code goes only into a field with `autocomplete="one-time-code"`
+that is the only field to type into in its form. A login form on the same page
+comes first. The extension declines a separate box for each digit and doesn't
+guess at fields without the marker.
+
+On a form for a new account AuthPass creates a login and fills it in, but never a
+saved one. The form needs one field with `autocomplete="new-password"`, or two if
+the password has to be repeated, and at most one field for the username. The
+extension declines it if any password field is hidden or lacks the marker, or if
+there is a `current-password` or `one-time-code` field, even a hidden one. A
+login or code form comes first, also one in another frame. If the page has the
+username already, AuthPass gets it, also from a hidden field. If a hidden
+username contradicts the one on display, the extension declines the form. See the
+[plan for saving](../../docs/agent-access/autofill-and-save.md#order-for-people).
+
 The [desktop smoke suite](../../authpass/_tools/chrome_fill/README.md#repeat-the-checks)
 uses synthetic KDBX files. It exercises separate approvals for consecutive
 username and password steps, delayed form rendering and pages that combine
 login, registration and newsletter forms. When two login forms are visible,
 the extension declines the request. A standalone email field needs an
 explicit `autocomplete="username"` marker.
+
+## Passkeys
+
+[webauthn.js](src/webauthn.js) runs in the page's own world and only passes
+messages on. It also tells the website that this computer can use passkeys, as
+Chrome says no without Windows Hello and on Linux. [passkeys.js](src/passkeys.js) and the worker check them. To try the
+real extension in headless Chrome, with stand-ins for AuthPass and for Chrome's
+own passkeys, run
+`node authpass/_tools/chrome_fill/check_passkeys.mjs "$chrome" "$out"`.
 
 ## Release cycle
 
@@ -112,6 +160,8 @@ components. Change the manifest's service worker to `worker-<version>.js`
 in the same commit. The packager reads `src/worker.js` and emits that
 filename so reloading an unpacked build cannot reuse the old worker URL.
 The options page and ZIP filename read this version directly.
+The manifest asks for Chrome 137, the first version whose Web Crypto has Ed25519.
+Pairing needs it.
 Record the extension version, source commit, tested companion builds and
 bridge protocol together. The build never uploads or publishes anything.
 
@@ -124,46 +174,103 @@ bridge protocol together. The build never uploads or publishes anything.
   older clients. Other versions stop before pairing or requesting a fill.
   Keep the original reply shape for old clients until they support the
   tag. Discovery grants no access.
+- **Pairing** has a version of its own, currently 2 (extension 0.6.0). The app
+  and the extension refuse to pair with an older one, and the newer side asks
+  for the update. Never add a fallback. Unlike other bridge changes, version 2
+  needs the extension in the store before the app ships, because only the new
+  extension protects people and 0.5.2 cannot pair with the new app.
+  Connections that are already paired keep working in both directions,
+  because later requests did not change.
+- **One-time codes** (extension 0.7.0) use a new request step, `code`. The app
+  answers with the current code only. AuthPass 1.10.0 closes the connection
+  on a step it doesn't know. Newer versions add `codes: true` to the status
+  reply, so without it the extension asks for an update of the app. Older
+  extensions ignore that key and never ask for a code. Logins work in every
+  combination.
+- **Embedded pages** (extension 0.7.0) add the origins of the pages above to the
+  signed request, as `above`. AuthPass 1.10.0 refuses a request with a key it
+  doesn't know. Newer versions add `frames: true` to the status reply. Other
+  requests stay as they were.
+- **Passkeys** (extension 0.8.0) use the new request steps `passkey-get` and
+  `passkey-create`, with the website's request as `options`. AuthPass adds
+  `passkeys: ["get", "create"]` to the status reply, but only on computers where it should answer. Without that, the extension
+  doesn't add its scripts to any website. It asks for the status again before each
+  request, as older versions refuse the longer message. The rules are in the
+  [plan for passkeys](../../docs/autofill/passkeys.md#chrome-extension).
+- **New logins on sign-up forms** (extension 0.8.0) use the new request step
+  `new-login`. Its `options` have the `username`, which is empty if AuthPass should
+  fill it and missing if the form has no field for it, and the `minLength` and
+  `maxLength` of the password. The reply has the username only if it was empty.
+  AuthPass adds `newLogin: true` to the status reply. The extension asks for the
+  status before each such request, and both are for the same `run`. Without that
+  key it asks for an update of the app, and the app doesn't get the request.
+- **Starting AuthPass** (extension 0.8.0) is a message for the helper alone:
+  `{"start":true}`, answered with `{"started":true}`. The helper of AuthPass
+  1.10.0 closes the connection if AuthPass is closed, so everything stays as it
+  was there. Only send it after a click.
+- **Anything further** needs an announcement in the status reply in the same way,
+  never in the discovery reply, which older extensions check strictly.
 - **Recovery** uses a higher extension version containing the last working
   code. Recheck permissions, privacy disclosures and screenshots for each
   release. Keep the same origin and database checks on rollback.
 
-## Upload or publish a new version
+## Upload and submit a new version
 
 Use the [release script](chrome/release.mjs) on macOS or Linux with the
 same tools and checkout used to build the ZIP. CI tests the API calls with
 fake responses. No app build or tag publishes the extension to the store.
 
 1. Follow [Google’s setup guide](https://developer.chrome.com/docs/webstore/using-api).
-   Enable the Chrome Web Store API and configure a publisher identity.
-   Supply the dashboard publisher ID as `CWS_PUBLISHER_ID` and a short-lived
-   OAuth token with the `https://www.googleapis.com/auth/chromewebstore` scope
-   as `CWS_ACCESS_TOKEN` through the release environment. Keep tokens out
-   of command arguments, logs, the source tree and pull request jobs.
+   Google Cloud needs the Chrome Web Store API and a service account without
+   roles or a key. The dashboard has it under **Publisher > Settings**. Your own
+   Google account needs the role "Service Account Token Creator" on it. Supply
+   the dashboard publisher ID as `CWS_PUBLISHER_ID` and a short-lived token as
+   `CWS_ACCESS_TOKEN` through the release environment. Keep tokens out of
+   command arguments, logs, the source tree and pull request jobs.
+
+   ```sh
+   export CWS_PUBLISHER_ID="$publisher"
+   export CWS_ACCESS_TOKEN="$(gcloud auth print-access-token \
+     --impersonate-service-account="$service_account" \
+     --scopes=https://www.googleapis.com/auth/chromewebstore)"
+   ```
+
 2. Verify the listing, privacy answers, tester access and distribution
    settings in the dashboard. Coordinate a single release at a time.
-   Google’s publish action targets the current item draft, including edits
-   made by other people. The script leaves these settings alone.
+   Google reviews the current draft, including edits made by other people. The
+   API can’t read or change these settings.
 3. Build the ZIP above and set `zipfile` to its absolute path. Run the
    offline check, then read the current Store status.
 
-```sh
-node browser_extensions/autofill/chrome/release.mjs check "$zipfile"
-node browser_extensions/autofill/chrome/release.mjs status
-```
+   ```sh
+   node browser_extensions/autofill/chrome/release.mjs check "$zipfile"
+   node browser_extensions/autofill/chrome/release.mjs status
+   ```
 
-Choose **one** upload mode per new version.
+4. Upload the ZIP as a draft. The script rebuilds and compares it first. This
+   doesn't request a review.
 
-- **Draft** uploads the checked ZIP without requesting review.
-  Run `node browser_extensions/autofill/chrome/release.mjs draft "$zipfile"`.
-  Finish an already uploaded draft in the dashboard.
-- **Publish** uploads a fresh version and submits it for normal review
-  with automatic publication upon approval to the configured audience.
-  Set `version` to the exact version you intend to release and run
-  `node browser_extensions/autofill/chrome/release.mjs publish "$zipfile" --confirm-publish "$version"`.
+   ```sh
+   node browser_extensions/autofill/chrome/release.mjs draft "$zipfile"
+   ```
 
-Both modes rebuild and compare the ZIP before sending it. If an upload is
-asynchronous, times out or returns an unexpected version, publication stops.
+5. Enter the [store texts](chrome/store/README.md) of this version in the
+   dashboard and save them. They can't be changed during a review.
+6. Submit the draft. Set `version` to the exact version you intend to release.
+
+   ```sh
+   node browser_extensions/autofill/chrome/release.mjs submit --confirm-submit "$version"
+   ```
+
+   If Google has warnings, the request fails and nothing is submitted. The script
+   only shows the HTTP status, so look for the reason in the dashboard. After a
+   submission, the script checks which version is in review. If it's another one,
+   cancel the review in the dashboard.
+7. After the approval, publish the version in the dashboard within 30 days. It
+   never goes out by itself.
+
+To change something during a review, cancel it in the dashboard and submit
+again. The draft stays there. If a request times out, the script stops.
 Use `status` and inspect the dashboard before retrying. The
 [status API](https://developer.chrome.com/docs/webstore/api/reference/rest/v2/publishers.items/fetchStatus)
 does not identify the version of an unsubmitted draft.

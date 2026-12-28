@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:authpass/browser/frame.dart';
 import 'package:authpass/browser/main.dart' show DemoConnection, handle;
@@ -18,7 +19,12 @@ import '../../_tools/chrome_fill/generate.dart' show generateSamples;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const origin = 'https://login.example.com:8443';
-  const hello = {'run': 'run', 'signing': 'profile', 'box': 'recipient'};
+  const hello = {
+    'run': 'run',
+    'commitment': 'promise',
+    'signing': 'profile',
+    'box': 'recipient',
+  };
   const request = {
     'run': 'run',
     'app': 'session',
@@ -35,6 +41,7 @@ void main() {
   Map<Object?, Object?>? stored;
   final windows = <String>[];
   late Future<bool> Function() authenticate;
+  var commits = 0;
   var writable = true;
   var resetRequired = false;
 
@@ -49,6 +56,7 @@ void main() {
 
   setUp(() {
     stored = null;
+    commits = 0;
     writable = true;
     resetRequired = false;
     authenticate = () async => true;
@@ -56,6 +64,10 @@ void main() {
     // the actual Web Crypto and CryptoKit operations together.
     messenger.setMockMethodCallHandler(demoChannel, (call) async {
       switch (call.method) {
+        case 'commit':
+          expect(call.arguments, {'run': 'run'});
+          commits++;
+          return 'promise';
         case 'offer':
           return {'app': 'session', 'code': 'DEMO'};
         case 'verify':
@@ -110,6 +122,7 @@ void main() {
   Future<Profile> start() async {
     demo.start();
     final profile = demo.profile!;
+    expect(await profile.commit(), 'promise');
     expect(await profile.offer(hello), 'session');
     return profile;
   }
@@ -136,6 +149,124 @@ void main() {
     expect(await approval, isNull);
     expect(demo.profile, isNull);
     expect(profile.candidates(demo.databases), isEmpty);
+  });
+
+  // Sends one message like the helper does and returns the answer, if any.
+  // The connection opens at once, even if the message waits for [after].
+  Future<Object?> send(
+    Map<String, Object> message, {
+    Future<void>? after,
+  }) async {
+    final visible = PreviewVisibility(true);
+    addTearDown(visible.dispose);
+    final input = StreamController<List<int>>();
+    final body = utf8.encode(jsonEncode(message));
+    final frame = [
+      ...Uint8List.sublistView(Uint32List.fromList([body.length])),
+      ...body,
+    ];
+    if (after == null) {
+      input.add(frame);
+    } else {
+      unawaited(after.then((_) => input.add(frame)));
+    }
+    Object? answer;
+    await handle(
+      DemoConnection(
+        input.stream,
+        () async => true,
+        () => true,
+        (bytes) async => answer = jsonDecode(utf8.decode(bytes.sublist(4))),
+        () {},
+      ),
+      demo,
+      visible,
+    );
+    await input.close();
+    return answer;
+  }
+
+  test('fixes its key before Chrome sends one, once per pairing', () async {
+    const ask = {'discover': true, 'pairing': 2};
+    // Not waiting is an answer, so that Chrome can tell it from an old app.
+    expect(await send(ask), {'run': 'run'});
+    expect(await send({'discover': true, 'pairing': 1}), isNull);
+    expect(commits, 0);
+    demo.start();
+    final profile = demo.profile!;
+    // Nobody asked for the commitment yet.
+    expect(await send(hello), isNull);
+    expect(await send(ask), {'run': 'run', 'commitment': 'promise'});
+    expect(await send(ask), {'run': 'run', 'commitment': 'promise'});
+    expect(commits, 1);
+    expect(await send({...hello, 'commitment': 'other'}), isNull);
+    expect(await send({...hello, 'extra': 'value'}), isNull);
+    expect(profile.app, isNull);
+    expect(await send(hello), {'app': 'session'});
+    expect(await send(ask), {'run': 'run'});
+    // The usual question gets the same answer as before.
+    expect(await send({'discover': true}), {'run': 'run'});
+    await demo.forget();
+    demo.start();
+    expect(await send(ask), {'run': 'run', 'commitment': 'promise'});
+    expect(commits, 2);
+  });
+
+  test('Chrome can open the page for pairing, but not start it', () async {
+    const ask = {'open': 'pairing'};
+    expect(demo.pairingAsked, isFalse);
+    expect(await send({...ask, 'more': 1}), isNull);
+    expect(await send({'open': 'vault'}), isNull);
+    expect(demo.pairingAsked, isFalse);
+    expect(await send(ask), {'run': 'run'});
+    expect(demo.pairingAsked, isTrue);
+    expect(demo.profile, isNull);
+    expect(await send({'discover': true, 'pairing': 2}), {'run': 'run'});
+    demo.pairingPageClosed();
+
+    // Nothing may cover what AuthPass asks right now.
+    demo.busy = true;
+    expect(await send(ask), isNull);
+    demo
+      ..busy = false
+      ..saving = true;
+    expect(await send(ask), isNull);
+    demo.saving = false;
+    unawaited(demo.requestUnlock());
+    expect(await send(ask), isNull);
+    expect(demo.pairingAsked, isFalse);
+  });
+
+  test('an old connection cannot replace the key of a new attempt', () async {
+    const ask = {'discover': true, 'pairing': 2};
+    demo.start();
+    final later = Completer<void>();
+    final old = send(ask, after: later.future);
+    await demo.forget();
+    demo.start();
+    expect(await send(ask), {'run': 'run', 'commitment': 'promise'});
+    later.complete();
+    expect(await old, {'run': 'run'});
+    expect(commits, 1);
+    expect(await send(hello), {'app': 'session'});
+  });
+
+  test('never pairs with an extension that skips the commitment', () async {
+    final old = {...hello}..remove('commitment');
+    demo.start();
+    final profile = demo.profile!;
+    for (final asked in [false, true]) {
+      if (asked) {
+        await profile.commit();
+      }
+      expect(await send(old), isNull);
+      expect(profile.app, isNull);
+      expect(profile.code, isNull);
+      expect(profile.tooOld, isTrue);
+    }
+    // An updated extension can still use the same attempt.
+    expect(await send(hello), {'app': 'session'});
+    expect(profile.tooOld, isFalse);
   });
 
   testWidgets('the time limit starts again with the comparison', (
@@ -576,6 +707,72 @@ void main() {
     },
   );
 
+  test('an embedded page belongs to the site of every page above it', () async {
+    final profile = await pair(Database.personal);
+    var serial = 0;
+    Future<String?> authorize(
+      String site,
+      Object? above, {
+      String step = 'both',
+    }) => profile.authorize(
+      jsonEncode({
+        ...request,
+        'origin': site,
+        'step': step,
+        'nonce': '${++serial}'.padLeft(36, '0'),
+        'above': above,
+      }),
+      'valid',
+      allowSite: demo.allowsSite,
+    );
+    const site = 'https://login.example.com';
+    const top = 'https://www.example.com';
+    for (final above in [
+      [top],
+      [site],
+      ['https://example.com:8443'],
+      ['https://a.b.example.com', top],
+    ]) {
+      expect(await authorize(site, above), 'both', reason: '$above');
+    }
+    expect(await authorize(site, [top], step: 'code'), 'code');
+    expect(await authorize('https://a.example.co.uk', [top]), isNull);
+    expect(
+      await authorize('https://a.example.co.uk', ['https://example.co.uk']),
+      'both',
+    );
+    // Different customers, although the last two labels are the same.
+    for (final (site, top) in [
+      ('https://a.github.io', 'https://b.github.io'),
+      ('https://a.github.io', 'https://github.io'),
+      ('https://a.co.uk', 'https://b.co.uk'),
+    ]) {
+      expect(await authorize(site, [top]), isNull, reason: '$site in $top');
+    }
+    for (final above in [
+      null,
+      top,
+      <String>[],
+      [null],
+      ['https://www.example.org'],
+      ['https://www.example.org', top],
+      [top, 'https://www.example.org'],
+      ['http://www.example.com'],
+      ['null'],
+      ['about:srcdoc'],
+      ['$top/'],
+      ['$top/path'],
+      ['$top:443'],
+      ['https://WWW.example.com'],
+      List.filled(5, top),
+    ]) {
+      expect(await authorize(site, above), isNull, reason: '$above');
+    }
+    // Only a fill can come from an embedded page.
+    expect(await authorize(origin, [origin], step: 'status'), isNull);
+    expect(await authorize(origin, [origin]), 'both');
+  });
+
   test(
     'other HTTPS sites are on by default, can be turned off, exact ports',
     () async {
@@ -613,6 +810,8 @@ void main() {
         expect(await authorize(invalid), isNull, reason: invalid);
       }
       expect(await authorize(site), 'both');
+      expect(await authorize(site, step: 'code'), 'code');
+      expect(await authorize(site, step: 'seed'), isNull);
       final entries = profile.candidates(demo.databases);
       final entry = entries.singleWhere(
         (e) =>
@@ -664,6 +863,41 @@ void main() {
     await demo.changeOtherSites(false);
     expect(demo.storageError, isTrue);
     expect(demo.locked, isTrue);
+  });
+
+  test('only a new password and passkeys come with a description', () async {
+    final profile = await pair(Database.personal);
+    var serial = 0;
+    Future<String?> authorize(String step, Map<String, Object?> more) =>
+        profile.authorize(
+          jsonEncode({
+            ...request,
+            'step': step,
+            'nonce': '${++serial}'.padLeft(36, '0'),
+            ...more,
+          }),
+          'valid',
+          allowSite: demo.allowsSite,
+        );
+    const step = 'new-login';
+    expect(await authorize(step, {'options': '{}'}), step);
+    expect(
+      await authorize(step, {
+        'options': '{}',
+        'above': [origin],
+      }),
+      step,
+    );
+    for (final more in [
+      <String, Object?>{},
+      {'options': null},
+      {'options': <String, Object?>{}},
+    ]) {
+      expect(await authorize(step, more), isNull, reason: '$more');
+    }
+    for (final step in ['both', 'username', 'password', 'code', 'status']) {
+      expect(await authorize(step, {'options': '{}'}), isNull, reason: step);
+    }
   });
 
   test('accepts only signed, scoped requests once per nonce', () async {

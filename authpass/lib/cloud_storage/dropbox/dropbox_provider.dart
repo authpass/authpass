@@ -11,6 +11,7 @@ import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/dropbox/dropbox_models.dart';
 import 'package:authpass/cloud_storage/oauth_client.dart';
 import 'package:authpass/env/_base.dart';
+import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:logging/logging.dart';
 import 'package:oauth2/oauth2.dart' as oauth2;
@@ -26,7 +27,8 @@ const _METADATA_KEY_DROPBOX_DATA = 'dropbox.file_metadata';
 @NonNls
 const _HEADER_DOWNLOAD_METADATA = 'Dropbox-API-Result';
 
-class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient> {
+class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient>
+    with OAuthSignedIn {
   DropboxProvider({required this.env, required super.helper});
 
   @NonNls
@@ -41,6 +43,8 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient> {
       'https://api.dropboxapi.com/2/files/search_v2'; // NON-NLS
   static const _dropboxApiUrlList =
       'https://api.dropboxapi.com/2/files/list_folder'; // NON-NLS
+  static const _dropboxApiUrlMetadata =
+      'https://api.dropboxapi.com/2/files/get_metadata'; // NON-NLS
   static const _dropboxApiUrlDownload =
       'https://content.dropboxapi.com/2/files/download'; // NON-NLS
   static const _dropboxApiUrlUpload =
@@ -134,13 +138,14 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient> {
   @override
   Future<SearchResponse> search({String name = Env.KeePassExtension}) async {
     final searchUri = Uri.parse(_dropboxApiUrlSearch);
-    final client = await requireAuthenticatedClient();
-    final response = await client.post(
-      searchUri,
-      headers: {
-        HttpHeaders.contentTypeHeader: ContentType.json.toString(),
-      },
-      body: json.encode(nonNls(<String, String>{'query': name})),
+    final response = await signedIn(
+      (client) => client.post(
+        searchUri,
+        headers: {
+          HttpHeaders.contentTypeHeader: ContentType.json.toString(),
+        },
+        body: json.encode(nonNls(<String, String>{'query': name})),
+      ),
     );
     if (response.statusCode >= 300 || response.statusCode < 200) {
       _logger.severe(
@@ -170,16 +175,17 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient> {
   @override
   Future<SearchResponse> list({CloudStorageEntity? parent}) async {
     final listUri = Uri.parse(_dropboxApiUrlList);
-    final client = await requireAuthenticatedClient();
-    final response = await client.post(
-      listUri,
-      headers: {
-        HttpHeaders.contentTypeHeader: ContentType.json.toString(),
-      },
-      body: json.encode(
-        nonNls(<String, String>{
-          'path': parent?.id ?? '',
-        }),
+    final response = await signedIn(
+      (client) => client.post(
+        listUri,
+        headers: {
+          HttpHeaders.contentTypeHeader: ContentType.json.toString(),
+        },
+        body: json.encode(
+          nonNls(<String, String>{
+            'path': parent?.id ?? '',
+          }),
+        ),
       ),
     );
     _logger.fine('request: ${response.request}');
@@ -219,17 +225,21 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient> {
 
   @override
   Future<FileContent> loadEntity(CloudStorageEntity file) async {
-    final client = await requireAuthenticatedClient();
     final downloadUrl = Uri.parse(_dropboxApiUrlDownload);
     final apiArg = json.encode(<String, String>{_apiArgPath: file.id});
     _logger.finer('Downloading file with id ${file.id}');
-    final response = await client.post(
-      downloadUrl,
-      headers: nonNls({'Dropbox-API-Arg': apiArg}),
+    final response = await signedIn(
+      (client) => client.post(
+        downloadUrl,
+        headers: nonNls({'Dropbox-API-Arg': apiArg}),
+      ),
     );
     _logger.finer(
       'downloaded file. status:${response.statusCode} byte length: ${response.bodyBytes.lengthInBytes} --- headers: ${response.headers}',
     );
+    if (isServerErrorStatus(response.statusCode)) {
+      throw StorageServerException(response.statusCode);
+    }
     if (response.statusCode ~/ 100 != 2) {
       _logger.warning('Got error code ${response.statusCode}');
       final contentType = ContentType.parse(
@@ -242,12 +252,11 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient> {
             jsonBody[_apiResponseErrorSummary].toString(),
           );
         }
-        _logger.severe('got a json response?! ${response.body}');
+        _logger.severe('got a json response?!');
         _logger.info('Got content type: $contentType');
       }
     }
     // we store the whole metadata, but just make sure it is a correct json.
-    _logger.info('headers: ${response.headers}');
     final apiResultJson =
         response.headers[_HEADER_DOWNLOAD_METADATA.toLowerCase()];
     if (apiResultJson == null) {
@@ -262,6 +271,41 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient> {
       _METADATA_KEY_DROPBOX_DATA: fileMetadataJson,
     });
   }
+
+  @override
+  Future<String?> loadVersion(Map<String, String?> fileInfo) async {
+    final entity = CloudStorageEntity.fromSimpleFileInfo(fileInfo);
+    final response = await signedIn(
+      (client) => client.post(
+        Uri.parse(_dropboxApiUrlMetadata),
+        headers: {
+          HttpHeaders.contentTypeHeader: ContentType.json.toString(),
+        },
+        body: json.encode(<String, String>{_apiArgPath: entity.id}),
+      ),
+    );
+    if (isServerErrorStatus(response.statusCode)) {
+      throw StorageServerException(response.statusCode);
+    }
+    if (response.statusCode ~/ 100 != 2) {
+      throw LoadFileException(
+        'Unable to load the version from Dropbox. '
+        'Unexpected error code ${response.statusCode}',
+      );
+    }
+    return FileMetadata.fromJson(
+      json.decode(response.body) as Map<String, dynamic>,
+    ).rev;
+  }
+
+  @override
+  String? versionOf(FileContent content) =>
+      switch (content.metadata?[_METADATA_KEY_DROPBOX_DATA]) {
+        final Map<String, dynamic> metadata => FileMetadata.fromJson(
+          metadata,
+        ).rev,
+        _ => null,
+      };
 
   @override
   Future<Map<String, dynamic>> saveEntity(
@@ -307,14 +351,15 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient> {
       }),
     );
     _logger.fine('sending apiArg: $apiArg');
-    final client = await requireAuthenticatedClient();
-    final response = await client.post(
-      uploadUrl,
-      headers: nonNls({
-        HttpHeaders.contentTypeHeader: ContentType.binary.toString(),
-        'Dropbox-API-Arg': apiArg,
-      }),
-      body: bytes,
+    final response = await signedIn(
+      (client) => client.post(
+        uploadUrl,
+        headers: nonNls({
+          HttpHeaders.contentTypeHeader: ContentType.binary.toString(),
+          'Dropbox-API-Arg': apiArg,
+        }),
+        body: bytes,
+      ),
     );
     _logger.fine('Got response ${response.statusCode}: ${response.body}');
     if (response.statusCode ~/ 100 != 2) {

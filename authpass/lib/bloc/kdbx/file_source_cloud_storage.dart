@@ -7,8 +7,11 @@ import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/utils/connection_error.dart';
+import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/safe_file_write.dart';
 import 'package:file/file.dart';
+import 'package:kdbx/kdbx.dart' show ByteUtils;
 import 'package:logging/logging.dart';
 import 'package:logging_appenders/logging_appenders.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
@@ -23,8 +26,29 @@ const _unverifiedLegacyMetadata = <String, dynamic>{'legacyCache': true};
 
 const _headerSize = 2 * Uint32List.bytesPerElement;
 
+const _cacheName = 'cloud_storage_cache'; // NON-NLS
+
 const _stagingPrefix = '.cloud-cache-'; // NON-NLS
 const _stagedName = 'record'; // NON-NLS
+
+/// The storage of [source] needs something from the user before AuthPass can
+/// read or write it. `CloudStorageAuthentication.regainAccess` asks for it.
+class StorageAccessRequiredException extends AuthenticationException {
+  StorageAccessRequiredException(this.source)
+    : super('No access to ${source.provider.displayName}.'); // NON-NLS
+
+  final FileSourceCloudStorage source;
+
+  @NonNls
+  @override
+  String toString() => details;
+}
+
+/// Somebody is signed in, but their account doesn't have [source]. The
+/// `CloudOtherAccountScreen` explains it.
+class StorageOtherAccountException extends StorageAccessRequiredException {
+  StorageOtherAccountException(super.source);
+}
 
 class FileSourceCloudStorage extends FileSource {
   FileSourceCloudStorage({
@@ -35,9 +59,15 @@ class FileSourceCloudStorage extends FileSource {
     super.initialCachedContent,
   });
 
-  Future<Directory> _getCacheDir() => provider.pathUtil.getTemporaryDirectory(
-    subNamespace: 'cloud_storage_cache',
+  /// Without a connection, this copy is all there is. So it must not be where
+  /// the system cleans up.
+  Future<Directory> _getCacheDir() => provider.pathUtil.getPersistentDirectory(
+    subNamespace: _cacheName,
   );
+
+  /// Where the copy was before version 2.0. It moves with the next write.
+  Future<Directory> _getOldCacheDir() =>
+      provider.pathUtil.getTemporaryDirectory(subNamespace: _cacheName);
 
   final CloudStorageProvider provider;
 
@@ -56,6 +86,33 @@ class FileSourceCloudStorage extends FileSource {
   @override
   String storageName(AppLocalizations loc) => provider.displayName;
 
+  @NonNls
+  @override
+  String location(AppLocalizations loc) {
+    final names = displayPath
+        // On Windows, the paths of WebDAV have backslashes.
+        .split(RegExp(r'[/\\]'))
+        .where((name) => name.isNotEmpty)
+        .toList();
+    var folder = names.length < 2 ? null : names[names.length - 2];
+    // OneDrive has `/drive/root:/My%20Folder/vault.kdbx`.
+    final root = names.indexWhere((name) => name.endsWith('root:'));
+    if (folder != null && root >= 0) {
+      folder = root >= names.length - 2 ? null : _decoded(folder);
+    }
+    return FileSource.locationInFolder(loc, storageName(loc), folder);
+  }
+
+  static String _decoded(String name) {
+    try {
+      return Uri.decodeComponent(name);
+    } on ArgumentError {
+      return name;
+    } on FormatException {
+      return name;
+    }
+  }
+
   @override
   Future<String?> loadStorageAccount() async {
     try {
@@ -71,8 +128,14 @@ class FileSourceCloudStorage extends FileSource {
   File _cacheFile(Directory cacheDir) => cacheDir.childFile('$uuid.cache-v2');
 
   @NonNls
-  Future<FileContent?> _readCache() async {
-    final directory = await _getCacheDir();
+  File _oldCacheFile(Directory cacheDir) => cacheDir.childFile('$uuid.kdbx');
+
+  Future<FileContent?> _readCache() async =>
+      await _readCacheFrom(await _getCacheDir()) ??
+      await _readCacheFrom(await _getOldCacheDir());
+
+  @NonNls
+  Future<FileContent?> _readCacheFrom(Directory directory) async {
     final file = _cacheFile(directory);
     if (file.existsSync()) {
       final record = await file.readAsBytes();
@@ -102,7 +165,7 @@ class FileSourceCloudStorage extends FileSource {
     final legacyInfo =
         json.decode(await legacyMetadata.readAsString())
             as Map<String, dynamic>;
-    final bytes = await directory.childFile('$uuid.kdbx').readAsBytes();
+    final bytes = await _oldCacheFile(directory).readAsBytes();
     if (bytes.length != legacyInfo['cacheSize']) {
       throw const FormatException('Incomplete legacy cloud cache');
     }
@@ -111,6 +174,21 @@ class FileSourceCloudStorage extends FileSource {
       _unverifiedLegacyMetadata,
       FileContentSource.cache,
     );
+  }
+
+  /// Nothing the user does helps if this build doesn't support the storage.
+  void _throwIfAccessRequired(LoadFileException e, StackTrace stackTrace) {
+    if (e is FileNotInAccountException) {
+      Error.throwWithStackTrace(StorageOtherAccountException(this), stackTrace);
+    }
+    if ((e is StorageSignInRequiredException ||
+            e is StorageFileChoiceRequiredException) &&
+        provider.isSupported()) {
+      Error.throwWithStackTrace(
+        StorageAccessRequiredException(this),
+        stackTrace,
+      );
+    }
   }
 
   @override
@@ -128,17 +206,35 @@ class FileSourceCloudStorage extends FileSource {
     // after cache got loaded, download new version.
     _logger.finer('loading ${toString()}');
     try {
-      final freshContent = await provider.loadFile(fileInfo);
+      final freshContent = await provider.reach(
+        () => provider.loadFile(fileInfo),
+      );
       yield freshContent;
       unawaited(_writeCache(freshContent));
+    } on StorageUnreachableException catch (e) {
+      _logger.info('Unable to load ${toString()}. ${e.details}');
+      rethrow;
+    } on CloudSignInRequiredException catch (e, stackTrace) {
+      _logger.info('Unable to load ${toString()}. ${e.details}');
+      Error.throwWithStackTrace(
+        StorageAccessRequiredException(this),
+        stackTrace,
+      );
+    } on StorageServerException catch (e) {
+      _logger.info('Unable to load ${toString()}. ${e.message}');
+      rethrow;
+    } on FileNotInAccountException catch (e, stackTrace) {
+      _logger.info('Unable to load ${toString()}. ${e.message}');
+      _throwIfAccessRequired(e, stackTrace);
     } on LoadFileException catch (e, stackTrace) {
       _logger.severe(
         'Error while loading file from provider ${toString()}',
         e,
         stackTrace,
       );
+      _throwIfAccessRequired(e, stackTrace);
       throw LoadFileException(
-        'Error while loading from cloud storage. ${toStringDisplay()} ${cachedVersion != null ? 'Using cached version!' : ''}',
+        'Error while loading from cloud storage. ${toStringDisplay()} ${cachedVersion != null ? 'Using cached version!' : ''}', // NON-NLS
       ).causedBy(e, stackTrace);
     } catch (e, stackTrace) {
       _logger.severe(
@@ -147,6 +243,59 @@ class FileSourceCloudStorage extends FileSource {
         stackTrace,
       );
       rethrow;
+    }
+  }
+
+  /// When the copy for reading offline was last the same as the stored file.
+  /// Never throws. Returns null if there is no copy, or nobody knows.
+  Future<DateTime?> copySavedAt() async {
+    try {
+      for (final directory in [await _getCacheDir(), await _getOldCacheDir()]) {
+        for (final file in [
+          _cacheFile(directory),
+          _oldCacheFile(directory),
+        ]) {
+          if (file.existsSync()) {
+            return file.lastModifiedSync();
+          }
+        }
+      }
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to look at the copy of $uuid', e, stackTrace);
+    }
+    return null;
+  }
+
+  /// Which version of the stored file the copy for reading offline is. Never
+  /// throws. Returns null if there is no copy, or nobody knows.
+  Future<String?> loadCopyVersion() async {
+    try {
+      final copy = await _readCache();
+      return copy == null ? null : versionOf(copy);
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to read the copy of $uuid', e, stackTrace);
+      return null;
+    }
+  }
+
+  /// Removes the copy for reading offline, because nobody wants the vault here
+  /// any more.
+  Future<void> deleteCache() async {
+    await _deleteCacheFrom(await _getCacheDir());
+    await _deleteCacheFrom(await _getOldCacheDir());
+    await provider.forgetFile(fileInfo);
+  }
+
+  @NonNls
+  Future<void> _deleteCacheFrom(Directory directory) async {
+    for (final file in [
+      _cacheFile(directory),
+      _oldCacheFile(directory),
+      directory.childFile('$uuid.kdbx.json'),
+    ]) {
+      if (file.existsSync()) {
+        await file.delete();
+      }
     }
   }
 
@@ -178,6 +327,7 @@ class FileSourceCloudStorage extends FileSource {
         directoryPrefix: _stagingPrefix,
         stagedName: _stagedName,
       );
+      await _deleteCacheFrom(await _getOldCacheDir());
     } catch (e, stackTrace) {
       _logger.severe('Error while writing cache for $uuid', e, stackTrace);
     } finally {
@@ -196,6 +346,12 @@ class FileSourceCloudStorage extends FileSource {
   }
 
   @override
+  void keepCopy(FileContent loaded) {
+    super.keepCopy(loaded);
+    unawaited(_writeCache(loaded));
+  }
+
+  @override
   bool get supportsWrite => true;
 
   @override
@@ -210,9 +366,65 @@ class FileSourceCloudStorage extends FileSource {
         'Legacy cloud cache has no verified revision',
       ); // NON-NLS
     }
-    final metadata = await provider.saveFile(fileInfo, bytes, previousMetadata);
+    final Map<String, dynamic> metadata;
+    try {
+      metadata = await provider.reach(
+        () => provider.saveFile(fileInfo, bytes, previousMetadata),
+      );
+    } on LoadFileException catch (e, stackTrace) {
+      _throwIfAccessRequired(e, stackTrace);
+      rethrow;
+    }
     await _writeCache(FileContent(bytes, metadata));
     return metadata;
+  }
+
+  /// A connection can die while AuthPass is in the background, and then never
+  /// answers.
+  static const _versionTimeout = Duration(seconds: 20);
+
+  /// In a browser, a storage can only renew its sign-in with another window.
+  @override
+  ChangeCheck get changeCheck =>
+      AuthPassPlatform.isWeb ? ChangeCheck.none : ChangeCheck.version;
+
+  @override
+  Future<String?> loadVersion() async {
+    try {
+      return await provider.reach(
+        () => provider.loadVersion(fileInfo).timeout(_versionTimeout),
+      );
+    } on CloudSignInRequiredException catch (_, stackTrace) {
+      Error.throwWithStackTrace(
+        StorageAccessRequiredException(this),
+        stackTrace,
+      );
+    } on LoadFileException catch (e, stackTrace) {
+      _throwIfAccessRequired(e, stackTrace);
+      rethrow;
+    }
+  }
+
+  @override
+  String? versionOf(FileContent content) =>
+      identical(content.metadata, _unverifiedLegacyMetadata)
+      ? null
+      : provider.versionOf(content);
+
+  @override
+  Future<bool> wasReplaced(FileContent accepted) async {
+    if (provider.refusesOutdatedWrite(accepted.metadata)) {
+      return false;
+    }
+    try {
+      final stored = await provider.reach(() => provider.loadFile(fileInfo));
+      return !ByteUtils.eq(stored.content, accepted.content);
+    } on LoadFileNotFoundException {
+      return false;
+    } on LoadFileException catch (e, stackTrace) {
+      _throwIfAccessRequired(e, stackTrace);
+      rethrow;
+    }
   }
 
   @override

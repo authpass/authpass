@@ -1,9 +1,11 @@
 import 'package:authpass/bloc/analytics.dart';
-import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/about.dart';
+import 'package:authpass/ui/screens/import_passwords_screen.dart';
 import 'package:authpass/ui/screens/manage_file.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
 import 'package:authpass/ui/screens/preferences.dart';
@@ -13,13 +15,26 @@ import 'package:authpass/utils/logging_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/winsparkle_init_noop.dart'
     if (dart.library.io) 'package:authpass/utils/winsparkle_init.dart';
-import 'package:flutter/material.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 final _logger = Logger('app_bar_menu');
+
+class AppMenuAction {
+  const AppMenuAction({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    required this.onSelected,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback onSelected;
+}
 
 class AppBarMenu {
   static Iterable<PopupMenuEntry<VoidCallback>> createDefaultPopupMenuItems(
@@ -29,7 +44,6 @@ class AppBarMenu {
     secondaryBuilder,
     bool isOnOpenFileScreen = false,
   }) {
-    final deps = context.read<Deps>();
     final openedFiles = openedKdbxFiles.values;
     final analytics = Provider.of<Analytics>(context, listen: false);
     final loc = AppLocalizations.of(context);
@@ -38,12 +52,12 @@ class AppBarMenu {
         value: () {
           analytics.events.trackActionPressed(action: 'generatePassword');
           Navigator.of(context).push(
-            PasswordGeneratorScreen.route(finishButton: FinishButtonStyle.save),
+            PasswordGeneratorScreen.route(),
           );
         },
         child: ListTile(
           key: const ValueKey('openPasswordGenerator'),
-          leading: const FaIcon(FontAwesomeIcons.shuffle),
+          leading: const Icon(AppIcons.generate),
           title: Text(loc.menuItemGeneratePassword),
         ),
       ),
@@ -53,7 +67,7 @@ class AppBarMenu {
           Navigator.of(context).push(PreferencesScreen.route());
         },
         child: ListTile(
-          leading: const FaIcon(FontAwesomeIcons.gears),
+          leading: const Icon(AppIcons.settings),
           title: Text(loc.menuItemPreferences),
         ),
       ),
@@ -77,7 +91,7 @@ class AppBarMenu {
                     ),
                     title: Text(file.fileSource.displayName),
                     subtitle: Text(
-                      file.fileSource.displayPath,
+                      file.fileSource.location(loc),
                       overflow: TextOverflow.fade,
                       softWrap: false,
                       maxLines: 1,
@@ -97,48 +111,74 @@ class AppBarMenu {
           },
           child: ListTile(
             key: const ValueKey('openAnotherFile'),
-            leading: const FaIcon(FontAwesomeIcons.folderPlus),
+            leading: const Icon(AppIcons.openFile),
             title: Text(loc.menuItemOpenAnotherFile),
           ),
         ),
       ],
+      PopupMenuItem(
+        value: () {
+          analytics.events.trackActionPressed(action: 'importPasswords');
+          importIntoNewVault(context);
+        },
+        child: ListTile(
+          key: const ValueKey('importPasswords'),
+          leading: const Icon(AppIcons.import),
+          title: Text(loc.importPasswordsAction),
+        ),
+      ),
       if (secondaryBuilder != null) ...secondaryBuilder(context),
       const PopupMenuDivider(),
-      ...?!AuthPassPlatform.isWindowsWinAutoUpdate
-          ? null
-          : [
-              PopupMenuItem(
-                value: () {
-                  winSparkleCheckUpdate();
-                },
-                child: ListTile(
-                  leading: const Icon(Icons.update),
-                  title: Text(loc.menuItemCheckForUpdates),
-                ),
-              ),
-            ],
-      if (DialogUtils.sendLogsSupported()) ...[
+      for (final action in helpActions(context)) ...[
         PopupMenuItem(
-          value: () {
-            analytics.events.trackActionPressed(action: 'emailSupport');
-            DialogUtils.sendLogs(context);
-          },
+          value: action.onSelected,
           child: ListTile(
-            leading: const Icon(Icons.email),
-            title: Text(loc.menuItemSupport),
-            subtitle: Text(loc.menuItemSupportSubtitle),
+            leading: Icon(action.icon),
+            title: Text(action.title),
+            subtitle: action.subtitle == null ? null : Text(action.subtitle!),
           ),
         ),
       ],
-      PopupMenuItem(
-        onTap: () async {
-          analytics.events.trackActionPressed(action: 'forum');
-          final url = deps.env.forumUrlNewTopic(
+      AuthPassAboutDialog.createAboutMenuItem(context),
+    ];
+  }
+
+  /// Where to find help, for the menu and for the settings.
+  static List<AppMenuAction> helpActions(BuildContext context) {
+    final env = context.read<Env>();
+    final events = context.read<Analytics>().events;
+    final loc = AppLocalizations.of(context);
+    return [
+      if (AuthPassPlatform.isWindowsWinAutoUpdate) ...[
+        AppMenuAction(
+          icon: AppIcons.update,
+          title: loc.menuItemCheckForUpdates,
+          onSelected: winSparkleCheckUpdate,
+        ),
+      ],
+      if (DialogUtils.sendLogsSupported()) ...[
+        AppMenuAction(
+          icon: AppIcons.email,
+          title: loc.menuItemSupport,
+          subtitle: loc.menuItemSupportSubtitle,
+          onSelected: () {
+            events.trackActionPressed(action: 'emailSupport');
+            DialogUtils.sendLogs(context);
+          },
+        ),
+      ],
+      AppMenuAction(
+        icon: AppIcons.support,
+        title: loc.menuItemForum,
+        subtitle: loc.menuItemForumSubtitle,
+        onSelected: () async {
+          events.trackActionPressed(action: 'forum');
+          final url = env.forumUrlNewTopic(
             body: nonNls(
               '\n\n\n'
               'OS: ${AuthPassPlatform.operatingSystem} '
               '${AuthPassPlatform.operatingSystemVersion}\n'
-              'App: ${(await deps.env.getAppInfo()).longString}\n'
+              'App: ${(await env.getAppInfo()).longString}\n'
               '${await LoggingUtils.getDebugDeviceInfo()}',
             ),
             tags: [nonNls('fromapp')],
@@ -146,27 +186,19 @@ class AppBarMenu {
           _logger.finer('opening url (${url.length}): $url');
           await DialogUtils.openUrl(url);
         },
-        child: ListTile(
-          leading: const Icon(Icons.support),
-          title: Text(loc.menuItemForum),
-          subtitle: Text(loc.menuItemForumSubtitle),
-        ),
       ),
-      PopupMenuItem(
-        value: () async {
-          analytics.events.trackActionPressed(action: 'help');
-          await DialogUtils.openUrl(
+      AppMenuAction(
+        icon: AppIcons.help,
+        title: loc.menuItemHelp,
+        subtitle: loc.menuItemHelpSubtitle,
+        onSelected: () {
+          events.trackActionPressed(action: 'help');
+          DialogUtils.openUrl(
             'https://authpass.app/docs/?utm_source=app'
             '&utm_medium=app_help&utm_campaign=app_help#documentation',
           );
         },
-        child: ListTile(
-          leading: const Icon(Icons.help),
-          title: Text(loc.menuItemHelp),
-          subtitle: Text(loc.menuItemHelpSubtitle),
-        ),
       ),
-      AuthPassAboutDialog.createAboutMenuItem(context),
     ];
   }
 
@@ -180,6 +212,7 @@ class AppBarMenu {
     final openedFiles = Provider.of<OpenedKdbxFiles>(context);
     return PopupMenuButton<VoidCallback>(
       key: const ValueKey('appBarOverflowMenu'),
+      icon: const Icon(AppIcons.more),
       onSelected: (val) => val(),
       itemBuilder: (context) => [
         ...?(builder == null ? null : builder(context)),

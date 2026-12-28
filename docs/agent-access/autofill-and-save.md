@@ -64,7 +64,7 @@ August 2025;
 | Browser-reported frame origin, documentId, form-action check | yes | yes; the frame origin is the url stored | the system supplies the origin | the system supplies the origin | yes |
 | Approval prompt with Mac presence | for saves, and for agent fills | yes | for saves | same design, native UI | yes |
 | `CredentialMatcher`, the shared TOTP utility | yes | no: updates compare the full origin against one stored url | yes | yes (already) | yes, to show existing entries in the prompt |
-| Password generator | — | — | for generate-password requests | for generate-password requests | yes, once moved and extended (below) |
+| Password generator | yes, for a new login | — | for generate-password requests | for generate-password requests | yes, once moved and extended (below) |
 
 iOS gets the shared logic but none of the transport: its extension cannot talk
 to the app ([research](../autofill/research.md)). iOS saving stays as
@@ -133,8 +133,77 @@ is looking:
 | Form without `method`, or submitted by script | refused | **filled**: the person submits, and sees where |
 | Form with an explicit `method="get"` | refused | a confirmation in the popup: "This form would put your password into the address" |
 | Form posting to another origin | refused | a confirmation in the popup naming the target ("This form sends your password to auth.example.net"), remembered for that entry and target on this device |
-| Frames | not in v1 | not in v1; the popup says "The login form is in an embedded frame from *origin*" and offers the copy buttons |
+| Frames | not in v1 | only a page embedded in pages of the same site (*Embedded sign-in forms*, below) |
 | Matching | exact host | exact host first, then other logins on the same registrable domain (below) |
+
+### Embedded sign-in forms
+
+Some sites show their sign-in form in a frame from another of their own hosts.
+App Store Connect embeds one from `idmsa.apple.com`. The rule for a person's
+fill:
+
+- The frame and every page above it, up to the top one, are https and have the
+  same registrable domain by the public suffix list. Two customers of a shared
+  host, such as `a.github.io` and `b.github.io`, are different sites.
+- Everything else is refused: another site anywhere in the chain, http,
+  `about:` and `srcdoc` documents, and a sandboxed frame with an opaque origin.
+- The origin that is matched, approved, shown and saved is the frame's own.
+  AuthPass also shows the top page if its origin differs.
+- All of these origins come from Chrome (`webNavigation` and the message
+  sender), never from the page. The extension signs them. AuthPass decides,
+  because it has the public suffix list. The extension only skips frames that
+  can't qualify.
+- The request is bound to the document of the frame and of every page above
+  it. It ends when one of them navigates, and Chrome reports the chain again
+  before anything is filled.
+- The toolbar looks at the top page first, then at the frames. It fills only if
+  exactly one of the frames it can read has a form. A frame with
+  `display: none` or a tiny one doesn't count. A frame that the page above hides
+  in another way or moves out of view still does, because the document in the
+  frame can't tell.
+
+**Access.** A click in the toolbar gives the extension access to the origin of
+the top page only, checked in Chrome 159. A frame from another host needs the
+permission for that host. Without it, the extension opens its page and names
+the hosts that the page embeds, if there are at most three. It leaves out those
+that the page shows only in hidden, tiny or sandboxed frames. It can't know which
+one has the form. It also doesn't know shared hosts, so on such a host it can ask
+for access to another customer's page, which AuthPass then refuses to fill. The
+person can let Chrome allow the hosts. They then also get the button in
+login fields, and can be removed again in the extension's options. With access
+to all websites, nothing more is needed.
+
+**Older versions.** The origins above a frame are one more key, `above`, in the
+signed request. AuthPass 1.10.0 refuses a request with a key it doesn't know, so
+it never fills a frame without this check. Newer versions add `frames: true` to
+the status reply. Without it, the extension asks for an update of the app. A
+request from a top page has no such key and works as before.
+
+**Clickjacking.** The page above can hide the frame, cover it or place it under
+the pointer. It belongs to the same site, a click there only opens the chooser
+in AuthPass, and the extension never submits. The page above can't read what is
+filled into a frame of another origin. So a weak page on a site can at most
+raise a request that names the frame's real origin, as it already can by
+opening that page in a tab. A frame of the same origin gives nothing away that
+the page above couldn't ask for itself.
+
+**A hostile frame.** Somebody else can run a host of the site, such as a help
+desk at `help.example.com`. Its frame in `www.example.com` can show a sign-in
+form while the address bar shows the trusted page. AuthPass offers the logins of
+`www.example.com` there only as those of another host. Before it fills one, it
+names the frame's host as the one that gets the login.
+
+A form with a user name that is already filled in gets only the password. The
+extension never changes that name, and ends the request if it changes. It does
+**not** tell AuthPass the name. That would send page content to the app for the
+first time, for little: the person sees the user names in the chooser, and a
+wrong choice puts a password of this site into the form of this site.
+
+Chrome hides a login that it filled in itself until somebody uses the page,
+checked in Chrome 159. Until then, both fields look empty, and a click in the
+toolbar replaces the whole login, as it did before. A hidden password beside a
+name that the site filled in counts as filled, because it may belong to that
+name.
 
 ### Matching for people
 
@@ -186,8 +255,26 @@ Each account row has:
   time, and marking it as sensitive so clipboard history and Universal
   Clipboard skip it, is part of phase 1, shared with the app's own copy
   buttons (PR #483 adds `clipboard_utils.dart` for Android);
-- **Fill code**, when the page has a one-time-code field and you filled this
-  entry in this tab, so a 2FA login does not mean switching to the app.
+- **Fill code**, when the page has a one-time-code field, so a 2FA login does
+  not mean copying the code from the app.
+
+**Filling codes is built** for extension 0.7.0 and the AuthPass release after
+1.10.0, in the app's chooser instead of a popup:
+
+- The person chooses among the entries with a usable code. The checks are the
+  ones for a password: the site, a confirmation of both addresses for an
+  entry saved elsewhere, and presence as often as the person chose.
+- This plan first offered a code only for an entry that was filled in the same
+  tab. That rule is dropped. People also type their password, let Chrome fill
+  it, or keep codes in a separate entry or database, and the rule would refuse
+  all of them. It would also make the extension remember logins per tab. It
+  added little, because the person picks the entry and AuthPass checks the
+  site for every code.
+- Only one field that the page itself marks as `one-time-code`, alone in its
+  form. Not yet: a box for each digit, fields without the marker and Steam
+  codes (issue #246).
+- The app creates the code after the approval. If fewer than five seconds are
+  left, it waits for the next one and says so.
 
 Every refusal is one plain sentence in the popup naming the reason ("This
 page is not https", "No login field found on this page"). The popup has a
@@ -338,6 +425,139 @@ extension-plus-native-host designs in general. Defences:
 There is never a silent save, no standing grant covers writes, and offers are
 rate-limited per site.
 
+### Order for people
+
+Decided 2026-12-26. The list above describes the last of three steps. Each one
+is useful by itself and is released separately. None of them works in an agent
+tab, and P15 applies to all of them.
+
+**P15 is built with step 1.** `MacPresence.always` asks for Touch ID, the Watch,
+Windows Hello or the Linux password before every save, also within 15 minutes of
+the last check and if the person chose *Never*. This includes "New login" from a
+login form and remembering a website. One check covers the save and the fill that
+belongs to it. If access is locked, unlocking it is a check of its own. The
+master password as a way out for a computer without any of these isn't built.
+
+**Step 1. New login on sign-up forms.** Built 2026-12-28 for extension 0.8.0.
+"New login" in the chooser of the app generates a password, saves the entry and
+fills it in. The extension used to skip every form with a `new-password` field,
+so many sign-ups didn't get it.
+
+- The extension accepts a form with one `new-password` field, or two for the
+  confirmation, and at most one field for the username. It refuses it if there is
+  also a `current-password` or `one-time-code` field, even a hidden one. It
+  doesn't guess: every password field needs the marker and has to be visible.
+- It fills the username, the password and its confirmation, or nothing. The
+  request names the field's `minlength` and `maxlength`, so AuthPass never saves a
+  shorter or longer password.
+- For these forms the chooser has only "New login". It never fills a saved
+  password there. `Demo.allows` accepts nothing but the login that was just
+  created.
+- If the page has a username already, the extension sends it. AuthPass shows it
+  as page-chosen text (below), saves it exactly like that, and it can't be changed
+  there. This includes a username that a step before left in a hidden field. The
+  extension refuses the form if hidden usernames differ from each other or from
+  the one on display. Otherwise the person types it in AuthPass. This also happens
+  if the form has no field for it.
+- If there is a login for this website and username, AuthPass shows it and
+  doesn't create another one. The same now applies to "New login" from a login
+  form. It is checked again after loading a newer version of the vault. "This
+  website" is the same host and port, with or without `www`. Updating the login
+  comes with step 2.
+- If the website goes away while AuthPass saves, the Chrome settings in AuthPass
+  say that the login is saved but wasn't filled in. The window doesn't come to the
+  front for that. The message stays until somebody had AuthPass in front with it.
+
+The request is a step of its own, `new-login`, with a description of the form as
+`options`. See `NewLoginForm` in `authpass/lib/browser/new_login.dart`.
+
+What it doesn't do:
+
+- A login or code form comes first, as before, also if it is in another frame than
+  the sign-up form. If Chrome doesn't let the extension look into that frame, the
+  sign-up form is used. Two forms with a new password are refused.
+- A form to set a new password after a reset looks the same as a sign-up. If the
+  login exists, AuthPass shows it and stops, until step 2 can update it. That
+  needs the username, which the person may have to type.
+- It looks for an existing login only in the vaults that Chrome may use. The
+  username has to be the same including upper and lower case, as on Android.
+- AuthPass doesn't learn whether the page took the login. If the form changed at
+  the last moment, only the badge of the extension shows that nothing was filled.
+  The login is saved by then, and asking again names it.
+- A website can refuse the username or password after the login was saved. Asking
+  again then names the saved login, whose password can be copied from AuthPass.
+
+**Step 2. Save on click.** The person types a login and clicks the AuthPass
+button or uses the shortcut before submitting. Today the button in the field
+disappears once there is text in it, and the toolbar says that it found no login
+form, because the extension only accepts empty fields. The button has to stay.
+Few people will think of clicking before they submit, so this step helps less
+than the third one. It comes first because it needs no new permission.
+
+- AuthPass opens with "Save this login", and a way to choose a saved login
+  instead. If the page has a login that Chrome filled in, choosing comes first,
+  as today.
+- A new login is saved after the presence check. With the same username at this
+  exact origin, the only choices are **Update password** and cancel. A second
+  entry would only be hard to tell from the first one.
+- This includes forms to change a password. The rules for the candidates are
+  those of the list above. Android leaves these forms for later, because it can't
+  let the person choose among candidates with so little to go by.
+- No new permission is needed. The click gives access to the page, though not to
+  a sign-in frame from another host (*Embedded sign-in forms*).
+
+**Step 3. Offer after signing in.** The list above, as a switch that is off by
+default. It needs access to the websites beforehand. The extension already has
+an optional permission for that, for the button in login fields. Someone who
+allowed websites for the button hasn't agreed to this, so it needs its own
+switch. Turning it on asks for access to all websites, or uses the hosts that
+are allowed already.
+
+**For all steps.** An older app refuses a request with a step or key it doesn't
+know. So the status reply has to say what the app can do, as with `frames`.
+Otherwise the extension asks for an update of the app. Step 1 has
+`newLogin: true`. The extension asks for the status before each such request, so
+an older app never gets the username from the page.
+
+**For steps 2 and 3**
+
+- The extension sends a typed password to the app for the first time. It reads it
+  only for a request, or when the form is submitted, and keeps no copy.
+  [PRIVACY.md](../../browser_extensions/autofill/chrome/store/PRIVACY.md) and the
+  answers in the Chrome Web Store have to say so before the release.
+- Changing the password of an entry is new in `KdbxBloc`. It is built once, for
+  [Android](../autofill/android-save-plan.md#writing-to-the-vault), with the old
+  password in the history, without merging, and taken back if saving fails. These
+  steps wait for that part, or it is built first.
+- An update is saved before the website accepted the new password. So it needs an
+  undo, which puts the old one back from the history.
+- If a login couldn't be saved, say so and keep it on screen, to try again or to
+  copy the password.
+
+### Remembering a website
+
+Decided 2026-12-26, the same rule as on
+[Android](../autofill/android-save-plan.md#websites). A remembered website is
+stored in the entry and then counts as a match on every device.
+
+- **Remember this website for this login** is offered only if the login has no
+  website yet, or one on the same registrable domain. A website in a protected
+  field counts too, although it isn't shown.
+- Adding it is a save, so P15 applies. AuthPass asks once, before the fill.
+- If it has a website on another domain, the login can still be filled once,
+  after the confirmation that shows both addresses. Otherwise one wrong choice on
+  a fake page would give it the login for good.
+- Such a website can still be added by editing the entry.
+
+The chooser in the app does this since 2.0.0. `HumanAutofillMatcher.canRemember`
+has the rule, and `KdbxBloc.addAutofillWebsite` checks it again before saving.
+Names of apps don't count as a website. Any other text does, because a single
+word can be the name of a computer at home.
+
+The checkbox is not there for a login of the page around an
+[embedded form](#embedded-sign-in-forms). It would end the question that names
+the host of the form.
+
 ### Text the page chose
 
 The username in a save prompt, and in a create prompt, comes from the page,
@@ -348,6 +568,10 @@ which means from the agent or the site. It is shown:
 - labelled "as entered on the page".
 
 It is never used to label anything else in the dialog.
+
+"New login" saves this name, so it must be the one that the page has. A name with
+such characters or with more than 100 characters is refused instead of being
+changed.
 
 ## Saving back on macOS
 
@@ -464,17 +688,25 @@ The create tool needs a site-safe profile: guaranteed classes, a conservative
 symbol set, the field's `maxlength`, and the `passwordrules` attribute where a
 page offers one.
 
+Part of this exists since. `AppData.passwordRecipe` has the settings, and each
+chosen set appears at least once. `PasswordRecipe.generateForWebsite` leaves out
+umlauts, uses only the symbols `!@#$%*?-_.` and respects the `maxlength`. "New
+login" in the chooser uses it. Moving it and `passwordrules` are still left.
+
 ## Passkeys in Chrome
 
-Chrome on macOS passes passkey requests to system providers by design, probably
-including third-party ones ([macos.md](../autofill/macos.md#7-chrome-on-macos-s15);
-the hands-on test, spike S15, is open). Where that is not available,
+Chrome on macOS passes passkey requests to system providers, including AuthPass
+([macos.md](../autofill/macos.md#7-chrome-on-macos-s15); tested in spike S15. Whether
+anything tells Chrome profiles apart is still open). Where that is not available,
 browser-extension
 password managers step in front of the page's WebAuthn call instead;
 KeePassXC-Browser does this with KeePassXC. AuthPass's extension can do the
 same, and nearly everything it needs is already in this plan.
 [passkeys.md](../autofill/passkeys.md) sets the order across platforms,
-including the Windows system provider and Linux.
+including the Windows system provider and Linux. Its
+[section on Chrome](../autofill/passkeys.md#chrome-extension) is newer and wins
+where the two differ: parent domains, the first passkey, and when Chrome takes
+over.
 
 **How it works:**
 
@@ -621,9 +853,9 @@ existing entry.
 
 - It **never writes into an entry that already holds a passkey**: the
   `KPEX_PASSKEY_*` fields hold one, and a page that leaves out
-  `excludeCredentials` could otherwise replace your key and lock you out. It
-  goes into the matching entry for this exact origin and username only if
-  that entry has no passkey.
+  `excludeCredentials` could otherwise replace your key and lock you out.
+  Decided since: a new passkey always gets its own new entry
+  ([passkeys.md](../autofill/passkeys.md#shared-core)).
 - **One discoverable credential per relying-party id and user handle**, as
   WebAuthn models an authenticator. A username can change and the user
   handle is opaque, so the check is on the handle. When that pair already
@@ -799,10 +1031,9 @@ kind of write undermines the origin binding itself.
 What users of other password-manager extensions will expect, and this doc does
 not yet design:
 
-- a password generator on sign-up forms for people;
 - a "never offer to save here" list;
 - HTTP basic-auth prompts;
-- filling logins inside frames.
+- filling logins in frames from another site.
 
 Settled since: TOTP fill for people, choosing among several accounts, the
 locked and not-running states, and matching for people (*Human autofill in
@@ -860,7 +1091,8 @@ scope (mode-a-trusted-fill.md, *Pairing the extension*).
   pairing and socket at lower risk and is useful on its own; agent fills then
   add only the MCP bridge and the prompt; saving brings the write risks and
   comes after both. Mode B follows, then passkeys (design.md, *Phases*,
-  has the whole order).
+  has the whole order). **Open since 2026-12-26:** whether the steps for people
+  (*Order for people*) still wait for agent fills. They don't depend on them.
 - **P17. Staged edits at merge. Decided 2026-12-21: shown as a diff.**
   **It depends on the kdbx merge being safe first.** Decision 8 applies
   staged edits "via the existing kdbx merge", and issue #439 records
@@ -904,7 +1136,9 @@ scope (mode-a-trusted-fill.md, *Pairing the extension*).
   document, so the service worker can check who is asking. A real popup can
   still be clicked through desktop control, so this does not replace
   authorization.
-- **S14. Passkey interception**, before anything is built on it: does a
+- **S14. Passkey interception**: answered on 2026-12-27, it works in Chrome 159.
+  The results are in
+  [passkeys.md](../autofill/passkeys.md#chrome-extension). The question was: does a
   `world: "MAIN"`, `document_start` replacement of `navigator.credentials`
   still win in current Chrome, alone and beside other password managers'
   extensions? KeePassXC-Browser injects with a script tag instead; another

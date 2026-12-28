@@ -222,7 +222,9 @@ Chrome ext ──native messaging──▶ authpass-bridge --native-host ─┤ 
 ```
 
 - **`authpass-bridge`** is one small Dart AOT binary inside the app bundle,
-  with two roles. `--mcp` is the stdio MCP server that Claude Code launches
+  with two roles. (Not possible on the Mac: Apple rejects apps with Dart's
+  own runtime, see the [S1 README](../../authpass/_tools/s1/README.md#why-the-helper-has-no-dart).
+  The helper is native since December 2026.) `--mcp` is the stdio MCP server that Claude Code launches
   (`package:dart_mcp`). The native host is what Chrome launches. Chrome runs
   the manifest's absolute path and passes the calling extension's origin as
   the first argument; the manifest cannot add arguments of its own. So the
@@ -384,7 +386,22 @@ storm. Only one request per agent is pending at a time; any other gets
 ### Pairing the extension
 
 - Pairing is **started from the AuthPass UI only**, never by a connecting
-  client.
+  client. The extension can ask for the page where that happens. AuthPass then
+  comes to the front with it, unless a request is open, and answers with nothing
+  but its run id. The extension waits until somebody clicks **Pair Chrome** and then
+  shows the code by itself, also if they come back to its page after that.
+- On a Mac, `authpass://open/autofill` opens the same page, also if AuthPass was
+  closed. Every website can open that link, so it must never do more than that.
+  Links that open a page start with `authpass://open/`. Those that start with
+  `authpass://links/` bring back the answer of a sign-in.
+- If AuthPass is closed, a click in Chrome can start it: the toolbar, the button
+  in a field, a passkey, or **Open AuthPass** on the page of the extension. The
+  extension sends `{"start":true}` to the helper, which answers this itself and
+  starts only the AuthPass it belongs to. AuthPass never gets that message. The
+  helper starts nothing if a copy already runs, and nothing is ever started
+  because a page loads or the extension checks the connection. The request goes
+  on once AuthPass answers, with the usual questions. It ends if somebody leaves
+  the page meanwhile. Whoever gets this far could have started AuthPass anyway.
 - The extension generates a keypair. Both sides display a short code
   **derived from both public keys** (a SAS), so an intercepted exchange shows
   a different code. The owner confirms with Touch ID or the paired Watch.
@@ -409,6 +426,10 @@ storm. Only one request per agent is pending at a time; any other gets
     private one to the extension;
   - for human autofill on a Mac with neither and agent access off, that
     database's master password, as for phone enrollment.
+
+  Removing a database needs none and works at once. For what the Chrome
+  extension does today, see
+  [Pairing and database scope](../../authpass/_tools/chrome_fill/README.md#pairing-and-database-scope).
 - After that, origin reports are signed and bound to the request's nonce, and
   fill payloads are encrypted to the extension's key. The native host only
   relays ciphertext. This follows the KeePassXC-Browser association model.

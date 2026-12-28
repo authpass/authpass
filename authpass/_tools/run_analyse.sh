@@ -44,10 +44,16 @@ fail=()
 _tools/flutter_run.sh pub get
 
 # `--no-fatal-infos` keeps this gating on errors and warnings, as it did
-# before Flutter 3.50 made infos fatal by default. Deprecating
-# `package:flutter/material.dart` in favour of `package:material_ui` alone
-# emits about fifty infos, and that migration is its own piece of work.
+# before Flutter 3.50 made infos fatal by default. About fifteen infos are left,
+# most of them string literals which are not marked yet.
 _tools/flutter_run.sh analyze --no-fatal-infos || fail+=('analyze')
+
+# Flutter's own Material and Cupertino libraries are only deprecated, which is
+# an info. But their widgets don't find the theme and the texts of the app.
+if grep -rnE --include='*.dart' "^(import|export) .package:flutter/(material|cupertino)\.dart" lib test integration_test test_driver; then
+  echo 'Import package:material_ui/material_ui.dart or package:cupertino_ui/cupertino_ui.dart instead.'
+  fail+=('old Material import')
+fi
 
 _tools/flutter_run.sh dart format --set-exit-if-changed $(find . -name "*.dart"  \! -name "secrets.dart" \! -name "generated_plugin_registrant.dart" \! -path "./.dart_tool*" \! -path "./lib/l10n-generated/*" | xargs) || fail+=('format')
 

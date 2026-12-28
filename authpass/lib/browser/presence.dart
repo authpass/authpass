@@ -44,6 +44,9 @@ class MacPresence extends ChangeNotifier {
   bool _revoked = false;
   bool failed = false;
 
+  /// Whether the last check was for adding a database.
+  bool adding = false;
+
   Future<bool> pair(Frequency selected, String databases) async {
     if (_revoked || checking || !configured) {
       return false;
@@ -56,11 +59,29 @@ class MacPresence extends ChangeNotifier {
     return !_revoked;
   }
 
-  Future<bool> unlock() async {
+  /// The [reason] names the request that waits, if there is one.
+  Future<bool> unlock([String? reason]) async {
     if (_revoked || checking || !configured) {
       return false;
     }
-    return _check(browserStrings.chromeUnlockReason);
+    return _check(reason ?? browserStrings.chromeUnlockReason);
+  }
+
+  /// Asks every time, whatever [frequency] says about filling logins. For
+  /// passkeys, and for everything that AuthPass saves.
+  Future<bool> always(String reason) async {
+    if (_revoked || checking || !configured) {
+      return false;
+    }
+    return _check(reason);
+  }
+
+  /// Approves one more database, which [database] names.
+  Future<bool> add(String database) async {
+    if (_revoked || checking || !configured) {
+      return false;
+    }
+    return _check(browserStrings.chromeAddReason(database), adding: true);
   }
 
   Future<bool> change(Frequency next) async {
@@ -85,7 +106,7 @@ class MacPresence extends ChangeNotifier {
     return true;
   }
 
-  Future<bool> fill(String origin) async {
+  Future<bool> fill(String origin, {bool code = false}) async {
     if (_revoked || checking || !configured) {
       return false;
     }
@@ -93,7 +114,9 @@ class MacPresence extends ChangeNotifier {
       return true;
     }
     return _check(
-      browserStrings.chromeFillReason(origin),
+      code
+          ? browserStrings.chromeFillCodeReason(origin)
+          : browserStrings.chromeFillReason(origin),
       reuse: frequency == Frequency.recent,
     );
   }
@@ -108,9 +131,14 @@ class MacPresence extends ChangeNotifier {
     return milliseconds;
   }
 
-  Future<bool> _check(String reason, {bool reuse = false}) async {
+  Future<bool> _check(
+    String reason, {
+    bool reuse = false,
+    bool adding = false,
+  }) async {
     final operation = Object();
     _operation = operation;
+    this.adding = adding;
     failed = false;
     notifyListeners();
     try {

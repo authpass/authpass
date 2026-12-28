@@ -3,6 +3,9 @@
 Copy each field below into the [dashboard](https://chrome.google.com/webstore/devconsole)
 item `ihihmaghjcnhlgihikkiopeikigoicli`. The title and short description
 come from [the manifest](../manifest.json) when you upload the ZIP.
+These fields are for version 0.8.0, which adds passkeys and new logins on
+sign-up forms. It was submitted on 2026-12-28. The store has 0.7.0 until 0.8.0
+is approved and published.
 
 ## Store listing tab
 
@@ -20,12 +23,16 @@ GOOD TO KNOW
 • Several accounts on one website? Pick the right one each time.
 • No match? Search all your logins, or save a new one and fill it right away.
 • Want a button right in the login fields? Turn it on for all websites or just the ones you pick.
+• Does the website ask for a one-time code next? Click AuthPass again to fill it. This needs AuthPass 2.0.0 or later.
 • Your logins stay in AuthPass. The extension only gets the one you choose.
+• Signing up somewhere? Click AuthPass to create a password, save the login and fill it in. This needs AuthPass 2.0.0 or later.
+• Sign in with passkeys from AuthPass and save new ones there, on Windows and Linux with AuthPass 2.0.0 or later. You can always use another place instead.
 
 WHAT YOU NEED
 • The AuthPass desktop app, version 1.10.0 or later. Download and setup: https://authpass.app/docs/chrome-autofill/#download
 • Windows 11 with Windows Hello, and Chrome installed for all users. AuthPass from the Microsoft Store can’t connect to Chrome yet.
 • Or an Apple Silicon Mac with macOS 15 or later.
+• Or Linux x64 with AuthPass 2.0.0 or later, and Chrome from google.com/chrome. Install AuthPass from its apt repository, not from the Snap Store or Flathub: https://authpass.app/docs/install/linux-installation/
 
 Try it with a made-up login at https://web.authpass.app/autofill-test.html
 
@@ -48,37 +55,34 @@ Questions and problems: https://github.com/authpass/authpass/issues
 **Single purpose**
 
 ```text
-Fill a username and password into the sign-in form on the current HTTPS page after the user chooses the login in the AuthPass desktop app.
+Sign in to or sign up for the website in the current tab with what the user chooses in the AuthPass desktop app: a username and password, saved or new, the current one-time code, or a passkey.
 ```
 
 **nativeMessaging justification**
 
 ```text
-Logins are stored in the AuthPass desktop app, not in the extension. Native messaging connects the extension to that app on the same computer to pair, check the connection and request the login the user chooses.
+Logins are stored in the AuthPass desktop app, not in the extension. Native messaging connects the extension to that app on the same computer to pair, check the connection and request the login or one-time code the user chooses. On a sign-up form, it sends the username that is already in the form and how short or long the password may be, so that the app can save a new login when the user asks for one. It also passes on a website’s request for a passkey and returns the answer that AuthPass made after asking the user: a signature, or the public key of a new passkey. The private key never leaves the app.
 ```
 
 **activeTab justification**
 
 ```text
-When the user clicks the toolbar button or presses the shortcut, the extension needs temporary access to the current tab to find its sign-in form and fill the login the user chooses.
+When the user clicks the toolbar button or presses the shortcut, the extension needs temporary access to the current tab to find its sign-in form, sign-up form or one-time code field and fill what the user chooses.
 ```
 
 **scripting justification**
 
 ```text
-Used to check and fill the sign-in form in the current tab when the user asks for a login, and to register the AuthPass button for login fields on the sites the user has allowed, either all HTTPS sites or single ones. Every script is part of the package.
+Checks and fills the form in the current tab when the user asks for it, and registers the AuthPass button for login fields on the sites the user allowed: all HTTPS sites or single ones. The extension has no site access when installed. Access to https://*/* is optional and only requested if the user wants the button on all websites, as sign-in pages can be on any host. For a sign-in form embedded from another host of the same website, it asks for those hosts only. The script looks for sign-in forms, sign-up forms and one-time code fields. It sends nothing until the user clicks the button or the website asks for a passkey right after a click. If the app can handle passkeys on this computer, two more scripts run on the allowed sites. One is in the page’s own world, as websites use navigator.credentials. It passes requests to the other one, or to Chrome if the user prefers that, and tells the website whether passkeys are available. Every script is part of the package.
 ```
+
+The dashboard had no field for the optional host permission `https://*/*` when
+0.7.0 was submitted, so this text explains it too.
 
 **webNavigation justification**
 
 ```text
-Used to identify the document that asked for a login and to cancel the request if the tab navigates before the user chooses, so a login never goes to a different page. Browsing history is not recorded.
-```
-
-**Host permission justification** (optional `https://*/*`)
-
-```text
-The extension has no site access when installed. It uses optional access only to show an AuthPass button in login fields, so the user can ask for a login from the form. After pairing, the extension asks whether to show the button on all websites. Only if the user chooses that does it request https://*/*, because sign-in pages can be on any host. Users can instead allow single hostnames in the options, or turn access off again there. On allowed pages a packaged script looks for empty sign-in fields. It sends nothing until the user clicks the button. The toolbar button works without this access.
+Used to identify the document that asked for a login and to cancel the request if the tab navigates before the user chooses, so a login never goes to a different page. If the sign-in form is in an embedded page, it also gives the origins of the pages around it, so that a login is only filled if all of them belong to the same website. Browsing history is not recorded.
 ```
 
 **Remote code** — No, I am not using remote code.
@@ -87,10 +91,10 @@ The extension has no site access when installed. It uses optional access only to
 
 | Category | Why |
 | --- | --- |
-| Personally identifiable information | A username filled into a form can be an email address. |
-| Authentication information | The username and password the user chooses, and local pairing keys. |
-| Web history | The origin of the page goes to the local app when the user requests a login. The extension does not store it. AuthPass saves it in the user's own database only when they create a login or remember the website. |
-| Website content | The extension looks for sign-in fields on the current page, and on every page the user allows for the button in login fields. |
+| Personally identifiable information | A username filled into a form can be an email address. So can one that is already in a sign-up form, which goes to the local app when the user asks for a new login. |
+| Authentication information | The username and password or the current one-time code the user chooses, the answer to a website's request for a passkey, and local pairing keys. Never the key that creates the codes, or the private key of a passkey. |
+| Web history | The origin of the page goes to the local app when the user requests a login, and for a form in an embedded page also the origins of the pages around it. The same goes for a website that asks for a passkey. The extension only stores the websites where the user prefers Chrome for passkeys. AuthPass saves it in the user's own database only when they create a login or remember the website. |
+| Website content | The extension looks for sign-in forms, sign-up forms and one-time code fields on the current page, and on every page the user allows for the button in login fields. |
 
 The extension sends all of it only to AuthPass on the same computer. A login
 or website the user saves there goes wherever they keep that database, which
@@ -113,59 +117,71 @@ to the [AuthPass privacy policy](https://authpass.app/legal/privacy-policy/).
 
 ## Distribution tab
 
-Choose **Public**, free, all regions. Submit only once AuthPass 1.10.0 is
-released for Windows and Mac, because the extension does nothing without it.
-To let testers try it earlier, choose **Private** and add their accounts or a
-Google Group you own. The review is the same.
+Choose **Public**, free, all regions.
 
 ## Test instructions tab
 
-No user name or password is needed. The installer link names the exact build
-that was tested, because every push to a `windows` branch moves the `latest`
-link. For each submission, link the newest build you tested, 2629 or later.
-The server deletes builds after 60 days unless the website or a `latest` or
-stable link refers to them, so check the link again if a review takes long.
+The field takes at most 500 characters. The installer link is a copy of one
+exact build, `AuthPass-setup-beta.exe`. No build moves it, unlike the `latest`
+link, which every push to a `windows` branch moves. Replace the copy on the
+server by hand, and only with a build that was tested with this version of the
+extension, above all during a review. The nightly cleanup leaves it alone. Since
+2026-12-28 it is build 3111, which nobody had tried on a real Windows PC by
+then. New logins need at least that one.
 
 ```text
-The extension needs the AuthPass desktop app. No account is required. This page shows every step with pictures: https://authpass.app/docs/chrome-extension-windows/
-
-You need Windows 11 x64 with Windows Hello (a PIN is enough) and the stable version of Google Chrome installed for all users, so that chrome.exe is in C:\Program Files\Google\Chrome\Application. AuthPass refuses other copies of Chrome, and the extension then shows "Can’t reach AuthPass".
-
-1. Install AuthPass 1.10.0 with this installer, not the one linked on the page above: https://data.authpass.app/data/artifacts/AuthPass-setup-1.10.0_2629.exe. It is unsigned, so Windows SmartScreen shows a warning. Choose More info, then Run anyway.
-2. In AuthPass, create a new password database. Add an entry with website https://web.authpass.app/autofill-test.html, user name sam@example.invalid and any made-up password. Save, and keep the database open.
-3. In AuthPass, open Preferences > Chrome autofill. Choose Pair Chrome. AuthPass opens a help page in Chrome.
-4. In Chrome, click the AuthPass button in the toolbar. Its page opens because Chrome is not paired yet. Choose Compare codes. If AuthPass shows the same code, keep your database selected there, choose "Codes match · Pair" and confirm with Windows Hello. The extension then asks whether to show AuthPass in login fields. Choose Not now to try the toolbar first.
-5. Open https://web.authpass.app/autofill-test.html and click the AuthPass button in the Chrome toolbar. AuthPass comes to the front and shows https://web.authpass.app. Choose the login.
-6. Both fields are filled and the form is not submitted. Choose Clear fields.
-7. Optional: in the extension options, turn on "On all websites" under "Show AuthPass in login fields" and approve Chrome's prompt. Reload the page and click into the empty username field to see the button.
-8. To clean up, choose Disconnect Chrome and Remove registration in AuthPass.
+No account needed. Windows 11 x64, Windows Hello (PIN works), Chrome for all users.
+1. Install https://data.authpass.app/data/artifacts/AuthPass-setup-beta.exe (unsigned: More info > Run anyway)
+2. Create a vault with a login for https://web.authpass.app/autofill-test.html
+3. Settings > AutoFill > Pair Chrome, compare codes
+4. On that page, click the AuthPass icon, pick the login
+5. New login: click the icon on a sign-up form
+6. Passkeys: allow all websites, try https://webauthn.io
 ```
 
-There is no public Mac download with Chrome support yet. The Mac beta is
-only in TestFlight, so the reviewer steps use Windows. A Mac tester confirms
+The test page got its own [sign-up form](../../../../authpass/web/autofill-test-sign-up.html)
+after 0.8.0 was submitted. Once it is live, use this for step 5 in the next
+submission: `5. New login: same on the sign-up form linked there`.
+
+There is no public Mac download with Chrome support yet. The Mac App Store has
+1.9.13, so the reviewer steps use Windows. A Mac tester confirms
 Chrome's `NativeMessagingHosts` folder in step 3 and uses Touch ID, Apple
 Watch or, on a Mac with neither, the Mac password.
 
 ## Before submission
 
-- Keep the item in draft until both platforms pass with real device
-  authentication. Test a fresh installation, pairing, Chrome and app
-  restarts, disconnection and removal with the actual distribution builds.
-- Release AuthPass 1.10.0 for Windows and Mac. Then link the released
-  installer in the test instructions above instead of the test build, and
-  update the note below them about the Mac.
-- Put the downloads for Windows and Mac on the
-  [Chrome help page](https://authpass.app/docs/chrome-autofill/) and remove
-  "beta" there. The description and the extension send people to it for AuthPass.
-  Keep `#download` in those links. Without it, the page opens the extension.
+- The website can follow later. On 2026-12-27, the
+  [Chrome help page](https://authpass.app/docs/chrome-autofill/) still had the
+  menu of 1.10.0 and no Linux. But the extension explains the pairing itself,
+  and the description links the Linux downloads. Merging in the website's
+  repository doesn't publish it.
+- The description offers the extension for the Mac, but the Mac App Store still
+  has 1.9.13. The help page says so. Keep that note there until a newer version
+  is out.
+- Submit with the [release script](../../README.md#upload-and-submit-a-new-version),
+  or choose in the dashboard not to publish automatically after the review. Then
+  you decide when the new version goes out. After 30 days, an approved version needs a new review.
+- If an older version is still in review, choose **Cancel review** in the
+  dashboard first. Only then can you upload a new package or change the texts.
+- The first AuthPass release after 1.10.0 asks people with an extension older
+  than 0.7.0 installed by hand to update it.
+- Test with real device authentication on every platform before publishing: a
+  fresh installation, pairing, Chrome and app restarts, disconnection and
+  removal with the actual distribution builds.
+- Once AuthPass 2.0.0 is released, link the released installer in the test
+  instructions above instead of the test build.
+- The description and the extension send people to the Chrome help page for
+  AuthPass. Keep `#download` in those links. Without it, the page opens the
+  extension.
 - Publish the [Windows guide](https://authpass.app/docs/chrome-extension-windows/)
-  that the test instructions link to. Its pictures must match the build that
-  reviewers install. Once the extension is listed, remove the note there that
-  the store doesn't have it yet.
+  that the help page links to. Its pictures and menu names must match the build
+  that people download.
 - Turn on 2-Step Verification for the publisher's Google account.
 - Check that the [live test page](https://web.authpass.app/autofill-test.html)
-  matches the [reviewed form](../../../../authpass/web/autofill-test.html).
-  The web release deploys it separately.
+  and its sign-up form match the
+  [reviewed form](../../../../authpass/web/autofill-test.html) and the
+  [one for signing up](../../../../authpass/web/autofill-test-sign-up.html).
+  The web release deploys them separately.
 - Open every link above from a signed-out browser. The
   [artifact directory](https://data.authpass.app/data/artifacts/) lists all
   builds. The `latest` links change as new builds arrive.

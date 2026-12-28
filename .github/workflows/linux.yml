@@ -5,7 +5,6 @@ on:
     branches:
       - 'linux**'
       - 'stable'
-      - 'beta'
   workflow_dispatch:
 
 jobs:
@@ -30,13 +29,17 @@ jobs:
     - run: |
         sudo apt-get update
         sudo apt-get install -y \
-        clang \
         cmake \
         ninja-build \
         file pkg-config git unzip \
         libgtk-3-dev libx11-dev \
         libsecret-1-dev \
         keybinder-3.0
+        ./authpass/_tools/linux/install_clang.sh
+    # Builds the helper for Chrome, see build_host.sh.
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
     - name: ci-install-deps
       env:
         SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}

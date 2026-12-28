@@ -4,10 +4,8 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
-// Match the Material library used by AuthPassApp and its navigator.
-// ignore: deprecated_member_use
-import 'package:flutter/material.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Covers the entire navigator, including pending dialogs and deep links.
@@ -29,8 +27,20 @@ class AndroidVaultLockState extends State<AndroidVaultLock> {
   final _credentials = AndroidCredentialLock();
   int? _token;
 
+  /// The vaults can stay open behind the lock.
+  late final VoidCallback _releaseChanges;
+
+  @override
+  void initState() {
+    super.initState();
+    _releaseChanges = context.read<KdbxBloc>().holdChangesWhile(
+      () => _token != null,
+    );
+  }
+
   @override
   void dispose() {
+    _releaseChanges();
     _credentials.dispose();
     super.dispose();
   }
@@ -101,17 +111,23 @@ class AndroidVaultLockState extends State<AndroidVaultLock> {
           // Undo actions) on its own offstage scaffolds.
           ScaffoldMessenger(
             child: HeroControllerScope.none(
-              child: Navigator(
-                key: ValueKey(token),
-                onGenerateRoute: (_) => MaterialPageRoute<void>(
-                  builder: (_) => _ResumeDrafts(
-                    token: token,
-                    resume: () {
-                      if (mounted && _token == token) {
-                        setState(() => _token = null);
-                        _credentials.resume();
-                      }
-                    },
+              // MainActivity blocks Back on this screen. Android must not hear
+              // that there is nothing to pop here, because it would still
+              // believe that after resuming, and close the app on Back.
+              child: NotificationListener<NavigationNotification>(
+                onNotification: (_) => true,
+                child: Navigator(
+                  key: ValueKey(token),
+                  onGenerateRoute: (_) => MaterialPageRoute<void>(
+                    builder: (_) => _ResumeDrafts(
+                      token: token,
+                      resume: () {
+                        if (mounted && _token == token) {
+                          setState(() => _token = null);
+                          _credentials.resume();
+                        }
+                      },
+                    ),
                   ),
                 ),
               ),

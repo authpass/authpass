@@ -1,4 +1,4 @@
-import 'dart:io' show Platform;
+import 'dart:io' show File, Platform;
 
 import 'package:logging/logging.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
@@ -10,6 +10,11 @@ final _logger = Logger('platform');
 /// we do this ourselves so we do not have to depend on flutter for this file.
 const bool _kIsWeb = authPassIsWeb;
 
+/// For texts with "this phone" or "this computer".
+@NonNls
+String get thisDevice =>
+    AuthPassPlatform.isAndroid || AuthPassPlatform.isIOS ? 'phone' : 'other';
+
 class AuthPassPlatform {
   static final Map<String, String> environment = _kIsWeb
       ? const {}
@@ -20,6 +25,22 @@ class AuthPassPlatform {
 
   static bool get isWeb => _kIsWeb;
   static bool get isLinux => !_kIsWeb && Platform.isLinux;
+
+  /// Whether this is a Snap or a Flatpak. They can't reach the folders and
+  /// programs outside of their own package.
+  @NonNls
+  static final bool isConfinedLinux = isLinux && (_isSnap || _isFlatpak);
+
+  // Programs started by a Snap, like a terminal, inherit its environment.
+  @NonNls
+  static bool get _isSnap {
+    final snap = environment['SNAP'];
+    return snap != null && Platform.resolvedExecutable.startsWith('$snap/');
+  }
+
+  @NonNls
+  static bool get _isFlatpak => File('/.flatpak-info').existsSync();
+
   static bool get isWindows => !_kIsWeb && Platform.isWindows;
   @NonNls
   static final bool isWindowsWinAutoUpdate =

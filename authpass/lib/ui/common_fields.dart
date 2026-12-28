@@ -1,9 +1,10 @@
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/entry_field_draft.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:collection/collection.dart' show IterableExtension;
-import 'package:flutter/material.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
 
 class CommonField {
   CommonField({
@@ -15,7 +16,7 @@ class CommonField {
     this.autocorrect = false,
     this.enableSuggestions = false,
     this.textCapitalization = TextCapitalization.none,
-    this.icon = Icons.label_outline,
+    this.icon = AppIcons.field,
     this.showByDefault = true,
     this.legacy = false,
   });
@@ -55,7 +56,7 @@ class CommonFields {
           key: KdbxKeyCommon.TITLE,
           displayName: loc.fieldTitle,
           includeInSearch: true,
-          icon: Icons.label,
+          icon: AppIcons.field,
           autocorrect: true,
           enableSuggestions: true,
           textCapitalization: TextCapitalization.sentences,
@@ -65,46 +66,51 @@ class CommonFields {
           displayName: loc.fieldWebsite,
           includeInSearch: true,
           keyboardType: TextInputType.url,
-          icon: Icons.link,
+          icon: AppIcons.link,
         ),
         CommonField(
           key: KdbxKeyCommon.USER_NAME,
           displayName: loc.fieldUserName,
           includeInSearch: true,
           keyboardType: TextInputType.emailAddress,
-          icon: Icons.account_circle,
+          icon: AppIcons.user,
         ),
         CommonField(
           key: KdbxKeyCommon.PASSWORD,
           displayName: loc.fieldPassword,
           protect: true,
           keyboardType: TextInputType.visiblePassword,
-          icon: Icons.lock,
+          icon: AppIcons.key,
         ),
         CommonField(
           key: KdbxTotp.otp,
           displayName: loc.fieldTotp,
-          icon: Icons.watch_later,
+          icon: AppIcons.time,
           protect: true,
           showByDefault: false,
         ),
         CommonField(
           key: KdbxTotp.legacy,
           displayName: loc.fieldTotp,
-          icon: Icons.watch_later,
+          icon: AppIcons.time,
           protect: true,
           showByDefault: false,
           legacy: true,
+        ),
+        CommonField(
+          key: _notes,
+          displayName: loc.fieldNotes,
+          keyboardType: TextInputType.multiline,
+          icon: AppIcons.field,
+          autocorrect: true,
+          enableSuggestions: true,
+          textCapitalization: TextCapitalization.sentences,
         ),
       ] {
     assert(fields.map((f) => f.key).toSet().length == fields.length);
   }
 
-  static final defaultSearchFields = {
-    KdbxKeyCommon.TITLE,
-    KdbxKeyCommon.URL,
-    KdbxKeyCommon.USER_NAME,
-  };
+  static final _notes = KdbxKey('Notes'); // NON-NLS
 
   CommonField get title => _fieldByKey(KdbxKeyCommon.TITLE);
 
@@ -128,6 +134,8 @@ class CommonFields {
   /// If an entry has both, both are listed, and copying the TOTP code
   /// prefers [otp].
   CommonField get otpAuthLegacy => _fieldByKey(KdbxTotp.legacy);
+
+  CommonField get notes => _fieldByKey(_notes);
 
   /// Stores the otpauth:// [url] in the standard [otp] field of [entry] and
   /// drops a legacy field, so re-adding TOTP replaces (and migrates) the old
@@ -160,6 +168,12 @@ class CommonFields {
       this[key] != null;
 
   bool isTotp(KdbxKey key) => KdbxTotp.fields.contains(key);
+
+  /// Whether [value] of the field [key] is a secret, so that a preview of what
+  /// was copied must not show it. A password and a token always are, even if
+  /// another app stored them without protection.
+  bool isSecret(KdbxKey key, StringValue? value) =>
+      key == password.key || isTotp(key) || value is ProtectedValue;
 
   CommonField? operator [](KdbxKey key) =>
       fields.firstWhereOrNull((f) => f.key == key);

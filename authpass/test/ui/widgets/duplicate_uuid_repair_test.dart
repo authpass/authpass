@@ -5,9 +5,9 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/widgets/duplicate_uuid_repair.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -444,7 +444,7 @@ void main() {
     expect(find.text(loc.duplicateEntriesRepairedMessage(1)), findsOneWidget);
   });
 
-  testWidgets('and asks again if the unlock took the dialog with it', (
+  testWidgets('and waits while the user opens another one', (
     tester,
   ) async {
     final navigatorKey = GlobalKey<NavigatorState>();
@@ -470,10 +470,10 @@ void main() {
     // quick unlock writes to the keystore, the autofill mirror reads files and
     // the keychain - so frames are produced before the unlock flow navigates,
     // and the watcher under the select file screen is still active when one
-    // arrives. So it asks, and it is too early.
+    // arrives. It would be too early to ask.
     bloc.open(source, file);
     await tester.pumpAndSettle();
-    expect(find.text(loc.duplicateEntriesDialogTitle), findsOneWidget);
+    expect(find.text(loc.duplicateEntriesDialogTitle), findsNothing);
 
     unawaited(
       navigatorKey.currentState!.pushAndRemoveUntil(
@@ -483,18 +483,55 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(
-      find.text(loc.duplicateEntriesDialogTitle),
-      findsOneWidget,
-      reason:
-          'that dialog went with the route stack, so ask again rather '
-          'than treating silence as "Not now"',
-    );
+    expect(find.text(loc.duplicateEntriesDialogTitle), findsOneWidget);
     await tester.tap(find.text(loc.duplicateEntriesRepairAction));
     await tester.pumpAndSettle();
 
     expect(bloc.repairCalls, [file]);
   });
+
+  testWidgets(
+    'and asks again if its page was replaced together with the dialog',
+    (
+      tester,
+    ) async {
+      final navigatorKey = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigatorKey,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales:
+              const [Locale('en')] + AppLocalizations.supportedLocales,
+          home: _watched(bloc, 'db1'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      bloc.open(source, file);
+      await tester.pumpAndSettle();
+      expect(find.text(loc.duplicateEntriesDialogTitle), findsOneWidget);
+
+      unawaited(
+        navigatorKey.currentState!.pushAndRemoveUntil(
+          MaterialPageRoute<void>(builder: (context) => _watched(bloc, 'db2')),
+          (route) => false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(loc.duplicateEntriesDialogTitle),
+        findsOneWidget,
+        reason:
+            'that dialog went with the route stack, so ask again rather '
+            'than treating silence as "Not now"',
+      );
+      await tester.tap(find.text(loc.duplicateEntriesRepairAction));
+      await tester.pumpAndSettle();
+
+      expect(bloc.repairCalls, [file]);
+    },
+  );
 
   testWidgets('but a question the user dismisses stays dismissed', (
     tester,

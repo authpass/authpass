@@ -82,6 +82,42 @@ class VmTests(unittest.TestCase):
         aws.assert_called_once_with("eu-north-1", "ec2", "describe-instances",
                                     "--instance-ids", "i-example")
 
+    @patch.dict(machine.os.environ, {"AWS_PROFILE": "tests"})
+    @patch.object(machine.time, "sleep")
+    @patch.object(machine.time, "time")
+    @patch.object(machine, "aws")
+    def test_commands_use_the_role_and_renew_it(self, aws, clock, _sleep):
+        sent = []
+
+        def reply(_region, _service, action, *args, env=None):
+            if action == "assume-role":
+                self.assertIsNone(env)
+                self.assertIn("arn:aws:iam::123456789012:role/AuthPassTestMachineCommands", args)
+                key = "key" + str(len(sent))
+                return {"Credentials": {"AccessKeyId": key, "SecretAccessKey": "s", "SessionToken": "t"}}
+            self.assertNotIn("AWS_PROFILE", env)
+            sent.append((action, env["AWS_ACCESS_KEY_ID"]))
+            return {"Command": {"CommandId": "1"}, "Status": "Success", "StandardOutputContent": "ok"}
+
+        aws.side_effect = reply
+        with patch.object(machine, "commands_role", machine.CommandsRole()):
+            for now in (1000, 2000, 1000 + 46 * 60):
+                clock.return_value = now
+                self.assertEqual(machine.command(self.state, "i-example", "date"), "ok")
+        self.assertEqual([key for _, key in sent], ["key0"] * 4 + ["key4"] * 2)
+
+    @patch("builtins.print")
+    @patch.object(machine, "aws")
+    def test_commands_without_the_role(self, aws, _print):
+        aws.side_effect = RuntimeError("An error occurred (AccessDenied) when calling AssumeRole")
+        role = machine.CommandsRole()
+        self.assertIsNone(role.environment(self.state))
+        self.assertIsNone(role.environment(self.state))
+        self.assertEqual(aws.call_count, 1)
+        aws.side_effect = RuntimeError("Could not connect to the endpoint")
+        with self.assertRaisesRegex(RuntimeError, "connect"):
+            machine.CommandsRole().environment(self.state)
+
     @patch.object(machine, "wait_ready", side_effect=TimeoutError("no desktop"))
     @patch.object(machine, "destroy")
     @patch.object(machine, "aws")

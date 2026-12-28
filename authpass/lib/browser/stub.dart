@@ -6,3 +6,6 @@ Widget attach(
   GlobalKey<NavigatorState> navigator,
   Widget app,
 ) => app;
+
+/// Only a Mac opens this page without Chrome.
+Widget autofillPanel({required bool chromeFailed}) => const SizedBox.shrink();

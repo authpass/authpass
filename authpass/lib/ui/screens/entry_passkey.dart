@@ -1,9 +1,11 @@
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/ui/screens/entry_form.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
-import 'package:flutter/material.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// What the entry details show of a passkey. Never holds its key or ids.
 class EntryPasskey {
@@ -40,6 +42,43 @@ class EntryPasskey {
   final String username;
 }
 
+/// Explains what [passkey] is and what it is for.
+Future<void> showPasskeyInfo(
+  BuildContext context,
+  EntryPasskey passkey,
+) => showDialog<void>(
+  context: context,
+  routeSettings: const RouteSettings(name: '/dialog/passkeyInfo'),
+  builder: (context) {
+    final loc = AppLocalizations.of(context);
+    final site = passkey.site;
+    return AlertDialog(
+      scrollable: true,
+      title: Text(loc.entryPasskeyInfoTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 16,
+        children: [
+          Text(loc.entryPasskeyInfoBody),
+          Text(
+            site == null
+                ? loc.entryPasskeyUnreadable
+                : loc.entryPasskeyInfoSite(site),
+          ),
+          Text(loc.entryPasskeyInfoAccounts),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(MaterialLocalizations.of(context).okButtonLabel),
+        ),
+      ],
+    );
+  },
+);
+
 /// Read-only row for the passkey of an entry.
 class EntryPasskeyRow extends StatelessWidget {
   const EntryPasskeyRow({
@@ -68,93 +107,31 @@ class EntryPasskeyRow extends StatelessWidget {
     }
   }
 
-  Future<void> _showInfo(BuildContext context) => showDialog<void>(
-    context: context,
-    routeSettings: const RouteSettings(name: '/dialog/passkeyInfo'),
-    builder: (context) {
-      final loc = AppLocalizations.of(context);
-      final site = passkey.site;
-      return AlertDialog(
-        scrollable: true,
-        title: Text(loc.entryPasskeyInfoTitle),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 16,
-          children: [
-            Text(loc.entryPasskeyInfoBody),
-            Text(
-              site == null
-                  ? loc.entryPasskeyUnreadable
-                  : loc.entryPasskeyInfoSite(site),
-            ),
-            Text(loc.entryPasskeyInfoAccounts),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(MaterialLocalizations.of(context).okButtonLabel),
-          ),
-        ],
-      );
-    },
-  );
-
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final site = passkey.site;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: [
-          Expanded(
-            child: MergeSemantics(
-              child: Stack(
-                children: [
-                  InputDecorator(
-                    decoration: InputDecoration(
-                      filled: true,
-                      prefixIcon: const Icon(Icons.key),
-                      suffixIcon: const Icon(Icons.info_outline),
-                      labelText: loc.entryPasskeyLabel,
-                    ),
-                    child: DefaultTextStyle.merge(
-                      // The text size of the other fields.
-                      style: Theme.of(context).textTheme.bodyLarge,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(site ?? loc.entryPasskeyUnreadable),
-                          if (passkey.username.isNotEmpty) ...[
-                            Text(passkey.username),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                  // On top, because the fill would cover the tap highlight.
-                  Positioned.fill(
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: InkWell(onTap: () => _showInfo(context)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          // As wide as the menu of the other fields.
-          SizedBox.square(
-            dimension: 48,
-            child: IconButton(
-              icon: const Icon(Icons.delete),
-              tooltip: loc.entryPasskeyRemoveAction,
-              onPressed: () => _confirmRemove(context),
-            ),
-          ),
-        ],
+    return EntryFormPart(
+      label: loc.entryPasskeyLabel,
+      trailing: IconButton(
+        icon: const Icon(AppIcons.delete),
+        tooltip: loc.entryPasskeyRemoveAction,
+        onPressed: () => _confirmRemove(context),
+      ),
+      child: EntryPickBox(
+        label: loc.entryPasskeyLabel,
+        icon: AppIcons.passkey,
+        trailing: AppIcons.info,
+        onTap: () => showPasskeyInfo(context, passkey),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(site ?? loc.entryPasskeyUnreadable),
+            if (passkey.username.isNotEmpty) ...[
+              Text(passkey.username),
+            ],
+          ],
+        ),
       ),
     );
   }

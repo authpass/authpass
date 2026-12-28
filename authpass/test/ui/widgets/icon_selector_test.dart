@@ -12,13 +12,14 @@ import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/icon_selector.dart';
 import 'package:authpass/utils/cache_manager.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:clock/clock.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
 
@@ -131,7 +132,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: ThemeData(
-            primaryColor: _iconColor,
+            colorScheme: const ColorScheme.light(primary: _iconColor),
             cardTheme: const CardThemeData(color: Colors.white),
           ),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -216,6 +217,24 @@ void main() {
     );
   }
 
+  testWidgets('the request for a website icon has no login', (tester) async {
+    entry.setString(
+      EntryViewModel.websiteKey,
+      PlainValue('https://alex:secret@example.com:8443/a?b=c'),
+    );
+    await pumpIcon(
+      tester,
+      SelectedIcon.fromObject(entry),
+      fetchWebsiteIcons: true,
+    );
+    final image = tester.widget<CachedNetworkImage>(
+      find.byType(CachedNetworkImage),
+    );
+    expect(Uri.parse(image.imageUrl).queryParameters, {
+      'url': 'https://example.com:8443/',
+    });
+  });
+
   for (final (fetchWebsiteIcons, description) in [
     (true, 'in the box of a website icon which failed to load'),
     (false, 'without website icons'),
@@ -233,8 +252,8 @@ void main() {
         );
         final icon = await paintedIcon(tester);
         // Antialiased edges can add a pixel on either side.
-        expect(icon.width, moreOrLessEquals(48, epsilon: 2));
-        expect(icon.height, moreOrLessEquals(48, epsilon: 2));
+        expect(icon.width, moreOrLessEquals(46, epsilon: 2));
+        expect(icon.height, moreOrLessEquals(24, epsilon: 2));
         expectCentered(tester, icon, reason: 'default');
       });
 
@@ -274,9 +293,8 @@ void main() {
           textScale: 2,
         );
         final icon = await paintedIcon(tester);
-        final room = fetchWebsiteIcons ? 56.0 : 64.0;
-        expect(icon.width, moreOrLessEquals(room, epsilon: 2));
-        expect(icon.height, moreOrLessEquals(room, epsilon: 2));
+        expect(icon.width, moreOrLessEquals(46, epsilon: 2));
+        expect(icon.height, moreOrLessEquals(24, epsilon: 2));
         expectCentered(tester, icon, reason: 'large font');
       });
 

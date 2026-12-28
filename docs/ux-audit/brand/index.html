@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AuthPass logo and colors</title>
+<meta name="claude:search" content="Logo and color experiments for the AuthPass password manager. Compares today's three-band key with three redrawn versions at real icon sizes, and today's colors with three palettes on list and entry screens in light and dark. A picker combines any logo with any palette. Includes two blind reviews, contrast values and a recommendation. Also: brand refresh, app icon options, corporate identity.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oxanium:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#12131f);--ink:light-dark(#181a33,#e9eaf6);--soft:light-dark(#565a78,#a9adcb);--line:light-dark(#dddfee,#2d3049);--tint:light-dark(#eff0fc,#1c1e30);--pri:light-dark(#4a52ae,#b4bbfb);--onp:light-dark(#fff,#1a1e55);--deep:#20245c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Oxanium,Inter,sans-serif;font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.6vw,52px)}h2{font-size:clamp(26px,3.2vw,38px)}h3{font-size:20px}
+p{margin:0;max-width:66ch}svg{display:block;flex:none;max-width:100%}
+.band{padding:clamp(32px,5vw,68px) max(5vw,16px)}
+.in{width:100%;max-width:1240px;margin:auto;display:grid;gap:28px}
+.deep{background:var(--deep);color:#fff}.tint{background:var(--tint)}
+.lead{font-size:18px}.soft{color:var(--soft)}
+:focus-visible{outline:3px solid #8d95ee;outline-offset:2px}
+
+.hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:center}
+.hero>div:first-child{display:grid;gap:20px}
+.hero ul{margin:0;padding-left:20px;display:grid;gap:8px}
+.hero .pic{display:grid;justify-items:center;gap:26px}
+.hero .pic>svg{width:min(100%,430px);height:auto;margin:-12% 0}
+.word{font:600 clamp(34px,5vw,56px)/1 Oxanium,sans-serif}
+
+.pick{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:40px;align-items:start}
+.ctl{display:grid;gap:22px}
+.ctl fieldset{border:0;margin:0;padding:0;display:grid;gap:8px}
+.ctl legend{font-weight:600;padding:0 0 8px}
+.ctl button{font:500 16px/1.3 Inter,sans-serif;display:flex;align-items:center;gap:14px;min-height:52px;padding:6px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);cursor:pointer;text-align:left}
+.ctl button[aria-pressed=true]{background:var(--pri);color:var(--onp);border-color:var(--pri)}
+.ctl .sw{display:flex;border-radius:6px;overflow:hidden;flex:none;outline:2px solid #fff}
+.ctl .sw i{width:16px;height:26px}
+.ctl .ic{background:#fff;border-radius:7px;padding:2px 4px}
+.ctl .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ctl .two button{justify-content:center}
+.stage{display:grid;gap:22px}
+.phones{display:flex;gap:22px;flex-wrap:wrap;justify-content:space-evenly}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:20px 30px;padding:20px 24px;border-radius:18px;border:1px solid var(--line)}
+.tile{display:grid;place-items:center;border-radius:22.5%;flex:none}
+
+.logo{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:20px 40px;padding-top:28px;border-top:1px solid var(--line);align-items:center}
+.logo .big{background:#fff;border-radius:18px;display:grid;place-items:center;border:1px solid var(--line);aspect-ratio:1.25}
+.sizes{display:flex;flex-wrap:wrap;gap:18px 28px;align-items:end}
+.sizes figure{margin:0;display:grid;gap:8px;justify-items:center;font-size:13px;color:var(--soft)}
+.sizes .wh{background:#fff;border-radius:10px;padding:8px;border:1px solid var(--line)}
+canvas{image-rendering:pixelated;display:block;width:112px;height:112px}
+.logo .tx{display:grid;gap:16px}
+
+.pal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 24px}
+.pal>div{display:grid;gap:12px;align-content:start}
+.bars{border-radius:14px;overflow:hidden;font:500 14px/1 "JetBrains Mono",monospace}
+.bars div{padding:17px 16px}.bars .dk{display:flex}.bars .dk div{flex:1;padding:14px 0;text-align:center;font-size:13px}
+
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:12px 16px 12px 0;border-top:1px solid var(--line);vertical-align:top}
+thead th{border:0;font-weight:600;color:var(--soft);font-size:15px}
+.n{font:600 22px/1.2 Oxanium,sans-serif}.n.one{color:var(--pri)}
+.scroll{overflow-x:auto}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 48px;align-items:start}
+.roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.roles div{border-radius:12px;padding:14px;font-size:14px;line-height:1.35;border:1px solid var(--line)}
+.roles b{display:block}.roles code{font:500 13px "JetBrains Mono",monospace}
+ol.next{margin:0;padding-left:22px;display:grid;gap:12px}
+@media(max-width:900px){.hero,.pick,.cols{grid-template-columns:minmax(0,1fr)}.pal{grid-template-columns:repeat(2,minmax(0,1fr))}.hero .pic{order:-1}.hero .pic>svg{width:min(70%,300px)}}
+@media(max-width:620px){.logo{grid-template-columns:minmax(0,1fr)}.logo .big{max-width:230px;width:100%}.phones{justify-content:center}table{font-size:14px}th,td{padding-right:10px}}
+@media(max-width:380px){.pal{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+
+<header class="band deep"><div class="in hero">
+  <div>
+    <h1>Keep the key. Redraw its details and sort its colors.</h1>
+    <p class="lead">AuthPass does not need a new logo. The three-band key is worth keeping, but its teeth blur in small icons, and the grey band makes it look dated.</p>
+    <ul>
+      <li>Use the tidied key, with its own simpler drawing for 24 px and below.</li>
+      <li>The colors are decided: "Indigo in order", three clear steps of today's indigo with separate shades for dark mode.</li>
+      <li>Two blind reviews, by Fable and Gemini, both put this palette first.</li>
+    </ul>
+  </div>
+  <div class="pic" id="hero"></div>
+</div></header>
+
+<section class="band tint"><div class="in">
+  <h2>Try the combinations</h2>
+  <div class="pick">
+    <div class="ctl">
+      <fieldset><legend>Logo</legend><div id="cl" style="display:grid;gap:8px"></div></fieldset>
+      <fieldset><legend>Colors</legend><div id="cp" style="display:grid;gap:8px"></div></fieldset>
+      <fieldset><legend>Mode</legend><div id="cm" class="two"></div></fieldset>
+    </div>
+    <div class="stage" id="stage" aria-live="polite"></div>
+  </div>
+  <p class="soft">The screens are simplified mock-ups with made-up logins. The entry repeats the three bands of the key.</p>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>Today's key loses its teeth in small icons</h2>
+  <p class="lead">All versions are shown in the recommended colors, so only the drawing differs. The enlarged square is the 16 px icon as the browser draws it. The Mac icon in use today does worse than shown here, because its dark outline leaves stray pixels.</p>
+  <div id="logos" class="in"></div>
+</div></section>
+
+<section class="band tint"><div class="in">
+  <h2>Three palettes next to today's</h2>
+  <p class="lead">The large fields are the three bands in light mode, the row below them is dark mode.</p>
+  <div class="pal" id="pals"></div>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>What two independent reviewers said</h2>
+  <p class="lead">Fable and Gemini got the same unnamed pictures and the same questions. They were not told which versions are in use today or which one I prefer. The numbers are places.</p>
+  <div class="cols">
+    <table><thead><tr><th>Logo</th><th>Fable</th><th>Gemini</th></tr></thead><tbody id="rl"></tbody></table>
+    <table><thead><tr><th>Colors</th><th>Fable</th><th>Gemini</th></tr></thead><tbody id="rp"></tbody></table>
+  </div>
+  <div class="cols">
+    <p><b>Where they agree:</b> the indigo steps are calm and readable in both modes. The teal band looks like "success" and not like a code. The key needs simpler teeth at small sizes. "Compact key" and "Three bars" remind them of a clamp, a hammer or a toy gun.</p>
+    <p><b>Where they differ:</b> Gemini prefers today's outline because it reads most clearly as a key. Fable prefers the tidied one because its teeth survive at 16 px. The two outlines are close, and the small version below 24 px was drawn after the reviews to settle this point. Nobody has reviewed it yet.</p>
+  </div>
+  <p>Neither found a close copy of another password manager. Both mentioned Proton Pass and Bitwarden as similar in mood, with low confidence. This is not a trademark search.</p>
+</div></section>
+
+<section class="band tint"><div class="in">
+  <h2>The recommended colors in detail</h2>
+  <p class="lead">Contrast is measured against the page background. Text needs at least 4.5:1, icons and control borders at least 3:1.</p>
+  <div class="cols"><div><h3 style="margin-bottom:14px">Light</h3><div class="roles" id="tl"></div></div><div><h3 style="margin-bottom:14px">Dark</h3><div class="roles" id="td"></div></div></div>
+  <p>The light middle band is weak on white, as it is today. In the app it always carries dark text and a dark button, and in the logo the two darker bands hold the shape.</p>
+</div></section>
+
+<section class="band deep"><div class="in">
+  <h2>What I would do next</h2>
+  <ol class="next lead">
+    <li>Bring the chosen palette into the app, in the "Colors, type and icons" step of the redesign. It does not depend on the logo.</li>
+    <li>Show today's key, the tidied key and the small version to a few users, on a real phone home screen and in a Windows taskbar.</li>
+    <li>If the tidied key wins, change it everywhere in one release: app icons on all platforms, store listings, website and browser extension.</li>
+  </ol>
+  <p>Not checked: iPhone tinted and clear icons, Android themed icons, print, and the wordmark. The name in the header is set in the font Oxanium, not drawn.</p>
+</div></section>
+
+<script src="brand.js"></script>
+<script src="mock.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i);
+document.head.append(Object.assign(document.createElement('style'), { textContent: mockCss }));
+const cut = (id, size) => id === 'tidy' && size <= 24 ? 'small' : id;
+const tile = (id, pal, size) => `<div class="tile" style="width:${size}px;height:${size}px;background:${PALETTES[pal].tile.bg};${PALETTES[pal].tile.bg === '#FFFFFF' ? 'outline:1px solid #cfd2e6' : ''}">${logoSvg(cut(id, size), PALETTES[pal].tile.k, Math.round(size * .8))}</div>`;
+
+$('hero').innerHTML = logoSvg('tidy', PALETTES.indigo.tile.k, 430, 'Tidied AuthPass key') + '<div class="word">AuthPass</div>';
+
+const names = ['tidy', 'today', 'compact', 'bars'], pals = ['indigo', 'today', 'vivid', 'teal'];
+const S = { logo: 'tidy', pal: 'indigo', mode: 'light' };
+const btn = (k, v, on, body) => `<button type="button" id="b-${k}-${v}" data-k="${k}" data-v="${v}" aria-pressed="${on}">${body}</button>`;
+const draw = () => {
+  $('cl').innerHTML = names.map(n => btn('logo', n, S.logo === n, `<span class="ic">${logoSvg(n, PALETTES.indigo.light.k, 34)}</span>${LOGOS[n].name}`)).join('');
+  $('cp').innerHTML = pals.map(n => btn('pal', n, S.pal === n, `<span class="sw">${PALETTES[n].light.k.map(c => `<i style="background:${c}"></i>`).join('')}</span>${PALETTES[n].name}`)).join('');
+  $('cm').innerHTML = ['light', 'dark'].map(m => btn('mode', m, S.mode === m, m === 'light' ? 'Light' : 'Dark')).join('');
+  const t = PALETTES[S.pal][S.mode];
+  $('stage').innerHTML = `<div class="strip" style="background:${t.bg};color:${t.text};border-color:${t.line}">${logoSvg(S.logo, t.k, 104)}${tile(S.logo, S.pal, 88)}${[48, 32, 24, 16].map(s => logoSvg(cut(S.logo, s), t.k, s)).join('')}</div><div class="phones">${mockList(S.pal, S.mode, S.logo)}${mockEntry(S.pal, S.mode, S.logo)}</div>`;
+};
+document.querySelector('.ctl').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  S[b.dataset.k] = b.dataset.v;
+  const id = b.id;
+  draw();
+  $(id).focus();
+});
+draw();
+
+const notes = {
+  today: 'The teeth and the notch between them are one pixel wide at 16 px. The corners on the left are round, those on the right are sharp.',
+  tidy: 'The same outline with even corners and wider teeth. The key now ends in a tooth.',
+  small: 'For 24 px and below: a thicker shaft and one tooth, so its straight edges sit on full pixels at 16 px.',
+  compact: 'Three equal bands and one tooth. Sturdy when small, but heavy, and closer to a tool than to a key.',
+  bars: 'The bands come apart, so it would work in one color. It no longer reads clearly as a key.',
+};
+const K = PALETTES.indigo;
+$('logos').innerHTML = ['today', 'tidy', 'small', 'compact', 'bars'].map(n => `<div class="logo"><div class="big">${logoSvg(n, K.light.k, 170, LOGOS[n].name)}</div><div class="tx"><div><h3>${LOGOS[n].name}</h3><p class="soft" style="margin-top:6px">${notes[n]}</p></div><div class="sizes">
+<figure><div class="wh"><canvas width="16" height="16" data-l="${n}"></canvas></div>16 px, enlarged</figure>
+${[16, 24, 32, 48].map(s => `<figure><div class="wh">${logoSvg(n, K.light.k, s)}</div>${s} px</figure>`).join('')}
+<figure><div class="wh">${logoSvg(n, ['#111', '#111', '#111'], 64)}</div>One color</figure>
+<figure><div class="tile" style="width:88px;height:88px;background:${K.tile.bg}">${logoSvg(n, K.tile.k, 70)}</div>App icon</figure></div></div></div>`).join('');
+for (const c of document.querySelectorAll('canvas')) {
+  const img = new Image();
+  img.onload = () => c.getContext('2d').drawImage(img, 0, 0, 16, 16);
+  img.src = 'data:image/svg+xml,' + encodeURIComponent(logoSvg(c.dataset.l, K.light.k, 16).replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'));
+}
+
+const why = {
+  today: 'The grey band looks switched off, which is wrong for a live code. The same indigo is used in both modes and is too dark for text on black.',
+  indigo: 'Today\'s indigo in three steps: middle, light, dark. Dark mode gets lighter shades.',
+  vivid: 'More energy and a modern look, but closer to other tech brands and harsher in dark mode.',
+  teal: 'The code gets its own color. Both reviewers read it as "success", so it can mislead.',
+};
+$('pals').innerHTML = pals.map(n => { const l = PALETTES[n].light, d = PALETTES[n].dark; return `<div><h3>${PALETTES[n].name}</h3><div class="bars">${l.k.map((c, i) => `<div style="background:${c};color:${l.on[i]}">${c}</div>`).join('')}<div class="dk" style="padding:0">${d.k.map((c, i) => `<div style="background:${c};color:${d.on[i]}">${c.slice(1)}</div>`).join('')}</div></div><p>${why[n]}</p></div>`; }).join('');
+
+const rank = (id, rows) => { $(id).innerHTML = rows.map(([n, a, b]) => `<tr><td><b>${n}</b></td>${[a, b].map(v => `<td class="n ${v === 1 ? 'one' : ''}">${v}</td>`).join('')}</tr>`).join(''); };
+rank('rl', [['Tidy key', 1, 2], ['Today', 2, 1], ['Compact key', 3, 4], ['Three bars', 4, 3]]);
+rank('rp', [['Indigo in order', 1, 1], ['Vivid indigo', 2, 3], ['Today', 4, 2], ['Indigo and teal', 3, 4]]);
+
+const roles = (id, t) => {
+  const r = (n, c, on) => `<div style="background:${c};color:${on}"><b>${n}</b><code>${c}</code>${c === t.bg ? '' : `<br>${contrast(c, t.bg).toFixed(1)}:1`}</div>`;
+  $(id).innerHTML = r('Background', t.bg, t.text) + r('Text', t.text, t.bg) + r('Secondary text', t.soft, t.bg) + r('Buttons and links', t.primary, t.onp)
+    + r('Top band', t.k[0], t.on[0]) + r('Middle band', t.k[1], t.on[1]) + r('Bottom band', t.k[2], t.on[2]) + `<div style="background:${t.tint};color:${t.text}"><b>Panels and fields</b><code>${t.tint}</code></div>`;
+};
+roles('tl', K.light);
+roles('td', K.dark);
+}
+</script>
+</body>
+</html>

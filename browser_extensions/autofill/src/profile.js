@@ -4,7 +4,7 @@ const bytes = text => new TextEncoder().encode(text);
 const encode = data => btoa(String.fromCharCode(...new Uint8Array(data)));
 const decode = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
 
-async function profileStore(value) {
+async function profileStore(value, key = 'human') {
   const db = await new Promise((resolve, reject) => {
     const request = indexedDB.open('authpass-demo', 1);
     request.onupgradeneeded = () => request.result.createObjectStore('profiles');
@@ -17,13 +17,27 @@ async function profileStore(value) {
       const store = tx.objectStore('profiles');
       // One human pairing per demo extension and Chrome profile. The run ID
       // changes on every launch and belongs only in the signed requests.
-      const request = value ? store.put(value, 'human') : store.get('human');
+      const request = value ? store.put(value, key) : store.get(key);
       tx.oncomplete = () => resolve(request.result);
       tx.onabort = () => reject(new Error('Profile unavailable'));
     });
   } finally {
     db.close();
   }
+}
+
+// Whether AuthPass can sign in with passkeys on this computer, as far as we
+// know, and the hosts where the user prefers Chrome. Only the worker writes it.
+let changing = Promise.resolve();
+async function passkeySettings(change) {
+  const read = async () => ({ available: false, chrome: [], ...await profileStore(undefined, 'passkeys') });
+  if (!change) return read();
+  // One after the other, so that none gets lost.
+  changing = changing.catch(() => {}).then(async () => {
+    const current = await read();
+    await profileStore({ ...current, ...change(current) }, 'passkeys');
+  });
+  return changing;
 }
 
 class IncompatibleBridge extends Error {}
@@ -44,16 +58,68 @@ async function discoverRun() {
   return reply.run;
 }
 
+// Starts AuthPass. Only call this right after a click, never because a page
+// loads. The helpers of older versions can't do it, and leave it closed.
+async function startApp() {
+  const { started } = await chrome.runtime.sendNativeMessage('app.authpass.demo', { start: true });
+  if (started !== true) throw Error('AuthPass unavailable');
+}
+
+// Waits until the AuthPass that just started answers, as long as wanted() says
+// so. It can also run without answering, so don't wait forever, also not for a
+// single reply.
+async function startedRun(wanted) {
+  for (const end = Date.now() + 30000; Date.now() < end;) {
+    await new Promise(resolve => setTimeout(resolve, 500));
+    if (!wanted()) break;
+    let timer;
+    try {
+      return await Promise.race([discoverRun(), new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Error('AuthPass unavailable')), end - Date.now());
+      })]);
+    } catch (error) {
+      if (error instanceof IncompatibleBridge) throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw Error('AuthPass unavailable');
+}
+
+// AuthPass has to fix its key before it sees ours. Without that, a program in
+// between could pick keys that make both sides show the same code. Never fall
+// back to pairing without the commitment, whoever claims to need it.
+async function pairingOffer() {
+  const run = await discoverRun();
+  let reply;
+  try {
+    reply = await chrome.runtime.sendNativeMessage('app.authpass.demo', { discover: true, pairing: 2 });
+  } catch {
+    // It just answered. An AuthPass from before the commitment stays silent.
+    throw new IncompatibleBridge();
+  }
+  // Without a commitment, AuthPass isn't waiting for Chrome.
+  if (reply?.run !== run || typeof reply.commitment !== 'string') throw Error();
+  return { run, commitment: reply.commitment };
+}
+
+async function checkCommitment({ run, commitment }, app) {
+  const promise = await crypto.subtle.digest('SHA-256', bytes(['AuthPass pairing 2', run, app].join('\n')));
+  if (typeof app !== 'string' || encode(promise) !== commitment) throw Error();
+}
+
 // Chrome updates copies from the store by itself, but not one that somebody
 // installed by hand. Give AuthPass its version, so it can say when to update.
 const manualVersion = Promise.resolve(chrome.management?.getSelf()).then(
   self => self?.installType === 'development' ? chrome.runtime.getManifest().version : undefined,
   () => undefined);
 
-async function signedRequest(profile, step, origin = DEMO_ORIGIN, nonce = crypto.randomUUID(), run) {
+// The origins above an embedded page go along only if there are any. AuthPass
+// 1.10.0 and earlier refuse such a request.
+async function signedRequest(profile, step, origin = DEMO_ORIGIN, nonce = crypto.randomUUID(), run, above, options) {
   const body = JSON.stringify({
     run: run ?? await discoverRun(), app: profile.app, origin, step, nonce,
-    manual: await manualVersion,
+    manual: await manualVersion, above, options,
   });
   const signature = await crypto.subtle.sign('Ed25519', profile.signing, bytes(body));
   return { body, signature: encode(signature) };

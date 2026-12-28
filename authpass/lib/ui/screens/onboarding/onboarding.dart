@@ -1,61 +1,92 @@
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/create_file.dart';
-import 'package:authpass/ui/screens/select_file_screen.dart';
-import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
-import 'package:authpass/utils/constants.dart';
-import 'package:flutter/material.dart';
-import 'package:logging/logging.dart';
+import 'package:authpass/ui/screens/open_vault_screen.dart';
+import 'package:authpass/ui/widgets/setup_scaffold.dart';
+import 'package:flutter_async_utils/flutter_async_utils.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-final _logger = Logger('onboarding');
-
 class OnboardingScreen extends StatelessWidget {
+  const OnboardingScreen({super.key});
+
+  static const routeName = '/onboarding'; // NON-NLS
+
   static MaterialPageRoute<void> route() => MaterialPageRoute(
-    settings: const RouteSettings(name: '/onboarding'),
-    builder: (context) => OnboardingScreen(),
+    settings: const RouteSettings(name: routeName),
+    builder: (context) => const OnboardingScreen(),
   );
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return Scaffold(
-      body: AuthPassScrollbar(
-        maybePrimary: true,
-        builder: (context, scrollController) => ExpandToFitScreen(
-          scrollController: scrollController,
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: OnboardingContent(loc: loc, theme: theme),
-            ),
-          ),
+    final events = context.read<Analytics>().events;
+    return SetupScaffold(
+      title: loc.setupHeadline,
+      lead: loc.setupLead,
+      children: [
+        VaultChoices(
+          onCreate: events.trackOnboardingNew,
+          onOpen: events.trackOnboardingExisting,
         ),
-      ),
+        const _Statistics(),
+      ],
     );
   }
 }
 
-class ExpandToFitScreen extends StatelessWidget {
-  const ExpandToFitScreen({super.key, this.child, this.scrollController});
+/// Tells that steps are counted before the first one is, and can stop it.
+/// Never asks somebody to share statistics who doesn't.
+class _Statistics extends StatefulWidget {
+  const _Statistics();
 
-  final Widget? child;
-  final ScrollController? scrollController;
+  @override
+  State<_Statistics> createState() => _StatisticsState();
+}
+
+class _StatisticsState extends State<_Statistics> with FutureTaskStateMixin {
+  /// Whether it was turned off right here, so that this can be undone.
+  bool _turnedOff = false;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return SingleChildScrollView(
-          controller: scrollController,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: constraints.maxHeight,
-            ),
-            child: IntrinsicHeight(
-              child: child,
-            ),
+    final loc = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final analytics = context.read<Analytics>();
+    return ValueListenableBuilder(
+      valueListenable: analytics.enabled,
+      builder: (context, enabled, _) {
+        // Null in a build which has no statistics.
+        if (enabled == null || (!enabled && !_turnedOff)) {
+          return const SizedBox.shrink();
+        }
+        return Padding(
+          padding: const EdgeInsets.only(top: 24),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              Text(
+                enabled ? loc.setupStatistics : loc.setupStatisticsIsOff,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              TextButton(
+                // In line with the text if it doesn't fit beside it.
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                onPressed: asyncTaskCallback(
+                  (progress) async {
+                    _turnedOff = enabled;
+                    await analytics.setEnabled(!enabled);
+                  },
+                ),
+                child: Text(
+                  enabled ? loc.setupStatisticsOff : loc.setupStatisticsUndo,
+                ),
+              ),
+            ],
           ),
         );
       },
@@ -63,145 +94,49 @@ class ExpandToFitScreen extends StatelessWidget {
   }
 }
 
-class OnboardingContent extends StatelessWidget {
-  const OnboardingContent({
+/// Creating a vault or opening one, which is all that can be done without one.
+class VaultChoices extends StatelessWidget {
+  const VaultChoices({
     super.key,
-    required this.loc,
-    required this.theme,
+    this.explain = true,
+    this.onCreate,
+    this.onOpen,
   });
 
-  final AppLocalizations loc;
-  final ThemeData theme;
+  /// Whether to say who each choice is for.
+  final bool explain;
+
+  /// Called before leaving to the next page.
+  final VoidCallback? onCreate;
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final mq = MediaQuery.of(context);
-
-    var imageScaleFactor = 1.0;
-    var onboardingHeadlineStyle = theme.textTheme.displaySmall;
-    if (mq.orientation == Orientation.portrait) {
-      // let's try to do some magic in portrait mode to fit it in.
-      _logger.fine('height: ${mq.size.height}');
-      if (mq.size.height < 600) {
-        imageScaleFactor *= 0.5;
-        onboardingHeadlineStyle = onboardingHeadlineStyle!.apply(
-          fontSizeFactor: 0.5,
-        );
-      }
-    }
+    final loc = AppLocalizations.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.max,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        const SizedBox(height: 32),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 64),
-          child: Image.asset(
-            AssetConstants.imageOnboardingHeader,
-            // height: 96 * imageScaleFactor,
-            width: 96 * imageScaleFactor,
-            fit: BoxFit.contain,
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          loc.onboardingHeadline,
-          textAlign: TextAlign.center,
-          style: onboardingHeadlineStyle,
-        ),
-        const SizedBox(height: 16),
-        const Expanded(child: SizedBox()),
-        Text(
-          loc.onboardingQuestion,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.titleMedium!.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 16),
-        // Expanded(child: const SizedBox(height: 32)),
-        OnboardingButton(
-          image: Image.asset(AssetConstants.imageOnboardingButtonOpen),
-          labelText: loc.onboardingYesOpenPasswords,
-          onPressed: () {
-            SelectFileScreen.navigate(context);
-            context.read<Analytics>().events.trackOnboardingExisting();
-          },
-        ),
-        const SizedBox(height: 16),
-        OnboardingButton(
-          image: Image.asset(AssetConstants.imageOnboardingButtonCreate),
-          labelText: loc.onboardingNoCreate,
-          onPressed: () {
+        SetupChoice(
+          key: const ValueKey('createVault'),
+          icon: const Icon(AppIcons.add, size: 26),
+          title: explain ? loc.setupNew : loc.setupCreate,
+          subtitle: explain ? loc.setupNewHint : null,
+          onTap: () {
+            onCreate?.call();
             Navigator.of(context).push(CreateFile.route());
-            context.read<Analytics>().events.trackOnboardingNew();
           },
         ),
-        const Expanded(child: SizedBox()),
-        const SizedBox(height: 32),
-      ],
-    );
-  }
-}
-
-class OnboardingButton extends StatelessWidget {
-  const OnboardingButton({
-    super.key,
-    required this.image,
-    required this.labelText,
-    required this.onPressed,
-  });
-
-  final Image image;
-  final String labelText;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final mq = MediaQuery.of(context);
-
-    _logger.fine('with: ${mq.size.width}');
-    var textStyle = theme.primaryTextTheme.bodyLarge!.apply(
-      fontSizeFactor: 1.5,
-      shadows: const [
-        Shadow(
-          color: Colors.black38,
-          blurRadius: 4,
+        SetupChoice(
+          key: const ValueKey('openVault'),
+          icon: const Icon(AppIcons.openFile, size: 26),
+          title: loc.setupOpen,
+          subtitle: explain ? loc.setupOpenHint : null,
+          onTap: () {
+            onOpen?.call();
+            Navigator.of(context).push(OpenVaultScreen.route());
+          },
         ),
       ],
-    );
-    if (mq.size.width < 400) {
-      textStyle = textStyle.apply(fontSizeFactor: 0.8);
-    }
-
-    return ElevatedButton(
-      style: ElevatedButton.styleFrom(
-        elevation: 8,
-        backgroundColor: theme.primaryColor,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      ),
-      // elevation: 8,
-      // borderRadius: const BorderRadius.all(Radius.circular(8)),
-      onPressed: onPressed,
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.only(top: 16, bottom: 16, right: 16),
-            width: 96,
-            height: 96,
-            child: image,
-          ),
-          Expanded(
-            child: Text(
-              labelText,
-              maxLines: 2,
-              style: textStyle,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

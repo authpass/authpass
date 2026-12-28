@@ -1,25 +1,45 @@
 import 'dart:async';
 
 import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
+import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
+import 'package:authpass/ui/screens/cloud/cloud_other_account.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/logging_utils.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:authpass/utils/secret_clipboard.dart';
 import 'package:file_picker_writable/file_picker_writable.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_email_sender/flutter_email_sender.dart';
-import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
 final _logger = Logger('authpass.dialog_utils');
+
+/// What happens to a change which could not be saved.
+enum UnsavedChange {
+  /// It is still in the open vault, which can be saved again.
+  kept,
+
+  /// The open vault is like before.
+  undone,
+
+  /// Like [undone], but the stored vault may only open with the new one.
+  masterPassword,
+}
 
 class DialogUtils {
   static bool _errorDialogShown = false;
@@ -29,12 +49,14 @@ class DialogUtils {
     String? title,
     String? content, {
     List<Widget>? moreActions,
+    bool barrierDismissible = true,
     @NonNls String routeName = '/dialog/alert/',
     @NonNls required String routeAppend,
   }) {
     final materialLoc = MaterialLocalizations.of(context);
     return showDialog<dynamic>(
       context: context,
+      barrierDismissible: barrierDismissible,
       routeSettings: RouteSettings(name: routeName + routeAppend),
       builder: (context) {
         return AlertDialog(
@@ -54,6 +76,44 @@ class DialogUtils {
     );
   }
 
+  /// Shows something which nobody may miss, also if the app is locked
+  /// meanwhile. So [title] and [text] must be fit for the lock screen.
+  ///
+  /// Locking removes everything from the [navigator], and the lock screen can
+  /// do that once more when it opens the list of vaults. Nobody has to have
+  /// seen the dialog by then, so it comes back until somebody closes it.
+  static Future<void> showUntilClosed(
+    NavigatorState navigator, {
+    required String title,
+    required String text,
+    @NonNls required String routeAppend,
+  }) async {
+    var isClosed = false;
+    while (!isClosed && navigator.mounted) {
+      await showDialog<void>(
+        context: navigator.context,
+        barrierDismissible: false,
+        routeSettings: RouteSettings(
+          name: nonNls('/dialog/alert/$routeAppend'),
+        ),
+        builder: (context) => PopScope<void>(
+          // Not called if the dialog is only removed.
+          onPopInvokedWithResult: (didPop, _) => isClosed = didPop,
+          child: AlertDialog(
+            title: Text(title),
+            content: Text(text),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(MaterialLocalizations.of(context).okButtonLabel),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+  }
+
   static Future<void> showAutofillRevocationError(BuildContext context) async {
     final loc = AppLocalizations.of(context);
     await showErrorDialog(
@@ -61,6 +121,130 @@ class DialogUtils {
       loc.genericErrorDialogTitle,
       loc.genericErrorDialogBody(loc.databaseAutofill),
     );
+  }
+
+  /// Tells why a database could not be saved. Returns whether the user solved
+  /// it, so that it makes sense to save again.
+  ///
+  /// [change] is what happens to whatever could not be saved.
+  static Future<bool> showSaveError(
+    BuildContext context,
+    Object error, {
+    UnsavedChange change = UnsavedChange.undone,
+  }) async {
+    if (error is StorageUnreachableException) {
+      final loc = AppLocalizations.of(context);
+      await showNoConnection(
+        context,
+        switch (change) {
+          UnsavedChange.kept => loc.noConnectionChangesKept(error.storageName),
+          UnsavedChange.undone => loc.noConnectionNotSaved(error.storageName),
+          UnsavedChange.masterPassword => loc.noConnectionPassword(
+            error.storageName,
+          ),
+        },
+      );
+      return false;
+    }
+    if (error is CloudSignInRequiredException) {
+      return await _signInToSave(context);
+    }
+    if (error is StorageOtherAccountException) {
+      return await CloudOtherAccountScreen.signIn(
+        context,
+        error.source,
+        isSaving: true,
+      );
+    }
+    if (error is StorageAccessRequiredException) {
+      return await CloudStorageAuthentication.regainAccessTo(
+        context,
+        error.source,
+        saving: true,
+      );
+    }
+    final loc = AppLocalizations.of(context);
+    await showErrorDialog(
+      context,
+      loc.errorWhileSavingTitle,
+      switch (error) {
+        StoredFileUnreadableException(:final fileName) =>
+          loc.errorWhileSavingUnreadable(fileName, loc.saveAs),
+        NotEnoughMemoryException() => loc.errorWhileSavingMemory,
+        _ => loc.errorWhileSavingBody(error),
+      },
+    );
+    return false;
+  }
+
+  /// Tells that a storage can't be reached. Nothing is wrong with AuthPass, so
+  /// there is no error to report.
+  ///
+  /// An error nobody caught can come here more than once, so this is only shown
+  /// if there is no such message yet.
+  static Future<void> showNoConnection(
+    BuildContext context,
+    String text,
+  ) async {
+    if (_noConnectionShown) {
+      return;
+    }
+    _noConnectionShown = true;
+    try {
+      await showSimpleAlertDialog(
+        context,
+        AppLocalizations.of(context).noConnectionTitle,
+        text,
+        routeAppend: 'noConnection',
+      );
+    } finally {
+      _noConnectionShown = false;
+    }
+  }
+
+  static bool _noConnectionShown = false;
+
+  /// Returns whether the user is signed in to AuthPass Cloud afterwards.
+  static Future<bool> _signInToSave(BuildContext context) async {
+    final loc = AppLocalizations.of(context);
+    return await signInToCloud(
+      context,
+      title: loc.saveSignInTitle,
+      content: loc.saveSignInBody,
+    );
+  }
+
+  /// Asks to sign in to AuthPass Cloud after it has refused a request. Returns
+  /// whether it makes sense to try again.
+  static Future<bool> signInToCloud(
+    BuildContext context, {
+    required String title,
+    required String content,
+  }) async {
+    final cloud = context.read<AuthPassCloudBloc>();
+    final confirmed = await showConfirmDialog(
+      context: context,
+      params: ConfirmDialogParams(
+        title: title,
+        content: content,
+        positiveButtonText: AppLocalizations.of(context).saveSignInButton,
+      ),
+    );
+    if (!confirmed) {
+      return false;
+    }
+    if (cloud.tokenStatus == TokenStatus.confirmed) {
+      // The server no longer accepts it. The sign in screen would only close.
+      await cloud.clearToken();
+    }
+    if (!context.mounted) {
+      return false;
+    }
+    await Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push(AuthPassCloudAuthScreen.route());
+    return cloud.tokenStatus == TokenStatus.confirmed;
   }
 
   static Future<dynamic> showErrorDialog(
@@ -71,8 +255,8 @@ class DialogUtils {
   }) async {
     if (_errorDialogShown) {
       _logger.warning(
-        'We already show an error dialog. do NOT show another one right away.'
-        '\ntitle $title\ncontent:$content',
+        'We already show an error dialog. do NOT show another one right away. '
+        '($routeAppend)',
       );
       return;
     }
@@ -260,12 +444,16 @@ class ConfirmDialogParams {
     required this.content,
     this.positiveButtonText,
     this.negativeButtonText,
+    this.isDestructive = false,
   });
 
   final String? title;
   final String content;
   final String? positiveButtonText;
   final String? negativeButtonText;
+
+  /// Whether agreeing deletes something which can't be brought back.
+  final bool isDestructive;
 }
 
 class ConfirmDialog extends StatelessWidget {
@@ -284,6 +472,11 @@ class ConfirmDialog extends StatelessWidget {
           child: Text(params.negativeButtonText ?? matLoc.cancelButtonLabel),
         ),
         TextButton(
+          style: params.isDestructive
+              ? TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                )
+              : null,
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(params.positiveButtonText ?? matLoc.okButtonLabel),
         ),
@@ -345,7 +538,11 @@ class _SimpleAuthCodePromptDialogState
   }
 
   bool _handleUri(Uri uri) {
-    _logger.fine('Handling uri: $uri');
+    if (uri.queryParameters.containsKey(nonNls('state'))) {
+      // Belongs to an [OAuthLinkRedirect]. The sign-ins here don't have it.
+      return false;
+    }
+    _logger.fine('Handling the uri of a sign-in.');
     final code = uri.queryParameters[nonNls('code')];
     if (code != null && code.isNotEmpty) {
       Navigator.of(context).pop(code);
@@ -377,11 +574,15 @@ class SimplePromptDialog extends StatefulWidget with DialogMixin<String> {
     this.labelText,
     this.initialValue = CharConstants.empty,
     this.helperText,
+    this.isSecret = false,
   });
   final String? title;
   final String? labelText;
   final String? helperText;
   final String initialValue;
+
+  /// Whether what is typed must not show up in a preview after copying it.
+  final bool isSecret;
 
   @Deprecated('Use [dialog.show] instead.')
   static Future<String?> showPrompt(
@@ -451,24 +652,28 @@ class _SimplePromptDialogState extends State<SimplePromptDialog>
           children: <Widget>[
             IconButton(
               tooltip: loc.promptDialogPasteActionTooltip,
-              icon: const FaIcon(FontAwesomeIcons.paste),
+              icon: const Icon(AppIcons.paste),
               onPressed: () async {
                 _controller!.text =
                     await getClipboardText() ?? CharConstants.empty;
               },
             ),
             Expanded(
-              child: TextField(
-                controller: _controller,
-                decoration: InputDecoration(
-                  labelText: widget.labelText,
-                  helperText: widget.helperText ?? loc.promptDialogPasteHint,
-                  helperMaxLines: 2,
+              child: SecretTextField(
+                isSecret: widget.isSecret,
+                child: TextField(
+                  controller: _controller,
+                  decoration: InputDecoration(
+                    labelText: widget.labelText,
+                    helperText: widget.helperText ?? loc.promptDialogPasteHint,
+                    helperMaxLines: 2,
+                  ),
+                  autofocus: true,
+                  onEditingComplete: () {
+                    Navigator.of(context).pop(_controller!.text);
+                  },
+                  contextMenuBuilder: SecretTextField.contextMenu,
                 ),
-                autofocus: true,
-                onEditingComplete: () {
-                  Navigator.of(context).pop(_controller!.text);
-                },
               ),
             ),
           ],

@@ -1,25 +1,19 @@
 PODS:
-  - argon2_ffi (0.0.1):
-    - FlutterMacOS
   - FlutterMacOS (1.0.0)
   - window_manager (0.0.1):
     - FlutterMacOS
 
 DEPENDENCIES:
-  - argon2_ffi (from `Flutter/ephemeral/.symlinks/plugins/argon2_ffi/macos`)
   - FlutterMacOS (from `Flutter/ephemeral`)
   - window_manager (from `Flutter/ephemeral/.symlinks/plugins/window_manager/macos`)
 
 EXTERNAL SOURCES:
-  argon2_ffi:
-    :path: Flutter/ephemeral/.symlinks/plugins/argon2_ffi/macos
   FlutterMacOS:
     :path: Flutter/ephemeral
   window_manager:
     :path: Flutter/ephemeral/.symlinks/plugins/window_manager/macos
 
 SPEC CHECKSUMS:
-  argon2_ffi: 20e03371f5e7a1b56d26caaea7630e273aec6818
   FlutterMacOS: c232990155153907050900a2e175c7773903ba4e
   window_manager: aa7e07de924901a1806684a05cc4a190f0628fbd
 

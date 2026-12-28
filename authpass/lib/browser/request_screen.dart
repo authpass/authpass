@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 
 import 'chooser.dart';
 import 'pairing.dart';
+import 'passkey_screen.dart';
+import 'passkeys.dart';
 
 /// Whether the Chrome settings cover AuthPass. A request from Chrome moves
 /// between the two and puts back what was open before.
@@ -29,8 +31,11 @@ class PreviewVisibility extends ValueNotifier<bool> {
   /// Another screen covered the request, or closed it.
   bool _left = false;
 
+  AppLifecycleListener? _lifecycle;
+
   @override
   void dispose() {
+    _lifecycle?.dispose();
     switchFocus.dispose();
     backFocus.dispose();
     super.dispose();
@@ -38,9 +43,30 @@ class PreviewVisibility extends ValueNotifier<bool> {
 
   void toggle() => value = !value;
 
+  /// The settings are only open to tell how the last request ended.
+  bool _told = false;
+
+  @override
+  set value(bool next) {
+    if (!next) {
+      _told = false;
+    }
+    super.value = next;
+  }
+
+  /// Opens the settings to tell how a request ended. The next request puts
+  /// back what was open before, unless the person left the settings.
+  void tell() {
+    if (!value) {
+      _told = true;
+      value = true;
+    }
+  }
+
   /// Shows what the current request needs next.
   void _request({required bool settings}) {
-    _before ??= value;
+    _before ??= value && !_told;
+    _told = false;
     _left = false;
     value = _requested = settings;
   }
@@ -79,6 +105,21 @@ void showRequests(
     route = null;
   }
 
+  // The settings can also open while Chrome covers AuthPass. What they tell
+  // about the last passkey or login only counts as read once AuthPass is in
+  // front, and no request is about to replace them.
+  void read() {
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (visible.value && !demo.busy && (state ?? .resumed) == .resumed) {
+      demo.noticeSeen();
+    }
+  }
+
+  demo.addListener(read);
+  visible
+    ..addListener(read)
+    .._lifecycle = AppLifecycleListener(onResume: read);
+
   demo.addListener(() {
     final unlock = demo.requestedUnlock;
     // Also come back once the person has opened the paired databases.
@@ -88,7 +129,12 @@ void showRequests(
     unlocking = unlock;
     ready = demo.ready;
 
-    final request = demo.locked ? null : demo.pending;
+    // A passkey is asked about before anything has to be unlocked. If somebody
+    // has to open a vault for it, the question must not cover the vaults.
+    final request =
+        demo.locked && (demo.pending is! PasskeyPrompt || demo.requestedUnlock)
+        ? null
+        : demo.pending;
     if (identical(request, shown)) {
       return;
     }
@@ -108,7 +154,9 @@ void showRequests(
       settings: const RouteSettings(name: '/chromeRequest'), // NON-NLS
       transitionDuration: Duration.zero,
       reverseTransitionDuration: Duration.zero,
-      pageBuilder: (_, _, _) => Chooser(demo, request),
+      pageBuilder: (_, _, _) => request is PasskeyPrompt
+          ? PasskeyScreen(demo, request)
+          : Chooser(demo, request),
     );
     app.push(next);
   });

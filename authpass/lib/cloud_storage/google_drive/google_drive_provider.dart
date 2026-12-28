@@ -11,13 +11,14 @@ import 'package:authpass/cloud_storage/google_drive/google_drive_models.dart';
 import 'package:authpass/cloud_storage/google_drive/login_widget.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:extension_google_sign_in_as_googleapis_auth/extension_google_sign_in_as_googleapis_auth.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:googleapis/drive/v3.dart';
 import 'package:googleapis_auth/googleapis_auth.dart' show AuthClient;
 import 'package:http/http.dart';
 import 'package:logging/logging.dart';
+import 'package:pointycastle/digests/md5.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:synchronized/synchronized.dart';
 
@@ -122,58 +123,20 @@ class GoogleSignInWrapper {
   }
 }
 
-class GoogleDriveProvider extends CloudStorageProvider
-    implements CloudStorageCustomLoginButtonAdapter {
-  GoogleDriveProvider({required this.env, required super.helper}) {
-    googleSignIn.onCurrentUserChanged.listen(
-      (final account) => _checkAuthentication(),
-    );
-  }
+/// The files in Google Drive, however the user signed in.
+mixin GoogleDriveFiles on CloudStorageProvider {
+  @NonNls
+  static const mimeTypeFolder = 'application/vnd.google-apps.folder';
 
-  Future<void> _checkAuthentication() async {
-    final account = googleSignIn.currentUser;
-    _logger.fine('_checkAuthentication: (${account?.id})');
-    if (account == null) {
-      isAuthorized = false;
-      return;
-    }
-    // if (AuthPassPlatform.isWeb) {
-    //   for some reason `canAccessScopes` is only implemented on Web.
-    // if (await googleSignIn.canAccessScopes(_scopes)) {
-    //   isAuthorized = true;
-    // }
-    // } else {
-    isAuthorized = true;
-    // }
-    _logger.fine('_checkAuthentication:  $isAuthorized');
-  }
-
-  late final googleSignIn = GoogleSignInWrapper(
-    clientId: env.secrets?.googleClientId?.call(),
-    scopes: _scopes,
-    // forceCodeForRefreshToken: true,
-  );
-  // GoogleSignIn(
-  //   clientId: env.secrets?.googleClientId?.call(),
-  //   scopes: _scopes,
-  //   forceCodeForRefreshToken: true,
-  // );
-
+  /// Vaults which were open before refer to it, so it is the same for every
+  /// way to sign in.
   @NonNls
   @override
-  final String id = 'GoogleDriveProvider';
+  String get id => 'GoogleDriveProvider';
 
-  final Env env;
-
-  // static const _oauthEndpoint =
-  //     'https://accounts.google.com/o/oauth2/v2/auth'; // NON-NLS
-  // static const _oauthToken = 'https://oauth2.googleapis.com/token'; // NON-NLS
-
-  static const _scopes = [DriveApi.driveScope];
-  static const scopes = _scopes;
-
-  // String get _clientId => env.secrets!.googleClientId!;
-  // String get _clientSecret => env.secrets!.googleClientSecret!;
+  /// The client of the signed in user. Throws if nobody is signed in.
+  @protected
+  Future<Client> driveClient();
 
   @override
   bool get supportSearch => true;
@@ -189,14 +152,23 @@ class GoogleDriveProvider extends CloudStorageProvider
     );
   }
 
-  Future<SearchResponse> _search(SearchQueryTerm search) async {
-    final driveApi = DriveApi(await requireAuthenticatedClient());
-    _logger.fine('Query: ${search.toQuery()}');
+  Future<SearchResponse> _search(SearchQueryTerm search) =>
+      query(search.toQuery());
+
+  /// The files and folders which match [search], see
+  /// https://developers.google.com/workspace/drive/api/guides/ref-search-terms
+  @protected
+  Future<SearchResponse> query(@NonNls String search) async {
+    final driveApi = DriveApi(await driveClient());
+    _logger.fine('Query: $search');
     final files = await driveApi.files.list(
-      q: search.toQuery(),
+      q: search,
+      includeItemsFromAllDrives: true,
+      supportsAllDrives: true,
     );
     _logger.fine(
-      'Got file results (incomplete:${files.incompleteSearch}): ${files.files!.map((f) => '${f.id}: ${f.name} (${f.mimeType})')}',
+      'Got ${files.files!.length} files. '
+      '(incomplete: ${files.incompleteSearch})',
     );
     return SearchResponse(
       (srb) => srb
@@ -206,9 +178,7 @@ class GoogleDriveProvider extends CloudStorageProvider
             (f) => CloudStorageEntity(
               (b) => b
                 ..id = f.id
-                ..type =
-                    f.mimeType ==
-                        'application/vnd.google-apps.folder' // NON-NLS
+                ..type = f.mimeType == mimeTypeFolder
                     ? CloudStorageEntityType.directory
                     : CloudStorageEntityType.file
                 ..name = f.name,
@@ -239,24 +209,23 @@ class GoogleDriveProvider extends CloudStorageProvider
   String get displayName => 'Google Drive'; // NON-NLS
 
   @override
-  Future<String?> loadAccountName() async => googleSignIn.currentUser?.email;
-
-  @override
   FileSourceIcon get displayIcon => FileSourceIcon.googleDrive;
 
   @override
   Future<FileContent> loadEntity(CloudStorageEntity file) async {
-    final driveApi = DriveApi(await requireAuthenticatedClient());
+    final driveApi = DriveApi(await driveClient());
     final metadata =
         (await driveApi.files.get(
               file.id,
               downloadOptions: DownloadOptions.metadata,
               $fields: GoogleDriveMetadata.fields,
+              supportsAllDrives: true,
             ))
             as File;
     final dynamic response = await driveApi.files.get(
       file.id,
       downloadOptions: DownloadOptions.fullMedia,
+      supportsAllDrives: true,
     );
     final media = response as Media;
     final bytes = BytesBuilder(copy: false);
@@ -270,13 +239,35 @@ class GoogleDriveProvider extends CloudStorageProvider
     );
   }
 
+  /// Not [GoogleDriveMetadata.version], which also changes for other reasons,
+  /// even some which nobody sees.
+  @NonNls
+  @override
+  Future<String?> loadVersion(Map<String, String?> fileInfo) async {
+    final driveApi = DriveApi(await driveClient());
+    final metadata =
+        (await driveApi.files.get(
+              CloudStorageEntity.fromSimpleFileInfo(fileInfo).id,
+              $fields: 'id,md5Checksum',
+              supportsAllDrives: true,
+            ))
+            as File;
+    return metadata.md5Checksum;
+  }
+
+  @override
+  String? versionOf(FileContent content) => MD5Digest()
+      .process(content.content)
+      .map((byte) => byte.toRadixString(16).padLeft(2, '0')) // NON-NLS
+      .join();
+
   @override
   Future<Map<String, dynamic>> saveEntity(
     CloudStorageEntity file,
     Uint8List bytes,
     Map<String, dynamic>? previousMetadata,
   ) async {
-    final driveApi = DriveApi(await requireAuthenticatedClient());
+    final driveApi = DriveApi(await driveClient());
     final byteStream = ByteStream.fromBytes(bytes);
     if (previousMetadata != null) {
       final compareMetadata = GoogleDriveMetadata.fromJson(
@@ -288,6 +279,7 @@ class GoogleDriveProvider extends CloudStorageProvider
                 file.id,
                 downloadOptions: DownloadOptions.metadata,
                 $fields: GoogleDriveMetadata.fields,
+                supportsAllDrives: true,
               ))
               as File;
       if (compareMetadata.version != remoteMetadata.version) {
@@ -303,8 +295,9 @@ class GoogleDriveProvider extends CloudStorageProvider
       file.id,
       uploadMedia: Media(byteStream, bytes.lengthInBytes),
       $fields: GoogleDriveMetadata.fields,
+      supportsAllDrives: true,
     );
-    _logger.fine('Successfully saved file ${updatedFile.name}');
+    _logger.fine('Successfully saved the file.');
     return _metadataForFile(updatedFile);
   }
 
@@ -313,7 +306,7 @@ class GoogleDriveProvider extends CloudStorageProvider
     CloudStorageSelectorSaveResult saveAs,
     Uint8List bytes,
   ) async {
-    final driveApi = DriveApi(await requireAuthenticatedClient());
+    final driveApi = DriveApi(await driveClient());
     final metadata = File();
     metadata.name = saveAs.fileName;
     if (saveAs.parent != null) {
@@ -328,12 +321,14 @@ class GoogleDriveProvider extends CloudStorageProvider
       metadata,
       uploadMedia: Media(byteStream, bytes.lengthInBytes),
       $fields: GoogleDriveMetadata.fields,
+      supportsAllDrives: true,
     );
     return toFileSource(
       CloudStorageEntity(
         (b) => b
           ..id = newFile.id
-          ..name = newFile.name
+          // The answer doesn't have the name, see [GoogleDriveMetadata.fields].
+          ..name = saveAs.fileName
           ..type = CloudStorageEntityType.file,
       ),
       uuid: AppDataBloc.createUuid(),
@@ -346,11 +341,60 @@ class GoogleDriveProvider extends CloudStorageProvider
       metadata,
     ).toJson(),
   };
+}
+
+/// Google Drive with the Google Sign-In plugin, and access to all files. For the
+/// web, and for Macs without the client `GoogleDriveBrowserProvider` needs.
+class GoogleDriveProvider extends CloudStorageProvider
+    with GoogleDriveFiles
+    implements CloudStorageCustomLoginButtonAdapter {
+  GoogleDriveProvider({required this.env, required super.helper}) {
+    googleSignIn.onCurrentUserChanged.listen(
+      (final account) => _checkAuthentication(),
+    );
+  }
+
+  Future<void> _checkAuthentication() async {
+    final account = googleSignIn.currentUser;
+    _logger.fine('_checkAuthentication: (${account?.id})');
+    if (account == null) {
+      isAuthorized = false;
+      return;
+    }
+    // if (AuthPassPlatform.isWeb) {
+    //   for some reason `canAccessScopes` is only implemented on Web.
+    // if (await googleSignIn.canAccessScopes(_scopes)) {
+    //   isAuthorized = true;
+    // }
+    // } else {
+    isAuthorized = true;
+    // }
+    _logger.fine('_checkAuthentication:  $isAuthorized');
+  }
+
+  late final googleSignIn = GoogleSignInWrapper(
+    clientId: env.secrets?.googleClientId?.call(),
+    scopes: const [DriveApi.driveScope],
+    // forceCodeForRefreshToken: true,
+  );
+  // GoogleSignIn(
+  //   clientId: env.secrets?.googleClientId?.call(),
+  //   scopes: _scopes,
+  //   forceCodeForRefreshToken: true,
+  // );
+
+  final Env env;
+
+  @override
+  Future<String?> loadAccountName() async => googleSignIn.currentUser?.email;
 
   bool isAuthorized = false;
 
   @override
   bool get isAuthenticated => isAuthorized;
+
+  @override
+  Object? get signInMarker => isAuthorized ? googleSignIn.currentUser : null;
 
   @override
   Future<bool> loadSavedAuth() async {
@@ -368,11 +412,11 @@ class GoogleDriveProvider extends CloudStorageProvider
     DATA extends UserAuthenticationPromptData<RESULT>
   >(PromptUserForCode<RESULT, DATA> prompt) async {
     final user = await googleSignIn.signIn();
-    _logger.finer('Authenticated user: $user');
     return user != null;
   }
 
-  Future<Client> requireAuthenticatedClient() async {
+  @override
+  Future<Client> driveClient() async {
     _logger.fine(
       'Getting authenticated client from googleSignIn (currentUser == null: ${googleSignIn.currentUser == null})',
     );
@@ -384,12 +428,17 @@ class GoogleDriveProvider extends CloudStorageProvider
     }
     final authClient = await googleSignIn.authenticatedClient();
     if (authClient == null) {
-      throw LoadFileException(
+      throw StorageSignInRequiredException(
         'Unable to (re)sign in to google drive using Google Sign-In.',
       );
     }
     return authClient;
   }
+
+  /// The plugin can open a window to renew the access. So nobody asks for the
+  /// version, as that happens by itself.
+  @override
+  Future<String?> loadVersion(Map<String, String?> fileInfo) async => null;
 
   @override
   Widget getCustomLoginWidget({

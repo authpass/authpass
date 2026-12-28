@@ -5,7 +5,6 @@ on:
     branches:
       - main
       - stable
-      - beta
     tags:
       - v*
   pull_request:
@@ -13,9 +12,17 @@ on:
       - main
 
 concurrency:
-  # Supersede only this workflow on the same PR. Give every push its own group.
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  # A new push to a PR replaces its older run. On main, a run finishes, and only
+  # the newest of the waiting ones follows. It also checks what the others would
+  # have checked, see ci-changes.yml. Release branches and tags never wait or
+  # replace each other.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Gradle ran out of memory with the 2 GB of android/gradle.properties, which are
+# meant for a laptop. The runners have enough for more.
+env:
+  GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4G
 
 jobs:
   changes:
@@ -32,26 +39,43 @@ jobs:
 
     strategy:
       matrix:
-        # No `playstore`: a release's Play bundle is built and uploaded by the
-        # laptop, as `tool/train.sh internal`'s `play` step, and neither a
-        # `stable` push nor a version tag uploads the same build number a
-        # second time. `playstoredev` stays: it is a different app, and its
-        # upload is the one that writes the release's `uploaded/` tag.
-        flavor: ['playstoredev', 'samsungapps', 'sideload', 'huawei', 'amazon']
+        flavor: ['playstore', 'playstoredev', 'samsungapps', 'sideload', 'huawei', 'amazon']
         shouldRelease:
           - ${{ github.ref == 'refs/heads/stable' }}
+        # Builds for testers also upload the regular app to Play: v1.2.3-beta.4
+        # to the beta track, v1.2.3-internal.4 to internal testing. See
+        # authpass/README.md.
+        #
+        # `playstore` runs for nothing else. A release's Play bundle is built
+        # and uploaded by the laptop, as `tool/train.sh internal`'s `play` step,
+        # and neither a `stable` push nor the version tag v1.2.3 uploads the
+        # same build number a second time. `playstoredev` stays: it is a
+        # different app, and its upload is the one that writes the release's
+        # `uploaded/` tag.
+        isTesterTag:
+          - ${{ startsWith(github.ref, 'refs/tags/v') && (contains(github.ref, '-beta.') || contains(github.ref, '-internal.')) }}
         isMain:
           - ${{ contains(github.ref, 'main') }}
+        isPullRequest:
+          - ${{ github.event_name == 'pull_request' }}
         exclude:
+          # This one also uploads to Play, which accepts only so many uploads
+          # a day. Nothing unmerged belongs there anyway.
+          - isPullRequest: true
+            flavor: playstoredev
           - shouldRelease: false
             flavor: amazon
           - shouldRelease: false
             flavor: huawei
           - shouldRelease: false
             flavor: samsungapps
+          - isTesterTag: false
+            flavor: playstore
 
 
-      fail-fast: true
+      # A failed upload of playstoredev must not cancel the regular apps of a
+      # release.
+      fail-fast: false
 
     steps:
     - uses: actions/checkout@v4
@@ -100,13 +124,14 @@ jobs:
         GIT_COMMITTER_NAME: 'Github Action CI'
         GIT_COMMITTER_EMAIL: 'herbert.github.ci@codeux.design'
       run: |
-        export JAVA_HOME="$JAVA_HOME_17_X64"
+        export JAVA_HOME="${JAVA_HOME_25_X64:?}"
         ./authpass/_tools/ship.sh secrets exec \
           --keystore ${{ matrix.flavor == 'amazon' && 'amazon' || 'upload' }} \
           --api-key upload -- \
           ./authpass/_tools/ci-release.sh android ${{ matrix.flavor }}
     - name: upload artifact
-      if: ${{ steps.buildapk.outputs.outputfilename != null }}
+      # The server is public and offers each upload as its `latest` file.
+      if: ${{ steps.buildapk.outputs.outputfilename != null && !contains(github.ref, '-beta.') }}
       env:
         SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
       run: >-
@@ -117,3 +142,41 @@ jobs:
       with:
         name: ${{ steps.buildapk.outputs.outputfilename }}
         path: authpass/${{ steps.buildapk.outputs.outputpath }}
+
+  # Builds as F-Droid does, without the closed libraries of Google. Needs no
+  # secrets, so it also runs for a fork. Nothing here is published.
+  fdroid:
+    needs: changes
+    if: >-
+      !cancelled() && (needs.changes.result == 'skipped' ||
+      contains(fromJSON(needs.changes.outputs.suites || '[]'), 'apk'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: true
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: 25
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v4
+    - name: Install Flutter
+      run: DEPS=~/deps ./authpass/_tools/install_flutter.sh
+    - name: Leave out the closed libraries
+      run: FLUTTER=~/deps/flutter/bin/flutter ./authpass/_tools/fdroid-prepare.sh
+    - name: Build the F-Droid apk
+      working-directory: authpass
+      # One architecture is enough to see which libraries are in there.
+      run: >-
+        ~/deps/flutter/bin/flutter build apk --release --flavor fdroid
+        --target lib/env/fdroid.dart --target-platform android-arm64
+    - name: Check the F-Droid apk
+      working-directory: authpass
+      run: >-
+        python3 _tools/fdroid-check-apk.py
+        build/app/outputs/flutter-apk/app-fdroid-release.apk
+        build/app/outputs/mapping/fdroidRelease/mapping.txt
