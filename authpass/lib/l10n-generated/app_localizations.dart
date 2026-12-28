@@ -5949,7 +5949,7 @@ abstract class AppLocalizations {
   /// **'Your changes are not saved yet, because you are not signed in to AuthPass Cloud. Keep the vault open until they are saved, or they are lost.'**
   String get saveSignInBody;
 
-  /// Button below saveSignInBody. Opens the screen for signing in to AuthPass Cloud, and then saves the vault.
+  /// Button below saveSignInBody and attachmentSignInBody. Opens the screen for signing in to AuthPass Cloud, and then carries on, for example saves the vault.
   ///
   /// In en, this message translates to:
   /// **'Sign in'**
@@ -6050,6 +6050,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show protected field'**
   String get entryFieldActionRevealField;
+
+  /// Title of a dialog. An attachment could not be opened or added, because the user is signed out. Its button is saveSignInButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to AuthPass Cloud'**
+  String get attachmentSignInTitle;
+
+  /// Text of the dialog attachmentSignInTitle, both for opening and for adding an attachment. After signing in, AuthPass carries on without asking again.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass Cloud stores this attachment, so you have to sign in.'**
+  String get attachmentSignInBody;
+
+  /// Title of a dialog with attachmentMissing, attachmentChanged or attachmentUnknownFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t open the attachment'**
+  String get attachmentUnavailableTitle;
+
+  /// In the dialog attachmentUnavailableTitle. The vault only has a reference to the attachment, for example because the account was deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This attachment is no longer in AuthPass Cloud.'**
+  String get attachmentMissing;
+
+  /// In the dialog attachmentUnavailableTitle. What the server sent is not what AuthPass has uploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'This attachment was changed or damaged in AuthPass Cloud, so AuthPass doesn’t open it.'**
+  String get attachmentChanged;
+
+  /// In the dialog attachmentUnavailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This attachment was added with a newer version of AuthPass. Update AuthPass to open it.'**
+  String get attachmentUnknownFormat;
 
   ///
   ///
@@ -6687,16 +6723,16 @@ abstract class AppLocalizations {
   /// **'Share'**
   String get authPassCloudShareFileActionLabel;
 
-  ///
+  /// A setting which can be turned on and off. Files attached to an entry are then stored in AuthPass Cloud instead of in the vault.
   ///
   /// In en, this message translates to:
-  /// **'Use AuthPass Cloud Attachments'**
+  /// **'Keep new attachments in AuthPass Cloud'**
   String get preferenceAuthPassCloudAttachmentTitle;
 
-  ///
+  /// Below preferenceAuthPassCloudAttachmentTitle.
   ///
   /// In en, this message translates to:
-  /// **'Store Attachments encrypted on AuthPass Cloud separately.'**
+  /// **'Encrypted and separate from the vault, so it stays small. Only for vaults in AuthPass Cloud. Attachments you already have stay where they are.'**
   String get preferenceAuthPassCloudAttachmentSubtitle;
 
   /// input dialog for inputting secret share code to access password file in AuthPassCloud
