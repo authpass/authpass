@@ -664,7 +664,7 @@ App Group. The Runner checks the launcher before acknowledging the
 connection. The launcher checks the Runner's socket audit token, signature
 and enclosing bundle path before starting Dart. The Runner checks the
 runtime on that same socket before decoding the request.
-The [helper](bridge.dart) relays a single length-prefixed
+The [helper](Channel.c) relays a single length-prefixed
 message in each direction, capped at 1024 payload bytes. While the
 chooser is open it monitors Chrome's pipe for disconnects and extra input.
 Only one demo Runner can own the listener at a time.
