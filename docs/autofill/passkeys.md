@@ -383,8 +383,8 @@ On 27 December 2026.
 
 On 27 December 2026.
 
-- iOS offers AuthPass, and its screen names the site and the account. The user
-  picks the vault, if there are several, and taps "Create passkey". Then Face ID or
+- iOS offers AuthPass, and its screen names the site and the account. A tap
+  on a vault creates the passkey there. No vault is chosen in advance. Then Face ID or
   Touch ID, for every new passkey. The screen says beforehand that the passkey
   only works on this device until AuthPass was opened.
 - `createPasskey` in the module applies the rules of [Creating](#shared-core) to all

@@ -176,6 +176,12 @@ repoint.shell_script = <<~SH
   }
 SH
 
+translations = target.new_shell_script_build_phase('Add translations')
+translations.shell_path = '/bin/bash'
+translations.shell_script = 'python3 "$PROJECT_DIR/../_tools/mac_autofill_texts.py" ' \
+                            "\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\" ios\n"
+translations.always_out_of_date = '1'
+
 # --- build settings -----------------------------------------------------------
 
 # Info.plist reads $(FLUTTER_BUILD_NAME)/$(FLUTTER_BUILD_NUMBER), which live in

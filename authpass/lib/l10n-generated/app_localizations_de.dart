@@ -1017,6 +1017,15 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get macAutofillWindowNewPasskey => 'Create a passkey';
+
+  @override
+  String get macAutofillWindowSite => 'Website or app';
+
+  @override
+  String get macAutofillWindowAccount => 'Account';
+
+  @override
   String get macAutofillWindowSavePasskeyIn => 'Save in';
 
   @override
@@ -1085,6 +1094,186 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get macAutofillWindowFailed =>
       'Something went wrong. Try again, or copy the password from AuthPass.';
+
+  @override
+  String get iosAutofillWindowNewPasskeyFor => 'New passkey for';
+
+  @override
+  String get iosAutofillWindowAccount => 'Account';
+
+  @override
+  String get iosAutofillWindowWhichVault => 'Which vault should it go into?';
+
+  @override
+  String get iosAutofillWindowVaultHint => 'Creates the passkey in this vault';
+
+  @override
+  String iosAutofillWindowCreateInVault(String vault) {
+    return 'Create in $vault';
+  }
+
+  @override
+  String get iosAutofillWindowOpenAfterwards =>
+      'Open AuthPass afterwards to add it to your vault. Until then it only works on this device.';
+
+  @override
+  String iosAutofillWindowFaceIdCreateReason(String site) {
+    return 'Create a passkey for $site';
+  }
+
+  @override
+  String get iosAutofillWindowPasskeyNotAccepted =>
+      'This website or app doesn’t accept the kind of passkey AuthPass creates.';
+
+  @override
+  String get iosAutofillWindowNoVaultsForPasskey =>
+      'Open AuthPass and turn on AutoFill for a vault. Then try again.';
+
+  @override
+  String get iosAutofillWindowCannotStorePasskey =>
+      'AuthPass can’t save a passkey in your vaults right now. Open your vault in AuthPass once, then try again.';
+
+  @override
+  String get iosAutofillWindowVaultNotOpened =>
+      'AuthPass could not open this vault. Open it in AuthPass once, then try again.';
+
+  @override
+  String get iosAutofillWindowPasskeyExists =>
+      'Your vault has a passkey for this account. To replace it, delete the old one in AuthPass first, then try again.';
+
+  @override
+  String get iosAutofillWindowPasskeyFailed =>
+      'AuthPass could not create the passkey. Nothing was saved.';
+
+  @override
+  String get iosAutofillWindowClose => 'Close';
+
+  @override
+  String get iosAutofillWindowSignInTo => 'Sign in to';
+
+  @override
+  String get iosAutofillWindowAutoFill => 'AuthPass AutoFill';
+
+  @override
+  String get iosAutofillWindowChooseLogin => 'Choose a login';
+
+  @override
+  String get iosAutofillWindowPasskeys => 'Passkeys';
+
+  @override
+  String get iosAutofillWindowPasswords => 'Passwords';
+
+  @override
+  String get iosAutofillWindowUntitled => 'Untitled';
+
+  @override
+  String get iosAutofillWindowOneWaiting =>
+      'A new passkey is not in your vault yet. Open AuthPass to add it.';
+
+  @override
+  String iosAutofillWindowSeveralWaiting(String count) {
+    return 'New passkeys which are not in your vaults yet: $count. Open AuthPass to add them.';
+  }
+
+  @override
+  String get iosAutofillWindowNoMatch =>
+      'You have no login for this website or app.';
+
+  @override
+  String iosAutofillWindowFaceIdSignInReason(String site) {
+    return 'Sign in to $site';
+  }
+
+  @override
+  String get iosAutofillWindowFaceIdFillReason =>
+      'Unlock AuthPass to fill a password';
+
+  @override
+  String get iosAutofillWindowNoVaults =>
+      'Open AuthPass and turn on AutoFill for a vault.';
+
+  @override
+  String get iosAutofillWindowLockedEntries =>
+      'Unlock AuthPass to see your logins.';
+
+  @override
+  String get iosAutofillWindowLockedPasskey =>
+      'Unlock AuthPass to use your passkey.';
+
+  @override
+  String get iosAutofillWindowUnlock => 'Unlock';
+
+  @override
+  String get iosAutofillWindowTryAgain => 'Try again';
+
+  @override
+  String iosAutofillWindowNotRecognized(String biometry) {
+    return '$biometry did not recognize you. Try again.';
+  }
+
+  @override
+  String iosAutofillWindowBiometryLocked(String biometry) {
+    return '$biometry is locked. Lock your device, unlock it with your passcode, then try again.';
+  }
+
+  @override
+  String get iosAutofillWindowBiometryNotSetUp =>
+      'AutoFill needs Face ID or Touch ID, which is not set up on this device.';
+
+  @override
+  String get iosAutofillWindowVaultsChanging =>
+      'AuthPass is updating your vaults. Try again.';
+
+  @override
+  String get iosAutofillWindowVaultsNotRead =>
+      'AuthPass could not read your vaults.';
+
+  @override
+  String get iosAutofillWindowEntryNotRead =>
+      'AuthPass could not read that entry.';
+
+  @override
+  String get iosAutofillWindowPasskeyNotFound =>
+      'This passkey is not in your vaults any more. Open AuthPass to update the suggestions.';
+
+  @override
+  String get iosAutofillWindowSetupReadyTitle => 'Your vaults are ready';
+
+  @override
+  String get iosAutofillWindowSetupReady =>
+      'AuthPass offers the logins of these vaults when an app or website asks.';
+
+  @override
+  String get iosAutofillWindowSetupChange =>
+      'You can change this for each vault in AuthPass.';
+
+  @override
+  String get iosAutofillWindowSetupEmptyTitle => 'No vaults yet';
+
+  @override
+  String get iosAutofillWindowSetupEmpty =>
+      'Open AuthPass, choose a vault, and turn on AutoFill for it.\n\nEach vault is turned on separately, because AuthPass keeps a copy of it for AutoFill until you turn it off again.';
+
+  @override
+  String get iosAutofillWindowSetupNoKeyTitle => 'Open AuthPass to finish';
+
+  @override
+  String get iosAutofillWindowSetupNoKey =>
+      'AutoFill is turned on, but it can’t open your vault yet, or the vault was changed on another device. Open AuthPass and unlock it once.';
+
+  @override
+  String get iosAutofillWindowSetupBrokenTitle => 'AutoFill is not ready';
+
+  @override
+  String get iosAutofillWindowSetupNoContainer =>
+      'AutoFill can’t reach the files of AuthPass. Installing AuthPass again may help.';
+
+  @override
+  String get iosAutofillWindowSetupUnreadable =>
+      'The list of vaults could not be read.';
+
+  @override
+  String get iosAutofillWindowDone => 'Done';
 
   @override
   String get timeoutUpdateFailed => 'Couldn’t change the lock settings.';
@@ -1453,6 +1642,113 @@ class AppLocalizationsDe extends AppLocalizations {
       'AuthPass couldn’t confirm that the app or website was added to the login. Check your vault.';
 
   @override
+  String get saveLoginTitle => 'Save login';
+
+  @override
+  String get saveLoginSaving => 'Saving…';
+
+  @override
+  String saveLoginSaved(String vault) {
+    return 'Saved to $vault';
+  }
+
+  @override
+  String get saveLoginSame => 'This login is already saved.';
+
+  @override
+  String get saveLoginKnown =>
+      'This account is already saved with another password.';
+
+  @override
+  String get saveLoginNoUsername =>
+      'AuthPass found no username. Without one, it can’t suggest this login in forms that ask for one.';
+
+  @override
+  String get saveLoginUsername => 'Username';
+
+  @override
+  String get saveLoginStore => 'Save';
+
+  @override
+  String get saveLoginWithout => 'Save without username';
+
+  @override
+  String get saveLoginVault => 'Save to';
+
+  @override
+  String get saveLoginFailed => 'Login not saved';
+
+  @override
+  String get saveLoginRetry => 'Try again';
+
+  @override
+  String get saveLoginOtherVault => 'Another vault';
+
+  @override
+  String get saveLoginCopy => 'Copy password';
+
+  @override
+  String get saveLoginDiscard => 'Discard';
+
+  @override
+  String get saveLoginUnreadable =>
+      'AuthPass couldn’t read the password in this form.';
+
+  @override
+  String get saveLoginDifferent =>
+      'The two passwords in this form aren’t the same.';
+
+  @override
+  String get saveLoginRefused =>
+      'AuthPass can’t tell which app or website this login is for.';
+
+  @override
+  String get saveLoginClosed =>
+      'Open AuthPass and unlock your vault. This window then comes back.';
+
+  @override
+  String get saveLoginLocked => 'Unlock your vault to save this login.';
+
+  @override
+  String get saveLoginUnlock => 'Unlock';
+
+  @override
+  String get saveLoginNoVault =>
+      'Open the vault in which you want to save this login.';
+
+  @override
+  String get saveLoginExcluded => 'This vault is excluded from AutoFill.';
+
+  @override
+  String get saveLoginReadOnly => 'This vault can’t be changed.';
+
+  @override
+  String get saveLoginUnsavedEdits =>
+      'The vault has changes that aren’t saved yet. Save them in AuthPass, then try again.';
+
+  @override
+  String get saveLoginUnreachable =>
+      'AuthPass couldn’t load the current version of this vault. Check your connection, then try again.';
+
+  @override
+  String get saveLoginBusy =>
+      'AuthPass is still saving something else. Try again in a moment.';
+
+  @override
+  String get saveLoginError =>
+      'Something went wrong while saving. Trying again is safe, AuthPass looks for the login first.';
+
+  @override
+  String saveLoginLost(String time) {
+    return 'An earlier login from $time wasn’t saved.';
+  }
+
+  @override
+  String saveLoginLate(String time) {
+    return 'An earlier login from $time was saved.';
+  }
+
+  @override
   String get autofillAllowedApps => 'Always allowed apps';
 
   @override
@@ -1488,7 +1784,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Set a screen lock on this device to use passkeys.';
 
   @override
-  String get passkeyChooseDatabase => 'Save passkey in';
+  String get passkeyNewFor => 'New passkey for';
+
+  @override
+  String get passkeyAccount => 'Account';
+
+  @override
+  String get passkeyChooseDatabase => 'Which vault should it go into?';
 
   @override
   String get passkeyNoDatabase =>
@@ -3725,6 +4027,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get logoutTooltip => 'Abmelden';
 
   @override
+  String get signOutFailedTitle => 'You are not signed out';
+
+  @override
+  String signOutFailedBody(String storage) {
+    return 'AuthPass could not delete your sign-in to $storage from this device. Please try again.';
+  }
+
+  @override
   String get successfullyDeletedFileCloudStorage =>
       'Datei erfolgreich gelöscht.';
 
@@ -5124,6 +5434,84 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get setupPaperAction => 'Write it down';
+
+  @override
+  String get newVaultPlaceTitle => 'Where do you want to keep your vault?';
+
+  @override
+  String get newVaultPlaceLead =>
+      'It is encrypted, so only you can open it, wherever it is.';
+
+  @override
+  String newVaultPlaceCloud(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'This phone and AuthPass Cloud',
+        'browser': 'AuthPass Cloud',
+        'other': 'This computer and AuthPass Cloud',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String newVaultPlaceCloudHint(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone':
+            'Best for most people. If you lose the phone, sign in on a new one and your logins are there.',
+        'browser':
+            'Best for most people. Sign in on any device and your logins are there.',
+        'other':
+            'Best for most people. If the computer breaks, sign in on a new one and your logins are there.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String newVaultPlaceHere(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'Only this phone',
+        'browser': 'Only this browser',
+        'other': 'Only this computer',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String newVaultPlaceHereHint(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone':
+            'No email address needed. If you lose the phone, your logins are gone.',
+        'browser':
+            'No email address needed. If the data of the browser is deleted, your logins are gone.',
+        'other':
+            'No email address needed. If the computer breaks, your logins are gone.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String newVaultPlaceOther(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'This phone and another cloud',
+        'browser': 'Another cloud',
+        'other': 'This computer and another cloud',
+      },
+    );
+    return '$_temp0';
+  }
 
   @override
   String placeTitle(String device) {

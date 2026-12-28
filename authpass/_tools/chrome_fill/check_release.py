@@ -23,6 +23,11 @@ SANDBOX = "com.apple.security.app-sandbox"
 # Distribution signing adds these to every app that has a profile.
 IDENTITY = {"com.apple.application-identifier", "com.apple.developer.team-identifier"}
 
+# A thin arm64 or x86_64 file, and one with both.
+MACH_O = {b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf"}
+# Apple rejected 1.10.0 for this one. Dart's own runtime uses it, Flutter doesn't.
+PRIVATE_FUNCTIONS = {"__dyld_find_unwind_sections"}
+
 parser = argparse.ArgumentParser()
 parser.add_argument("app", type=Path)
 parser.add_argument("--developer-id", action="store_true")
@@ -30,7 +35,7 @@ parser.add_argument("--autofill", action="store_true")
 options = parser.parse_args()
 
 
-def verify(path, identifier, *, group=False, inherit=False):
+def verify(path, identifier, *, group=False):
     """Checks the signature and returns the entitlements."""
     rule = ('anchor apple generic and certificate leaf[subject.OU] = "64ZPC769JY" '
             f'and identifier "{identifier}"')
@@ -47,12 +52,10 @@ def verify(path, identifier, *, group=False, inherit=False):
     elif b"Authority=Apple Distribution:" not in result.stderr:
         sys.exit(f"Missing Apple Distribution signature on {identifier}")
     entitlements = plistlib.loads(result.stdout) if result.stdout.strip() else {}
-    if (group or inherit) and not entitlements.get(SANDBOX):
+    if group and not entitlements.get(SANDBOX):
         sys.exit(f"Missing sandbox on {identifier}")
     if group and CHROME_GROUP not in entitlements.get(GROUPS, []):
         sys.exit(f"Missing Chrome app group on {identifier}")
-    if inherit and not entitlements.get("com.apple.security.inherit"):
-        sys.exit("Missing inherited runtime sandbox")
     return entitlements
 
 
@@ -104,6 +107,26 @@ def verify_autofill(extension, identifier):
             subprocess.run(["lipo", binary, "-verify_arch", arch], check=True)
 
 
+def verify_public_functions(root):
+    """Apple rejects an app if any program or library in it uses one of these."""
+    count = 0
+    for path in sorted(root.rglob("*")):
+        if path.is_symlink() or not path.is_file():
+            continue
+        with path.open("rb") as file:
+            if file.read(4) not in MACH_O:
+                continue
+        count += 1
+        symbols = subprocess.run(
+            ["nm", "-u", "-arch", "all", path], capture_output=True, check=True, text=True,
+        ).stdout.split()
+        used = PRIVATE_FUNCTIONS.intersection(symbols)
+        if used:
+            sys.exit(f"{path} uses {sorted(used)}, which Apple rejects")
+    if not count:
+        sys.exit(f"No programs found in {root}")
+
+
 app = options.app
 contents = app / "Contents"
 helper = contents / "Helpers/S1Bridge.app"
@@ -119,11 +142,10 @@ for name in ("personal.kdbx", "work.kdbx"):
 subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
 runner = verify(app, bundle, group=True)
 bridge = verify(helper, bundle + ".bridge", group=True)
-verify(host / "MacOS/dartaotruntime", bundle + ".runtime", inherit=True)
-verify(host / "Frameworks/bridge.dylib", "bridge")
-for root in (contents, host):
-    verify(root / "Frameworks/group.dylib", "group")
+verify(contents / "Frameworks/group.dylib", "group")
 print("Verified Chrome host identity, sandbox and signatures")
+verify_public_functions(app)
+print("Verified that no private function is used")
 
 if AUTOFILL_GROUP in bridge[GROUPS]:
     sys.exit("The Chrome helper can reach the mirrored vaults")

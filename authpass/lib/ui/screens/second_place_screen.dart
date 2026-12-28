@@ -35,6 +35,14 @@ final _logger = Logger('second_place_screen');
 
 enum _Page { offer, others, email, link, saving, failed, saved }
 
+/// What somebody chose before [SecondPlaceScreen] opened.
+enum SecondPlaceStart {
+  /// Nothing yet, so it offers AuthPass Cloud.
+  offer,
+  cloud,
+  others,
+}
+
 /// For texts with "this phone" or "this computer".
 @NonNls
 String get thisDevice =>
@@ -43,14 +51,22 @@ String get thisDevice =>
 /// Leads to a second place for a vault which is only on this device. AuthPass
 /// Cloud comes first, as it needs nothing but an email address.
 class SecondPlaceScreen extends StatefulWidget {
-  const SecondPlaceScreen({super.key, required this.progress});
+  const SecondPlaceScreen({
+    super.key,
+    required this.progress,
+    this.start = SecondPlaceStart.offer,
+  });
 
-  static Route<void> route(SetupProgress progress) => MaterialPageRoute<void>(
+  static Route<void> route(
+    SetupProgress progress, {
+    SecondPlaceStart start = SecondPlaceStart.offer,
+  }) => MaterialPageRoute<void>(
     settings: const RouteSettings(name: '/secondPlace'),
-    builder: (_) => SecondPlaceScreen(progress: progress),
+    builder: (_) => SecondPlaceScreen(progress: progress, start: start),
   );
 
   final SetupProgress progress;
+  final SecondPlaceStart start;
 
   @override
   State<SecondPlaceScreen> createState() => _SecondPlaceScreenState();
@@ -135,14 +151,26 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
 
   /// The system can close AuthPass while somebody reads their email.
   _Page _firstPage() {
-    if (_cloud == null) {
+    if (_cloud == null || widget.start == SecondPlaceStart.others) {
       return _Page.others;
     }
     if (_isWaitingForLink) {
       _sentAt = _linkSentAt;
       return _Page.link;
     }
-    return _Page.offer;
+    if (widget.start == SecondPlaceStart.offer) {
+      return _Page.offer;
+    }
+    if (_cloudBloc.tokenStatus == TokenStatus.confirmed) {
+      // Not while the page is being created.
+      scheduleMicrotask(() {
+        if (mounted) {
+          _saveInCloud();
+        }
+      });
+      return _Page.saving;
+    }
+    return _Page.email;
   }
 
   /// Whether the last link was sent here and for this vault, and not long ago.
@@ -292,9 +320,10 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
   void _useOtherAddress() {
     _count(OnboardingStep.cloudLink, OnboardingOutcome.changed);
     setState(() {
-      _history
-        ..clear()
-        ..add(_Page.offer);
+      _history.clear();
+      if (widget.start == SecondPlaceStart.offer) {
+        _history.add(_Page.offer);
+      }
       _sendingFailed = false;
       _page = _Page.email;
     });

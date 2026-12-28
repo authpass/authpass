@@ -96,7 +96,7 @@ The remaining architecture sections use paths relative to `authpass/`.
 
 ### Passkeys
 
-The plan and its rules are in [passkeys.md](docs/autofill/passkeys.md). `authpass_passkey/` follows the package rules of `authpass_totp/` and has the same checks. It must stay independent of Flutter. Only `lib/kdbx_passkey.dart` knows the entry keys. The caller checks who is asking and whether the user agreed and was verified. A new passkey always gets its own entry. Never include private keys, credential ids, user handles or challenges in logs or error messages.
+The plan and its rules are in [passkeys.md](docs/autofill/passkeys.md). `authpass_passkey/` follows the package rules of `authpass_totp/` and has the same checks. It must stay independent of Flutter. Only `lib/kdbx_passkey.dart` knows the entry keys. The windows for new passkeys on iPhone and Android show the site on the brand color, and a tap on a vault saves there. The Mac has a form with a vault chosen in advance, so Return works. Their texts come from `app_en.arb`: `iosAutofillWindow…`, `macAutofillWindow…` and `passkey…`. The caller checks who is asking and whether the user agreed and was verified. A new passkey always gets its own entry. Never include private keys, credential ids, user handles or challenges in logs or error messages.
 
 ### Environment → Deps → Provider tree
 
@@ -157,13 +157,15 @@ What is left to do after that is a `SetupTask` (`lib/bloc/kdbx/setup_progress.da
 
 `FirstLoginScreen` is the short form for the first login. A site which `LoginSite` (`lib/utils/login_site.dart`) knows gets the address of its sign-in page, as AutoFill finds logins by address. `AutofillSetupScreen` then leads to turning on AutoFill and to trying it. Ask with `AutofillSwitch.isOnHere`, which knows the system and Chrome.
 
-`SecondPlaceScreen` leads to AuthPass Cloud first, and carries on by itself once the link in the email is opened. `FileSourceCloudStorage` keeps the copy for reading offline in the persistent directory, never in a temporary one. `PaperSheet` (`lib/ui/screens/paper/`) is a sheet to write the master password on. It never has the password itself.
+`NewVaultPlaceScreen` asks where to keep a vault right after it was created, and lies on top of it. Its choices open `SecondPlaceScreen` where they belong (`SecondPlaceStart`). Whoever keeps the vault only here gets the suggestion of a second place later. `SecondPlaceScreen` leads to AuthPass Cloud first, and carries on by itself once the link in the email is opened. `FileSourceCloudStorage` keeps the copy for reading offline in the persistent directory, never in a temporary one. `PaperSheet` (`lib/ui/screens/paper/`) is a sheet to write the master password on. It never has the password itself.
 
 `PractiseScreen` asks for the master password now and then, after Quick Unlock opened a vault which was created here. `Practise` (`lib/bloc/kdbx/practise.dart`) knows when. The vault is open by then, so nobody gets locked out. AuthPass keeps no copy of the password for this.
 
 Show the picture of an entry with `EntryAvatar` (`lib/ui/widgets/entry_avatar.dart`). Sort titles with `foldForSorting` (`lib/utils/text_sort.dart`), which ignores accents.
 
 Copy a password, a code or a protected value with `copySecret` (`lib/utils/secret_clipboard.dart`), never with `Clipboard.setData`, as Android shows a preview of what was copied. `CommonFields.isSecret` knows which fields are secret. A text field with a secret goes into a `SecretTextField`. From Kotlin use `SecretClipboard`.
+
+Hand a file to another program with `PathUtils().saveToTempDirectory`. It makes the name safe, and `OpenedFiles` (`lib/utils/opened_files.dart`) deletes the file an hour after its last change. Any other file name which comes from a vault, a mail or a server goes through `safeFileName`.
 
 Take icons from `AppIcons` (`lib/ui/app_icons.dart`), one per meaning, never from `Icons`. Passwords and codes use `AuthPassTheme.monoFontFamily`, everything else the font of the theme. In texts for users, a kdbx file is a "vault". Say "file" only where the file itself is meant, for example its path or a key file.
 
@@ -210,6 +212,16 @@ Formatting is enforced in CI with `dart format --set-exit-if-changed`, excluding
 ### Encrypted secrets
 
 Real credentials are GPG-encrypted with [blackbox](https://github.com/StackExchange/blackbox); see `.blackbox/blackbox-files.txt`. `lib/env/production.dart`, `lib/env/secrets.dart` and `test/_testSecrets.json` exist only as `.gpg` in the repo and are decrypted in CI by `_tools/postdeploy.sh` using `BLACKBOX_SECRET`. Without the key, use `lib/env/development.dart`, which supplies `EnvSecrets.nullSecrets` — cloud storage providers requiring OAuth client secrets will not work locally.
+
+### Pull requests
+
+If a change can be seen and testing it made screenshots or videos, attach a few representative ones in a comment on the pull request. Two to five are enough, each with a short caption: the new state, before and after if something was changed, and other platforms or dark mode only if they look different. Say which build and system they show. Only use synthetic vaults and accounts, and check each picture for real names, email addresses, passwords, codes and notifications first, because the repository is public.
+
+```bash
+gh pr comment 123 --body-file comment.md --attach './list.png#The list with the new button'
+```
+
+`--attach` needs `gh` 2.99 or later. A picture that the text refers to with `![…](./list.png)` appears there, any other at the end.
 
 ### Licensing
 
