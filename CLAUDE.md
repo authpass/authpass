@@ -149,7 +149,7 @@ Screens live in `lib/ui/screens/`, reusable widgets in `lib/ui/widgets/`. Screen
 
 `CloudSignIn` (`lib/ui/screens/cloud/cloud_sign_in.dart`) has the pages for signing in to AuthPass Cloud: the address, waiting for the link, and too many emails. Take it for every new place where somebody signs in. A key whose link wasn't opened yet waits in `AuthPassCloudBloc` next to the one which works, so whoever is signed in stays so until then.
 
-`CloudVaultsScreen` opens a vault from AuthPass Cloud: it signs in if needed, opens the only vault right away, and is a list for several. The older `CloudStorageSelector` is only left there for sharing and deleting.
+`CloudVaultsScreen` opens a vault from AuthPass Cloud: it signs in if needed, opens the only vault right away, and is a list for several. The older `CloudStorageSelector` is only left there for sharing and deleting. `CloudAccountSettings` is the account in the settings. Both show a `CloudVault`, which keeps the id of a vault, so that there is only one copy of it on the device. `CloudAddressBuilder` has the address of the account.
 
 The mail of AuthPass Cloud is in `lib/ui/screens/mail/`. Its places are the inbox and the addresses. `MailContent` (`lib/utils/mail_content.dart`) finds the code or link of a mail and says whether the sender fits the entry. Looking into new mail for that must not mark it as read. Ask `mayCreateAddress` before making an address: it explains before the first one how mail differs from the vault. Plain text comes first, and a mail never loads anything from elsewhere until somebody asks for the designed version. Never log addresses, subjects or texts of mail.
 

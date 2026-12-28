@@ -93,17 +93,29 @@ Future<void> deleteMail(BuildContext context, EmailMessage message) async {
   }
 }
 
-/// Afterwards there is no mail, and the main screen shows the entries.
-Future<void> signOutOfMail(BuildContext context) async {
+/// Signs out of AuthPass Cloud. Afterwards there is no mail.
+Future<void> signOutOfCloud(BuildContext context) async {
   final bloc = context.read<AuthPassCloudBloc>();
   final loc = AppLocalizations.of(context);
   // Deletes what was waiting for that, which is not possible afterwards.
   ScaffoldMessenger.of(context).removeCurrentSnackBar();
+  // Null if they didn't load.
+  final addresses = bloc.mailboxList.valueOrNull?.mailboxes
+      ?.where((address) => !address.isDisabled)
+      .length;
   final confirmed = await DialogUtils.showConfirmDialog(
     context: context,
     params: ConfirmDialogParams(
       title: loc.mailSignOutTitle,
-      content: loc.mailSignOutBody,
+      content: [
+        loc.cloudSignOutVaults,
+        // Whoever has none doesn't need to hear about them.
+        ...switch (addresses) {
+          null => [loc.cloudSignOutMailUnknown],
+          0 => const [],
+          _ => [loc.cloudSignOutMail(addresses)],
+        },
+      ].join(CharConstants.newLine * 2),
       positiveButtonText: loc.mailSignOut,
     ),
   );

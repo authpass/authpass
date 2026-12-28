@@ -2,11 +2,8 @@ import 'dart:async';
 
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
-import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
-import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
-import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_authpass_cloud.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
@@ -15,100 +12,25 @@ import 'package:authpass/ui/screens/cloud/cloud_sign_in.dart';
 import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/screens/open_vault_screen.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
-import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../util/cloud_account_util.dart';
 import '../../util/main_app_util.dart';
 import '../../util/setup_util.dart';
-import '../../util/test_util.dart';
-
-const _email = 'alex@example.com';
-
-class _Account extends FakeMailCloud {
-  _Account({required super.signedIn}) : super(available: true);
-
-  String? email = _email;
-  bool signOutFails = false;
-
-  /// The address waits for this.
-  Future<void>? emailDelay;
-
-  @override
-  Future<String?> loadAccountEmail() async {
-    await emailDelay;
-    return email ?? (throw StateError('synthetic'));
-  }
-
-  @override
-  Future<void> clearToken() async {
-    if (signOutFails) {
-      throw StateError('synthetic');
-    }
-    signedIn = false;
-  }
-}
-
-class _Cloud extends AuthPassCloudProvider {
-  _Cloud(_Account account) : super(helper: CloudStorageHelperMock()) {
-    authPassCloudBloc = account;
-  }
-
-  List<FileInfo> vaults = [];
-  Object? error;
-
-  /// The next answers wait for this.
-  Future<void>? delay;
-  int loads = 0;
-
-  void add(String name, DateTime changedAt) => vaults.add(
-    FileInfo(
-      fileToken: 'synthetic ${vaults.length}',
-      versionToken: 'synthetic',
-      name: name,
-      createdAt: changedAt,
-      updatedAt: changedAt,
-      size: 1,
-      readOnly: false,
-    ),
-  );
-
-  @override
-  Future<List<FileInfo>> listVaults() async {
-    loads++;
-    final answer = vaults.toList();
-    await delay;
-    if (error case final error?) {
-      throw error;
-    }
-    return answer;
-  }
-
-  @override
-  Future<SearchResponse> list({CloudStorageEntity? parent}) async =>
-      SearchResponse(
-        (b) => b
-          ..hasMore = false
-          ..results.addAll(vaults.map((vault) => vault.toCloudStorageEntity())),
-      );
-
-  @override
-  Future<FileContent> loadEntity(CloudStorageEntity file) async =>
-      throw StorageUnreachableException(displayName, 'synthetic');
-}
 
 void main() {
   final loc = AppLocalizationsEn();
   final now = DateTime(2026, 5, 4, 15);
 
-  late _Account account;
-  late _Cloud cloud;
+  late FakeCloudAccount account;
+  late FakeCloudVaults cloud;
   late FakeAnalytics analytics;
 
   void signIn({required bool isSignedIn}) {
-    account = _Account(signedIn: isSignedIn);
-    cloud = _Cloud(account);
+    account = FakeCloudAccount(signedIn: isSignedIn);
+    cloud = FakeCloudVaults(account);
   }
 
   setUp(() => signIn(isSignedIn: true));
@@ -177,7 +99,7 @@ void main() {
     await settle(tester);
     expect(find.byType(CredentialsScreen), findsNothing);
     expect(find.text('Your vault'), findsOneWidget);
-    expect(find.text(_email), findsOneWidget);
+    expect(find.text(fakeCloudEmail), findsOneWidget);
     await tapText(tester, 'Personal');
     expect(find.byType(CredentialsScreen), findsOneWidget);
   });
@@ -204,7 +126,7 @@ void main() {
   testAt('without a vault, the address is probably wrong', (tester) async {
     await show(tester);
     expect(find.text(loc.cloudVaultsNoneTitle), findsOneWidget);
-    expect(find.textContaining(_email), findsOneWidget);
+    expect(find.textContaining(fakeCloudEmail), findsOneWidget);
     expect(analytics.cloudVaults, [CloudVaultsFound.none]);
 
     await tapText(tester, loc.cloudVaultsOtherAddress);
@@ -303,7 +225,7 @@ void main() {
     await settle(tester);
     expect(find.text(loc.cloudVaultsLoading), findsOneWidget);
     expect(find.text('Personal'), findsNothing);
-    expect(find.text(_email), findsNothing);
+    expect(find.text(fakeCloudEmail), findsNothing);
     answer.complete();
     await settle(tester);
     expect(find.text('Personal'), findsOneWidget);
@@ -361,7 +283,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await settle(tester);
     expect(find.text('Personal'), findsOneWidget);
-    expect(find.text(_email), findsNothing);
+    expect(find.text(fakeCloudEmail), findsNothing);
   });
 
   testAt('a vault keeps its id, so there is only one copy of it', (
