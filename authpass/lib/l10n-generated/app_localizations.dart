@@ -10599,7 +10599,7 @@ abstract class AppLocalizations {
   /// **'You couldn’t open the old one, so AuthPass waits for 3 days. We wrote to {address}.'**
   String cloudAddressWaitsWhy(String address);
 
-  /// After cloudAddressWaitsWhy or cloudAccountAskedOn. “There” is the mailbox of the address.
+  /// After cloudAddressWaitsWhy or cloudAccountAskedOn, about changing the address. “There” is the mailbox of the address.
   ///
   /// In en, this message translates to:
   /// **'Until then it can be stopped from there, and from each of your devices.'**
@@ -10746,8 +10746,20 @@ abstract class AppLocalizations {
   /// On the page cloudAccountDelete of the settings: entry for a vault without a copy on this device. A tap opens the vault.
   ///
   /// In en, this message translates to:
-  /// **'“{name}” is only in AuthPass Cloud'**
-  String cloudDeleteOnlyThere(String name);
+  /// **'“{name}” isn’t on this {device, select, phone{phone} other{computer}}'**
+  String cloudDeleteOnlyThere(String device, String name);
+
+  /// On the page cloudAccountDelete of the settings: entry for a vault which was changed since its copy on this device was made. A tap opens the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'The copy of “{name}” on this {device, select, phone{phone} other{computer}} is older'**
+  String cloudDeleteOlder(String name, String device);
+
+  /// On the page cloudAccountDelete of the settings: below cloudDeleteOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault was changed since. To keep the changes, open it first.'**
+  String get cloudDeleteOlderWhy;
 
   /// On the page cloudAccountDelete of the settings: below cloudDeleteOnlyThere.
   ///
@@ -10782,7 +10794,7 @@ abstract class AppLocalizations {
   /// On the page cloudAccountDelete of the settings: last text, below the main button cloudAccountDelete.
   ///
   /// In en, this message translates to:
-  /// **'For 7 days after that you can sign in and take it back. All your devices are signed out.'**
+  /// **'For 7 days after that you can sign in and take the account back. All your devices are signed out.'**
   String get cloudDeleteAgain;
 
   /// On the page cloudAccountDelete of the settings: button which takes back cloudCodeNoEmail.
@@ -10794,7 +10806,7 @@ abstract class AppLocalizations {
   /// On the page cloudAccountDelete of the settings: after the button cloudCodeNoEmail.
   ///
   /// In en, this message translates to:
-  /// **'Then AuthPass waits for 3 days. We write to {address}, and until then it can be stopped from there and from each of your devices. After that you can’t take it back without that email.'**
+  /// **'Then AuthPass waits for 3 days, and writes to {address}. Until then it can be stopped from that email and from each of your devices. After that you can’t take it back without that email.'**
   String cloudDeleteWithout(String address);
 
   /// On the page cloudAccountDelete of the settings: in place of cloudDeleteWithout, on a device which signed in with an old version of AuthPass.
@@ -10833,7 +10845,13 @@ abstract class AppLocalizations {
   /// **'You couldn’t open your email, so AuthPass waits for 3 days. We wrote to {address}.'**
   String cloudDeleteWaitsWhy(String address);
 
-  /// After cloudAccountWaitsStop, below cloudDeleteWaits.
+  /// Below cloudDeleteWaits, after cloudDeleteWaitsWhy or cloudAccountAskedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Until then it can be stopped from your email, and from each of your devices.'**
+  String get cloudDeleteWaitsStop;
+
+  /// After cloudDeleteWaitsStop, below cloudDeleteWaits.
   ///
   /// In en, this message translates to:
   /// **'After that you can’t take it back without that email.'**
@@ -10856,6 +10874,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That didn’t work, so the account still closes. Check your connection and try again.'**
   String get cloudDeleteKeepFailed;
+
+  /// Message after the button cloudDeleteKeep or cloudAccountStop, if this device is signed out already.
+  ///
+  /// In en, this message translates to:
+  /// **'It was probably too late. Sign in again to take the account back.'**
+  String get cloudDeleteKeepLate;
 
   /// Note above the logins, at the start of the page with all entries. cloudAccountAskedOn or cloudAccountAskedHere comes after it.
   ///

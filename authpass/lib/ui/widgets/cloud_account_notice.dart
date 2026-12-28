@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/cloud_account_code.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
@@ -147,6 +148,8 @@ class _CloudAccountNoticeState extends State<CloudAccountNotice> {
                 ),
         );
       }
+    } on CloudAccountGoneException {
+      message = SnackBar(content: Text(loc.cloudDeleteKeepLate));
     } catch (error) {
       // Without details, which can have the answer of the server.
       _logger.warning('Unable to stop it. ${error.runtimeType}');

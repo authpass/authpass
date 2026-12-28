@@ -45,8 +45,8 @@ class DeletedCloudAccount {
   final int mailAddresses;
 }
 
-/// A deleted account can't be taken back or erased any more, as that happened
-/// already.
+/// It is too late to decide about the account: a deleted one was taken back or
+/// erased already, or one which should stay is closed.
 class CloudAccountGoneException implements Exception {
   const CloudAccountGoneException();
 

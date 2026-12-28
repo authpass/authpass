@@ -266,6 +266,18 @@ class FileSourceCloudStorage extends FileSource {
     return null;
   }
 
+  /// Which version of the stored file the copy for reading offline is. Never
+  /// throws. Returns null if there is no copy, or nobody knows.
+  Future<String?> loadCopyVersion() async {
+    try {
+      final copy = await _readCache();
+      return copy == null ? null : versionOf(copy);
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to read the copy of $uuid', e, stackTrace);
+      return null;
+    }
+  }
+
   /// Removes the copy for reading offline, because nobody wants the vault here
   /// any more.
   Future<void> deleteCache() async {

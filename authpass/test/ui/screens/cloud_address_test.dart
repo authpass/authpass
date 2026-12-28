@@ -309,6 +309,24 @@ void main() {
       expect(find.textContaining('to $masked'), findsOneWidget);
     });
 
+    testAt('goes once the account is closed', (tester) async {
+      account.deletion = FakeCloudAccount.deletionAt(
+        now.subtract(const Duration(days: 3)),
+      );
+      await show(tester);
+      expect(notice, findsNothing);
+    });
+
+    testAt('says if it was too late to keep the account', (tester) async {
+      account
+        ..deletion = FakeCloudAccount.deletionAt(now)
+        ..isTooLate = true;
+      await show(tester);
+      await tap(tester, find.text(loc.cloudAccountStop));
+      expect(find.text(loc.cloudDeleteKeepLate), findsOneWidget);
+      expect(notice, findsNothing);
+    });
+
     testAt('stays away once somebody knows, until the next one', (
       tester,
     ) async {

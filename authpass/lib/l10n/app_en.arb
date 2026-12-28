@@ -8770,7 +8770,7 @@
   },
   "cloudAccountWaitsStop": "Until then it can be stopped from there, and from each of your devices.",
   "@cloudAccountWaitsStop": {
-    "description": "After cloudAddressWaitsWhy or cloudAccountAskedOn. “There” is the mailbox of the address."
+    "description": "After cloudAddressWaitsWhy or cloudAccountAskedOn, about changing the address. “There” is the mailbox of the address."
   },
   "cloudAddressNewIs": "New address: {address}",
   "@cloudAddressNewIs": {
@@ -8920,14 +8920,33 @@
       }
     }
   },
-  "cloudDeleteOnlyThere": "“{name}” is only in AuthPass Cloud",
+  "cloudDeleteOnlyThere": "“{name}” isn’t on this {device, select, phone{phone} other{computer}}",
   "@cloudDeleteOnlyThere": {
     "description": "On the page cloudAccountDelete of the settings: entry for a vault without a copy on this device. A tap opens the vault.",
     "placeholders": {
+      "device": {
+        "type": "String"
+      },
       "name": {
         "type": "String"
       }
     }
+  },
+  "cloudDeleteOlder": "The copy of “{name}” on this {device, select, phone{phone} other{computer}} is older",
+  "@cloudDeleteOlder": {
+    "description": "On the page cloudAccountDelete of the settings: entry for a vault which was changed since its copy on this device was made. A tap opens the vault.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleteOlderWhy": "The vault was changed since. To keep the changes, open it first.",
+  "@cloudDeleteOlderWhy": {
+    "description": "On the page cloudAccountDelete of the settings: below cloudDeleteOlder."
   },
   "cloudDeleteOpenIt": "To keep it, open it first.",
   "@cloudDeleteOpenIt": {
@@ -8959,7 +8978,7 @@
   "@cloudDeleteSend": {
     "description": "On the page cloudAccountDelete of the settings: button which sends the email."
   },
-  "cloudDeleteAgain": "For 7 days after that you can sign in and take it back. All your devices are signed out.",
+  "cloudDeleteAgain": "For 7 days after that you can sign in and take the account back. All your devices are signed out.",
   "@cloudDeleteAgain": {
     "description": "On the page cloudAccountDelete of the settings: last text, below the main button cloudAccountDelete."
   },
@@ -8967,7 +8986,7 @@
   "@cloudDeleteCanOpen": {
     "description": "On the page cloudAccountDelete of the settings: button which takes back cloudCodeNoEmail."
   },
-  "cloudDeleteWithout": "Then AuthPass waits for 3 days. We write to {address}, and until then it can be stopped from there and from each of your devices. After that you can’t take it back without that email.",
+  "cloudDeleteWithout": "Then AuthPass waits for 3 days, and writes to {address}. Until then it can be stopped from that email and from each of your devices. After that you can’t take it back without that email.",
   "@cloudDeleteWithout": {
     "description": "On the page cloudAccountDelete of the settings: after the button cloudCodeNoEmail.",
     "placeholders": {
@@ -9015,9 +9034,13 @@
       }
     }
   },
+  "cloudDeleteWaitsStop": "Until then it can be stopped from your email, and from each of your devices.",
+  "@cloudDeleteWaitsStop": {
+    "description": "Below cloudDeleteWaits, after cloudDeleteWaitsWhy or cloudAccountAskedOn."
+  },
   "cloudDeleteWaitsAfter": "After that you can’t take it back without that email.",
   "@cloudDeleteWaitsAfter": {
-    "description": "After cloudAccountWaitsStop, below cloudDeleteWaits."
+    "description": "After cloudDeleteWaitsStop, below cloudDeleteWaits."
   },
   "cloudDeleteKeep": "Keep the account",
   "@cloudDeleteKeep": {
@@ -9030,6 +9053,10 @@
   "cloudDeleteKeepFailed": "That didn’t work, so the account still closes. Check your connection and try again.",
   "@cloudDeleteKeepFailed": {
     "description": "Message after the button cloudDeleteKeep or cloudAccountStop, if it failed."
+  },
+  "cloudDeleteKeepLate": "It was probably too late. Sign in again to take the account back.",
+  "@cloudDeleteKeepLate": {
+    "description": "Message after the button cloudDeleteKeep or cloudAccountStop, if this device is signed out already."
   },
   "cloudDeleteNotice": "Your AuthPass Cloud account closes on {date}, with its vaults and mail addresses.",
   "@cloudDeleteNotice": {
