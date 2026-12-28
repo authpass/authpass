@@ -188,9 +188,7 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
         app.matches(id, plan, app.previews, ::complete)
     }
 
-    /** Nobody gets here in a release yet, because nothing there turns on
-     * [PopupApplication.offerSave]. No exception may leave this, or the process
-     * ends and the login with it. */
+    /** No exception may leave this, or the process ends and the login with it. */
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
         val save = runCatching { app.saves.add { typedLogin(request) } }.getOrNull()
         val window = save?.let { runCatching { saveWindow(it.token) }.getOrNull() }

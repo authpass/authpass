@@ -189,15 +189,17 @@ internal class PopupForm(
         val username = if (!inferredUsername || (site != null && (currentPassword || unmarked) && webInputCount == 2)) {
             usernames.singleOrNull()
         } else null
+        // A username search elsewhere on the page isn't part of this login.
+        if (site != null && username != null && forms.isNotEmpty()) {
+            val form = structure.formOf(listOf(username, password))
+            if (form[username] !== form[password]) return PopupPlan(activity, site, null, password)
+        }
         return PopupPlan(activity, site, username, password)
     }
 
-    /** A login, or a sign-up if there is only a new password. Offering a login in
-     * a wrong field does little harm, but a code must not become a password. */
+    /** A login, or a sign-up if there is only a new password. */
     fun savePlan(): SavePlan? {
         val login = fillPlan() ?: return signUp()
-        val field = fields.filter { it.type == "password" }.singleOrNull()
-        if (field != null && field.names.any(::namesACode)) return null
         return SavePlan(login.activity, login.site, login.username, login.password, null)
     }
 
@@ -310,6 +312,15 @@ internal fun Context.popupForm(structure: AssistStructure): PopupForm? {
             val newPassword = "new-password" in hints || "newpassword" in hints
             val newUsername = "newusername" in hints
             if (input && "current-password" in hints) currentPassword = true
+            // A masked code or card number isn't a login password. Check this
+            // input only, since a login may also have a separate code field.
+            if (input && secret) {
+                val field = fields.last()
+                if (field.names.any(::namesACode) ||
+                    field.predictions.any { it == "ONE_TIME_CODE" || it.startsWith("CREDIT_CARD") }) {
+                    ambiguous = true
+                }
+            }
             if (newPassword || newUsername ||
                 (secret && !password && !input) || (password && !secret) || (user && (password || secret))) {
                 ambiguous = true
@@ -322,7 +333,7 @@ internal fun Context.popupForm(structure: AssistStructure): PopupForm? {
                 return@target true
             }
             if (!password && !user) return@target false
-            if (hints.any { it.contains("otp") || it == "one-time-code" }) ambiguous = true
+            if (hints.any { hint -> "otp" in hint || otherPurposes.any { hint.startsWith(it) } }) ambiguous = true
             if (user) usernames.add(id) else passwords.add(id)
             true
         }

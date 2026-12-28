@@ -160,6 +160,7 @@ internal class PasskeySession(private val handler: Handler) {
     }
 
     fun release() {
+        pending = null
         val value = held ?: return
         held = null
         handler.removeCallbacks(expire)

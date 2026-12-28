@@ -107,7 +107,7 @@ open class SaveUnlockActivity : VaultUnlockActivity() {
             dialog?.dismiss()
             return
         }
-        val dialog = dialog ?: SaveDialog(this, ::close).also { dialog = it }
+        val dialog = dialog ?: SaveDialog(this, panel::requestClose).also { dialog = it }
         dialog.setContentView(panel.view())
         dialog.show()
         panel.report()

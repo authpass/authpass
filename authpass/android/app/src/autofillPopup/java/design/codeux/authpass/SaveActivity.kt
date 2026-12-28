@@ -52,6 +52,8 @@ private val saveTexts = mapOf(
     "retry" to R.string.save_retry,
     "other_vault" to R.string.save_other_vault,
     "copy" to R.string.save_copy,
+    "copy_unavailable" to R.string.save_copy_unavailable,
+    "confirm_discard" to R.string.save_confirm_discard,
     "discard" to R.string.save_discard,
     "unreadable" to R.string.save_unreadable,
     "different" to R.string.save_different,
@@ -92,7 +94,7 @@ class SaveActivity : Activity() {
         // A tap next to the window must not lose the login.
         setFinishOnTouchOutside(false)
         if (Build.VERSION.SDK_INT >= 33) {
-            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { close() }
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { panel?.requestClose() }
         }
         save = app.saves.find(intent.data?.schemeSpecificPart)
         val panel = SavePanel(this, save, unlock = { save?.openVault() }, close = ::close)
@@ -105,7 +107,9 @@ class SaveActivity : Activity() {
 
     // Android 12 has no callbacks for Back.
     @Deprecated("Deprecated in Java")
-    override fun onBackPressed() = close()
+    override fun onBackPressed() {
+        panel?.requestClose()
+    }
 
     private fun close() {
         if (save?.close() == false) return
