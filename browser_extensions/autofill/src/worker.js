@@ -6,13 +6,16 @@ let pending;
 let checking;
 let nextFieldPrompt = 0;
 
-function finish(request, text = '—', title = chrome.runtime.getManifest().action.default_title) {
+function finish(request, text, title = chrome.runtime.getManifest().action.default_title) {
   if (pending !== request) return;
   pending = undefined;
+  // Without an answer. Otherwise, a page could take the window away just before
+  // a click, for example with a download, and open the next one with it.
+  if (request.passkey && request.host && text === undefined) pausePasskeys(request.origin);
   clearTimeout(request.timer);
   request.page?.disconnect();
   request.host?.disconnect();
-  chrome.action.setBadgeText({ text, tabId: request.tab.id }).catch(() => {});
+  chrome.action.setBadgeText({ text: text ?? '—', tabId: request.tab.id }).catch(() => {});
   chrome.action.setTitle({ tabId: request.tab.id, title }).catch(() => {});
 }
 
@@ -70,33 +73,73 @@ function chainOf(frames, frameId) {
 
 // Chrome owns the list of grants. Never persist URLs from browsing or
 // turn an activeTab gesture into continuing permission.
-const scriptId = 'field-buttons';
 let updating = Promise.resolve();
 function syncFields() {
   updating = updating.catch(() => {}).then(async () => {
-    const matches = await fieldMatches();
-    const ids = [scriptId];
-    const [existing] = await chrome.scripting.getRegisteredContentScripts({ ids });
-    if (!matches.length) {
-      if (existing) await chrome.scripting.unregisterContentScripts({ ids });
-      return;
+    const scripts = await siteScripts();
+    const existing = (await chrome.scripting.getRegisteredContentScripts()).map(({ id }) => id);
+    const old = existing.filter(id => !scripts.some(it => it.id === id));
+    if (old.length) await chrome.scripting.unregisterContentScripts({ ids: old });
+    for (const script of scripts) {
+      if (existing.includes(script.id)) await chrome.scripting.updateContentScripts([script]);
+      else await chrome.scripting.registerContentScripts([script]);
     }
-    // The local test kit's manifest already covers its sample page.
-    const script = {
-      id: scriptId, matches, excludeMatches: [DEMO_PATTERN], runAt: 'document_end',
-      allFrames: true, js: FIELD_SCRIPTS,
-    };
-    if (existing) await chrome.scripting.updateContentScripts([script]);
-    else await chrome.scripting.registerContentScripts([script]);
   });
   return updating;
 }
+
+async function siteScripts() {
+  const matches = await fieldMatches();
+  if (!matches.length) return [];
+  const passkeys = await passkeySettings();
+  // The local test kit's manifest already covers its sample page.
+  const excludeMatches = [DEMO_PATTERN];
+  return [
+    { id: 'field-buttons', matches, excludeMatches, runAt: 'document_end', allFrames: true, js: FIELD_SCRIPTS },
+    // Pages stay untouched if AuthPass leaves passkeys to Chrome anyway, as on
+    // a Mac. Embedded pages are left to Chrome, too.
+    ...passkeys.available ? PASSKEY_SCRIPTS.map(script => ({
+      id: 'passkeys-' + script.world.toLowerCase(), matches, runAt: 'document_start', allFrames: false,
+      excludeMatches: [...excludeMatches, ...passkeys.chrome.map(host => 'https://' + host + '/*')], ...script,
+    })) : [],
+  ];
+}
+
+// Every answer to the question for the status tells whether AuthPass does
+// passkeys here. That can change with an update of either side.
+async function learnPasskeys({ passkeys }) {
+  const available = Boolean(passkeys?.includes?.('get'));
+  if ((await passkeySettings()).available === available) return;
+  await passkeySettings(() => ({ available }));
+  await syncFields();
+}
+
+// Without a question from the user, so stay out of the way of one.
+async function askForPasskeys() {
+  if (pending) return;
+  try {
+    const profile = await profileStore();
+    if (!profile || pending) return;
+    checking = pairingStatus(profile);
+    await learnPasskeys(await checking);
+  } catch {
+    // AuthPass isn't open. Keep what we know.
+  }
+}
+
+async function useChrome(host, prefer) {
+  await passkeySettings(({ chrome }) => ({
+    chrome: [...chrome.filter(it => it !== host), ...prefer ? [host] : []].sort(),
+  }));
+  await syncFields();
+}
+
 chrome.runtime.onInstalled.addListener(({ reason }) => {
   // Nothing works before pairing, and Chrome hides the button at first.
   if (reason === 'install') void chrome.runtime.openOptionsPage();
-  return syncFields();
+  return syncFields().then(askForPasskeys);
 });
-chrome.runtime.onStartup.addListener(syncFields);
+chrome.runtime.onStartup.addListener(() => syncFields().then(askForPasskeys));
 // The options tab can close during a prompt, or Chrome may restore a
 // withheld grant directly. Reconcile independently of the options UI.
 chrome.permissions.onAdded.addListener(syncFields);
@@ -107,8 +150,12 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     notice = null;
     return;
   }
-  if (message !== 'sync-fields') return;
-  syncFields().then(() => reply(true), () => reply(false));
+  // Also called after the setup page asked AuthPass for its status.
+  const work = message === 'sync-fields' ? syncFields()
+    : message?.status ? learnPasskeys(message.status)
+      : typeof message?.askAgain === 'string' ? useChrome(message.askAgain, false) : null;
+  if (!work) return;
+  work.then(() => reply(true), () => reply(false));
   return true;
 });
 
@@ -121,7 +168,7 @@ chrome.permissions.onRemoved.addListener(async ({ origins }) => {
   const sync = syncFields();
   const request = pending;
   // The toolbar needs such a grant for an embedded page too.
-  if ((request?.field || request?.chain?.length > 1) &&
+  if ((request?.field || request?.passkey || request?.chain?.length > 1) &&
       !await fieldAllowed(request.origin ?? request.chain[0].origin)) finish(request);
   // Unregistering cannot remove scripts already loaded. Notify all frames
   // by tab ID even when Chrome no longer exposes the tab's URL.
@@ -229,6 +276,7 @@ chrome.runtime.onConnect.addListener(async page => {
   const sender = page.sender;
   const field = page.name.startsWith('field:');
   const step = field ? page.name.slice(6) : page.name;
+  if (['passkey:get', 'passkey:create'].includes(page.name)) return askPasskey(page);
   // A sandboxed frame has the address of its site, but not its origin.
   if (!ready(sender.tab) || !sender.documentId || sender.documentLifecycle !== 'active' ||
       !sender.origin || sender.origin !== eligibleOrigin(sender.url) ||
@@ -250,7 +298,11 @@ chrome.runtime.onConnect.addListener(async page => {
   request.origin = sender.origin;
   request.page = page;
   page.onDisconnect.addListener(() => finish(request));
-  page.onMessage.addListener(ok => finish(request, ok === true ? '✓' : '—'));
+  page.onMessage.addListener(ok => {
+    finish(request, ok === true ? '✓' : '—');
+    // AuthPass can have been updated since the last time.
+    if (ok === true) setTimeout(askForPasskeys, 1000);
+  });
   try {
     if (field) {
       if (!await fieldAllowed(sender.origin)) return finish(request);
@@ -264,6 +316,118 @@ chrome.runtime.onConnect.addListener(async page => {
     await unanswered(request);
   }
 });
+
+// Passkeys. Until the request went to AuthPass, Chrome can take over. After
+// that only if AuthPass says so: silence could mean that it signed or saved.
+let nextPasskey = { origin: '', at: 0 };
+function pausePasskeys(origin) {
+  nextPasskey = { origin, at: Date.now() + 1500 };
+}
+
+function passkeyTab(tab) {
+  // The page may still be loading, unlike one with a form.
+  return Boolean(tab && !tab.incognito && !tab.pendingUrl);
+}
+
+// Saving a new passkey can take minutes. Its website has to get to know it,
+// also if the user looks at another tab meanwhile. AuthPass has asked the user,
+// and the answer has nothing secret.
+function createsPasskey(request) {
+  return Boolean(request.host) && request.page?.name === 'passkey:create';
+}
+
+function askPasskey(page) {
+  const { sender } = page;
+  const kind = page.name.slice('passkey:'.length);
+  let request;
+  page.onMessage.addListener(async options => {
+    // The page got its answer.
+    if (options === 'done') return request ? finish(request, request.badge ?? '') : page.disconnect();
+    if (request) return;
+    const chromeContinues = () => {
+      if (request && pending !== request) return;
+      page.postMessage({ browser: true });
+    };
+    if (!passkeyTab(sender.tab) || !sender.tab.active || sender.frameId !== 0 || !sender.documentId ||
+        sender.documentLifecycle !== 'active' || !sender.origin ||
+        sender.origin !== eligibleOrigin(sender.url) || typeof options !== 'string' || pending) {
+      return chromeContinues();
+    }
+    // This click was still meant for the window that just closed.
+    if (nextPasskey.origin === sender.origin && Date.now() < nextPasskey.at) return page.disconnect();
+    request = reserve(sender.tab);
+    Object.assign(request, { passkey: true, origin: sender.origin, page });
+    page.onDisconnect.addListener(() => finish(request));
+    let signed, profile;
+    try {
+      const { chrome: preferred } = await passkeySettings();
+      profile = await profileStore();
+      if (!profile || preferred.includes(new URL(sender.origin).hostname) ||
+          !await fieldAllowed(sender.origin) || !await samePage(request, sender)) return chromeContinues();
+      await checking?.catch(() => {});
+      checking = pairingStatus(profile);
+      const status = await checking;
+      if (!status.passkeys?.includes?.(kind)) {
+        void learnPasskeys(status);
+        return chromeContinues();
+      }
+      signed = await signedRequest(profile, 'passkey-' + kind, sender.origin, undefined, undefined, undefined, options);
+      // The limit of the helper, for what Chrome makes of the message.
+      if (bytes(JSON.stringify(signed)).length > 16 * 1024) return chromeContinues();
+    } catch {
+      return chromeContinues();
+    }
+    if (pending === request) sendPasskey(request, sender, profile, signed);
+  });
+}
+
+// Still the same document, in front of the user as far as Chrome knows. The
+// window can't have the focus, because AuthPass has it.
+async function samePage(request, { documentId, origin }) {
+  const tab = await chrome.tabs.get(request.tab.id);
+  const frame = (await framesIn(tab)).find(it => it.frameId === 0);
+  return pending === request && passkeyTab(tab) && (tab.active || createsPasskey(request)) &&
+    frame?.documentId === documentId &&
+    frame.documentLifecycle === 'active' && eligibleOrigin(frame.url) === origin;
+}
+
+function sendPasskey(request, sender, profile, signed) {
+  // Closes the connection, which the page's side takes as a refusal.
+  const refuse = () => finish(request);
+  if (request.page.name === 'passkey:create') {
+    // Saving can take minutes. The helper gives up shortly after this.
+    clearTimeout(request.timer);
+    request.timer = setTimeout(refuse, 15 * 60000);
+  }
+  const host = request.host = chrome.runtime.connectNative('app.authpass.demo');
+  host.onDisconnect.addListener(() => {
+    void chrome.runtime.lastError;
+    if (!request.answered && pending === request) refuse();
+  });
+  host.onMessage.addListener(async reply => {
+    if (pending !== request || request.answered) return;
+    request.answered = true;
+    try {
+      const answer = await openReply(profile, signed, reply);
+      if (answer.use === 'browser') {
+        if (answer.always === true) await useChrome(new URL(request.origin).hostname, true).catch(() => {});
+        if (pending === request) request.page.postMessage({ browser: true });
+      } else if (typeof answer.response === 'string' && await fieldAllowed(request.origin) &&
+          await samePage(request, sender)) {
+        request.badge = '✓';
+        request.page.postMessage({ response: answer.response });
+      } else if (answer.error === 'InvalidStateError' && request.page.name === 'passkey:create') {
+        // The website named this passkey itself, and the user saw that.
+        request.page.postMessage({ registered: true });
+      } else {
+        refuse();
+      }
+    } catch {
+      if (pending === request) refuse();
+    }
+  });
+  host.postMessage(signed);
+}
 
 async function connect(request, step) {
   const { page } = request;
@@ -307,10 +471,12 @@ chrome.webNavigation.onBeforeNavigate.addListener(({ tabId, frameId }) => {
       (frameId === 0 || pending.chain?.some(it => it.frameId === frameId))) finish(pending);
 });
 chrome.tabs.onUpdated.addListener((id, change) => {
-  if (pending?.tab.id === id && (change.status === 'loading' || change.url)) finish(pending);
+  // A passkey belongs to the document, which can change its address. Leaving
+  // the document ends the request above.
+  if (pending?.tab.id === id && !pending.passkey && (change.status === 'loading' || change.url)) finish(pending);
 });
 chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
-  if (pending?.tab.windowId === windowId && pending.tab.id !== tabId) finish(pending);
+  if (pending?.tab.windowId === windowId && pending.tab.id !== tabId && !createsPasskey(pending)) finish(pending);
 });
 chrome.tabs.onReplaced.addListener((_, id) => {
   if (pending?.tab.id === id) finish(pending);
