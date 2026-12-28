@@ -866,12 +866,17 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     }
   }
 
+  /// Like [CredentialsScreen.copyReason], until the current version is there.
+  OfflineReason? _copyReason;
+
   @override
   void initState() {
     super.initState();
     _lock = context.read<AndroidCredentialLock?>();
     _lock?.addListener(_resetCredentials);
-    if (widget.verifyDraft != null) {
+    _copyReason = widget.copyReason;
+    if (widget.verifyDraft != null || _copyReason == OfflineReason.noAccess) {
+      // The storage has just refused.
       return;
     }
     unawaited(
@@ -879,6 +884,14 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
         _logger.finest('Precaching...');
         try {
           await widget.kdbxFilePath.contentPreCache();
+          if (mounted && _copyReason != null) {
+            // Unlocking uses the current version now, which can have the
+            // password that was wrong for the copy.
+            setState(() {
+              _copyReason = null;
+              _invalidPassword = null;
+            });
+          }
         } catch (e) {
           final reason = OfflineReason.of(e);
           if (reason == null) {
@@ -1083,7 +1096,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
   /// made. Then the new one is right, but doesn't open it.
   List<Widget> _copyHint(AppLocalizations loc, ThemeData theme) {
     final source = widget.kdbxFilePath;
-    final reason = widget.copyReason;
+    final reason = _copyReason;
     if (reason == null || source is! FileSourceCloudStorage) {
       return const [];
     }

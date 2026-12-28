@@ -280,15 +280,10 @@ void main() {
       }
       expect(harness.storage.loads, loads);
 
-      // Signing out and in again is a new sign-in.
+      // A new sign-in, for example to save another vault.
       harness.storage
         ..refusal = null
-        ..isAuthenticated = false;
-      await harness.bloc.addOfflineCopy(
-        harness.sources.single,
-        OfflineReason.noAccess,
-      );
-      harness.storage.isAuthenticated = true;
+        ..isAuthenticated = true;
       await harness.bloc.loadOfflineCopies();
       expect(harness.bloc.offlineCopies.value, isEmpty);
     });

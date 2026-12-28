@@ -371,6 +371,9 @@ class GoogleDriveProvider extends CloudStorageProvider
   bool get isAuthenticated => isAuthorized;
 
   @override
+  Object? get signInMarker => isAuthorized ? googleSignIn.currentUser : null;
+
+  @override
   Future<bool> loadSavedAuth() async {
     return await googleSignIn.isSignedIn();
   }

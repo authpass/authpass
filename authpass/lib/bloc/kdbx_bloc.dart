@@ -2756,23 +2756,30 @@ class KdbxBloc {
         source: OfflineCopy(
           savedAt: savedAt,
           reason: reason,
-          wasSignedIn: source.provider.isAuthenticated,
+          signInMarker: source.provider.signInMarker,
         ),
       };
     }
   }
 
-  void _setOfflineReason(FileSourceCloudStorage source, OfflineReason reason) {
+  void _setOfflineReason(
+    FileSourceCloudStorage source,
+    OfflineReason reason, {
+    bool needsUser = false,
+  }) {
     final copy = offlineCopies.value[source];
-    final isSignedIn = source.provider.isAuthenticated;
+    final signInMarker = source.provider.signInMarker;
     if (copy != null &&
-        (copy.reason != reason || copy.wasSignedIn != isSignedIn)) {
+        (copy.reason != reason ||
+            copy.needsUser != needsUser ||
+            !identical(copy.signInMarker, signInMarker))) {
       offlineCopies.value = {
         ...offlineCopies.value,
         source: OfflineCopy(
           savedAt: copy.savedAt,
           reason: reason,
-          wasSignedIn: isSignedIn,
+          signInMarker: signInMarker,
+          needsUser: needsUser,
         ),
       };
     }
@@ -2780,17 +2787,25 @@ class KdbxBloc {
 
   Future<OfflineLoadResult>? _offlineCopiesLoading;
 
+  /// Whether [_offlineCopiesLoading] includes those with
+  /// [OfflineCopy.needsUser].
+  bool _isLoadingAllOfflineCopies = false;
+
   /// Loads the current version of all [offlineCopies]. Those which could not be
   /// loaded stay in there. Changes made meanwhile are kept, but not saved.
   ///
   /// Leaves out what waits for the user, except in the storage [regained],
   /// which the user just gave access to.
   ///
+  /// Without [all], leaves out those with [OfflineCopy.needsUser].
+  ///
   /// Throws if something else is wrong than what [OfflineReason] has.
   Future<OfflineLoadResult> loadOfflineCopies({
     CloudStorageProvider? regained,
+    bool all = true,
   }) async {
-    while (regained != null && _offlineCopiesLoading != null) {
+    while ((regained != null || (all && !_isLoadingAllOfflineCopies)) &&
+        _offlineCopiesLoading != null) {
       // Has possibly left out those which can be loaded now.
       try {
         await _offlineCopiesLoading;
@@ -2798,27 +2813,32 @@ class KdbxBloc {
         // Whoever started that gets the error.
       }
     }
+    if (_offlineCopiesLoading == null) {
+      _isLoadingAllOfflineCopies = all;
+    }
     return await (_offlineCopiesLoading ??= _loadOfflineCopies(
       regained,
+      all: all,
     ).whenComplete(() => _offlineCopiesLoading = null));
   }
 
   /// Whether asking the storage again makes sense without the user.
   static bool _canLoadAgain(FileSourceCloudStorage source, OfflineCopy copy) =>
       copy.reason != OfflineReason.noAccess ||
-      // Somebody can have signed in since, for example in the settings.
-      (!copy.wasSignedIn &&
-          source.provider.isAuthenticated &&
+      // Somebody can have signed in since, for example to save another vault.
+      (source.provider.isAuthenticated &&
+          !identical(source.provider.signInMarker, copy.signInMarker) &&
           source.provider is! CloudStorageFileChooser);
 
   Future<OfflineLoadResult> _loadOfflineCopies(
-    CloudStorageProvider? regained,
-  ) async {
+    CloudStorageProvider? regained, {
+    required bool all,
+  }) async {
     var result = OfflineLoadResult.done;
     (Object, StackTrace)? failed;
     for (final MapEntry(key: source, value: copy)
         in offlineCopies.value.entries.toList()) {
-      if (!_canLoadAgain(source, copy) &&
+      if ((!_canLoadAgain(source, copy) || (copy.needsUser && !all)) &&
           !identical(source.provider, regained)) {
         continue;
       }
@@ -2839,10 +2859,14 @@ class KdbxBloc {
           _forgetOfflineCopy(source);
           continue;
         }
-        if (copy.reason == OfflineReason.noAccess) {
+        _setOfflineReason(
+          source,
           // The user did their part, so AuthPass tries again by itself.
-          _setOfflineReason(source, OfflineReason.notLoaded);
-        }
+          copy.reason == OfflineReason.noAccess
+              ? OfflineReason.notLoaded
+              : copy.reason,
+          needsUser: loaded == OfflineLoadResult.needsRepair,
+        );
         if (result == OfflineLoadResult.done) {
           result = loaded;
         }
@@ -2872,9 +2896,13 @@ class KdbxBloc {
         // This can be the page for signing in to a wireless network.
         _logger.warning('Unable to load $source again.', e, stackTrace);
         if (isOpen()) {
-          if (copy.reason != OfflineReason.noConnection) {
-            _setOfflineReason(source, OfflineReason.notLoaded);
-          }
+          _setOfflineReason(
+            source,
+            copy.reason == OfflineReason.noConnection
+                ? OfflineReason.noConnection
+                : OfflineReason.notLoaded,
+            needsUser: e is KdbxInvalidKeyException,
+          );
           failed ??= (e, stackTrace);
         }
       }
@@ -4978,17 +5006,22 @@ class OfflineCopy {
   const OfflineCopy({
     required this.savedAt,
     required this.reason,
-    this.wasSignedIn = false,
+    this.signInMarker,
+    this.needsUser = false,
   });
 
   /// When the copy was the same as the stored file, if that is known.
   final DateTime? savedAt;
   final OfflineReason reason;
 
-  /// Whether AuthPass had a sign-in when it got [reason]. With
-  /// [OfflineReason.noAccess], the storage doesn't accept it any more. Trying
-  /// again with a wrong password can lock an account.
-  final bool wasSignedIn;
+  /// The [CloudStorageProvider.signInMarker] when AuthPass got [reason]. With
+  /// [OfflineReason.noAccess], the storage doesn't accept that sign-in any more.
+  /// Trying again with a wrong password can lock an account.
+  final Object? signInMarker;
+
+  /// Whether the current version has another master password or needs a repair.
+  /// Waiting doesn't help then, and trying would only decrypt it for nothing.
+  final bool needsUser;
 }
 
 /// How [KdbxBloc.loadOfflineCopies] ended.

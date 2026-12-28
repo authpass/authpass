@@ -164,6 +164,10 @@ class AuthPassCloudProvider extends CloudStorageProvider
       _authPassCloudBloc.tokenStatus == TokenStatus.confirmed;
 
   @override
+  Object? get signInMarker =>
+      isAuthenticated ? _authPassCloudBloc.signInMarker : null;
+
+  @override
   Future<SearchResponse> list({CloudStorageEntity? parent}) async {
     final c = await getClient();
     final fileList = await c.filecloudFileGet().requireSuccess();

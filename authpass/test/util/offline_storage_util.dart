@@ -121,7 +121,13 @@ class OfflineStorage extends Fake implements CloudStorageProvider {
   final PathUtil pathUtil = _Paths();
 
   @override
-  bool isAuthenticated = true;
+  Object? signInMarker = Object();
+
+  @override
+  bool get isAuthenticated => signInMarker != null;
+
+  /// Signs in or out, always anew.
+  set isAuthenticated(bool value) => signInMarker = value ? Object() : null;
 
   @override
   bool isSupported() => true;
@@ -132,7 +138,10 @@ class OfflineStorage extends Fake implements CloudStorageProvider {
     DATA extends UserAuthenticationPromptData<RESULT>
   >(PromptUserForCode<RESULT, DATA> prompt) async {
     signIns++;
-    return isAuthenticated = acceptsSignIn;
+    if (!acceptsSignIn) {
+      return false;
+    }
+    return isAuthenticated = true;
   }
 
   @override

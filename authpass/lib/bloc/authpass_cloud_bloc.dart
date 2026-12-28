@@ -151,6 +151,9 @@ class AuthPassCloudBloc with ChangeNotifier {
       ? TokenStatus.confirmed
       : TokenStatus.created;
 
+  /// Another object after each new sign-in. Only compare it.
+  Object? get signInMarker => _storedToken;
+
   DateTime? get tokenCreatedAt => _storedToken?.createdAt;
 
   Future<BiometricStorageFile> _getStorageFile() async {

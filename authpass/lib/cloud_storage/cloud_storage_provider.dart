@@ -221,6 +221,10 @@ abstract class CloudStorageProvider {
   /// whether we are initialized, authenticated and ready for requests.
   bool get isAuthenticated;
 
+  /// Another object after each new sign-in, and null without one. Only compare
+  /// it: whoever knows which sign-in was refused doesn't have to use it again.
+  Object? get signInMarker;
+
   String get id;
   String get displayName;
   FileSourceIcon get displayIcon;
@@ -240,6 +244,9 @@ abstract class CloudStorageProvider {
 
   bool get supportSearch => false;
   Future<bool> loadSavedAuth();
+
+  /// Returns whether the user signed in. Whoever cancels keeps the sign-in from
+  /// before, but the storage can have refused that one.
   Future<bool> startAuth<
     RESULT extends UserAuthenticationPromptResult,
     DATA extends UserAuthenticationPromptData<RESULT>
@@ -366,6 +373,9 @@ abstract class CloudStorageProviderClientBase<CLIENT>
   @override
   bool get isAuthenticated => _client != null;
 
+  @override
+  Object? get signInMarker => _client;
+
   /// Forgets the sign-in on this device. Doesn't tell the storage, as that could
   /// also sign out AuthPass on the user's other devices.
   @override
@@ -459,9 +469,12 @@ abstract class CloudStorageProviderClientBase<CLIENT>
     RESULT extends UserAuthenticationPromptResult,
     DATA extends UserAuthenticationPromptData<RESULT>
   >(PromptUserForCode<RESULT, DATA> prompt) async {
-    // Cancelling must not sign out somebody who was signed in.
-    _client = await clientFromAuthenticationFlow(prompt) ?? _client;
-    return isAuthenticated;
+    final client = await clientFromAuthenticationFlow(prompt);
+    if (client == null) {
+      return false;
+    }
+    _client = client;
+    return true;
   }
 
   /// Creates a client from the value previously passed to [storeCredentials].

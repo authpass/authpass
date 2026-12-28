@@ -113,6 +113,20 @@ void main() {
         );
       });
 
+      test('cancelling keeps the sign-in, but is no new one', () async {
+        await provider.loadSavedAuth();
+        final before = provider.signInMarker;
+        expect(before, isNotNull);
+        final signedIn = await provider.startAuth((prompt) async {
+          // Each storage has its own type of result.
+          // ignore: avoid_dynamic_calls
+          (prompt as dynamic).result(null);
+        });
+        expect(signedIn, isFalse);
+        expect(provider.isAuthenticated, isTrue);
+        expect(provider.signInMarker, same(before));
+      });
+
       test('a problem of the server is told apart', () async {
         answer = (_) => http.Response('<html>', 503);
         final error = await errorOf(() => sourceOf(provider).content().last);

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
@@ -195,6 +196,24 @@ void main() {
     expect(harness.storage.signIns, 2);
     expect(find.text('Elsewhere'), findsOneWidget);
     expect(dialog, findsNothing);
+  });
+
+  testWidgets('a refused sign-in is not used again after cancelling', (
+    tester,
+  ) async {
+    harness = (await tester.runAsync(OfflineHarness.create))!;
+    harness.storage
+      ..refusal = StorageSignInRequiredException('synthetic')
+      ..acceptsSignIn = false;
+    await tester.runAsync(harness.open);
+    await show(tester);
+    final loads = harness.storage.loads;
+    await tester.tap(find.text(loc.saveSignInButton));
+    await tester.runAsync(pumpEventQueue);
+    await tester.pump();
+    expect(harness.storage.signIns, 1);
+    expect(harness.storage.loads, loads);
+    expect(notice, findsOneWidget);
   });
 
   testWidgets('signing in while editing says what to do', (tester) async {
@@ -559,6 +578,45 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('a vault with another master password stops no other', (
+    tester,
+  ) async {
+    harness = (await tester.runAsync(
+      () => OfflineHarness.create(['Home', 'Work']),
+    ))!;
+    harness.storage.offline = true;
+    await tester.runAsync(harness.open);
+    await show(tester);
+    await tester.runAsync(() async {
+      final elsewhere = await harness.readStored('Home')
+        ..credentials = Credentials(ProtectedValue.fromString('other'));
+      harness.storage.changeElsewhere('Home', await elsewhere.save());
+    });
+    final [home, work] = harness.sources;
+    OfflineCopy? copyOf(FileSourceCloudStorage source) =>
+        harness.bloc.offlineCopies.value[source];
+
+    // The answer for the other one makes no sense for now.
+    final bytes = harness.storage.files.remove('Work')!;
+    harness.storage.offline = false;
+    await tester.pump(OfflineCopyWatcher.firstWait);
+    await waitFor(tester, () => copyOf(home)!.needsUser);
+    expect(copyOf(work)!.needsUser, isFalse);
+    await tester.runAsync(pumpEventQueue);
+    await tester.pump();
+
+    harness.storage
+      ..files['Work'] = bytes
+      ..loads = 0;
+    await tester.pump(OfflineCopyWatcher.longestWait);
+    await waitFor(tester, () => copyOf(work) == null);
+    expect(harness.storage.loads, 1);
+
+    await tester.pump(OfflineCopyWatcher.longestWait * 3);
+    expect(harness.storage.loads, 1);
+    expect(copyOf(home), isNotNull);
+  });
+
   testWidgets('reloading explains it once, and shows the notice', (
     tester,
   ) async {
@@ -784,6 +842,49 @@ void main() {
       expect(notice, findsNothing);
       expect(dialog, findsNothing);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('asks a storage once which refuses', (tester) async {
+      harness = (await tester.runAsync(OfflineHarness.create))!;
+      harness.storage.refusal = StorageSignInRequiredException('synthetic');
+      final loads = harness.storage.loads;
+      await tapRecent(tester);
+      expect(find.byType(CredentialsScreen), findsOneWidget);
+      expect(harness.storage.loads, loads + 1);
+    });
+
+    testWidgets('only talks about the copy until the storage answers', (
+      tester,
+    ) async {
+      harness = (await tester.runAsync(OfflineHarness.create))!;
+      final gate = harness.storage.loadGate = Completer<void>();
+      await show(
+        tester,
+        home: CredentialsScreen(
+          kdbxFilePath: harness.sources.single,
+          copyReason: OfflineReason.noConnection,
+        ),
+      );
+      await tester.enterText(find.byType(EditableText), 'wrong');
+      await tester.tap(find.byKey(const ValueKey('continue')));
+      await waitFor(
+        tester,
+        () => find.text(loc.unlockCopyPassword).evaluate().isNotEmpty,
+      );
+      expect(find.text(loc.unlockCopySignIn('Test Drive')), findsNothing);
+
+      // The password can be right for the current version.
+      gate.complete();
+      await waitFor(
+        tester,
+        () => find.text(loc.unlockWrongPassword).evaluate().isEmpty,
+      );
+      await tester.tap(find.byKey(const ValueKey('continue')));
+      await waitFor(
+        tester,
+        () => find.text(loc.unlockWrongPassword).evaluate().isNotEmpty,
+      );
+      expect(find.text(loc.unlockCopyPassword), findsNothing);
     });
 
     testWidgets('tells if there is no copy and the storage has a problem', (
