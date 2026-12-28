@@ -138,25 +138,29 @@ void main() {
     });
   });
 
-  testWidgets('the places to open from are in plain words', (tester) async {
-    final clouds = {FakeAuthPassCloud(), FakeCloud('Dropbox'), FakeWebDav()};
-    await show(
+  for (final (kind, size) in [('phone', phone), ('desktop', desktop)]) {
+    testWidgets('AuthPass Cloud is the first online place on a $kind', (
       tester,
-      Provider<CloudStorageBloc>.value(
-        value: FakeCloudStorage(clouds),
-        child: const OpenVaultScreen(),
-      ),
-      size: const Size(400, 1200),
-    );
-    final places = [
-      loc.databaseStorageDevice,
-      'Dropbox',
-      loc.openVaultWebDav,
-      'AuthPass Cloud',
-      loc.databaseStorageUrl,
-    ].map((name) => tester.getTopLeft(find.text(name)).dy).toList();
-    expect(places, [...places]..sort());
-  });
+    ) async {
+      final clouds = {FakeCloud('Dropbox'), FakeWebDav(), FakeAuthPassCloud()};
+      await show(
+        tester,
+        Provider<CloudStorageBloc>.value(
+          value: FakeCloudStorage(clouds),
+          child: const OpenVaultScreen(),
+        ),
+        size: size,
+      );
+      final places = [
+        loc.databaseStorageDevice,
+        'AuthPass Cloud',
+        'Dropbox',
+        loc.openVaultWebDav,
+        loc.databaseStorageUrl,
+      ].map((name) => tester.getTopLeft(find.text(name)).dy).toList();
+      expect(places, [...places]..sort());
+    });
+  }
 
   group('creating', () {
     const strong = 'correct horse battery staple';
