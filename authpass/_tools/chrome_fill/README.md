@@ -646,7 +646,7 @@ sleep and session deactivation.
 ## Signed transport
 
 The build embeds a public extension key in the signed app and pins its
-extension ID in the launcher and Dart AOT program. The test harness
+extension ID in the launcher. The test harness
 registers the nested helper in the dedicated Chrome profile. It enables extension
 debugging only for that child process and uses
 [`Extensions.loadUnpacked`](https://chromedevtools.github.io/devtools-protocol/tot/Extensions/#method-loadUnpacked)
@@ -664,6 +664,12 @@ App Group. The Runner checks the launcher before acknowledging the
 connection. The launcher checks the Runner's socket audit token, signature
 and enclosing bundle path before it reads the request. The Runner checks the
 launcher again on that same socket before decoding it.
+
+These checks keep out accidents and simple imitations. Another program of the
+same user can connect first and then turn itself into the real launcher with
+`exec`, which keeps the socket. It gets no logins that way, because every
+request for them needs the key from pairing.
+
 The [helper](Channel.c) relays a single length-prefixed
 message in each direction, capped at 1024 payload bytes. While the
 chooser is open it monitors Chrome's pipe for disconnects and extra input.
