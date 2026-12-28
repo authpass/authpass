@@ -6909,6 +6909,14 @@
   "@placeSavingLead": {
     "description": "Below the title placeSaving. It goes on in AuthPass, not if AuthPass is closed."
   },
+  "placeFailedMessage": "Your vault couldn’t be saved in a second place. It is still here, and nothing is lost.",
+  "@placeFailedMessage": {
+    "description": "Appears at the bottom if saving failed after somebody left the page placeSaving. Next to it is the button placeShow."
+  },
+  "placeShow": "Show",
+  "@placeShow": {
+    "description": "Button next to placeFailedMessage or placeSavedTitle. Opens the page which says what happened to the vault and what to do next."
+  },
   "placeFailedTitle": "That didn’t work",
   "@placeFailedTitle": {
     "description": "Title of the page placeSaving, if saving failed."

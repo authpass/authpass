@@ -22,6 +22,7 @@ import 'package:authpass/bloc/kdbx/master_password_rating.dart';
 import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
 import 'package:authpass/bloc/kdbx/practise.dart';
 import 'package:authpass/bloc/kdbx/recovery_copy.dart';
+import 'package:authpass/bloc/kdbx/second_place_save.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx/unfinished_save.dart';
 import 'package:authpass/bloc/kdbx/vault_protection.dart';
@@ -1445,6 +1446,9 @@ class KdbxBloc {
   // and recording a Save As destination can also race an automatic close.
   // Count overlapping calls separately from the sticky background-load mark.
   final _activeSaves = Expando<int>();
+
+  /// For each [KdbxFile], until a page has shown how it ended.
+  final secondPlaceSaves = Expando<SecondPlaceSave>();
 
   /// Marks [file] before [save] runs, and leaves the mark in place afterwards.
   Future<T> _markedSave<T>(KdbxFile file, Future<T> Function() save) async {

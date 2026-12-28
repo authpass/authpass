@@ -6,6 +6,7 @@ import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
+import 'package:authpass/bloc/kdbx/second_place_save.dart';
 import 'package:authpass/bloc/kdbx/setup_progress.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -25,6 +26,7 @@ import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
+import 'package:kdbx/kdbx.dart' show KdbxFile;
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as path;
@@ -83,11 +85,8 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
   /// See [VaultSetup.cloudLinkSentAt].
   DateTime? _linkSentAt;
 
-  /// What saves the vault, to try it again.
-  Future<void> Function()? _save;
-
-  /// The file from which the vault moved away, while it is still there.
-  FileSourceLocal? _oldFile;
+  /// The last one, which this page shows.
+  SecondPlaceSave? _saving;
   bool _wasOldFileDeleted = false;
   bool _deletingFailed = false;
 
@@ -102,6 +101,14 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
     _pageSeen();
   }
 
+  @override
+  void dispose() {
+    _saving?.pages--;
+    super.dispose();
+  }
+
+  KdbxFile get _kdbxFile => widget.progress.vault.kdbxFile;
+
   AuthPassCloudProvider? get _cloud =>
       _cloudBloc.featureFlags.authpassCloud ?? false
       ? _providers.whereType<AuthPassCloudProvider>().firstOrNull
@@ -112,10 +119,16 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
 
   /// The system can close AuthPass while somebody reads their email.
   _Page _firstPage() {
+    if (_kdbxBloc.secondPlaceSaves[_kdbxFile] case final saving?) {
+      // Somebody left while it was running.
+      _follow(saving);
+      return _Page.saving;
+    }
     if (_cloud == null || widget.start == SecondPlaceStart.others) {
       return _Page.others;
     }
-    if (_isWaitingForLink) {
+    if (_isWaitingForLink(_linkSentAt)) {
+      _addOffer();
       return _Page.signIn;
     }
     if (widget.start == SecondPlaceStart.offer) {
@@ -133,10 +146,16 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
     return _Page.signIn;
   }
 
+  /// So that whoever gives up signing in can choose another place.
+  void _addOffer() {
+    if (widget.start == SecondPlaceStart.offer) {
+      _history.add(_Page.offer);
+    }
+  }
+
   /// Whether the last link was sent here and for this vault, and not long ago.
   /// Opening one for the mail, for example, must not move the vault.
-  bool get _isWaitingForLink {
-    final sentAt = _linkSentAt;
+  bool _isWaitingForLink(DateTime? sentAt) {
     final createdAt = _cloudBloc.tokenCreatedAt;
     return _cloudBloc.tokenStatus == TokenStatus.created &&
         sentAt != null &&
@@ -231,6 +250,10 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
         stackTrace,
       );
     }
+    if (mounted) {
+      // Another sign-in can be on the page by now, which goes on with the link.
+      setState(() {});
+    }
   }
 
   /// Leads back to the other places, if they were on a page before.
@@ -242,23 +265,24 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
     }
   }
 
-  KdbxOpenedFile get _vault =>
-      _kdbxBloc.fileForKdbxFile(widget.progress.vault.kdbxFile);
+  KdbxOpenedFile get _vault => _kdbxBloc.fileForKdbxFile(_kdbxFile);
 
-  Future<void> _saveInCloud() => _saveWith(() async {
+  Future<void> _saveInCloud() {
     final cloud = _cloud!;
-    final name = path.basename(_vault.fileSource.displayPath);
-    await _kdbxBloc.saveAsNewFile(
-      _vault,
-      CloudStorageSelectorSaveResult(
-        null,
-        name.toLowerCase().endsWith(AppConstants.kdbxExtension)
-            ? name
-            : name + AppConstants.kdbxExtension,
-      ),
-      cloud,
-    );
-  }, OnboardingOutcome.cloud);
+    return _saveWith(() async {
+      final name = path.basename(_vault.fileSource.displayPath);
+      await _kdbxBloc.saveAsNewFile(
+        _vault,
+        CloudStorageSelectorSaveResult(
+          null,
+          name.toLowerCase().endsWith(AppConstants.kdbxExtension)
+              ? name
+              : name + AppConstants.kdbxExtension,
+        ),
+        cloud,
+      );
+    }, OnboardingOutcome.cloud);
+  }
 
   Future<void> _saveInOther(CloudStorageProvider provider) async {
     final chosen = await chooseCloudPlace(context, _vault, provider);
@@ -273,20 +297,35 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
 
   Future<void> _saveWith(
     Future<void> Function() save,
-    OnboardingOutcome outcome,
+    OnboardingOutcome place,
   ) async {
-    _save = () => _saveWith(save, outcome);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final navigator = Navigator.of(context);
+    final loc = AppLocalizations.of(context);
+    final saving = SecondPlaceSave(save: save, place: place);
+    saving.outcome = _run(saving);
+    _kdbxBloc.secondPlaceSaves[_kdbxFile] = saving;
     _show(_Page.saving, canGoBack: false);
-    final before = _vault.fileSource;
+    await _follow(saving);
+    if (saving.pages == 0) {
+      _tell(await saving.outcome, messenger, navigator, loc);
+    }
+  }
+
+  /// Doesn't need this page any more.
+  Future<SecondPlaceOutcome> _run(SecondPlaceSave saving) async {
+    final FileSource before;
     try {
-      await save();
+      before = _vault.fileSource;
+      await saving.save();
     } on CloudSignInRequiredException {
       // The server doesn't know this sign in any more.
-      await _cloudBloc.clearToken();
-      if (mounted) {
-        _show(_Page.signIn, canGoBack: false);
+      try {
+        await _cloudBloc.clearToken();
+      } catch (error) {
+        _logger.warning('Unable to forget the sign-in. ${error.runtimeType}');
       }
-      return;
+      return SecondPlaceOutcome.signInRequired;
     } catch (error, stackTrace) {
       // Without details, which can have the account.
       _logger.warning(
@@ -295,17 +334,70 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
         stackTrace,
       );
       _count(OnboardingStep.placeSaved, OnboardingOutcome.failed);
-      if (mounted) {
-        _show(_Page.failed, canGoBack: false);
-      }
+      return SecondPlaceOutcome.failed;
+    }
+    _count(OnboardingStep.placeSaved, saving.place);
+    saving.oldFile = await _ownFile(before);
+    return SecondPlaceOutcome.saved;
+  }
+
+  /// Shows how [saving] ends.
+  Future<void> _follow(SecondPlaceSave saving) async {
+    _saving?.pages--;
+    _saving = saving;
+    saving.pages++;
+    final outcome = await saving.outcome;
+    if (!mounted) {
       return;
     }
-    _count(OnboardingStep.placeSaved, outcome);
-    final oldFile = await _ownFile(before);
-    if (mounted) {
-      _oldFile = oldFile;
-      _show(_Page.saved, canGoBack: false);
+    _kdbxBloc.secondPlaceSaves[_kdbxFile] = null;
+    switch (outcome) {
+      case SecondPlaceOutcome.saved:
+        _show(_Page.saved, canGoBack: false);
+      case SecondPlaceOutcome.failed:
+        _show(_Page.failed, canGoBack: false);
+      case SecondPlaceOutcome.signInRequired:
+        _show(_Page.signIn, canGoBack: false);
+        setState(_addOffer);
     }
+  }
+
+  /// For whoever left the page. The button leads back to it.
+  void _tell(
+    SecondPlaceOutcome outcome,
+    ScaffoldMessengerState? messenger,
+    NavigatorState navigator,
+    AppLocalizations loc,
+  ) {
+    bool isOpen() => _kdbxBloc.openedFilesKdbx.contains(_kdbxFile);
+    if (!isOpen() || messenger == null || !messenger.mounted) {
+      return;
+    }
+    final source = _vault.fileSource;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          outcome == SecondPlaceOutcome.saved
+              ? loc.placeSavedTitle(
+                  source.storageName(loc) ?? source.displayName,
+                )
+              : loc.placeFailedMessage,
+        ),
+        persist: false,
+        duration: const Duration(seconds: 8),
+        action: SnackBarAction(
+          label: loc.placeShow,
+          onPressed: () {
+            // Not if a page has shown it meanwhile.
+            if (navigator.mounted &&
+                isOpen() &&
+                _kdbxBloc.secondPlaceSaves[_kdbxFile] != null) {
+              navigator.push(SecondPlaceScreen.route(widget.progress));
+            }
+          },
+        ),
+      ),
+    );
   }
 
   Future<FileSourceLocal?> _ownFile(FileSource source) async {
@@ -334,7 +426,7 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
     }
     var wasDeleted = false;
     try {
-      await _kdbxBloc.deleteMovedFile(_vault, _oldFile!);
+      await _kdbxBloc.deleteMovedFile(_vault, _saving!.oldFile!);
       wasDeleted = true;
     } catch (error, stackTrace) {
       _logger.warning(
@@ -379,7 +471,10 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
           _Page.offer => _offer(loc),
           _Page.others => _others(loc),
           _Page.signIn => CloudSignIn(
-            resumes: _isWaitingForLink,
+            resumes:
+                _isWaitingForLink(_linkSentAt) ||
+                // From an earlier visit, whose email took until now.
+                _isWaitingForLink(_progress?.setup.cloudLinkSentAt),
             keyParts: (_progress ?? widget.progress).keyParts,
             onStep: _countSignIn,
             onSent: _linkSent,
@@ -401,7 +496,7 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
               const SizedBox(height: 8),
               SetupButton(
                 label: loc.placeTryAgain,
-                onPressed: () => _save?.call(),
+                onPressed: () => _saveWith(_saving!.save, _saving!.place),
               ),
               const SizedBox(height: 8),
               SetupTextButton(
@@ -517,7 +612,7 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
           Text(howTo, style: theme.textTheme.bodyMedium),
           const SizedBox(height: 8),
         ],
-        if (_oldFile != null) ...[
+        if (_saving?.oldFile != null) ...[
           const SizedBox(height: 8),
           if (_wasOldFileDeleted) ...[
             Semantics(

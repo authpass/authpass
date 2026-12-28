@@ -106,18 +106,10 @@ class _CloudSignInState extends State<CloudSignIn>
     _analytics = context.read<Analytics>();
     _bloc = context.read<AuthPassCloudBloc>();
     _bloc.addListener(_tokenChanged);
-    final sentAt = _bloc.tokenCreatedAt;
     final isWaiting =
         widget.resumes && _bloc.tokenStatus == TokenStatus.created;
     // The system can close AuthPass while somebody reads their email.
-    if (isWaiting &&
-        sentAt != null &&
-        clock.now().difference(sentAt) < _linkWorks) {
-      _sentAt = sentAt;
-      _page = _Page.link;
-    } else {
-      _page = _Page.email;
-    }
+    _page = isWaiting && _resume() ? _Page.link : _Page.email;
     _pageSeen();
     // Not while the page is being created.
     if (_bloc.tokenStatus == TokenStatus.confirmed) {
@@ -129,11 +121,41 @@ class _CloudSignInState extends State<CloudSignIn>
   }
 
   @override
+  void didUpdateWidget(CloudSignIn oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Somebody went back while the email was being sent, and is here again.
+    if (widget.resumes &&
+        !oldWidget.resumes &&
+        task == null &&
+        _page == _Page.email &&
+        _bloc.tokenStatus == TokenStatus.created &&
+        _resume()) {
+      _suggestion = null;
+      _page = _Page.link;
+      _pageSeen();
+    }
+  }
+
+  /// Returns whether the link which was sent before can still be opened.
+  bool _resume() {
+    final sentAt = _bloc.tokenCreatedAt;
+    if (sentAt == null || clock.now().difference(sentAt) >= _linkWorks) {
+      return false;
+    }
+    _sentAt = sentAt;
+    _sentTo = _bloc.pendingEmail;
+    // For "Another address", which can be a small change.
+    _email.text = _sentTo ?? ''; // NON-NLS
+    return true;
+  }
+
+  @override
   void dispose() {
     _bloc.removeListener(_tokenChanged);
     WidgetsBinding.instance.removeObserver(this);
     _checkTimer?.cancel();
-    if (_page == _Page.link && !_isSignedIn) {
+    // Whoever counts the steps also counts going back, and can come back here.
+    if (_page == _Page.link && !_isSignedIn && widget.onStep == null) {
       _analytics.events.trackCloudAuth(CloudAuthAction.authCanceled);
     }
     _email.dispose();
