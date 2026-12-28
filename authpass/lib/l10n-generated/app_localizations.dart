@@ -286,10 +286,10 @@ abstract class AppLocalizations {
   /// **'Both show the same code. Compare it, then choose the vaults Chrome may use.'**
   String get chromePairStepInfo;
 
-  /// Note in the Chrome part of the AutoFill page. “After each start” means of AuthPass
+  /// Note in the Chrome part of the AutoFill page. “Its button” is the one of AuthPass, in a login field or in Chrome’s toolbar. “After each start” means of AuthPass
   ///
   /// In en, this message translates to:
-  /// **'Chrome asks the running AuthPass, so AuthPass and the vault have to be open. You unlock Chrome access after each start.'**
+  /// **'If AuthPass is closed, a click on its button in Chrome starts it. The vault has to be open, and you unlock Chrome access after each start.'**
   String get chromeAfterStart;
 
   /// Link that opens the setup page for the AuthPass extension in Chrome

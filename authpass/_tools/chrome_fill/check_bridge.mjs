@@ -17,6 +17,36 @@ export async function checkDirectLaunch(host, id, screen) {
   console.log('Rejected wrong extension and direct launch with pinned extension ID.');
 }
 
+// Chrome asks the helper to start AuthPass, which runs without the driver here.
+export async function checkStart(site, copies, until) {
+  assert.deepEqual(copies(), [], 'AuthPass still runs');
+  // Chrome only notices the end of the helper if AuthPass didn't get its pipe.
+  const start = `new Promise(resolve => {
+    let reply;
+    const port = chrome.runtime.connectNative('app.authpass.demo');
+    port.onMessage.addListener(message => { reply = message; });
+    port.onDisconnect.addListener(() => resolve(reply?.started === true));
+    port.postMessage({ start: true });
+  })`;
+  assert.deepEqual(await site(`Promise.all([${start}, ${start}])`), [true, true], 'The helper did not start AuthPass');
+  const started = copies();
+  try {
+    assert.equal(started.length, 1, 'Expected one copy of AuthPass');
+    await until('started AuthPass', () => site('discoverRun().then(() => true, () => false)'));
+    assert.equal(await site(start), true, 'The helper did not find AuthPass');
+    assert.deepEqual(copies(), started, 'Started another copy of AuthPass');
+  } finally {
+    await endCopies(copies, until);
+  }
+  console.log('Started AuthPass once from Chrome');
+}
+
+// The driver only knows the copy that it started itself.
+export async function endCopies(copies, until) {
+  for (const pid of copies()) process.kill(pid);
+  await until('end of AuthPass', () => !copies().length);
+}
+
 // Exercise the same pinned ID and a valid pairing offer from Chrome for Testing.
 // A manifest lookup or launch error must not count as a host rejection.
 export async function checkUntrustedBrowser(worker, driver, screen, until) {

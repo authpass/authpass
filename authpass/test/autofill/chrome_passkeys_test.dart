@@ -503,8 +503,8 @@ void main() {
     expect(find.text('Vault'), findsOneWidget);
     expect(demo.pending!.cancelled, isFalse);
     files.state = DatabaseState.ready;
+    // It asks by itself then.
     demo.filesChanged();
-    expect(await demo.unlock(), isTrue);
     expectSigned(await finish(tester, answer), passkey);
     expect(checks, [loc.chromePasskeyReason('login.example.com')]);
   });
