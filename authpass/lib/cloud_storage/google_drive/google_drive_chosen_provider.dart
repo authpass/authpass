@@ -228,16 +228,6 @@ abstract class GoogleDriveChosenProvider<CLIENT extends Client>
     );
   }
 
-  /// Doesn't tell Google. That could also sign out AuthPass on the user's other
-  /// devices.
-  @override
-  Future<void> logout() async {
-    // First, so that nothing can load the tokens in between.
-    final deleted = helper.deleteCredentials(id);
-    await super.logout();
-    await deleted;
-  }
-
   @NonNls
   @override
   Future<String?> loadAccountName() async {

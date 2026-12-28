@@ -96,6 +96,9 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
     private val launchers = mutableMapOf<FlutterEngine, LauncherLock>()
     private val settings by lazy { getSharedPreferences("vault_timeouts", MODE_PRIVATE) }
     internal val permissions by lazy { AppPermissions(this) }
+
+    /** Logins that somebody wants to save. */
+    internal val saves by lazy { PendingSaves(this, getSharedPreferences("pending_saves", MODE_PRIVATE)) }
     internal val previews get() = settings.getBoolean("previews", false)
 
     /** Suggestions in the keyboard instead of the dropdown. */
@@ -104,6 +107,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
     /** Off until somebody turns it on. If nothing is stored, nobody chose yet. */
     internal val offerSave get() = settings.getBoolean("offerSave", false)
     private var policy = LockPolicy()
+    internal val lockPolicy get() = policy
     private val launcherLock get() = launchers[owner.get()]
     private var launcherChannel: MethodChannel? = null
     private var pendingGrant: PickerGrant? = null
@@ -141,6 +145,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                 revoke()
                 shownRows.forgetLogins()
                 passkeySession.closeWindow()
+                saves.lock()
                 launchers.values.forEach { it.lock() }
             }
         }, IntentFilter(Intent.ACTION_SCREEN_OFF))
@@ -155,7 +160,11 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         if (!supported) return
         revoke()
         val messenger = engine.popupChannel()
-        val guard = LauncherLock(activity, messenger, handler, { policy }, ::revoke)
+        val guard = LauncherLock(activity, messenger, handler, { policy }) {
+            revoke()
+            // AuthPass keeps a vault with unsaved edits open behind its lock.
+            saves.vaultClosed()
+        }
         launchers[engine] = guard
         if (launchers.size == 1) {
             owner = WeakReference(engine)
@@ -176,6 +185,13 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                     settings.edit().putBoolean(key, enabled).apply()
                     return@setMethodCallHandler result.success(true)
                 }
+                // Dart asks once somebody opened AuthPass and unlocked a vault.
+                "lostLogins" -> {
+                    result.success(saves.lost().map { mapOf("id" to it.id, "time" to it.time, "saved" to it.saved) })
+                    bringSaveBack()
+                    return@setMethodCallHandler
+                }
+                "forgetLostLogins" -> saves.forget((call.arguments as? List<*>).orEmpty().filterIsInstance<String>())
                 "allowedApps" -> return@setMethodCallHandler result.success(permissions.apps())
                 "removeAllowedApp" -> {
                     val app = call.arguments as? String
@@ -207,8 +223,12 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                 "pickingFile" -> guard.pickingFile = call.arguments == true
                 "resumeDrafts" -> {
                     val ok = unlocked() && guard.resumeDrafts(call.arguments as? Int)
-                    if (ok) enableLauncher(guard)
-                    return@setMethodCallHandler result.success(ok)
+                    result.success(ok)
+                    if (ok) {
+                        enableLauncher(guard)
+                        bringSaveBack()
+                    }
+                    return@setMethodCallHandler
                 }
                 "open" -> {
                     if (call.arguments == true) vaultVersion++
@@ -216,6 +236,9 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                     if (call.arguments != true || picker != null) revoke()
                     if (call.arguments == true) {
                         if (unlocked()) enableLauncher(guard) else guard.lock()
+                        bringSaveBack()
+                    } else {
+                        saves.vaultClosed()
                     }
                 }
                 "invalidate" -> if (picker != null) revoke() else invalidate()
@@ -284,6 +307,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         owner.clear()
         foreground = false
         save?.stop()
+        saves.vaultClosed()
     }
 
     internal fun unlockState(id: Int): UnlockState {
@@ -308,38 +332,47 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
     internal fun passkeyChannel(): MethodChannel? = if (available()) channel else null
 
     // A replaced window can still be saving, so this is not the session's window.
-    private class VaultSave(val activity: Activity, val channel: MethodChannel, val stop: () -> Unit)
+    private class VaultSave(val owner: Any, val channel: MethodChannel, val stop: () -> Unit)
 
     private var vaultSave: VaultSave? = null
     internal val vaultSaving get() = vaultSave != null
 
-    internal fun beginVaultSave(activity: Activity, channel: MethodChannel, stop: () -> Unit) {
-        vaultSave = VaultSave(activity, channel, stop)
+    /** [owner] is a window or one of the [saves]. */
+    internal fun beginVaultSave(owner: Any, channel: MethodChannel, stop: () -> Unit) {
+        vaultSave = VaultSave(owner, channel, stop)
     }
 
     /** The engine of this window is gone. Storage may still finish what it was
      * given, so leave it a moment before anyone else opens the vault. */
-    internal fun vaultSaveLost(activity: Activity) {
-        val save = vaultSave?.takeIf { it.activity === activity } ?: return
+    internal fun vaultSaveLost(owner: Any) {
+        val save = vaultSave?.takeIf { it.owner === owner } ?: return
         handler.postDelayed({ save.stop() }, 10_000)
     }
 
     /** Whoever opened a vault before this has an old copy of it. */
-    internal fun endVaultSave(activity: Activity) {
-        if (vaultSave?.activity === activity) vaultSave = null
+    internal fun endVaultSave(owner: Any) {
+        if (vaultSave?.owner === owner) vaultSave = null
         vaultVersion++
         passkeySession.release()
         if (picker != null) revoke() else invalidate()
+        saves.next()
+    }
+
+    /** The vaults which are open in the app itself, to read or write them. */
+    internal fun openVault(): MethodChannel? =
+        launcherChannel?.takeIf { launchers.size == 1 && launcherLock?.eligible == true }
+
+    /** Never while AuthPass is in the background, where a vault can be opened too. */
+    private fun bringSaveBack() {
+        if (foreground && openVault() != null) saves.bringBack()
     }
 
     /** Adding something to a vault reveals no secrets, so password reuse does not
      * matter here. The app's own lock does. */
-    internal fun vaultWriter(asking: Activity): VaultWriter {
-        if (vaultSave != null && vaultSave?.activity !== asking) return VaultWriter.Nobody
+    internal fun vaultWriter(asking: Any): VaultWriter {
+        if (vaultSave != null && vaultSave?.owner !== asking) return VaultWriter.Nobody
         if (launchers.values.none { it.holdsVault || it.visible }) return VaultWriter.Window
-        val messenger = launcherChannel
-        return if (launchers.size == 1 && launcherLock?.eligible == true && messenger != null)
-            VaultWriter.Launcher(messenger) else VaultWriter.Nobody
+        return openVault()?.let { VaultWriter.Launcher(it) } ?: VaultWriter.Nobody
     }
 
     private fun available() = open && (picker != null || (launchers.size == 1 && launcherLock?.eligible == true)) &&

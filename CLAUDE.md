@@ -157,13 +157,15 @@ What is left to do after that is a `SetupTask` (`lib/bloc/kdbx/setup_progress.da
 
 `FirstLoginScreen` is the short form for the first login. A site which `LoginSite` (`lib/utils/login_site.dart`) knows gets the address of its sign-in page, as AutoFill finds logins by address. `AutofillSetupScreen` then leads to turning on AutoFill and to trying it. Ask with `AutofillSwitch.isOnHere`, which knows the system and Chrome.
 
-`SecondPlaceScreen` leads to AuthPass Cloud first, and carries on by itself once the link in the email is opened. `FileSourceCloudStorage` keeps the copy for reading offline in the persistent directory, never in a temporary one. `PaperSheet` (`lib/ui/screens/paper/`) is a sheet to write the master password on. It never has the password itself.
+`NewVaultPlaceScreen` asks where to keep a vault right after it was created, and lies on top of it. Its choices open `SecondPlaceScreen` where they belong (`SecondPlaceStart`). Whoever keeps the vault only here gets the suggestion of a second place later. `SecondPlaceScreen` leads to AuthPass Cloud first, and carries on by itself once the link in the email is opened. `FileSourceCloudStorage` keeps the copy for reading offline in the persistent directory, never in a temporary one. `PaperSheet` (`lib/ui/screens/paper/`) is a sheet to write the master password on. It never has the password itself.
 
 `PractiseScreen` asks for the master password now and then, after Quick Unlock opened a vault which was created here. `Practise` (`lib/bloc/kdbx/practise.dart`) knows when. The vault is open by then, so nobody gets locked out. AuthPass keeps no copy of the password for this.
 
 Show the picture of an entry with `EntryAvatar` (`lib/ui/widgets/entry_avatar.dart`). Sort titles with `foldForSorting` (`lib/utils/text_sort.dart`), which ignores accents.
 
 Copy a password, a code or a protected value with `copySecret` (`lib/utils/secret_clipboard.dart`), never with `Clipboard.setData`, as Android shows a preview of what was copied. `CommonFields.isSecret` knows which fields are secret. A text field with a secret goes into a `SecretTextField`. From Kotlin use `SecretClipboard`.
+
+Hand a file to another program with `PathUtils().saveToTempDirectory`. It makes the name safe, and `OpenedFiles` (`lib/utils/opened_files.dart`) deletes the file an hour after its last change. Any other file name which comes from a vault, a mail or a server goes through `safeFileName`.
 
 Take icons from `AppIcons` (`lib/ui/app_icons.dart`), one per meaning, never from `Icons`. Passwords and codes use `AuthPassTheme.monoFontFamily`, everything else the font of the theme. In texts for users, a kdbx file is a "vault". Say "file" only where the file itself is meant, for example its path or a key file.
 

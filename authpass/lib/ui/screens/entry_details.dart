@@ -42,6 +42,7 @@ import 'package:authpass/ui/widgets/shortcut/shortcuts.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
+import 'package:authpass/utils/opened_files.dart';
 import 'package:authpass/utils/otp_migration.dart';
 import 'package:authpass/utils/password_strength.dart';
 import 'package:authpass/utils/path_utils.dart';
@@ -1152,6 +1153,7 @@ class _EntryDetailsState extends State<EntryDetails> {
     }
     final analytics = Provider.of<Analytics>(context, listen: false);
     final loc = AppLocalizations.of(context);
+    final navigator = Navigator.of(context);
     final kdbxBloc = widget.entry.kdbxBloc;
 
     final attachmentProvider = await kdbxBloc.attachmentProviderForFileSource(
@@ -1185,11 +1187,15 @@ class _EntryDetailsState extends State<EntryDetails> {
       path.extension(fileName),
       bytes.lengthInBytes,
     );
-    await attachmentProvider.attachFile(
-      entry: entry,
-      fileName: fileName,
-      bytes: bytes,
-    );
+    try {
+      await attachmentProvider.attachFile(
+        entry: entry,
+        fileName: fileName,
+        bytes: bytes,
+      );
+    } on StorageUnreachableException catch (e) {
+      await _showNoConnection(navigator, e);
+    }
   }
 
   Future<OtpAuth?> _askForTotpSecret(BuildContext context) async {
@@ -1259,6 +1265,21 @@ class _EntryDetailsState extends State<EntryDetails> {
   }
 }
 
+/// Takes the [navigator], as the form or the sheet can be closed by now.
+Future<void> _showNoConnection(
+  NavigatorState navigator,
+  StorageUnreachableException error,
+) async {
+  if (!navigator.mounted) {
+    return;
+  }
+  final context = navigator.context;
+  await DialogUtils.showNoConnection(
+    context,
+    AppLocalizations.of(context).noConnectionText(error.storageName),
+  );
+}
+
 /// An attachment in a list. Tapping it shows what can be done with it.
 class AttachmentTile extends StatelessWidget {
   const AttachmentTile({
@@ -1305,6 +1326,19 @@ class AttachmentBottomSheet extends StatelessWidget {
   final KdbxEntry entry;
   final MapEntry<KdbxKey, KdbxBinary> attachment;
 
+  /// Returns null if there is no connection to load it, and says so.
+  Future<Uint8List?> _read(BuildContext context) async {
+    final kdbxBloc = context.read<KdbxBloc>();
+    final navigator = Navigator.of(context);
+    final provider = await kdbxBloc.attachmentProviderForFileSource(entry.file);
+    try {
+      return await provider.readAttachmentBytes(entry.file, attachment.value);
+    } on StorageUnreachableException catch (e) {
+      await _showNoConnection(navigator, e);
+      return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final analytics = Provider.of<Analytics>(context);
@@ -1318,71 +1352,72 @@ class AttachmentBottomSheet extends StatelessWidget {
           onTap: () async {
             analytics.events.trackAttachmentAction('open');
             Navigator.of(context).pop();
-            final kdbxBloc = context.read<KdbxBloc>();
-            final provider = await kdbxBloc.attachmentProviderForFileSource(
-              entry.file,
-            );
-            final bytes = await provider.readAttachmentBytes(
-              entry.file,
-              attachment.value,
-            );
+            final bytes = await _read(context);
+            if (bytes == null) {
+              return;
+            }
             final f = await PathUtils().saveToTempDirectory(
               bytes,
               dirPrefix: 'openbinary',
               fileName: attachment.key.key,
             );
-            _logger.fine('Opening ${f.path}');
+            // Neither the path nor the message, which can have the name.
             final result = await OpenFile.open(f.path);
-            _logger.fine('finished opening ${result.type}: ${result.message}');
+            _logger.fine('finished opening ${result.type}');
           },
         ),
-        ListTile(
-          leading: const Icon(AppIcons.share),
-          title: Text(loc.entryAttachmentShareActionLabel),
-          onTap: () async {
-            analytics.events.trackAttachmentAction('share');
-            final kdbxBloc = context.read<KdbxBloc>();
-            final provider = await kdbxBloc.attachmentProviderForFileSource(
-              entry.file,
-            );
-            final bytes = await provider.readAttachmentBytes(
-              entry.file,
-              attachment.value,
-            );
-            final mimeType = lookupMimeType(
-              attachment.key.key,
-              headerBytes: bytes.length > defaultMagicNumbersMaxLength
-                  ? Uint8List.sublistView(
-                      bytes,
-                      0,
-                      defaultMagicNumbersMaxLength,
-                    )
-                  : null,
-            )!;
-            _logger.fine('Opening attachment with mimeType $mimeType');
+        // Linux has nothing to share files with.
+        if (!AuthPassPlatform.isLinux) ...[
+          ListTile(
+            leading: const Icon(AppIcons.share),
+            title: Text(loc.entryAttachmentShareActionLabel),
+            onTap: () async {
+              analytics.events.trackAttachmentAction('share');
+              final bytes = await _read(context);
+              if (bytes == null) {
+                return;
+              }
+              final mimeType = lookupMimeType(
+                attachment.key.key,
+                headerBytes: bytes.length > defaultMagicNumbersMaxLength
+                    ? Uint8List.sublistView(
+                        bytes,
+                        0,
+                        defaultMagicNumbersMaxLength,
+                      )
+                    : null,
+              )!;
+              _logger.fine('Opening attachment with mimeType $mimeType');
 
-            final tempDir = await PathUtils().getTemporaryDirectory();
-            final f = await tempDir.childFile(attachment.key.key).create();
-            await f.writeAsBytes(bytes);
-
-            try {
-              await SharePlus.instance.share(
-                ShareParams(
-                  files: [
-                    XFile(f.path, mimeType: mimeType),
-                  ],
-                  subject: loc.entryAttachmentShareSubject,
-                ),
+              final f = await PathUtils().saveToTempDirectory(
+                bytes,
+                dirPrefix: 'sharebinary',
+                fileName: attachment.key.key,
               );
-            } finally {
-              unawaited(f.delete());
-            }
 
-            // Share.file('Attachment', attachment.key.key,
-            //     attachment.value.value, mimeType);
-            Navigator.of(context).pop();
-          },
-        ),
+              try {
+                await SharePlus.instance.share(
+                  ShareParams(
+                    files: [
+                      XFile(f.path, mimeType: mimeType),
+                    ],
+                    subject: loc.entryAttachmentShareSubject,
+                  ),
+                );
+              } finally {
+                // On a computer, the other program can still have to read it.
+                // It is deleted later, like a file which was opened.
+                if (AuthPassPlatform.isAndroid || AuthPassPlatform.isIOS) {
+                  unawaited(f.parent.delete(recursive: true));
+                }
+              }
+
+              // Share.file('Attachment', attachment.key.key,
+              //     attachment.value.value, mimeType);
+              Navigator.of(context).pop();
+            },
+          ),
+        ],
         if (!AuthPassPlatform.isWeb)
           ListTile(
             leading: const Icon(AppIcons.save),
@@ -1390,25 +1425,20 @@ class AttachmentBottomSheet extends StatelessWidget {
             onTap: () async {
               analytics.events.trackAttachmentAction('saveToDevice');
               Navigator.of(context).pop();
-              final kdbxBloc = context.read<KdbxBloc>();
-              final provider = await kdbxBloc.attachmentProviderForFileSource(
-                entry.file,
-              );
-              final bytes = await provider.readAttachmentBytes(
-                entry.file,
-                attachment.value,
-              );
+              final bytes = await _read(context);
+              if (bytes == null) {
+                return;
+              }
               if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
                 await FilePickerWritable().openFileForCreate(
-                  fileName: attachment.key.key,
+                  fileName: safeFileName(attachment.key.key),
                   writer: (file) async {
-                    _logger.fine('Opening ${file.path}');
                     await file.writeAsBytes(bytes);
                   },
                 );
               } else {
                 final saveLocation = await getSaveLocation(
-                  suggestedName: attachment.key.key,
+                  suggestedName: safeFileName(attachment.key.key),
                   confirmButtonText: loc.saveButtonLabel,
                 );
                 if (saveLocation != null) {

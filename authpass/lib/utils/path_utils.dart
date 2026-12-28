@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:authpass/env/_base.dart';
+import 'package:authpass/utils/opened_files.dart';
 import 'package:authpass/utils/path_util.dart';
 import 'package:authpass/utils/path_utils_path_provider.dart';
 import 'package:authpass/utils/path_utils_portable.dart';
@@ -30,11 +31,18 @@ abstract class PathUtils implements PathUtil {
   Future<Directory> getAppDocDirectory({required bool ensureCreated});
   Future<Directory> getAppDataDirectory();
   Future<Directory> getLogDirectory();
+
+  /// Writes a file for another program, see [OpenedFiles]. The [fileName] can
+  /// come from a vault or a mail.
   Future<File> saveToTempDirectory(
     Uint8List bytes, {
     @NonNls required String dirPrefix,
     @NonNls required String fileName,
   });
+
+  /// Deletes old files of [saveToTempDirectory]. Called when AuthPass starts or
+  /// is used again.
+  Future<void> deleteOldTempFiles();
 
   Directory _namespaced(Directory base, {String? subNamespace}) {
     final namespace = Env.value?.storageNamespace;
@@ -140,11 +148,19 @@ abstract class PathUtilsDefault extends PathUtils {
     Uint8List bytes, {
     required String dirPrefix,
     required String fileName,
-  }) async {
-    final tempDirectory = await getTemporaryDirectory();
-    final dir = await tempDirectory.createTemp();
-    final f = dir.childFile(fileName); //File(path.join(dir.path, fileName));
-    await f.writeAsBytes(bytes);
-    return f;
-  }
+  }) => _openedFiles.write(bytes, dirPrefix: dirPrefix, fileName: fileName);
+
+  @override
+  Future<void> deleteOldTempFiles() => _openedFiles.deleteOld();
+
+  /// In the cache, because all users of a computer with Linux share the
+  /// directory for temporary files.
+  @NonNls
+  late final _openedFiles = OpenedFiles(
+    directory: () => getCacheDirectory(subNamespace: 'opened_files'),
+    // On Android, share_plus keeps a copy of what was shared last.
+    alsoClean: () async => AuthPassPlatform.isAndroid
+        ? (await retrieveTemporaryDirectory()).childDirectory('share_plus')
+        : null,
+  );
 }

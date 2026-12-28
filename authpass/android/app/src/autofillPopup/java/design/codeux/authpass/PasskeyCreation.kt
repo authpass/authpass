@@ -21,7 +21,7 @@ private const val ES256 = -7
 // Closing the unlock window stops its engine. A write that storage already has
 // could then still finish and replace what the next attempt saved. Dart limits
 // the time before it writes, so this is only for storage that never answers.
-private const val SAVE_MS = 300_000L
+internal const val SAVE_MS = 300_000L
 private const val SLOW_MS = 20_000L
 
 /** The site that wants a passkey, or null if AuthPass cannot create one for it.

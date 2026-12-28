@@ -1,0 +1,40 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Role to send commands to disposable AuthPass test machines
+Parameters:
+  Caller:
+    Type: String
+    Description: ARN of the IAM role or user that runs the tests
+Resources:
+  Commands:
+    Type: AWS::IAM::Role
+    Properties:
+      # machine.py looks for this name.
+      RoleName: AuthPassTestMachineCommands
+      Description: Sends commands to temporary AuthPass test machines, nothing else
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {AWS: !Ref Caller}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: TestMachineCommands
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: OnlyTestMachines
+                Effect: Allow
+                Action: ssm:SendCommand
+                Resource: !Sub arn:aws:ec2:*:${AWS::AccountId}:instance/*
+                Condition:
+                  StringEquals: {ssm:resourceTag/Purpose: authpass-windows-gui-v1}
+              - Sid: OnlyScripts
+                Effect: Allow
+                Action: ssm:SendCommand
+                Resource:
+                  - arn:aws:ssm:*::document/AWS-RunPowerShellScript
+                  - arn:aws:ssm:*::document/AWS-RunShellScript
+              - Sid: ReadResults
+                Effect: Allow
+                Action: ssm:GetCommandInvocation
+                Resource: '*'

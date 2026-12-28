@@ -1,12 +1,17 @@
+import 'dart:io' as io;
+
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
+import 'package:authpass/ui/screens/new_vault_place_screen.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/screens/open_vault_screen.dart';
 import 'package:authpass/ui/screens/quick_unlock_offer.dart';
@@ -16,10 +21,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
 import 'package:http/testing.dart';
+import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../util/clipboard_util.dart';
+import '../../util/kdbx3_fixture.dart';
 import '../../util/kdbx4_upgrade_util.dart';
 import '../../util/main_app_util.dart';
 import '../../util/setup_util.dart';
@@ -40,6 +47,7 @@ void main() {
     ThemeData? theme,
     Locale? locale,
     bool? statistics = false,
+    Set<CloudStorageProvider> storages = const {},
   }) async {
     analytics = FakeAnalytics(enabled: statistics);
     tester.view.physicalSize = size;
@@ -54,6 +62,7 @@ void main() {
       theme: theme,
       locale: locale,
       analytics: analytics,
+      storages: storages,
     );
   }
 
@@ -138,25 +147,29 @@ void main() {
     });
   });
 
-  testWidgets('the places to open from are in plain words', (tester) async {
-    final clouds = {FakeAuthPassCloud(), FakeCloud('Dropbox'), FakeWebDav()};
-    await show(
+  for (final (kind, size) in [('phone', phone), ('desktop', desktop)]) {
+    testWidgets('AuthPass Cloud is the first online place on a $kind', (
       tester,
-      Provider<CloudStorageBloc>.value(
-        value: FakeCloudStorage(clouds),
-        child: const OpenVaultScreen(),
-      ),
-      size: const Size(400, 1200),
-    );
-    final places = [
-      loc.databaseStorageDevice,
-      'Dropbox',
-      loc.openVaultWebDav,
-      'AuthPass Cloud',
-      loc.databaseStorageUrl,
-    ].map((name) => tester.getTopLeft(find.text(name)).dy).toList();
-    expect(places, [...places]..sort());
-  });
+    ) async {
+      final clouds = {FakeCloud('Dropbox'), FakeWebDav(), FakeAuthPassCloud()};
+      await show(
+        tester,
+        Provider<CloudStorageBloc>.value(
+          value: FakeCloudStorage(clouds),
+          child: const OpenVaultScreen(),
+        ),
+        size: size,
+      );
+      final places = [
+        loc.databaseStorageDevice,
+        'AuthPass Cloud',
+        'Dropbox',
+        loc.openVaultWebDav,
+        loc.databaseStorageUrl,
+      ].map((name) => tester.getTopLeft(find.text(name)).dy).toList();
+      expect(places, [...places]..sort());
+    });
+  }
 
   group('creating', () {
     const strong = 'correct horse battery staple';
@@ -419,6 +432,90 @@ void main() {
         variant: TargetPlatformVariant.only(TargetPlatform.android),
       );
     }
+
+    group('then asks where to keep the vault', () {
+      /// Creates a vault which is only on this device.
+      Future<void> create(
+        WidgetTester tester, {
+        bool own = false,
+        Set<CloudStorageProvider>? storages,
+      }) async {
+        await show(
+          tester,
+          const CreateFile(),
+          storages: storages ?? {FakeCloud('Dropbox'), FakeWebDav()},
+        );
+        await tester.runAsync(() async {
+          final folder = io.Directory.systemTemp.createTempSync('new_vault');
+          addTearDown(() => folder.deleteSync(recursive: true));
+          final file = KdbxFormat().create(kdbx3FixtureCredentials(), 'Vault');
+          final local = io.File('${folder.path}/Vault.kdbx')
+            ..writeAsBytesSync(await file.save());
+          bloc.source = FileSourceLocal(
+            FileSourceLocal.localFile(local.path),
+            uuid: 'local',
+            databaseName: 'Vault',
+          );
+          await bloc.openVault();
+        });
+        final appDataBloc = bloc.appDataBloc as FakeAppDataBloc;
+        // Creating a vault opens it, which adds it.
+        appDataBloc.appData = appDataBloc.appData.rebuild(
+          (b) => b.previousFiles.add(recentVault('local', '/new')),
+        );
+        if (own) {
+          await tapText(tester, loc.passphraseOwn);
+          await enter(tester, strong);
+        } else {
+          await tapText(tester, loc.passphraseWritten);
+          await type(tester, words(tester).join(' '));
+        }
+        await tapText(tester, loc.createVaultAction);
+      }
+
+      final page = find.byType(NewVaultPlaceScreen);
+
+      testWidgets('after the offer to unlock it with a fingerprint', (
+        tester,
+      ) async {
+        await create(tester);
+        expect(find.byType(QuickUnlockOffer), findsOneWidget);
+        expect(page, findsNothing);
+        await tapText(tester, loc.quickUnlockNotNow);
+        expect(page, findsOneWidget);
+        await tapText(tester, loc.newVaultPlaceHere('other'));
+        expect(page, findsNothing);
+        expect(find.byType(MainAppScaffold), findsOneWidget);
+        expect(
+          // The offer is only counted once it is out of sight.
+          analytics.onboarding.where(
+            (event) => event.$1 == OnboardingStep.newVaultPlace,
+          ),
+          [
+            (OnboardingStep.newVaultPlace, OnboardingOutcome.seen),
+            (OnboardingStep.newVaultPlace, OnboardingOutcome.later),
+          ],
+        );
+      });
+
+      testWidgets('at once after an own password', (tester) async {
+        await create(tester, own: true);
+        expect(page, findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(page, findsNothing);
+        expect(
+          analytics.onboarding.last,
+          (OnboardingStep.newVaultPlace, OnboardingOutcome.back),
+        );
+      });
+
+      testWidgets('but not without any storage', (tester) async {
+        await create(tester, own: true, storages: {});
+        expect(find.byType(MainAppScaffold), findsOneWidget);
+        expect(page, findsNothing);
+      });
+    });
 
     testWidgets('no step is kept without statistics', (tester) async {
       await showWords(tester);

@@ -291,13 +291,16 @@ void main() {
         await expectLater(
           withServer(provider.list),
           throwsA(
-            isA<oauth2.AuthorizationException>()
-                .having((e) => e.error, 'error', 'invalid_grant')
-                .having(
-                  (e) => e.description,
-                  'description',
-                  contains('revoked'),
-                ),
+            // The file selection asks to sign in again for this one.
+            provider is OneDriveProvider
+                ? isA<StorageSignInRequiredException>()
+                : isA<oauth2.AuthorizationException>()
+                      .having((e) => e.error, 'error', 'invalid_grant')
+                      .having(
+                        (e) => e.description,
+                        'description',
+                        contains('revoked'),
+                      ),
           ),
         );
       });

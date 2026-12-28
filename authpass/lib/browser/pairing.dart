@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:authpass/autofill/open_passkeys.dart';
+import 'package:authpass_passkey/new_passkey_request.dart';
+import 'package:authpass_passkey/passkey.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
@@ -10,6 +13,7 @@ import 'package:uuid/uuid.dart';
 
 import 'codes.dart';
 import 'database.dart';
+import 'passkeys.dart';
 import 'presence.dart';
 import 'sample_files.dart';
 
@@ -24,6 +28,9 @@ final _version = RegExp(r'^\d{1,5}\.\d{1,5}\.\d{1,5}$');
 /// The steps that ask a person to choose something to fill.
 @NonNls
 const _fills = ['both', 'username', 'password', 'code'];
+
+/// The steps for passkeys. Only these have `options`.
+const _passkeys = PasskeyPrompt.steps;
 
 // Each instance belongs to one app-initiated attempt. A later pairing gets
 // fresh keys and a new instance, even when it chooses the same databases.
@@ -146,7 +153,8 @@ class Profile {
     }
     final data = jsonDecode(body);
     if (data is! Map<String, dynamic> ||
-        data.length != 5 + ['manual', 'above'].where(data.containsKey).length ||
+        data.length !=
+            5 + ['manual', 'above', 'options'].where(data.containsKey).length ||
         data['run'] != run ||
         data['app'] != app) {
       return null;
@@ -158,10 +166,15 @@ class Profile {
     }
     final step = data['step'];
     final site = data['origin'];
+    final asks = _fills.contains(step) || _passkeys.contains(step);
+    if (_passkeys.contains(step)
+        ? data['options'] is! String
+        : data.containsKey('options')) {
+      return null;
+    }
     // Control traffic always uses the pairing origin. Only a scoped,
     // signed fill can name a different destination.
-    if (site is! String ||
-        (site != origin && (scope.isEmpty || !_fills.contains(step)))) {
+    if (site is! String || (site != origin && (scope.isEmpty || !asks))) {
       return null;
     }
     if (data.containsKey('above') &&
@@ -180,14 +193,18 @@ class Profile {
       if (step != 'pair') {
         return null;
       }
-    } else if (step != 'status' && !_fills.contains(step)) {
+    } else if (step != 'status' && !asks) {
       return null;
     }
     // A verified request denied by the current site preference must not
     // become usable if the person later enables other sites.
     _used.add(nonce);
     _manual = manual as String?;
-    if (site != origin && allowSite?.call(site) != true) {
+    // Chrome can still take over a passkey for a site that isn't allowed, so
+    // the caller decides about that.
+    if (site != origin &&
+        !_passkeys.contains(step) &&
+        allowSite?.call(site) != true) {
       return null;
     }
     return step as String;
@@ -286,6 +303,14 @@ class Request {
   final choice = Completer<KdbxEntry?>();
   final _cancellation = Completer<void>();
   bool get cancelled => _cancellation.isCompleted;
+  Future<void> get whenCancelled => _cancellation.future;
+
+  /// What the system's question says if the vaults have to be unlocked for
+  /// this request, or null for the usual text.
+  String? get checkReason => null;
+
+  /// The system confirmed who is there, with the text of [checkReason].
+  void checked() {}
 
   /// Chrome asks for a one-time code instead of a login.
   bool get code => step == 'code'; // NON-NLS
@@ -328,7 +353,17 @@ class Request {
 }
 
 class Demo extends ChangeNotifier {
-  Demo(this.run, this.origin, this._files, {required this.configured});
+  Demo(
+    this.run,
+    this.origin,
+    this._files, {
+    required this.configured,
+    this.passkeys = false,
+  });
+
+  /// Whether Chrome may ask for passkeys. Not on a Mac, where Chrome gets
+  /// them from the system.
+  final bool passkeys;
 
   final String run;
   final String origin;
@@ -412,6 +447,13 @@ class Demo extends ChangeNotifier {
 
   void releaseSession() {
     busy = false;
+    // While a passkey is still being saved, the end of that decides.
+    if (_reloaded && !writing) {
+      _reloaded = false;
+      if (!locked && checkFiles()) {
+        lock();
+      }
+    }
     _endIfMoreReady();
     notifyListeners();
   }
@@ -676,6 +718,20 @@ class Demo extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Ends the session because a save loaded another version of a vault. A
+  /// request for a passkey that came meanwhile waits for the end of the save,
+  /// has seen nothing of the vaults, and goes on with a new approval.
+  void _endSession({Request? asking}) {
+    final waiting = _pending;
+    if (waiting is! PasskeyPrompt || waiting == asking) {
+      lock();
+      return;
+    }
+    _close();
+    profile?.presence.lock();
+    notifyListeners();
+  }
+
   String? unlockSite;
 
   Future<bool> requestUnlock([String? site]) {
@@ -704,10 +760,14 @@ class Demo extends ChangeNotifier {
     if (approved.isEmpty) {
       return false;
     }
-    if (!await current.presence.unlock() ||
+    final waiting = _pending;
+    if (!await current.presence.unlock(waiting?.checkReason) ||
         profile != current ||
         generation != before) {
       return false;
+    }
+    if (_pending == waiting) {
+      waiting?.checked();
     }
     if (!await _open(approved) || generation != before) {
       // Unlike a cancelled presence prompt, retrying cannot fix a broken
@@ -902,6 +962,10 @@ class Demo extends ChangeNotifier {
     if (value == null && _pending != null && !locked) {
       saveFailed = false;
     }
+    if (value != null && !_noticeIsNew) {
+      _passkeyNotice = null;
+      _noticeOf = null;
+    }
     _pending = value;
     notifyListeners();
   }
@@ -1036,6 +1100,33 @@ class Demo extends ChangeNotifier {
   /// the session had ended.
   bool savedOnly = false;
 
+  /// What somebody still has to know about the last new passkey.
+  PasskeyNotice? get passkeyNotice => _passkeyNotice;
+  PasskeyNotice? _passkeyNotice;
+  NewPasskeyPrompt? _noticeOf;
+
+  /// Nobody could read it yet, so the next request must not hide it.
+  bool _noticeIsNew = false;
+
+  void tellPasskey(PasskeyNotice notice, NewPasskeyPrompt prompt) {
+    _passkeyNotice = notice;
+    _noticeOf = prompt;
+    _noticeIsNew = true;
+    notifyListeners();
+  }
+
+  /// The settings with the notice were in front. The next request replaces it.
+  void passkeyNoticeSeen() => _noticeIsNew = false;
+
+  /// The website got the passkey of [prompt], maybe with a second try.
+  void passkeyDelivered(NewPasskeyPrompt prompt) {
+    if (_noticeOf?.isSameAccount(prompt) ?? false) {
+      _passkeyNotice = null;
+      _noticeOf = null;
+      notifyListeners();
+    }
+  }
+
   bool canSave(KdbxFile file) => !locked && !writing && _files.canSave(file);
 
   /// Paired databases that can take a new login. One saved to a root that is
@@ -1086,7 +1177,7 @@ class Demo extends ChangeNotifier {
       saveFailed = result == null && profile == session;
       if (before == generation && checkFiles()) {
         if (bodies.entries.any((it) => !identical(it.key.body, it.value))) {
-          lock();
+          _endSession();
         }
       }
       savedOnly =
@@ -1098,6 +1189,65 @@ class Demo extends ChangeNotifier {
       write.complete();
     }
     return before == generation ? result : null;
+  }
+
+  /// Paired vaults that can take a new passkey.
+  List<Database> get passkeyVaults => [
+    for (final MapEntry(key: db, value: file) in databases.entries) ...[
+      if (!writing && _files.canAddPasskey(file)) ...[db],
+    ],
+  ];
+
+  /// Saving a passkey loaded another version of a vault. Nobody agreed to use
+  /// that for logins, so the session ends, together with the request if that is
+  /// still there.
+  bool _reloaded = false;
+
+  /// Saves a new passkey. Unlike [_save], nothing here ends the request, since
+  /// the website would never get to know a passkey that is saved already.
+  Future<(T?, NewPasskeyProblem?)> createPasskey<T extends Object>(
+    Database db,
+    NewPasskeyRequest request, {
+    required String createdAt,
+    required bool Function() proceed,
+    required Future<T> Function(Passkey passkey) respond,
+  }) async {
+    final file = databases[db];
+    if (file == null || !passkeyVaults.contains(db) || !checkFiles()) {
+      return (null, NewPasskeyProblem.failed);
+    }
+    final bodies = {
+      for (final file in databases.values) ...{file: file.body},
+    };
+    final asking = _pending;
+    final write = _write = Completer<void>();
+    try {
+      final result = await _files.createPasskey(
+        file,
+        request,
+        within: bodies.keys,
+        createdAt: createdAt,
+        proceed: proceed,
+        respond: respond,
+      );
+      // As in [_save], let our own change arrive before others count again.
+      await Future<void>.delayed(Duration.zero);
+      return result;
+    } catch (_) {
+      // Never log it: it could quote the request.
+      return (null, NewPasskeyProblem.failed);
+    } finally {
+      _write = null;
+      _reloaded |= bodies.entries.any(
+        (it) => !identical(it.key.body, it.value),
+      );
+      if (_reloaded && _pending != asking) {
+        _reloaded = false;
+        _endSession(asking: asking);
+      }
+      notifyListeners();
+      write.complete();
+    }
   }
 
   Future<void> rememberSite(KdbxEntry entry, String site) async {

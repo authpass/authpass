@@ -65,8 +65,8 @@ class _OpenVaultScreenState extends State<OpenVaultScreen> {
           onTap: _openLocalOrInternalFile,
         ),
         for (final cloud in [
-          ...clouds.where((cloud) => cloud is! AuthPassCloudProvider),
           ...clouds.whereType<AuthPassCloudProvider>(),
+          ...clouds.where((cloud) => cloud is! AuthPassCloudProvider),
         ]) ...[
           SetupChoice(
             key: ValueKey(cloud.id),

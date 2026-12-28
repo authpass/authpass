@@ -650,6 +650,9 @@ enum OnboardingStep {
   typeWords,
   ownPassword,
   quickUnlock,
+
+  /// The page after creating a vault, which asks where to keep it.
+  newVaultPlace,
   firstLogin,
   autofill,
 

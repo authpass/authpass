@@ -12,18 +12,20 @@ Each one is merged before the next one that needs it. Users see nothing new unti
 number 9, apart from number 8. Until then the switch exists only as a stored setting
 without a screen, so 2.0.0 can be released at any time in between.
 
-| | Pull request | Needs | Size |
-| --- | --- | --- | --- |
-| 0 | [Save requests in the plugin](#0-the-plugin) (`autofill_service`) | | S |
-| 1 | [Writing to the vault](#1-writing-to-the-vault), only Dart | | M |
-| 2 | [Share the passkey code](#2-share-the-passkey-code) | | M |
-| 3 | [Recognize forms](#3-recognize-forms-and-ask) and ask to save | 0 | M |
-| 4 | [Save a new login](#4-save-a-new-login) with an open vault | 1, 2, 3 | L |
-| 5 | [Closed and several vaults](#5-closed-and-several-vaults) | 4 | L |
-| 6 | [Update a password](#6-update-a-password) | 5 | M |
-| 7 | [Undo and Edit](#7-undo-and-edit) | 6 | M |
-| 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S |
-| 9 | [Turn it on](#9-turn-it-on) | all | S |
+| | Pull request | Needs | Size | On GitHub |
+| --- | --- | --- | --- | --- |
+| 0 | [Save requests in the plugin](#0-the-plugin) (`autofill_service`) | | S | [autofill_service#6](https://github.com/authpass/autofill_service/pull/6), merged |
+| 1 | [Writing to the vault](#1-writing-to-the-vault), only Dart | | M | [#712](https://github.com/authpass/authpass/pull/712), merged |
+| 2 | [Share the passkey code](#2-share-the-passkey-code) | | M | [#714](https://github.com/authpass/authpass/pull/714), merged |
+| 3 | [Recognize forms](#3-recognize-forms-and-ask) and ask to save | 0 | M | [#717](https://github.com/authpass/authpass/pull/717), merged |
+| 4 | [Save a new login](#4-save-a-new-login) with an open vault | 1, 2, 3 | L | [#720](https://github.com/authpass/authpass/pull/720), merged |
+| 5 | [Closed and several vaults](#5-closed-and-several-vaults) | 4 | L | [#728](https://github.com/authpass/authpass/pull/728), merged |
+| 6 | [Update a password](#6-update-a-password) | 5 | M | [#733](https://github.com/authpass/authpass/pull/733) |
+| 7 | [Undo and Edit](#7-undo-and-edit) | 6 | M | |
+| 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S | |
+| 9 | [Turn it on](#9-turn-it-on) | all | S | |
+
+The list for all platforms is [issue #716](https://github.com/authpass/authpass/issues/716).
 
 Numbers 0, 1, 2 and 8 don't depend on each other.
 
@@ -245,24 +247,45 @@ adb shell am broadcast -n design.codeux.authpass.dev.debug/design.codeux.authpas
 One function decides whether a save asks a question. Decision 2 of the plan wants to
 be able to ask every time after all.
 
-**Several saves.** Only writing waits for its turn, never a question. Otherwise one
-save that waits for a master password would block the next one. Every `SaveActivity`
+**Several saves.** While something is being written, the others wait, and then start
+again with `loginCheck`. A question never holds up others. Otherwise one save that
+waits for a master password would block the next one. Every `SaveActivity`
 shows its own save.
 
-**The window belongs to the task of the app** with the form, because Android starts
-it from there. That app can end it, and can start it again late.
+**The window never sits in the task of the app with the form** (`FLAG_ACTIVITY_NEW_TASK`).
+There, a tap on the icon of a browser would close it, as the phone showed. Each window
+has a task of its own (`FLAG_ACTIVITY_MULTIPLE_TASK`). In a common one, the first
+window would take the others along when it closes.
 
 | What happens | Result |
 | --- | --- |
 | Turning the phone | The same question again |
-| Home, another app, screen off | The values stay. The window is still there on the way back |
+| Home, another app, screen off | The values stay. The window is among the recent apps. It can come back by itself, see below |
 | Back, "Cancel" or "Discard" | The user decided. Drop the values, no message |
 | The app or Android closes the window during a question | Lost. Drop the values and report it |
-| The window is closed while saving | The save goes on. The result is reported |
+| The window is closed while checking or saving | It goes on as long as there is nothing to ask. The result is reported |
 | The window opens again for a finished save | It closes without a message |
 
-Both windows have a `taskAffinity` of their own, so that they can't end up on top of
-AuthPass itself.
+The window has an empty `taskAffinity`, so that it never joins the task of AuthPass
+itself.
+
+It must be among the recent apps, so no `excludeFromRecents`. Android removes a hidden
+task once somebody goes home and opens another app, such as AuthPass to unlock the
+vault. The window ends with `finishAndRemoveTask`.
+
+**When it comes back by itself.** AuthPass has to be in front with an unlocked vault.
+`PopupApplication` looks when a vault is opened, when the lock goes away, and when Dart
+asks for lost logins. It brings back one window each time.
+
+| The window shows | It comes back |
+| --- | --- |
+| The vault is closed | Every time, and tries again. Its text says so |
+| Another failure | Once, if nobody has seen it. Whoever read the reason may be in AuthPass to change that |
+| A question, or "Saved" | Once |
+
+If Android removed the window or never opened it, AuthPass opens it again, as long as
+the login is still in memory. If AuthPass is open twice, no vault counts as open, and
+the window stays among the recent apps.
 
 ### Never lose one silently
 
@@ -278,9 +301,9 @@ unlock window or the next save window. A toast can come in addition.
   loss.
 - A marker that no save in memory belongs to is a lost login. That covers the case
   that Android ended the process.
-- The message: "A login from *time* wasn't saved". No names.
-- No window after two minutes, and nothing being written: drop the values. The marker
-  stays and gets reported.
+- The message: "An earlier login from *time* wasn't saved". No names.
+- No window after two minutes: drop the values. The marker stays and gets reported. Not
+  while the login is written or waits for its turn, because it can still be saved.
 - A login that was saved without a window is reported the same way, as saved. Otherwise
   nobody would know.
 - An unknown token (the process was ended, the window is restored) shows the loss.
@@ -293,6 +316,62 @@ English.
 Tests (Robolectric, with Flutter replaced as in `PopupWindow.kt`): the way to
 "Saved", every problem, each row of the table above, a window that never appears, two
 saves at once, a passkey in between, a marker without a save.
+
+**As built.** `PendingSaves.kt` has the values, the markers and the steps.
+`SaveActivity.kt` only draws. `android_saves.dart` answers from the open vault with
+`LoginWriter`, and `lost_logins.dart` reports losses in the app.
+
+- The names of the texts are the same in `android_saves.dart`, `build.gradle` and
+  `SaveActivity.kt`. A Dart test compares the first two.
+- `loginCheck` also returns the vaults, so there is no `loginVaults`. `loginTexts` gets
+  only the texts, for a form without a usable password.
+- Number 4 alone can't open a vault. [Number 5](#5-closed-and-several-vaults) adds that.
+- Losses are reported in the app and in the next save window, also on top of a vault
+  that this window unlocked. The search and the unlock window for passkeys don't report
+  them. Whoever fills a login there wants to go on, and the marker stays until one of
+  the others has shown it.
+- If the login turns out to be saved already, that counts as saved, also for the marker.
+- A window that Android removed can come back for two minutes. After that the login
+  counts as lost, unless it is being written.
+- A vault is only taken without asking if it is the only one. If the chosen one can't
+  take the login any more, or another one is only busy or has unsaved edits, the list
+  appears, even with one vault.
+- A missing username is asked for even if a login without one is saved for the site,
+  because it can be another account.
+- "Already saved" needs a vault that isn't being written and has no unsaved edits. The
+  entry could still go away if that fails, or somebody only typed it.
+- Once AuthPass tried to write to a vault, only the user can choose another one.
+
+**Tested on the Galaxy A54** with Android 17 on 2026-12-27, with a debug build, made-up
+logins and a vault on the phone:
+
+- an app that opens a new screen, one that hides its fields, one that closes all its
+  windows, and a sign-up; Chrome with a [test login](https://the-internet.herokuapp.com/login)
+- saved, already saved, another password, two different passwords, no username
+- Home and other apps during a question, then back through the recent apps, with a
+  half-typed username; turning the phone
+- a locked vault: Home, the icon of Chrome, AuthPass, unlock. The window came back and
+  went on
+- AuthPass ended during a question: reported in the app. A login lost with its window:
+  reported in the next save window and in the app
+
+Android's own dialog can be tapped while it still slides in. Such a tap can hit beside it,
+and then Android drops the login without telling AuthPass.
+
+On 2026-12-28 also with "Don't keep activities": Android destroyed the windows after
+Home, and unlocking in AuthPass brought the save window back. Two saves at once had a
+task each, and closing one left the other alone.
+
+**Not tested on a phone:** a cloud vault, the other browsers, the
+keyboard's suggestions, a release build, and whether TalkBack reads "Saved to *vault*".
+
+Two reviews on 2026-12-27 found, among other things, a window that Android removed, the
+wrong vault after "Try again", saves that didn't wait, and a missing username that was
+never asked for. A third one found that the window came back too early, and not at all
+after the lock of a vault with unsaved edits. Copilot then found that an unsaved entry
+counted as saved, that a second try could take another vault, and that windows could
+share a task. A last review found the same for an entry that was only typed into a
+read-only vault.
 
 ## 5. Closed and several vaults
 
@@ -315,6 +394,78 @@ saves at once, a passkey in between, a marker without a save.
 Tests: Android 12 and 14 in Robolectric, the lock in the middle of a question and of a
 write, several vaults, none that can be written, AuthPass opened during the save.
 
+**As built.** `SaveUnlockActivity.kt` is the window, `IdleLock` its lock. `SavePanel.kt`
+draws the questions for both windows. `RequestUnlockScreen` has a second kind, `login`.
+
+- `SaveActivity` opens the unlock window by itself, but only once after the user did
+  something. Whoever leaves it finds "Unlock your vault to save this login." with
+  "Unlock" and "Copy password".
+- The questions and "Saved" are on top of the unlock window, because its vault is open
+  only as long as the window.
+- "Open AuthPass and unlock your vault" is left for the cases where nobody else may
+  write: AuthPass holds a locked vault with unsaved edits, or is open twice.
+- When it locks, a question disappears, because it can name the vaults. A reason for a
+  failure and "Saved" stay. A half-typed username stays too.
+- Before `loginCheck` answers, it loads the current version of every open vault. An old
+  copy never decides: if the login is only found there, it says that it couldn't load
+  the vault.
+- "Another vault" shows the list if several are open. Otherwise the user can open one
+  more, and then has to choose.
+- AuthPass opened a vault during the write: "Saved" appears after AuthPass has checked.
+  If only other vaults are open there, nothing can overwrite the login, so it counts as
+  saved. If AuthPass can't answer, the login is reported as not saved. That is careful,
+  because it can be saved after all.
+- If AuthPass opens a vault earlier, the unlock window closes as soon as somebody
+  unlocked a vault there or answers, and the login is saved through AuthPass.
+- Android ends the unlock window during a write: after ten seconds the login counts as
+  not saved, with "Try again".
+
+Limits:
+
+- The texts before the first vault is open are English, as they come from `build.gradle`.
+- If a storage needs a new sign-in, the window only says that it couldn't load the
+  vault. The user has to open AuthPass for that.
+- Every save unlocks its own vault. Two saves ask twice for the master password.
+- With several vaults open in the window, one that can't be loaded doesn't stop a save to
+  another. If the login is only in its newer version, it's saved a second time.
+- If the copy of a vault that can't be loaded has the account, the login can't be saved
+  elsewhere either. The password can be copied.
+- With "lock at once", choosing a file in another app for a second vault closes the
+  window and its vaults. AuthPass itself locks then too.
+- AuthPass only reports a vault once it has opened it. If somebody unlocks AuthPass and
+  leaves it within that moment, while the window writes, AuthPass can hold an older copy
+  without anyone noticing. For a vault in a cloud its next save finds the conflict, for a
+  file on the phone it doesn't.
+
+**Tested** in Robolectric for Android 12 and 14 with the real windows, but without
+Flutter, and in Dart with a made-up storage. Each rule was removed once, and a test
+failed.
+
+**Tested on the Galaxy A54** with Android 17 on 2026-12-28, with a debug build and two
+vaults on the phone. AuthPass wasn't running before each save:
+
+- a wrong and the right master password, Back out of the unlock window, "Unlock"
+- saved, already saved, another password, no username, turning the phone
+- the lock after a minute: typing extended it, and the half-typed username was kept
+- a question left with Home, then unlocking in AuthPass: the same question again, and the
+  login saved through AuthPass
+- a vault file that can't be written: the failure, the unchanged file, "Another vault"
+- no login twice in the end
+
+This showed that the unlock window opened a second time after "Another vault" and Back.
+Fixed, and tried again.
+
+A review on the same day found that "Another vault" could report a login as saved after
+a write that AuthPass had disturbed. It isn't offered any more then, and the window looks
+into the vault that was written.
+
+If somebody turns on Quick Unlock while unlocking in AuthPass, Android's fingerprint
+question appears on top of the save window that comes back. Nothing gets lost, but it is
+one question too many at once.
+
+**Not tested on a phone:** Quick Unlock in the unlock window, turning the screen off, a
+key file, a cloud vault, and AuthPass opened in the middle of a write.
+
 ## 6. Update a password
 
 - `same`: "This login is already saved", and nothing is written.
@@ -324,6 +475,33 @@ write, several vaults, none that can be written, AuthPass opened during the save
 
 Tests: with an open and a closed vault, a failed save changes nothing (compare the
 file's content), a conflict asks again.
+
+**As built:**
+
+- Several entries for one account are listed, each with its own "Update password". A
+  protected title or username isn't shown. Two entries with the same title in one vault
+  can't be told apart here.
+- If none of the entries can be changed, for example in a read-only vault, the window
+  says why instead of asking. If only some can be changed, only those are listed.
+- After a failed update there is no "Another vault", because the account would then
+  exist twice. "Try again" looks for the entry and asks again.
+- If somebody deleted the entry meanwhile, the login is saved as a new one in the same
+  vault, without another question.
+- The question shows contents of the vault, so it goes away once AuthPass or the unlock
+  window locks, and is asked again after unlocking. That also holds if AuthPass keeps
+  the vault open behind its lock because of unsaved edits.
+- If AuthPass opened the vault during an update from the unlock window, it loads the
+  current version before it says whether the password is there.
+- If another save is writing at the moment of the answer, the window waits and asks
+  again. That save can have changed the entry.
+- Dart remembers which entry a question was about, by the random id of the save. Kotlin
+  only gets a random handle for it, with title, username and vault.
+
+**Limit:** if AuthPass has several vaults open and somebody closes only the one with the
+entry, the question stays until it is answered. Nothing can be written then.
+
+**Tested:** Kotlin tests on Android 12 and 14 (Robolectric) and Dart tests. Each new rule
+was removed once, and a test failed. **Not tried on a phone yet.**
 
 ## 7. Undo and Edit
 
@@ -389,7 +567,7 @@ the keyboard:
 
 **Untested: Android 12 on a device.** Herbert decided on 2026-12-27 to skip these
 tests, on a phone and on an emulator. Android 12 stays supported. Robolectric tests
-for it stay part of the numbers above; so far there is one, for number 2. They can't show:
+for it stay part of the numbers above. They can't show:
 
 - how the save window opens there. How Android starts it was only read in the current
   source, not in that of 12 to 14
