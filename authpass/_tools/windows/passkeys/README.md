@@ -9,8 +9,8 @@ answers a real request.
 Microsoft Store, and with a small identity package beside a normal installation.
 
 Use it only on a disposable machine, as it trusts a certificate made on the spot.
-The workflow "windows passkey probe" runs it on GitHub's Windows Server 2025. It
-gets the [headers](https://github.com/microsoft/webauthn) from Microsoft (MIT).
+The workflow "windows passkey probe" runs it on GitHub's Windows 11 for ARM.
+Windows Server 2025 has the functions, but refuses with `E_NOTIMPL`. The workflow gets the [headers](https://github.com/microsoft/webauthn) from Microsoft (MIT).
 
 It can't show whether the switch in the settings of Windows appears, or whether
 browsers offer AuthPass. That needs Windows 11, Windows Hello and a person.

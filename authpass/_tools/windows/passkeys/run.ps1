@@ -17,7 +17,13 @@ function Invoke-Tool([string] $tool, [string[]] $arguments) {
 
 function Start-Probe([string] $program, [string] $log) {
   $process = Start-Process $program -ArgumentList @('check', "`"$log`"") -PassThru -WindowStyle Hidden
-  if (-not $process.WaitForExit(60000)) { $process.Kill() }
+  $null = $process.Handle  # Otherwise the exit code is lost.
+  if (-not $process.WaitForExit(60000)) {
+    Write-Host 'Stopped after a minute'
+    $process.Kill()
+  } else {
+    Write-Host ('Exit code 0x{0:X8}' -f $process.ExitCode)
+  }
 }
 
 function Read-Log([string] $name, [string] $log) {
@@ -140,6 +146,11 @@ try {
   $log = Join-Path $logs 'beside.log'
   Start-Probe $program $log
   Read-Log 'installer with an identity package' $log
+} catch {
+  Get-WinEvent -FilterHashtable @{ LogName = 'Application', 'System'; Level = 1, 2, 3; StartTime = (Get-Date).AddMinutes(-5) } -ErrorAction SilentlyContinue |
+    Where-Object { $_.Message -match 'probe|5b0f1d1c' } | Select-Object -First 8 |
+    ForEach-Object { Write-Host "[$($_.ProviderName) $($_.Id)] $($_.Message)" }
+  throw
 } finally {
   Get-Process passkey_probe -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -like "$Work*" -or $_.Path -like '*AuthPassProbe*' } | Stop-Process -Force
