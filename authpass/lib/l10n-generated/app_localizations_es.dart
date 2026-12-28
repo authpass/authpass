@@ -7003,6 +7003,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'The vaults and the mail in AuthPass Cloud can’t be reached from there any more. A copy of a vault can stay there, encrypted.';
 
   @override
+  String get cloudDevicesUnused =>
+      'A device you don’t use for 180 days is signed out by itself. The copies of your vaults stay on it.';
+
+  @override
   String cloudDevicesSignedOut(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

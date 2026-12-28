@@ -10413,6 +10413,12 @@ abstract class AppLocalizations {
   /// **'The vaults and the mail in AuthPass Cloud can’t be reached from there any more. A copy of a vault can stay there, encrypted.'**
   String get cloudDeviceSignOutText;
 
+  /// On the page cloudDevicesTitle: small text below everything else.
+  ///
+  /// In en, this message translates to:
+  /// **'A device you don’t use for 180 days is signed out by itself. The copies of your vaults stay on it.'**
+  String get cloudDevicesUnused;
+
   /// On the page cloudDevicesTitle: message after signing out other devices.
   ///
   /// In en, this message translates to:
