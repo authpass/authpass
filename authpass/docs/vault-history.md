@@ -7,8 +7,8 @@ The History page shows what happened in a vault, and leads back. So far it only 
 | What | Known |
 | --- | --- |
 | Values of an entry | The last versions, 20 unless the vault says otherwise |
-| Where an entry was | Before its last move. AuthPass keeps up to five earlier moves in the versions of the entry while there is room, other apps don't |
-| Where a group was | Only before its last move |
+| Where an entry was | Before its last move. AuthPass keeps up to five earlier moves in the versions of the entry. Once those are full, it notes up to ten in the custom data of the vault. A version which makes room for a change takes its move along. Other apps don't keep any |
+| Where a group was | The same, but AuthPass keeps up to ten earlier moves in the custom data of the vault |
 | New entries | When they were created |
 | Deleted for good | Only how many and when |
 | Name and icon of a group | Only the current ones |
@@ -18,7 +18,7 @@ Other apps don't keep earlier moves, and neither did AuthPass before 2.0.0. The 
 
 If a move is missing, something can still end up in another group than the one it was in. The preview lists where everything goes. The message afterwards only says that the vault went back, not that it is exactly the same.
 
-Going back is a move as well, and a vault only keeps the last move of a group. Whoever goes back and then goes back further can find a group where it was before the first time. The same happens to an entry which has no room left for earlier moves. To fix this, AuthPass has to keep earlier moves of groups, for example in their custom data.
+Going back is a move as well. So that somebody can go back and then go back further, AuthPass notes earlier moves (`EarlierMoves`). Such a note only has ids and times, and stays after the group or entry was deleted for good, because custom data can't be deleted. If two devices move the same group before they sync, only the notes of one of them stay. A vault which keeps no older versions gets no notes either.
 
 An app can turn off the versions of entries. Then there is only what was added, moved and deleted.
 
