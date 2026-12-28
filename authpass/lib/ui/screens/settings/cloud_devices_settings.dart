@@ -48,6 +48,13 @@ class CloudDevices {
   static bool _isOlder(UserDevice device) =>
       device.lastUsedAt == null && device.signedInAt.isBefore(_useKnownSince);
 
+  /// Whether this is the first device which signed in with a code. Then somebody
+  /// should look at the [others], which have signed in with a link.
+  bool get isFirstWithCode =>
+      all.length > 1 &&
+      (current?.withCode ?? false) &&
+      all.every((device) => device.isCurrent || !device.withCode);
+
   /// One line about all of them.
   String summary(AppLocalizations loc) => switch ((others.length, older)) {
     (0, []) => loc.cloudDevicesOnlyThis,
@@ -55,6 +62,57 @@ class CloudDevices {
     (final count, []) => loc.cloudDevicesOthers(count),
     (final count, _) => loc.cloudDevicesOthersAndOlder(count),
   };
+}
+
+String _name(AppLocalizations loc, UserDevice device) =>
+    loc.cloudDeviceName(device.system.name);
+
+String _date(BuildContext context, DateTime date) =>
+    MaterialLocalizations.of(context).formatShortDate(date.toLocal());
+
+String _used(BuildContext context, UserDevice device) {
+  final loc = AppLocalizations.of(context);
+  return switch (device.lastUsedAt) {
+    null => loc.cloudDeviceSince(_date(context, device.signedInAt)),
+    final usedAt => switch (daysAgo(usedAt)) {
+      // The clocks of the server and this device can differ.
+      <= 0 => loc.cloudDeviceUsedToday,
+      1 => loc.cloudDeviceUsedYesterday,
+      _ => loc.cloudDeviceUsedOn(_date(context, usedAt)),
+    },
+  };
+}
+
+IconData _icon(UserDeviceSystem system) => switch (system) {
+  UserDeviceSystem.android || UserDeviceSystem.ios => AppIcons.phone,
+  UserDeviceSystem.macos ||
+  UserDeviceSystem.windows ||
+  UserDeviceSystem.linux => AppIcons.computer,
+  UserDeviceSystem.web => AppIcons.website,
+  UserDeviceSystem.unknown => AppIcons.devices,
+};
+
+/// A device in a list. [onTap] signs it out.
+class CloudDeviceTile extends StatelessWidget {
+  const CloudDeviceTile({
+    super.key,
+    required this.device,
+    this.contentPadding,
+    this.onTap,
+  });
+
+  final UserDevice device;
+  final EdgeInsetsGeometry? contentPadding;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: contentPadding,
+    leading: Icon(_icon(device.system)),
+    title: Text(_name(AppLocalizations.of(context), device)),
+    subtitle: Text(_used(context, device)),
+    onTap: onTap,
+  );
 }
 
 /// Shows the devices which are signed in to the account, and signs them out.
@@ -132,25 +190,6 @@ class _CloudDevicesSettingsState extends State<CloudDevicesSettings> {
   void _loadAgain() {
     setState(() => _devices = null);
     unawaited(_load());
-  }
-
-  String _name(AppLocalizations loc, UserDevice device) =>
-      loc.cloudDeviceName(device.system.name);
-
-  static String _date(BuildContext context, DateTime date) =>
-      MaterialLocalizations.of(context).formatShortDate(date.toLocal());
-
-  static String _used(BuildContext context, UserDevice device) {
-    final loc = AppLocalizations.of(context);
-    return switch (device.lastUsedAt) {
-      null => loc.cloudDeviceSince(_date(context, device.signedInAt)),
-      final usedAt => switch (daysAgo(usedAt)) {
-        // The clocks of the server and this device can differ.
-        <= 0 => loc.cloudDeviceUsedToday,
-        1 => loc.cloudDeviceUsedYesterday,
-        _ => loc.cloudDeviceUsedOn(_date(context, usedAt)),
-      },
-    };
   }
 
   /// What is known about [device], for the question about signing it out.
@@ -279,10 +318,8 @@ class _CloudDevicesSettingsState extends State<CloudDevicesSettings> {
           ),
         ],
         for (final device in devices.others) ...[
-          ListTile(
-            leading: Icon(_icon(device.system)),
-            title: Text(_name(loc, device)),
-            subtitle: Text(_used(context, device)),
+          CloudDeviceTile(
+            device: device,
             onTap: _isSigningOut
                 ? null
                 : () => _signOut(
@@ -328,15 +365,6 @@ class _CloudDevicesSettingsState extends State<CloudDevicesSettings> {
       ],
     );
   }
-
-  static IconData _icon(UserDeviceSystem system) => switch (system) {
-    UserDeviceSystem.android || UserDeviceSystem.ios => AppIcons.phone,
-    UserDeviceSystem.macos ||
-    UserDeviceSystem.windows ||
-    UserDeviceSystem.linux => AppIcons.computer,
-    UserDeviceSystem.web => AppIcons.website,
-    UserDeviceSystem.unknown => AppIcons.devices,
-  };
 }
 
 /// Closes with null if somebody doesn't want to sign out the device.

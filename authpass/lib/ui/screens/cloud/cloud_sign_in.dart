@@ -7,7 +7,9 @@ import 'package:authpass/bloc/cloud_code.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/cloud/account_code_part.dart';
 import 'package:authpass/ui/screens/cloud/cloud_deleted_account.dart';
+import 'package:authpass/ui/screens/cloud/cloud_devices_question.dart';
 import 'package:authpass/ui/screens/cloud/cloud_no_email.dart';
+import 'package:authpass/ui/screens/settings/cloud_devices_settings.dart';
 import 'package:authpass/ui/widgets/code_field.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:authpass/utils/constants.dart';
@@ -30,6 +32,9 @@ enum _Page {
 
   /// The account was deleted, and can still come back.
   deleted,
+
+  /// Somebody is signed in, and other devices are, too.
+  devices,
 }
 
 /// The pages for signing in to AuthPass Cloud: the address, and the code from
@@ -142,6 +147,12 @@ class _CloudSignInState extends State<CloudSignIn>
 
   /// What [_Page.deleted] asks about.
   DeletedCloudAccount? _deleted;
+
+  /// What [_Page.devices] asks about.
+  CloudDevices? _devices;
+
+  /// Whether they are being loaded.
+  bool _isLooking = false;
 
   /// From a link which was opened meanwhile.
   String? _nextCode;
@@ -376,7 +387,26 @@ class _CloudSignInState extends State<CloudSignIn>
     if (hasCode) {
       widget.onStep?.call(OnboardingStep.cloudLink, OnboardingOutcome.done);
     }
-    widget.onSignedIn();
+    // Taking back an account leaves no other device signed in.
+    if (_page == _Page.link && _code != null) {
+      unawaited(_lookAtDevices());
+    } else {
+      widget.onSignedIn();
+    }
+  }
+
+  Future<void> _lookAtDevices() async {
+    setState(() => _isLooking = true);
+    final devices = await CloudDevicesQuestion.load(context);
+    if (!mounted) {
+      return;
+    }
+    if (devices == null) {
+      widget.onSignedIn();
+    } else {
+      _devices = devices;
+      _show(_Page.devices);
+    }
   }
 
   void _pageSeen() {
@@ -394,6 +424,7 @@ class _CloudSignInState extends State<CloudSignIn>
         });
       case _Page.tooMany:
       case _Page.deleted:
+      case _Page.devices:
         break;
     }
   }
@@ -578,6 +609,10 @@ class _CloudSignInState extends State<CloudSignIn>
         onStartAgain: _useOtherAddress,
         onClose: widget.onClose,
       ),
+      _Page.devices => CloudDevicesQuestion(
+        devices: _devices!,
+        onDone: widget.onSignedIn,
+      ),
     };
   }
 
@@ -692,7 +727,7 @@ class _CloudSignInState extends State<CloudSignIn>
     final email = _sentTo;
     final isLate = _isSentSince(_sendAgainAfter);
     final hasRunOut = code.hasRunOut;
-    final isBusy = task != null || _isTrying;
+    final isBusy = task != null || _isTrying || _isLooking;
     final codeProblem = _codeProblem(loc, code);
     final sendProblem = _problem;
     final hint =
@@ -738,7 +773,7 @@ class _CloudSignInState extends State<CloudSignIn>
           const SizedBox(height: 12),
           SizedBox(
             height: 4,
-            child: _isTrying
+            child: _isTrying || _isLooking
                 ? LinearProgressIndicator(semanticsLabel: loc.cloudLinkWorking)
                 : null,
           ),

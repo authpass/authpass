@@ -10461,6 +10461,24 @@ abstract class AppLocalizations {
   /// **'Sign out all others'**
   String get cloudDevicesSignOutOthers;
 
+  /// Title of a page once after signing in with a code, above a list of the other devices which are signed in to the account.
+  ///
+  /// In en, this message translates to:
+  /// **'Are these all yours?'**
+  String get cloudDevicesAsk;
+
+  /// Below cloudDevicesAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'They are signed in to your account, too.'**
+  String get cloudDevicesAskText;
+
+  /// Main button below the list of cloudDevicesAsk. The other button is cloudDevicesSignOutOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, all mine'**
+  String get cloudDevicesAskYes;
+
   /// On the page cloudDevicesTitle: title of the question after cloudDevicesSignOutOthers.
   ///
   /// In en, this message translates to:
