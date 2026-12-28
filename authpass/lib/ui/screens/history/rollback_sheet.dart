@@ -18,11 +18,13 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 /// agrees.
 Future<void> showRollback(BuildContext context, VaultRollback rollback) async {
   final actions = GroupActions.of(context);
+  // What this was opened from can be gone once the vault changed.
+  final root = Navigator.of(context, rootNavigator: true).context;
   final when = momentInSentence(context, rollback.time, withTime: true);
   var shown = rollback;
-  while (context.mounted) {
+  while (root.mounted) {
     final agreed = await showGroupSheet<bool>(
-      context,
+      root,
       routeName: nonNls('/history/back'),
       isTall: true,
       builder: (context) => _RollbackSheet(
@@ -78,6 +80,9 @@ class _RollbackSheet extends StatelessWidget {
       ],
       if (rollback.unplaced.isNotEmpty) ...[
         loc.rollbackUnplaced(GroupActions.countOf(loc, rollback.unplaced)),
+      ],
+      if (rollback.kept.isNotEmpty) ...[
+        loc.rollbackKept(GroupActions.countOf(loc, rollback.kept)),
       ],
       if (rollback.outside.isNotEmpty) ...[
         loc.rollbackOutside(GroupActions.countOf(loc, rollback.outside)),
@@ -141,10 +146,10 @@ class _RollbackSheet extends StatelessWidget {
             (
               object: object,
               detail: switch (object) {
-                KdbxGroup() => GroupActions.contentsOf(
-                  loc,
-                  object,
-                ),
+                KdbxGroup() => switch (rollback.contentsOf(object)) {
+                  [] => null,
+                  final contents => GroupActions.countOf(loc, contents),
+                },
                 KdbxObject(:final parent?) => words.groupName(
                   parent,
                 ),
