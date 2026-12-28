@@ -190,7 +190,7 @@ class _ChooserState extends State<Chooser> {
       ] else ...[
         Text(loc.chromeElsewhere(name)),
         const SizedBox(height: 16),
-        _Addresses({
+        CompareAddresses({
           loc.chromeSavedFor: sites.isEmpty ? loc.chromeNoWebsite : sites,
           loc.chromeThisWebsite: siteLabel(_request.origin) ?? _request.origin,
         }),
@@ -445,8 +445,8 @@ class _ChooserState extends State<Chooser> {
 }
 
 /// Addresses to compare, in the same style and on the same edge.
-class _Addresses extends StatelessWidget {
-  const _Addresses(this.sites);
+class CompareAddresses extends StatelessWidget {
+  const CompareAddresses(this.sites);
 
   final Map<String, String> sites;
 

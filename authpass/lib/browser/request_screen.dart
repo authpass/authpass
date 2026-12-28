@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 
 import 'chooser.dart';
 import 'pairing.dart';
+import 'passkey_screen.dart';
+import 'passkeys.dart';
 
 /// Whether the Chrome settings cover AuthPass. A request from Chrome moves
 /// between the two and puts back what was open before.
@@ -29,8 +31,11 @@ class PreviewVisibility extends ValueNotifier<bool> {
   /// Another screen covered the request, or closed it.
   bool _left = false;
 
+  AppLifecycleListener? _lifecycle;
+
   @override
   void dispose() {
+    _lifecycle?.dispose();
     switchFocus.dispose();
     backFocus.dispose();
     super.dispose();
@@ -100,6 +105,21 @@ void showRequests(
     route = null;
   }
 
+  // The settings can also open while Chrome covers AuthPass. What they tell
+  // about the last passkey only counts as read once AuthPass is in front, and
+  // no request is about to replace them.
+  void read() {
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (visible.value && !demo.busy && (state ?? .resumed) == .resumed) {
+      demo.passkeyNoticeSeen();
+    }
+  }
+
+  demo.addListener(read);
+  visible
+    ..addListener(read)
+    .._lifecycle = AppLifecycleListener(onResume: read);
+
   demo.addListener(() {
     final unlock = demo.requestedUnlock;
     // Also come back once the person has opened the paired databases.
@@ -109,7 +129,12 @@ void showRequests(
     unlocking = unlock;
     ready = demo.ready;
 
-    final request = demo.locked ? null : demo.pending;
+    // A passkey is asked about before anything has to be unlocked. If somebody
+    // has to open a vault for it, the question must not cover the vaults.
+    final request =
+        demo.locked && (demo.pending is! PasskeyPrompt || demo.requestedUnlock)
+        ? null
+        : demo.pending;
     if (identical(request, shown)) {
       return;
     }
@@ -129,7 +154,9 @@ void showRequests(
       settings: const RouteSettings(name: '/chromeRequest'), // NON-NLS
       transitionDuration: Duration.zero,
       reverseTransitionDuration: Duration.zero,
-      pageBuilder: (_, _, _) => Chooser(demo, request),
+      pageBuilder: (_, _, _) => request is PasskeyPrompt
+          ? PasskeyScreen(demo, request)
+          : Chooser(demo, request),
     );
     app.push(next);
   });
