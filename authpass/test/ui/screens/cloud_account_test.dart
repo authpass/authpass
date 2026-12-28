@@ -275,14 +275,17 @@ void main() {
   });
 
   testAt('says it if the server signed the device out', (tester) async {
+    account.lastEmail = fakeCloudEmail;
     cloud.error = CloudSignInRequiredException();
     await show(tester);
     await tap(tester, find.text(cloudName));
     expect(account.tokenStatus, TokenStatus.none);
+    expect(account.lastEmail, fakeCloudEmail);
     expect(find.text(loc.cloudAccountEnded), findsOneWidget);
   });
 
   testAt('deleting leads right to the web page', (tester) async {
+    account.lastEmail = fakeCloudEmail;
     const launcher = MethodChannel('plugins.flutter.io/url_launcher');
     final messenger = tester.binding.defaultBinaryMessenger;
     final opened = <Object?>[];
@@ -297,6 +300,15 @@ void main() {
     await tap(tester, find.text(cloudName));
     await tap(tester, find.text(loc.cloudAccountDelete));
     expect(opened, ['https://cloud.example.com/user/delete']);
+
+    // Back from there, it is gone, and nobody signs in to it again.
+    expect(account.lastEmail, fakeCloudEmail);
+    cloud.error = CloudSignInRequiredException();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(account.tokenStatus, TokenStatus.none);
+    expect(account.lastEmail, isNull);
   });
 
   testAt('is not there without AuthPass Cloud', (tester) async {

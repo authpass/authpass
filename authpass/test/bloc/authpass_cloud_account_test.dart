@@ -37,6 +37,8 @@ void main() {
   const channel = MethodChannel('biometric_storage');
 
   late String? storedToken;
+  late String? storedAddress;
+  late bool addressFails;
   late bool deleteFails;
   late bool writeFails;
   late List<http.Request> requests;
@@ -46,11 +48,31 @@ void main() {
 
   setUp(() {
     requests = [];
+    storedAddress = null;
+    addressFails = false;
     responses = {};
     server = null;
     deleteFails = false;
     writeFails = false;
     messenger.setMockMethodCallHandler(channel, (call) async {
+      final arguments = call.arguments;
+      if (arguments is Map &&
+          call.method != 'init' &&
+          '${arguments['name']}'.endsWith('AuthPassCloudAddress')) {
+        if (addressFails) {
+          throw PlatformException(code: 'test', message: storedAddress);
+        }
+        switch (call.method) {
+          case 'read':
+            return storedAddress;
+          case 'write':
+            storedAddress = arguments['content'] as String;
+            return null;
+          case 'delete':
+            storedAddress = null;
+            return true;
+        }
+      }
       switch (call.method) {
         case 'init':
           return true;
@@ -134,6 +156,26 @@ void main() {
       logs.map((record) => '${record.message} ${record.error}'),
       everyElement(isNot(contains(_email))),
     );
+  });
+
+  test('remembers the address after signing out', () async {
+    storedToken = token(confirmed: true);
+    await withBloc((bloc) async {
+      expect(await bloc.loadLastEmail(), isNull);
+      await bloc.loadAccountEmail();
+      await bloc.clearToken();
+      expect(storedToken, isNull);
+      expect(await bloc.loadLastEmail(), _email);
+    });
+    await pumpEventQueue();
+    expect(storedAddress, _email);
+    await withBloc((bloc) async {
+      // After a restart, without asking the server.
+      requests.clear();
+      expect(await bloc.loadLastEmail(), _email);
+      expect(bloc.tokenStatus, TokenStatus.none);
+      expect(requests, isEmpty);
+    });
   });
 
   http.Response mails() => http.Response(
@@ -618,6 +660,59 @@ void main() {
       await withBloc((bloc) async {
         expect(await bloc.loadAccountEmail(), 'new-1@example.com');
       });
+    });
+
+    test('remembers the address of whoever signed in', () async {
+      storedToken = null;
+      storedAddress = 'before@example.com';
+      await withBloc((bloc) async {
+        await bloc.authenticate(_email);
+        // Not until the link counts, which can go to a wrong address.
+        expect(await bloc.loadLastEmail(), 'before@example.com');
+        confirmed.add('new-1');
+        requests.clear();
+        expect(await bloc.checkConfirmed(), isTrue);
+        await pumpEventQueue();
+        expect(storedAddress, _email);
+        await bloc.clearToken();
+        expect(await bloc.loadLastEmail(), _email);
+        await bloc.forgetLastEmail();
+        expect(storedAddress, isNull);
+        expect(await bloc.loadLastEmail(), isNull);
+      });
+    });
+
+    test('asks for the address if AuthPass was closed meanwhile', () async {
+      storedToken = token(confirmed: false);
+      await withBloc((bloc) async {
+        await pumpEventQueue();
+        expect(await bloc.checkConfirmed(), isTrue);
+        await pumpEventQueue();
+        expect(storedAddress, 'synthetic@example.com');
+      });
+    });
+
+    test('signs in although the address can not be stored', () async {
+      final logs = <LogRecord>[];
+      final subscription = Logger.root.onRecord.listen(logs.add);
+      addTearDown(subscription.cancel);
+      storedToken = null;
+      storedAddress = 'before@example.com';
+      addressFails = true;
+      await withBloc((bloc) async {
+        expect(await bloc.loadLastEmail(), isNull);
+        await bloc.authenticate(_email);
+        confirmed.add('new-1');
+        expect(await bloc.checkConfirmed(), isTrue);
+        await pumpEventQueue();
+        // Until AuthPass is closed.
+        expect(await bloc.loadLastEmail(), _email);
+      });
+      expect(logs, isNotEmpty);
+      expect(
+        logs.map((record) => '${record.message} ${record.error}'),
+        everyElement(isNot(contains('@example.com'))),
+      );
     });
 
     test('goes on after a restart', () async {

@@ -187,6 +187,7 @@ void main() {
     await tester.pump();
     expect(harness.storage.signIns, 1);
     expect(notice, findsOneWidget);
+    expect(find.textContaining('alex@example.com'), findsNothing);
 
     // Twice is still one sign-in.
     harness.storage.acceptsSignIn = true;
@@ -214,6 +215,21 @@ void main() {
     expect(harness.storage.signIns, 1);
     expect(harness.storage.loads, loads);
     expect(notice, findsOneWidget);
+  });
+
+  testWidgets('the notice says who was signed in', (tester) async {
+    harness = (await tester.runAsync(OfflineHarness.create))!;
+    harness.storage
+      ..isAuthenticated = false
+      ..lastAccount = 'alex@example.com';
+    await tester.runAsync(harness.open);
+    await show(tester);
+    await tester.pump();
+    expect(
+      find.textContaining(loc.offlineSignInAs('alex@example.com')),
+      findsOneWidget,
+    );
+    expect(find.textContaining(loc.offlineSignInToSave), findsNothing);
   });
 
   testWidgets('signing in while editing says what to do', (tester) async {

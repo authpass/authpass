@@ -165,6 +165,9 @@ class AuthPassCloudProvider extends CloudStorageProvider
       _authPassCloudBloc.tokenStatus == TokenStatus.confirmed;
 
   @override
+  Future<String?> loadLastAccountName() => _authPassCloudBloc.loadLastEmail();
+
+  @override
   Object? get signInMarker =>
       isAuthenticated ? _authPassCloudBloc.signInMarker : null;
 

@@ -54,6 +54,9 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
   /// Whether the server doesn't accept the sign-in any more.
   bool _hasEnded = false;
 
+  /// Whether somebody opened the page for deleting the account.
+  bool _wasDeleting = false;
+
   /// Null until they are loaded once.
   List<CloudVault>? _vaults;
   Object? _error;
@@ -143,6 +146,9 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
   Future<void> _forgetSignIn() async {
     setState(() => _hasEnded = true);
     try {
+      if (_wasDeleting) {
+        await _bloc.forgetLastEmail();
+      }
       await _bloc.clearToken();
     } catch (error) {
       _logger.warning('Unable to forget the sign-in. ${error.runtimeType}');
@@ -174,11 +180,14 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
     ).push(CredentialsScreen.route(vault.source));
   }
 
-  Future<void> _delete() => DialogUtils.openUri(
-    Uri.parse(
-      _bloc.featureFlags.authpassCloudUri!,
-    ).resolve('user/delete'), // NON-NLS
-  );
+  Future<void> _delete() async {
+    _wasDeleting = true;
+    await DialogUtils.openUri(
+      Uri.parse(
+        _bloc.featureFlags.authpassCloudUri!,
+      ).resolve('user/delete'), // NON-NLS
+    );
+  }
 
   @override
   Widget build(BuildContext context) {

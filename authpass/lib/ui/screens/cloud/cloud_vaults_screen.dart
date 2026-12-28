@@ -172,6 +172,9 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
     ),
   );
 
+  /// Whether the address from the last time was the wrong one.
+  bool _wantsOtherAddress = false;
+
   Future<void> _signOut() async {
     if (_isSigningOut) {
       return;
@@ -181,6 +184,7 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
     try {
       await _bloc.clearToken();
       if (mounted) {
+        _wantsOtherAddress = true;
         _show(_Page.signIn);
       }
     } catch (error) {
@@ -228,6 +232,7 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
     final loc = AppLocalizations.of(context);
     return switch (_page) {
       _Page.signIn => CloudSignIn(
+        fillsIn: !_wantsOtherAddress,
         otherWay: SetupTextButton(
           label: loc.cloudVaultsShared,
           onPressed: _openShared,
