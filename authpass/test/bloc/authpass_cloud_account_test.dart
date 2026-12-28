@@ -703,6 +703,27 @@ void main() {
       });
     });
 
+    test('without a checksum is not opened if it is cut off', () async {
+      await withAttachment(() async {
+        stored = Uint8List.sublistView(stored, 0, stored.length - 12);
+        await expectLater(
+          provider.loadAttachment(changed({'sha256': null})),
+          throwsProblem(AttachmentProblem.changed),
+        );
+      });
+    });
+
+    test('with a damaged key does not show it', () async {
+      await withAttachment(() async {
+        for (final secret in ['not base64!', 'c2hvcnQ=']) {
+          await expectLater(
+            provider.loadAttachment(changed({'secret': secret})),
+            throwsProblem(AttachmentProblem.changed),
+          );
+        }
+      });
+    });
+
     test('says if it is gone', () async {
       await withAttachment(() async {
         respond = () => http.Response('', 404);

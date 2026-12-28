@@ -3321,7 +3321,9 @@ class KdbxBloc {
   /// attachment from its entry, nothing else would say what it was.
   void _rememberCloudAttachments(KdbxFile file) {
     final customData = file.body.meta.customData;
+    final seen = <String>{};
     for (final entry in file.body.rootGroup.getAllEntries()) {
+      // The newest first, so that its names win.
       for (final version in [entry, ...entry.history.reversed]) {
         for (final MapEntry(key: name, value: binary)
             in version.binaryEntries) {
@@ -3329,16 +3331,13 @@ class KdbxBloc {
           if (info == null) {
             continue;
           }
-          final key = '$cloudAttachmentKeyPrefix${info.attachmentId}';
-          if (customData.containsKey(key)) {
-            continue;
-          }
-          customData.setKeepingVersion(
-            key,
-            json.encode(
-              nonNls({'name': name.key, 'entry': version.label ?? ''}),
-            ),
+          final key = cloudAttachmentKeyPrefix + info.attachmentId;
+          final names = json.encode(
+            nonNls({'name': name.key, 'entry': version.label ?? ''}),
           );
+          if (seen.add(key) && customData[key] != names) {
+            customData.setKeepingVersion(key, names);
+          }
         }
       }
     }

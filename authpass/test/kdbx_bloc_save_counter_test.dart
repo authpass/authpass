@@ -45,7 +45,7 @@ void main() {
       format: AttachmentFormat.gzipChaCha7539,
       size: 1,
     );
-    harness.entry()
+    final entry = harness.entry()
       ..createBinary(
         isProtected: false,
         name: 'in cloud.txt',
@@ -55,10 +55,17 @@ void main() {
         isProtected: false,
         name: 'in vault.txt',
         bytes: Uint8List(1),
+      )
+      ..createBinary(
+        isProtected: false,
+        name: 'only looks like it.txt',
+        bytes: utf8.encode('${info.identifier}no JSON'),
       );
     await harness.bloc.saveFile(harness.file);
 
-    harness.entry().removeBinary(KdbxKey('in cloud.txt'));
+    entry.setString(KdbxKeyCommon.TITLE, PlainValue('Renamed'));
+    await harness.bloc.saveFile(harness.file);
+    entry.removeBinary(KdbxKey('in cloud.txt'));
     await harness.bloc.saveFile(harness.file);
 
     final stored = await harness.readStored();
@@ -70,7 +77,7 @@ void main() {
     expect(remembered.keys.single, '${cloudAttachmentKeyPrefix}synthetic-id');
     expect(json.decode(remembered.values.single), {
       'name': 'in cloud.txt',
-      'entry': 'Login',
+      'entry': 'Renamed',
     });
     expect(stored.header.version, KdbxVersion.V4);
   });

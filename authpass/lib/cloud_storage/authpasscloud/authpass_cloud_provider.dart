@@ -375,7 +375,22 @@ class AuthPassCloudProvider extends CloudStorageProvider
         when expected != AuthPassExternalAttachment.checksum(data)) {
       throw AttachmentUnavailableException(AttachmentProblem.changed);
     }
-    final key = base64.decode(info.secret);
+    final Uint8List content;
+    try {
+      content = _decrypt(data, base64.decode(info.secret));
+    } on FormatException {
+      // Its message can quote the key.
+      throw AttachmentUnavailableException(AttachmentProblem.changed);
+    }
+    // Attachments without a checksum can still be cut off.
+    if (content.length != info.size) {
+      throw AttachmentUnavailableException(AttachmentProblem.changed);
+    }
+    _logger.fine('decompressed attachment. ${content.length}');
+    return content;
+  }
+
+  Uint8List _decrypt(Uint8List data, Uint8List key) {
     if (key.length != 32 + 12) {
       throw FormatException(
         'Expected secret to be 44 bytes. was: ${key.length}',
@@ -387,14 +402,7 @@ class AuthPassCloudProvider extends CloudStorageProvider
       ..init(false, ParametersWithIV(KeyParameter(cipherKey), cipherNonce));
     final compressed = chaCha.process(data);
     _logger.fine('decrypted attachment. ${compressed.length}');
-    final Uint8List content;
-    try {
-      content = _gzipDecode(compressed);
-    } on FormatException {
-      throw AttachmentUnavailableException(AttachmentProblem.changed);
-    }
-    _logger.fine('decompressed attachment. ${content.length}');
-    return content;
+    return _gzipDecode(compressed);
   }
 
   Future<void> openedFile(KdbxBloc bloc, KdbxOpenedFile openedFile) async {
@@ -534,7 +542,7 @@ Uint8List _gzipEncode(Uint8List bytes) {
 
 Uint8List _gzipDecode(Uint8List bytes) {
   if (AuthPassPlatform.isWeb) {
-    return archive.GZipDecoder().decodeBytes(bytes);
+    return archive.GZipDecoder().decodeBytes(bytes, verify: true);
   }
   return io.GZipCodec().decode(bytes) as Uint8List;
 }
