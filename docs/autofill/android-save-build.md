@@ -250,14 +250,14 @@ again with `loginCheck`. A question never holds up others. Otherwise one save th
 waits for a master password would block the next one. Every `SaveActivity`
 shows its own save.
 
-**The window always gets a task of its own** (`FLAG_ACTIVITY_NEW_TASK`). Android starts
-it from the app with the form. In that app's task, a tap on the icon of a browser would
-close it, as the phone showed.
+**The window never sits in the task of the app with the form** (`FLAG_ACTIVITY_NEW_TASK`).
+There, a tap on the icon of a browser would close it, as the phone showed. Windows of
+several saves may share a task.
 
 | What happens | Result |
 | --- | --- |
 | Turning the phone | The same question again |
-| Home, another app, screen off | The values stay. The window is among the recent apps. Opening AuthPass with an unlocked vault brings it back, once for each login |
+| Home, another app, screen off | The values stay. The window is among the recent apps. It can come back by itself, see below |
 | Back, "Cancel" or "Discard" | The user decided. Drop the values, no message |
 | The app or Android closes the window during a question | Lost. Drop the values and report it |
 | The window is closed while checking or saving | It goes on as long as there is nothing to ask. The result is reported |
@@ -269,6 +269,19 @@ AuthPass itself.
 It must be among the recent apps, so no `excludeFromRecents`. Android removes a hidden
 task once somebody goes home and opens another app, such as AuthPass to unlock the
 vault. The window ends with `finishAndRemoveTask`.
+
+**When it comes back by itself.** AuthPass has to be in front with an unlocked vault.
+`PopupApplication` looks when a vault is opened, when the lock goes away, and when Dart
+asks for lost logins. It brings back one window each time.
+
+| The window shows | It comes back |
+| --- | --- |
+| The vault is closed | Every time, and tries again. Its text says so |
+| Another failure | Once, if nobody has seen it. Whoever read the reason may be in AuthPass to change that |
+| A question, or "Saved" | Once |
+
+If AuthPass is open twice, no vault counts as open, and the window stays among the
+recent apps.
 
 ### Never lose one silently
 
@@ -346,7 +359,8 @@ keyboard's suggestions, a release build, and whether TalkBack reads "Saved to *v
 
 Two reviews on 2026-12-27 found, among other things, a window that Android removed, the
 wrong vault after "Try again", saves that didn't wait, and a missing username that was
-never asked for.
+never asked for. A third one found that the window came back too early, and not at all
+after the lock of a vault with unsaved edits. That fix wasn't tried on a phone.
 
 ## 5. Closed and several vaults
 

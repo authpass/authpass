@@ -676,12 +676,15 @@ void main() {
 
     harness.source.readOnly = true;
     expect(writer.vaults(), isEmpty);
+    // It never takes a login, so there is nothing to ask.
+    expect(writer.hasOthers, isFalse);
     expect(writer.problem, SavedEntryProblem.readOnly);
     await expectProblem(SavedEntryProblem.readOnly);
     harness.source.readOnly = false;
 
     final release = harness.bloc.holdBackgroundRefresh(harness.file);
     expect(writer.problem, SavedEntryProblem.unsavedEdits);
+    expect(writer.hasOthers, isTrue);
     await expectProblem(SavedEntryProblem.unsavedEdits);
     release();
 

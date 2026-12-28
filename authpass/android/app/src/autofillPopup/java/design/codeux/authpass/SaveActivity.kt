@@ -159,9 +159,10 @@ class SaveActivity : Activity() {
     /** Something counts as reported only if somebody can see it. */
     private fun report() {
         app.handler.removeCallbacks(closeSaved)
-        val step = save?.step
-        if (!resumed || step !is SaveStep.Done) return
+        if (!resumed) return
         save?.shown()
+        val step = save?.step
+        if (step !is SaveStep.Done) return
         // Other logins that were lost need more time.
         if (!step.saved || lost.isNotEmpty()) return
         val delay = getSystemService(AccessibilityManager::class.java).getRecommendedTimeoutMillis(

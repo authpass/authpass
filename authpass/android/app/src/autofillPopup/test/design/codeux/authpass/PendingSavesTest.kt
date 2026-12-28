@@ -65,12 +65,16 @@ class PendingSavesTest {
         class Call(val method: String, val arguments: Map<*, *>?, val reply: BinaryMessenger.BinaryReply)
 
         val calls = mutableListOf<Call>()
+
+        /** What the app's own lock asks for to go away. */
+        var lock: Any? = null
         private var handler: BinaryMessenger.BinaryMessageHandler? = null
 
         override fun send(channel: String, message: ByteBuffer?) = send(channel, message, null)
         override fun send(channel: String, message: ByteBuffer?, callback: BinaryMessenger.BinaryReply?) {
             message!!.rewind()
             val call = StandardMethodCodec.INSTANCE.decodeMethodCall(message)
+            if (call.method == "autoLock") lock = call.arguments
             if (call.method.startsWith("login")) {
                 calls += Call(call.method, call.arguments as? Map<*, *>, callback!!)
             }
@@ -104,10 +108,11 @@ class PendingSavesTest {
         }
     }
 
-    private fun openVault() {
+    private fun openVault(visible: Boolean = true, clear: Boolean = true) {
         app.launcher(engine, Robolectric.buildActivity(MainActivity::class.java).get())
+        app.foreground(engine, visible)
         dart.tell("open", true)
-        dart.calls.clear()
+        if (clear) dart.calls.clear()
     }
 
     private fun typed(username: String? = NAME, site: WebDomain? = null) =
@@ -458,40 +463,147 @@ class PendingSavesTest {
         assertNull(intent.extras)
     }
 
-    /** The window says so, if the vault wasn't open. */
-    @Test
-    fun comesBackOnceWhenAuthPassIsOpened() {
-        val window = open(request())
-        assertTrue(shows(window, R.string.save_closed))
+    /** Somebody leaves the window for another app. The result says whether it came back. */
+    private fun leave(window: ActivityController<SaveActivity>): () -> Boolean {
+        window.pause().stop()
         val task = ShadowAppTask.newInstance()
         val shadow = Shadow.extract<ShadowAppTask>(task)
         shadow.setTaskInfo(ActivityManager.RecentTaskInfo().apply { taskId = window.get().taskId })
         shadowOf(app.getSystemService(ActivityManager::class.java)).setAppTasks(listOf(task))
-        window.pause().stop()
-        openVault()
-        dart.tell("lostLogins", null)
-        assertTrue(shadow.hasMovedToFront())
+        return { shadow.hasMovedToFront() }
+    }
+
+    /** The window says so. */
+    @Test
+    fun comesBackOnceTheVaultIsOpen() {
+        val window = open(request())
+        assertTrue(shows(window, R.string.save_closed))
+        val back = leave(window)
+        openVault(clear = false)
+        assertEquals(true, back())
+        window.start().resume()
         isNew()
-        dart.answer("loginSave", "failed", "message" to "reason")
+        dart.answer("loginSave", "saved")
+        assertTrue(shows(window, "Saved to Personal"))
+    }
+
+    /** AuthPass keeps unsaved edits behind its lock, so nothing is opened again. */
+    @Test
+    fun comesBackOnceTheLockIsGone() {
+        openVault()
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        idle(1)
+        val window = open(request())
+        assertTrue(shows(window, R.string.save_closed))
+        val back = leave(window)
         dart.tell("lostLogins", null)
-        assertEquals(0, dart.calls.size)
-        assertTrue(shows(window, "reason"))
+        assertEquals(false, back())
+        dart.tell("resumeDrafts", dart.lock)
+        assertEquals(true, back())
+        isNew()
     }
 
     @Test
-    fun doesNotComeBackWhileSomebodyLooksAtItOrTheVaultIsClosed() {
+    fun comesBackAgainIfTheVaultWasClosedAgain() {
+        val window = open(request())
+        repeat(2) {
+            val back = leave(window)
+            if (it == 0) openVault(clear = false) else dart.tell("open", true)
+            assertEquals(true, back())
+            window.start().resume()
+            dart.tell("open", false)
+            isNew()
+            assertTrue(shows(window, R.string.save_closed))
+        }
+    }
+
+    /** The user can be looking for the username in AuthPass. */
+    @Test
+    fun aQuestionComesBackOnlyOnce() {
+        openVault()
+        val window = open(request(typed(username = null)))
+        isNew()
+        assertTrue(shows(window, R.string.save_no_username))
+        val back = leave(window)
+        dart.tell("lostLogins", null)
+        assertEquals(true, back())
+        assertTrue(shows(window, R.string.save_no_username))
+        window.start().resume()
+        val again = leave(window)
+        dart.tell("lostLogins", null)
+        assertEquals(false, again())
+    }
+
+    /** Such as edits that somebody has to save in AuthPass first. */
+    @Test
+    fun aReasonThatWasReadDoesNotComeBack() {
         openVault()
         val window = open(request())
-        dart.answer("loginCheck", "failed")
+        dart.answer("loginCheck", "failed", "message" to "reason")
+        assertTrue(shows(window, "reason"))
+        val back = leave(window)
         dart.tell("lostLogins", null)
+        assertEquals(false, back())
         assertEquals(0, dart.calls.size)
-        window.pause().stop()
-        dart.tell("open", false)
+    }
+
+    @Test
+    fun aReasonThatNobodyReadComesBack() {
+        openVault()
+        val window = open(request())
+        val back = leave(window)
+        dart.answer("loginCheck", "failed", "message" to "reason")
         dart.tell("lostLogins", null)
-        assertEquals(0, dart.calls.size)
-        dart.tell("open", true)
-        dart.tell("lostLogins", null)
+        assertEquals(true, back())
         isNew()
+    }
+
+    @Test
+    fun whatWasSavedInTheBackgroundComesBack() {
+        openVault()
+        val window = open(request())
+        val back = leave(window)
+        isNew()
+        dart.answer("loginSave", "saved")
+        dart.tell("lostLogins", null)
+        assertEquals(true, back())
+        assertTrue(shows(window, "Saved to Personal"))
+    }
+
+    @Test
+    fun severalComeBackOneAfterTheOther() {
+        listOf(open(request()), open(request(typed(username = "ben")))).forEach { leave(it) }
+        openVault(clear = false)
+        assertEquals(1, dart.calls.count { it.method == "loginCheck" })
+        dart.tell("lostLogins", null)
+        assertEquals(2, dart.calls.count { it.method == "loginCheck" })
+    }
+
+    @Test
+    fun staysAwayWhileAuthPassIsInTheBackgroundOrTheVaultIsClosed() {
+        val window = open(request())
+        val back = leave(window)
+        openVault(visible = false)
+        dart.tell("lostLogins", null)
+        assertEquals(false, back())
+        dart.tell("open", false)
+        app.foreground(engine, true)
+        dart.tell("lostLogins", null)
+        assertEquals(false, back())
+        assertEquals(0, dart.calls.size)
+    }
+
+    @Test
+    fun doesNotComeBackWhileSomebodyLooksAtIt() {
+        openVault()
+        val window = open(request(typed(username = null)))
+        isNew()
+        dart.tell("lostLogins", null)
+        leave(window).let { back ->
+            dart.tell("lostLogins", null)
+            // It wasn't used up before.
+            assertEquals(true, back())
+        }
     }
 
     @Test

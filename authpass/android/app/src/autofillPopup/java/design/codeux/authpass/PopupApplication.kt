@@ -182,7 +182,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                 // Dart asks once somebody opened AuthPass and unlocked a vault.
                 "lostLogins" -> {
                     result.success(saves.lost().map { mapOf("id" to it.id, "time" to it.time, "saved" to it.saved) })
-                    if (openVault() != null) saves.bringBack()
+                    bringSaveBack()
                     return@setMethodCallHandler
                 }
                 "forgetLostLogins" -> saves.forget((call.arguments as? List<*>).orEmpty().filterIsInstance<String>())
@@ -217,8 +217,12 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                 "pickingFile" -> guard.pickingFile = call.arguments == true
                 "resumeDrafts" -> {
                     val ok = unlocked() && guard.resumeDrafts(call.arguments as? Int)
-                    if (ok) enableLauncher(guard)
-                    return@setMethodCallHandler result.success(ok)
+                    result.success(ok)
+                    if (ok) {
+                        enableLauncher(guard)
+                        bringSaveBack()
+                    }
+                    return@setMethodCallHandler
                 }
                 "open" -> {
                     if (call.arguments == true) vaultVersion++
@@ -226,6 +230,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                     if (call.arguments != true || picker != null) revoke()
                     if (call.arguments == true) {
                         if (unlocked()) enableLauncher(guard) else guard.lock()
+                        bringSaveBack()
                     }
                 }
                 "invalidate" -> if (picker != null) revoke() else invalidate()
@@ -347,6 +352,11 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
     /** The vaults which are open in the app itself, to read or write them. */
     internal fun openVault(): MethodChannel? =
         launcherChannel?.takeIf { launchers.size == 1 && launcherLock?.eligible == true }
+
+    /** Never while AuthPass is in the background, where a vault can be opened too. */
+    private fun bringSaveBack() {
+        if (foreground && openVault() != null) saves.bringBack()
+    }
 
     /** Adding something to a vault reveals no secrets, so password reuse does not
      * matter here. The app's own lock does. */

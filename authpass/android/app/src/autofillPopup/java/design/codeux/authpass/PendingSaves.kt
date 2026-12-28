@@ -19,7 +19,13 @@ internal sealed interface SaveStep {
     /** Over, and there is nothing to decide any more. */
     class Done(val message: String, val saved: Boolean) : SaveStep
 
-    class Failed(val message: String, val retry: Boolean, val otherVault: Boolean) : SaveStep
+    /** [closed] if AuthPass only has to be opened and unlocked. */
+    class Failed(
+        val message: String,
+        val retry: Boolean,
+        val otherVault: Boolean,
+        val closed: Boolean,
+    ) : SaveStep
 }
 
 /** A login that wasn't stored, or was stored without a window to say so. */
@@ -54,7 +60,7 @@ internal class PendingSaves(private val app: PopupApplication, private val marke
      * still has something to write does so, and the others wait for it. */
     fun next() = saves.values.filter { it.waiting }.forEach(PendingSave::resume)
 
-    /** Somebody opened AuthPass, maybe because the window asked for that. */
+    /** Somebody opened AuthPass or unlocked it, maybe because the window asked for that. */
     fun bringBack() {
         saves.values.firstOrNull { it.canComeBack }?.bringBack()
     }
@@ -117,8 +123,12 @@ internal class PendingSave(
     var step: SaveStep = SaveStep.Working
         private set(value) {
             field = value
+            seen = false
             window?.show()
         }
+
+    /** Whether the window was in front with this [step]. */
+    private var seen = false
 
     /** Until something else is written. Before that the vault is busy, and could
      * show a login that doesn't get stored in the end. */
@@ -276,7 +286,8 @@ internal class PendingSave(
 
     private fun fail(text: String, message: String? = null, retry: Boolean = true) {
         if (over) return
-        step = SaveStep.Failed(message ?: app.saveText(texts, text), retry, otherVault = retry && vaults.size > 1)
+        step = SaveStep.Failed(message ?: app.saveText(texts, text), retry,
+            otherVault = retry && vaults.size > 1, closed = text == "closed")
         // Nothing can bring its window back.
         if (closed) end(knows = false)
     }
@@ -299,8 +310,17 @@ internal class PendingSave(
 
     private var cameBack = false
 
-    /** Only once. Whoever leaves the window again wants to do something else. */
-    val canComeBack get() = !cameBack && step !== SaveStep.Working && window?.resumed == false
+    /** The window says that it comes back once the vault is open. Otherwise only once,
+     * because whoever leaves it again wants to do something else. Somebody who read why
+     * it failed may be in AuthPass to change that. */
+    val canComeBack: Boolean get() {
+        if (window?.resumed != false) return false
+        return when (val now = step) {
+            SaveStep.Working -> false
+            is SaveStep.Failed -> now.closed || !seen && !cameBack
+            else -> !cameBack
+        }
+    }
 
     fun bringBack() {
         cameBack = true
@@ -309,8 +329,10 @@ internal class PendingSave(
         window?.bringBack()
     }
 
-    /** The user has seen how it ended. */
+    /** The window is in front. */
     fun shown() {
+        seen = true
+        // The user has seen how it ended.
         if (step is SaveStep.Done) saves.forget(listOf(token))
     }
 
