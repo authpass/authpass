@@ -441,17 +441,32 @@ and provides [headers](https://github.com/microsoft/webauthn) and a
   `GetAssertion`, `CancelOperation` and `GetLockStatus`.
 - Registration through `WebAuthNPluginAddAuthenticator`, then the user enables
   AuthPass under **Settings → Accounts → Passkeys → Advanced options**.
-- A package identity. The sample is packaged as MSIX, and
-  [another developer](https://github.com/OlegG90/pswmanager/issues/274) found
-  that an unpackaged program is rejected with `APPMODEL_ERROR_NO_PACKAGE`.
-  Microsoft's page does not state this, so confirm it first.
+- A package identity. Microsoft's page does not state this, but Windows refuses
+  a program without one with `APPMODEL_ERROR_NO_PACKAGE`.
+
+**Tested** on 28 December 2026 with a
+[probe](../../authpass/_tools/windows/passkeys/README.md) on GitHub's Windows 11
+25H2 for ARM (26200.10251):
+
+| Program | Registering | Windows starts it |
+|---|---|---|
+| Plain, like the portable ZIP | refused, `0x80073D54` | - |
+| MSIX, as in the Store | works | works |
+| Installed normally, with a signed identity package (`AllowExternalContent`) | works | works |
+
+- A new provider is turned off until the user turns it on in the settings.
+- Registering and filling the list for browsers worked without Windows Hello.
+- Windows Server 2025 (26100.34034) refuses all three with `E_NOTIMPL`, so our VM on
+  AWS can't test this.
+- Not tested: the switch in the settings, a request from a browser, Windows Hello,
+  and x64. That needs Windows 11 and a person.
 
 **What that means for our three Windows builds**
 
 | Build | Package identity | Plan |
 |---|---|---|
 | Microsoft Store (MSIX) | yes | First target |
-| Installer | no | Later: register a small identity package during installation |
+| Installer | no | Later: register a small identity package during installation. It needs a certificate which Windows trusts |
 | Portable ZIP | no | Not supported. Use the Chrome extension |
 
 **Design**
