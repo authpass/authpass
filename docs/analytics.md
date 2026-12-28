@@ -98,6 +98,7 @@ that steps are counted, and has a button to turn it off.
 | placeChoice | The page which offers AuthPass Cloud for that |
 | cloudEmail | Entering the email address for AuthPass Cloud |
 | cloudLink | Waiting until the link in the email is opened |
+| placeExists | AuthPass Cloud already has a vault. `done` opens that one, `cloud` keeps both |
 | placeSaved | Has no `seen`. The vault was saved in the second place |
 | paper | Suggestion to have the master password on paper |
 | practise | Typing the master password from memory, 1, 3, 7 and 14 days later and then monthly. `seen` is once for each time it asks, so again after locking. `later` is also Back. `other` is who forgot it and wants a new one, `doneWithHelp` is right after a wrong attempt |

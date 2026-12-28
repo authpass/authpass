@@ -680,6 +680,10 @@ enum OnboardingStep {
   placeChoice,
   cloudEmail,
   cloudLink,
+
+  /// The page which says that AuthPass Cloud already has a vault. `done` is for
+  /// opening that one, `cloud` for keeping both.
+  placeExists,
   placeSaved,
   paper,
 

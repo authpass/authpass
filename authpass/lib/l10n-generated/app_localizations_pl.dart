@@ -6688,6 +6688,82 @@ class AppLocalizationsPl extends AppLocalizations {
   String get placeSavingLead => 'You can leave this page. Saving goes on.';
 
   @override
+  String placeExistsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'There are already vaults here',
+      one: 'There is already a vault here',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String placeExistsLead(int count, String email) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$email has these vaults in AuthPass Cloud.',
+      one: '$email has a vault in AuthPass Cloud.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String placeExistsLeadUnknown(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Your account has these vaults in AuthPass Cloud.',
+      one: 'Your account has a vault in AuthPass Cloud.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get placeExistsOpen => 'Open that vault';
+
+  @override
+  String placeExistsKeep(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Save the new one, too',
+      one: 'Keep both',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String placeExistsStays(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone':
+            'If you open a vault from there, the new one stays only on this phone.',
+        'other':
+            'If you open a vault from there, the new one stays only on this computer.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String placeExistsNewName(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'If you save the new one, too, it is called “$name”.',
+      one: 'If you keep both, the new one is called “$name”.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get placeExistsMessage =>
+      'There is already a vault in AuthPass Cloud. Your new one isn’t saved there yet.';
+
+  @override
   String get placeFailedMessage =>
       'Your vault couldn’t be saved in a second place. It is still here, and nothing is lost.';
 
