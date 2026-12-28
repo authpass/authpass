@@ -63,6 +63,7 @@ private val saveTexts = mapOf(
     "late" to R.string.save_late,
     "known" to R.string.save_known,
     "several" to R.string.save_several,
+    "changed" to R.string.save_changed,
     "update" to R.string.save_update,
     "undo" to R.string.save_undo,
     "edit" to R.string.save_edit,

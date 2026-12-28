@@ -666,7 +666,8 @@ at `f06ac5ae`. The server was Apache on the computer, connected by USB:
 - Another device adds a login in between: both are in the vault.
 - Another device changes the same password during the question: AuthPass doesn't replace it
   but asks again. After the second tap, the other password is in the history. The question
-  looks the same as before, so it seems as if the first tap did nothing.
+  looked the same as before, as if the first tap did nothing. Now it says that the login
+  was changed in the meantime. That text hasn't been seen on a phone yet.
 - No connection, with an open and a closed vault: "AuthPass couldn’t load the current
   version of this vault", and the server's file stays as it is. "Try again" saves it once
   the connection is back.

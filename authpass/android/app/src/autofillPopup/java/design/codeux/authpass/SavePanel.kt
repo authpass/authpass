@@ -92,7 +92,7 @@ internal class SavePanel(
                     SaveStep.Locked -> locked()
                     SaveStep.AskUsername -> askUsername()
                     is SaveStep.AskVault -> askVault(step.vaults)
-                    is SaveStep.AskUpdate -> askUpdate(step.accounts)
+                    is SaveStep.AskUpdate -> askUpdate(step)
                     is SaveStep.Done -> done(step)
                     is SaveStep.UndoFailed -> undoFailed(step)
                     is SaveStep.Failed -> failed(step)
@@ -176,7 +176,10 @@ internal class SavePanel(
     }
 
     /** Always shows which entry it is, because its password is replaced. */
-    private fun LinearLayout.askUpdate(accounts: List<KnownAccount>) {
+    private fun LinearLayout.askUpdate(step: SaveStep.AskUpdate) {
+        val accounts = step.accounts
+        // It would look as if the button did nothing.
+        if (step.changed) message(text("changed"))
         message(text(if (accounts.size > 1) "several" else "known"))
         accounts.forEach { account ->
             val details = facts(account)
