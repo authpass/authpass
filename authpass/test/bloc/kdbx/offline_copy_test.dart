@@ -270,6 +270,47 @@ void main() {
       expect(reason(), OfflineReason.noAccess);
     });
 
+    test('AuthPass leaves a sign-in alone which was refused', () async {
+      harness.storage.refusal = StorageSignInRequiredException('synthetic');
+      await harness.open();
+      expect(harness.storage.isAuthenticated, isTrue);
+      final loads = harness.storage.loads;
+      for (var i = 0; i < 2; i++) {
+        expect(await harness.bloc.loadOfflineCopies(), OfflineLoadResult.done);
+      }
+      expect(harness.storage.loads, loads);
+
+      // Signing out and in again is a new sign-in.
+      harness.storage
+        ..refusal = null
+        ..isAuthenticated = false;
+      await harness.bloc.addOfflineCopy(
+        harness.sources.single,
+        OfflineReason.noAccess,
+      );
+      harness.storage.isAuthenticated = true;
+      await harness.bloc.loadOfflineCopies();
+      expect(harness.bloc.offlineCopies.value, isEmpty);
+    });
+
+    test(
+      'after signing in, another master password is another problem',
+      () async {
+        harness.storage.isAuthenticated = false;
+        await harness.open();
+        final stored = await harness.readStored();
+        stored.credentials = Credentials(ProtectedValue.fromString('new'));
+        harness.storage
+          ..changeElsewhere('Vault', await stored.save())
+          ..isAuthenticated = true;
+        await expectLater(
+          harness.bloc.loadOfflineCopies(regained: harness.storage),
+          throwsA(isA<KdbxInvalidKeyException>()),
+        );
+        expect(reason(), OfflineReason.notLoaded);
+      },
+    );
+
     test('signing in waits for an attempt which has just started', () async {
       harness = await OfflineHarness.create(['Home', 'Work']);
       harness.storage.offline = true;

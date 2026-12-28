@@ -629,6 +629,9 @@ class _RevisionCheckingProvider extends Fake implements CloudStorageProvider {
   var signedOut = false;
 
   @override
+  bool get isAuthenticated => !signedOut;
+
+  @override
   bool isSupported() => true;
 
   @override

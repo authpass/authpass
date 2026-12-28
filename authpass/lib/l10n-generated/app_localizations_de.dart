@@ -3648,6 +3648,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get offlineTriesAgain => 'AuthPass tries again by itself.';
 
   @override
+  String serverTroubleNoCopy(String name) {
+    return 'There is no copy of “$name” on this device. Try again later.';
+  }
+
+  @override
   String get offlineServerStill => 'The problem is still there.';
 
   @override
@@ -5928,6 +5933,15 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get unlockWrongPasswordOrKeyFile =>
       'The password or the key file is not right. Nothing was cleared, check both and try again.';
+
+  @override
+  String get unlockCopyPassword =>
+      'This is the copy on this device. If you changed the master password somewhere else, the copy still has the old one.';
+
+  @override
+  String unlockCopySignIn(String storage) {
+    return 'Sign in to $storage';
+  }
 
   @override
   String get unlockOtherVault => 'Choose another vault';

@@ -293,14 +293,24 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
   @override
   Future<SearchResponse> list({CloudStorageEntity? parent}) async {
     final client = await requireAuthenticatedClient();
-    return propFind(client, parent);
+    try {
+      return await propFind(client, parent);
+    } on AuthenticationException {
+      throw _signInRequired();
+    }
   }
+
+  StorageSignInRequiredException _signInRequired() =>
+      StorageSignInRequiredException('Please sign in to WebDAV again.');
 
   @override
   Future<FileContent> loadEntity(CloudStorageEntity file) async {
     final client = await requireAuthenticatedClient();
     final uri = _uriForEntity(client, file);
     final response = await client.get(uri);
+    if (response.statusCode == HttpStatus.unauthorized) {
+      throw _signInRequired();
+    }
     if (response.statusCode == HttpStatus.notFound) {
       throw LoadFileNotFoundException(
         'File was not found on webdav server. $uri',
@@ -354,6 +364,9 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
     }
     request.bodyBytes = bytes;
     final response = await client.send(request);
+    if (response.statusCode == HttpStatus.unauthorized) {
+      throw _signInRequired();
+    }
     await _expectSuccessResponse(response);
     final etag =
         response.headers[HttpHeaders.etagHeader] ??

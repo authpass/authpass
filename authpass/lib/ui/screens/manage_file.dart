@@ -9,6 +9,7 @@ import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx/vault_protection.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/settings.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -31,6 +32,7 @@ import 'package:authpass/ui/screens/vault/vault_summary.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/ui/widgets/compare_databases.dart';
 import 'package:authpass/ui/widgets/kdbx4_upgrade_dialog.dart';
+import 'package:authpass/ui/widgets/offline_copy.dart';
 import 'package:authpass/ui/widgets/savefile/save_database_copy.dart';
 import 'package:authpass/ui/widgets/savefile/save_file_diag_button.dart';
 import 'package:authpass/ui/widgets/utils/back_step.dart';
@@ -700,9 +702,15 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
           routeAppend: 'serverTrouble',
         );
       case OfflineReason.noAccess:
-        if (await CloudStorageAuthentication.regainAccessTo(context, source)) {
-          await _kdbxBloc.loadOfflineCopies(regained: source.provider);
+        final provider = source.provider;
+        final hasAccess = provider is CloudStorageFileChooser
+            ? await CloudStorageAuthentication.regainAccessTo(context, source)
+            : await CloudStorageAuthentication.signIn(context, provider);
+        if (hasAccess && mounted) {
+          await loadOfflineCopies(context, regained: provider);
         }
+      case OfflineReason.notLoaded:
+        throw StateError('$problem comes from no error.');
     }
   }
 

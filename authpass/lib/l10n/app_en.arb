@@ -4338,6 +4338,16 @@
   "@offlineTriesAgain": {
     "description": "Last sentence of the paragraph which starts with offlineServerTrouble."
   },
+  "serverTroubleNoCopy": "There is no copy of “{name}” on this device. Try again later.",
+  "@serverTroubleNoCopy": {
+    "description": "In a dialog after offlineServerTrouble, if somebody wants to open a vault from this cloud storage.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the vault."
+      }
+    }
+  },
   "offlineServerStill": "The problem is still there.",
   "@offlineServerStill": {
     "description": "Short message after the button offlineRetry, if the paragraph above starts with offlineServerTrouble."
@@ -7232,6 +7242,20 @@
   "unlockWrongPasswordOrKeyFile": "The password or the key file is not right. Nothing was cleared, check both and try again.",
   "@unlockWrongPasswordOrKeyFile": {
     "description": "Like unlockWrongPassword, if a key file was chosen too."
+  },
+  "unlockCopyPassword": "This is the copy on this device. If you changed the master password somewhere else, the copy still has the old one.",
+  "@unlockCopyPassword": {
+    "description": "After unlockWrongPassword, if the current version of a vault from a cloud storage couldn’t be loaded."
+  },
+  "unlockCopySignIn": "Sign in to {storage}",
+  "@unlockCopySignIn": {
+    "description": "Button below unlockCopyPassword, if somebody is signed out of the cloud storage. Loads the current version of the vault, which has the new master password.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "description": "Name of the cloud storage, for example Dropbox."
+      }
+    }
   },
   "unlockOtherVault": "Choose another vault",
   "@unlockOtherVault": {

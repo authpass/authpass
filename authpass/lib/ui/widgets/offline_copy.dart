@@ -59,8 +59,14 @@ class _OfflineCopyWatcherState extends State<OfflineCopyWatcher> {
       },
       onResume: () {
         _isHidden = false;
-        // On a computer, this is every time the window gets the focus.
-        if (!_hasGivenUp) {
+        // On a computer, this is every time the window gets the focus. That can
+        // bring back the connection, but it doesn't help a server.
+        final canHelp =
+            _timer == null ||
+            _kdbxBloc.offlineCopies.value.values.any(
+              (copy) => copy.reason != OfflineReason.serverTrouble,
+            );
+        if (!_hasGivenUp && canHelp) {
           _wait = OfflineCopyWatcher.firstWait;
           unawaited(_load());
         }
@@ -125,6 +131,31 @@ class _OfflineCopyWatcherState extends State<OfflineCopyWatcher> {
   Widget build(BuildContext context) => widget.child;
 }
 
+/// Loads the current version of [KdbxBloc.offlineCopies] because the user asked
+/// for that, and says if it didn't work.
+Future<void> loadOfflineCopies(
+  BuildContext context, {
+  CloudStorageProvider? regained,
+}) async {
+  final kdbxBloc = context.read<KdbxBloc>();
+  final messenger = ScaffoldMessenger.of(context);
+  final loc = AppLocalizations.of(context);
+  final message = switch (await kdbxBloc.loadOfflineCopies(
+    regained: regained,
+  )) {
+    OfflineLoadResult.done => null,
+    OfflineLoadResult.offline => loc.offlineStill,
+    OfflineLoadResult.serverTrouble => loc.offlineServerStill,
+    OfflineLoadResult.editing => loc.offlineEditing,
+    OfflineLoadResult.needsRepair => loc.offlineNotLoaded,
+  };
+  if (message != null) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
 /// Tells that [copies] are open with what this device has of them.
 class OfflineCopyNotice extends StatefulWidget {
   const OfflineCopyNotice({super.key, required this.copies});
@@ -164,7 +195,12 @@ class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
         );
       }
     }
-    return (OfflineReason.noConnection, copies.toList());
+    return (
+      copies.every((copy) => copy.value.reason == OfflineReason.notLoaded)
+          ? OfflineReason.notLoaded
+          : OfflineReason.noConnection,
+      copies.toList(),
+    );
   }
 
   /// Signs in to the storage of [source], or has the user choose it there.
@@ -174,29 +210,18 @@ class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
         ? await CloudStorageAuthentication.regainAccessTo(context, source)
         : await CloudStorageAuthentication.signIn(context, provider);
     if (hasAccess && mounted) {
-      await _load(regained: provider);
+      await loadOfflineCopies(context, regained: provider);
     }
   }
 
-  Future<void> _load({CloudStorageProvider? regained}) async {
-    final kdbxBloc = context.read<KdbxBloc>();
-    final messenger = ScaffoldMessenger.of(context);
-    final loc = AppLocalizations.of(context);
+  /// One [task] at a time, also one which first asks the storage.
+  Future<void> _run(Future<void> Function() task) async {
+    if (_isLoading) {
+      return;
+    }
     setState(() => _isLoading = true);
     try {
-      final result = await kdbxBloc.loadOfflineCopies(regained: regained);
-      final message = switch (result) {
-        OfflineLoadResult.done => null,
-        OfflineLoadResult.offline => loc.offlineStill,
-        OfflineLoadResult.serverTrouble => loc.offlineServerStill,
-        OfflineLoadResult.editing => loc.offlineEditing,
-        OfflineLoadResult.needsRepair => loc.offlineNotLoaded,
-      };
-      if (message != null) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(message)));
-      }
+      await task();
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -245,6 +270,7 @@ class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
         loc.offlineCopySaving,
         loc.offlineRetry,
       ),
+      OfflineReason.notLoaded => (loc.offlineNotLoaded, null, loc.offlineRetry),
       OfflineReason.serverTrouble => (
         loc.offlineServerTrouble(storage),
         loc.offlineTriesAgain,
@@ -271,14 +297,16 @@ class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
           problem,
           _copies(loc, copies),
           loc.offlineCopyHint,
-          saving,
+          ?saving,
         ].join(Nls.SP),
         action: TextButton(
           onPressed: _isLoading
               ? null
-              : reason == OfflineReason.noAccess
-              ? () => _regain(source)
-              : _load,
+              : () => _run(
+                  () => reason == OfflineReason.noAccess
+                      ? _regain(source)
+                      : loadOfflineCopies(context),
+                ),
           child: Text(button),
         ),
       ),

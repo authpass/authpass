@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/oauth_client.dart';
 import 'package:authpass/utils/connection_error.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:googleapis/drive/v3.dart' show DetailedApiRequestError;
@@ -141,7 +142,10 @@ void main() {
   test('knows when a storage has a problem itself', () {
     expect(isServerTrouble(StorageServerException(503)), isTrue);
     expect(isServerTrouble(DetailedApiRequestError(500, 'synthetic')), isTrue);
+    expect(isServerTrouble(OAuthTokenException('', status: 503)), isTrue);
     for (final other in [
+      OAuthTokenException('', status: 400),
+      OAuthTokenException(''),
       DetailedApiRequestError(404, 'synthetic'),
       DetailedApiRequestError(null, 'synthetic'),
       LoadFileException('500'),

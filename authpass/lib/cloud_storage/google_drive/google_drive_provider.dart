@@ -402,7 +402,7 @@ class GoogleDriveProvider extends CloudStorageProvider
     }
     final authClient = await googleSignIn.authenticatedClient();
     if (authClient == null) {
-      throw LoadFileException(
+      throw StorageSignInRequiredException(
         'Unable to (re)sign in to google drive using Google Sign-In.',
       );
     }

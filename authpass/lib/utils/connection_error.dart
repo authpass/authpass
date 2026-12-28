@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/oauth_client.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:googleapis/drive/v3.dart' show DetailedApiRequestError;
 import 'package:http/http.dart' as http;
@@ -44,6 +45,7 @@ bool isConnectionError(Object error, {@visibleForTesting bool? isWeb}) =>
 bool isServerTrouble(Object error) => switch (error) {
   StorageServerException() => true,
   UnexpectedResponseException(:final status) ||
+  OAuthTokenException(:final int status) ||
   DetailedApiRequestError(:final int status) => isServerErrorStatus(status),
   _ => false,
 };

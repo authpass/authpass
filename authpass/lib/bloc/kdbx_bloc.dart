@@ -2753,17 +2753,27 @@ class KdbxBloc {
     if (current != null && identical(current, accepted)) {
       offlineCopies.value = {
         ...offlineCopies.value,
-        source: OfflineCopy(savedAt: savedAt, reason: reason),
+        source: OfflineCopy(
+          savedAt: savedAt,
+          reason: reason,
+          wasSignedIn: source.provider.isAuthenticated,
+        ),
       };
     }
   }
 
   void _setOfflineReason(FileSourceCloudStorage source, OfflineReason reason) {
     final copy = offlineCopies.value[source];
-    if (copy != null && copy.reason != reason) {
+    final isSignedIn = source.provider.isAuthenticated;
+    if (copy != null &&
+        (copy.reason != reason || copy.wasSignedIn != isSignedIn)) {
       offlineCopies.value = {
         ...offlineCopies.value,
-        source: OfflineCopy(savedAt: copy.savedAt, reason: reason),
+        source: OfflineCopy(
+          savedAt: copy.savedAt,
+          reason: reason,
+          wasSignedIn: isSignedIn,
+        ),
       };
     }
   }
@@ -2797,7 +2807,8 @@ class KdbxBloc {
   static bool _canLoadAgain(FileSourceCloudStorage source, OfflineCopy copy) =>
       copy.reason != OfflineReason.noAccess ||
       // Somebody can have signed in since, for example in the settings.
-      (source.provider.isAuthenticated &&
+      (!copy.wasSignedIn &&
+          source.provider.isAuthenticated &&
           source.provider is! CloudStorageFileChooser);
 
   Future<OfflineLoadResult> _loadOfflineCopies(
@@ -2826,7 +2837,13 @@ class KdbxBloc {
         }
         if (loaded == OfflineLoadResult.done) {
           _forgetOfflineCopy(source);
-        } else if (result == OfflineLoadResult.done) {
+          continue;
+        }
+        if (copy.reason == OfflineReason.noAccess) {
+          // The user did their part, so AuthPass tries again by itself.
+          _setOfflineReason(source, OfflineReason.notLoaded);
+        }
+        if (result == OfflineLoadResult.done) {
           result = loaded;
         }
       } catch (e, stackTrace) {
@@ -2847,12 +2864,17 @@ class KdbxBloc {
               if (copy.reason != reason) {
                 _requireChoice(source);
               }
+            case OfflineReason.notLoaded:
+              throw StateError('$reason comes from no error.');
           }
           continue;
         }
         // This can be the page for signing in to a wireless network.
         _logger.warning('Unable to load $source again.', e, stackTrace);
         if (isOpen()) {
+          if (copy.reason != OfflineReason.noConnection) {
+            _setOfflineReason(source, OfflineReason.notLoaded);
+          }
           failed ??= (e, stackTrace);
         }
       }
@@ -4869,7 +4891,11 @@ enum OfflineReason {
   noAccess,
 
   /// The storage has a problem itself, see [isServerTrouble].
-  serverTrouble;
+  serverTrouble,
+
+  /// The user has access, but the current version isn't open yet for another
+  /// reason. For example, it has a new master password. Never from [of].
+  notLoaded;
 
   /// Null if something else is wrong, which the copy is no answer to.
   static OfflineReason? of(Object error) => switch (error) {
@@ -4882,11 +4908,20 @@ enum OfflineReason {
 
 /// What this device has of a vault, see [KdbxBloc.offlineCopies].
 class OfflineCopy {
-  const OfflineCopy({required this.savedAt, required this.reason});
+  const OfflineCopy({
+    required this.savedAt,
+    required this.reason,
+    this.wasSignedIn = false,
+  });
 
   /// When the copy was the same as the stored file, if that is known.
   final DateTime? savedAt;
   final OfflineReason reason;
+
+  /// Whether AuthPass had a sign-in when it got [reason]. With
+  /// [OfflineReason.noAccess], the storage doesn't accept it any more. Trying
+  /// again with a wrong password can lock an account.
+  final bool wasSignedIn;
 }
 
 /// How [KdbxBloc.loadOfflineCopies] ended.

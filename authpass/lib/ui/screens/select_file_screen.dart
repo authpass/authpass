@@ -17,6 +17,7 @@ import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
@@ -475,42 +476,60 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
     }
   }
 
+  /// Opens the copy on this device. `OfflineCopyNotice` tells the reason then.
+  Future<void> _openCopy(FileSource source, OfflineReason reason) async {
+    final accessible = await Navigator.of(
+      context,
+    ).push(CredentialsScreen.route(source, copyReason: reason));
+    if (accessible != null && mounted) {
+      _loadAndGoToCredentials(accessible);
+    }
+  }
+
   void _loadAndGoToCredentials(FileSource source) {
     final loc = AppLocalizations.of(context);
-    asyncRunTask((progress) {
-      return source
-          .content()
-          .last
-          .then((value) {
-            return Navigator.of(context).push(CredentialsScreen.route(source));
-          })
-          .catchError((Object error, StackTrace stackTrace) {
-            _logger.fine('Error while trying to load file source $source');
-            if (OfflineReason.of(error) != null && source.lastContent != null) {
-              // The copy on this device. OfflineCopyNotice tells the reason.
-              return Navigator.of(
-                context,
-              ).push(CredentialsScreen.route(source));
-            }
-            if (error is StorageAccessRequiredException) {
-              unawaited(_regainAccessAndRetry(error.source));
-              return null;
-            }
-            if (error is StorageUnreachableException) {
-              return DialogUtils.showNoConnection(
-                context,
-                loc.noConnectionNoCopy(error.storageName, source.displayName),
-              );
-            }
-            DialogUtils.showErrorDialog(
-              context,
-              loc.errorLoadFileFromSourceTitle,
-              loc.errorLoadFileFromSourceBody(source.displayPath, error),
-            );
-            return Future<dynamic>.error(error, stackTrace);
-          });
-    }, label: loc.loadingFile);
+    asyncRunTask((progress) => _open(source), label: loc.loadingFile);
     setState(() {});
+  }
+
+  Future<void> _open(FileSource source) async {
+    final loc = AppLocalizations.of(context);
+    try {
+      await source.content().last;
+    } catch (error) {
+      _logger.fine('Error while trying to load file source $source');
+      if (!mounted) {
+        return;
+      }
+      final reason = OfflineReason.of(error);
+      if (reason != null && source.lastContent != null) {
+        return await _openCopy(source, reason);
+      }
+      if (error is StorageAccessRequiredException) {
+        unawaited(_regainAccessAndRetry(error.source));
+        return;
+      }
+      if (error is StorageUnreachableException) {
+        return await DialogUtils.showNoConnection(
+          context,
+          loc.noConnectionNoCopy(error.storageName, source.displayName),
+        );
+      }
+      if (reason == OfflineReason.serverTrouble) {
+        return await _showServerTroubleNoCopy(context, source);
+      }
+      unawaited(
+        DialogUtils.showErrorDialog(
+          context,
+          loc.errorLoadFileFromSourceTitle,
+          loc.errorLoadFileFromSourceBody(source.displayPath, error),
+        ),
+      );
+      rethrow;
+    }
+    if (mounted) {
+      await Navigator.of(context).push(CredentialsScreen.route(source));
+    }
   }
 }
 
@@ -724,19 +743,44 @@ class _RecentVaultTile extends StatelessWidget {
   }
 }
 
+/// Tells that [source] can't be opened now, neither from its storage nor from a
+/// copy.
+Future<void> _showServerTroubleNoCopy(BuildContext context, FileSource source) {
+  final loc = AppLocalizations.of(context);
+  return DialogUtils.showSimpleAlertDialog(
+    context,
+    null,
+    [
+      loc.offlineServerTrouble(source.storageName(loc) ?? source.displayName),
+      loc.serverTroubleNoCopy(source.displayName),
+    ].join(Nls.SP),
+    routeAppend: 'serverTrouble',
+  );
+}
+
 class CredentialsScreen extends StatefulWidget {
   const CredentialsScreen({
     super.key,
     required this.kdbxFilePath,
     this.verifyDraft,
+    this.copyReason,
   });
 
   final bool Function(String, Uint8List?)? verifyDraft;
 
-  static Route<void> route(FileSource kdbxFilePath) => MaterialPageRoute<void>(
+  /// Set if only the copy on this device can be opened, and why.
+  final OfflineReason? copyReason;
+
+  /// With [copyReason], returns the vault to open instead if the user got access
+  /// to its storage meanwhile.
+  static Route<FileSource> route(
+    FileSource kdbxFilePath, {
+    OfflineReason? copyReason,
+  }) => MaterialPageRoute<FileSource>(
     settings: const RouteSettings(name: '/credentials'),
     builder: (context) => CredentialsScreen(
       kdbxFilePath: kdbxFilePath,
+      copyReason: copyReason,
     ),
   );
 
@@ -1000,6 +1044,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
                         ),
                       ),
                     ),
+                    ..._copyHint(loc, theme),
                   ],
                   const SizedBox(height: 16),
                   if (_biometricQuickUnlockSupported) ...[
@@ -1032,6 +1077,57 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
         ),
       ),
     );
+  }
+
+  /// The master password can have changed on another device since the copy was
+  /// made. Then the new one is right, but doesn't open it.
+  List<Widget> _copyHint(AppLocalizations loc, ThemeData theme) {
+    final source = widget.kdbxFilePath;
+    final reason = widget.copyReason;
+    if (reason == null || source is! FileSourceCloudStorage) {
+      return const [];
+    }
+    final storage = source.provider.displayName;
+    return [
+      const SizedBox(height: 12),
+      Text(loc.unlockCopyPassword, style: theme.textTheme.bodyLarge),
+      if (reason == OfflineReason.noAccess) ...[
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: _loadingFile == null && !_isRegaining
+                ? () => _regainAccess(source)
+                : null,
+            child: Text(
+              source.provider is CloudStorageFileChooser
+                  ? loc.cloudStorageChooseVault
+                  : loc.unlockCopySignIn(storage),
+            ),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  bool _isRegaining = false;
+
+  Future<void> _regainAccess(FileSourceCloudStorage source) async {
+    setState(() => _isRegaining = true);
+    try {
+      final provider = source.provider;
+      final accessible = provider is CloudStorageFileChooser
+          ? await CloudStorageAuthentication.regainAccess(context, source)
+          : await CloudStorageAuthentication.signIn(context, provider)
+          ? source
+          : null;
+      if (accessible != null && mounted) {
+        Navigator.of(context).pop(accessible);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isRegaining = false);
+      }
+    }
   }
 
   KeyBand _vaultBand(
@@ -1300,6 +1396,12 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
         );
       } catch (e, stackTrace) {
         if (!mounted || attempt != _attempt) {
+          return;
+        }
+        if (OfflineReason.of(e) == OfflineReason.serverTrouble) {
+          _logger.info('The server has a problem.', e);
+          analytics.events.trackTryUnlock(action: TryUnlockResult.failure);
+          await _showServerTroubleNoCopy(context, widget.kdbxFilePath);
           return;
         }
         _logger.fine('Unable to open kdbx file. ', e, stackTrace);

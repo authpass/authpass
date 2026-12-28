@@ -187,12 +187,37 @@ void main() {
     expect(harness.storage.signIns, 1);
     expect(notice, findsOneWidget);
 
+    // Twice is still one sign-in.
     harness.storage.acceptsSignIn = true;
     await tester.tap(find.text(loc.saveSignInButton));
+    await tester.tap(find.text(loc.saveSignInButton), warnIfMissed: false);
     await waitFor(tester, () => notice.evaluate().isEmpty);
     expect(harness.storage.signIns, 2);
     expect(find.text('Elsewhere'), findsOneWidget);
     expect(dialog, findsNothing);
+  });
+
+  testWidgets('signing in while editing says what to do', (tester) async {
+    harness = (await tester.runAsync(OfflineHarness.create))!;
+    harness.storage.isAuthenticated = false;
+    await tester.runAsync(harness.open);
+    await show(tester);
+    final stopEditing = harness.bloc.holdBackgroundRefresh(harness.file());
+    await tester.tap(find.text(loc.saveSignInButton));
+    await waitFor(
+      tester,
+      () => find.text(loc.offlineEditing).evaluate().isNotEmpty,
+    );
+    expect(
+      find.textContaining(loc.offlineSignedOut('Test Drive')),
+      findsNothing,
+    );
+    expect(find.textContaining(loc.offlineNotLoaded), findsOneWidget);
+
+    stopEditing();
+    await tester.tap(find.text(loc.offlineRetry));
+    await waitFor(tester, () => notice.evaluate().isEmpty);
+    expect(harness.storage.signIns, 1);
   });
 
   testWidgets('a vault can be chosen again there', (tester) async {
@@ -561,11 +586,8 @@ void main() {
     );
     await tester.scrollUntilVisible(find.text(loc.databaseReload), 200);
     await tester.tap(find.text(loc.databaseReload));
-    await waitFor(tester, asks);
-    await tester.tap(
-      find.text(loc.cloudStorageLogInActionLabel('Test Drive')),
-    );
     await waitFor(tester, () => titlesOf(harness.file()).length == 2);
+    expect(harness.storage.signIns, 1);
     expect(harness.bloc.offlineCopies.value, isEmpty);
     expect(dialog, findsNothing);
   });
@@ -726,6 +748,63 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    testWidgets('has the new master password after signing in', (tester) async {
+      harness = (await tester.runAsync(OfflineHarness.create))!;
+      await tester.runAsync(() async {
+        final stored = await harness.readStored();
+        stored.credentials = Credentials(ProtectedValue.fromString('new'));
+        harness.storage.changeElsewhere('Vault', await stored.save());
+      });
+      harness.storage.isAuthenticated = false;
+      await tapRecent(tester);
+
+      Future<void> unlock() async {
+        await tester.enterText(find.byType(EditableText), 'new');
+        await tester.tap(find.byKey(const ValueKey('continue')));
+      }
+
+      final signIn = find.text(loc.unlockCopySignIn('Test Drive'));
+      expect(signIn, findsNothing);
+      await unlock();
+      await waitFor(
+        tester,
+        () => find.text(loc.unlockCopyPassword).evaluate().isNotEmpty,
+      );
+      await tester.tap(signIn);
+      await waitFor(tester, () => signIn.evaluate().isEmpty);
+      expect(harness.storage.signIns, 1);
+      expect(find.byType(CredentialsScreen), findsOneWidget);
+
+      await unlock();
+      await waitFor(
+        tester,
+        () => find.text('Entry Vault').evaluate().isNotEmpty,
+      );
+      expect(notice, findsNothing);
+      expect(dialog, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('tells if there is no copy and the storage has a problem', (
+      tester,
+    ) async {
+      harness = (await tester.runAsync(OfflineHarness.create))!;
+      harness.storage.refusal = StorageServerException(500);
+      await tester.runAsync(harness.sources.single.deleteCache);
+      await tapRecent(tester);
+      expect(
+        find.textContaining(loc.offlineServerTrouble('Test Drive')),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining(loc.serverTroubleNoCopy('Vault')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Exception'), findsNothing);
+      await closeMessage(tester);
+      expect(find.byType(CredentialsScreen), findsNothing);
+    });
 
     testWidgets('asks to sign in if there is no copy', (tester) async {
       harness = (await tester.runAsync(OfflineHarness.create))!;

@@ -5889,6 +5889,12 @@ abstract class AppLocalizations {
   /// **'AuthPass tries again by itself.'**
   String get offlineTriesAgain;
 
+  /// In a dialog after offlineServerTrouble, if somebody wants to open a vault from this cloud storage.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no copy of “{name}” on this device. Try again later.'**
+  String serverTroubleNoCopy(String name);
+
   /// Short message after the button offlineRetry, if the paragraph above starts with offlineServerTrouble.
   ///
   /// In en, this message translates to:
@@ -9158,6 +9164,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The password or the key file is not right. Nothing was cleared, check both and try again.'**
   String get unlockWrongPasswordOrKeyFile;
+
+  /// After unlockWrongPassword, if the current version of a vault from a cloud storage couldn’t be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the copy on this device. If you changed the master password somewhere else, the copy still has the old one.'**
+  String get unlockCopyPassword;
+
+  /// Button below unlockCopyPassword, if somebody is signed out of the cloud storage. Loads the current version of the vault, which has the new master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to {storage}'**
+  String unlockCopySignIn(String storage);
 
   /// Tooltip of the vault's name on the unlock screen. Leads back to the list of vaults.
   ///
