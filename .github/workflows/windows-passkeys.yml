@@ -38,14 +38,17 @@ jobs:
           $FLT pub run _tools/windows/passkeys/manifest.dart \
             build/windows/x64/runner/Release/AppxManifest.xml
           cat build/windows/x64/runner/Release/AppxManifest.xml
-          # Packing has to keep the entry. check.ps1 packs again and signs.
+          # Packing has to keep the entry. It removes the files it needed, and
+          # check.ps1 packs them again to sign the package.
+          cp -r build/windows/x64/runner/Release build/unpacked
           $FLT pub run msix:pack --version 1.0.0.0
-          grep -q PasskeyProvider build/windows/x64/runner/Release/AppxManifest.xml
-          rm build/windows/x64/runner/Release/authpass.msix
+          unzip -p build/windows/x64/runner/Release/authpass.msix \
+            AppxManifest.xml > build/packed.xml
+          grep PasskeyProvider build/packed.xml
       - uses: actions/upload-artifact@v4
         with:
           name: windows-passkeys-app
-          path: authpass/build/windows/x64/runner/Release
+          path: authpass/build/unpacked
           retention-days: 3
 
   check:
