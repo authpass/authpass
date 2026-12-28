@@ -23,13 +23,6 @@ exitCode=0
   --manifest "${msix}.manifest.json" "$@" || exitCode=$?
 
 if [ "$exitCode" -eq "$STORE_BUSY" ]; then
-  case "${GITHUB_REF:-}" in
-    refs/heads/beta | refs/tags/v*-*)
-      echo "::warning::Not uploaded, because Microsoft is still checking the build before. The next upload brings these changes to testers."
-      exit 0
-      ;;
-  esac
-  # A release like v2.0.0 has no next one soon.
   echo "::error::Microsoft is still checking the build before. Run this job again when it is done."
 fi
 exit "$exitCode"

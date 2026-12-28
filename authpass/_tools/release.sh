@@ -206,9 +206,9 @@ case "${flavor}" in
     playstoredev)
         $FLT build -v appbundle -t lib/env/production.dart --release "${analytics_flags[@]}" --build-number $buildnumber --flavor playstoredev
         write_manifest build/app/outputs/bundle/playstoredevRelease/app-playstoredev-release.aab android aab playstoredev
-        echo "Check if we are in a beta branch ${GITHUB_REF}"
+        echo "Check if we are in the stable branch ${GITHUB_REF}"
         track=internal
-        if [[ "${GITHUB_REF:-}" == *"beta"* || "${GITHUB_REF:-}" == *"stable"* ]] ; then
+        if [[ "${GITHUB_REF:-}" == *"stable"* ]] ; then
           track=beta
         fi
         echo "Pushing to ${track}"
@@ -237,9 +237,22 @@ case "${flavor}" in
         esac
     ;;
     android | playstore)
+        track=internal
+        if [[ "${GITHUB_REF:-}" == refs/tags/v*-beta.* ]] ; then
+          track=beta
+          # Play takes a build number only once. If the internal testers already
+          # have this build, the beta testers get the same one.
+          newest=$(./_tools/ship.sh play version-code --package design.codeux.authpass --track internal | tail -1 | tr -dc '0-9')
+          if test "$newest" = "$buildnumber" ; then
+            ./_tools/ship.sh --yes play promote --package design.codeux.authpass \
+              --from internal --track beta --version-code "$buildnumber" \
+              --version-name "$manifest_version" --changelog "$PWD/CHANGELOG.md"
+            exit 0
+          fi
+        fi
         $FLT build -v appbundle -t lib/env/production.dart --release "${analytics_flags[@]}" --build-number $buildnumber --flavor playstore
         write_manifest build/app/outputs/bundle/playstoreRelease/app-playstore-release.aab android aab playstore
-        ./_tools/upload-android.sh -f playstore -t internal -b $buildnumber
+        ./_tools/upload-android.sh -f playstore -t "${track}" -b $buildnumber
     ;;
     linux)
         version=$(cat pubspec.yaml | grep version | cut -d' ' -f2 | cut -d'+' -f1)
