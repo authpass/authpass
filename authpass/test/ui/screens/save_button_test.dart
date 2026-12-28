@@ -29,6 +29,9 @@ class _Cloud extends Fake with ChangeNotifier implements AuthPassCloudBloc {
   @override
   final BehaviorSubject<CloudStatus?> cloudStatus =
       BehaviorSubject<CloudStatus?>();
+
+  @override
+  TokenStatus get tokenStatus => TokenStatus.none;
 }
 
 /// There are no announcements.

@@ -18,6 +18,7 @@ class CodeField extends StatelessWidget {
     required this.label,
     this.hasError = false,
     this.readOnly = false,
+    this.isCentered = true,
     required this.onChanged,
     this.onSubmitted,
   });
@@ -32,6 +33,9 @@ class CodeField extends StatelessWidget {
   final String label;
   final bool hasError;
   final bool readOnly;
+
+  /// Otherwise the boxes begin where text does.
+  final bool isCentered;
   final ValueChanged<String> onChanged;
   final VoidCallback? onSubmitted;
 
@@ -44,27 +48,36 @@ class CodeField extends StatelessWidget {
       index > 0 && index % 3 == 0 && length - index >= 3;
 
   @override
-  Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.ltr,
-    child: Stack(
-      children: [
-        ExcludeSemantics(
-          child: ListenableBuilder(
-            listenable: Listenable.merge([controller, focusNode]),
-            builder: (context, _) => _boxes(context),
+  Widget build(BuildContext context) {
+    // Digits go from left to right in every language.
+    final alignment = isCentered
+        ? MainAxisAlignment.center
+        : switch (Directionality.of(context)) {
+            TextDirection.ltr => MainAxisAlignment.start,
+            TextDirection.rtl => MainAxisAlignment.end,
+          };
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Stack(
+        children: [
+          ExcludeSemantics(
+            child: ListenableBuilder(
+              listenable: Listenable.merge([controller, focusNode]),
+              builder: (context, _) => _boxes(context, alignment),
+            ),
           ),
-        ),
-        Positioned.fill(child: _field(context)),
-      ],
-    ),
-  );
+          Positioned.fill(child: _field(context)),
+        ],
+      ),
+    );
+  }
 
-  Widget _boxes(BuildContext context) {
+  Widget _boxes(BuildContext context, MainAxisAlignment alignment) {
     final colors = Theme.of(context).colorScheme;
     final text = controller.text;
     final height = max(56, MediaQuery.textScalerOf(context).scale(26) * 1.6);
     return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisAlignment: alignment,
       children: [
         for (var i = 0; i < length; i++) ...[
           if (i > 0) ...[

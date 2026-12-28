@@ -127,6 +127,7 @@ class AccountCodePart extends StatelessWidget {
             label: loc.cloudAccountCodeFrom(address),
             hasError: input.refused != null,
             readOnly: isBusy,
+            isCentered: false,
             onChanged: (_) {
               input.refused = null;
               onChanged();

@@ -374,8 +374,10 @@ class _CloudAddressSettingsState extends State<CloudAddressSettings> {
         (_isWithoutCurrent ? canWait : _currentCode.typed != null);
     final error = TextStyle(color: Theme.of(context).colorScheme.error);
     return [
-      Text(loc.cloudAddressCodesSent),
-      const SizedBox(height: 20),
+      if (!_isWithoutCurrent) ...[
+        Text(loc.cloudAddressCodesSent),
+        const SizedBox(height: 20),
+      ],
       AccountCodePart(
         input: _newCode,
         address: address,

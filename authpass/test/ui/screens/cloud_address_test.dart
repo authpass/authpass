@@ -141,6 +141,7 @@ void main() {
     await type(tester, FakeCloudAccount.code);
     await tap(tester, find.text(loc.cloudAddressLost));
     expect(find.text(loc.cloudAddressWithout(fakeCloudEmail)), findsOneWidget);
+    expect(find.text(loc.cloudAddressCodesSent), findsNothing);
     await tap(tester, find.text(loc.cloudAddressChangeLater));
     expect(find.text('The address changes on Wed, Dec 30'), findsOneWidget);
     expect(find.text(loc.cloudAddressNewIs(newAddress)), findsOneWidget);
