@@ -1156,8 +1156,13 @@ class KdbxBloc {
     return current != null &&
         identical(current.kdbxFile, opened.kdbxFile) &&
         identical(current._acceptedOrigin, opened._acceptedOrigin) &&
-        !_saveAttempted.contains(current.kdbxFile);
+        !_saveAttempted.contains(current.kdbxFile) &&
+        (_activeDownloads[current.kdbxFile] ?? 0) == 0;
   }
+
+  /// How often [reload] is downloading a database. Until that is done, it can
+  /// still turn out that there is no connection, and nothing changed.
+  final _activeDownloads = Expando<int>();
 
   // An editor can hold text which has yet to reach the KDBX model. Keep
   // separate holds for multiple screens displaying the same database.
@@ -2801,6 +2806,10 @@ class KdbxBloc {
     if (!file.isDirty && !_saveAttempted.contains(file)) {
       // Merging would leave something to save, although nobody changed it.
       if (await _refreshOfflineCopy(source, opened)) {
+        return OfflineLoadResult.done;
+      }
+      if (!identical(_openedFiles.value[source]?.kdbxFile, file)) {
+        // Somebody closed it meanwhile.
         return OfflineLoadResult.done;
       }
       if (isBusy()) {
@@ -4467,13 +4476,21 @@ class KdbxBloc {
     // A reload merges origin content into the open database, which makes
     // anything the origin handed out earlier stale as surely as a save would,
     // so a background load must not take this file for one nobody has touched.
-    // The mark stays for the rest of the file's life.
-    _markSaveAttempted(file.kdbxFile);
+    // The mark stays for the rest of the file's life. If the download fails,
+    // the file is as untouched as before.
     final startingContent =
         _openedFileFor(file.kdbxFile)?._acceptedOrigin ?? file._acceptedOrigin;
     final unconfirmedUpgrades = _unconfirmedUpgrades[file.kdbxFile];
-    yield ReloadStatus.downloading;
-    final reloadedContent = await file.fileSource.content().last;
+    final FileContent reloadedContent;
+    _activeDownloads[file.kdbxFile] =
+        (_activeDownloads[file.kdbxFile] ?? 0) + 1;
+    try {
+      yield ReloadStatus.downloading;
+      reloadedContent = await file.fileSource.content().last;
+      _markSaveAttempted(file.kdbxFile);
+    } finally {
+      _activeDownloads[file.kdbxFile] = _activeDownloads[file.kdbxFile]! - 1;
+    }
     assert(reloadedContent.source == FileContentSource.origin);
     final KdbxFile? remoteFile;
     if (ByteUtils.eq(reloadedContent.content, startingContent.content)) {
