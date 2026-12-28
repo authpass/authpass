@@ -100,7 +100,8 @@ function copies() {
   try {
     const list = windows ? execFileSync('powershell.exe', ['-NoProfile', '-Command',
       `Get-Process authpass -ErrorAction Ignore | Where-Object Path -eq '${program}' | ForEach-Object Id`])
-      : execFileSync('pgrep', ['-f', '^' + program]);
+      // Not the helper next to it.
+      : execFileSync('pgrep', ['-f', '^' + program + '( |$)']);
     return list.toString().split(/\s+/).filter(Boolean).map(Number);
   } catch (error) {
     // Nothing found.

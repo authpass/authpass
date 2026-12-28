@@ -467,6 +467,8 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     'user.type = "email"',
     'user.id = "loginId"; user.autocomplete = "off"',
     'user.name = "user[email]"',
+    // Nothing else is there, so it has to be the user name.
+    'user.name = "customer"',
   ]) {
     await begin('/', 'const user = form.elements[0]; user.removeAttribute("autocomplete"); ' + edit);
     await prompt();
@@ -476,7 +478,7 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
       ' && form.elements[1].value === "demo-work"'));
   }
   for (const edit of [
-    'user.name = "newsletter"',
+    'user.name = "company"',
     'user.name = "login_code"',
     'user.name = "user"; user.autocomplete = "given-name"',
     'user.type = "email"; document.body.append(user)',
