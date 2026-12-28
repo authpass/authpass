@@ -8599,6 +8599,10 @@
   "@cloudDeviceSignOutText": {
     "description": "On the page cloudDevicesTitle: at the end of each question before signing out other devices."
   },
+  "cloudDevicesUnused": "A device you don’t use for 180 days is signed out by itself. A copy of a vault can stay there, encrypted.",
+  "@cloudDevicesUnused": {
+    "description": "On the page cloudDevicesTitle: small text below everything else."
+  },
   "cloudDevicesSignedOut": "{count, plural, =1{Signed out} other{{count} signed out}}",
   "@cloudDevicesSignedOut": {
     "description": "On the page cloudDevicesTitle: message after signing out other devices.",
