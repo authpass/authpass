@@ -1080,6 +1080,18 @@ test('the pairing page opens AuthPass and waits for somebody to start pairing th
   const source = await read('site.js') + await read('profile.js') + await read('pair.js');
   const run = '01234567-89ab-4567-89ab-0123456789ab';
   const next = () => new Promise(resolve => setImmediate(resolve));
+  // Making a key takes longer on a busy machine, so count what isn't done yet.
+  let busy = 0;
+  const subtle = new Proxy(crypto.subtle, {
+    get: (target, name) => async (...args) => {
+      busy++;
+      try {
+        return await target[name](...args);
+      } finally {
+        busy--;
+      }
+    },
+  });
 
   async function open(os, app) {
     const elements = {};
@@ -1089,7 +1101,8 @@ test('the pairing page opens AuthPass and waits for somebody to start pairing th
     const listeners = {};
     const sent = [];
     const page = {
-      TextEncoder, TextDecoder, URL, btoa, atob, crypto, location: {},
+      TextEncoder, TextDecoder, URL, btoa, atob, location: {},
+      crypto: { subtle, randomUUID: () => crypto.randomUUID() },
       addEventListener: (name, call) => { listeners[name] = call; },
       setTimeout: call => timers.push(call),
       document: { querySelector: name => elements[name] ??= element(), createElement: element },
@@ -1114,7 +1127,7 @@ test('the pairing page opens AuthPass and waits for somebody to start pairing th
     };
     runInNewContext(source, page);
     const settle = async () => {
-      for (let i = 0; i < 20; i++) await next();
+      for (let quiet = 0; quiet < 20; quiet = busy ? 0 : quiet + 1) await next();
     };
     await settle();
     sent.length = 0;
