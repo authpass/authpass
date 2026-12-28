@@ -168,8 +168,9 @@ private struct Session {
 #error("Simulated authentication must never ship with the registered extension")
 #endif
 
-// The page of the extension can start AuthPass with authpass://autofill. Every
-// website can do that too, so it must never do more than show a page.
+// The page of the extension can start AuthPass with this link. Every website can
+// do that too, so it must never do more than show a page. Only takes exactly this
+// one, so that others can mean something else later.
 private final class LinkOpener: NSObject, FlutterAppLifecycleDelegate {
     private let opened: () -> Void
     // Kept until the app asks, which can be long after it started.
@@ -180,10 +181,12 @@ private final class LinkOpener: NSObject, FlutterAppLifecycleDelegate {
     }
 
     func handleOpen(_ urls: [URL]) -> Bool {
-        guard urls.contains(where: { $0.scheme == "authpass" && $0.host == "autofill" }) else { return false }
+        let link = "authpass://open/autofill"
+        guard urls.contains(where: { $0.absoluteString == link }) else { return false }
         waiting = true
         opened()
-        return true
+        // Others that came along are for somebody else.
+        return urls.allSatisfy { $0.absoluteString == link }
     }
 
     func take() -> Bool {

@@ -227,6 +227,13 @@ void main() {
     // Nothing may cover what AuthPass asks right now.
     demo.busy = true;
     expect(await send(ask), isNull);
+    demo
+      ..busy = false
+      ..saving = true;
+    expect(await send(ask), isNull);
+    demo.saving = false;
+    unawaited(demo.requestUnlock());
+    expect(await send(ask), isNull);
     expect(demo.pairingAsked, isFalse);
   });
 

@@ -1086,9 +1086,11 @@ test('the pairing page opens AuthPass and waits for somebody to start pairing th
     const element = () => ({ dataset: {}, style: {}, textContent: '', append() {}, replaceChildren() {} });
     const nothing = { addListener() {} };
     const timers = [];
+    const listeners = {};
     const sent = [];
     const page = {
-      TextEncoder, TextDecoder, URL, btoa, atob, crypto, addEventListener() {}, location: {},
+      TextEncoder, TextDecoder, URL, btoa, atob, crypto, location: {},
+      addEventListener: (name, call) => { listeners[name] = call; },
       setTimeout: call => timers.push(call),
       document: { querySelector: name => elements[name] ??= element(), createElement: element },
       indexedDB: { open: () => {
@@ -1126,6 +1128,10 @@ test('the pairing page opens AuthPass and waits for somebody to start pairing th
         for (const call of timers.splice(0)) call();
         await settle();
       },
+      async focus() {
+        void listeners.focus();
+        await settle();
+      },
     };
   }
   const closed = () => {
@@ -1160,6 +1166,33 @@ test('the pairing page opens AuthPass and waits for somebody to start pairing th
   await it.second();
   assert.deepEqual(it.sent, []);
 
+  // Whoever goes to AuthPass without the button sees the code on return.
+  const back = await open('win', app);
+  await back.focus();
+  assert.deepEqual([back.title(), back.sent], ['Connect to AuthPass', ['discover,pairing']]);
+  waiting = true;
+  await back.focus();
+  assert(back.sent.includes('run,commitment,signing,box'));
+  waiting = false;
+
+  // Also if AuthPass was closed before.
+  let started = false;
+  const start = await open('linux', message => started ? app(message) : closed());
+  assert.equal(start.title(), 'Can’t reach AuthPass');
+  started = waiting = true;
+  await start.focus();
+  assert(start.sent.includes('run,commitment,signing,box'));
+  waiting = false;
+
+  // Somebody can close AuthPass while the page is open.
+  for (const [os, link] of [['win', false], ['mac', true]]) {
+    let alive = true;
+    const gone = await open(os, message => alive ? app(message) : closed());
+    alive = false;
+    await gone.click('#open');
+    assert.deepEqual([gone.title(), gone.shown('#open')], ['Can’t reach AuthPass', link]);
+  }
+
   // An older AuthPass closes the connection.
   const old = await open('mac', message => message.open ? closed() : app(message));
   await old.click('#open');
@@ -1176,7 +1209,7 @@ test('the pairing page opens AuthPass and waits for somebody to start pairing th
   const mac = await open('mac', later);
   assert.deepEqual([mac.title(), mac.shown('#open'), mac.shown('#get')], ['Can’t reach AuthPass', true, true]);
   await mac.click('#open');
-  assert.equal(mac.page.location.href, 'authpass://autofill');
+  assert.equal(mac.page.location.href, 'authpass://open/autofill');
   await mac.second();
   assert.equal(mac.title(), 'Can’t reach AuthPass');
   running = true;
@@ -1185,6 +1218,14 @@ test('the pairing page opens AuthPass and waits for somebody to start pairing th
   waiting = true;
   await mac.second();
   assert(mac.sent.includes('run,commitment,signing,box'));
+
+  // One from before the commitment only answers the first question.
+  running = waiting = false;
+  const older = await open('mac', message => running && !message.pairing && message.discover ? { run } : closed());
+  await older.click('#open');
+  running = true;
+  await older.second();
+  assert.equal(older.title(), 'Connect to AuthPass');
 });
 
 test('only an extension installed by hand sends its version', async () => {

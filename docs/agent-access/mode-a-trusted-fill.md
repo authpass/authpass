@@ -389,9 +389,11 @@ storm. Only one request per agent is pending at a time; any other gets
   client. The extension can ask for the page where that happens. AuthPass then
   comes to the front with it, unless a request is open, and answers with nothing
   but its run id. The extension waits until somebody clicks **Pair Chrome** and then
-  shows the code by itself.
-- On a Mac, `authpass://autofill` opens the same page, also if AuthPass was
+  shows the code by itself, also if they come back to its page after that.
+- On a Mac, `authpass://open/autofill` opens the same page, also if AuthPass was
   closed. Every website can open that link, so it must never do more than that.
+  Links that open a page start with `authpass://open/`. Those that start with
+  `authpass://links/` bring back the answer of a sign-in.
 - The extension generates a keypair. Both sides display a short code
   **derived from both public keys** (a SAS), so an intercepted exchange shows
   a different code. The owner confirms with Touch ID or the paired Watch.

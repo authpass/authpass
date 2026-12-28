@@ -151,24 +151,30 @@ async function waitForPairing() {
   for (let i = 0; i < 180; i++) {
     await new Promise(resolve => setTimeout(resolve, 1000));
     if (mine !== turn) return;
-    try {
-      const { commitment } = await chrome.runtime.sendNativeMessage(
-        'app.authpass.demo', { discover: true, pairing: 2 });
-      if (mine !== turn) return;
-      if (commitment) return pair();
-      // AuthPass just started.
-      if (!reachable) await restore();
-    } catch {
-      // Not open yet.
+    if (reachable) {
+      await pairIfOffered();
+    } else if (await running()) {
+      // AuthPass just started. Older versions only answer this.
+      if (mine === turn) await restore();
     }
   }
   if (mine === turn) await restore();
 }
 
+const running = () => discoverRun().then(() => true, () => false);
+
+// Shows the code as soon as somebody chose Pair Chrome in AuthPass.
+async function pairIfOffered() {
+  const mine = turn;
+  const offer = await chrome.runtime.sendNativeMessage(
+    'app.authpass.demo', { discover: true, pairing: 2 }).catch(() => {});
+  if (offer?.commitment && mine === turn) await pair();
+}
+
 openApp.onclick = async () => {
   if (!reachable) {
     // Chrome asks first. The page itself stays open.
-    location.href = 'authpass://autofill';
+    location.href = 'authpass://open/autofill';
     return waitForPairing();
   }
   openApp.disabled = true;
@@ -180,6 +186,8 @@ openApp.onclick = async () => {
       'The code to compare then appears here by itself.');
     void waitForPairing();
   } catch {
+    // Somebody may have closed it since the last look.
+    if (!await running()) return restore();
     // Older versions can't, and others not while they ask something.
     openApp.hidden = true;
     show('setup', 'Set up autofill', 'Continue in AuthPass',
@@ -266,11 +274,13 @@ retry.onclick = () => {
   return restore();
 };
 // People leave this page to start or set up AuthPass. Look again when they
-// return, unless the page already offers to pair.
-addEventListener('focus', () => {
+// return, and go on if they chose Pair Chrome there.
+addEventListener('focus', async () => {
   void showPin();
   void explain();
-  if (state.dataset.state === 'attention' && button.hidden && !retry.disabled) void restore();
+  if (retry.disabled) return;
+  if (state.dataset.state === 'attention' && button.hidden) await restore();
+  if (!button.hidden && !button.disabled) await pairIfOffered();
 });
 chrome.commands.getAll().then(commands => {
   const shortcut = commands.find(c => c.name === '_execute_action')?.shortcut;
