@@ -1,13 +1,15 @@
 package design.codeux.authpass
 
+import android.app.Activity
 import android.content.SharedPreferences
+import android.os.CancellationSignal
 import android.util.Log
 import io.flutter.plugin.common.MethodChannel
 import java.util.UUID
 
 private const val CHECK_MS = 10_000L
-// A vault that was just unlocked is loaded from its storage first. Dart gives up
-// after 50 seconds.
+// Both a freshly unlocked vault and an apparent match in the launcher can
+// require a storage refresh. Dart gives up after 50 seconds.
 private const val LOAD_MS = 60_000L
 private const val NO_WINDOW_MS = 120_000L
 
@@ -179,6 +181,7 @@ internal class PendingSave(
         private set
     var step: SaveStep = SaveStep.Working
         private set(value) {
+            cancelCopy()
             field = value
             // These say themselves why it asks again.
             if (value is SaveStep.Failed || value === SaveStep.Locked) agreed = false
@@ -251,7 +254,7 @@ internal class PendingSave(
         val check = ++checks
         // What was just written may not be in the copy which AuthPass has.
         val arguments = arguments(typed) + ("load" to stored)
-        channel.ask(app.handler, "loginCheck", arguments, if (stored || channel === unlocked) LOAD_MS else CHECK_MS) {
+        channel.ask(app.handler, "loginCheck", arguments, LOAD_MS) {
             if (check != checks) return@ask
             val data = take(it)
             // Another one can have started to write meanwhile, so that the vault was busy.
@@ -313,7 +316,9 @@ internal class PendingSave(
                 // Never replace the one the user picked, if it can't take the login now.
                 vault = vaults.firstOrNull { it.id == before?.id }
                 if (before != null && vault == null || data["others"] == true) pickVault = true
-                question()?.let { ask(it) } ?: write()
+                val question = question()
+                if (question is SaveStep.AskVault && !open) return noVault()
+                if (question != null) ask(question) else write()
             }
             "saved" -> saved(KnownAccount.list(listOf(data["account"]))?.single())
             "same", "known" -> {
@@ -598,14 +603,52 @@ internal class PendingSave(
         activity.finish()
     }
 
+    private var copying: CancellationSignal? = null
+
+    fun cancelCopy() {
+        val signal = copying
+        copying = null
+        signal?.cancel()
+    }
+
+    /** A prompt is good for one tap in the front window of this save only.
+     * Cancelling it leaves the login here, ready for another attempt. */
+    fun copyPassword(activity: Activity, title: String, unavailable: () -> Unit) {
+        fun current() = !over && login != null && (step === SaveStep.Locked || step is SaveStep.Failed) &&
+            (unlock ?: window) === activity && !activity.isFinishing && !activity.isDestroyed &&
+            (unlock?.resumed ?: window?.resumed) == true && app.deviceUnlocked()
+
+        if (!current() || copying != null) return
+        fun copy() {
+            login?.let { SecretClipboard.copy(activity, it.password) }
+        }
+        // Only a failed attempt with its vault session still open can copy
+        // directly. An unrelated launcher or a retained window isn't enough.
+        if (step is SaveStep.Failed && open) return copy()
+        val signal = CancellationSignal()
+        copying = signal
+        activity.verifyUser(title, null, signal) { result ->
+            if (copying !== signal) return@verifyUser
+            copying = null
+            if (!current()) return@verifyUser
+            when (result) {
+                UserCheck.VERIFIED -> copy()
+                UserCheck.UNAVAILABLE -> unavailable()
+                UserCheck.CANCELLED -> Unit
+            }
+        }
+    }
+
     fun lock() {
+        cancelCopy()
         unlock?.lock()
     }
 
     fun vaultClosed() {
+        cancelCopy()
         if (checked !== unlocked) closeVault()
-        // This question shows what is in the vault.
-        val hides = step is SaveStep.AskUpdate && checked !== unlocked
+        // Both questions name open vaults.
+        val hides = (step is SaveStep.AskUpdate || step is SaveStep.AskVault) && checked !== unlocked
         if (hides) opensUnlock = false
         if (hides || (step as? SaveStep.Failed)?.closed == true) start()
     }
@@ -673,6 +716,7 @@ internal class PendingSave(
 
     private fun end(knows: Boolean) {
         if (over) return
+        cancelCopy()
         Log.i(TAG, if (knows) "save closed" else "save without a window")
         over = true
         waiting = false
