@@ -429,6 +429,9 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
 
   bool? get dismissedAutofillSuggestion;
 
+  /// Whether somebody has seen that Android can offer to save logins.
+  bool? get dismissedSaveLogins;
+
   double? get themeVisualDensity;
 
   double? get themeFontSizeFactor;

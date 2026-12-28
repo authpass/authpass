@@ -102,6 +102,11 @@ site. No login is requested.
 Chrome, without AuthPass or a pairing, run
 `node authpass/_tools/chrome_fill/check_fields.mjs "$chrome" "$out"`.
 
+A site can name its username field in a way that says nothing, such as a bank
+with its own customer numbers. It still counts as the username if the form has
+nothing else to fill in but this field and then one password. Fields that look
+like a search, a code, a card number or a company are left out.
+
 If the username is already there and the password is empty, only the password
 is filled. The extension never changes that username and never overwrites a
 password. The request ends if the username changes. AuthPass isn't told the
@@ -126,6 +131,15 @@ username and password steps, delayed form rendering and pages that combine
 login, registration and newsletter forms. When two login forms are visible,
 the extension declines the request. A standalone email field needs an
 explicit `autocomplete="username"` marker.
+
+## Passkeys
+
+[webauthn.js](src/webauthn.js) runs in the page's own world and only passes
+messages on. It also tells the website that this computer can use passkeys, as
+Chrome says no without Windows Hello and on Linux. [passkeys.js](src/passkeys.js) and the worker check them. To try the
+real extension in headless Chrome, with stand-ins for AuthPass and for Chrome's
+own passkeys, run
+`node authpass/_tools/chrome_fill/check_passkeys.mjs "$chrome" "$out"`.
 
 ## Release cycle
 
@@ -167,6 +181,12 @@ bridge protocol together. The build never uploads or publishes anything.
   signed request, as `above`. AuthPass 1.10.0 refuses a request with a key it
   doesn't know. Newer versions add `frames: true` to the status reply. Other
   requests stay as they were.
+- **Passkeys** (extension 0.8.0) use the new request steps `passkey-get` and
+  `passkey-create`, with the website's request as `options`. AuthPass adds
+  `passkeys: ["get", "create"]` to the status reply, but only on computers where it should answer. Without that, the extension
+  doesn't add its scripts to any website. It asks for the status again before each
+  request, as older versions refuse the longer message. The rules are in the
+  [plan for passkeys](../../docs/autofill/passkeys.md#chrome-extension).
 - **Anything further** needs an announcement in the status reply in the same way,
   never in the discovery reply, which older extensions check strictly.
 - **Recovery** uses a higher extension version containing the last working

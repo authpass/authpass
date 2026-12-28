@@ -160,8 +160,10 @@ anything, start AuthPass or enable remote debugging.
    Click **Check connection** in the extension. Expect **Ready to fill** and that AuthPass will ask to unlock first.
    To restart Chrome alone, quit the test browser and run the same
    `node` command again. Leave AuthPass running. No new pairing is needed.
-   Open the sample page and request a fill. AuthPass asks you to **Unlock**
-   before showing any accounts. Cancel or navigate away to stop that request.
+   Open the sample page and request a fill with the button in the password
+   field. AuthPass comes to the front and asks for Touch ID right away, before
+   showing any accounts. Cancel that once, and go on with **Unlock**. Cancel or
+   navigate away to stop the request.
 7. While the chooser is open, press **⇧⌘Y** in AuthPass to switch to
    **AutoFill** and try **Disconnect Chrome**. This cancels the request and
    revokes access. To only change the selection, use **Add…** and **Remove**
@@ -402,8 +404,8 @@ node _tools/chrome_fill/run.mjs /opt/google/chrome/chrome /path/to/smoke/authpas
 node _tools/chrome_fill/run.mjs /opt/google/chrome/chrome /path/to/smoke/authpass --smoke-restart
 ```
 
-It simulates the approval. Test the polkit dialog, a real screen lock and
-Wayland by hand before a release.
+It simulates the approval, for passkeys as well. Test the polkit dialog, a real
+screen lock and Wayland by hand before a release.
 
 ## Mac sample databases
 
@@ -635,6 +637,10 @@ using a signed status request and an encrypted reply with the lock state.
 The extension never retries an interrupted fill. A status check never
 unlocks Chrome access. Each restart begins locked. The app must have
 at least one paired database open before the person can unlock Chrome access.
+A request for a login asks for that by itself if one is open. If the person
+opens it only then, they choose **Unlock**. The same goes for 30 seconds after
+such a question ended without an approval, because a website can have its
+visitors click again and again.
 A successful unlock starts a fresh 15-minute window. **Before every fill**
 still asks again at selection.
 

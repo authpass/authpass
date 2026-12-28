@@ -352,12 +352,13 @@ void main() {
     Future<Object?> share(
       int id,
       int revision, {
+      int index = 0,
       bool confirmed = true,
       bool remember = false,
     }) => invoke('resolveSearch', {
       'id': id,
       'revision': revision,
-      'index': 0,
+      'index': index,
       'confirmed': confirmed,
       'remember': remember,
     });
@@ -640,6 +641,7 @@ void main() {
       const service = MethodChannel('codeux.design/autofill_service');
       var previews = false;
       var inline = false;
+      bool? offerSave;
       var refuse = true;
       var enabled = false;
       final allowed = ['app.fixture.login', 'app.fixture.gone'];
@@ -669,6 +671,16 @@ void main() {
             return false;
           }
           inline = call.arguments as bool;
+          return true;
+        }
+        if (call.method == 'offerSave') {
+          return offerSave;
+        }
+        if (call.method == 'setOfferSave') {
+          if (refuse) {
+            return false;
+          }
+          offerSave = call.arguments as bool;
           return true;
         }
         if (call.method == 'allowedApps') {
@@ -753,6 +765,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(inline, isTrue);
       expect(shown(), isTrue);
+
+      final save = find.widgetWithText(SwitchListTile, loc.androidOfferSave);
+      bool offers() => tester.widget<SwitchListTile>(save).value;
+      expect(offers(), isFalse);
+      refuse = true;
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.text(loc.androidOfferSaveFailed), findsOneWidget);
+      expect(offers(), isFalse);
+      refuse = false;
+      ScaffoldMessenger.of(tester.element(save)).clearSnackBars();
+      await tester.pumpAndSettle();
+      for (final on in [true, false]) {
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        // Off is a choice too.
+        expect(offerSave, on);
+        expect(offers(), on);
+      }
     });
 
     testWidgets('only user input signals activity without sending text', (
@@ -1452,10 +1484,126 @@ void main() {
       ]);
       add('Alpha', link);
       await tester.pump();
-      expect((await menu(3) as Map<Object?, Object?>)['labels'], isEmpty);
+      // The other one isn't in the menu, but in the search.
+      expect((await menu(3) as Map<Object?, Object?>)['labels'], [
+        'Alpha · s••• (1)',
+        'Beta · s•••',
+      ]);
     });
 
-    testWidgets('edit, close, exclusion and indistinguishable labels', (
+    group('rows that look the same', () {
+      KdbxEntry login(String username, {String title = 'Shop', String? url}) =>
+          add(title, url ?? link)
+            ..setString(KdbxKeyCommon.USER_NAME, PlainValue(username))
+            ..setString(
+              KdbxKeyCommon.PASSWORD,
+              ProtectedValue.fromString('of $username'),
+            );
+
+      var id = 0;
+
+      Future<Map<Object?, Object?>> open() async {
+        // A change of the vault closes the menu.
+        await pumpEventQueue();
+        return await menu(++id) as Map<Object?, Object?>;
+      }
+
+      Future<Object?> labels() async => (await open())['labels'];
+
+      Future<List<Object?>> found(String query) async {
+        await open();
+        final rows = (await search(id, 1, query))!['rows']! as List<Object?>;
+        return [
+          for (final row in rows) ...[
+            (row! as Map<Object?, Object?>)['label'],
+          ],
+        ];
+      }
+
+      for (final (names, expected) in [
+        (['anna', 'andy'], ['a••• (1)', 'a••• (2)']),
+        (['anna', 'alex'], ['an•••', 'al•••']),
+        (['anna', 'berta'], ['a•••', 'b•••']),
+        // Never more than half of a name.
+        (['ann', 'alex'], ['a•••', 'al•••']),
+        (['ann', 'alf'], ['a••• (1)', 'a••• (2)']),
+        // Nobody could see the difference.
+        (['a\u200bnna', 'a\u200cnna'], ['a••• (1)', 'a••• (2)']),
+        (['anna@one.example', 'anna@two.example'], ['a••• (1)', 'a••• (2)']),
+        (['😀😀nna', '😀😁nna'], ['😀••• (1)', '😀••• (2)']),
+      ]) {
+        test('${names.join(', ')} can be told apart', () async {
+          names.forEach(login);
+          final texts = expected.map((text) => 'Shop · $text');
+          expect(await labels(), texts);
+          expect(await found('shop'), texts);
+        });
+      }
+
+      test('only those that need it get a number', () async {
+        ['anna', 'alex', 'andy', 'berta'].forEach(login);
+        final texts = [
+          'Shop · an••• (1)',
+          'Shop · al•••',
+          'Shop · an••• (2)',
+          'Shop · b•••',
+        ];
+        expect(await labels(), texts.take(2));
+        expect(await found('shop'), texts);
+      });
+
+      test('get a number without a username to show', () async {
+        login('an');
+        login('bo');
+        expect(await labels(), ['Shop (1)', 'Shop (2)']);
+      });
+
+      test('never get the text of another title', () async {
+        login('an', title: 'Shop (1)');
+        login('an');
+        login('bo');
+        expect(await found('shop'), ['Shop (1)', 'Shop (2)', 'Shop (3)']);
+      });
+
+      test('need nothing if they show different addresses', () async {
+        login('anna');
+        login('alex', url: 'https://other.example');
+        expect(await found('shop'), ['Shop · a•••', 'Shop · a•••']);
+      });
+
+      test('fill the login which was chosen', () async {
+        login('anna');
+        login('andy');
+        for (final (index, name) in ['anna', 'andy'].indexed) {
+          await open();
+          expect(await choose(id, index), {
+            'username': name,
+            'password': 'of $name',
+          });
+          await open();
+          await search(id, 1, 'shop');
+          expect(await share(id, 1, index: index), {
+            'username': name,
+            'password': 'of $name',
+          });
+        }
+      });
+
+      test('are found up to a limit', () async {
+        for (var i = 0; i < 10; i++) {
+          login('anna');
+        }
+        await open();
+        expect((await search(id, 1, 'shop'))!['refine'], isFalse);
+        login('anna');
+        await open();
+        final results = await search(id, 1, 'shop');
+        expect(results!['refine'], isTrue);
+        expect(results['rows'], hasLength(10));
+      });
+    });
+
+    testWidgets('edit, close, exclusion and equal labels', (
       tester,
     ) async {
       final entry = add('Solo', link);
@@ -1476,10 +1624,17 @@ void main() {
       files.add(open);
       add('Solo', link);
       await tester.pump();
-      expect((await menu(6) as Map<Object?, Object?>)['labels'], isEmpty);
-      final ambiguous = await search(6, 1, 'solo');
-      expect(ambiguous!['rows'], isEmpty);
-      expect(ambiguous['refine'], isTrue);
+      const labels = ['Solo · s••• (1)', 'Solo · s••• (2)'];
+      expect((await menu(6) as Map<Object?, Object?>)['labels'], labels);
+      final results = await search(6, 1, 'solo');
+      expect(results!['rows'], [
+        for (final label in labels) ...[
+          {'label': label, 'saved': link},
+        ],
+      ]);
+      expect(results['refine'], isFalse);
+      // An edit still invalidates the row.
+      entry.setString(KdbxKeyCommon.TITLE, PlainValue('Renamed'));
       expect(await share(6, 1), isNull);
     });
 

@@ -384,6 +384,11 @@ Future<void> handle(
         if (_headed) {
           await demoChannel.invokeMethod<void>('activate');
         }
+        // Whoever clicked in Chrome wants a login, so ask right away. If that
+        // fails, the page still has its button. The smoke test unlocks itself.
+        if (!smoke) {
+          unawaited(demo.unlockFor(unlocked));
+        }
         // Leave time to open a paired database first.
         if (!await unlocked.timeout(const Duration(minutes: 5)) ||
             closed ||

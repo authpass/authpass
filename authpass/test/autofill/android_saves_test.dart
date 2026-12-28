@@ -328,6 +328,47 @@ void main() {
       expect(answer!['outcome'], 'refused');
     });
 
+    test('the statistics only hear whether saving worked', () async {
+      final results = <bool>[];
+      session.dispose();
+      session = AndroidPopupSession(
+        harness.bloc,
+        onSave: ({required success}) => results.add(success),
+      )..localizations = AppLocalizationsEn();
+      final vault = await onlyVault();
+      harness.source.failWrite = true;
+      await ask('loginSave', {'save': '1', 'vault': vault});
+      expect(results, [false]);
+      harness.source.failWrite = false;
+      await ask('loginSave', {'save': '1', 'vault': vault});
+      expect(results, [false, true]);
+      // This is a question.
+      final known = await ask('loginSave', {
+        'save': '2',
+        'vault': vault,
+        'password': 'other',
+      });
+      final account =
+          (known!['accounts']! as List<Object?>).single!
+              as Map<Object?, Object?>;
+      expect(results, hasLength(2));
+      await ask('loginUpdate', {
+        'save': '2',
+        'password': 'other',
+        'handle': account['handle'],
+      });
+      expect(results, [false, true, true]);
+      for (final fails in [true, false]) {
+        harness.source.failWrite = fails;
+        final answer = await ask('loginUndo', {'save': '2'});
+        expect(answer!['outcome'], fails ? 'failed' : 'undone');
+        expect(results, hasLength(3));
+      }
+      // Without a password, as an example of an exception.
+      await ask('loginSave', {'vault': vault, 'password': null});
+      expect(results, [false, true, true, false]);
+    });
+
     group('a login which was just saved', () {
       final edited = <KdbxEntry>[];
       late String writtenTo;

@@ -27,7 +27,7 @@ export function readManifest() {
 // people sign in to. Only the help page on authpass.app may open pair.html.
 export function assemble(directory, manifest) {
   mkdirSync(directory);
-  const files = ['site.js', 'fields.js', 'profile.js', 'pair.html', 'pair.css',
+  const files = ['site.js', 'fields.js', 'profile.js', 'passkeys.js', 'webauthn.js', 'pair.html', 'pair.css',
     'pair.js', 'icon16.png', 'icon32.png', 'icon48.png', 'icon128.png'];
   for (const name of files) writeFileSync(join(directory, name), source(name));
   // An unpacked upgrade can start a cached worker against the new manifest.
@@ -77,7 +77,9 @@ function buildUnpacked(manifest, resource, extension, mode) {
   manifest.content_scripts = [{
     matches: manifest.host_permissions, js: ['site.js', 'fields.js', 'button.js'], run_at: 'document_end',
     all_frames: true,
-  }];
+  }, ...[['webauthn.js', 'MAIN'], ['passkeys.js', 'ISOLATED']].map(([script, world]) => ({
+    matches: manifest.host_permissions, js: [script], run_at: 'document_start', world,
+  }))];
   assemble(extension, manifest);
   writeFileSync(resource, key, { flag: 'wx' });
   console.log('chrome-extension://' + id + '/');

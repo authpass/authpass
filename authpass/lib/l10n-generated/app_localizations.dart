@@ -784,6 +784,12 @@ abstract class AppLocalizations {
   /// **'unlock access to the paired vaults for Chrome'**
   String get chromeUnlockReason;
 
+  /// What the system asks to confirm with Touch ID or Windows Hello, right after a click on AuthPass's button on a website. On a Mac it comes after 'AuthPass is trying to'.
+  ///
+  /// In en, this message translates to:
+  /// **'unlock the paired vaults for {origin}'**
+  String chromeUnlockForReason(String origin);
+
   /// Device verification for a Chrome fill for database
   ///
   /// In en, this message translates to:
@@ -2307,6 +2313,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn’t change suggestions in the keyboard.'**
   String get androidAutofillInlineFailed;
+
+  /// Switch in the Android autofill settings. After somebody signed in to another app or a website, Android then asks whether AuthPass should save the login.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer to save logins'**
+  String get androidOfferSave;
+
+  /// Below androidOfferSave. The new password is one that somebody changed for a login which is already saved.
+  ///
+  /// In en, this message translates to:
+  /// **'After you sign in to an app or website, Android asks whether AuthPass should save the login or your new password.'**
+  String get androidOfferSaveHelp;
+
+  /// Android could not change the preference androidOfferSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t change whether AuthPass offers to save logins.'**
+  String get androidOfferSaveFailed;
+
+  /// Shown once above the list of logins on Android, with a button to turn on androidOfferSave and one to dismiss this.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can save the logins you type into apps and websites.'**
+  String get androidOfferSaveNotice;
+
+  /// Button below androidOfferSaveNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get androidOfferSaveTurnOn;
 
   /// Per-database Android autofill switch. Applies to suggestions and manual search.
   ///
