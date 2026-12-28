@@ -58,6 +58,7 @@ import 'package:authpass/utils/predefined_icons.dart';
 import 'package:authpass/utils/secret_clipboard.dart';
 import 'package:authpass/utils/text_sort.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
+import 'package:autofill_service/autofill_service.dart';
 import 'package:built_collection/built_collection.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 // import 'package:collection/collection.dart' show IterableExtension;
@@ -420,6 +421,9 @@ class _PasswordListContentState extends State<PasswordListContent>
   bool? _autofillOn;
   bool? _dismissedAutofillSuggestion;
 
+  /// Whether somebody still has to hear that Android can offer to save logins.
+  bool _saveLoginsUndecided = false;
+
   @override
   void initState() {
     super.initState();
@@ -431,6 +435,7 @@ class _PasswordListContentState extends State<PasswordListContent>
     _updateAllEntries();
     widget.navigation?.addListener(_navigated);
     _kdbxBloc.offlineCopies.addListener(_offlineCopiesChanged);
+    AndroidPopupSession.offerSaveChanges.addListener(_updateAutofillPrefs);
     _filterFocusNode.addListener(cancelSearchFilterAction.updateEnabled);
     _updateAutofillPrefs();
     _updateAutofillMetadata();
@@ -457,6 +462,11 @@ class _PasswordListContentState extends State<PasswordListContent>
       return;
     }
     _autofillOn = await AutofillSwitch.isOn(context.read<KdbxBloc>());
+    _saveLoginsUndecided =
+        AndroidPopupSession.isLauncher &&
+        await AndroidPopupSession.offerSave() == null &&
+        // Android only asks for the service which fills logins.
+        await AutofillService().hasEnabledAutofillServices;
     _logger.fine('autofill enabled: $_autofillOn');
     if (!mounted) {
       return;
@@ -983,6 +993,7 @@ class _PasswordListContentState extends State<PasswordListContent>
     WidgetsBinding.instance.removeObserver(this);
     widget.navigation?.removeListener(_navigated);
     _kdbxBloc.offlineCopies.removeListener(_offlineCopiesChanged);
+    AndroidPopupSession.offerSaveChanges.removeListener(_updateAutofillPrefs);
     _actionsRegistration?.dispose();
     super.dispose();
   }
@@ -1473,6 +1484,36 @@ class _PasswordListContentState extends State<PasswordListContent>
     ];
   }
 
+  /// Only once, and only for whoever fills logins with AuthPass. To dismiss it
+  /// is no choice, so that a later version can still turn it on.
+  List<Widget>? _buildSaveLoginsNotice() {
+    if (!_saveLoginsUndecided || widget.appData.dismissedSaveLogins == true) {
+      return null;
+    }
+    final loc = AppLocalizations.of(context);
+    return [
+      Notice(
+        icon: AppIcons.save,
+        text: loc.androidOfferSaveNotice,
+        dismissText: loc.dismissAutofillSuggestionBannerButton,
+        onDismiss: () => context.read<AppDataBloc>().update(
+          (builder, data) => builder.dismissedSaveLogins = true,
+        ),
+        action: TextButton(
+          onPressed: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            if (!await AndroidPopupSession.setOfferSave(true)) {
+              messenger.showSnackBar(
+                SnackBar(content: Text(loc.androidOfferSaveFailed)),
+              );
+            }
+          },
+          child: Text(loc.androidOfferSaveTurnOn),
+        ),
+      ),
+    ];
+  }
+
   /// What to say while there is nothing in the list.
   List<String> _emptyTexts(AppLocalizations loc) {
     if (widget.isAutofillSelector || widget.picker != null) {
@@ -1556,6 +1597,9 @@ class _PasswordListContentState extends State<PasswordListContent>
         if (AndroidPopupSession.isLauncher) ...[
           ...?_buildBackupWarningBanners(),
           ...?_buildAutofillSuggestBanners(),
+          if (setup == null) ...[
+            ...?_buildSaveLoginsNotice(),
+          ],
         ] else ...[
           ...?_buildBackupWarningBanners() ?? _buildAutofillSuggestBanners(),
         ],
