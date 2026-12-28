@@ -504,7 +504,7 @@ AUTHPASS_TEST_UPGRADE=1 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" -
 flutter test test/autofill/autofill_page_test.dart test/autofill/chrome_frame_test.dart test/autofill/chrome_chooser_test.dart test/autofill/chrome_codes_test.dart test/autofill/chrome_new_login_test.dart test/autofill/chrome_pairing_test.dart test/autofill/chrome_presence_test.dart test/autofill/chrome_open_files_test.dart test/autofill/chrome_databases_test.dart test/autofill/chrome_windows_test.dart
 ```
 
-Keep `out` off `/tmp`. The folder and peer checks compare real paths and
+Keep `out` off `/tmp` and `/private/tmp`. The folder and peer checks compare real paths and
 reject its symbolic link. The app waits for drawn frames, so leave the Mac
 alone while a test runs.
 

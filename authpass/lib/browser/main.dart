@@ -129,6 +129,11 @@ Future<void> _serve(
       startDriver(
         demo,
         showSettings: () => visible.value = true,
+        // On a Mac, AuthPass hides after each request, and draws nothing then.
+        comeBack: Platform.isMacOS && _headed
+            ? () =>
+                  demoChannel.invokeMethod<void>('activate') // NON-NLS
+            : null,
         closeSample: closeSample,
         reopenSample: reopenSample,
       ),
