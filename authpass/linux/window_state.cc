@@ -9,6 +9,8 @@ typedef struct {
   gint width;
   gint height;
   gboolean is_maximized;
+  // Opens maximized, but isn't yet.
+  gboolean awaits_maximized;
 } WindowState;
 
 static gchar* get_file_name() {
@@ -55,13 +57,19 @@ static void on_size_allocate(GtkWidget* widget, GdkRectangle* allocation,
   if (gdk_window == nullptr) {
     return;
   }
+  const int now = gdk_window_get_state(gdk_window);
+  // While a window opens maximized, GNOME says for a moment that it isn't. Its
+  // size is wrong then, and would grow with each start.
+  if ((now & GDK_WINDOW_STATE_MAXIMIZED) != 0) {
+    state->awaits_maximized = FALSE;
+  }
   // Only the size it goes back to.
   const int chosen_by_desktop =
       GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN |
       GDK_WINDOW_STATE_TILED | GDK_WINDOW_STATE_TOP_TILED |
       GDK_WINDOW_STATE_RIGHT_TILED | GDK_WINDOW_STATE_BOTTOM_TILED |
       GDK_WINDOW_STATE_LEFT_TILED;
-  if ((gdk_window_get_state(gdk_window) & chosen_by_desktop) == 0) {
+  if (!state->awaits_maximized && (now & chosen_by_desktop) == 0) {
     gtk_window_get_size(GTK_WINDOW(widget), &state->width, &state->height);
   }
 }
@@ -90,6 +98,7 @@ void window_state_remember(GtkWindow* window, gint width, gint height) {
 
   gtk_window_set_default_size(window, state->width, state->height);
   if (state->is_maximized) {
+    state->awaits_maximized = TRUE;
     gtk_window_maximize(window);
   }
 
