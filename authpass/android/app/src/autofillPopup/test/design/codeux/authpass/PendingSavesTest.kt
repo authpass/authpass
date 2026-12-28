@@ -66,6 +66,9 @@ class PendingSavesTest {
 
         val calls = mutableListOf<Call>()
 
+        /** What it is told without an answer, and for which save. */
+        val told = mutableListOf<Pair<String, Any?>>()
+
         /** What the app's own lock asks for to go away. */
         var lock: Any? = null
         private var handler: BinaryMessenger.BinaryMessageHandler? = null
@@ -75,6 +78,10 @@ class PendingSavesTest {
             message!!.rewind()
             val call = StandardMethodCodec.INSTANCE.decodeMethodCall(message)
             if (call.method == "autoLock") lock = call.arguments
+            if (call.method in listOf("editLogin", "forgetLogin")) {
+                assertNull(callback)
+                told += call.method to (call.arguments as Map<*, *>)["save"]
+            }
             if (call.method.startsWith("login")) {
                 calls += Call(call.method, call.arguments as? Map<*, *>, callback!!)
             }
@@ -163,6 +170,25 @@ class PendingSavesTest {
     private fun gone(save: PendingSave) {
         assertNull(save.login)
         assertNull(app.saves.find(save.token))
+    }
+
+    // The switch
+
+    @Test
+    fun remembersWhetherSomebodyChose() {
+        openVault()
+        assertNull(dart.tell("offerSave", null))
+        assertFalse(app.offerSave)
+        for (on in listOf(false, true)) {
+            assertEquals(true, dart.tell("setOfferSave", on))
+            assertEquals(on, dart.tell("offerSave", null))
+            assertEquals(on, app.offerSave)
+        }
+        assertFalse(app.previews || app.inline)
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        idle(1)
+        assertEquals(false, dart.tell("setOfferSave", false))
+        assertTrue(app.offerSave)
     }
 
     // The way to "Saved"
@@ -516,6 +542,171 @@ class PendingSavesTest {
         assertEquals("2", dart.answer("loginSave", "saved")!!["vault"])
         assertTrue(shows(window, "Saved to Work"))
         assertFalse(app.vaultSaving)
+    }
+
+    // Undo and Edit
+
+    /** Up to the message that it is saved. */
+    private fun saved(): Pair<PendingSave, ActivityController<SaveActivity>> {
+        openVault()
+        val save = request()
+        val window = open(save)
+        isNew()
+        dart.answer("loginSave", "saved", "account" to account("a"))
+        assertTrue(shows(window, "Saved to Personal"))
+        assertFalse(shows(window, "Shop"))
+        return save to window
+    }
+
+    private fun offers(window: ActivityController<SaveActivity>) =
+        listOf(R.string.save_undo, R.string.save_edit, R.string.save_retry).filter { shows(window, it) }
+
+    @Test
+    fun aSavedLoginCanBeUndone() {
+        val (save, window) = saved()
+        assertEquals(listOf(R.string.save_undo, R.string.save_edit), offers(window))
+        click(window, R.string.save_undo)
+        assertTrue(app.vaultSaving)
+        assertTrue(shows(window, R.string.save_saving))
+        // Nobody can take that back.
+        assertFalse(save.close())
+        assertEquals(mapOf("save" to save.token), dart.answer("loginUndo", "undone"))
+        assertFalse(app.vaultSaving)
+        assertTrue(shows(window, R.string.save_undone))
+        assertEquals(emptyList<Int>(), offers(window))
+        assertEquals(emptyList<Pair<String, Any?>>(), dart.told)
+        idle(6)
+        assertTrue(window.get().isFinishing)
+        assertEquals(listOf("forgetLogin" to save.token), dart.told)
+        assertEquals(emptyList<Boolean>(), reports())
+        gone(save)
+    }
+
+    @Test
+    fun anUpdatedPasswordCanBeUndone() {
+        openVault()
+        val window = open(request())
+        isKnown(account("a"))
+        click(window, R.string.save_update)
+        dart.answer("loginUpdate", "saved", "account" to account("b"))
+        assertEquals(listOf(R.string.save_undo, R.string.save_edit), offers(window))
+        click(window, R.string.save_undo)
+        dart.answer("loginUndo", "undone")
+        assertTrue(shows(window, R.string.save_undone))
+    }
+
+    @Test
+    fun aFailedUndoShowsTheEntry() {
+        val (_, window) = saved()
+        // Without an answer the storage may have done it.
+        for (outcome in listOf("failed", null)) {
+            click(window, if (outcome == null) R.string.save_retry else R.string.save_undo)
+            dart.answer("loginUndo", outcome)
+            assertTrue(shows(window, R.string.save_undo_failed))
+            for (text in listOf("Shop", NAME, "Personal")) assertTrue(shows(window, text))
+            assertEquals(listOf(R.string.save_retry), offers(window))
+            assertFalse(app.vaultSaving)
+        }
+        // Somebody has to look at the entry.
+        idle(60)
+        assertFalse(window.get().isFinishing)
+        click(window, R.string.save_retry)
+        dart.answer("loginUndo", "undone")
+        assertTrue(shows(window, R.string.save_undone))
+        assertFalse(shows(window, "Shop"))
+        assertEquals(emptyList<Boolean>(), reports())
+    }
+
+    @Test
+    fun aLoginThatChangedIsNotUndone() {
+        val (_, window) = saved()
+        click(window, R.string.save_undo)
+        dart.answer("loginUndo", "changed", "message" to "reason")
+        assertTrue(shows(window, "reason"))
+        assertTrue(shows(window, "Shop"))
+        assertEquals(emptyList<Int>(), offers(window))
+        click(window, R.string.save_close)
+        assertTrue(window.get().isFinishing)
+        assertEquals(emptyList<Boolean>(), reports())
+    }
+
+    @Test
+    fun undoWaitsForNobody() {
+        val (_, window) = saved()
+        val other = request(typed(username = "other"))
+        isNew()
+        assertTrue(other.writing)
+        click(window, R.string.save_undo)
+        assertTrue(shows(window, R.string.save_undo_failed))
+        dart.answer("loginSave", "saved")
+        click(window, R.string.save_retry)
+        dart.answer("loginUndo", "undone")
+        assertTrue(shows(window, R.string.save_undone))
+    }
+
+    @Test
+    fun undoStaysWhileSomebodyTouchesTheWindow() {
+        val (_, window) = saved()
+        idle(7)
+        window.get().onUserInteraction()
+        idle(7)
+        assertFalse(window.get().isFinishing)
+        idle(2)
+        assertTrue(window.get().isFinishing)
+    }
+
+    @Test
+    fun nothingCanBeUndoneInAClosedVault() {
+        val (_, window) = saved()
+        dart.tell("open", false)
+        assertTrue(shows(window, "Saved to Personal"))
+        assertEquals(emptyList<Int>(), offers(window))
+        assertTrue(shows(window, R.string.save_close))
+    }
+
+    @Test
+    fun theLockHidesTheEntryOfAFailedUndo() {
+        val (_, window) = saved()
+        click(window, R.string.save_undo)
+        dart.answer("loginUndo", "failed")
+        dart.tell("open", false)
+        assertTrue(shows(window, R.string.save_undo_failed))
+        assertFalse(shows(window, "Shop"))
+        assertEquals(emptyList<Int>(), offers(window))
+    }
+
+    @Test
+    fun aVaultThatClosedAloneHidesItsEntry() {
+        val (_, window) = saved()
+        click(window, R.string.save_undo)
+        dart.answer("loginUndo", "closed")
+        assertTrue(shows(window, R.string.save_undo_failed))
+        for (text in listOf("Shop", NAME)) assertFalse(shows(window, text))
+        assertEquals(emptyList<Int>(), offers(window))
+    }
+
+    @Test
+    fun undoGoesOnWithoutItsWindow() {
+        for ((outcome, reported) in listOf("undone" to emptyList(), "failed" to listOf(true))) {
+            val (save, window) = saved()
+            click(window, R.string.save_undo)
+            window.get().finish()
+            window.pause().stop().destroy()
+            dart.answer("loginUndo", outcome)
+            // Without a window the login may still be there.
+            assertEquals(reported, reports())
+            gone(save)
+        }
+    }
+
+    @Test
+    fun editOpensAuthPass() {
+        val (save, window) = saved()
+        click(window, R.string.save_edit)
+        assertEquals(listOf("editLogin" to save.token, "forgetLogin" to save.token), dart.told)
+        assertEquals(MainActivity::class.java.name, shadowOf(window.get()).nextStartedActivity.component!!.className)
+        assertTrue(window.get().isFinishing)
+        gone(save)
     }
 
     /** It shows what is in the vault. */

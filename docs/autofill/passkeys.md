@@ -190,10 +190,14 @@ AutoFill is also excluded here.
 - The rules under [Shared core](#shared-core) apply, including saving before
   reporting success.
 
-**Settings.** Show a separate passkey status next to the AutoFill status, with
-a button that opens the system screen (`createSettingsPendingIntent()`).
-Existing users probably have to select AuthPass again after the update. Test
-this, and test Samsung's extra selection screens.
+**Settings.** A switch next to the one for AutoFill shows whether Android asks
+AuthPass for passkeys. Android stores the two apart. Whoever chose AuthPass as
+the preferred service before it had passkeys only has AutoFill, and the page of
+Android has no switch for the preferred service. Choosing AuthPass again turns on
+both (tested on 2026-12-28 on the A54, Android 17). Android opens that list only
+for an app which isn't the current AutoFill service, so `AndroidPasskeySwitch`
+explains it, turns AutoFill off and then asks for AuthPass. A notice in the list
+of entries suggests it if a vault has passkeys.
 
 **Prototype results** (2026-12-24, Android 16 emulator, Chrome 128, a separate
 test app on the branch `claude/passkey-android-probe`)
@@ -316,6 +320,9 @@ test app on the branch `claude/passkey-android-probe`)
 - Passkeys in Chrome also work without **Autofill using another service** and
   without AuthPass as the preferred service. Being turned on under *Additional
   services* is enough (tested on Android 16).
+- Scanning the QR code of a browser on a computer works, too. Google Play services
+  ask like a browser, and a locked AuthPass is offered as "Unlock AuthPass" (A54,
+  Android 17, Chrome on a Mac, 2026-12-28).
 - Brave 1.101 does need **Autofill using another service**. With its default
   settings, Google's dialog offers only security keys and other devices when
   creating a passkey, and there is no way to AuthPass.
@@ -617,8 +624,23 @@ only after a short moment, and none of them reacts to Enter by itself.
 | Challenge | 16 to 1024 bytes | longer or shorter |
 | Whole request | up to 12 KB | longer |
 
+**Whether a website offers passkeys.** Many websites first ask Chrome whether this
+computer has its own place for them. Without Windows Hello, and on Linux, Chrome
+says no, and they may never show their button. On approved websites the script
+therefore answers yes to `isUserVerifyingPlatformAuthenticatorAvailable`, and to the
+two entries of `getClientCapabilities` about the same (`passkeyPlatformAuthenticator`
+and `userVerifyingPlatformAuthenticator`). All other answers stay those of Chrome, also
+an error. It says yes even if AuthPass isn't open, because the website asks before any
+click. If another extension has locked `navigator.credentials`, the script changes nothing.
+
+This has a price. If AuthPass is closed or busy, the request goes to Chrome, which
+offers a phone or a security key. If the website insists on a passkey of this computer
+(`platform`), Chrome probably has nothing to offer and the request fails. And a website
+that asks without a click once it hears yes gets Chrome's window right away. Try both
+by hand on Linux.
+
 **What a website can notice.** Every approved website can tell that AuthPass is there,
-from the replaced functions and from the focus moving away. The older rule kept them off
+from the replaced functions, their answers and the focus moving away. The older rule kept them off
 until the vault holds a first passkey. It no longer applies: nobody could create the
 first one, and it would tell something about the vault.
 

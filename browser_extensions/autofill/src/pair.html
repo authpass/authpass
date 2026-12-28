@@ -24,6 +24,7 @@
         </div>
         <p id="pin" hidden>To keep AuthPass in view, click the puzzle piece in Chrome’s toolbar, then the pin next to AuthPass.</p>
         <div class="actions">
+          <button id="open" hidden>Open AuthPass</button>
           <button id="pair" hidden disabled>Compare codes</button>
           <a hidden>Open test page <span aria-hidden="true">→</span></a>
           <a id="get" href="https://authpass.app/docs/chrome-autofill/#download" target="_blank" hidden>Get AuthPass <span aria-hidden="true">→</span></a>
@@ -79,6 +80,15 @@
         </form>
         <ul id="sites" aria-label="Sites with field buttons"></ul>
       </div>
+      <div id="passkeys" hidden>
+        <h3>Passkeys</h3>
+        <p>On the same websites, AuthPass offers your passkeys when you sign in with one. You can still use
+          a passkey from somewhere else.</p>
+        <div id="chrome-passkeys" hidden>
+          <p id="chrome-passkeys-help">AuthPass doesn’t ask on these websites. Chrome handles their passkeys:</p>
+          <ul aria-labelledby="chrome-passkeys-help"></ul>
+        </div>
+      </div>
       <p>You choose each login in AuthPass, whichever way you ask for it. To stop filling on websites,
         turn off <b>Fill logins on websites</b> there.</p>
     </aside>
@@ -89,7 +99,7 @@
       <p>This extension needs the AuthPass desktop app, version 1.10.0 or later.
         <a href="https://authpass.app/docs/chrome-autofill/#download" target="_blank">Get AuthPass</a></p>
       <p>Open a vault in AuthPass. Choose <b>Settings → AutoFill → Pair Chrome</b>.
-        Then click <b>Compare codes</b> here. In AuthPass 1.10.0, choose
+        The code to compare then appears here, or click <b>Compare codes</b>. In AuthPass 1.10.0, choose
         <b>Preferences → Chrome autofill</b> instead.</p>
       <p>On Windows 11 you’ll need Windows Hello, and Chrome installed for all users in
         C:\Program Files.</p>
@@ -107,7 +117,9 @@
         and sends its origin and the requested fields to the desktop app. If the form is in an embedded page,
         it also sends the origins of the pages around it. Only the login details you approve
         or the current one-time code go into the form. Where you turned on the button in login fields, the extension
-        looks for empty sign-in and one-time code fields on each page. It tells AuthPass nothing about the page until you click the button. The extension never submits the form or sends data to an analytics service.</p>
+        looks for empty sign-in and one-time code fields on each page. It tells AuthPass nothing about the page until you click the button. If AuthPass handles passkeys
+        on this computer, the extension also sends it the website’s request for a passkey, right after you clicked something on the page. The passkey itself never
+        leaves AuthPass, only the proof that signs you in. The extension never submits the form or sends data to an analytics service.</p>
     </details>
   </footer>
   <script src="site.js"></script>

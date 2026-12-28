@@ -43,6 +43,10 @@ class PreferencesScreen extends HookWidget {
     builder: (context) => PreferencesScreen(initialPage: page),
   );
 
+  /// The page which Android asked for, while AuthPass may still be opening its
+  /// vaults.
+  static Route<void>? fromSystem;
+
   static const _overviewWidth = 280.0;
 
   /// From here a page has as much room beside the overview as on a phone.

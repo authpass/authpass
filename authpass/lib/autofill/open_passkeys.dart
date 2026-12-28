@@ -77,6 +77,16 @@ class OpenPasskeys {
     }
   }
 
+  /// Whether any of the [files] has a passkey. Reads no private key.
+  static bool isAnyIn(Iterable<KdbxFile> files) => files
+      .expand((file) => file.body.rootGroup.getAllEntries())
+      .any(
+        (entry) =>
+            !entry.isRemovedByMerge &&
+            !entry.isInRecycleBin() &&
+            (plain(entry, KdbxPasskey.relyingParty)?.isNotEmpty ?? false),
+      );
+
   /// Creates a passkey in a new entry of [vault] and saves it. The user must
   /// have agreed and been verified, because the outcome tells the site whether
   /// it is known here.

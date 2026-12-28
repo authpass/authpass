@@ -313,6 +313,12 @@ class Analytics {
           'mirror',
           params['success'] == true ? 'success' : 'failure',
         );
+      case 'autofillSave':
+        _send(
+          'autofill',
+          'save',
+          params['success'] == true ? 'saved' : 'failed',
+        );
       case 'autofillFilter':
         _send(
           'autofill',
@@ -617,6 +623,9 @@ abstract class AnalyticsEvents implements AnalyticsEventStubs {
   });
 
   void trackAutofillFilter({required bool matched});
+
+  /// Saving a login or a new password from another app or a website.
+  void trackAutofillSave({required bool success});
 
   void trackAutofillSelect();
 

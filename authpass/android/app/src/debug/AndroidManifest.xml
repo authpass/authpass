@@ -3,10 +3,4 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
-    <application>
-        <!-- adb has this permission, and an app only if adb or the system gives it. -->
-        <receiver android:name=".OfferSaveReceiver"
-            android:exported="true"
-            android:permission="android.permission.DUMP" />
-    </application>
 </manifest>

@@ -460,6 +460,16 @@
   "@chromeUnlockReason": {
     "description": "Device verification for a Chrome fill for unlock reason"
   },
+  "chromeUnlockForReason": "unlock the paired vaults for {origin}",
+  "@chromeUnlockForReason": {
+    "description": "What the system asks to confirm with Touch ID or Windows Hello, right after a click on AuthPass's button on a website. On a Mac it comes after 'AuthPass is trying to'.",
+    "placeholders": {
+      "origin": {
+        "type": "String",
+        "example": "https://example.com"
+      }
+    }
+  },
   "chromeDatabase": "Vault",
   "@chromeDatabase": {
     "description": "Device verification for a Chrome fill for database"
@@ -1328,6 +1338,16 @@
   "@androidAutofillInlineHelp": {"description": "Below androidAutofillInline. Some keyboards ask for suggestions but do not show them."},
   "androidAutofillInlineFailed": "Couldn’t change suggestions in the keyboard.",
   "@androidAutofillInlineFailed": {"description": "Android could not change the preference androidAutofillInline."},
+  "androidOfferSave": "Offer to save logins",
+  "@androidOfferSave": {"description": "Switch in the Android autofill settings. After somebody signed in to another app or a website, Android then asks whether AuthPass should save the login."},
+  "androidOfferSaveHelp": "After you sign in to an app or website, Android asks whether AuthPass should save the login or your new password.",
+  "@androidOfferSaveHelp": {"description": "Below androidOfferSave. The new password is one that somebody changed for a login which is already saved."},
+  "androidOfferSaveFailed": "Couldn’t change whether AuthPass offers to save logins.",
+  "@androidOfferSaveFailed": {"description": "Android could not change the preference androidOfferSave."},
+  "androidOfferSaveNotice": "AuthPass can save the logins you type into apps and websites.",
+  "@androidOfferSaveNotice": {"description": "Shown once above the list of logins on Android, with a button to turn on androidOfferSave and one to dismiss this."},
+  "androidOfferSaveTurnOn": "Turn on",
+  "@androidOfferSaveTurnOn": {"description": "Button below androidOfferSaveNotice."},
   "androidAutofillVault": "Include this vault in Android autofill suggestions and Search AuthPass.",
   "@androidAutofillVault": {"description": "Per-database Android autofill switch. Applies to suggestions and manual search."},
   "autofillExcludedVault": "Autofill is off for this vault. Open it in AuthPass to change that setting.",
@@ -1719,6 +1739,18 @@
   "@saveLoginUpdate": {
     "description": "Button in the Android window that saves a login. It replaces the password of the entry shown above."
   },
+  "saveLoginUndone": "Undone",
+  "@saveLoginUndone": {
+    "description": "Android window after somebody saved a login or updated its password, and then took that back."
+  },
+  "saveLoginUndoFailed": "AuthPass couldn’t undo this. Check this login in your vault.",
+  "@saveLoginUndoFailed": {
+    "description": "Android window after a login was saved, when taking that back failed. It can have worked although an error was reported. Below are the title, username and vault of the login."
+  },
+  "saveLoginUndoChanged": "This login was changed meanwhile, so AuthPass left it as it is.",
+  "@saveLoginUndoChanged": {
+    "description": "Like saveLoginUndoFailed, if somebody changed the login after it was saved, for example on another device."
+  },
   "saveLoginNoUsername": "AuthPass found no username. Without one, it can’t suggest this login in forms that ask for one.",
   "@saveLoginNoUsername": {
     "description": "Android window above a field for the username. The login is saved without it if the user chooses saveLoginWithout."
@@ -1915,9 +1947,41 @@
   "@androidPasskeysOn": {
     "description": "Status in Android autofill settings when AuthPass is turned on as a passkey provider."
   },
-  "androidPasskeysOff": "Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your vaults.",
+  "androidPasskeysOff": "Turn this on to sign in with passkeys from your vaults.",
   "@androidPasskeysOff": {
-    "description": "Status in Android autofill settings when AuthPass is not turned on as a passkey provider. Tapping opens the setting."
+    "description": "Status in Android autofill settings when AuthPass is not turned on as a passkey provider. Beside a switch."
+  },
+  "androidPasskeysChooseTitle": "Choose AuthPass once more",
+  "@androidPasskeysChooseTitle": {
+    "description": "Title of a message on Android. AuthPass is chosen for AutoFill already, but passkeys only work after choosing it again in the list of Android."
+  },
+  "androidPasskeysChooseBody": "Android uses AuthPass for passwords, but not for passkeys yet. Choose AuthPass again in the list that opens now, and it is on for both. If you go back without choosing it, AutoFill stays off.",
+  "@androidPasskeysChooseBody": {
+    "description": "Explains what to do in the settings of Android, which open next."
+  },
+  "androidPasskeysChooseContinue": "Continue",
+  "@androidPasskeysChooseContinue": {
+    "description": "Button which opens the list of AutoFill services in the settings of Android."
+  },
+  "androidPasskeysNotChosen": "AuthPass wasn’t chosen, so Android doesn’t use it for AutoFill now. You can turn it on again in the AutoFill settings.",
+  "@androidPasskeysNotChosen": {
+    "description": "Message after somebody came back from the settings of Android without choosing AuthPass."
+  },
+  "androidPasskeysStillOff": "Android uses AuthPass for passwords, but still not for passkeys. Look for AuthPass in Android’s settings for passwords and passkeys.",
+  "@androidPasskeysStillOff": {
+    "description": "Message after somebody chose AuthPass in the settings of Android, but only AutoFill is on. Some versions of Android may turn on passkeys separately."
+  },
+  "passkeySuggestion": "Your vault has passkeys, but Android doesn’t ask AuthPass for them yet.",
+  "@passkeySuggestion": {
+    "description": "Notice above the list of entries on Android."
+  },
+  "passkeySuggestionAction": "Turn on passkeys",
+  "@passkeySuggestionAction": {
+    "description": "Button of the notice that Android doesn't ask AuthPass for passkeys."
+  },
+  "passkeySuggestionDismiss": "Don’t show this again",
+  "@passkeySuggestionDismiss": {
+    "description": "Tooltip of the button which closes the notice about passkeys."
   },
   "copiedToClipboard": "Copied to clipboard.",
   "@copiedToClipboard": {

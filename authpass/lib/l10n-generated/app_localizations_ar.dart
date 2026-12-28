@@ -391,6 +391,11 @@ class AppLocalizationsAr extends AppLocalizations {
       'unlock access to the paired vaults for Chrome';
 
   @override
+  String chromeUnlockForReason(String origin) {
+    return 'unlock the paired vaults for $origin';
+  }
+
+  @override
   String get chromeDatabase => 'Vault';
 
   @override
@@ -1337,6 +1342,24 @@ class AppLocalizationsAr extends AppLocalizations {
       'Couldn’t change suggestions in the keyboard.';
 
   @override
+  String get androidOfferSave => 'Offer to save logins';
+
+  @override
+  String get androidOfferSaveHelp =>
+      'After you sign in to an app or website, Android asks whether AuthPass should save the login or your new password.';
+
+  @override
+  String get androidOfferSaveFailed =>
+      'Couldn’t change whether AuthPass offers to save logins.';
+
+  @override
+  String get androidOfferSaveNotice =>
+      'AuthPass can save the logins you type into apps and websites.';
+
+  @override
+  String get androidOfferSaveTurnOn => 'Turn on';
+
+  @override
   String get androidAutofillVault =>
       'Include this vault in Android autofill suggestions and Search AuthPass.';
 
@@ -1666,6 +1689,17 @@ class AppLocalizationsAr extends AppLocalizations {
   String get saveLoginUpdate => 'Update password';
 
   @override
+  String get saveLoginUndone => 'Undone';
+
+  @override
+  String get saveLoginUndoFailed =>
+      'AuthPass couldn’t undo this. Check this login in your vault.';
+
+  @override
+  String get saveLoginUndoChanged =>
+      'This login was changed meanwhile, so AuthPass left it as it is.';
+
+  @override
   String get saveLoginNoUsername =>
       'AuthPass found no username. Without one, it can’t suggest this login in forms that ask for one.';
 
@@ -1823,7 +1857,35 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get androidPasskeysOff =>
-      'Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your vaults.';
+      'Turn this on to sign in with passkeys from your vaults.';
+
+  @override
+  String get androidPasskeysChooseTitle => 'Choose AuthPass once more';
+
+  @override
+  String get androidPasskeysChooseBody =>
+      'Android uses AuthPass for passwords, but not for passkeys yet. Choose AuthPass again in the list that opens now, and it is on for both. If you go back without choosing it, AutoFill stays off.';
+
+  @override
+  String get androidPasskeysChooseContinue => 'Continue';
+
+  @override
+  String get androidPasskeysNotChosen =>
+      'AuthPass wasn’t chosen, so Android doesn’t use it for AutoFill now. You can turn it on again in the AutoFill settings.';
+
+  @override
+  String get androidPasskeysStillOff =>
+      'Android uses AuthPass for passwords, but still not for passkeys. Look for AuthPass in Android’s settings for passwords and passkeys.';
+
+  @override
+  String get passkeySuggestion =>
+      'Your vault has passkeys, but Android doesn’t ask AuthPass for them yet.';
+
+  @override
+  String get passkeySuggestionAction => 'Turn on passkeys';
+
+  @override
+  String get passkeySuggestionDismiss => 'Don’t show this again';
 
   @override
   String get copiedToClipboard => 'Copied to clipboard.';

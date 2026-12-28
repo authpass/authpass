@@ -1,3 +1,4 @@
+import 'package:authpass/autofill/android_passkey_switch.dart';
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -22,6 +23,7 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
   bool? _enabled;
   bool? _previews;
   bool? _inline;
+  bool? _offerSave;
   bool? _passkeys;
   List<({String package, String? name})> _allowed = [];
   bool _checking = true;
@@ -63,6 +65,9 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
     }
     final previews = await AndroidPopupSession.previews();
     final inline = await AndroidPopupSession.inline();
+    final offerSave = AndroidPopupSession.isLauncher
+        ? await AndroidPopupSession.offerSave()
+        : null;
     final passkeys = await AndroidPopupSession.passkeyStatus();
     final allowed = AndroidPopupSession.isLauncher
         ? await AndroidPopupSession.allowedApps()
@@ -81,6 +86,7 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
       _enabled = enabled;
       _previews = previews;
       _inline = inline;
+      _offerSave = offerSave;
       _passkeys = passkeys;
       _allowed = allowed;
       _browsers = browsers;
@@ -193,16 +199,17 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
           ),
         ],
         if (_passkeys case final enabled?) ...[
-          ListTile(
-            leading: const Icon(AppIcons.key),
+          SwitchListTile(
+            secondary: const Icon(AppIcons.key),
             title: Text(loc.passkeys),
             subtitle: Text(
               enabled ? loc.androidPasskeysOn : loc.androidPasskeysOff,
             ),
-            trailing: const Icon(AppIcons.open),
-            onTap: () async {
-              if (!await AndroidPopupSession.openPasskeySettings()) {
-                _settingsFailed();
+            value: enabled,
+            onChanged: (enable) async {
+              await AndroidPasskeySwitch.change(context, enable: enable);
+              if (mounted) {
+                await _refresh();
               }
             },
           ),
@@ -240,6 +247,24 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
               if (!saved) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text(loc.androidAutofillInlineFailed)),
+                );
+              }
+              await _refresh();
+            },
+          ),
+          SwitchListTile(
+            secondary: const Icon(AppIcons.save),
+            title: Text(loc.androidOfferSave),
+            subtitle: Text(loc.androidOfferSaveHelp),
+            value: _offerSave == true,
+            onChanged: (value) async {
+              final saved = await AndroidPopupSession.setOfferSave(value);
+              if (!context.mounted) {
+                return;
+              }
+              if (!saved) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(loc.androidOfferSaveFailed)),
                 );
               }
               await _refresh();

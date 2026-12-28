@@ -784,6 +784,12 @@ abstract class AppLocalizations {
   /// **'unlock access to the paired vaults for Chrome'**
   String get chromeUnlockReason;
 
+  /// What the system asks to confirm with Touch ID or Windows Hello, right after a click on AuthPass's button on a website. On a Mac it comes after 'AuthPass is trying to'.
+  ///
+  /// In en, this message translates to:
+  /// **'unlock the paired vaults for {origin}'**
+  String chromeUnlockForReason(String origin);
+
   /// Device verification for a Chrome fill for database
   ///
   /// In en, this message translates to:
@@ -2308,6 +2314,36 @@ abstract class AppLocalizations {
   /// **'Couldn’t change suggestions in the keyboard.'**
   String get androidAutofillInlineFailed;
 
+  /// Switch in the Android autofill settings. After somebody signed in to another app or a website, Android then asks whether AuthPass should save the login.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer to save logins'**
+  String get androidOfferSave;
+
+  /// Below androidOfferSave. The new password is one that somebody changed for a login which is already saved.
+  ///
+  /// In en, this message translates to:
+  /// **'After you sign in to an app or website, Android asks whether AuthPass should save the login or your new password.'**
+  String get androidOfferSaveHelp;
+
+  /// Android could not change the preference androidOfferSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t change whether AuthPass offers to save logins.'**
+  String get androidOfferSaveFailed;
+
+  /// Shown once above the list of logins on Android, with a button to turn on androidOfferSave and one to dismiss this.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can save the logins you type into apps and websites.'**
+  String get androidOfferSaveNotice;
+
+  /// Button below androidOfferSaveNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get androidOfferSaveTurnOn;
+
   /// Per-database Android autofill switch. Applies to suggestions and manual search.
   ///
   /// In en, this message translates to:
@@ -2869,6 +2905,24 @@ abstract class AppLocalizations {
   /// **'Update password'**
   String get saveLoginUpdate;
 
+  /// Android window after somebody saved a login or updated its password, and then took that back.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone'**
+  String get saveLoginUndone;
+
+  /// Android window after a login was saved, when taking that back failed. It can have worked although an error was reported. Below are the title, username and vault of the login.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t undo this. Check this login in your vault.'**
+  String get saveLoginUndoFailed;
+
+  /// Like saveLoginUndoFailed, if somebody changed the login after it was saved, for example on another device.
+  ///
+  /// In en, this message translates to:
+  /// **'This login was changed meanwhile, so AuthPass left it as it is.'**
+  String get saveLoginUndoChanged;
+
   /// Android window above a field for the username. The login is saved without it if the user chooses saveLoginWithout.
   ///
   /// In en, this message translates to:
@@ -3127,11 +3181,59 @@ abstract class AppLocalizations {
   /// **'Android can sign in with passkeys from your vaults and save new ones.'**
   String get androidPasskeysOn;
 
-  /// Status in Android autofill settings when AuthPass is not turned on as a passkey provider. Tapping opens the setting.
+  /// Status in Android autofill settings when AuthPass is not turned on as a passkey provider. Beside a switch.
   ///
   /// In en, this message translates to:
-  /// **'Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your vaults.'**
+  /// **'Turn this on to sign in with passkeys from your vaults.'**
   String get androidPasskeysOff;
+
+  /// Title of a message on Android. AuthPass is chosen for AutoFill already, but passkeys only work after choosing it again in the list of Android.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose AuthPass once more'**
+  String get androidPasskeysChooseTitle;
+
+  /// Explains what to do in the settings of Android, which open next.
+  ///
+  /// In en, this message translates to:
+  /// **'Android uses AuthPass for passwords, but not for passkeys yet. Choose AuthPass again in the list that opens now, and it is on for both. If you go back without choosing it, AutoFill stays off.'**
+  String get androidPasskeysChooseBody;
+
+  /// Button which opens the list of AutoFill services in the settings of Android.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get androidPasskeysChooseContinue;
+
+  /// Message after somebody came back from the settings of Android without choosing AuthPass.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass wasn’t chosen, so Android doesn’t use it for AutoFill now. You can turn it on again in the AutoFill settings.'**
+  String get androidPasskeysNotChosen;
+
+  /// Message after somebody chose AuthPass in the settings of Android, but only AutoFill is on. Some versions of Android may turn on passkeys separately.
+  ///
+  /// In en, this message translates to:
+  /// **'Android uses AuthPass for passwords, but still not for passkeys. Look for AuthPass in Android’s settings for passwords and passkeys.'**
+  String get androidPasskeysStillOff;
+
+  /// Notice above the list of entries on Android.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vault has passkeys, but Android doesn’t ask AuthPass for them yet.'**
+  String get passkeySuggestion;
+
+  /// Button of the notice that Android doesn't ask AuthPass for passkeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on passkeys'**
+  String get passkeySuggestionAction;
+
+  /// Tooltip of the button which closes the notice about passkeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Don’t show this again'**
+  String get passkeySuggestionDismiss;
 
   /// Snackbar text when copying text to clipboard.
   ///
