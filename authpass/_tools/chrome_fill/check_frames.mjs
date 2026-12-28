@@ -82,7 +82,12 @@ async function withExtension(name, hosts, args, run) {
     await worker(`{
       globalThis.asked = [];
       profileStore = async () => ({});
-      signedRequest = async (_, step, origin, nonce, run, above) => { asked.push({ step, origin, above }); return { step }; };
+      signedRequest = async (_, step, origin, nonce, run, above, options) => {
+        asked.push({ step, origin, above, options });
+        return { step };
+      };
+      // The extension also asks for this a second after each fill.
+      pairingStatus = async () => ({ paired: true, locked: false, newLogin: true });
       openReply = async (_, { step }) => step === 'code' ? { code: '012345' } : { username: 'sam', password: 'demo' };
       chrome.runtime.connectNative = () => ({
         onDisconnect: { addListener() {} }, postMessage() {}, disconnect() {},
@@ -169,6 +174,19 @@ async function everywhere({ worker, tab, visit, start, read, values, product }) 
   await start();
   await until('page itself', () => worker('asked.length'));
   assert.deepEqual(await worker('asked'), [{ step: 'both', origin: top }]);
+
+  await visit(inside(top));
+  await tab('Runtime.evaluate', { expression: `document.body.insertAdjacentHTML('beforeend',
+    '<form method="post"><input type="email" autocomplete="username">' +
+    '<input type="password" autocomplete="new-password" maxlength="20">'.repeat(2) + '</form>')` });
+  await start();
+  await until('sign-up form', () => worker('asked.length'));
+  assert.deepEqual(await worker('asked'),
+    [{ step: 'new-login', origin: top, options: '{"username":"","maxLength":20}' }]);
+  await worker('answer()');
+  await until('end of the sign-up form', idle);
+  assert.equal((await values()).trim(), 'sam,demo,demo');
+  console.log('Asked for a new login on a sign-up form and filled both passwords');
 
   const nested = page(top, page(sso, accounts + '/'));
   const go = (index, change) => worker(`chrome.webNavigation.getAllFrames({ tabId: pending.tab.id }).then(frames =>

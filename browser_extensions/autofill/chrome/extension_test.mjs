@@ -361,16 +361,19 @@ async function testWorker(manifest = readManifest()) {
     navigate: frameId => navigating({ tabId: tab.id, frameId }),
     // A page of this frame asks, as Chrome describes it. Resolves to a
     // function that delivers the answer of AuthPass to the page.
-    async asks(frameId, name = 'field:both', change = {}) {
+    // The page sends options right after it connected.
+    async asks(frameId, name = 'field:both', change = {}, options) {
       const { documentId, documentLifecycle, url } = frames.find(it => it.frameId === frameId);
-      let deliver;
+      let deliver, send;
       const got = [];
       host.onMessage = { addListener(callback) { deliver = callback; } };
       profile.stored = {};
       profile.answer = { username: 'sam', password: 'demo' };
-      await connected({ name, disconnect() {}, postMessage: message => got.push(message),
-        onDisconnect: event, onMessage: event,
+      const asked = connected({ name, disconnect() {}, postMessage: message => got.push(message),
+        onDisconnect: event, onMessage: { addListener(callback) { send = callback; } },
         sender: { tab, frameId, documentId, documentLifecycle, url, origin: new URL(url).origin, ...change } });
+      if (options !== undefined) send?.(options);
+      await asked;
       return async () => {
         await deliver?.({});
         return got[0];
@@ -770,6 +773,64 @@ test('an AuthPass that cannot fill embedded pages asks for an update, but only f
   assert.equal(await refuse(1, { frames: true }), null);
   assert.equal(profile.opened, 0);
   assert.equal(await refuse(1, {}), 'old-app-frame');
+  assert.equal(profile.opened, 1);
+});
+
+// A worker that may ask for a new login on the page in its tab.
+async function signUpWorker(status) {
+  const it = await testWorker({ ...readManifest(), host_permissions: ['https://login.example.com/*'] });
+  it.frames[0].url = it.tab.url = 'https://login.example.com:8443/';
+  it.profile.status = { paired: true, locked: false, ...status };
+  return it;
+}
+
+test('a new login goes to AuthPass with what the page says about it', async () => {
+  const login = { username: 'sam', password: 'demo' };
+  for (const [options, answer, wrong] of [
+    ['{"username":"","maxLength":20}', login, { password: 'demo' }],
+    ['{"username":"sam@example.com"}', { password: 'demo' }, login],
+    ['{}', { password: 'demo' }, login],
+  ]) {
+    for (const reply of [answer, wrong, {}, { username: 'sam' }]) {
+      const { asks, signed, profile } = await signUpWorker({ newLogin: true });
+      const deliver = await asks(0, 'field:new-login', {}, options);
+      assert.deepEqual(signed, [{ step: 'new-login', origin: 'https://login.example.com:8443', above: undefined, options }]);
+      profile.answer = reply;
+      assert.deepEqual(await deliver(), reply === answer ? answer : undefined, options);
+      assert.equal(profile.opened, 0);
+    }
+  }
+});
+
+test('an AuthPass that cannot save new logins is asked for nothing but an update', async () => {
+  for (const status of [{}, { newLogin: 'yes' }]) {
+    const { asks, ask, signed, active, profile } = await signUpWorker(status);
+    await asks(0, 'field:new-login', {}, '{"username":"sam@example.com"}');
+    assert.deepEqual(signed, []);
+    assert(!active());
+    assert.equal(ask('notice'), 'old-app-new-login');
+    assert.equal(profile.opened, 1);
+    assert.match(profile.title, /Update AuthPass/);
+  }
+  // It still fills every form that it did before.
+  const { asks, signed } = await signUpWorker({});
+  assert.deepEqual(await (await asks(0))(), { username: 'sam', password: 'demo' });
+  assert.deepEqual(signed, [{ step: 'both', origin: 'https://login.example.com:8443', above: undefined }]);
+});
+
+test('a new login needs a description and an AuthPass that answers', async () => {
+  for (const options of [true, false, null, { username: '' }]) {
+    const { asks, signed, active, profile } = await signUpWorker({ newLogin: true });
+    await asks(0, 'field:new-login', {}, options);
+    assert.deepEqual(signed, [], JSON.stringify(options));
+    assert(!active());
+    assert.equal(profile.opened, 0);
+  }
+  const { asks, signed, active, profile } = await signUpWorker();
+  profile.status = undefined;
+  await asks(0, 'field:new-login', {}, '{}');
+  assert.deepEqual(signed, []);
+  assert(!active());
   assert.equal(profile.opened, 1);
 });
 

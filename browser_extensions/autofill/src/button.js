@@ -70,7 +70,8 @@ if (embeddable() && !chrome.extension.inIncognitoContext &&
     if (field === target && button.isConnected) return position();
     hide();
     field = target;
-    button.title = login.code ? 'Choose a one-time code in AuthPass' : 'Choose a login in AuthPass';
+    button.title = login.code ? 'Choose a one-time code in AuthPass'
+      : login.step === 'new-login' ? 'Create a login in AuthPass' : 'Choose a login in AuthPass';
     button.setAttribute('aria-label', button.title);
     position();
     if (!field) return;

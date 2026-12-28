@@ -93,6 +93,11 @@ Used to identify the document that asked for a login and to cancel the request i
 | Web history | The origin of the page goes to the local app when the user requests a login, and for a form in an embedded page also the origins of the pages around it. The extension does not store it. AuthPass saves it in the user's own database only when they create a login or remember the website. |
 | Website content | The extension looks for sign-in and one-time code fields on the current page, and on every page the user allows for the button in login fields. |
 
+With new logins on sign-up forms, which come after 0.8.0, the categories stay the
+same. Mention sign-up forms in the justifications for native messaging,
+`activeTab` and scripting. Say under the first category that the username already
+in such a form goes to the local app when the user asks for a new login.
+
 The extension sends all of it only to AuthPass on the same computer. A login
 or website the user saves there goes wherever they keep that database, which
 can be cloud storage. Compare these answers with the
