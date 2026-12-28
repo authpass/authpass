@@ -82,7 +82,13 @@ async function withExtension(name, hosts, args, run) {
     await worker(`{
       globalThis.asked = [];
       profileStore = async () => ({});
-      signedRequest = async (_, step, origin, nonce, run, above) => { asked.push({ step, origin, above }); return { step }; };
+      discoverRun = async () => 'run';
+      signedRequest = async (_, step, origin, nonce, run, above, options) => {
+        asked.push({ step, origin, above, options });
+        return { step };
+      };
+      // The extension also asks for this a second after each fill.
+      pairingStatus = async () => ({ paired: true, locked: false, newLogin: true });
       openReply = async (_, { step }) => step === 'code' ? { code: '012345' } : { username: 'sam', password: 'demo' };
       chrome.runtime.connectNative = () => ({
         onDisconnect: { addListener() {} }, postMessage() {}, disconnect() {},
@@ -169,6 +175,62 @@ async function everywhere({ worker, tab, visit, start, read, values, product }) 
   await start();
   await until('page itself', () => worker('asked.length'));
   assert.deepEqual(await worker('asked'), [{ step: 'both', origin: top }]);
+
+  const signUp = `
+    '<form method="post"><input type="email" autocomplete="username">' +
+    '<input type="password" autocomplete="new-password" maxlength="20">'.repeat(2) + '</form>'`;
+  const addSignUp = () => tab('Runtime.evaluate',
+    { expression: `document.body.insertAdjacentHTML('beforeend', ${signUp})` });
+  // Replaces the form of an embedded page, once Chrome has loaded that.
+  const embedSignUp = origin => until('embedded sign-up form', () => worker(`(async () => {
+    const [{ id }] = await chrome.tabs.query({ active: true });
+    const frame = (await framesIn({ id })).find(it => it.frameId && it.url.startsWith('${origin}'));
+    if (!frame) return false;
+    const [{ result }] = await chrome.scripting.executeScript({
+      target: { tabId: id, documentIds: [frame.documentId] },
+      func: html => {
+        if (!document.querySelector('form')) return false;
+        document.body.innerHTML = html;
+        return true;
+      },
+      args: [${signUp}],
+    });
+    return result;
+  })()`));
+  // A login or code comes first, also from an embedded page.
+  for (const [name, url, expected, change] of [
+    ['a sign-up form around a login', page(top, accounts + '/'), both(accounts, top), addSignUp],
+    ['a sign-up form around a code', page(top, accounts + '/code'),
+      { step: 'code', origin: accounts, above: [top] }, addSignUp],
+    ['a sign-up form beside a login', inside(top, { src: accounts + '/' }, { src: sso + '/' }), both(sso, top),
+      () => embedSignUp(accounts)],
+    ['only an embedded sign-up form', page(top, accounts + '/'),
+      { step: 'new-login', origin: accounts, above: [top], options: '{"username":"","maxLength":20}' },
+      () => embedSignUp(accounts)],
+    ['two embedded sign-up forms', inside(top, { src: accounts + '/' }, { src: sso + '/' }), undefined,
+      () => embedSignUp(accounts).then(() => embedSignUp(sso))],
+  ]) {
+    await visit(url);
+    await change();
+    assert.equal(await start(), expected ? undefined : 'no-form', name);
+    if (expected) await until(name, () => worker('asked.length'));
+    assert.deepEqual(await worker('asked'), expected ? [expected] : [], name);
+    if (!expected) continue;
+    await worker('answer()');
+    await until('end of ' + name, idle);
+  }
+  console.log('Preferred a login to a sign-up form in another frame');
+
+  await visit(inside(top));
+  await addSignUp();
+  await start();
+  await until('sign-up form', () => worker('asked.length'));
+  assert.deepEqual(await worker('asked'),
+    [{ step: 'new-login', origin: top, options: '{"username":"","maxLength":20}' }]);
+  await worker('answer()');
+  await until('end of the sign-up form', idle);
+  assert.equal((await values()).trim(), 'sam,demo,demo');
+  console.log('Asked for a new login on a sign-up form and filled both passwords');
 
   const nested = page(top, page(sso, accounts + '/'));
   const go = (index, change) => worker(`chrome.webNavigation.getAllFrames({ tabId: pending.tab.id }).then(frames =>

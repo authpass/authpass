@@ -67,8 +67,9 @@ class MacPresence extends ChangeNotifier {
     return _check(reason ?? browserStrings.chromeUnlockReason);
   }
 
-  /// Asks every time, whatever [frequency] says about filling logins.
-  Future<bool> passkey(String reason) async {
+  /// Asks every time, whatever [frequency] says about filling logins. For
+  /// passkeys, and for everything that AuthPass saves.
+  Future<bool> always(String reason) async {
     if (_revoked || checking || !configured) {
       return false;
     }

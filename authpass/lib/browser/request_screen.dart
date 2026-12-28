@@ -106,12 +106,12 @@ void showRequests(
   }
 
   // The settings can also open while Chrome covers AuthPass. What they tell
-  // about the last passkey only counts as read once AuthPass is in front, and
-  // no request is about to replace them.
+  // about the last passkey or login only counts as read once AuthPass is in
+  // front, and no request is about to replace them.
   void read() {
     final state = WidgetsBinding.instance.lifecycleState;
     if (visible.value && !demo.busy && (state ?? .resumed) == .resumed) {
-      demo.passkeyNoticeSeen();
+      demo.noticeSeen();
     }
   }
 

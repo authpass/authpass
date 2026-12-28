@@ -7,8 +7,10 @@ function usernameHint(field) {
   if (purpose && purpose !== 'on' && purpose !== 'off') return false;
   if (field.type === 'email') return true;
   const login = /^(?:user(?:name|id|login|email)?|login(?:name|id|email)?|email(?:address)?)$/i;
-  return field.type === 'text' && [field.name, field.id].some(value =>
-    login.test(value.replace(/[-_.\[\]]/g, '')));
+  // A step before can leave an email address in a hidden field. Other hidden
+  // values are often only numbers of the website.
+  return (field.type === 'text' || (field.type === 'hidden' && field.value.includes('@'))) &&
+    [field.name, field.id].some(value => login.test(value.replace(/[-_.\[\]]/g, '')));
 }
 
 // Some sites name the field after what they call it, such as a bank with its own
@@ -144,8 +146,59 @@ function inspectLogin(requested = false) {
     return { code, step: 'code' };
   }
 
+  // A form for a new account or password, by the page's own markers. Nothing
+  // guesses here, because AuthPass saves a login before it fills this.
+  function findNewLogin() {
+    const marked = [...groups.values()].filter(group => group.some(f => token(f, 'new-password')));
+    if (marked.length !== 1) return;
+    const [{ form }] = marked[0];
+    // Also what the page hides or disables. A current password means that an
+    // account gets another one, which must not become a second login.
+    const all = [...document.querySelectorAll('input, textarea, select')].filter(field => field.form === form);
+    if (all.some(f => token(f, 'current-password') || token(f, 'one-time-code'))) return;
+    // A hidden password may be the current one or a confirmation. Don't save
+    // unless we can fill them all. Chrome can also conceal a filled value.
+    const passwords = all.filter(f => f.type === 'password' || token(f, 'new-password'));
+    if (passwords.length > 2 ||
+        !passwords.every(f => f.type === 'password' && token(f, 'new-password') &&
+          usable(f) && !f.matches(':autofill'))) return;
+    const lengths = passwords.map(f => f.maxLength).filter(length => length >= 0);
+    const maxLength = lengths.length ? Math.min(...lengths) : undefined;
+    // That is a PIN.
+    if (maxLength < 6) return;
+    const least = Math.max(...passwords.map(f => f.minLength));
+    if (least > (maxLength ?? 128)) return;
+    const minLength = least > 0 ? least : undefined;
+
+    const texts = all.filter(f => ['email', 'text', 'tel'].includes(f.type) && visible(f));
+    // An email address beside a marked user name is just one more field.
+    const named = texts.filter(f => token(f, 'username'));
+    const users = named.length ? named : texts.filter(f => token(f, 'email') || usernameHint(f));
+    if (users.length > 1) return;
+    let [username] = users;
+    // The page can know the account from a step before. Don't let AuthPass ask
+    // for the name then, or it could save the password for another account.
+    const hidden = all.filter(f => ['email', 'text', 'tel', 'hidden'].includes(f.type) &&
+      !visible(f) && f.value.trim());
+    const stated = hidden.filter(f => token(f, 'username'));
+    if (username) {
+      if (stated.some(f => f.value !== username.value)) return;
+    } else {
+      const names = stated.length ? stated : hidden.filter(f => token(f, 'email') || usernameHint(f));
+      if (new Set(names.map(f => f.value)).size > 1) return;
+      [username] = names;
+    }
+    const [password, confirmation] = passwords;
+    const found = { password, confirmation, minLength, maxLength, step: 'new-login' };
+    if (!username?.value) return username && !usable(username) ? undefined : { ...found, username };
+    // AuthPass shows and saves this name. Nothing in it may mislead there.
+    const name = username.value;
+    if (!name.trim() || name.length > 100 || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(name)) return;
+    return { ...found, known: username, name };
+  }
+
   // A login on the same page comes first.
-  let found = candidates.length ? findLogin() : findCode();
+  let found = candidates.length ? findLogin() : findCode() ?? findNewLogin();
   // Many sites fill in or remember the user name and only want the password.
   // Leave that name alone, but keep an eye on it: it decides the account.
   if (found?.password && found.username?.value) {
@@ -186,14 +239,20 @@ function inspectLogin(requested = false) {
 }
 
 // The fields to fill.
-function loginFields({ username, password, code }) {
-  return [username, password, code].filter(Boolean);
+function loginFields({ username, password, confirmation, code }) {
+  return [username, password, confirmation, code].filter(Boolean);
+}
+
+// What AuthPass has to know about a form for a new login. The user name is
+// empty if AuthPass should fill it, and missing if the form has no field for it.
+function newLoginOptions({ username, name, minLength, maxLength }) {
+  return JSON.stringify({ username: username ? '' : name, minLength, maxLength });
 }
 
 // Preserve the original binding even if a page reverts changes before the
 // observer runs. A matching final snapshot alone cannot detect those edits.
 function watchLogin(login) {
-  const { username, password, code, known, name, form, url, original } = login;
+  const { username, password, confirmation, code, known, name, minLength, maxLength, form, url, original } = login;
   const bound = [...loginFields(login), known, form, ...original.map(r => r.button)].filter(Boolean);
   const containsBound = parent => bound.some(node => Node.prototype.contains.call(parent, node));
   const sensitive = new Set([
@@ -221,6 +280,8 @@ function watchLogin(login) {
     const current = inspectLogin(true);
     return current && current.url === url && current.form === form &&
       current.username === username && current.password === password && current.code === code &&
+      current.confirmation === confirmation &&
+      current.minLength === minLength && current.maxLength === maxLength &&
       current.known === known && current.name === name &&
       current.original.length === original.length &&
       current.original.every(({ button, method, url }, i) =>
@@ -229,7 +290,7 @@ function watchLogin(login) {
 }
 
 function bindLogin(login, fromField, onEnd) {
-  const { username, password, code, step } = login;
+  const { username, password, confirmation, code, maxLength, step } = login;
   const fields = loginFields(login);
   const stillBound = watchLogin(login);
   const port = chrome.runtime.connect({ name: fromField ? 'field:' + step : step });
@@ -261,12 +322,14 @@ function bindLogin(login, fromField, onEnd) {
           Boolean(username) !== (typeof answer.username === 'string') ||
           Boolean(password) !== (typeof answer.password === 'string') ||
           Boolean(code) !== (typeof answer.code === 'string') ||
-          (code?.maxLength >= 0 && answer.code.length > code.maxLength)) return;
+          (code?.maxLength >= 0 && answer.code.length > code.maxLength) ||
+          (maxLength !== undefined && answer.password.length > maxLength)) return;
       // Set every field before dispatching any page code. Never submit.
       removeEventListener('input', edited, true);
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
       if (username) set.call(username, answer.username);
       if (password) set.call(password, answer.password);
+      if (confirmation) set.call(confirmation, answer.password);
       if (code) set.call(code, answer.code);
       for (const field of fields) {
         field.dispatchEvent(new Event('input', { bubbles: true }));
@@ -277,4 +340,5 @@ function bindLogin(login, fromField, onEnd) {
       cancel();
     }
   });
+  if (step === 'new-login') port.postMessage(newLoginOptions(login));
 }
