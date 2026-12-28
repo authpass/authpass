@@ -3,6 +3,7 @@
 // a refusal. See README.md.
 //
 //   passkey_probe.exe check <log>    registers, looks at the result, removes it
+//   passkey_probe.exe start <log>    starts it from outside, as Windows would
 //   passkey_probe.exe -Serve         how Windows starts it for a request
 
 #include <windows.h>
@@ -267,8 +268,9 @@ int wmain(int count, wchar_t** arguments) {
   const std::wstring mode = count > 1 ? arguments[1] : L"";
   // From the manifest. COM adds "-Embedding" after it.
   const bool serve = mode == L"-Serve";
-  if (!serve && (mode != L"check" || count != 3)) {
-    fprintf(stderr, "Usage: passkey_probe check <log>\n");
+  const bool start = mode == L"start";
+  if (!serve && ((mode != L"check" && !start) || count != 3)) {
+    fprintf(stderr, "Usage: passkey_probe check|start <log>\n");
     return 2;
   }
   if (!serve && _wfopen_s(&output, arguments[2], L"w") != 0) {
@@ -278,21 +280,23 @@ int wmain(int count, wchar_t** arguments) {
   if (FAILED(started)) {
     return 2;
   }
-  const int result = serve ? Serve() : Check();
-  if (!serve) {
+  const int result = serve ? Serve() : start ? 0 : Check();
+  if (start) {
     // COM waits up to two minutes for a program which doesn't start.
-    std::thread start([] {
+    std::thread attempt([] {
       if (SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) {
         CheckStart();
         CoUninitialize();
       }
     });
-    if (WaitForSingleObject(start.native_handle(), 20 * 1000) != WAIT_OBJECT_0) {
+    if (WaitForSingleObject(attempt.native_handle(), 20 * 1000) != WAIT_OBJECT_0) {
       Line("com_start", "no answer in 20 seconds");
       Line("done", std::to_string(result));
       ExitProcess(result);
     }
-    start.join();
+    attempt.join();
+  }
+  if (!serve) {
     Line("done", std::to_string(result));
     fclose(output);
   }

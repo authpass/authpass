@@ -15,8 +15,8 @@ function Invoke-Tool([string] $tool, [string[]] $arguments) {
   if ($LASTEXITCODE -ne 0) { throw "$tool failed with $LASTEXITCODE" }
 }
 
-function Start-Probe([string] $program, [string] $log) {
-  $process = Start-Process $program -ArgumentList @('check', "`"$log`"") -PassThru -WindowStyle Hidden
+function Start-Probe([string] $program, [string] $log, [string] $mode = 'check') {
+  $process = Start-Process $program -ArgumentList @($mode, "`"$log`"") -PassThru -WindowStyle Hidden
   $null = $process.Handle  # Otherwise the exit code is lost.
   if (-not $process.WaitForExit(60000)) {
     Write-Host 'Stopped after a minute'
@@ -123,6 +123,9 @@ try {
   Invoke-CommandInDesktopPackage -PackageFamilyName $package.PackageFamilyName -AppId 'Probe' `
     -Command (Join-Path $package.InstallLocation 'passkey_probe.exe') -Args "check `"$log`""
   Read-Log 'MSIX, as in the Store' $log
+  $log = Join-Path $logs 'store-start.log'
+  Start-Probe $exe $log 'start'
+  Read-Log 'MSIX, started from outside' $log
   Remove-AppxPackage $package.PackageFullName
   $installed = @()
 
@@ -146,6 +149,9 @@ try {
   $log = Join-Path $logs 'beside.log'
   Start-Probe $program $log
   Read-Log 'installer with an identity package' $log
+  $log = Join-Path $logs 'beside-start.log'
+  Start-Probe $exe $log 'start'
+  Read-Log 'installer with an identity package, started from outside' $log
 } catch {
   Get-WinEvent -FilterHashtable @{ LogName = 'Application', 'System'; Level = 1, 2, 3; StartTime = (Get-Date).AddMinutes(-5) } -ErrorAction SilentlyContinue |
     Where-Object { $_.Message -match 'probe|5b0f1d1c' } | Select-Object -First 8 |
