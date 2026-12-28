@@ -4491,6 +4491,50 @@ class KdbxBloc {
     destinationUuid: output.uuid,
   );
 
+  /// Goes on with [stored] if that is the same vault as [opened], with what
+  /// both have. Returns null if it is another one, which changes nothing.
+  ///
+  /// It is the same if the key of [opened] opens it, and if its root group has
+  /// the same id. That one is made at random with each new vault.
+  Future<KdbxOpenedFile?> joinIfSame(
+    KdbxOpenedFile opened,
+    FileSource stored,
+  ) async {
+    if (fileForFileSource(stored) != null) {
+      // Open next to this one, so there is nothing to go on with.
+      return null;
+    }
+    final file = opened.kdbxFile;
+    final content = await stored.content().last;
+    if (content.source != FileContentSource.origin) {
+      throw LoadFileException('Origin unavailable'); // NON-NLS
+    }
+    final KdbxFile other;
+    try {
+      other = await kdbxFormat.read(content.content, file.credentials);
+    } catch (e) {
+      // Mostly another master password.
+      _logger.info('Another vault. (${e.runtimeType})');
+      return null;
+    }
+    try {
+      if (other.body.rootGroup.uuid != file.body.rootGroup.uuid) {
+        return null;
+      }
+      return await _saveAs(file, () async {
+        while (file.saveLock.locked) {
+          await file.saveLock.synchronized(() {});
+        }
+        _checkPendingForms(file);
+        mergeStoredFile(file, other);
+        _invalidateEditors(file);
+        return (stored, await _saveFile(file, toFileSource: stored));
+      }, destinationUuid: stored.uuid);
+    } finally {
+      other.dispose();
+    }
+  }
+
   Future<KdbxOpenedFile> _saveAs(
     KdbxFile file,
     Future<(FileSource, FileContent)> Function() writeDestination, {
