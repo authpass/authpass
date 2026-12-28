@@ -11,12 +11,10 @@ Future<void> serve(Socket client) async {
     if (!await acceptLauncher(client)) {
       return;
     }
-    // The launcher connects before Dart validates Chrome's input. EOF is
+    // The launcher connects before it validates Chrome's input. EOF is
     // normal when that input is invalid or Chrome disconnects.
     await for (final request in client.timeout(const Duration(seconds: 4))) {
-      if (request.length == 1 &&
-          request.single == 1 &&
-          trustedPeer(client, runtime: true)) {
+      if (request.length == 1 && request.single == 1 && trustedPeer(client)) {
         client.add([2]);
         await client.flush();
         stderr.writeln('S1 app pid=$pid pong');

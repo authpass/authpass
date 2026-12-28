@@ -61,7 +61,7 @@ swiftc -target arm64-apple-macosx15.0 _tools/s1/PeerIdentity.swift \
 "$out/check-installed" "$app"
 ```
 
-Expect all three signing identifiers to pass. The tool applies the live
+Expect both signing identifiers to pass. The tool applies the live
 bridge’s identity rule to files on disk. It also accepts Developer ID.
 Record the installation channel and build separately. Then launch the
 downloaded build in a clean macOS test account with Chrome Stable, register
