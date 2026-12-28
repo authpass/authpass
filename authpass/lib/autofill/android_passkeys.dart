@@ -1,5 +1,7 @@
+import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/autofill/open_passkeys.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_passkey/new_passkey_request.dart';
 import 'package:authpass_passkey/passkey.dart';
 import 'package:authpass_passkey/passkey_request.dart';
@@ -27,20 +29,26 @@ class AndroidPasskeys {
       if (!request.accepts(passkey)) {
         continue;
       }
-      final title = OpenPasskeys.clean(
-        OpenPasskeys.plain(entry, KdbxKeyCommon.TITLE),
-      );
-      final username = OpenPasskeys.clean(passkey.username);
+      final title = entry.getString(KdbxKeyCommon.TITLE);
+      final username =
+          entry.getString(KdbxPasskey.legacyUsername) ??
+          entry.getString(KdbxPasskey.username);
+      final shownTitle = title is PlainValue
+          ? OpenPasskeys.clean(title.getText())
+          : '';
+      final shownName = username is PlainValue
+          ? OpenPasskeys.clean(passkey.username)
+          : '';
       final id = handle(passkey);
       // The same vault can be open twice, for example as a copy.
       rows.putIfAbsent(
         id,
         () => {
           'id': id,
-          'username': username.isNotEmpty
-              ? username
-              : (title.isNotEmpty ? title : passkey.relyingParty),
-          'title': title,
+          'username': shownName.isNotEmpty
+              ? shownName
+              : (shownTitle.isNotEmpty ? shownTitle : passkey.relyingParty),
+          'title': shownTitle,
           'verified': provesUser(entry.file.credentials),
         },
       );
@@ -87,15 +95,21 @@ class AndroidPasskeys {
 
   /// The open vaults that can take a new passkey. For `verified` see [matches].
   @NonNls
-  List<Map<String, Object>> vaults() => [
-    for (final file in _open.vaults()) ...[
-      {
-        'id': _open.id(file),
-        'name': _bloc.fileForKdbxFile(file).fileSource.displayName,
-        'verified': provesUser(file.credentials),
-      },
-    ],
-  ];
+  List<Map<String, Object>> vaults() {
+    // A personal vault with unsaved edits must not silently redirect creation
+    // to the only writable vault, which might be shared.
+    final choose = AndroidAutofillRequest.eligibleVaults(_bloc).length > 1;
+    return [
+      for (final file in _open.vaults()) ...[
+        {
+          'id': _open.id(file),
+          'name': _bloc.fileForKdbxFile(file).fileSource.displayName,
+          'verified': provesUser(file.credentials),
+          'choose': choose,
+        },
+      ],
+    ];
+  }
 
   /// Creates a passkey in a new entry of [vault] and saves it. The user must
   /// have agreed and been verified, because the outcome tells the site whether

@@ -185,6 +185,7 @@ android {
             without: strings.saveLoginWithout, vault: strings.saveLoginVault,
             failed: strings.saveLoginFailed, retry: strings.saveLoginRetry,
             other_vault: strings.saveLoginOtherVault, copy: strings.saveLoginCopy,
+            copy_unavailable: strings.saveLoginCopyUnavailable, confirm_discard: strings.saveLoginConfirmDiscard,
             discard: strings.saveLoginDiscard, unreadable: strings.saveLoginUnreadable,
             different: strings.saveLoginDifferent, closed: strings.saveLoginClosed,
             locked: strings.saveLoginLocked, unlock: strings.saveLoginUnlock,

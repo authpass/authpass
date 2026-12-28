@@ -2977,6 +2977,18 @@ abstract class AppLocalizations {
   /// **'Copy password'**
   String get saveLoginCopy;
 
+  /// Shown when Android cannot verify the user to copy a pending password. Leaving the window open preserves the login.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this window open. Unlock your vault in AuthPass or set up a screen lock, then try again.'**
+  String get saveLoginCopyUnavailable;
+
+  /// Confirmation before closing a locked or failed Android save request that still holds a password.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard this login? You may lose the only copy of the password.'**
+  String get saveLoginConfirmDiscard;
+
   /// Button in the Android window that gives up a login which could not be saved.
   ///
   /// In en, this message translates to:

@@ -237,6 +237,19 @@ mode, a changed client state, bullets.
 4. A failure stays open with the reason and "Try again", "Another vault" (if there is
    one), "Copy password" (`SecretClipboard`) and "Discard".
 
+An apparent match in the launcher can be stale. Before saying the login is already
+saved, reload the vaults and check again. Allow a minute for `loginCheck` in both
+windows, including the storage timeout of 50 seconds.
+
+**Recovery after lock.** The site may already have accepted the password. Keep the
+login in memory while its window is open. After a failure, the session that checked
+the login can still copy it while unlocked. Otherwise each tap on "Copy password"
+asks Android for a strong biometric or the device credential. Only the same pending
+save in the same foreground window may use that result, once. Locking, leaving the
+window or starting another attempt cancels the check. Cancelling either prompt
+keeps the login. If Android cannot verify the user, leave the window open and
+unlock a vault to retry the save or set up a screen lock to copy.
+
 One function decides whether a save asks a question. Decision 2 of the plan wants to
 be able to ask every time after all.
 
@@ -254,7 +267,7 @@ window would take the others along when it closes.
 | --- | --- |
 | Turning the phone | The same question again |
 | Home, another app, screen off | The values stay. The window is among the recent apps. It can come back by itself, see below |
-| Back, "Cancel" or "Discard" | The user decided. Drop the values, no message |
+| Back, "Cancel" or "Discard" | Ask before discarding a locked or failed login with a password. Other questions close immediately |
 | The app or Android closes the window during a question | Lost. Drop the values and report it |
 | The window is closed while checking or saving | It goes on as long as there is nothing to ask. The result is reported |
 | The window opens again for a finished save | It closes without a message |
