@@ -15,7 +15,8 @@ SHARED = ("authpass/lib/", "authpass/assets/", "authpass/linux/", "authpass/web/
           "authpass/windows/", "authpass_totp/", "metadata/")
 # The parts of the shared code that belong to iOS and macOS.
 APPLE = ("authpass/lib/autofill/autofill_identities.dart", "authpass/lib/autofill/autofill_mirror.dart",
-         "authpass/lib/autofill/mac_", "authpass/lib/autofill/open_passkeys.dart", "authpass/lib/browser/mac.dart")
+         "authpass/lib/autofill/mac_", "authpass/lib/autofill/open_passkeys.dart",
+         "authpass/lib/autofill/waiting_passkeys.dart", "authpass/lib/browser/mac.dart")
 
 
 def suites_for(path):

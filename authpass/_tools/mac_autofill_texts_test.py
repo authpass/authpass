@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests mac_autofill_texts.py. test-macos-autofill.sh runs it."""
+"""Tests mac_autofill_texts.py. check-autofill-texts.sh runs it."""
 
 import json
 import plistlib

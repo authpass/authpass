@@ -99,7 +99,7 @@ jobs:
     - name: Run iOS integration tests
       working-directory: authpass
       # Most of it is the Xcode build. Leave room to try again.
-      timeout-minutes: 60
+      timeout-minutes: 65
       # Tries again if Flutter hangs before the first test. Call Flutter
       # directly again once https://github.com/flutter/flutter/issues/181771
       # is fixed in the version we use, see the script.
