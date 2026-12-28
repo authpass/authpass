@@ -11,7 +11,9 @@
 # frameworks from the headless Flutter module.
 #
 # Signing follows the app: automatic for Debug, manual for Release and Profile
-# against the stored profiles. Registering the bundle ids, the app group and the
+# against the stored profiles. The app group comes from Flutter/Autofill.xcconfig,
+# which belongs to the project and not to a target, so this script leaves it
+# alone. Registering the bundle ids, the app group and the
 # autofill capability in the portal is a manual job — see
 # docs/autofill/provisioning.md.
 

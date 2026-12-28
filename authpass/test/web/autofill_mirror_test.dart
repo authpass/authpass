@@ -34,7 +34,7 @@ void main() {
     late AutofillMirror mirror;
 
     setUp(() {
-      mirror = AutofillMirror(appGroupIdentifier: 'group.test.authpass');
+      mirror = AutofillMirror(appGroup: () async => 'group.test.authpass');
     });
 
     test('container() answers null instead of throwing', () async {

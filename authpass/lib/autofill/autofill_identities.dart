@@ -35,6 +35,12 @@ class AutofillIdentities {
   Future<Map<String, Object?>?> collectOutcomes(bool enabled) =>
       _channel.invokeMapMethod<String, Object?>('collectOutcomes', enabled);
 
+  /// The app group which this iOS build shares with its extension, or null if it
+  /// has none. It comes from the build and not from the `Env`, because
+  /// development builds have their own, whichever `Env` they use.
+  @NonNls
+  Future<String?> appGroup() => _channel.invokeMethod<String>('appGroup');
+
   /// Record id the extension gets back when the user picks a suggestion.
   ///
   /// Carries the file as well as the entry: the extension holds several vaults
