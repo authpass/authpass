@@ -545,14 +545,19 @@ own. The plan lists it under part 4, but wants it before anything is saved.
   see. A title that already looks like a number was added keeps its text for itself.
 - The numbers count all fitting logins, also those which only the search shows. There,
   rows with different addresses need nothing, because each shows its address.
-- The search shows ten results and asks to refine it only if there are more.
+- The search shows ten results and asks to refine it only if there are more. Its numbers
+  count only the results, so a login can have another number there than in the menu.
+- In the keyboard the number has a text of its own if there is no username, because a long
+  title could push it out.
 
 **Limits:** the numbers follow the order in the vault, and say nothing about which login
 is which. The same login in two vaults now shows up twice. After a tap on a suggestion
 from before a lock, the window shows the row without the letter or number.
 
-**Tested:** Dart tests. Each rule was removed once, and a test failed. **Not tried on a
-phone yet.**
+**Tested:** Dart tests, and a Kotlin test for the keyboard. Each rule was removed once,
+and a test failed. On the Galaxy A54 with Android 17 (2026-12-28) with seven logins of one
+app: letters and numbers in the menu and the search, and "an••• (2)" filled the login it
+stands for. **Not tested there:** the texts in the keyboard.
 
 ## 9. Turn it on
 
