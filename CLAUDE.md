@@ -211,6 +211,16 @@ Formatting is enforced in CI with `dart format --set-exit-if-changed`, excluding
 
 Real credentials are GPG-encrypted with [blackbox](https://github.com/StackExchange/blackbox); see `.blackbox/blackbox-files.txt`. `lib/env/production.dart`, `lib/env/secrets.dart` and `test/_testSecrets.json` exist only as `.gpg` in the repo and are decrypted in CI by `_tools/postdeploy.sh` using `BLACKBOX_SECRET`. Without the key, use `lib/env/development.dart`, which supplies `EnvSecrets.nullSecrets` — cloud storage providers requiring OAuth client secrets will not work locally.
 
+### Pull requests
+
+If a change can be seen and testing it made screenshots or videos, attach a few representative ones in a comment on the pull request. Two to five are enough, each with a short caption: the new state, before and after if something was changed, and other platforms or dark mode only if they look different. Say which build and system they show. Only use synthetic vaults and accounts, and check each picture for real names, email addresses, passwords, codes and notifications first, because the repository is public.
+
+```bash
+gh pr comment 123 --body-file comment.md --attach './list.png#The list with the new button'
+```
+
+`--attach` needs `gh` 2.99 or later. A picture that the text refers to with `![…](./list.png)` appears there, any other at the end.
+
 ### Licensing
 
 GPLv3, and contributors sign a CLA. New files should be compatible with that.
