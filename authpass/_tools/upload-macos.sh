@@ -73,6 +73,11 @@ fi
 echo "==> checking build $BUILD_NUMBER is newer than what Apple holds"
 NEWEST=$(cd _tools/cux_ship && dart run cux_ship appstore build-number \
   --bundle-id "$BUNDLE_ID" --platform macos 2>/dev/null | tail -1 | tr -dc '0-9')
+# A beta tag can be on a commit the internal testers already have.
+if [ "$BUILD_NUMBER" = "$NEWEST" ] && [[ "${GITHUB_REF:-}" == refs/tags/v*-beta.* ]]; then
+  echo "    Apple already has it, nothing to upload"
+  exit 0
+fi
 if [ -n "$NEWEST" ] && [ "$BUILD_NUMBER" -le "$NEWEST" ] \
    && [ "${AUTHPASS_ALLOW_REUSED_BUILD_NUMBER:-}" != "1" ]; then
   echo "    newest on App Store Connect is $NEWEST" >&2

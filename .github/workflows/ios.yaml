@@ -10,8 +10,10 @@ on:
   push:
     branches:
       - 'stable'
-      - 'beta'
       - 'macos-stable'
+    # Builds for the external testers, see authpass/README.md.
+    tags:
+      - 'v*-beta.*'
 
 
 jobs:
@@ -24,6 +26,9 @@ jobs:
       matrix:
         platform: ['ios', 'macos']
     name: "Build ${{ matrix.platform }}"
+    # Both platforms have the same one, it belongs to the commit.
+    outputs:
+      number: ${{ steps.number.outputs.number }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -99,6 +104,8 @@ jobs:
           --profile macos_developerid --profile macos_developerid_autofill
           --only ssh_keys.github_deploy --
           ./authpass/_tools/ci-release.sh ${{ matrix.platform }}
+      - id: number
+        run: echo "number=$(cat authpass/build/release-buildnumber.txt)" >> "$GITHUB_OUTPUT"
 
       # No keychain: nothing here signs. The build number comes from the file
       # the build step wrote, because the two must publish the same one and
@@ -110,3 +117,28 @@ jobs:
           SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
           RELEASE_PHASE: upload
         run: "./authpass/_tools/ci-release.sh ${{ matrix.platform }}"
+
+  # Uploading alone only reaches the internal testers. A job of its own, so it
+  # can run again without another build.
+  external-testers:
+    needs: build
+    # One platform doesn't wait for the other. Without its build it fails.
+    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && needs.build.outputs.number }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ['ios', 'macos']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+      - name: install sops
+        run: ./authpass/_tools/ship.sh deps install
+      - name: release ${{ matrix.platform }} to the external testers
+        env:
+          SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
+        run: >-
+          ./authpass/_tools/ship.sh secrets exec --only apple.api_keys.upload --
+          ./authpass/_tools/release-testflight.sh
+          ${{ matrix.platform }} ${{ needs.build.outputs.number }}
