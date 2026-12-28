@@ -556,6 +556,8 @@ class _FileDialog extends StatelessWidget {
           children: [
             Text(
               switch (attachment.use) {
+                CloudAttachmentUse.inUse when attachment.isRemovedUnsaved =>
+                  loc.cloudAttachmentsInfoNotSaved(known!.entryName),
                 CloudAttachmentUse.inUse => loc.cloudAttachmentsInfoInUse(
                   known!.entryName,
                 ),

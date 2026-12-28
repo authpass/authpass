@@ -51,6 +51,11 @@ class CloudAttachment {
   /// Only for [CloudAttachmentUse.closedVault].
   final AttachmentFile? closedVault;
 
+  /// Whether only the stored vault still uses it, as this isn't saved yet.
+  bool get isRemovedUnsaved =>
+      use == CloudAttachmentUse.inUse &&
+      !VaultAttachments.of(vault!.kdbxFile).inUse.containsKey(id);
+
   bool get deletable =>
       (info?.deletable ?? false) && use != CloudAttachmentUse.inUse;
 

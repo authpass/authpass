@@ -217,6 +217,7 @@ void main() {
       harness.server.add('earlier', deletable: true);
       expect(harness.file.hasChangesToSave, isTrue);
       expect(find('earlier').use, CloudAttachmentUse.inUse);
+      expect(find('earlier').isRemovedUnsaved, isTrue);
       await harness.save();
       expect(find('earlier').use, CloudAttachmentUse.earlierVersion);
     });

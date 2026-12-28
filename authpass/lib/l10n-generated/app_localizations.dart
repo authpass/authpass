@@ -6918,7 +6918,7 @@ abstract class AppLocalizations {
   /// On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsUnused.
   ///
   /// In en, this message translates to:
-  /// **'No entry has them, and no earlier version of an entry either.'**
+  /// **'No open vault has them any more, and AuthPass Cloud knows no other vault which does.'**
   String get cloudAttachmentsUnusedText;
 
   /// On the page cloudAttachmentsTitle. Button beside the heading cloudAttachmentsUnused. Leads to the dialog cloudAttachmentsDeleteTitle.
@@ -6936,7 +6936,7 @@ abstract class AppLocalizations {
   /// On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsEarlier.
   ///
   /// In en, this message translates to:
-  /// **'You removed them from the entry, but its history can still bring them back.'**
+  /// **'They were removed from the entry, but its history can still bring them back.'**
   String get cloudAttachmentsEarlierText;
 
   /// On the page cloudAttachmentsTitle. Button beside the heading cloudAttachmentsEarlier. Leads to a dialog to choose what to delete.
@@ -6966,7 +6966,7 @@ abstract class AppLocalizations {
   /// On the page cloudAttachmentsTitle. Instead of the name of a vault, below the heading cloudAttachmentsClosed. For example, somebody else has shared the vault, and this device doesn’t know it any more.
   ///
   /// In en, this message translates to:
-  /// **'A vault you no longer have access to'**
+  /// **'A vault which this device doesn’t know'**
   String get cloudAttachmentsOtherVault;
 
   /// On the page cloudAttachmentsTitle. Button beside a vault below the heading cloudAttachmentsClosed.
@@ -7053,10 +7053,16 @@ abstract class AppLocalizations {
   /// **'The entry “{entry}” has this file. To delete it, remove it from the entry first.'**
   String cloudAttachmentsInfoInUse(String entry);
 
+  /// About a file in AuthPass Cloud, in place of cloudAttachmentsInfoInUse: the vault as it is stored still has it in the entry, so it can't be deleted yet.
+  ///
+  /// In en, this message translates to:
+  /// **'It was removed from the entry “{entry}”, but the vault isn’t saved yet.'**
+  String cloudAttachmentsInfoNotSaved(String entry);
+
   /// On the page cloudAttachmentsTitle. In the dialog about a file.
   ///
   /// In en, this message translates to:
-  /// **'You removed it from the entry “{entry}”. An earlier version of the entry still has it.'**
+  /// **'It was removed from the entry “{entry}”. An earlier version of the entry still has it.'**
   String cloudAttachmentsInfoEarlier(String entry);
 
   /// On the page cloudAttachmentsTitle. In the dialog about a file.
@@ -7074,7 +7080,7 @@ abstract class AppLocalizations {
   /// On the page cloudAttachmentsTitle. In the dialog about a file, instead of a button to delete it.
   ///
   /// In en, this message translates to:
-  /// **'It can’t be deleted yet. It was added less than a day ago, or a vault which might have it was last saved by an older version of AuthPass.'**
+  /// **'It can’t be deleted yet. Either it was added less than a day ago, or AuthPass Cloud doesn’t know yet whether a vault still needs it. It knows once you have saved your vaults with the current version of AuthPass.'**
   String get cloudAttachmentsInfoNotYet;
 
   /// On the page cloudAttachmentsTitle. Label above the size of a file in AuthPass Cloud.
@@ -7116,7 +7122,7 @@ abstract class AppLocalizations {
   /// On the page cloudAttachmentsTitle. In the dialog cloudAttachmentsDeleteTitle.
   ///
   /// In en, this message translates to:
-  /// **'If you have an older copy of your vault, it can no longer open the file.'**
+  /// **'If another vault or an older copy of yours still has it, it can no longer open the file.'**
   String get cloudAttachmentsDeleteUnused;
 
   /// On the page cloudAttachmentsTitle. In the dialog cloudAttachmentsDeleteTitle, for a file which no open vault knows.
@@ -7128,7 +7134,7 @@ abstract class AppLocalizations {
   /// On the page cloudAttachmentsTitle. In the dialog cloudAttachmentsDeleteTitle.
   ///
   /// In en, this message translates to:
-  /// **'You can bring back what you delete until {date}. If a vault turns out to still use a file, AuthPass brings it back when you open that vault.'**
+  /// **'You can bring back what you delete until {date}. If another vault still uses a file, open that vault before then, and AuthPass brings the file back.'**
   String cloudAttachmentsDeleteUntil(String date);
 
   /// The size of a file in kilobytes.

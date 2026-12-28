@@ -4286,7 +4286,7 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get cloudAttachmentsUnusedText =>
-      'No entry has them, and no earlier version of an entry either.';
+      'No open vault has them any more, and AuthPass Cloud knows no other vault which does.';
 
   @override
   String cloudAttachmentsDeleteAll(int count) {
@@ -4305,7 +4305,7 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get cloudAttachmentsEarlierText =>
-      'You removed them from the entry, but its history can still bring them back.';
+      'They were removed from the entry, but its history can still bring them back.';
 
   @override
   String get cloudAttachmentsChoose => 'Choose';
@@ -4322,7 +4322,7 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get cloudAttachmentsOtherVault =>
-      'A vault you no longer have access to';
+      'A vault which this device doesn’t know';
 
   @override
   String get cloudAttachmentsOpenVault => 'Open vault';
@@ -4408,8 +4408,13 @@ class AppLocalizationsSi extends AppLocalizations {
   }
 
   @override
+  String cloudAttachmentsInfoNotSaved(String entry) {
+    return 'It was removed from the entry “$entry”, but the vault isn’t saved yet.';
+  }
+
+  @override
   String cloudAttachmentsInfoEarlier(String entry) {
-    return 'You removed it from the entry “$entry”. An earlier version of the entry still has it.';
+    return 'It was removed from the entry “$entry”. An earlier version of the entry still has it.';
   }
 
   @override
@@ -4423,7 +4428,7 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get cloudAttachmentsInfoNotYet =>
-      'It can’t be deleted yet. It was added less than a day ago, or a vault which might have it was last saved by an older version of AuthPass.';
+      'It can’t be deleted yet. Either it was added less than a day ago, or AuthPass Cloud doesn’t know yet whether a vault still needs it. It knows once you have saved your vaults with the current version of AuthPass.';
 
   @override
   String get cloudAttachmentsSize => 'Size';
@@ -4455,7 +4460,7 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get cloudAttachmentsDeleteUnused =>
-      'If you have an older copy of your vault, it can no longer open the file.';
+      'If another vault or an older copy of yours still has it, it can no longer open the file.';
 
   @override
   String get cloudAttachmentsDeleteUnknown =>
@@ -4463,7 +4468,7 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String cloudAttachmentsDeleteUntil(String date) {
-    return 'You can bring back what you delete until $date. If a vault turns out to still use a file, AuthPass brings it back when you open that vault.';
+    return 'You can bring back what you delete until $date. If another vault still uses a file, open that vault before then, and AuthPass brings the file back.';
   }
 
   @override
