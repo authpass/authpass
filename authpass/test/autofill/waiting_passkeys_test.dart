@@ -123,7 +123,7 @@ void main() {
     open();
     when(bloc.autofillMirror).thenReturn(
       AutofillMirror(
-          appGroupIdentifier: 'group.test',
+          appGroup: () async => 'group.test',
           biometricStorage: keychain,
         )
         ..macAutofill = MacAutofill(
