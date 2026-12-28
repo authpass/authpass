@@ -85,7 +85,7 @@ jobs:
           authpass/${{ steps.buildapk.outputs.outputpath }}
           authpass/${{ steps.buildapk.outputs.outputpath }}.manifest.json
     - name: upload artifact
-      # The download page offers the newest file on this server.
+      # The server also offers each upload as its `latest` file.
       if: ${{ !startsWith(github.ref, 'refs/tags/') }}
       shell: bash
       env:
