@@ -63,7 +63,7 @@ swiftc -target arm64-apple-macosx15.0 _tools/s1/PeerIdentity.swift \
 "$out/check-installed" "$app"
 ```
 
-Expect all three signing identifiers to pass. The tool applies the live
+Expect both signing identifiers to pass. The tool applies the live
 bridge’s identity rule to files on disk. It also accepts Developer ID.
 Record the installation channel and build separately. Then launch the
 downloaded build in a clean macOS test account with Chrome Stable, register
@@ -662,9 +662,9 @@ direct launches.
 The Runner and launcher use the dedicated `64ZPC769JY.authpass.s1.chooser`
 App Group. The Runner checks the launcher before acknowledging the
 connection. The launcher checks the Runner's socket audit token, signature
-and enclosing bundle path before starting Dart. The Runner checks the
-runtime on that same socket before decoding the request.
-The [helper](bridge.dart) relays a single length-prefixed
+and enclosing bundle path before it reads the request. The Runner checks the
+launcher again on that same socket before decoding it.
+The [helper](Channel.c) relays a single length-prefixed
 message in each direction, capped at 1024 payload bytes. While the
 chooser is open it monitors Chrome's pipe for disconnects and extra input.
 Only one demo Runner can own the listener at a time.
