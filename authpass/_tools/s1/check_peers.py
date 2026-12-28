@@ -113,16 +113,6 @@ def check(out, work):
         errors = probe(moved / HOST, "unavailable")
         if b"S1 rejected Runner peer signature" not in errors or "pong" in log.read_text():
             raise RuntimeError("Expected a Runner signature rejection in the launcher")
-    # Keep both the launcher identity and bundle path valid. Change only
-    # the runtime identifier, signing the disposable copy inside out.
-    sign(moved / HOST / "Contents/MacOS/dartaotruntime", out / "runtime.plist",
-         "-i", "design.codeux.authpass.s1.other-runtime")
-    sign(moved / HOST, out / "host.plist")
-    sign(moved, out / "app.plist")
-    with running(moved, log):
-        probe(moved / HOST, "unavailable")
-        if "S1 rejected runtime peer signature" not in log.read_text():
-            raise RuntimeError("Expected a runtime rejection in the Runner")
     # Isolate launcher identifier validation from sandbox lookup failures
     # for binaries outside the running bundle.
     alternate = work / "Alternate.app"

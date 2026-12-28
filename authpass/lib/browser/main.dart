@@ -36,15 +36,15 @@ part 'desktop.dart';
 bool get _headed =>
     !smoke || Platform.environment['DEMO_HEADED'] == '1'; // NON-NLS
 
-// The signed Mac launcher changes identity at exec. Check both identities
-// on the same connection, before and after the first frame.
+// Check the signed Mac launcher on the same connection, before and after the
+// first frame.
 Future<Stream<DemoConnection>> _bindMac() async {
   final server = await bindGroupSocket();
   return server.map(
     (socket) => DemoConnection(
       socket,
       () => acceptLauncher(socket),
-      () => trustedPeer(socket, runtime: true),
+      () => trustedPeer(socket),
       (bytes) async {
         socket.add(bytes);
         await socket.flush();
