@@ -51,6 +51,30 @@ class PasswordRecipe {
           length,
         );
 
+  /// For a login that is saved before its website has accepted the password.
+  /// Many websites refuse some symbols and letters, and some a long password.
+  String generateForWebsite({int? maxLength}) {
+    if (isWords) {
+      final words = generate();
+      if (words.length <= (maxLength ?? words.length)) {
+        return words;
+      }
+    }
+    final sets = [
+      for (final set in characterSets) ...[
+        if (set == CharacterSet.specialCharacters) ...[
+          CharacterSet.websiteSymbols,
+        ] else if (set != CharacterSet.alphabetUmlauts) ...[
+          set,
+        ],
+      ],
+    ];
+    return PasswordGenerator.singleton().generatePassword(
+      sets.isEmpty ? CharacterSet.alphaNumeric : CharacterSetCollection(sets),
+      min(length, maxLength ?? length),
+    );
+  }
+
   @override
   bool operator ==(Object other) =>
       other is PasswordRecipe &&
@@ -110,6 +134,10 @@ abstract class CharacterSet {
   static const specialCharacters = CharacterString(
     r'''@%+\/$'!#^?:,.(){}[]~-_''',
   );
+
+  /// The part of [specialCharacters] that almost every website takes.
+  @NonNls
+  static const websiteSymbols = CharacterString(r'!@#$%*?-_.');
 
   /// keys used for persisting user selection for default password generator.
   @NonNls

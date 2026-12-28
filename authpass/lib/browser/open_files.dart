@@ -361,11 +361,13 @@ class OpenFiles implements ChromeFiles {
     required String origin,
     required String username,
     required String password,
+    required bool Function() isNew,
   }) => bloc.createAutofillLogin(
     file,
     origin: origin,
     username: username,
     password: password,
+    isNew: isNew,
   );
 
   @override

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:authpass/autofill/open_passkeys.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -16,6 +17,7 @@ import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'new_login.dart';
 import 'pairing.dart';
 import 'sample_files.dart';
 import 'smoke.dart';
@@ -39,7 +41,10 @@ class _ChooserState extends State<Chooser> {
   late final _picker = EntryPicker(_request.entries, matches: _matches());
   // The list starts over when it gets another one.
   late final _files = widget.demo.databases.values.toList(growable: false);
-  bool _creating = false;
+
+  /// Whether the form for a new login is open. It is the only page if the
+  /// website asks for a new password, where no saved one belongs.
+  late bool _creating = _form != null;
   KdbxEntry? _confirming;
 
   /// Reached with the arrow keys or by searching. None at first, so that a
@@ -51,11 +56,15 @@ class _ChooserState extends State<Chooser> {
   late final Timer _settling;
   bool _remember = false;
   bool _saving = false;
+
+  /// The system didn't confirm who is there, so nothing was saved.
+  bool _refused = false;
   // Showing that a save failed moves the form down the list. Without a key it
   // would start over there and lose what was typed or generated.
-  final _form = GlobalKey();
+  final _newLogin = GlobalKey();
 
   Request get _request => widget.request;
+  NewLoginForm? get _form => _request.form;
   late final _matcher = HumanAutofillMatcher(frameOrigin: _request.origin);
 
   /// The page in Chrome's address bar, if the form comes from another address.
@@ -65,8 +74,10 @@ class _ChooserState extends State<Chooser> {
   @override
   void initState() {
     super.initState();
-    KeyboardHandler.searchInstead = _focusSearch;
-    _focusSearch();
+    if (_form == null) {
+      KeyboardHandler.searchInstead = _focusSearch;
+      _focusSearch();
+    }
     _settling = Timer(
       const Duration(milliseconds: 500),
       () => _settled = true,
@@ -151,7 +162,7 @@ class _ChooserState extends State<Chooser> {
   void _back() {
     setState(() {
       _confirming = null;
-      _creating = false;
+      _creating = _refused = false;
     });
     _focusSearch();
   }
@@ -222,8 +233,15 @@ class _ChooserState extends State<Chooser> {
   }
 
   Future<void> _create(Database db, String username, String password) async {
-    setState(() => _saving = true);
-    final entry = await widget.demo.createLogin(
+    if (!_settled) {
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _refused = false;
+    });
+    final demo = widget.demo;
+    final entry = await demo.createLogin(
       _request,
       db,
       username: username,
@@ -234,6 +252,10 @@ class _ChooserState extends State<Chooser> {
     }
     setState(() {
       _saving = false;
+      _refused =
+          entry == null &&
+          !demo.saveFailed &&
+          (demo.profile?.presence.failed ?? false);
       if (entry != null) {
         _request.choose(entry);
       }
@@ -251,17 +273,45 @@ class _ChooserState extends State<Chooser> {
       return _confirm(loc, entry);
     }
     if (_creating) {
+      final databases = widget.demo.writable;
+      // None can be written during a save. The form is open by then.
+      if (databases.isEmpty && _newLogin.currentState == null) {
+        return [Text(loc.chromeNewLoginNoVault)];
+      }
       return [
         NewLogin(
-          widget.demo.writable,
-          key: _form,
+          databases,
+          key: _newLogin,
+          form: _form,
+          recipe: context.watch<AppData>().passwordRecipe,
           label: widget.demo.label,
+          saved: _savedLogin,
           onSave: _saving ? null : _create,
           onBack: _saving ? null : _back,
         ),
       ];
     }
     return null;
+  }
+
+  /// The login that is saved already for this [username], if any.
+  SavedLogin? _savedLogin(String username) {
+    final entry = widget.demo.savedLogin(_request, username);
+    if (entry == null) {
+      return null;
+    }
+    // Whoever protected a title doesn't want to see it everywhere.
+    final title = entry.getString(KdbxKeyCommon.TITLE) is ProtectedValue
+        ? CharConstants.empty
+        : OpenPasskeys.clean(OpenPasskeys.plain(entry, KdbxKeyCommon.TITLE));
+    return (
+      title: title.isEmpty ? _site(entry) : title,
+      vault: widget.demo.label(
+        widget.demo.databases.entries
+            .firstWhere((db) => identical(db.value, entry.file))
+            .key,
+      ),
+    );
   }
 
   /// Which website asks. Stays above the list, whatever is on it.
@@ -273,8 +323,14 @@ class _ChooserState extends State<Chooser> {
       'username' => loc.chromeFillUser, // NON-NLS
       'password' => loc.chromeFillPassword, // NON-NLS
       'code' => loc.chromeFillCode, // NON-NLS
+      NewLoginForm.step => loc.chromeNewLoginFor,
       _ => throw StateError(_request.step),
     };
+    final problem = widget.demo.saveFailed
+        ? loc.chromeSaveFailed
+        : _refused
+        ? loc.chromeFailed
+        : null;
     final details = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -301,7 +357,7 @@ class _ChooserState extends State<Chooser> {
             _ => loc.chromeNoCodeHere,
           }),
         ],
-        if (widget.demo.saveFailed) ...[
+        if (problem != null) ...[
           const SizedBox(height: 4),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -309,10 +365,7 @@ class _ChooserState extends State<Chooser> {
               Icon(AppIcons.error, size: 20, color: colors.error),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  loc.chromeSaveFailed,
-                  style: TextStyle(color: colors.error),
-                ),
+                child: Text(problem, style: TextStyle(color: colors.error)),
               ),
             ],
           ),
@@ -348,8 +401,11 @@ class _ChooserState extends State<Chooser> {
         ],
         TextButton(
           key: smokeKey('cancel'), // NON-NLS
-          // Cancelling could no longer stop the login from being saved.
-          onPressed: _saving ? null : () => widget.demo.cancel(_request),
+          // Cancelling could no longer stop the login from being saved. It still
+          // can while the system asks who is there.
+          onPressed: _saving && widget.demo.writing
+              ? null
+              : () => widget.demo.cancel(_request),
           child: Text(loc.cancel),
         ),
       ],
@@ -399,28 +455,30 @@ class _ChooserState extends State<Chooser> {
                 fit: StackFit.expand,
                 children: [
                   // Going back returns to the same search.
-                  Offstage(
-                    offstage: page != null,
-                    child: ExcludeFocus(
-                      excluding: page != null,
-                      child: MediaQuery.removePadding(
-                        context: context,
-                        removeTop: true,
-                        child: KeyboardHandler(
-                          systemWideShortcuts: false,
-                          child: PasswordListContent(
-                            appData: context.watch<AppData>(),
-                            kdbxBloc: context.watch<KdbxBloc>(),
-                            openedKdbxFiles: _files,
-                            isAutofillSelector: false,
-                            picker: _picker,
-                            selectedEntry: _highlighted,
-                            onEntrySelected: _select,
+                  if (_form == null) ...[
+                    Offstage(
+                      offstage: page != null,
+                      child: ExcludeFocus(
+                        excluding: page != null,
+                        child: MediaQuery.removePadding(
+                          context: context,
+                          removeTop: true,
+                          child: KeyboardHandler(
+                            systemWideShortcuts: false,
+                            child: PasswordListContent(
+                              appData: context.watch<AppData>(),
+                              kdbxBloc: context.watch<KdbxBloc>(),
+                              openedKdbxFiles: _files,
+                              isAutofillSelector: false,
+                              picker: _picker,
+                              selectedEntry: _highlighted,
+                              onEntrySelected: _select,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                   if (page != null) ...[
                     Align(
                       alignment: Alignment.topCenter,
@@ -492,12 +550,17 @@ class CompareAddresses extends StatelessWidget {
   }
 }
 
-/// Ends a page: back to the logins, or on with [main].
+/// Ends a page: back to the logins if there are any, or on with [main].
 class _Buttons extends StatelessWidget {
-  const _Buttons({required this.onBack, required this.main});
+  const _Buttons({
+    required this.onBack,
+    required this.main,
+    this.canGoBack = true,
+  });
 
   final VoidCallback? onBack;
   final Widget main;
+  final bool canGoBack;
 
   @override
   Widget build(BuildContext context) => OverflowBar(
@@ -506,28 +569,45 @@ class _Buttons extends StatelessWidget {
     spacing: 8,
     overflowSpacing: 8,
     children: [
-      TextButton(
-        onPressed: onBack,
-        child: Text(AppLocalizations.of(context).chromeBackToLogins),
-      ),
+      if (canGoBack) ...[
+        TextButton(
+          onPressed: onBack,
+          child: Text(AppLocalizations.of(context).chromeBackToLogins),
+        ),
+      ],
       main,
     ],
   );
 }
+
+/// What to show about a login that is saved already.
+typedef SavedLogin = ({String title, String vault});
 
 /// Asks for a login to save for the requesting site. [onSave] is null while
 /// a save is running.
 class NewLogin extends StatefulWidget {
   const NewLogin(
     this.databases, {
+    required this.form,
+    required this.recipe,
     required this.label,
+    required this.saved,
     required this.onSave,
     required this.onBack,
     super.key,
   });
 
   final List<Database> databases;
+
+  /// Set if the website asks for a new password. There is no list to go back
+  /// to then.
+  final NewLoginForm? form;
+  final PasswordRecipe recipe;
   final String Function(Database) label;
+
+  /// The login that is saved already for a username, which can't be saved a
+  /// second time.
+  final SavedLogin? Function(String username) saved;
   final void Function(Database db, String username, String password)? onSave;
   final VoidCallback? onBack;
 
@@ -539,7 +619,7 @@ class _NewLoginState extends State<NewLogin> {
   // None can be written while a save runs. Keep offering the last ones.
   late List<Database> _databases = widget.databases;
   late Database _database = _databases.first;
-  final _username = TextEditingController();
+  late final _username = TextEditingController(text: widget.form?.username);
   final _password = TextEditingController();
   bool _revealed = false;
 
@@ -557,6 +637,9 @@ class _NewLoginState extends State<NewLogin> {
   @override
   void initState() {
     super.initState();
+    if (widget.form != null) {
+      _generate();
+    }
     for (final field in [_username, _password]) {
       field.addListener(() => setState(() {}));
     }
@@ -570,23 +653,31 @@ class _NewLoginState extends State<NewLogin> {
   }
 
   void _generate() {
-    _password.text = PasswordGenerator.singleton().generatePassword(
-      CharacterSet.alphaNumeric,
-      20,
+    _revealed = true;
+    // This also rebuilds.
+    _password.text = widget.recipe.generateForWebsite(
+      maxLength: widget.form?.maxLength,
     );
-    setState(() => _revealed = true);
   }
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final save = widget.onSave;
+    final form = widget.form;
+    final username = _username.text.trim();
+    final fromPage = form?.username != null;
+    final saved = username.isEmpty || save == null
+        ? null
+        : widget.saved(username);
+    final tooLong = !(form?.takes(_password.text) ?? true);
     final ready =
         save != null &&
-        isFillable(_username.text.trim()) &&
+        saved == null &&
+        !tooLong &&
+        isFillable(username) &&
         isFillable(_password.text);
-    void submit() =>
-        save?.call(_database, _username.text.trim(), _password.text);
+    void submit() => save?.call(_database, username, _password.text);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -595,19 +686,36 @@ class _NewLoginState extends State<NewLogin> {
         TextField(
           key: const ValueKey('new-username'),
           controller: _username,
-          autofocus: true,
+          // The website keeps the name that it has.
+          readOnly: fromPage,
+          autofocus: !fromPage,
           autocorrect: false,
           enableSuggestions: false,
           textInputAction: TextInputAction.next,
           decoration: InputDecoration(
             labelText: loc.fieldUserName,
+            helperText: fromPage ? loc.chromeNewLoginFromPage : null,
             border: const OutlineInputBorder(),
           ),
         ),
+        if (saved != null) ...[
+          const SizedBox(height: 12),
+          Text(loc.chromeNewLoginExists),
+          const SizedBox(height: 8),
+          Card.outlined(
+            margin: EdgeInsets.zero,
+            child: ListTile(
+              leading: const Icon(AppIcons.autofill),
+              title: Text(saved.title),
+              subtitle: Text(saved.vault),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         TextField(
           key: const ValueKey('new-password'),
           controller: _password,
+          autofocus: fromPage,
           obscureText: !_revealed,
           style: AuthPassTheme.monoStyle,
           autocorrect: false,
@@ -615,6 +723,9 @@ class _NewLoginState extends State<NewLogin> {
           onSubmitted: ready ? (_) => submit() : null,
           decoration: InputDecoration(
             labelText: loc.fieldPassword,
+            errorText: tooLong
+                ? loc.chromeNewLoginTooLong(form!.maxLength!)
+                : null,
             border: const OutlineInputBorder(),
             suffixIcon: Row(
               mainAxisSize: MainAxisSize.min,
@@ -658,6 +769,7 @@ class _NewLoginState extends State<NewLogin> {
         const SizedBox(height: 4),
         _Buttons(
           onBack: widget.onBack,
+          canGoBack: form == null,
           main: FilledButton(
             onPressed: ready ? submit : null,
             child: Text(loc.chromeSaveFill),

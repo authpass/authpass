@@ -3437,14 +3437,19 @@ class KdbxBloc {
 
   /// Creates and saves a login for [origin]. Returns null, and leaves no
   /// entry behind, if storage did not accept it.
+  ///
+  /// Asks [isNew] before each attempt. A newer version of the file, which this
+  /// loads if it has to, can have the same login already.
   @NonNls
   Future<KdbxEntry?> createAutofillLogin(
     KdbxFile file, {
     required String origin,
     required String username,
     required String password,
+    bool Function()? isNew,
   }) async {
-    if (!canAddAutofillLink(file)) {
+    bool canCreate() => canAddAutofillLink(file) && (isNew?.call() ?? true);
+    if (!canCreate()) {
       return null;
     }
     KdbxEntry? saved;
@@ -3472,7 +3477,7 @@ class KdbxBloc {
         if (parentUntouched) ...[parent],
       ]);
       return result;
-    }, canRetry: () => canAddAutofillLink(file));
+    }, canRetry: canCreate);
     return saved;
   }
 

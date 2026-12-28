@@ -254,7 +254,7 @@ sealed class PasskeyPrompt extends Request {
   /// or the person can try again, which [failed] says.
   Future<bool> _verify(Profile profile) async {
     if (!_isVerified) {
-      _failed = !await profile.presence.passkey(checkReason);
+      _failed = !await profile.presence.always(checkReason);
       if (_failed) {
         return false;
       }

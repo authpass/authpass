@@ -816,12 +816,18 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
     required String? origin,
     required String? username,
     required String? password,
+    bool Function()? isNew,
   }) =>
       (super.noSuchMethod(
             Invocation.method(
               #createAutofillLogin,
               [file],
-              {#origin: origin, #username: username, #password: password},
+              {
+                #origin: origin,
+                #username: username,
+                #password: password,
+                #isNew: isNew,
+              },
             ),
             returnValue: _i15.Future<_i9.KdbxEntry?>.value(),
           )
