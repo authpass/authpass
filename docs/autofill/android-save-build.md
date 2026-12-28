@@ -22,7 +22,7 @@ without a screen, so 2.0.0 can be released at any time in between.
 | 5 | [Closed and several vaults](#5-closed-and-several-vaults) | 4 | L | [#728](https://github.com/authpass/authpass/pull/728) |
 | 6 | [Update a password](#6-update-a-password) | 5 | M | |
 | 7 | [Undo and Edit](#7-undo-and-edit) | 6 | M | |
-| 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S | |
+| 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S | [#738](https://github.com/authpass/authpass/pull/738) |
 | 9 | [Turn it on](#9-turn-it-on) | all | S | |
 
 The list for all platforms is [issue #716](https://github.com/authpass/authpass/issues/716).
