@@ -5690,6 +5690,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get placeSaving => 'Your vault is on its way';
 
   @override
+  String get placeSavingLead => 'You can leave this page. Saving goes on.';
+
+  @override
   String get placeFailedTitle => 'That didn’t work';
 
   @override

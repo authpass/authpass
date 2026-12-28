@@ -8739,6 +8739,12 @@ abstract class AppLocalizations {
   /// **'Your vault is on its way'**
   String get placeSaving;
 
+  /// Below the title placeSaving. It goes on in AuthPass, not if AuthPass is closed.
+  ///
+  /// In en, this message translates to:
+  /// **'You can leave this page. Saving goes on.'**
+  String get placeSavingLead;
+
   /// Title of the page placeSaving, if saving failed.
   ///
   /// In en, this message translates to:

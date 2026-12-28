@@ -15,6 +15,7 @@ import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/webdav/webdav_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/ui/screens/cloud/cloud_sign_in.dart';
 import 'package:authpass/ui/widgets/savefile/save_database_copy.dart';
 import 'package:authpass/ui/widgets/savefile/save_file.dart';
 import 'package:authpass/ui/widgets/setup_progress.dart';
@@ -28,12 +29,10 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
-import 'package:simple_form_field_validator/simple_form_field_validator.dart';
-import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 final _logger = Logger('second_place_screen');
 
-enum _Page { offer, others, email, link, saving, failed, saved }
+enum _Page { offer, others, signIn, saving, failed, saved }
 
 /// What somebody chose before [SecondPlaceScreen] opened.
 enum SecondPlaceStart {
@@ -42,11 +41,6 @@ enum SecondPlaceStart {
   cloud,
   others,
 }
-
-/// For texts with "this phone" or "this computer".
-@NonNls
-String get thisDevice =>
-    AuthPassPlatform.isAndroid || AuthPassPlatform.isIOS ? 'phone' : 'other';
 
 /// Leads to a second place for a vault which is only on this device. AuthPass
 /// Cloud comes first, as it needs nothing but an email address.
@@ -73,16 +67,7 @@ class SecondPlaceScreen extends StatefulWidget {
 }
 
 class _SecondPlaceScreenState extends State<SecondPlaceScreen>
-    with FutureTaskStateMixin, WidgetsBindingObserver {
-  static const _checkInterval = Duration(seconds: 3);
-
-  /// Email takes a moment. Offering this earlier makes people send several.
-  static const _sendAgainAfter = Duration(seconds: 30);
-
-  final _formKey = GlobalKey<FormState>();
-  final _email = TextEditingController();
-  final _emailFocus = FocusNode();
-
+    with FutureTaskStateMixin {
   // Saving can end after somebody left the page.
   late final Analytics _analytics;
   late final KdbxBloc _kdbxBloc;
@@ -92,14 +77,11 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
   final _history = <_Page>[];
   late _Page _page;
 
-  Timer? _checkTimer;
-  bool _isChecking = false;
-  DateTime? _sentAt;
+  /// Which page of [CloudSignIn] somebody sees.
+  OnboardingStep? _signInStep;
 
   /// See [VaultSetup.cloudLinkSentAt].
   DateTime? _linkSentAt;
-  bool _wasSentAgain = false;
-  bool _sendingFailed = false;
 
   /// What saves the vault, to try it again.
   Future<void> Function()? _save;
@@ -112,30 +94,12 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     _analytics = context.read<Analytics>();
     _kdbxBloc = context.read<KdbxBloc>();
     _cloudBloc = context.read<AuthPassCloudBloc>();
     _linkSentAt = widget.progress.setup.cloudLinkSentAt;
     _page = _firstPage();
     _pageSeen();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _checkTimer?.cancel();
-    _email.dispose();
-    _emailFocus.dispose();
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _page == _Page.link) {
-      // Somebody probably comes back from opening the link.
-      _check();
-    }
   }
 
   AuthPassCloudProvider? get _cloud =>
@@ -152,8 +116,7 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
       return _Page.others;
     }
     if (_isWaitingForLink) {
-      _sentAt = _linkSentAt;
-      return _Page.link;
+      return _Page.signIn;
     }
     if (widget.start == SecondPlaceStart.offer) {
       return _Page.offer;
@@ -167,7 +130,7 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
       });
       return _Page.saving;
     }
-    return _Page.email;
+    return _Page.signIn;
   }
 
   /// Whether the last link was sent here and for this vault, and not long ago.
@@ -189,28 +152,17 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
     }
   }
 
-  static OnboardingStep? _stepOf(_Page page) => switch (page) {
-    _Page.offer => OnboardingStep.placeChoice,
-    _Page.email => OnboardingStep.cloudEmail,
-    _Page.link => OnboardingStep.cloudLink,
-    _Page.others || _Page.saving || _Page.failed || _Page.saved => null,
-  };
+  void _countSignIn(OnboardingStep step, OnboardingOutcome outcome) {
+    if (outcome == OnboardingOutcome.seen) {
+      _signInStep = step;
+    }
+    _count(step, outcome);
+  }
 
+  /// [CloudSignIn] counts its own.
   void _pageSeen() {
-    if (_stepOf(_page) case final step?) {
-      _count(step, OnboardingOutcome.seen);
-    }
-    _checkTimer?.cancel();
-    if (_page == _Page.link) {
-      _checkTimer = Timer.periodic(_checkInterval, (_) => _check());
-      scheduleMicrotask(_check);
-    }
-    if (_page == _Page.email) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _emailFocus.requestFocus();
-        }
-      });
+    if (_page == _Page.offer) {
+      _count(OnboardingStep.placeChoice, OnboardingOutcome.seen);
     }
   }
 
@@ -227,7 +179,12 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
   }
 
   void _countBack() {
-    if (_stepOf(_page) case final step?) {
+    final step = switch (_page) {
+      _Page.offer => OnboardingStep.placeChoice,
+      _Page.signIn => _signInStep,
+      _Page.others || _Page.saving || _Page.failed || _Page.saved => null,
+    };
+    if (step != null) {
       _count(step, OnboardingOutcome.back);
     }
   }
@@ -244,8 +201,7 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
       case TokenStatus.confirmed:
         _saveInCloud();
       case TokenStatus.created || TokenStatus.none:
-        // Somebody can have gone back while waiting.
-        _show(_isWaitingForLink ? _Page.link : _Page.email);
+        _show(_Page.signIn);
     }
   }
 
@@ -259,104 +215,30 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
     Navigator.of(context).pop();
   }
 
-  Future<bool> _sendLink() async {
+  /// Remembers that the link is for this vault, also after a restart.
+  Future<void> _linkSent() async {
+    final sentAt = _linkSentAt = _cloudBloc.tokenCreatedAt?.toUtc();
     try {
-      await _cloudBloc.authenticate(_email.text.trim());
-      final sentAt = _linkSentAt = _cloudBloc.tokenCreatedAt?.toUtc();
       await _kdbxBloc.appDataBloc.updateSetup(
         _vault.fileSource.uuid,
         (b) => b.cloudLinkSentAt = sentAt,
       );
-      _analytics.events.trackCloudAuth(CloudAuthAction.authSend);
-      return true;
     } catch (error, stackTrace) {
-      // Without details, which can have the address.
+      // The email is on its way anyway.
       _logger.warning(
-        'Unable to send the link. ${error.runtimeType}',
+        'Unable to remember the link. ${error.runtimeType}',
         null,
         stackTrace,
       );
-      return false;
     }
   }
 
-  Future<void> _submitEmail() async {
-    // Enter also works while it is being sent.
-    if (task != null || !_formKey.currentState!.validate()) {
-      return;
-    }
-    await asyncRunTask((_) async {
-      final wasSent = await _sendLink();
-      _count(
-        OnboardingStep.cloudEmail,
-        wasSent ? OnboardingOutcome.done : OnboardingOutcome.failed,
-      );
-      if (!mounted || _page != _Page.email) {
-        return;
-      }
-      setState(() => _sendingFailed = !wasSent);
-      if (wasSent) {
-        _sentAt = clock.now();
-        _wasSentAgain = false;
-        _show(_Page.link);
-      }
-    });
-  }
-
-  Future<void> _sendAgain() => asyncRunTask((_) async {
-    _analytics.events.trackCloudAuth(CloudAuthAction.authResend);
-    final wasSent = await _sendLink();
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _sendingFailed = !wasSent;
-      if (wasSent) {
-        _sentAt = clock.now();
-        _wasSentAgain = true;
-      }
-    });
-  });
-
-  void _useOtherAddress() {
-    _count(OnboardingStep.cloudLink, OnboardingOutcome.changed);
-    setState(() {
-      _history.clear();
-      if (widget.start == SecondPlaceStart.offer) {
-        _history.add(_Page.offer);
-      }
-      _sendingFailed = false;
-      _page = _Page.email;
-    });
-    _pageSeen();
-  }
-
-  Future<void> _check() async {
-    if (_isChecking) {
-      return;
-    }
-    _isChecking = true;
-    var isConfirmed = false;
-    try {
-      isConfirmed =
-          _cloudBloc.tokenStatus == TokenStatus.confirmed ||
-          await _cloudBloc.checkConfirmed();
-    } catch (error) {
-      // Offline, for example. The next time can work.
-      _logger.fine('Unable to check for the link. ${error.runtimeType}');
-    } finally {
-      _isChecking = false;
-    }
-    if (!mounted || _page != _Page.link) {
-      return;
-    }
-    if (isConfirmed) {
-      _analytics.events.trackCloudAuth(CloudAuthAction.authSuccess);
-      _count(OnboardingStep.cloudLink, OnboardingOutcome.done);
-      await _saveInCloud();
+  /// Leads back to the other places, if they were on a page before.
+  void _giveUpSignIn() {
+    if (_history.isEmpty) {
+      Navigator.of(context).pop();
     } else {
-      // Sending it again can be possible by now.
-      setState(() {});
+      _back();
     }
   }
 
@@ -402,7 +284,7 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
       // The server doesn't know this sign in any more.
       await _cloudBloc.clearToken();
       if (mounted) {
-        _show(_Page.email, canGoBack: false);
+        _show(_Page.signIn, canGoBack: false);
       }
       return;
     } catch (error, stackTrace) {
@@ -496,10 +378,17 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
         child: switch (_page) {
           _Page.offer => _offer(loc),
           _Page.others => _others(loc),
-          _Page.email => _emailPage(loc),
-          _Page.link => _linkPage(loc),
+          _Page.signIn => CloudSignIn(
+            resumes: _isWaitingForLink,
+            keyParts: (_progress ?? widget.progress).keyParts,
+            onStep: _countSignIn,
+            onSent: _linkSent,
+            onSignedIn: _saveInCloud,
+            onClose: _giveUpSignIn,
+          ),
           _Page.saving => _frame(
             title: loc.placeSaving,
+            lead: loc.placeSavingLead,
             children: const [
               SizedBox(height: 24),
               Center(child: CircularProgressIndicator()),
@@ -610,106 +499,6 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
       ),
     ],
   );
-
-  Widget _emailPage(AppLocalizations loc) => _frame(
-    title: loc.cloudEmailTitle,
-    lead: loc.cloudEmailLead,
-    children: [
-      Form(
-        key: _formKey,
-        child: TextFormField(
-          controller: _email,
-          focusNode: _emailFocus,
-          decoration: InputDecoration(
-            labelText: loc.cloudEmailLabel,
-            errorText: _sendingFailed ? loc.cloudEmailFailed : null,
-            errorMaxLines: 3,
-          ),
-          keyboardType: TextInputType.emailAddress,
-          textInputAction: TextInputAction.send,
-          autofillHints: const [AutofillHints.email],
-          autocorrect: false,
-          enableSuggestions: false,
-          onChanged: (_) {
-            if (_sendingFailed) {
-              setState(() => _sendingFailed = false);
-            }
-          },
-          onFieldSubmitted: (_) => _submitEmail(),
-          validator: (value) =>
-              (SValidator.notEmpty(msg: loc.authPassCloudAuthEmailInvalid) +
-                      SValidator.email(msg: loc.authPassCloudAuthEmailInvalid))
-                  .call(value?.trim()),
-        ),
-      ),
-      const SizedBox(height: 20),
-      SetupButton(
-        label: loc.cloudEmailSend,
-        busy: task != null,
-        onPressed: _submitEmail,
-      ),
-    ],
-  );
-
-  Widget _linkPage(AppLocalizations loc) {
-    final theme = Theme.of(context);
-    // Not known any more after a restart.
-    final email = _email.text.trim();
-    final sentAt = _sentAt;
-    final isLate =
-        sentAt != null && clock.now().difference(sentAt) >= _sendAgainAfter;
-    return _frame(
-      title: loc.cloudLinkTitle,
-      lead: email.isEmpty ? loc.cloudLinkLeadAgain : loc.cloudLinkLead(email),
-      children: [
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            const SizedBox.square(
-              dimension: 22,
-              child: CircularProgressIndicator(strokeWidth: 3),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                loc.cloudLinkWaiting,
-                style: theme.textTheme.bodyLarge,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 24),
-        if (_sendingFailed || _wasSentAgain || isLate) ...[
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              _sendingFailed
-                  ? loc.cloudEmailFailed
-                  : _wasSentAgain
-                  ? loc.cloudLinkSentAgain
-                  : loc.cloudLinkSpam,
-              style: _sendingFailed
-                  ? theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.error,
-                    )
-                  : theme.textTheme.bodyMedium,
-            ),
-          ),
-          const SizedBox(height: 8),
-        ],
-        if (isLate && email.isNotEmpty) ...[
-          SetupTextButton(
-            label: loc.cloudLinkAgain,
-            onPressed: task == null ? _sendAgain : null,
-          ),
-        ],
-        SetupTextButton(
-          label: loc.cloudLinkOther,
-          onPressed: task == null ? _useOtherAddress : null,
-        ),
-      ],
-    );
-  }
 
   Widget _savedPage(AppLocalizations loc) {
     final progress = _progress ?? widget.progress;

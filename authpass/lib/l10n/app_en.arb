@@ -6905,6 +6905,10 @@
   "@placeSaving": {
     "description": "Title of a page while the vault is being saved in another place."
   },
+  "placeSavingLead": "You can leave this page. Saving goes on.",
+  "@placeSavingLead": {
+    "description": "Below the title placeSaving. It goes on in AuthPass, not if AuthPass is closed."
+  },
   "placeFailedTitle": "That didn’t work",
   "@placeFailedTitle": {
     "description": "Title of the page placeSaving, if saving failed."

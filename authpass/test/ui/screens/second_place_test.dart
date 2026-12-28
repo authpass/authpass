@@ -55,9 +55,19 @@ class _Account extends FakeMailCloud {
     if (offline) {
       throw StateError('offline');
     }
+    if (refusal case final refusal?) {
+      throw refusal;
+    }
     sentTo.add(email);
     tokenStatus = TokenStatus.created;
     tokenCreatedAt = clock.now();
+  }
+
+  EmailRefusedException? refusal;
+
+  @override
+  Future<void> cancelSignIn() async {
+    tokenStatus = TokenStatus.none;
   }
 
   @override
@@ -80,6 +90,9 @@ class _Account extends FakeMailCloud {
 
 class _Storage extends Fake implements AuthPassCloudProvider {
   Object? error;
+
+  /// Holds back saving until it completes.
+  Completer<void>? gate;
   Uint8List? stored;
   String? name;
   Future<String?> accountName = Future.value();
@@ -111,6 +124,7 @@ class _Storage extends Fake implements AuthPassCloudProvider {
     CloudStorageSelectorSaveResult saveAs,
     Uint8List bytes,
   ) async {
+    await gate?.future;
     if (error case final error?) {
       throw error;
     }
@@ -467,11 +481,9 @@ void main() {
         await tester.enterText(find.byType(TextFormField), 'alex@example.com');
         await tapText(tester, loc.cloudEmailSend);
         expect(setup('local').cloudLinkSentAt, start);
-        for (final title in [loc.cloudEmailTitle, loc.newVaultPlaceTitle]) {
-          await tester.binding.handlePopRoute();
-          await move(tester);
-          expect(find.text(title), findsOneWidget);
-        }
+        await tester.binding.handlePopRoute();
+        await move(tester);
+        expect(find.text(loc.newVaultPlaceTitle), findsOneWidget);
         await tapText(tester, loc.newVaultPlaceHere(device));
         expect(page, findsNothing);
         expect(setup('local').cloudLinkSentAt, isNull);
@@ -491,8 +503,6 @@ void main() {
             (OnboardingStep.cloudEmail, OnboardingOutcome.done),
             (OnboardingStep.cloudLink, OnboardingOutcome.seen),
             (OnboardingStep.cloudLink, OnboardingOutcome.back),
-            (OnboardingStep.cloudEmail, OnboardingOutcome.seen),
-            (OnboardingStep.cloudEmail, OnboardingOutcome.back),
             (OnboardingStep.newVaultPlace, OnboardingOutcome.seen),
             (OnboardingStep.newVaultPlace, OnboardingOutcome.later),
           ],
@@ -507,7 +517,7 @@ void main() {
         await tester.enterText(find.byType(TextFormField), 'alex@example.com');
         await tapText(tester, loc.cloudEmailSend);
         expect(setup('local').cloudLinkSentAt, start);
-        for (var i = 0; i < 3; i++) {
+        for (var i = 0; i < 2; i++) {
           await tester.binding.handlePopRoute();
           await move(tester);
         }
@@ -813,15 +823,71 @@ void main() {
     });
   });
 
+  testWidgets('leads back to the other places after too many emails', (
+    tester,
+  ) async {
+    await atTime(() async {
+      account.refusal = const EmailRefusedException(EmailRefusal.tooMany);
+      await show(tester);
+      await sendLink(tester);
+      expect(find.text(loc.cloudTooManyTitle), findsOneWidget);
+      expect(setup('local').cloudLinkSentAt, isNull);
+      await tapText(tester, 'OK');
+      expect(find.text(loc.placeTitle(device)), findsOneWidget);
+      expect(find.text(loc.placeOther), findsOneWidget);
+      expect(
+        analytics.onboarding,
+        containsAllInOrder(<Object>[
+          (OnboardingStep.cloudEmail, OnboardingOutcome.seen),
+          (OnboardingStep.cloudEmail, OnboardingOutcome.failed),
+          (OnboardingStep.cloudEmail, OnboardingOutcome.back),
+          (OnboardingStep.placeChoice, OnboardingOutcome.seen),
+        ]),
+      );
+    });
+  });
+
+  testWidgets('goes on saving after somebody left', (tester) async {
+    await atTime(() async {
+      account.tokenStatus = TokenStatus.confirmed;
+      await show(tester);
+      await tapText(tester, loc.setupPlaceAction);
+      final gate = storage.gate = Completer<void>();
+      await tapText(tester, loc.placeUseCloud);
+      expect(find.text(loc.placeSaving), findsOneWidget);
+      expect(find.text(loc.placeSavingLead), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await move(tester);
+      expect(find.byType(SecondPlaceScreen), findsNothing);
+      expect(bloc.openedFiles.values.single.fileSource, source);
+
+      gate.complete();
+      for (
+        var i = 0;
+        i < 500 && bloc.openedFiles.values.single.fileSource == source;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      expect(
+        bloc.openedFiles.values.single.fileSource,
+        isA<FileSourceCloudStorage>(),
+      );
+      await move(tester);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   testWidgets('Back goes one page at a time', (tester) async {
     await atTime(() async {
       await show(tester);
       await sendLink(tester);
-      for (final title in [loc.cloudEmailTitle, loc.placeTitle(device)]) {
-        await tester.binding.handlePopRoute();
-        await move(tester);
-        expect(find.text(title), findsOneWidget);
-      }
+      await tester.binding.handlePopRoute();
+      await move(tester);
+      expect(find.text(loc.placeTitle(device)), findsOneWidget);
       // The link is still on its way, so the address isn't asked for again.
       await tapText(tester, loc.placeUseCloud);
       expect(find.text(loc.cloudLinkTitle), findsOneWidget);
@@ -1157,7 +1223,10 @@ void main() {
         await move(tester);
         await tap(tester, find.byType(SetupButton).last);
         await tester.enterText(find.byType(TextFormField), 'a@example.com');
+        // Scrolls to the field.
+        await move(tester);
         await tap(tester, find.byType(SetupButton).last);
+        expect(account.sentTo, hasLength(1));
         now = now.add(const Duration(minutes: 1));
         account.linkWasOpened = true;
         await tester.pump(const Duration(seconds: 3));

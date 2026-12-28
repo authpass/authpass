@@ -4,11 +4,11 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/day_and_time.dart';
-import 'package:authpass/ui/screens/second_place_screen.dart' show thisDevice;
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/email_typo.dart';
+import 'package:authpass/utils/platform.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:logging/logging.dart';
@@ -28,6 +28,10 @@ class CloudSignIn extends StatefulWidget {
     super.key,
     required this.onSignedIn,
     required this.onClose,
+    this.onSent,
+    this.onStep,
+    this.resumes = true,
+    this.keyParts = KeyLogo.allParts,
   });
 
   /// Called once, also if somebody signed in elsewhere meanwhile.
@@ -35,6 +39,20 @@ class CloudSignIn extends StatefulWidget {
 
   /// Somebody gives up for now.
   final VoidCallback onClose;
+
+  /// Called each time a link was sent.
+  final Future<void> Function()? onSent;
+
+  /// For counting the steps of the onboarding. Whoever is around this counts
+  /// going back, from the last step with [OnboardingOutcome.seen].
+  final void Function(OnboardingStep step, OnboardingOutcome outcome)? onStep;
+
+  /// Whether it goes on with a link which was sent before. Otherwise that one
+  /// can be for something else.
+  final bool resumes;
+
+  /// See [SetupScaffold.keyParts].
+  final Set<KeyPart> keyParts;
 
   @override
   State<CloudSignIn> createState() => _CloudSignInState();
@@ -89,7 +107,8 @@ class _CloudSignInState extends State<CloudSignIn>
     _bloc = context.read<AuthPassCloudBloc>();
     _bloc.addListener(_tokenChanged);
     final sentAt = _bloc.tokenCreatedAt;
-    final isWaiting = _bloc.tokenStatus == TokenStatus.created;
+    final isWaiting =
+        widget.resumes && _bloc.tokenStatus == TokenStatus.created;
     // The system can close AuthPass while somebody reads their email.
     if (isWaiting &&
         sentAt != null &&
@@ -145,6 +164,9 @@ class _CloudSignInState extends State<CloudSignIn>
     if (_page == _Page.link || _isChecking) {
       _analytics.events.trackCloudAuth(CloudAuthAction.authSuccess);
     }
+    if (_page == _Page.link) {
+      widget.onStep?.call(OnboardingStep.cloudLink, OnboardingOutcome.done);
+    }
     widget.onSignedIn();
   }
 
@@ -152,9 +174,10 @@ class _CloudSignInState extends State<CloudSignIn>
     _checkTimer?.cancel();
     switch (_page) {
       case _Page.link:
-        _checkTimer = Timer.periodic(_checkInterval, (_) => _check());
-        scheduleMicrotask(_check);
+        widget.onStep?.call(OnboardingStep.cloudLink, OnboardingOutcome.seen);
+        _startChecking();
       case _Page.email:
+        widget.onStep?.call(OnboardingStep.cloudEmail, OnboardingOutcome.seen);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
             _emailFocus.requestFocus();
@@ -163,6 +186,12 @@ class _CloudSignInState extends State<CloudSignIn>
       case _Page.tooMany:
         break;
     }
+  }
+
+  void _startChecking() {
+    _checkTimer?.cancel();
+    _checkTimer = Timer.periodic(_checkInterval, (_) => _check());
+    scheduleMicrotask(_check);
   }
 
   void _show(_Page page) {
@@ -210,6 +239,7 @@ class _CloudSignInState extends State<CloudSignIn>
       _error = null;
       _sentAt = clock.now();
       _sentTo = email;
+      await widget.onSent?.call();
       return true;
     } catch (error, stackTrace) {
       // Without details, which can have the address.
@@ -251,6 +281,10 @@ class _CloudSignInState extends State<CloudSignIn>
 
   Future<void> _sendFirst() => asyncRunTask((_) async {
     final wasSent = await _send(_email.text.trim());
+    widget.onStep?.call(
+      OnboardingStep.cloudEmail,
+      wasSent ? OnboardingOutcome.done : OnboardingOutcome.failed,
+    );
     if (!mounted || _isSignedIn) {
       return;
     }
@@ -270,12 +304,15 @@ class _CloudSignInState extends State<CloudSignIn>
     if (!mounted || _isSignedIn) {
       return;
     }
-    _wasSentAgain = wasSent;
-    // Checks again, if the last link had run out.
-    _show(_Page.link);
+    setState(() => _wasSentAgain = wasSent);
+    // The last link can have run out.
+    _startChecking();
   });
 
   Future<void> _useOtherAddress() => asyncRunTask((_) async {
+    if (_page == _Page.link) {
+      widget.onStep?.call(OnboardingStep.cloudLink, OnboardingOutcome.changed);
+    }
     try {
       await _bloc.cancelSignIn();
     } catch (error) {
@@ -322,6 +359,7 @@ class _CloudSignInState extends State<CloudSignIn>
   }) => SetupScaffold(
     // Starts at the top again.
     key: ValueKey(_page),
+    keyParts: widget.keyParts,
     title: title,
     lead: lead,
     children: children,
