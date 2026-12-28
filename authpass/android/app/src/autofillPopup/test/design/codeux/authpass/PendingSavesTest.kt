@@ -1,13 +1,16 @@
 package design.codeux.authpass
 
 import android.app.ActivityManager
+import android.app.AlertDialog
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.hardware.biometrics.BiometricPrompt
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
@@ -22,6 +25,7 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.StandardMethodCodec
 import java.nio.ByteBuffer
+import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,7 +42,10 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.shadows.ShadowAppTask
 import org.robolectric.shadows.ShadowLog
 import org.robolectric.util.ReflectionHelpers
@@ -47,10 +54,25 @@ private const val APP = "app.fixture"
 private const val SECRET = "synthetic"
 private const val NAME = "someone"
 
+/** Android can deliver the result after the window has gone away. */
+@Implements(BiometricPrompt::class)
+class RecoveryPrompt {
+    companion object {
+        var pending: BiometricPrompt.AuthenticationCallback? = null
+    }
+
+    @Implementation
+    fun authenticate(signal: CancellationSignal, executor: Executor, callback: BiometricPrompt.AuthenticationCallback) {
+        assertFalse(signal.isCanceled)
+        assertNull(pending)
+        pending = callback
+    }
+}
+
 /** A typed login is stored, given up by the user, or reported as lost. Uses the
- * real window. Only Dart is replaced. */
+ * real window with Dart and the system authentication prompt replaced. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [31, 34], application = PopupApplication::class)
+@Config(sdk = [31, 34], application = PopupApplication::class, shadows = [RecoveryPrompt::class])
 class PendingSavesTest {
     private val app get() = RuntimeEnvironment.getApplication() as PopupApplication
     private val dart = Dart()
@@ -365,16 +387,108 @@ class PendingSavesTest {
         assertTrue(shows(window, R.string.save_failed))
         assertTrue(shows(window, "reason"))
         assertFalse(shows(window, R.string.save_other_vault))
-        idle(600)
-        assertFalse(window.get().isFinishing)
         click(window, R.string.save_copy)
         val clip = app.getSystemService(ClipboardManager::class.java).primaryClip!!
         assertEquals(SECRET, clip.getItemAt(0).text)
         assertTrue(clip.description.extras.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE))
         click(window, R.string.save_discard)
+        confirmDiscard()
         assertTrue(window.get().isFinishing)
         gone(save)
         assertEquals(emptyList<Boolean>(), reports())
+    }
+
+    private fun confirmDiscard() {
+        ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_POSITIVE).performClick()
+        idle(0)
+    }
+
+    private fun prompt(window: ActivityController<SaveActivity>): BiometricPrompt.AuthenticationCallback {
+        click(window, R.string.save_copy)
+        assertNull(app.getSystemService(ClipboardManager::class.java).primaryClip)
+        return checkNotNull(RecoveryPrompt.pending).also { RecoveryPrompt.pending = null }
+    }
+
+    private fun BiometricPrompt.AuthenticationCallback.verify() =
+        onAuthenticationSucceeded(mock(BiometricPrompt.AuthenticationResult::class.java))
+
+    @Test
+    fun aFailedSaveSurvivesLockCancellationAndAnotherAttempt() {
+        openVault()
+        val save = request()
+        isNew()
+        val window = open(save)
+        dart.answer("loginSave", "failed")
+        idle(600)
+        assertFalse(window.get().isFinishing)
+        prompt(window).onAuthenticationError(BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED, "")
+        assertEquals(SECRET, save.login!!.password)
+        back(window)
+        ShadowAlertDialog.getLatestAlertDialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
+        idle(0)
+        assertEquals(SECRET, save.login!!.password)
+        val check = prompt(window)
+        check.verify()
+        val clipboard = app.getSystemService(ClipboardManager::class.java)
+        assertEquals(SECRET, clipboard.primaryClip!!.getItemAt(0).text)
+        assertTrue(clipboard.primaryClip!!.description.extras.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE))
+        clipboard.clearPrimaryClip()
+        check.verify()
+        assertNull(clipboard.primaryClip)
+        assertEquals(SECRET, save.login!!.password)
+    }
+
+    @Test
+    fun noDeviceCredentialLeavesTheLoginForVaultUnlock() {
+        val save = request()
+        val window = open(save)
+        prompt(window).onAuthenticationError(BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL, "")
+        assertTrue(views(window).single { it.text == app.getString(R.string.save_copy_unavailable) }.isShown)
+        assertEquals(SECRET, save.login!!.password)
+        assertNull(app.getSystemService(ClipboardManager::class.java).primaryClip)
+        openVault()
+        click(window, R.string.save_unlock)
+        assertEquals(SECRET, isNew()!!["password"])
+        assertEquals(SECRET, dart.answer("loginSave", "saved")!!["password"])
+        assertNull(save.login)
+    }
+
+    @Test
+    fun verificationCannotFollowTheLoginIntoAnotherWindowOrPastASave() {
+        val save = request()
+        val window = open(save)
+        val check = prompt(window)
+        window.pause().stop().destroy()
+        val again = open(save)
+        check.verify()
+        val late = prompt(again)
+        openVault()
+        click(again, R.string.save_unlock)
+        isNew()
+        assertEquals(SECRET, dart.answer("loginSave", "saved")!!["password"])
+        late.verify()
+        assertNull(save.login)
+        assertNull(app.getSystemService(ClipboardManager::class.java).primaryClip)
+    }
+
+    @Test
+    fun aLateVerificationCannotCopyAfterLockPauseOrDiscard() {
+        val save = request()
+        val window = open(save)
+        val first = prompt(window)
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        idle(1)
+        first.verify()
+        val second = prompt(window)
+        window.pause().stop().start().resume()
+        second.verify()
+        val last = prompt(window)
+        back(window)
+        assertEquals(SECRET, save.login!!.password)
+        confirmDiscard()
+        gone(save)
+        last.verify()
+        assertNull(app.getSystemService(ClipboardManager::class.java).primaryClip)
     }
 
     @Test
@@ -496,6 +610,8 @@ class PendingSavesTest {
         // The entry can be another one by now.
         click(window, R.string.save_retry)
         assertEquals("2", isKnown(account("b", vault = work))!!["vault"])
+        // The failure had its own reason.
+        assertFalse(shows(window, R.string.save_changed))
         click(window, R.string.save_update)
         assertEquals("b", dart.answer("loginUpdate", null)!!["handle"])
         assertTrue(shows(window, R.string.save_error))
@@ -520,13 +636,49 @@ class PendingSavesTest {
         openVault()
         val window = open(request())
         isKnown(account("a"))
+        assertFalse(shows(window, R.string.save_changed))
         click(window, R.string.save_update)
         isKnown(account("b", title = "Renamed"), method = "loginUpdate")
+        assertTrue(shows(window, R.string.save_changed))
         assertTrue(shows(window, "Renamed"))
         assertEquals(0, dart.calls.size)
         assertFalse(app.vaultSaving)
         click(window, R.string.save_update)
         assertEquals("b", dart.answer("loginUpdate", "saved")!!["handle"])
+    }
+
+    @Test
+    fun afterALockItAsksLikeTheFirstTime() {
+        openVault()
+        val window = open(request())
+        isKnown(account("a"))
+        click(window, R.string.save_update)
+        isKnown(account("b"), method = "loginUpdate")
+        assertTrue(shows(window, R.string.save_changed))
+        dart.tell("open", false)
+        assertFalse(shows(window, R.string.save_changed))
+        val back = leave(window)
+        dart.tell("open", true)
+        assertTrue(back())
+        window.start().resume()
+        isKnown(account("c"))
+        assertTrue(shows(window, "Shop"))
+        assertFalse(shows(window, R.string.save_changed))
+        // The same if the window itself can unlock the vault.
+        click(window, R.string.save_update)
+        isKnown(account("d"), method = "loginUpdate")
+        assertTrue(shows(window, R.string.save_changed))
+        app.foreground(engine, false)
+        dart.tell("open", false)
+        assertTrue(shows(window, R.string.save_locked))
+        val backAgain = leave(window)
+        app.foreground(engine, true)
+        dart.tell("open", true)
+        assertTrue(backAgain())
+        window.start().resume()
+        isKnown(account("e"))
+        assertTrue(shows(window, "Shop"))
+        assertFalse(shows(window, R.string.save_changed))
     }
 
     @Test
@@ -751,6 +903,40 @@ class PendingSavesTest {
     }
 
     @Test
+    fun aChangeOfVaultsRevokesAPendingPasskeyChoice() {
+        openVault()
+        val session = app.passkeySession
+        val grant = session.grant(APP, "example.com", emptyList())
+        session.expect(grant)
+        assertTrue(session.expects(grant.token, APP, "example.com"))
+        dart.tell("invalidate", null)
+        assertFalse(session.expects(grant.token, APP, "example.com"))
+    }
+
+    @Test
+    fun theLockHidesTheChoiceOfVaults() {
+        openVault()
+        val window = open(request())
+        isNew(personal, work)
+        assertTrue(shows(window, "Work"))
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        idle(1)
+        assertFalse(shows(window, "Work"))
+        assertFalse(shows(window, "Personal"))
+    }
+
+    @Test
+    fun aLateAnswerCannotShowVaultsAfterLocking() {
+        openVault()
+        val window = open(request())
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        idle(1)
+        isNew(personal, work)
+        assertFalse(shows(window, "Work"))
+        assertFalse(shows(window, "Personal"))
+    }
+
+    @Test
     fun neverShowsTheEntryIfTheLockCameFirst() {
         openVault()
         val window = open(request())
@@ -777,6 +963,7 @@ class PendingSavesTest {
         dart.answer("loginSave", "saved")
         isKnown(account("b"))
         assertTrue(shows(window, "Shop"))
+        assertTrue(shows(window, R.string.save_changed))
         click(window, R.string.save_update)
         assertEquals("b", dart.answer("loginUpdate", "saved")!!["handle"])
     }
@@ -839,6 +1026,8 @@ class PendingSavesTest {
         val window = open(request())
         val late = dart.calls.single()
         idle(11)
+        assertTrue(shows(window, R.string.save_saving))
+        idle(50)
         assertTrue(shows(window, R.string.save_error))
         dart.calls.clear()
         dart.calls += late

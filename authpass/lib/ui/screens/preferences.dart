@@ -1,5 +1,6 @@
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/settings.dart';
@@ -7,8 +8,10 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
+import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
 import 'package:authpass/ui/screens/manage_file.dart';
 import 'package:authpass/ui/screens/settings/appearance_settings.dart';
+import 'package:authpass/ui/screens/settings/cloud_account_settings.dart';
 import 'package:authpass/ui/screens/settings/help_settings.dart';
 import 'package:authpass/ui/screens/settings/search_settings.dart';
 import 'package:authpass/ui/screens/settings/security_settings.dart';
@@ -16,8 +19,10 @@ import 'package:authpass/ui/screens/settings/setup_settings.dart';
 import 'package:authpass/ui/screens/settings/vault_settings.dart';
 import 'package:authpass/ui/widgets/android_autofill_settings.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
+import 'package:authpass/ui/widgets/cloud_address.dart';
 import 'package:authpass/ui/widgets/setup_progress.dart';
 import 'package:authpass/ui/widgets/utils/back_step.dart';
+import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -102,6 +107,17 @@ class PreferencesScreen extends HookWidget {
       }
     }
 
+    final mainNavigation = navigation ?? AppNavigation.current;
+    final showMail = mainNavigation == null
+        ? null
+        : () {
+            if (navigation == null) {
+              // The mail is in the main screen below.
+              Navigator.of(context).pop();
+            }
+            mainNavigation.showMail();
+          };
+
     final vaultScreen = vault == null
         ? null
         : ManageFileScreen(
@@ -155,7 +171,7 @@ class PreferencesScreen extends HookWidget {
                           key: ValueKey(shown),
                           title: _title(loc, shown),
                           canLeave: false,
-                          child: _page(shown, showVault),
+                          child: _page(shown, showVault, showMail),
                         ),
                   ),
                 ),
@@ -177,7 +193,7 @@ class PreferencesScreen extends HookWidget {
             key: ValueKey(page),
             title: _title(loc, page),
             onBack: toOverview ? () => show(null) : null,
-            child: _page(page, showVault),
+            child: _page(page, showVault, showMail),
           );
         }
         return BackStep(
@@ -191,6 +207,7 @@ class PreferencesScreen extends HookWidget {
 
   static String _title(AppLocalizations loc, SettingsPage page) =>
       switch (page) {
+        SettingsPage.cloudAccount => AppConstants.authPassCloud,
         SettingsPage.setup => loc.setupPageTitle,
         SettingsPage.security => loc.settingsSecurity,
         SettingsPage.autofill => loc.autofillPageTitle,
@@ -203,7 +220,12 @@ class PreferencesScreen extends HookWidget {
   static Widget _page(
     SettingsPage page,
     ValueChanged<FileSource> showVault,
+    VoidCallback? showMail,
   ) => switch (page) {
+    SettingsPage.cloudAccount => CloudAccountSettings(
+      onVaultSelected: showVault,
+      onMail: showMail,
+    ),
     SettingsPage.setup => const SetupSettings(),
     SettingsPage.security => const SecuritySettings(),
     SettingsPage.autofill => const AndroidAutofillSettings(),
@@ -289,14 +311,27 @@ class _Overview extends StatelessWidget {
       SettingsPage page, {
       required Widget icon,
       required Widget subtitle,
+      VoidCallback? onTap,
     }) => ListTile(
       leading: icon,
       title: Text(PreferencesScreen._title(loc, page)),
       subtitle: subtitle,
       trailing: selected == null ? const Icon(AppIcons.chevronRight) : null,
       selected: page == selected,
-      onTap: () => onSelected(page),
+      onTap: onTap ?? () => onSelected(page),
     );
+
+    final cloud = context.watch<AuthPassCloudBloc>();
+    final isSignedIn = cloud.tokenStatus == TokenStatus.confirmed;
+    Future<void> signIn(BuildContext context) async {
+      final signedIn = await Navigator.of(
+        context,
+        rootNavigator: true,
+      ).push(AuthPassCloudAuthScreen.route());
+      if (signedIn == true && context.mounted) {
+        onSelected(SettingsPage.cloudAccount);
+      }
+    }
 
     return ListTileTheme.merge(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -306,6 +341,20 @@ class _Overview extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Column(
           children: [
+            if (cloud.featureFlags.authpassCloud == true) ...[
+              CloudAddressBuilder(
+                builder: (context, address) => tile(
+                  SettingsPage.cloudAccount,
+                  icon: const Icon(AppIcons.cloud),
+                  subtitle: Text(
+                    !isSignedIn
+                        ? loc.cloudAccountSignIn
+                        : address ?? loc.cloudAccountSignedIn,
+                  ),
+                  onTap: isSignedIn ? null : () => signIn(context),
+                ),
+              ),
+            ],
             if (showSetup) ...[
               SetupProgressBuilder(
                 builder: (context, vaults) {

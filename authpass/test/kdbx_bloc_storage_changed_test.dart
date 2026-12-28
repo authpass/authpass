@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' as io;
 import 'dart:typed_data';
 
+import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
@@ -30,6 +32,31 @@ class _CountingDelegate extends Fake implements KdbxBlocDelegate {
     KdbxFile file,
     MergeContext merge,
   ) => merged++;
+}
+
+/// Takes until [gate] completes to write.
+class _SlowSource extends FileSourceLocal {
+  _SlowSource(super.file, {required super.uuid});
+
+  final started = Completer<void>();
+  final gate = Completer<void>();
+
+  @override
+  Future<FileContent> contentWrite(
+    Uint8List bytes, {
+    required Map<String, dynamic>? metadata,
+    bool useCachedMetadata = true,
+  }) async {
+    if (!started.isCompleted) {
+      started.complete();
+    }
+    await gate.future;
+    return super.contentWrite(
+      bytes,
+      metadata: metadata,
+      useCachedMetadata: useCachedMetadata,
+    );
+  }
 }
 
 /// Tells when a file was decrypted.
@@ -540,6 +567,58 @@ void main() {
       );
       await expectStored(await target.readAsBytes(), {'here'});
       expect(delegate.merged, 0);
+    });
+
+    test('saves in the new place what is edited during Save As', () async {
+      final file = await open(source);
+      final target = _SlowSource(
+        vault.parent.childFile('target.kdbx'),
+        uuid: 'target',
+      );
+      final moved = bloc.saveAs(bloc.fileForKdbxFile(file), target);
+      await target.started.future;
+      edit(file, 'here');
+      final saved = bloc.saveFile(file);
+      target.gate.complete();
+      await moved;
+      await saved;
+      await expectStored(await target.file.readAsBytes(), {'here'});
+      expect(await vault.readAsBytes(), original);
+      expect(file.isDirty, isFalse);
+    });
+
+    test('is saved in the old place if Save As fails meanwhile', () async {
+      final file = await open(source);
+      final target = _SlowSource(
+        vault.parent.childFile('target.kdbx'),
+        uuid: 'target',
+      );
+      final moved = expectLater(
+        bloc.saveAs(bloc.fileForKdbxFile(file), target),
+        throwsStateError,
+      );
+      await target.started.future;
+      edit(file, 'here');
+      final saved = bloc.saveFile(file);
+      target.gate.completeError(StateError('offline'));
+      await moved;
+      await saved;
+      await expectStored(await vault.readAsBytes(), {'here'});
+      expect(file.isDirty, isFalse);
+    });
+
+    test('is open only once after Save As was asked for twice', () async {
+      final file = await open(source);
+      final opened = bloc.fileForKdbxFile(file);
+      await Future.wait([
+        for (final name in ['first', 'second']) ...[
+          bloc.saveAs(
+            opened,
+            FileSourceLocal(vault.parent.childFile('$name.kdbx'), uuid: name),
+          ),
+        ],
+      ]);
+      expect(bloc.openedFiles.values.single.fileSource.uuid, 'second');
     });
   });
 

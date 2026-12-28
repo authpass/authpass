@@ -29,4 +29,30 @@ class InlineChipsTest {
         assertEquals("Trail" to "(2)", chipText("Trail (2)"))
         assertEquals("Trail (old)" to null, chipText("Trail (old)"))
     }
+
+    @Test
+    fun aLongTitleLeavesRoomForWhatFollows() {
+        val title = "A very long title for a login"
+        val short = "A very long…for a login"
+        assertEquals(
+            listOf(short to "(1)", short to "(2)", "Search AuthPass" to null),
+            chipTexts(listOf("$title (1)", "$title (2)", "Search AuthPass")),
+        )
+        assertEquals(listOf(short to "w•••"), chipTexts(listOf("$title · w•••")))
+        // Nothing follows here.
+        assertEquals(listOf(title to null), chipTexts(listOf(title)))
+        val fits = "x".repeat(24)
+        assertEquals(listOf(fits to "(1)"), chipTexts(listOf("$fits (1)")))
+        // Never half of an emoji.
+        val emoji = "🔑".repeat(30)
+        assertEquals("🔑".repeat(12) + "…" + "🔑".repeat(11), chipTexts(listOf("$emoji (1)")).single().first)
+    }
+
+    @Test
+    fun shorterTitlesNeverLookTheSame() {
+        for (other in listOf("a•••", "h•••")) {
+            val labels = listOf("our-big-company-live.example.com · a•••", "our-big-company-test.example.com · $other")
+            assertEquals(labels.map(::chipText), chipTexts(labels))
+        }
+    }
 }

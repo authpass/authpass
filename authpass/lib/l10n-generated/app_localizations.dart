@@ -2947,6 +2947,12 @@ abstract class AppLocalizations {
   /// **'This account is saved more than once, with other passwords. Which one do you want to update?'**
   String get saveLoginKnownSeveral;
 
+  /// Android window after a tap on saveLoginUpdate, if the entry or the vault may have changed since the question. Shown above saveLoginKnown or saveLoginKnownSeveral, which ask the same question again.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass hasn’t replaced the password yet, because something has changed in the meantime, for example on another device.'**
+  String get saveLoginChanged;
+
   /// Button in the Android window that saves a login. It replaces the password of the entry shown above.
   ///
   /// In en, this message translates to:
@@ -3024,6 +3030,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copy password'**
   String get saveLoginCopy;
+
+  /// Shown when Android cannot verify the user to copy a pending password. Leaving the window open preserves the login.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this window open. Unlock your vault in AuthPass or set up a screen lock, then try again.'**
+  String get saveLoginCopyUnavailable;
+
+  /// Confirmation before closing a locked or failed Android save request that still holds a password.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard this login? You may lose the only copy of the password.'**
+  String get saveLoginConfirmDiscard;
 
   /// Button in the Android window that gives up a login which could not be saved.
   ///
@@ -4094,50 +4112,8 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'For details visit {url}'**
-  String forDetailsVisitUrl(Object url);
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Enter email address to register or sign in.'**
-  String get authPassCloudAuthEmailInputLabel;
-
-  ///
-  ///
-  /// In en, this message translates to:
   /// **'Please enter a valid email address.'**
   String get authPassCloudAuthEmailInvalid;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm Address'**
-  String get authPassCloudAuthConfirmEmailButtonLabel;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Please check your emails to confirm your email address.'**
-  String get authPassCloudAuthConfirmEmail;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Keep this screen open until you visited the link you received by email.'**
-  String get authPassCloudAuthConfirmEmailExplain;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'If you have not received an email, please check your spam folder. Otherwise you can try to request a new confirmation link.'**
-  String get authPassCloudAuthResendExplain;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Request a new confirmation link'**
-  String get authPassCloudAuthResendButtonLabel;
 
   /// title in the app bar for the groups list
   ///
@@ -5859,6 +5835,60 @@ abstract class AppLocalizations {
   /// **'All mail to this address'**
   String get mailAllToAddress;
 
+  /// Title of the page before somebody creates their first email address in AuthPass Cloud.
+  ///
+  /// In en, this message translates to:
+  /// **'A mail address from AuthPass'**
+  String get firstAddressTitle;
+
+  /// Below firstAddressTitle. Here means in AuthPass.
+  ///
+  /// In en, this message translates to:
+  /// **'Give each website its own address. Its mail arrives here.'**
+  String get firstAddressLead;
+
+  /// On the page firstAddressTitle, in bold. firstAddressVault follows on the same line.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vault is encrypted.'**
+  String get firstAddressVaultTitle;
+
+  /// Follows firstAddressVaultTitle. It is the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you can read it.'**
+  String get firstAddressVault;
+
+  /// On the page firstAddressTitle, in bold: mail is not encrypted like the vault. firstAddressMail follows on the same line.
+  ///
+  /// In en, this message translates to:
+  /// **'Mail is different.'**
+  String get firstAddressMailTitle;
+
+  /// Follows firstAddressMailTitle. Readable means that the mail service could read it. AuthPass Cloud is a name.
+  ///
+  /// In en, this message translates to:
+  /// **'It arrives readable, and AuthPass Cloud keeps it for you like any mail service.'**
+  String get firstAddressMail;
+
+  /// On the page firstAddressTitle, in bold. It is the new email address, and the account is the one of AuthPass Cloud. firstAddressAccount follows on the same line.
+  ///
+  /// In en, this message translates to:
+  /// **'It belongs to your account.'**
+  String get firstAddressAccountTitle;
+
+  /// Follows firstAddressAccountTitle. There means at the new email address.
+  ///
+  /// In en, this message translates to:
+  /// **'Without the account, websites can’t reach you there.'**
+  String get firstAddressAccount;
+
+  /// Button of the page firstAddressTitle. Afterwards the address is created, or a dialog asks for its name.
+  ///
+  /// In en, this message translates to:
+  /// **'Create an address'**
+  String get firstAddressCreate;
+
   /// In the dialog mailNewAddress.
   ///
   /// In en, this message translates to:
@@ -5913,11 +5943,23 @@ abstract class AppLocalizations {
   /// **'Sign out of AuthPass Cloud?'**
   String get mailSignOutTitle;
 
-  /// Explains what signing out of AuthPass Cloud means. The link comes in an email to the address the user signs in with.
+  /// In the question mailSignOutTitle: what happens to the vaults from AuthPass Cloud. There is a copy of them on the device.
   ///
   /// In en, this message translates to:
-  /// **'Your mail and vaults stay in AuthPass Cloud. To read your mail, or to open and save those vaults on this device, you have to sign in again with a link sent by email.'**
-  String get mailSignOutBody;
+  /// **'Vaults you opened on this device still open. Changes can’t be saved until you sign in again.'**
+  String get cloudSignOutVaults;
+
+  /// In the question mailSignOutTitle, below cloudSignOutVaults, if somebody has email addresses from AuthPass Cloud. Count is how many.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Mail to your AuthPass address keeps arriving.} other{Mail to your {count} AuthPass addresses keeps arriving.}} You see it when you are signed in.'**
+  String cloudSignOutMail(int count);
+
+  /// In place of cloudSignOutMail, if AuthPass couldn’t find out whether somebody has such addresses.
+  ///
+  /// In en, this message translates to:
+  /// **'Mail to your AuthPass addresses keeps arriving, if you have any. You see it when you are signed in.'**
+  String get cloudSignOutMailUnknown;
 
   /// title for error dialog shown when an error occurs while saving
   ///
@@ -6027,6 +6069,48 @@ abstract class AppLocalizations {
   /// **'Still no connection.'**
   String get offlineStill;
 
+  /// Above the list of logins instead of offlineNotLoaded, if the server of the cloud storage answered with an error. offlineCopyToday or similar follows in the same paragraph.
+  ///
+  /// In en, this message translates to:
+  /// **'{storage} has a problem right now.'**
+  String offlineServerTrouble(String storage);
+
+  /// Last sentence of the paragraph which starts with offlineServerTrouble.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass tries again by itself.'**
+  String get offlineTriesAgain;
+
+  /// In a dialog after offlineServerTrouble, if somebody wants to open a vault from this cloud storage.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no copy of “{name}” on this device. Try again later.'**
+  String serverTroubleNoCopy(String name);
+
+  /// Short message after the button offlineRetry, if the paragraph above starts with offlineServerTrouble.
+  ///
+  /// In en, this message translates to:
+  /// **'The problem is still there.'**
+  String get offlineServerStill;
+
+  /// Above the list of logins instead of offlineNotLoaded, if somebody signed out of the cloud storage, or the sign-in ended. offlineCopyToday or similar follows in the same paragraph.
+  ///
+  /// In en, this message translates to:
+  /// **'You are not signed in to {storage}.'**
+  String offlineSignedOut(String storage);
+
+  /// Last sentence of the paragraph which starts with offlineSignedOut. The button below it is saveSignInButton.
+  ///
+  /// In en, this message translates to:
+  /// **'To save changes, sign in.'**
+  String get offlineSignInToSave;
+
+  /// Last sentence of the paragraph which starts with offlineNotLoaded, for a storage where AuthPass only gets access to the vaults somebody chose. The button below it is cloudStorageChooseVault.
+  ///
+  /// In en, this message translates to:
+  /// **'To save changes, choose the vault in {storage} again.'**
+  String offlineChooseToSave(String storage);
+
   ///
   ///
   /// In en, this message translates to:
@@ -6045,7 +6129,7 @@ abstract class AppLocalizations {
   /// **'Your changes are not saved yet, because you are not signed in to AuthPass Cloud. Keep the vault open until they are saved, or they are lost.'**
   String get saveSignInBody;
 
-  /// Button below saveSignInBody and attachmentSignInBody. Opens the screen for signing in to AuthPass Cloud, and then carries on, for example saves the vault.
+  /// Button below saveSignInBody and attachmentSignInBody. Opens the screen for signing in to AuthPass Cloud, and then carries on, for example saves the vault. Also below offlineSignInToSave, for any cloud storage.
   ///
   /// In en, this message translates to:
   /// **'Sign in'**
@@ -6962,24 +7046,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Change master password'**
   String get changeMasterPasswordScreenTitle;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'I received email and visited link'**
-  String get authPassCloudAuthClickedLink;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Email address was not yet confirmed. Make sure to click the link in the email you received and solve the captcha to confirm your email address.'**
-  String get authPassCloudAuthNotConfirmed;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Get help in the forum'**
-  String get getHelpButton;
 
   ///
   ///
@@ -8886,20 +8952,242 @@ abstract class AppLocalizations {
   /// On the page cloudLinkTitle, after the button cloudLinkAgain.
   ///
   /// In en, this message translates to:
-  /// **'Sent again. Only the link in the newest email works.'**
+  /// **'Sent again. It can take a few minutes to arrive.'**
   String get cloudLinkSentAgain;
 
-  /// Button on the page cloudLinkTitle. Goes back to enter another email address.
+  /// On the page cloudLinkTitle instead of cloudLinkWaiting, if nobody opened the link in time. Below it are the buttons cloudLinkAgain and cloudLinkOther.
+  ///
+  /// In en, this message translates to:
+  /// **'The link worked for one hour. Get a new one to carry on.'**
+  String get cloudLinkRanOut;
+
+  /// Button on the pages cloudLinkTitle and cloudTooManyTitle. Goes back to enter another email address.
   ///
   /// In en, this message translates to:
   /// **'Another address'**
   String get cloudLinkOther;
+
+  /// Below the field on the page cloudEmailTitle, if the email address probably has a typo. The placeholder is the corrected address.
+  ///
+  /// In en, this message translates to:
+  /// **'Did you mean {email}?'**
+  String cloudEmailSuggest(String email);
+
+  /// Button below cloudEmailSuggest. Takes the corrected address.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, use that'**
+  String get cloudEmailSuggestYes;
+
+  /// Button below cloudEmailSuggest. Keeps the address as it was typed.
+  ///
+  /// In en, this message translates to:
+  /// **'No, mine is right'**
+  String get cloudEmailSuggestNo;
+
+  /// Error below the field on the page cloudEmailTitle. Emails to people without an account have a link to get no more of them.
+  ///
+  /// In en, this message translates to:
+  /// **'Somebody asked AuthPass Cloud not to write to this address. The link in the email where they did that takes it back.'**
+  String get cloudEmailNotWanted;
+
+  /// Button on the page cloudEmailTitle. Opens the privacy policy on the website.
+  ///
+  /// In en, this message translates to:
+  /// **'How AuthPass Cloud handles your data'**
+  String get cloudEmailPrivacy;
+
+  /// Button on the page cloudEmailTitle. Opens a page of the website.
+  ///
+  /// In en, this message translates to:
+  /// **'What is AuthPass Cloud?'**
+  String get cloudEmailAbout;
+
+  /// Title of a page after asking AuthPass Cloud for an email, and also shown on the page cloudLinkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No email can go out right now'**
+  String get cloudTooManyTitle;
+
+  /// Below the title cloudTooManyTitle. There is a limit of emails for each day.
+  ///
+  /// In en, this message translates to:
+  /// **'There were too many today.'**
+  String get cloudTooManyLead;
+
+  /// On the page cloudTooManyTitle. The placeholder time is for example "18:00".
+  ///
+  /// In en, this message translates to:
+  /// **'{day, select, today{Try again at {time}.} tomorrow{Try again tomorrow at {time}.} other{Try again tomorrow.}}'**
+  String cloudTooManyAgain(String day, String time);
+
+  /// On the page cloudTooManyTitle. The placeholder device is "phone" or "other", which is a computer.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{Your logins on this phone still open.} other{Your logins on this computer still open.}}'**
+  String cloudTooManyLogins(String device);
+
+  /// Title of a page with a turning circle, right after signing in to AuthPass Cloud to open a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for your vaults'**
+  String get cloudVaultsLoading;
+
+  /// Title of the page with the vaults in AuthPass Cloud. A tap on one opens it. Below it is the email address of the account.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Your vault} other{Which vault?}}'**
+  String cloudVaultsTitle(int count);
+
+  /// Below the name of a vault on the page cloudVaultsTitle. The placeholder time is for example "18:00".
+  ///
+  /// In en, this message translates to:
+  /// **'Changed today, {time}'**
+  String cloudVaultChangedToday(String time);
+
+  /// Like cloudVaultChangedToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed yesterday'**
+  String get cloudVaultChangedYesterday;
+
+  /// Like cloudVaultChangedToday, for older ones. The placeholder date is for example "Mar 3, 2026".
+  ///
+  /// In en, this message translates to:
+  /// **'Changed on {date}'**
+  String cloudVaultChangedOn(String date);
+
+  /// Title of the page after signing in to AuthPass Cloud to open a vault, if the account has none. Often somebody took the wrong one of their email addresses.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no vault here'**
+  String get cloudVaultsNoneTitle;
+
+  /// On the page cloudVaultsNoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass Cloud has nothing for {email}. Is the address right?'**
+  String cloudVaultsNone(String email);
+
+  /// Like cloudVaultsNone, if AuthPass doesn’t know the address.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass Cloud has nothing for your email address. Is it the right one?'**
+  String get cloudVaultsNoneUnknown;
+
+  /// Button on the pages cloudVaultsNoneTitle and cloudVaultsTitle. Signs out of AuthPass Cloud, to sign in with another email address.
+  ///
+  /// In en, this message translates to:
+  /// **'Use another address'**
+  String get cloudVaultsOtherAddress;
+
+  /// Button on the page cloudVaultsNoneTitle. The new vault is saved in AuthPass Cloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a vault here'**
+  String get cloudVaultsCreate;
+
+  /// In the menu of the page cloudVaultsTitle. Asks for the code which somebody got from the owner of the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a shared vault'**
+  String get cloudVaultsShared;
+
+  /// In the menu of the page cloudVaultsTitle. Opens a list where each vault has a menu for that.
+  ///
+  /// In en, this message translates to:
+  /// **'Share or delete vaults'**
+  String get cloudVaultsManage;
+
+  /// Below placeFailedTitle, if AuthPass couldn’t get the list of vaults although there is a connection. Above the button placeTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass Cloud doesn’t answer the way it should. Try again in a few minutes.'**
+  String get cloudVaultsFailed;
+
+  /// In the settings below “AuthPass Cloud” if nobody is signed in, and the button on that page.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get cloudAccountSignIn;
+
+  /// Below the email address of the account at AuthPass Cloud in the settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in'**
+  String get cloudAccountSignedIn;
+
+  /// On the page “AuthPass Cloud” of the settings, if nobody is signed in. The button cloudAccountSignIn follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep your vault in AuthPass Cloud and open it on all your devices. You also get mail addresses for websites.'**
+  String get cloudAccountAbout;
+
+  /// On the page “AuthPass Cloud” of the settings, in place of cloudAccountAbout, if the server ended the sign-in of this device.
+  ///
+  /// In en, this message translates to:
+  /// **'You are not signed in any more. Sign in again to see your account.'**
+  String get cloudAccountEnded;
+
+  /// On the page “AuthPass Cloud” of the settings, in place of the vaults, if there are none.
+  ///
+  /// In en, this message translates to:
+  /// **'No vault in AuthPass Cloud'**
+  String get cloudAccountNoVault;
+
+  /// On the page “AuthPass Cloud” of the settings, in place of the vaults, if AuthPass couldn’t get their list. placeTryAgain follows, and a tap does that.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vaults didn’t load'**
+  String get cloudAccountVaultsFailed;
+
+  /// On the page “AuthPass Cloud” of the settings: how many email addresses somebody has for websites. Leads to the mail.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No mail address yet} =1{1 mail address} other{{count} mail addresses}}'**
+  String cloudAccountAddresses(int count);
+
+  /// Below cloudAccountAddresses: how many mails nobody has read yet.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 new mail} other{{count} new mails}}'**
+  String cloudAccountNewMail(int count);
+
+  /// Last entry on the page “AuthPass Cloud” of the settings. It is the account at AuthPass Cloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the account'**
+  String get cloudAccountDelete;
+
+  /// Below cloudAccountDelete: a tap opens the page where the account can be deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'On a page in your browser'**
+  String get cloudAccountDeleteHow;
 
   /// Title of a page while the vault is being saved in another place.
   ///
   /// In en, this message translates to:
   /// **'Your vault is on its way'**
   String get placeSaving;
+
+  /// Below the title placeSaving. It goes on in AuthPass, not if AuthPass is closed.
+  ///
+  /// In en, this message translates to:
+  /// **'You can leave this page. Saving goes on.'**
+  String get placeSavingLead;
+
+  /// Appears at the bottom if saving failed after somebody left the page placeSaving. Next to it is the button placeShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vault couldn’t be saved in a second place. It is still here, and nothing is lost.'**
+  String get placeFailedMessage;
+
+  /// Button next to placeFailedMessage or placeSavedTitle. Opens the page which says what happened to the vault and what to do next.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get placeShow;
 
   /// Title of the page placeSaving, if saving failed.
   ///
@@ -9308,6 +9596,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The password or the key file is not right. Nothing was cleared, check both and try again.'**
   String get unlockWrongPasswordOrKeyFile;
+
+  /// After unlockWrongPassword, if the current version of a vault from a cloud storage couldn’t be loaded.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the copy on this device. If you changed the master password somewhere else, the copy still has the old one.'**
+  String get unlockCopyPassword;
+
+  /// Button below unlockCopyPassword, if somebody is signed out of the cloud storage. Loads the current version of the vault, which has the new master password.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to {storage}'**
+  String unlockCopySignIn(String storage);
 
   /// Tooltip of the vault's name on the unlock screen. Leads back to the list of vaults.
   ///

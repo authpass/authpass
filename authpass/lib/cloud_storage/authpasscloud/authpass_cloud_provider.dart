@@ -12,6 +12,7 @@ import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
@@ -164,6 +165,10 @@ class AuthPassCloudProvider extends CloudStorageProvider
       _authPassCloudBloc.tokenStatus == TokenStatus.confirmed;
 
   @override
+  Object? get signInMarker =>
+      isAuthenticated ? _authPassCloudBloc.signInMarker : null;
+
+  @override
   Future<SearchResponse> list({CloudStorageEntity? parent}) async {
     final c = await getClient();
     final fileList = await c.filecloudFileGet().requireSuccess();
@@ -175,6 +180,20 @@ class AuthPassCloudProvider extends CloudStorageProvider
         ),
     );
   }
+
+  /// A connection can die while AuthPass is in the background, for example
+  /// while somebody opens the link in the email, and then never answers.
+  @visibleForTesting
+  Duration listTimeout = const Duration(seconds: 20);
+
+  /// The vaults of this account. The one which was changed last comes first.
+  Future<List<FileInfo>> listVaults() => reach(() async {
+    final c = await getClient();
+    final list = await _requireSignIn(
+      () => c.filecloudFileGet().requireSuccess(),
+    ).timeout(listTimeout);
+    return list.files.sorted((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  });
 
   @override
   Future<FileContent> loadEntity(CloudStorageEntity file) async {
@@ -252,12 +271,17 @@ class AuthPassCloudProvider extends CloudStorageProvider
               DummyUserAuthenticationPromptResult,
               AuthPassCloudAuthPromptData
             >;
+    if (isAuthenticated && !await _isSignInValid()) {
+      // The screen for signing in would only close.
+      await logout();
+    }
     final completer = Completer<bool>();
     await p(
       UserAuthenticationPrompt(AuthPassCloudAuthPromptData(), (
         DummyUserAuthenticationPromptResult? data,
       ) {
-        completer.complete(true);
+        // Also called if somebody only closed the screen.
+        completer.complete(isAuthenticated);
       }),
     );
     return completer.future;

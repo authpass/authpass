@@ -684,7 +684,7 @@ void main() {
 
     await tap(tester, menu);
     await tap(tester, find.text(loc.mailSignOut));
-    expect(find.text(loc.mailSignOutBody), findsOneWidget);
+    expect(find.text(loc.cloudSignOutVaults), findsOneWidget);
     await tap(tester, find.text('Cancel'));
     expect(cloud.tokenStatus, TokenStatus.confirmed);
     expect(find.byType(MailScreen), findsOneWidget);

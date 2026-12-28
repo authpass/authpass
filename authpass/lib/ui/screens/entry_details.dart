@@ -33,6 +33,7 @@ import 'package:authpass/ui/screens/entry_view.dart';
 import 'package:authpass/ui/screens/groups/group_actions.dart';
 import 'package:authpass/ui/screens/groups/group_sheet.dart';
 import 'package:authpass/ui/screens/hud.dart';
+import 'package:authpass/ui/screens/mail/first_address_screen.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/icon_selector.dart';
@@ -2093,9 +2094,15 @@ class _EntryFieldState extends State<EntryField>
         context.events.trackEntryAction(EntryActionType.generateEmail);
         final bloc = context.read<AuthPassCloudBloc>();
         if (bloc.tokenStatus != TokenStatus.confirmed) {
-          await Navigator.of(context).push(AuthPassCloudAuthScreen.route());
+          await Navigator.of(
+            context,
+            rootNavigator: true,
+          ).push(AuthPassCloudAuthScreen.route());
         } else {
           await asyncRunTask(() async {
+            if (!await mayCreateAddress(context) || !mounted) {
+              return;
+            }
             final address = await bloc.createMailbox(
               entryUuid: widget.entry.entryUuid,
             );

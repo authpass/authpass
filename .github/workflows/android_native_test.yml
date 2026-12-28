@@ -14,14 +14,19 @@ permissions:
   contents: read
 
 concurrency:
-  # Supersede only this workflow on the same PR. Give every push its own group.
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  # A new push to a PR replaces its older run. On main, a run finishes, and only
+  # the newest of the waiting ones follows. It also checks what the others would
+  # have checked, see ci-changes.yml. Runs by hand are on their own.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
     if: github.event_name != 'workflow_dispatch'
     uses: ./.github/workflows/ci-changes.yml
+    permissions:
+      contents: read
+      actions: read
 
   # Needs no secrets, so it also runs for a fork.
   kotlin_test:

@@ -49,7 +49,7 @@ class PasskeyService : CredentialProviderService() {
             ))
             val channel = app.passkeyChannel() ?: return@post unlock()
             channel.passkeys(app.handler, option.requestJson, 1_500) { rows ->
-                if (rows == null) unlock()
+                if (rows == null || app.passkeyChannel() !== channel) unlock()
                 else reply(if (rows.isEmpty()) "none" else "offered", offerPasskeys(rows, option))
             }
         }
