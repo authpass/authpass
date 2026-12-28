@@ -751,6 +751,40 @@ class PendingSavesTest {
     }
 
     @Test
+    fun aChangeOfVaultsRevokesAPendingPasskeyChoice() {
+        openVault()
+        val session = app.passkeySession
+        val grant = session.grant(APP, "example.com", emptyList())
+        session.expect(grant)
+        assertTrue(session.expects(grant.token, APP, "example.com"))
+        dart.tell("invalidate", null)
+        assertFalse(session.expects(grant.token, APP, "example.com"))
+    }
+
+    @Test
+    fun theLockHidesTheChoiceOfVaults() {
+        openVault()
+        val window = open(request())
+        isNew(personal, work)
+        assertTrue(shows(window, "Work"))
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        idle(1)
+        assertFalse(shows(window, "Work"))
+        assertFalse(shows(window, "Personal"))
+    }
+
+    @Test
+    fun aLateAnswerCannotShowVaultsAfterLocking() {
+        openVault()
+        val window = open(request())
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        idle(1)
+        isNew(personal, work)
+        assertFalse(shows(window, "Work"))
+        assertFalse(shows(window, "Personal"))
+    }
+
+    @Test
     fun neverShowsTheEntryIfTheLockCameFirst() {
         openVault()
         val window = open(request())

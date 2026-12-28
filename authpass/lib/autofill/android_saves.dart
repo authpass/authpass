@@ -122,7 +122,13 @@ class AndroidLoginSaves {
     if (load) {
       await writer.load();
     }
-    final answer = writer.check(login);
+    var answer = writer.check(login);
+    // An open vault can be an offline copy too. Before discarding the typed
+    // password, make sure the login still exists in storage.
+    if (!load && answer is LoginIsSame) {
+      await writer.load();
+      answer = writer.check(login);
+    }
     if (answer is! LoginIsNew) {
       return _answer(answer, loc);
     }

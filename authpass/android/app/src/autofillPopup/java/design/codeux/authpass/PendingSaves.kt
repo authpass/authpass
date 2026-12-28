@@ -307,7 +307,9 @@ internal class PendingSave(
                 // Never replace the one the user picked, if it can't take the login now.
                 vault = vaults.firstOrNull { it.id == before?.id }
                 if (before != null && vault == null || data["others"] == true) pickVault = true
-                question()?.let { ask(it) } ?: write()
+                val question = question()
+                if (question is SaveStep.AskVault && !open) return noVault()
+                if (question != null) ask(question) else write()
             }
             "saved" -> saved(KnownAccount.list(listOf(data["account"]))?.single())
             "same", "known" -> {
@@ -597,8 +599,8 @@ internal class PendingSave(
 
     fun vaultClosed() {
         if (checked !== unlocked) closeVault()
-        // This question shows what is in the vault.
-        val hides = step is SaveStep.AskUpdate && checked !== unlocked
+        // Both questions name open vaults.
+        val hides = (step is SaveStep.AskUpdate || step is SaveStep.AskVault) && checked !== unlocked
         if (hides) opensUnlock = false
         if (hides || (step as? SaveStep.Failed)?.closed == true) start()
     }
