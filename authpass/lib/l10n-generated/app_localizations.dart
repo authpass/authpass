@@ -5769,6 +5769,60 @@ abstract class AppLocalizations {
   /// **'All mail to this address'**
   String get mailAllToAddress;
 
+  /// Title of the page before somebody creates their first email address in AuthPass Cloud.
+  ///
+  /// In en, this message translates to:
+  /// **'A mail address from AuthPass'**
+  String get firstAddressTitle;
+
+  /// Below firstAddressTitle. Here means in AuthPass.
+  ///
+  /// In en, this message translates to:
+  /// **'Give each website its own address. Its mail arrives here.'**
+  String get firstAddressLead;
+
+  /// On the page firstAddressTitle, in bold. firstAddressVault follows on the same line.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vault is encrypted.'**
+  String get firstAddressVaultTitle;
+
+  /// Follows firstAddressVaultTitle. It is the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Only you can read it.'**
+  String get firstAddressVault;
+
+  /// On the page firstAddressTitle, in bold: mail is not encrypted like the vault. firstAddressMail follows on the same line.
+  ///
+  /// In en, this message translates to:
+  /// **'Mail is different.'**
+  String get firstAddressMailTitle;
+
+  /// Follows firstAddressMailTitle. Readable means that the mail service could read it. AuthPass Cloud is a name.
+  ///
+  /// In en, this message translates to:
+  /// **'It arrives readable, and AuthPass Cloud keeps it for you like any mail service.'**
+  String get firstAddressMail;
+
+  /// On the page firstAddressTitle, in bold. It is the new email address, and the account is the one of AuthPass Cloud. firstAddressAccount follows on the same line.
+  ///
+  /// In en, this message translates to:
+  /// **'It belongs to your account.'**
+  String get firstAddressAccountTitle;
+
+  /// Follows firstAddressAccountTitle. There means at the new email address.
+  ///
+  /// In en, this message translates to:
+  /// **'Without the account, websites can’t reach you there.'**
+  String get firstAddressAccount;
+
+  /// Button of the page firstAddressTitle. Afterwards the address is created, or a dialog asks for its name.
+  ///
+  /// In en, this message translates to:
+  /// **'Create an address'**
+  String get firstAddressCreate;
+
   /// In the dialog mailNewAddress.
   ///
   /// In en, this message translates to:
