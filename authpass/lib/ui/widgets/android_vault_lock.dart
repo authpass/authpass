@@ -27,8 +27,20 @@ class AndroidVaultLockState extends State<AndroidVaultLock> {
   final _credentials = AndroidCredentialLock();
   int? _token;
 
+  /// The vaults can stay open behind the lock.
+  late final VoidCallback _releaseChanges;
+
+  @override
+  void initState() {
+    super.initState();
+    _releaseChanges = context.read<KdbxBloc>().holdChangesWhile(
+      () => _token != null,
+    );
+  }
+
   @override
   void dispose() {
+    _releaseChanges();
     _credentials.dispose();
     super.dispose();
   }

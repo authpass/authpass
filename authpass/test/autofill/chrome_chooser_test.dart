@@ -622,9 +622,12 @@ void main() {
     final request = await open(tester);
     expect(find.byType(Chooser), findsOneWidget);
     expect(find.text('Vault'), findsNothing);
+    // Another version of the vault would end the request.
+    expect(demo.isAnswering, isTrue);
     await tester.tap(find.text(loc.cancel));
     expect(await request.choice.future, isNull);
     demo.pending = null;
+    expect(demo.isAnswering, isFalse);
     expect(visible.restore(), isTrue);
     await tester.pumpAndSettle();
     expect(find.byType(Chooser), findsNothing);
