@@ -6321,6 +6321,18 @@ abstract class AppLocalizations {
   /// **'Logout'**
   String get logoutTooltip;
 
+  /// Title of the message shown if signing out of a cloud storage didn't work.
+  ///
+  /// In en, this message translates to:
+  /// **'You are not signed out'**
+  String get signOutFailedTitle;
+
+  /// Message shown if signing out of a cloud storage didn't work, for example because the password store of the computer is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass could not delete your sign-in to {storage} from this device. Please try again.'**
+  String signOutFailedBody(String storage);
+
   /// deleted file from cloud storage.
   ///
   /// In en, this message translates to:
