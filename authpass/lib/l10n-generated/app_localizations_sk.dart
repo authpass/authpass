@@ -3566,6 +3566,36 @@ class AppLocalizationsSk extends AppLocalizations {
   String get mailAllToAddress => 'All mail to this address';
 
   @override
+  String get firstAddressTitle => 'A mail address from AuthPass';
+
+  @override
+  String get firstAddressLead =>
+      'Give each website its own address. Its mail arrives here.';
+
+  @override
+  String get firstAddressVaultTitle => 'Your vault is encrypted.';
+
+  @override
+  String get firstAddressVault => 'Only you can read it.';
+
+  @override
+  String get firstAddressMailTitle => 'Mail is different.';
+
+  @override
+  String get firstAddressMail =>
+      'It arrives readable, and AuthPass Cloud keeps it for you like any mail service.';
+
+  @override
+  String get firstAddressAccountTitle => 'It belongs to your account.';
+
+  @override
+  String get firstAddressAccount =>
+      'Without the account, websites can’t reach you there.';
+
+  @override
+  String get firstAddressCreate => 'Create an address';
+
+  @override
   String get mailNewAddressBody =>
       'You get a random address. Mail to it arrives here.';
 

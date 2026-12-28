@@ -4159,6 +4159,42 @@
   "@mailAllToAddress": {
     "description": "Button below the address to which a mail was sent."
   },
+  "firstAddressTitle": "A mail address from AuthPass",
+  "@firstAddressTitle": {
+    "description": "Title of the page before somebody creates their first email address in AuthPass Cloud."
+  },
+  "firstAddressLead": "Give each website its own address. Its mail arrives here.",
+  "@firstAddressLead": {
+    "description": "Below firstAddressTitle. Here means in AuthPass."
+  },
+  "firstAddressVaultTitle": "Your vault is encrypted.",
+  "@firstAddressVaultTitle": {
+    "description": "On the page firstAddressTitle, in bold. firstAddressVault follows on the same line."
+  },
+  "firstAddressVault": "Only you can read it.",
+  "@firstAddressVault": {
+    "description": "Follows firstAddressVaultTitle. It is the vault."
+  },
+  "firstAddressMailTitle": "Mail is different.",
+  "@firstAddressMailTitle": {
+    "description": "On the page firstAddressTitle, in bold: mail is not encrypted like the vault. firstAddressMail follows on the same line."
+  },
+  "firstAddressMail": "It arrives readable, and AuthPass Cloud keeps it for you like any mail service.",
+  "@firstAddressMail": {
+    "description": "Follows firstAddressMailTitle. Readable means that the mail service could read it. AuthPass Cloud is a name."
+  },
+  "firstAddressAccountTitle": "It belongs to your account.",
+  "@firstAddressAccountTitle": {
+    "description": "On the page firstAddressTitle, in bold. It is the new email address, and the account is the one of AuthPass Cloud. firstAddressAccount follows on the same line."
+  },
+  "firstAddressAccount": "Without the account, websites can’t reach you there.",
+  "@firstAddressAccount": {
+    "description": "Follows firstAddressAccountTitle. There means at the new email address."
+  },
+  "firstAddressCreate": "Create an address",
+  "@firstAddressCreate": {
+    "description": "Button of the page firstAddressTitle. Afterwards the address is created, or a dialog asks for its name."
+  },
   "mailNewAddressBody": "You get a random address. Mail to it arrives here.",
   "@mailNewAddressBody": {
     "description": "In the dialog mailNewAddress."
