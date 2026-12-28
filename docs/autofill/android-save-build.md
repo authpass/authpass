@@ -482,17 +482,23 @@ file's content), a conflict asks again.
   protected title or username isn't shown. Two entries with the same title in one vault
   can't be told apart here.
 - If none of the entries can be changed, for example in a read-only vault, the window
-  says why instead of asking.
+  says why instead of asking. If only some can be changed, only those are listed.
 - After a failed update there is no "Another vault", because the account would then
   exist twice. "Try again" looks for the entry and asks again.
 - If somebody deleted the entry meanwhile, the login is saved as a new one in the same
   vault, without another question.
 - The question shows contents of the vault, so it goes away once AuthPass or the unlock
-  window locks, and is asked again after unlocking.
+  window locks, and is asked again after unlocking. That also holds if AuthPass keeps
+  the vault open behind its lock because of unsaved edits.
+- If AuthPass opened the vault during an update from the unlock window, it loads the
+  current version before it says whether the password is there.
 - If another save is writing at the moment of the answer, the window waits and asks
   again. That save can have changed the entry.
 - Dart remembers which entry a question was about, by the random id of the save. Kotlin
   only gets a random handle for it, with title, username and vault.
+
+**Limit:** if AuthPass has several vaults open and somebody closes only the one with the
+entry, the question stays until it is answered. Nothing can be written then.
 
 **Tested:** Kotlin tests on Android 12 and 14 (Robolectric) and Dart tests. Each new rule
 was removed once, and a test failed. **Not tried on a phone yet.**
