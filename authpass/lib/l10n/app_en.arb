@@ -5124,6 +5124,96 @@
   "@offlineServerStill": {
     "description": "Short message after the button offlineRetry, if the paragraph above starts with offlineServerTrouble."
   },
+  "cloudOtherAccountTitle": "This vault is in another account",
+  "@cloudOtherAccountTitle": {
+    "description": "Title of the page if somebody opens a vault which is in another account at AuthPass Cloud than the one which is signed in."
+  },
+  "cloudOtherAccountOwner": "It belongs to the account last known as {owner}.",
+  "@cloudOtherAccountOwner": {
+    "description": "Below cloudOtherAccountTitle. The address of an account can change.",
+    "placeholders": {
+      "owner": {
+        "type": "String",
+        "example": "sam@example.org"
+      }
+    }
+  },
+  "cloudOtherAccountUnknownTitle": "This vault is not in your account",
+  "@cloudOtherAccountUnknownTitle": {
+    "description": "Title of the page if the account at AuthPass Cloud doesn’t have a vault, and AuthPass doesn’t know whose it is."
+  },
+  "cloudOtherAccountUnknown": "Another account can have it, or somebody deleted it.",
+  "@cloudOtherAccountUnknown": {
+    "description": "Below cloudOtherAccountUnknownTitle."
+  },
+  "cloudOtherAccountGoneTitle": "This vault is no longer in {storage}",
+  "@cloudOtherAccountGoneTitle": {
+    "description": "Title of the page if the account had the vault before.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "example": "AuthPass Cloud"
+      }
+    }
+  },
+  "cloudOtherAccountGone": "It was in your account, so somebody probably deleted it there.",
+  "@cloudOtherAccountGone": {
+    "description": "Below cloudOtherAccountGoneTitle."
+  },
+  "cloudOtherAccountSignedInAs": "You are signed in as {account}.",
+  "@cloudOtherAccountSignedInAs": {
+    "description": "Sentence after cloudOtherAccountOwner, cloudOtherAccountUnknown or cloudOtherAccountGone.",
+    "placeholders": {
+      "account": {
+        "type": "String",
+        "example": "alex@example.com"
+      }
+    }
+  },
+  "cloudOtherAccountNotSaved": "Your change was not saved.",
+  "@cloudOtherAccountNotSaved": {
+    "description": "Last sentence on the page if somebody just tried to save the vault. Depending on the change, it stays in the open vault or was undone."
+  },
+  "cloudOtherAccountSignIn": "Sign in to another account",
+  "@cloudOtherAccountSignIn": {
+    "description": "Button on the page if AuthPass doesn’t know whose vault it is."
+  },
+  "cloudOtherAccountSignInAs": "Sign in as {owner}",
+  "@cloudOtherAccountSignInAs": {
+    "description": "Button which leads to signing in to the account of the vault.",
+    "placeholders": {
+      "owner": {
+        "type": "String",
+        "example": "sam@example.org"
+      }
+    }
+  },
+  "cloudOtherAccountOpenCopy": "Open the copy on this device",
+  "@cloudOtherAccountOpenCopy": {
+    "description": "Button which opens the vault as it was when AuthPass loaded it last."
+  },
+  "cloudOtherAccountKeepCopy": "Keep using the copy",
+  "@cloudOtherAccountKeepCopy": {
+    "description": "Button which closes the page, because the copy on this device is open already."
+  },
+  "offlineOtherAccount": "Your account at {storage} doesn’t have this vault.",
+  "@offlineOtherAccount": {
+    "description": "First sentence of a notice above the logins. The other ones say how old the copy is.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "example": "AuthPass Cloud"
+      }
+    }
+  },
+  "offlineOtherAccountSaving": "Changes can’t be saved there now.",
+  "@offlineOtherAccountSaving": {
+    "description": "Last sentence of the notice with offlineOtherAccount."
+  },
+  "offlineOtherAccountButton": "What to do",
+  "@offlineOtherAccountButton": {
+    "description": "Button of the notice with offlineOtherAccount. It opens a page which explains it."
+  },
   "offlineSignedOut": "You are not signed in to {storage}.",
   "@offlineSignedOut": {
     "description": "Above the list of logins instead of offlineNotLoaded, if somebody signed out of the cloud storage, or the sign-in ended. offlineCopyToday or similar follows in the same paragraph.",

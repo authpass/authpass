@@ -59,6 +59,28 @@ class LoadFileNotFoundException extends LoadFileException {
   }
 }
 
+/// The account which is signed in doesn't have the file. It can be in another
+/// one, or gone. See [CloudStorageProvider.loadFileAccount].
+class FileNotInAccountException extends LoadFileException {
+  FileNotInAccountException()
+    : super('The account does not have the file.'); // NON-NLS
+}
+
+/// Where a file is which the account doesn't have. The addresses are personal
+/// data, and must never be logged.
+class FileAccount {
+  const FileAccount({this.owner, this.current, this.isGone = false});
+
+  /// The last known address of the account with the file, if that is known.
+  final String? owner;
+
+  /// Who is signed in, if that could be loaded.
+  final String? current;
+
+  /// Whether it was in the account which is signed in.
+  final bool isGone;
+}
+
 /// The storage only gives access to files the user chose there, and this one
 /// isn't one of them. It can also be gone, the storage doesn't tell. See
 /// [CloudStorageFileChooser].
@@ -237,6 +259,13 @@ abstract class CloudStorageProvider {
   /// The account which somebody signed in with last, also if nobody is signed
   /// in now. Returns null if that isn't known. Must never be logged.
   Future<String?> loadLastAccountName() async => null;
+
+  /// After a [FileNotInAccountException].
+  Future<FileAccount> loadFileAccount(Map<String, String?> fileInfo) async =>
+      const FileAccount();
+
+  /// Nobody wants the file on this device any more.
+  Future<void> forgetFile(Map<String, String?> fileInfo) async {}
 
   /// Identifies the file for as long as it exists, whatever its name. Two
   /// files have the same identity only if they are the same one. Providers
