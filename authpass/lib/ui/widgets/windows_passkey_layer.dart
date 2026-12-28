@@ -84,7 +84,9 @@ class _OpenVault extends StatelessWidget {
             Expanded(
               child: Text(
                 loc.windowsPasskeyOpen(request.site),
-                style: const TextStyle(color: Colors.white),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: Colors.white),
               ),
             ),
             TextButton(
@@ -132,6 +134,10 @@ class _QuestionState extends State<_Question> {
     super.dispose();
   }
 
+  static final _text = authPassDarkTheme.textTheme.bodyMedium!.copyWith(
+    color: Colors.white,
+  );
+
   VoidCallback? _when(VoidCallback action) => _settled ? action : null;
 
   @override
@@ -151,7 +157,7 @@ class _QuestionState extends State<_Question> {
           autofocus: true,
           child: Material(
             color: AuthPassTheme.brandColor,
-            textStyle: const TextStyle(color: Colors.white),
+            textStyle: _text,
             child: SafeArea(
               child: Center(
                 child: SingleChildScrollView(
@@ -185,15 +191,13 @@ class _QuestionState extends State<_Question> {
     Text(
       _request.isNew ? loc.passkeyNewFor : loc.chromePasskeyAsks,
       textAlign: TextAlign.center,
-      style: const TextStyle(color: Colors.white70),
+      style: _text.copyWith(color: Colors.white70),
     ),
     Text(
       _request.site,
       textAlign: TextAlign.center,
-      style: const TextStyle(
+      style: authPassDarkTheme.textTheme.headlineSmall!.copyWith(
         color: Colors.white,
-        fontSize: 24,
-        fontWeight: FontWeight.w600,
       ),
     ),
     if (_request.isNew && _request.username.isNotEmpty) ...[
@@ -203,6 +207,8 @@ class _QuestionState extends State<_Question> {
         semanticsLabel:
             '${loc.passkeyAccount}: ${_request.username}', // NON-NLS
         textAlign: TextAlign.center,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
       ),
     ],
   ];
@@ -321,7 +327,7 @@ class _QuestionState extends State<_Question> {
         iconColor: Colors.white,
         textColor: Colors.white,
         leading: Icon(icon),
-        title: Text(title),
+        title: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis),
         subtitle: subtitle == null ? null : Text(subtitle),
         onTap: _when(() => widget.passkeys.choose(answer)),
       ),

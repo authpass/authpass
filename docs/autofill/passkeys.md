@@ -19,7 +19,7 @@ how a request reaches AuthPass.
 | Android 14+ | System API, `CredentialProviderService` | Yes. Covers apps and browsers that use Credential Manager |
 | macOS 14+, creating from 15 | System AutoFill extension | Yes. Signing in and creating are written, not released |
 | Chrome on Windows | AuthPass extension | Yes, see [Chrome extension](#chrome-extension). Another password manager can be in the way |
-| Windows 11 | System API, passkey plugin | Yes for the Store build. The installer and portable ZIP lack the package identity it needs |
+| Windows 11 | System API, passkey plugin | Yes for the Store build. Signing in and creating are written, not released. The installer and portable ZIP lack the package identity it needs |
 | Chrome on Linux | AuthPass extension | Yes, with the same code as on Windows. Not for Snap and Flatpak |
 | Linux system-wide | `credentialsd` and the desktop portal | No. There is no released interface for password managers |
 | iOS 17+ | System AutoFill extension | Yes. Signing in and creating are written, not released |
@@ -444,9 +444,8 @@ and provides [headers](https://github.com/microsoft/webauthn) and a
 - A package identity. Microsoft's page does not state this, but Windows refuses
   a program without one with `APPMODEL_ERROR_NO_PACKAGE`.
 
-**Tested** on 28 December 2026 with a
-[probe](../../authpass/_tools/windows/passkeys/README.md) on GitHub's Windows 11
-25H2 for ARM (26200.10251):
+**Tested** on 28 December 2026 with a small probe, on GitHub's Windows 11 25H2 for
+ARM (26200.10251):
 
 | Program | Registering | Windows starts it |
 |---|---|---|
@@ -465,21 +464,34 @@ and provides [headers](https://github.com/microsoft/webauthn) and a
 
 | Build | Package identity | Plan |
 |---|---|---|
-| Microsoft Store (MSIX) | yes | First target |
+| Microsoft Store (MSIX) | yes | Built |
 | Installer | no | Later: register a small identity package during installation. It needs a certificate which Windows trusts |
 | Portable ZIP | no | Not supported. Use the Chrome extension |
 
 **Design**
 
-- A small C++ COM server receives requests, verifies Windows' request signature
-  and passes them to the running app. If AuthPass is closed it starts it.
-- Windows Hello verifies the user through
-  `WebAuthNPluginPerformUserVerification`.
-- Requests and responses are CTAP2 CBOR, which the shared core handles.
-- Windows shows accounts in browsers from a cache the provider fills with site,
-  account name and credential id. This reveals which accounts exist to
-  software running as the user. Make it a setting that explains this, and
-  clear the cache when AuthPass is disabled or the database is removed.
+- `authpass.exe` is the COM server itself. Windows calls the running app, or starts
+  it with `-PasskeyProvider`. Then a window opens only for a real request, because
+  Windows also starts it to ask whether it is locked.
+- `windows/runner/passkey_provider.cpp` has the rules and doesn't know Flutter. It
+  only accepts requests which Windows signed, one at a time. It only passes an
+  answer on after `WebAuthNPluginPerformUserVerification` returned a signature of
+  Windows Hello for this very request.
+- `WindowsPasskeys` answers. The site is always on the screen. A single matching
+  passkey goes straight to Windows Hello, several are a choice. A new passkey goes
+  into the vault which the user picks, as on phones. If no vault is open, a bar
+  above AuthPass says who asks until one is.
+- `WindowsPasskeyLayer` is above the navigator, because opening a vault replaces
+  the pages while the request goes on.
+- Questions without a person (`up` is false) are refused.
+- Windows shows accounts in browsers from a list the provider fills with site,
+  account name, credential id and user handle. This reveals which accounts exist
+  to software running as the user. The settings explain that. Only vaults with
+  AutoFill turned on are in it. It stays while they are locked, and is cleared when
+  a vault is closed or AuthPass is turned off.
+- The class id in the package must never change.
+- `_tools/windows/passkeys/manifest.dart` declares the class in the package.
+  The [check](../../authpass/_tools/windows/passkeys/README.md) of it runs on GitHub.
 
 ## Chrome extension
 
