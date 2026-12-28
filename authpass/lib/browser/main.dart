@@ -587,11 +587,12 @@ Future<void> handle(
       // they never got to use.
       unawaited(
         active!.creating?.then((created) {
-          if (created != null) {
-            demo.tellSavedOnly();
+          if (created == null) {
+            return;
           }
-          // Another request ends this message.
-          if (demo.savedOnly && demo.pending == null) {
+          demo.tellSavedForForm();
+          // Another request shows it once it ends.
+          if (demo.pending == null) {
             visible.tell();
           }
         }),
@@ -604,8 +605,10 @@ Future<void> handle(
         await WidgetsBinding.instance.endOfFrame;
         stdout.writeln('idle');
       }
-      // This can also be about an earlier passkey, saved during this request.
+      // This can also be about an earlier passkey or login, saved during this
+      // request.
       if (demo.passkeyNotice != null ||
+          demo.savedForForm ||
           shown &&
               active != null &&
               demo.locked &&

@@ -8,6 +8,13 @@ import 'package:flutter/foundation.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
+import 'sample_files.dart';
+
+/// Control characters, line breaks, and everything that can't be seen or
+/// reorders the text around it. fields.js refuses the same.
+@NonNls
+final _misleading = RegExp(r'[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]', unicode: true);
+
 /// A form in Chrome that asks for a new password, such as a sign-up.
 @immutable
 class NewLoginForm {
@@ -55,11 +62,13 @@ class NewLoginForm {
         (maxLength != null && maxLength < 1)) {
       return null;
     }
-    final shown = OpenPasskeys.oneLine(username);
+    final shown = username?.trim() ?? '';
     if (username != null &&
         username.isNotEmpty &&
         // Never save another name than the one that the page has.
-        (shown.isEmpty || shown != username.trim() || shown.length > 100)) {
+        (!isFillable(shown) ||
+            shown.length > 100 ||
+            _misleading.hasMatch(username))) {
       return null;
     }
     return NewLoginForm._(

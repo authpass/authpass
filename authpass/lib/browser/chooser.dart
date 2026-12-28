@@ -74,10 +74,8 @@ class _ChooserState extends State<Chooser> {
   @override
   void initState() {
     super.initState();
-    if (_form == null) {
-      KeyboardHandler.searchInstead = _focusSearch;
-      _focusSearch();
-    }
+    KeyboardHandler.searchInstead = _focusSearch;
+    _focusSearch();
     _settling = Timer(
       const Duration(milliseconds: 500),
       () => _settled = true,
@@ -85,6 +83,10 @@ class _ChooserState extends State<Chooser> {
   }
 
   void _focusSearch() {
+    if (_form != null) {
+      // There is no list. The shortcut must not reach the one behind this.
+      return;
+    }
     // Wait for the list to be there, or to come back.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {

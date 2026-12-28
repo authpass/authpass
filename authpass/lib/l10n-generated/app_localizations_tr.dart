@@ -370,7 +370,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get chromeNewLoginExists =>
-      'AuthPass already has a login with this username for this website, so it doesn’t save another one.';
+      'AuthPass already has a login with this username for this website, so it doesn’t save another one. You can find it in AuthPass, to copy or change its password.';
 
   @override
   String get chromeNewLoginNoVault =>

@@ -733,7 +733,7 @@ abstract class AppLocalizations {
   /// Below the username of a new login for a website in Chrome. Above the title of the login that is already saved, and the name of its vault.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass already has a login with this username for this website, so it doesn’t save another one.'**
+  /// **'AuthPass already has a login with this username for this website, so it doesn’t save another one. You can find it in AuthPass, to copy or change its password.'**
   String get chromeNewLoginExists;
 
   /// Instead of the fields for a new login for a sign-up form in Chrome

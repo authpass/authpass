@@ -44,6 +44,11 @@ void main() {
         {'username': 'two\u2028lines'},
         {'username': 'moc.elpmaxe@\u202eem'},
         {'username': 'zero\u200bwidth'},
+        {'username': 'zero\u200djoiner'},
+        {'username': 'soft\u00adhyphen'},
+        {'username': 'invisible\u2062times'},
+        {'username': 'tag\u{e0041}'},
+        {'username': '{REF:U@I:abc}'},
         {'username': 'a' * 101},
       ]) {
         expect(parse(options), isNull, reason: '$options');

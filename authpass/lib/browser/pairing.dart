@@ -1022,9 +1022,9 @@ class Demo extends ChangeNotifier {
     // One that also ended the session stays until the next approval.
     if (value == null && _pending != null && !locked) {
       saveFailed = false;
-      savedOnly = false;
     }
     if (value != null && !_noticeIsNew) {
+      _savedForForm = false;
       _passkeyNotice = null;
       _noticeOf = null;
     }
@@ -1178,15 +1178,17 @@ class Demo extends ChangeNotifier {
   bool saveFailed = false;
 
   /// The last new login was saved, but could not be filled any more because
-  /// the session had ended, or the website was gone.
+  /// the session had ended. Asking again fills it.
   bool savedOnly = false;
 
-  /// Whether that login was for a [Request.form]. Asking again can't fill it.
+  /// A new login for a [Request.form] was saved, but the website didn't get it.
+  /// Nothing can fill it there any more, so this stays until somebody could
+  /// read it.
   bool get savedForForm => _savedForForm;
   bool _savedForForm = false;
 
-  void tellSavedOnly() {
-    savedOnly = true;
+  void tellSavedForForm() {
+    _savedForForm = _noticeIsNew = true;
     notifyListeners();
   }
 
@@ -1195,7 +1197,8 @@ class Demo extends ChangeNotifier {
   PasskeyNotice? _passkeyNotice;
   NewPasskeyPrompt? _noticeOf;
 
-  /// Nobody could read it yet, so the next request must not hide it.
+  /// Nobody could read it or [savedForForm] yet, so the next request must not
+  /// hide them.
   bool _noticeIsNew = false;
 
   void tellPasskey(PasskeyNotice notice, NewPasskeyPrompt prompt) {
@@ -1206,7 +1209,7 @@ class Demo extends ChangeNotifier {
   }
 
   /// The settings with the notice were in front. The next request replaces it.
-  void passkeyNoticeSeen() => _noticeIsNew = false;
+  void noticeSeen() => _noticeIsNew = false;
 
   /// The website got the passkey of [prompt], maybe with a second try.
   void passkeyDelivered(NewPasskeyPrompt prompt) {
@@ -1237,7 +1240,7 @@ class Demo extends ChangeNotifier {
   Future<T?> _save<T extends Object>(
     KdbxFile? file,
     Future<T?> Function(KdbxFile file) save, {
-    bool fillAfterwards = false,
+    Request? fills,
   }) async {
     if (file == null || !canSave(file) || !checkFiles()) {
       saveFailed = true;
@@ -1271,11 +1274,16 @@ class Demo extends ChangeNotifier {
           _endSession();
         }
       }
-      savedOnly =
-          fillAfterwards &&
+      if (fills != null &&
           result != null &&
           before != generation &&
-          profile == session;
+          profile == session) {
+        if (fills.form == null) {
+          savedOnly = true;
+        } else {
+          _savedForForm = _noticeIsNew = true;
+        }
+      }
       notifyListeners();
       write.complete();
     }
@@ -1397,7 +1405,6 @@ class Demo extends ChangeNotifier {
         return null;
       }
     }
-    _savedForForm = request.form != null;
     final creating = request._creating = _save(
       file,
       (file) => _files.createLogin(
@@ -1407,7 +1414,7 @@ class Demo extends ChangeNotifier {
         password: password,
         isNew: isNew,
       ),
-      fillAfterwards: true,
+      fills: request,
     );
     final created = request._created = await creating;
     if (created == null) {

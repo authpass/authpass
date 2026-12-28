@@ -459,9 +459,11 @@ so many sign-ups didn't get it.
 - If there is a login for this website and username, AuthPass shows it and
   doesn't create another one. The same now applies to "New login" from a login
   form. It is checked again after loading a newer version of the vault. "This
-  website" is the same host and port. Updating the login comes with step 2.
-- If the website goes away while AuthPass saves, AuthPass opens and says that the
-  login is saved but wasn't filled in.
+  website" is the same host and port, with or without `www`. Updating the login
+  comes with step 2.
+- If the website goes away while AuthPass saves, the Chrome settings in AuthPass
+  say that the login is saved but wasn't filled in. The window doesn't come to the
+  front for that. The message stays until somebody had AuthPass in front with it.
 
 The request is a step of its own, `new-login`, with a description of the form as
 `options`. See `NewLoginForm` in `authpass/lib/browser/new_login.dart`.
@@ -473,7 +475,13 @@ What it doesn't do:
 - A form to set a new password after a reset looks the same as a sign-up. If the
   login exists, AuthPass shows it and stops, until step 2 can update it. That
   needs the username, which the person may have to type.
-- It looks for an existing login only in the vaults that Chrome may use.
+- It looks for an existing login only in the vaults that Chrome may use. The
+  username has to be the same including upper and lower case, as on Android.
+- AuthPass doesn't learn whether the page took the login. If the form changed at
+  the last moment, only the badge of the extension shows that nothing was filled.
+  The login is saved by then, and asking again names it.
+- A website can refuse the username or password after the login was saved. Asking
+  again then names the saved login, whose password can be copied from AuthPass.
 
 **Step 2. Save on click.** The person types a login and clicks the AuthPass
 button or uses the shortcut before submitting. Today the button in the field

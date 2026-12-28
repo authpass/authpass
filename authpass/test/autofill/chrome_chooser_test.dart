@@ -1372,19 +1372,90 @@ void main() {
       leave.complete();
       await settle(tester, () => finished);
       expect(answer, isNull);
-      expect(demo.savedOnly, isFalse);
-      gate.complete();
-      await settle(tester, () => demo.savedOnly);
-      expect(demo.savedForForm, isTrue);
-      expect(demo.locked, isFalse);
-      expect(visible.value, isTrue);
+      expect(demo.savedForForm, isFalse);
+
+      /// Goes back to Chrome and asks for a login there.
+      Future<void> login({required bool whileSaving}) async {
+        tester.binding.handleAppLifecycleStateChanged(.inactive);
+        var over = false;
+        unawaited(ask('both', site: origin).then((_) => over = true));
+        if (whileSaving) {
+          await tester.pump(const Duration(milliseconds: 20));
+          expect(demo.pending, isNull);
+          gate.complete();
+        }
+        await settle(tester, () => demo.pending != null);
+        expect(visible.value, isFalse);
+        demo.cancel(demo.pending!);
+        await settle(tester, () => over);
+      }
+
+      await login(whileSaving: true);
       expect(saved('me'), hasLength(1));
-      // The next request takes the message away.
-      unawaited(ask('both', site: origin));
-      await settle(tester, () => demo.pending != null);
-      demo.cancel(demo.pending!);
+      expect(demo.locked, isFalse);
+      // Nobody has seen the message yet, so another request keeps it.
+      expect(demo.savedForForm, isTrue);
+      expect(visible.value, isTrue);
+      await login(whileSaving: false);
+      expect(demo.savedForForm, isTrue);
+      expect(visible.value, isTrue);
+      tester.binding.handleAppLifecycleStateChanged(.resumed);
+      await tester.pump();
+      expect(demo.savedForForm, isTrue);
+      await login(whileSaving: false);
+      expect(demo.savedForForm, isFalse);
+      expect(visible.value, isFalse);
+      tester.binding.handleAppLifecycleStateChanged(.resumed);
+    });
+
+    testWidgets('that ended the session with its save is mentioned', (
+      tester,
+    ) async {
+      await open(tester);
+      demo.pending = null;
+      await tester.runAsync(() async {
+        Future<void> until(bool Function() ready) async {
+          for (var i = 0; i < 500 && !ready(); i++) {
+            await Future<void>.delayed(const Duration(milliseconds: 2));
+          }
+          expect(ready(), isTrue);
+        }
+
+        files.newer = await file.save();
+        // That already ended the session.
+        await until(() => demo.locked);
+        expect(await demo.unlock(), isTrue);
+        final answer = ask('new-login', site: site, options: {'username': ''});
+        await until(() => demo.pending != null);
+        await demo.createLogin(
+          demo.pending!,
+          Database.personal,
+          username: 'me',
+          password: 'pw',
+        );
+        expect(await answer, isNull);
+        expect(demo.locked, isTrue);
+        expect(demo.savedForForm, isTrue);
+        // That would say to ask again.
+        expect(demo.savedOnly, isFalse);
+        expect(visible.value, isTrue);
+        expect(calls, isNot(contains('dismiss')));
+      });
+    });
+
+    testWidgets('keeps the search shortcut away from the vault behind it', (
+      tester,
+    ) async {
+      await request(tester, {'username': ''});
+      expect(KeyboardHandler.searchInstead, isNotNull);
+      final focus = FocusManager.instance.primaryFocus;
+      KeyboardHandler.searchInstead!();
       await tester.pumpAndSettle();
-      expect(demo.savedOnly, isFalse);
+      expect(FocusManager.instance.primaryFocus, same(focus));
+      demo.cancel(demo.pending!);
+      await settle(tester, () => finished);
+      await tester.pumpAndSettle();
+      expect(KeyboardHandler.searchInstead, isNull);
     });
 
     testWidgets('needs a vault that can be saved', (tester) async {

@@ -300,9 +300,10 @@ class _SetupState extends State<Setup> {
         Notice(loc.chromeSaveFailed, error: true),
       ],
       if (demo.savedOnly) ...[
-        Notice(
-          demo.savedForForm ? loc.chromeSavedNotFilled : loc.chromeSavedOnly,
-        ),
+        Notice(loc.chromeSavedOnly),
+      ],
+      if (demo.savedForForm) ...[
+        Notice(loc.chromeSavedNotFilled),
       ],
       if (demo.passkeyNotice case final notice?) ...[
         switch (notice) {
