@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
@@ -32,6 +33,9 @@ typedef _Storage = ({
   /// The answer to a download, and to the question for the version.
   http.Response Function(String version) file,
   http.Response Function(String version) version,
+
+  /// The answer to a save.
+  http.Response Function(http.Request request, String version) saved,
   void Function(http.Request request) checkRequest,
 });
 
@@ -66,6 +70,10 @@ void main() {
         json.encode(_dropboxFile(version)),
         200,
       ),
+      saved: (_, version) => http.Response(
+        json.encode(_dropboxFile(version)),
+        200,
+      ),
       checkRequest: (request) {
         expect(request.url.path, '/2/files/get_metadata');
         expect(json.decode(request.body), {'path': 'id:file'});
@@ -88,6 +96,20 @@ void main() {
       ),
       version: (version) => http.Response(
         json.encode({'id': 'id:file', 'cTag': version}),
+        200,
+      ),
+      saved: (request, version) => http.Response(
+        json.encode(
+          request.method == 'POST'
+              ? {'uploadUrl': 'https://upload.example/session'}
+              : {
+                  'id': 'id:file',
+                  'name': 'vault.kdbx',
+                  'eTag': 'other',
+                  'cTag': version,
+                  'parentReference': {'path': '/drive/root:'},
+                },
+        ),
         200,
       ),
       checkRequest: (request) {
@@ -117,6 +139,11 @@ void main() {
         '',
         200,
         headers: {'etag': 'W/"$version"'},
+      ),
+      saved: (_, version) => http.Response(
+        '',
+        204,
+        headers: {'etag': '"$version"'},
       ),
       checkRequest: (request) => expect(request.method, 'HEAD'),
     ),
@@ -155,6 +182,20 @@ void main() {
 
         answer = (_) => storage.version('v2');
         expect(await withServer(source.loadVersion), isNot(version));
+      });
+
+      test('knows the version of what was just saved', () async {
+        answer = (_) => storage.file('v1');
+        final loaded = await withServer(
+          () => source.content(updateCache: false).last,
+        );
+        answer = (request) => storage.saved(request, 'v2');
+        final bytes = Uint8List(3);
+        final saved = await withServer(
+          () => source.contentWrite(bytes, metadata: loaded.metadata),
+        );
+        answer = (_) => storage.version('v2');
+        expect(source.versionOf(saved), await withServer(source.loadVersion));
       });
 
       test('a refused sign-in and other problems are told apart', () async {

@@ -30,6 +30,19 @@ class _ReadingSource extends UpgradeFileSource {
   }
 }
 
+/// Counts how often the file itself is read.
+class _CountingLocalSource extends FileSourceLocal {
+  _CountingLocalSource(super.file, {required super.uuid});
+
+  int loads = 0;
+
+  @override
+  Stream<FileContent> load() {
+    loads++;
+    return super.load();
+  }
+}
+
 void main() {
   late OfflineHarness harness;
 
@@ -263,6 +276,59 @@ void main() {
     expect(harness.storage.loads, 2);
   });
 
+  test('a version nobody can open does not replace the copy', () async {
+    final readable = harness.storage.files['Vault']!;
+    Future<Uint8List> copy() async {
+      harness.storage.offline = true;
+      final content = await harness.storage.source('Vault').content().first;
+      harness.storage.offline = false;
+      return content.content;
+    }
+
+    harness.storage.changeElsewhere('Vault', Uint8List(300));
+    expect(await check(), LoadedChange.none);
+    await pumpEventQueue();
+    expect(harness.storage.loads, 1);
+    expect(await copy(), readable);
+
+    // Any other one does.
+    harness.storage.changeElsewhere('Vault', readable);
+    await harness.addElsewhere('Replaced');
+    expect(await check(), LoadedChange.replaced);
+    await pumpEventQueue();
+    expect(await copy(), harness.storage.files['Vault']);
+    edit();
+    await harness.addElsewhere('Merged');
+    expect(await check(), LoadedChange.merged);
+    await pumpEventQueue();
+    expect(await copy(), harness.storage.files['Vault']);
+  });
+
+  test('a save which starts during the merge succeeds', () async {
+    for (var steps = 0; steps < 30; steps++) {
+      final harness = await OfflineHarness.create();
+      await harness.open();
+      harness.entry().setString(
+        KdbxKeyCommon.USER_NAME,
+        PlainValue('changed'),
+      );
+      await harness.addElsewhere('Elsewhere');
+      final gate = harness.storage.loadGate = Completer<void>();
+      final checking = harness.bloc.loadChange(harness.sources.single);
+      await pumpEventQueue();
+      gate.complete();
+      for (var i = 0; i < steps; i++) {
+        await Future<void>.microtask(() {});
+      }
+      await harness.bloc.saveFile(harness.file());
+      await checking;
+      expect(harness.file().hasChangesToSave, isFalse, reason: '$steps');
+      final stored = await harness.readStored();
+      expect(titlesOf(stored), ['Elsewhere', 'Entry Vault']);
+      expect(editedIn(stored), 'changed');
+    }
+  });
+
   test('the same content with a new version ends nothing', () async {
     final dirty = <Object>[];
     final subscription = harness.file().dirtyObjectsChanged.listen(dirty.add);
@@ -306,7 +372,7 @@ void main() {
     addTearDown(() => dir.deleteSync(recursive: true));
     final path = '${dir.path}/vault.kdbx';
     io.File(path).writeAsBytesSync(harness.storage.files['Vault']!);
-    final source = FileSourceLocal(
+    final source = _CountingLocalSource(
       const LocalFileSystem().file(path),
       uuid: 'local',
     );
@@ -319,8 +385,11 @@ void main() {
     KdbxFile file() => bloc.fileForFileSource(source)!.kdbxFile;
 
     // Reads it once to know the date of what is open.
+    source.loads = 0;
     expect(await bloc.loadChange(source), LoadedChange.none);
+    expect(source.loads, 1);
     expect(await bloc.loadChange(source), LoadedChange.none);
+    expect(source.loads, 1);
 
     await harness.addElsewhere('Elsewhere');
     io.File(path)
@@ -328,7 +397,9 @@ void main() {
       ..setLastModifiedSync(DateTime(2030));
     expect(await bloc.loadChange(source), LoadedChange.replaced);
     expect(titlesOf(file()), ['Elsewhere', 'Entry Vault']);
+    expect(source.loads, 2);
     expect(await bloc.loadChange(source), LoadedChange.none);
+    expect(source.loads, 2);
 
     // For example a stick which was removed.
     io.File(path).deleteSync();

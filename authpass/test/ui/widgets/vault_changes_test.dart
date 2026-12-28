@@ -220,6 +220,10 @@ void main() {
       tester,
       () => titlesOf(harness.file()).contains('Elsewhere'),
     );
+    // The copy for reading offline is still written.
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 1));
+    }
   });
 
   testWidgets('forgets a vault which was closed', (tester) async {

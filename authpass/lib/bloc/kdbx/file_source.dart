@@ -151,8 +151,15 @@ abstract class FileSource {
     }
   }
 
-  /// Makes [content] start with [loaded], which came without `updateCache`.
-  void useAsCached(FileContent loaded) => _cached = FileContent(
+  /// What is stored now. Nobody knows yet whether it can be opened, so every
+  /// copy stays as it is until [keepCopy]. Throws the same as [content].
+  Future<FileContent> loadOrigin() =>
+      // This stops before [load] would replace a copy.
+      load().firstWhere((loaded) => loaded.source == FileContentSource.origin);
+
+  /// Makes [content] start with [loaded], which came from [loadOrigin].
+  @mustCallSuper
+  void keepCopy(FileContent loaded) => _cached = FileContent(
     loaded.content,
     loaded.metadata,
     FileContentSource.memoryCache,

@@ -435,6 +435,11 @@ class GoogleDriveProvider extends CloudStorageProvider
     return authClient;
   }
 
+  /// The plugin can open a window to renew the access. So nobody asks for the
+  /// version, as that happens by itself.
+  @override
+  Future<String?> loadVersion(Map<String, String?> fileInfo) async => null;
+
   @override
   Widget getCustomLoginWidget({
     required VoidCallback onSuccess,

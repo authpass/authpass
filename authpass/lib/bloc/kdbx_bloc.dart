@@ -3015,6 +3015,11 @@ class KdbxBloc {
   /// refused. Asking again and again with a wrong password can lock an account.
   final _refusedSignIns = Expando<(Object?,)>();
 
+  /// Completes once [loadChange] is done with what it has downloaded. A save
+  /// which starts meanwhile has to wait, or it would notice in the middle that
+  /// the stored version is another one than when it started.
+  final _changesApplied = Expando<Completer<void>>();
+
   bool _mustWaitWithChange(KdbxFile file) =>
       _pendingForms[file]?.isNotEmpty == true ||
       file.saveLock.locked ||
@@ -3064,10 +3069,7 @@ class KdbxBloc {
           return LoadedChange.none;
         }
       }
-      origin = await source
-          .content(updateCache: false)
-          .last
-          .timeout(_changeTimeout);
+      origin = await source.loadOrigin().timeout(_changeTimeout);
       version = stored ?? _digest(origin.content);
     } catch (e) {
       if (e is StorageAccessRequiredException) {
@@ -3081,13 +3083,20 @@ class KdbxBloc {
       _logger.info('Unable to look for changes of $source. ${e.runtimeType}');
       return LoadedChange.unavailable;
     }
-    if (origin.source != FileContentSource.origin) {
-      return LoadedChange.unavailable;
-    }
     if (_isSettled(source, accepted, version)) {
       return LoadedChange.none;
     }
-    return await _applyChange(source, opened, origin, version);
+    final file = opened.kdbxFile;
+    if (_changesApplied[file] != null) {
+      return LoadedChange.waiting;
+    }
+    final applied = _changesApplied[file] = Completer<void>();
+    try {
+      return await _applyChange(source, opened, origin, version);
+    } finally {
+      _changesApplied[file] = null;
+      applied.complete();
+    }
   }
 
   /// For the whole download. Without a limit, a lost connection could keep
@@ -3121,8 +3130,11 @@ class KdbxBloc {
     }
 
     LoadedChange loaded(LoadedChange result) {
-      source.useAsCached(origin);
       _settledVersions[origin] = version;
+      // Another save can have been faster, and has something newer.
+      if (identical(_openedFiles.value[source]?._acceptedOrigin, origin)) {
+        source.keepCopy(origin);
+      }
       return result;
     }
 
@@ -4384,11 +4396,10 @@ class KdbxBloc {
     // A save takes these from the open file when it is its turn. So the new
     // ones must not be there before the waiting saves are done.
     final waits = updateCredentials != null || updateProtection != null;
-    bool isMoving() => toFileSource == null && _moves[file] != null;
-    while (isMoving() || waits && file.saveLock.locked) {
-      await (isMoving()
-          ? _moves[file]!.future
-          : file.saveLock.synchronized(() {}));
+    Completer<void>? running() =>
+        _changesApplied[file] ?? (toFileSource == null ? _moves[file] : null);
+    while (running() != null || waits && file.saveLock.locked) {
+      await (running()?.future ?? file.saveLock.synchronized(() {}));
     }
     final fileSource = toFileSource ?? fileForKdbxFile(file).fileSource;
     final openedAtStart = _openedFileFor(file);
