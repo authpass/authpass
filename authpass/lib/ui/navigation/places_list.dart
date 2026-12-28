@@ -1,4 +1,5 @@
 import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -127,6 +128,7 @@ class PlacesList extends StatelessWidget {
               ..._groupTiles(
                 context,
                 navigation,
+                vault,
                 vault.kdbxFile.body.rootGroup,
                 withVaults ? 1 : 0,
               ),
@@ -134,7 +136,7 @@ class PlacesList extends StatelessWidget {
                 _historyTile(
                   context,
                   navigation,
-                  vault.kdbxFile,
+                  vault.fileSource,
                   withVaults ? 1 : 0,
                 ),
               ],
@@ -284,10 +286,9 @@ class PlacesList extends StatelessWidget {
   Widget _historyTile(
     BuildContext context,
     AppNavigation navigation,
-    KdbxFile file,
+    FileSource vault,
     int level,
   ) {
-    final vault = context.read<KdbxBloc>().fileForKdbxFile(file).fileSource;
     return PlaceTile(
       key: ValueKey((AppSection.history, vault)),
       icon: const Icon(AppIcons.history),
@@ -316,6 +317,7 @@ class PlacesList extends StatelessWidget {
   Iterable<Widget> _groupTiles(
     BuildContext context,
     AppNavigation navigation,
+    KdbxOpenedFile vault,
     KdbxGroup parent,
     int level,
   ) sync* {
@@ -324,14 +326,14 @@ class PlacesList extends StatelessWidget {
       if (group == group.file.recycleBin &&
           group.parent == group.file.body.rootGroup &&
           !readOnly) {
-        yield _historyTile(context, navigation, group.file, level);
+        yield _historyTile(context, navigation, vault.fileSource, level);
       }
       yield KeyedSubtree(
         key: ValueKey(group.uuid.uuid),
         child: _groupTile(context, navigation, group, level),
       );
       if (navigation.isExpanded(group)) {
-        yield* _groupTiles(context, navigation, group, level + 1);
+        yield* _groupTiles(context, navigation, vault, group, level + 1);
       }
     }
   }
