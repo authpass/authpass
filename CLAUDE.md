@@ -127,6 +127,8 @@ Google Drive has three providers with the same id. Those which extend `GoogleDri
 
 Never use a client of the type "Web application" in a phone app, which Google forbids.
 
+OneDrive and Dropbox return through a link, `authpass://links/…`, which the handlers of `FilePickerState` get. Never log such a link, it contains a code.
+
 `GoogleDriveProvider` uses the Google Sign-In plugin and asks for all files. It is only left for the web, and for Macs without the client above.
 
 A storage which works like this implements `CloudStorageFileChooser`. If access is missing, `FileSourceCloudStorage` throws `StorageAccessRequiredException`. `CloudStorageAuthentication.regainAccess` asks the user for it, both for opening and for saving. For a vault which is already open with its offline copy, `StorageAccessWatcher` does that. A page of a storage can't filter for vaults, so `chooseFile` looks at the start of the file and throws `ChosenFileNotAVaultException`.
