@@ -29,6 +29,7 @@ class AndroidPasskeys {
       if (!request.accepts(passkey)) {
         continue;
       }
+      // AutoFill rule: protected-names (docs/autofill/rules.md)
       final title = entry.getString(KdbxKeyCommon.TITLE);
       final username =
           entry.getString(KdbxPasskey.legacyUsername) ??
@@ -98,6 +99,7 @@ class AndroidPasskeys {
   List<Map<String, Object>> vaults() {
     // A personal vault with unsaved edits must not silently redirect creation
     // to the only writable vault, which might be shared.
+    // AutoFill rule: passkey-vault (docs/autofill/rules.md)
     final choose = AndroidAutofillRequest.eligibleVaults(_bloc).length > 1;
     return [
       for (final file in _open.vaults()) ...[

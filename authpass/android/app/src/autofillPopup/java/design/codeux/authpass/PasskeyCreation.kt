@@ -130,6 +130,7 @@ internal class PasskeyCreation(
         }
     }
 
+    // AutoFill rule: passkey-vault (docs/autofill/rules.md)
     private fun choose(vaults: List<PasskeyVault>, next: (PasskeyVault) -> Unit) {
         vaults.singleOrNull()?.takeUnless { it.choose }?.let { return next(it) }
         PasskeyVaultSheet(activity, passkey.site, newPasskeyAccount(passkey.request.requestJson), vaults) {

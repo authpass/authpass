@@ -704,6 +704,7 @@ class AndroidPopupSession {
 
   /// What a row shows of [entry], or null if it can't have one. Shows [letters]
   /// of the username, but never more than half of it.
+  // AutoFill rule: protected-names (docs/autofill/rules.md)
   @NonNls
   static String? _label(KdbxEntry entry, {int letters = 1}) {
     final title = entry.getString(KdbxKeyCommon.TITLE);

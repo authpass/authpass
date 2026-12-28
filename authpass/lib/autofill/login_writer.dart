@@ -419,6 +419,7 @@ class LoginWriter {
   }
 
   /// Whoever protected a title or username doesn't want to see it everywhere.
+  // AutoFill rule: protected-names (docs/autofill/rules.md)
   @NonNls
   static String _shown(KdbxEntry entry, KdbxKey key) =>
       entry.getString(key) is ProtectedValue

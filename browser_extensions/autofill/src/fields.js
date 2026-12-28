@@ -105,6 +105,7 @@ function inspectLogin(requested = false) {
     const [password] = passwords;
     // A masked field can be a checkout security code. Reject conflicting
     // purposes even if the form has a separate, valid email field.
+    // AutoFill rule: password-fields (docs/autofill/rules.md)
     if (password) {
       const purpose = password.getAttribute('autocomplete')?.trim() || '';
       if (purpose && !/^(?:on|off|(?:section-\S+\s+)?current-password(?:\s+webauthn)?)$/i.test(purpose)) {

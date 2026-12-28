@@ -230,6 +230,7 @@ Iterable<KdbxEntry> searchableEntries(
   for (final entry in group.entries) {
     // This prototype has no reference resolver. Never show or release a
     // literal KeePass field reference or assume a field exists.
+    // AutoFill rule: protected-names (docs/autofill/rules.md)
     final field = entry.getString(KdbxKeyCommon.USER_NAME);
     final username = field is PlainValue ? field.getText() : null;
     if (code) {
