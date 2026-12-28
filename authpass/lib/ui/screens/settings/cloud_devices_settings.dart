@@ -1,0 +1,318 @@
+import 'dart:async';
+
+import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
+import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/ui/day_and_time.dart';
+import 'package:authpass/ui/screens/mail/mail_actions.dart';
+import 'package:authpass/utils/constants.dart';
+import 'package:authpass/utils/dialog_utils.dart';
+import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
+import 'package:collection/collection.dart';
+import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+final _logger = Logger('cloud_devices_settings');
+
+/// The devices which are signed in to an account at AuthPass Cloud.
+class CloudDevices {
+  CloudDevices(Iterable<UserDevice> devices)
+    : current = devices.firstWhereOrNull((device) => device.isCurrent),
+      others = [
+        for (final device in devices) ...[
+          if (!device.isCurrent && !_isOlder(device)) ...[device],
+        ],
+      ],
+      older = [
+        for (final device in devices) ...[
+          if (!device.isCurrent && _isOlder(device)) ...[device],
+        ],
+      ];
+
+  /// The one with this AuthPass.
+  final UserDevice? current;
+  final List<UserDevice> others;
+
+  /// Sign-ins nobody used since the server notes the use. Earlier versions of
+  /// AuthPass left them behind.
+  final List<UserDevice> older;
+
+  /// All but [current].
+  List<UserDevice> get rest => [...others, ...older];
+
+  /// On this day, the server started to note when a device is used.
+  static final _useKnownSince = DateTime.utc(2026, 12, 29);
+
+  static bool _isOlder(UserDevice device) =>
+      device.lastUsedAt == null && device.signedInAt.isBefore(_useKnownSince);
+
+  /// One line about all of them.
+  String summary(AppLocalizations loc) => switch ((others.length, older)) {
+    (0, []) => loc.cloudDevicesOnlyThis,
+    (0, _) => loc.cloudDevicesThisAndOlder,
+    (final count, []) => loc.cloudDevicesOthers(count),
+    (final count, _) => loc.cloudDevicesOthersAndOlder(count),
+  };
+}
+
+/// Shows the devices which are signed in to the account, and signs them out.
+class CloudDevicesSettings extends StatefulWidget {
+  const CloudDevicesSettings({super.key, required this.onSignedOut});
+
+  /// Leads back to the account if nobody is signed in any more.
+  final VoidCallback onSignedOut;
+
+  @override
+  State<CloudDevicesSettings> createState() => _CloudDevicesSettingsState();
+}
+
+class _CloudDevicesSettingsState extends State<CloudDevicesSettings> {
+  CloudDevices? _devices;
+  Object? _error;
+  bool _isSigningOut = false;
+
+  /// Counts up, so that only the last answer counts.
+  int _loads = 0;
+
+  /// See [AuthPassCloudBloc.signInMarker].
+  Object? _signIn;
+
+  AuthPassCloudProvider get _cloud => context
+      .read<CloudStorageBloc>()
+      .availableCloudStorage
+      .whereType<AuthPassCloudProvider>()
+      .first;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final bloc = context.watch<AuthPassCloudBloc>();
+    if (bloc.tokenStatus != TokenStatus.confirmed) {
+      _loads++;
+      _devices = null;
+      _leave();
+    } else if (_loads == 0 || bloc.signInMarker != _signIn) {
+      _devices = null;
+      unawaited(_load());
+    }
+    _signIn = bloc.signInMarker;
+  }
+
+  void _leave() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) {
+      widget.onSignedOut();
+    }
+  });
+
+  Future<void> _load() async {
+    final load = ++_loads;
+    _error = null;
+    try {
+      final devices = await _cloud.listDevices();
+      if (mounted && load == _loads) {
+        setState(() => _devices = CloudDevices(devices));
+      }
+    } catch (error) {
+      if (!mounted || load != _loads) {
+        return;
+      }
+      if (error is CloudSignInRequiredException) {
+        // The page there finds out as well, and says so.
+        _leave();
+        return;
+      }
+      // Without details, which can have the answer of the server.
+      _logger.info('Unable to list the devices. ${error.runtimeType}');
+      setState(() => _error = error);
+    }
+  }
+
+  void _loadAgain() {
+    setState(() => _devices = null);
+    unawaited(_load());
+  }
+
+  String _name(AppLocalizations loc, UserDevice device) =>
+      loc.cloudDeviceName(device.system.name);
+
+  static String _date(BuildContext context, DateTime date) =>
+      MaterialLocalizations.of(context).formatShortDate(date.toLocal());
+
+  static String _used(BuildContext context, UserDevice device) {
+    final loc = AppLocalizations.of(context);
+    return switch (device.lastUsedAt) {
+      null => loc.cloudDeviceSince(_date(context, device.signedInAt)),
+      final usedAt => switch (daysAgo(usedAt)) {
+        // The clocks of the server and this device can differ.
+        <= 0 => loc.cloudDeviceUsedToday,
+        1 => loc.cloudDeviceUsedYesterday,
+        _ => loc.cloudDeviceUsedOn(_date(context, usedAt)),
+      },
+    };
+  }
+
+  /// What is known about [device], for the question about signing it out.
+  String _about(UserDevice device) {
+    final loc = AppLocalizations.of(context);
+    return [
+      _name(loc, device),
+      if (device.appVersion case final version?) ...[
+        '${AppConstants.authPass} $version', // NON-NLS
+      ],
+      loc.cloudDeviceSince(_date(context, device.signedInAt)),
+      if (device.lastUsedAt != null) ...[_used(context, device)],
+    ].join(CharConstants.newLine);
+  }
+
+  Future<void> _signOut(
+    List<UserDevice> devices, {
+    required String title,
+    required String about,
+  }) async {
+    final loc = AppLocalizations.of(context);
+    final confirmed = await DialogUtils.showConfirmDialog(
+      context: context,
+      params: ConfirmDialogParams(
+        title: title,
+        content: [
+          about,
+          loc.cloudDeviceSignOutText,
+        ].join(CharConstants.newLine * 2),
+        positiveButtonText: loc.mailSignOut,
+      ),
+    );
+    if (!confirmed || !mounted) {
+      return;
+    }
+    setState(() => _isSigningOut = true);
+    final messenger = ScaffoldMessenger.of(context);
+    String? message;
+    try {
+      await _cloud.signOutDevices(devices.map((device) => device.id));
+      message = loc.cloudDevicesSignedOut(devices.length);
+    } on CloudSignInRequiredException {
+      _leave();
+    } on StorageUnreachableException {
+      message = loc.noConnectionTitle;
+    } catch (error) {
+      _logger.warning('Unable to sign out a device. ${error.runtimeType}');
+      message = loc.cloudDevicesSignOutFailed;
+    }
+    if (!mounted) {
+      return;
+    }
+    if (message != null) {
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    }
+    setState(() => _isSigningOut = false);
+    unawaited(_load());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final devices = _devices;
+    if (devices == null) {
+      final error = _error;
+      return error == null
+          ? const Padding(
+              padding: EdgeInsets.all(48),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          : ListTile(
+              leading: const Icon(AppIcons.refresh),
+              title: Text(
+                error is StorageUnreachableException
+                    ? loc.noConnectionTitle
+                    : loc.cloudDevicesFailed,
+              ),
+              subtitle: Text(loc.placeTryAgain),
+              onTap: _loadAgain,
+            );
+    }
+    final current = devices.current;
+    final rest = devices.rest;
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Text(loc.cloudDevicesAbout),
+        ),
+        if (current != null) ...[
+          ListTile(
+            leading: Icon(_icon(current.system)),
+            title: Text(loc.cloudDeviceThis(_name(loc, current))),
+            subtitle: Text(
+              loc.cloudDeviceSince(_date(context, current.signedInAt)),
+            ),
+            onTap: _isSigningOut ? null : () => signOutOfCloud(context),
+          ),
+        ],
+        for (final device in devices.others) ...[
+          ListTile(
+            leading: Icon(_icon(device.system)),
+            title: Text(_name(loc, device)),
+            subtitle: Text(_used(context, device)),
+            onTap: _isSigningOut
+                ? null
+                : () => _signOut(
+                    [device],
+                    title: loc.cloudDeviceSignOutTitle,
+                    about: _about(device),
+                  ),
+          ),
+        ],
+        if (devices.older case final older when older.isNotEmpty) ...[
+          ListTile(
+            leading: const Icon(AppIcons.history),
+            title: Text(loc.cloudDevicesOlder(older.length)),
+            subtitle: Text(loc.cloudDevicesOlderText),
+            onTap: _isSigningOut
+                ? null
+                : () => _signOut(
+                    older,
+                    title: loc.cloudDevicesOlderSignOutTitle,
+                    about: loc.cloudDevicesOlderSignOutText,
+                  ),
+          ),
+        ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Text(loc.cloudDevicesUnused, style: textTheme.bodySmall),
+        ),
+        if (rest.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: OutlinedButton(
+              onPressed: _isSigningOut
+                  ? null
+                  : () => _signOut(
+                      rest,
+                      title: loc.cloudDevicesSignOutOthersTitle,
+                      about: loc.cloudDevicesSignOutOthersText,
+                    ),
+              child: Text(loc.cloudDevicesSignOutOthers),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  static IconData _icon(UserDeviceSystem system) => switch (system) {
+    UserDeviceSystem.android || UserDeviceSystem.ios => AppIcons.phone,
+    UserDeviceSystem.macos ||
+    UserDeviceSystem.windows ||
+    UserDeviceSystem.linux => AppIcons.computer,
+    UserDeviceSystem.web => AppIcons.website,
+    UserDeviceSystem.unknown => AppIcons.devices,
+  };
+}

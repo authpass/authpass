@@ -110,6 +110,13 @@ class AuthPassCloudBloc with ChangeNotifier {
   bool _knowsLastEmail = false;
   final _lastEmailLock = Lock();
   final _tokenLock = Lock();
+
+  /// The keys of sign-ins which are over here, but perhaps not yet at the
+  /// server. Only complete once [_knowsEndedKeys].
+  final _endedKeys = <String>{};
+  bool _knowsEndedKeys = false;
+  final _endedKeysLock = Lock();
+  Timer? _endAgain;
   Future<AuthPassCloudClient> get client => _getClient();
 
   @NonNls
@@ -177,6 +184,7 @@ class AuthPassCloudBloc with ChangeNotifier {
       return;
     }
     await _loadToken();
+    await _endSignIns();
   }
 
   /// Whoever is signed in stays [TokenStatus.confirmed] while signing in again.
@@ -234,13 +242,110 @@ class AuthPassCloudBloc with ChangeNotifier {
     await _tokenLock.synchronized(() async {
       // If this fails, the user stays signed in and can try again.
       await _write(null, null);
+      final before = _storedToken;
       _storedToken = null;
       _forgetPending();
       _accountEmail = null;
       _client = null;
       _forgetMail();
       notifyListeners();
+      if (before != null) {
+        _endLater(before);
+      }
     });
+  }
+
+  /// Has the server sign out the device with the key of [token], which nobody
+  /// needs here any more. Doesn't wait for that, as it also works later.
+  void _endLater(_StoredToken token) {
+    _endedKeys.add(token.authToken);
+    unawaited(_endSignIns());
+  }
+
+  static const _endAgainAfter = Duration(minutes: 15);
+
+  /// Tells the server about each of [_endedKeys]. Without a connection it tries
+  /// again later, also after a restart.
+  Future<void> _endSignIns() => _endedKeysLock.synchronized(() async {
+    _endAgain?.cancel();
+    await _loadEndedKeys();
+    if (_endedKeys.isEmpty) {
+      return;
+    }
+    await _storeEndedKeys();
+    for (final key in _endedKeys.toList()) {
+      if (!await _endSignIn(key)) {
+        if (!_isDisposed) {
+          _endAgain = Timer(_endAgainAfter, _endSignIns);
+        }
+        return;
+      }
+      _endedKeys.remove(key);
+      await _storeEndedKeys();
+    }
+  });
+
+  /// Whether the server doesn't accept [key] any more.
+  Future<bool> _endSignIn(String key) async {
+    try {
+      final client = await _clientWithKey(key);
+      await client
+          .userDeviceSignoutPost(const DeviceSignOutRequest())
+          .requireSuccess()
+          .timeout(_endTimeout);
+      return true;
+    } on UnexpectedResponseException catch (error) {
+      _logger.info('Unable to end a sign-in. ${error.status}');
+      return error.status == OpenApiHttpStatus.unauthorized ||
+          // A server which can't do that.
+          error.status == OpenApiHttpStatus.notFound;
+    } catch (error) {
+      _logger.info('Unable to end a sign-in. ${error.runtimeType}');
+      return false;
+    }
+  }
+
+  static const _endTimeout = Duration(seconds: 30);
+
+  Future<BiometricStorageFile> _getEndedKeysFile() =>
+      _getStorageFile('AuthPassCloudEnded'); // NON-NLS
+
+  /// Only with [_endedKeysLock].
+  Future<void> _loadEndedKeys() async {
+    if (_knowsEndedKeys) {
+      return;
+    }
+    _knowsEndedKeys = true;
+    if (AuthPassPlatform.isWeb) {
+      return;
+    }
+    try {
+      final stored = await (await _getEndedKeysFile()).read();
+      if (stored != null) {
+        _endedKeys.addAll((json.decode(stored) as List).cast<String>());
+      }
+    } catch (error) {
+      // Without the message, which can have the keys.
+      _logger.warning('Unable to load ended sign-ins. ${error.runtimeType}');
+    }
+  }
+
+  /// Only with [_endedKeysLock].
+  Future<void> _storeEndedKeys() async {
+    if (AuthPassPlatform.isWeb) {
+      // Others can use the same browser, and its storage isn't encrypted.
+      return;
+    }
+    try {
+      final file = await _getEndedKeysFile();
+      if (_endedKeys.isEmpty) {
+        await file.delete();
+      } else {
+        await file.write(json.encode(_endedKeys.toList()));
+      }
+    } catch (error) {
+      _logger.warning('Unable to store ended sign-ins. ${error.runtimeType}');
+    }
   }
 
   void _forgetPending() {
@@ -275,7 +380,8 @@ class AuthPassCloudBloc with ChangeNotifier {
         isConfirmed: true,
         createdAt: pending.createdAt,
       );
-      final wasSignedIn = _storedToken != null;
+      final before = _storedToken;
+      final wasSignedIn = before != null;
       final email = _pendingEmail;
       _storedToken = token;
       _forgetPending();
@@ -291,6 +397,9 @@ class AuthPassCloudBloc with ChangeNotifier {
       }
       // If this fails, the link is still stored, so the next start can use it.
       await _tryWrite(token, null);
+      if (before != null) {
+        _endLater(before);
+      }
       notifyListeners();
       unawaited(_reload(mailboxes: true, status: true));
       if (email != null) {
@@ -304,10 +413,20 @@ class AuthPassCloudBloc with ChangeNotifier {
   }
 
   static void _useToken(AuthPassCloudClient client, _StoredToken token) =>
+      _useKey(client, token.authToken);
+
+  static void _useKey(AuthPassCloudClient client, String key) =>
       SecuritySchemes.authToken.setForClient(
         client,
-        SecuritySchemeHttpData(bearerToken: token.authToken),
+        SecuritySchemeHttpData(bearerToken: key),
       );
+
+  /// For a request which isn't from whoever is signed in.
+  Future<AuthPassCloudClient> _clientWithKey(String key) async {
+    final client = await _createClient();
+    _useKey(client, key);
+    return client;
+  }
 
   Future<_StoredToken?> _loadToken() async {
     if (_storedToken != null || _pendingToken != null) {
@@ -386,15 +505,21 @@ class AuthPassCloudBloc with ChangeNotifier {
   static http.Client getUserAgentClient(AppInfo ai) =>
       UserAgentClient(nonNls(getUserAgent(ai)), http.Client());
 
+  /// Without a key.
+  Future<AuthPassCloudClient> _createClient() async {
+    final ai = await env.getAppInfo();
+    final sender = _requestSender ??= HttpRequestSender(
+      clientCreator: () => getUserAgentClient(ai),
+    );
+    return AuthPassCloudClient(
+      Uri.parse(featureFlags.authpassCloudUri!),
+      sender,
+    );
+  }
+
   Future<AuthPassCloudClient> _getClient() async {
     return _client ??= await (() async {
-      final ai = await env.getAppInfo();
-
-      _requestSender = HttpRequestSender(
-        clientCreator: () => getUserAgentClient(ai),
-      );
-      final baseUri = Uri.parse(featureFlags.authpassCloudUri!);
-      final client = AuthPassCloudClient(baseUri, _requestSender!);
+      final client = await _createClient();
       final token = await _loadToken();
       if (token != null) {
         _useToken(client, token);
@@ -553,18 +678,13 @@ class AuthPassCloudBloc with ChangeNotifier {
   /// Whether the link of an email was opened. Then this is signed in with its
   /// address.
   Future<bool> checkConfirmed() async {
-    // Has the sender for the requests.
-    await _getClient();
+    await _loadToken();
     final pending = _pendingToken;
     if (pending == null) {
       return _storedToken != null;
     }
     for (final token in [pending, ..._earlierTokens]) {
-      final client = AuthPassCloudClient(
-        Uri.parse(featureFlags.authpassCloudUri!),
-        _requestSender!,
-      );
-      _useToken(client, token);
+      final client = await _clientWithKey(token.authToken);
       final response = await client.emailStatusGet().requireSuccess();
       if (response.status == EmailStatusGetResponseBody200Status.confirmed) {
         return await _confirm(token);
@@ -904,13 +1024,18 @@ class AuthPassCloudBloc with ChangeNotifier {
     await _reload(status: true);
   }
 
+  bool _isDisposed = false;
+
   @override
   void dispose() {
     super.dispose();
+    _isDisposed = true;
+    _endAgain?.cancel();
     _logger.fine('Disposing AuthPassCloudBloc');
     _requestSender?.dispose();
   }
 
+  /// Signs out this device, also at the server as soon as that answers.
   Future<void> clearToken() async {
     await _signOut();
   }
