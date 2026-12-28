@@ -322,6 +322,80 @@ class SaveUnlockTest {
         assertTrue(shows(below, R.string.save_locked))
     }
 
+    // An account with another password
+
+    private fun isKnown(from: Dart = dart, handle: String = "a") = from.answer("loginCheck", "known", "accounts" to
+        listOf(mapOf("handle" to handle, "title" to "Shop", "username" to "someone", "vault" to personal)))
+
+    @Test
+    fun updatesAPasswordInTheUnlockedVault() {
+        val above = above(open(request()))
+        above.get().unlock()
+        isKnown()
+        assertTrue(shows("Shop"))
+        click(R.string.save_update)
+        assertFalse(above.get().back)
+        dart.answer("loginUpdate", "failed", "message" to "reason")
+        assertTrue(shows("reason"))
+        assertFalse(shows(R.string.save_other_vault))
+        click(R.string.save_retry)
+        isKnown(handle = "b")
+        click(R.string.save_update)
+        assertEquals("b", dart.answer("loginUpdate", "saved")!!["handle"])
+        assertTrue(shows("Saved to Personal"))
+    }
+
+    @Test
+    fun offersNoOtherVaultIfTheAccountCannotBeUpdated() {
+        above(open(request())).get().unlock()
+        dart.answer("loginCheck", "known", "message" to "reason")
+        assertTrue(shows("reason"))
+        assertTrue(shows(R.string.save_retry))
+        assertFalse(shows(R.string.save_other_vault))
+    }
+
+    @Test
+    fun theLockHidesTheEntry() {
+        val below = open(request())
+        val above = above(below)
+        above.get().unlock()
+        isKnown()
+        app.saves.lock()
+        leave(above, below)
+        assertNull(question)
+        assertTrue(shows(below, R.string.save_locked))
+        assertFalse(views(below).any { it.text.toString() == "Shop" })
+    }
+
+    /** AuthPass can start without a vault. The one here is still open. */
+    @Test
+    fun theLockOfAuthPassDoesNotMatterHere() {
+        val above = above(open(request()))
+        above.get().unlock()
+        isKnown()
+        startAuthPass()
+        authPass.tell("open", false)
+        assertTrue(shows("Shop"))
+        assertEquals(0, dart.calls.size)
+    }
+
+    /** Only AuthPass can tell whether it has the new password. */
+    @Test
+    fun looksInAuthPassIfItOpenedDuringAnUpdate() {
+        val below = open(request())
+        val above = above(below)
+        above.get().unlock()
+        isKnown()
+        click(R.string.save_update)
+        startAuthPass(visible = true)
+        authPass.tell("open", true)
+        authPass.calls.clear()
+        dart.answer("loginUpdate", "saved")
+        leave(above, below)
+        assertEquals("1", authPass.answer("loginCheck", "same")!!["vault"])
+        assertTrue(views(below).any { it.text.toString() == "Saved to Personal" })
+    }
+
     /** Back is ignored during a write, but has to work for the list of vaults. */
     @Test
     fun backWorksAgainAfterAFailedWrite() {

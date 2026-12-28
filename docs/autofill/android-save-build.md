@@ -326,8 +326,6 @@ saves at once, a passkey in between, a marker without a save.
 - `loginCheck` also returns the vaults, so there is no `loginVaults`. `loginTexts` gets
   only the texts, for a form without a usable password.
 - Number 4 alone can't open a vault. [Number 5](#5-closed-and-several-vaults) adds that.
-- **Until number 6** an account with another password is a failure without "Try again".
-  The password can be copied.
 - Losses are reported in the app and in the next save window, also on top of a vault
   that this window unlocked. The search and the unlock window for passkeys don't report
   them. Whoever fills a login there wants to go on, and the marker stays until one of
@@ -463,6 +461,27 @@ key file, a cloud vault, and AuthPass opened in the middle of a write.
 
 Tests: with an open and a closed vault, a failed save changes nothing (compare the
 file's content), a conflict asks again.
+
+**As built:**
+
+- Several entries for one account are listed, each with its own "Update password". A
+  protected title or username isn't shown. Two entries with the same title in one vault
+  can't be told apart here.
+- If none of the entries can be changed, for example in a read-only vault, the window
+  says why instead of asking.
+- After a failed update there is no "Another vault", because the account would then
+  exist twice. "Try again" looks for the entry and asks again.
+- If somebody deleted the entry meanwhile, the login is saved as a new one in the same
+  vault, without another question.
+- The question shows contents of the vault, so it goes away once AuthPass or the unlock
+  window locks, and is asked again after unlocking.
+- If another save is writing at the moment of the answer, the window waits and asks
+  again. That save can have changed the entry.
+- Dart remembers which entry a question was about, by the random id of the save. Kotlin
+  only gets a random handle for it, with title, username and vault.
+
+**Tested:** Kotlin tests on Android 12 and 14 (Robolectric) and Dart tests. Each new rule
+was removed once, and a test failed. **Not tried on a phone yet.**
 
 ## 7. Undo and Edit
 

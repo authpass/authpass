@@ -23,6 +23,10 @@ internal sealed interface SaveStep {
 
     class AskVault(val vaults: List<PasskeyVault>) : SaveStep
 
+    /** The account is saved with another password. More than one if the user has
+     * several entries for it. */
+    class AskUpdate(val accounts: List<KnownAccount>) : SaveStep
+
     /** Over, and there is nothing to decide any more. */
     class Done(val message: String, val saved: Boolean) : SaveStep
 
@@ -34,6 +38,28 @@ internal sealed interface SaveStep {
         val otherVault: Boolean,
         val closed: Boolean,
     ) : SaveStep
+}
+
+/** An entry whose password can be replaced. [handle] stands for the entry as it is
+ * now. If it changes, Dart asks again. */
+internal class KnownAccount(
+    val handle: String,
+    val title: String,
+    val username: String,
+    val vault: PasskeyVault,
+) {
+    companion object {
+        /** Null for anything but a complete list. */
+        fun list(data: Any?): List<KnownAccount>? = (data as? List<*>)?.map {
+            val row = it as? Map<*, *> ?: return null
+            KnownAccount(
+                row["handle"] as? String ?: return null,
+                row["title"] as? String ?: return null,
+                row["username"] as? String ?: return null,
+                PasskeyVault.list(listOf(row["vault"]))?.single() ?: return null,
+            )
+        }
+    }
 }
 
 /** A login that wasn't stored, or was stored without a window to say so. */
@@ -230,6 +256,7 @@ internal class PendingSave(
     }
 
     private fun arguments(typed: TypedLogin) = mapOf(
+        "save" to token,
         "requester" to typed.requester,
         "webDomains" to listOfNotNull(typed.site?.toMap()),
         "trustedBrowser" to (typed.site != null),
@@ -246,7 +273,8 @@ internal class PendingSave(
         return data
     }
 
-    private fun answer(data: Map<*, *>?) {
+    /** [updating] if the user agreed to replace a password. */
+    private fun answer(data: Map<*, *>?, updating: Boolean = false) {
         if (over) return
         val outcome = data?.get("outcome") as? String
         val message = data?.get("message") as? String
@@ -267,13 +295,20 @@ internal class PendingSave(
                 question()?.let { ask(it) } ?: write()
             }
             "saved" -> saved()
-            // It was compared without a username, so it can be another account.
-            "same", "known" -> if (stored && outcome == "same") saved()
-                else if (needsUsername) ask(SaveStep.AskUsername)
-                else if (outcome == "same") done(message ?: app.saveText(texts, "error"), saved = false)
-                else fail("error", message, retry = false)
+            "same", "known" -> {
+                val accounts = KnownAccount.list(data["accounts"]).orEmpty()
+                when {
+                    stored && outcome == "same" -> saved()
+                    // It was compared without one, so it can be another account.
+                    needsUsername -> ask(SaveStep.AskUsername)
+                    outcome == "same" -> done(message ?: app.saveText(texts, "error"), saved = false)
+                    accounts.isEmpty() -> fail("error", message, otherVault = false)
+                    else -> ask(SaveStep.AskUpdate(accounts))
+                }
+            }
             "refused" -> fail("error", message, retry = false)
-            else -> fail("error", message)
+            // In another vault there would be two logins for this account.
+            else -> fail("error", message, otherVault = !updating)
         }
     }
 
@@ -314,6 +349,12 @@ internal class PendingSave(
         write()
     }
 
+    fun answerUpdate(account: KnownAccount) {
+        if (step !is SaveStep.AskUpdate) return
+        opensUnlock = true
+        write(account)
+    }
+
     /** An attempt that seemed to fail can have reached the storage. */
     fun retry(otherVault: Boolean = false) {
         if (step !is SaveStep.Failed) return
@@ -326,48 +367,54 @@ internal class PendingSave(
         start()
     }
 
-    private fun write() {
+    /** A new login, unless the user wants to [update] one. */
+    private fun write(update: KnownAccount? = null) {
         val typed = login
         if (over || typed == null) return
         step = SaveStep.Working
         val channel = channel()
         if (channel == null) {
             if (!app.vaultSaving) return noVault()
+            // Asks about an update again, because the other one can change the entry.
             waiting = true
             return
         }
         // AuthPass or another window has the vaults now. They can be other ones.
         if (channel !== checked) return start()
         // From now on only the user may choose another one.
-        vault = target
+        vault = update?.vault ?: target
         writing = true
         val above = unlock
         above?.beginSaving()
         show()
         val version = app.vaultVersion
-        val stop = channel.ask(app.handler, "loginSave", arguments(typed), SAVE_MS) {
+        val method = if (update == null) "loginSave" else "loginUpdate"
+        val stop = channel.ask(app.handler, method, arguments(typed) + ("handle" to update?.handle), SAVE_MS) {
             writing = false
             val data = take(it)
             // If AuthPass opened the vault meanwhile, its next save could remove the
             // login again. Only AuthPass can tell, so ask there.
             val disturbed = above != null &&
                 (app.vaultVersion != version || app.vaultWriter(this) !== VaultWriter.Window)
+            // Somebody deleted the entry meanwhile. It is saved in a new one then.
+            val again = disturbed || data?.get("outcome") == "new"
             try {
                 // Before the next one gets its turn.
-                if (!disturbed) answer(data) else if (data?.get("outcome") == "saved") stored = true
+                if (!again) answer(data, updating = update != null)
+                else if (data?.get("outcome") == "saved") stored = true
             } finally {
                 app.endVaultSave(this)
                 above?.endSaving()
             }
-            if (disturbed) start()
+            if (again) start()
         }
         app.beginVaultSave(this, channel, stop)
     }
 
-    private fun fail(text: String, message: String? = null, retry: Boolean = true) {
+    private fun fail(text: String, message: String? = null, retry: Boolean = true, otherVault: Boolean = true) {
         if (over) return
         step = SaveStep.Failed(message ?: app.saveText(texts, text), retry,
-            otherVault = retry && (vaults.size > 1 || unlocked != null), closed = text == "closed")
+            otherVault = otherVault && retry && (vaults.size > 1 || unlocked != null), closed = text == "closed")
         // Nothing can bring its window back.
         if (closed) end(knows = false)
     }
@@ -460,7 +507,10 @@ internal class PendingSave(
     }
 
     fun vaultClosed() {
-        if ((step as? SaveStep.Failed)?.closed == true) start()
+        // This question shows what is in the vault.
+        val hides = step is SaveStep.AskUpdate && checked !== unlocked
+        if (hides) opensUnlock = false
+        if (hides || (step as? SaveStep.Failed)?.closed == true) start()
     }
 
     private var cameBack = false

@@ -55,6 +55,12 @@ class LoginIsKnown extends LoginAnswer {
   const LoginIsKnown(this.entries);
 
   final List<KnownLogin> entries;
+
+  /// Why none of them can be changed, so that there is nothing to ask.
+  SavedEntryProblem? get problem =>
+      entries.any((entry) => entry.problem == null)
+      ? null
+      : entries.first.problem;
 }
 
 /// The vault has the login now.
@@ -76,13 +82,20 @@ class KnownLogin {
     required this.handle,
     required this.title,
     required this.username,
+    required this.vaultId,
     required this.vault,
+    required this.problem,
   });
 
   final String handle;
   final String title;
   final String username;
+  final String vaultId;
   final String vault;
+
+  /// Why it can't be changed. A save that still runs is no reason, because it is
+  /// over before somebody has answered.
+  final SavedEntryProblem? problem;
 }
 
 /// Saves a login from another app into the open vaults.
@@ -169,7 +182,12 @@ class LoginWriter {
                 handle: _handle(id(entry.file), entry),
                 title: _shown(entry, KdbxKeyCommon.TITLE),
                 username: _shown(entry, KdbxKeyCommon.USER_NAME),
+                vaultId: id(entry.file),
                 vault: _bloc.fileForKdbxFile(entry.file).fileSource.displayName,
+                problem: switch (_bloc.savedEntryProblem(entry.file)) {
+                  SavedEntryProblem.busy => null,
+                  final problem => problem,
+                },
               ),
             ],
           ]);

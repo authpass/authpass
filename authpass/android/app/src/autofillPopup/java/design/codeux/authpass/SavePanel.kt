@@ -91,6 +91,7 @@ internal class SavePanel(
                     SaveStep.Locked -> locked()
                     SaveStep.AskUsername -> askUsername()
                     is SaveStep.AskVault -> askVault(step.vaults)
+                    is SaveStep.AskUpdate -> askUpdate(step.accounts)
                     is SaveStep.Done -> message(step.message)
                     is SaveStep.Failed -> failed(step)
                     null -> Unit
@@ -170,6 +171,32 @@ internal class SavePanel(
             setPadding(0, context.dp(8), 0, 0)
         })
         vaults.forEach { vault -> plain(vault.name) { save?.answerVault(vault) } }
+    }
+
+    /** Always shows which entry it is, because its password is replaced. */
+    private fun LinearLayout.askUpdate(accounts: List<KnownAccount>) {
+        message(text(if (accounts.size > 1) "several" else "known"))
+        accounts.forEach { account ->
+            val details = listOf("entry" to account.title, "username" to account.username,
+                "place" to account.vault.name).filter { it.second.isNotBlank() }
+            details.forEach { (name, value) -> fact(text(name), value) }
+            buttons {
+                if (accounts.size == 1) plain(text("cancel")) { close() }
+                main(text("update")) { save?.answerUpdate(account) }.apply {
+                    // Whoever only hears the buttons can't tell them apart otherwise.
+                    if (accounts.size > 1) contentDescription =
+                        (listOf(text("update")) + details.map { it.second }).joinToString()
+                }
+            }
+        }
+        if (accounts.size > 1) buttons { plain(text("cancel")) { close() } }
+    }
+
+    private fun LinearLayout.fact(name: String, value: String) {
+        addView(context.caption(name, 13f, R.color.popup_secondary).apply {
+            setPadding(0, context.dp(8), 0, 0)
+        })
+        addView(context.caption(value, 15f))
     }
 
     private fun LinearLayout.failed(step: SaveStep.Failed) {

@@ -236,6 +236,21 @@ void main() {
       expect(harness.file.isDirty, isFalse);
     });
 
+    test('says why it can not be changed', () async {
+      SavedEntryProblem? problem() =>
+          (writer.check(typed()) as LoginIsKnown).problem;
+      expect(problem(), isNull);
+      harness.source.readOnly = true;
+      expect(problem(), SavedEntryProblem.readOnly);
+      harness.source.readOnly = false;
+      entry().setString(KdbxKeyCommon.TITLE, PlainValue('edited'));
+      expect(problem(), SavedEntryProblem.unsavedEdits);
+      // This is over before somebody has answered.
+      final saving = harness.bloc.saveFile(harness.file);
+      expect(problem(), isNull);
+      await saving;
+    });
+
     test('is never saved a second time', () async {
       expect(await save(), isA<LoginIsKnown>());
       expect(await save(typed(password: 'old')), isA<LoginIsSame>());
