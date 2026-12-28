@@ -107,8 +107,183 @@ void main() {
         'password': 'other',
       });
       expect(known!['outcome'], 'known');
-      expect(known['message'], AppLocalizationsEn().saveLoginKnown);
       expect(await stored(), hasLength(1));
+    });
+
+    group('an account with another password', () {
+      late String vault;
+
+      setUp(() async {
+        vault = await onlyVault();
+        await ask('loginSave', {'vault': vault, 'password': 'old'});
+      });
+
+      Map<Object?, Object?> account(Map<Object?, Object?>? answer) {
+        expect(answer!['outcome'], 'known');
+        return (answer['accounts']! as List<Object?>).single!
+            as Map<Object?, Object?>;
+      }
+
+      Future<Object?> check([String save = '1']) async =>
+          account(await ask('loginCheck', {'save': save}))['handle'];
+
+      Future<Map<Object?, Object?>?> update(
+        Object? handle, [
+        String save = '1',
+      ]) => ask('loginUpdate', {'save': save, 'handle': handle});
+
+      Future<String?> password() async =>
+          (await stored()).single.getString(KdbxKeyCommon.PASSWORD)?.getText();
+
+      test('is shown and then updated', () async {
+        final answer = await ask('loginCheck', {'save': '1'});
+        final known = account(answer);
+        expect(known..remove('handle'), {
+          'title': 'Fixture',
+          'username': 'anna',
+          'vault': {'id': vault, 'name': harness.source.displayName},
+        });
+        // The old password stays here.
+        expect('$answer', isNot(contains('old')));
+        expect(await password(), 'old');
+        expect((await update(await check()))!['outcome'], 'saved');
+        expect(await password(), 'synthetic');
+        expect((await ask('loginCheck'))!['outcome'], 'same');
+      });
+
+      test('can be found right before a save', () async {
+        final known = await ask('loginSave', {'save': '1', 'vault': vault});
+        final saved = await update(account(known)['handle']);
+        expect(saved!['outcome'], 'saved');
+        expect(await password(), 'synthetic');
+      });
+
+      test('asks again for anything but the entry that was shown', () async {
+        final handle = await check();
+        account(await update('unknown'));
+        // Another login has another question.
+        final other = await check('2');
+        account(await update(other));
+        account(await update(handle, '3'));
+        expect(await password(), 'old');
+      });
+
+      test('asks again if it changed, and once more does it', () async {
+        final handle = await check();
+        final entry = harness.file.body.rootGroup.getAllEntries().singleWhere(
+          (entry) =>
+              entry.getString(KdbxKeyCommon.TITLE)?.getText() == 'Fixture',
+        );
+        entry.setString(KdbxKeyCommon.TITLE, PlainValue('Renamed'));
+        await harness.bloc.saveFile(harness.file);
+        final again = account(await update(handle));
+        expect(again['title'], 'Renamed');
+        expect(await password(), 'old');
+        expect((await update(again['handle']))!['outcome'], 'saved');
+        expect(await password(), 'synthetic');
+      });
+
+      test('is new once somebody deleted it', () async {
+        final handle = await check();
+        harness.file.deleteEntry(
+          harness.file.body.rootGroup.getAllEntries().singleWhere(
+            (entry) =>
+                entry.getString(KdbxKeyCommon.TITLE)?.getText() == 'Fixture',
+          ),
+        );
+        await harness.bloc.saveFile(harness.file);
+        expect((await update(handle))!['outcome'], 'new');
+        expect((await ask('loginCheck'))!['outcome'], 'new');
+      });
+
+      test('keeps the file if the update fails', () async {
+        final handle = await check();
+        final before = harness.source.stored;
+        harness.source.failWrite = true;
+        final answer = await update(handle);
+        expect(answer!['outcome'], 'failed');
+        expect(answer['message'], AppLocalizationsEn().saveLoginError);
+        expect(harness.source.stored, before);
+        harness.source.failWrite = false;
+        expect((await update(await check()))!['outcome'], 'saved');
+        expect(await password(), 'synthetic');
+      });
+
+      test('says why instead of asking if nobody can change it', () async {
+        harness.source.readOnly = true;
+        final answer = await ask('loginCheck', {'save': '1'});
+        expect(answer!['outcome'], 'known');
+        final loc = AppLocalizationsEn();
+        expect(
+          answer['message'],
+          '${loc.saveLoginKnown} ${loc.saveLoginReadOnly}',
+        );
+        expect(answer['accounts'], isNull);
+      });
+
+      test('offers only the entries which can be changed', () async {
+        final other = UpgradeFileSource(
+          await createKdbx3Fixture(),
+          uuid: 'other-source',
+        );
+        await harness.bloc.openFile(other, kdbx3FixtureCredentials()).last;
+        final file = harness.bloc.fileForFileSource(other)!.kdbxFile;
+        file.body.rootGroup.addEntry(
+          KdbxEntry.create(file, file.body.rootGroup)
+            ..setString(
+              KdbxKeyCommon.URL,
+              PlainValue('androidapp://app.fixture.login'),
+            )
+            ..setString(KdbxKeyCommon.TITLE, PlainValue('Elsewhere'))
+            ..setString(KdbxKeyCommon.USER_NAME, PlainValue('anna'))
+            ..setString(
+              KdbxKeyCommon.PASSWORD,
+              ProtectedValue.fromString('older'),
+            ),
+        );
+        await harness.bloc.saveFile(file);
+        final both = await ask('loginCheck', {'save': '1'});
+        expect(both!['accounts'], hasLength(2));
+        other.readOnly = true;
+        final one = account(await ask('loginCheck', {'save': '1'}));
+        expect(one['title'], 'Fixture');
+      });
+
+      test('looks at the current version when asked to', () async {
+        final old = harness.source.stored;
+        await update(await check());
+        final updated = harness.source.stored;
+        // AuthPass opened the vault right before the other window wrote it.
+        harness.source.stored = old;
+        await harness.bloc.closeAllFiles(clearQuickUnlock: false);
+        await harness.bloc
+            .openFile(harness.source, kdbx3FixtureCredentials())
+            .last;
+        harness.source.changeElsewhere(updated);
+        await check();
+        final answer = await ask('loginCheck', {'save': '1', 'load': true});
+        expect(answer!['outcome'], 'same');
+      });
+
+      test('is updated in the window that unlocks a vault', () async {
+        session.dispose();
+        session = AndroidPopupSession(
+          harness.bloc,
+          readOnly: true,
+          request: UnlockRequest.login,
+        )..localizations = AppLocalizationsEn();
+        expect((await update(await check()))!['outcome'], 'saved');
+        expect(await password(), 'synthetic');
+      });
+
+      test('is never updated by a window that only fills', () async {
+        final handle = await check();
+        session.dispose();
+        session = AndroidPopupSession(harness.bloc, readOnly: true)
+          ..localizations = AppLocalizationsEn();
+        expect(await update(handle), isNull);
+        expect(await password(), 'old');
+      });
     });
 
     test('a login for a website is saved', () async {

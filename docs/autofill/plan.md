@@ -236,9 +236,8 @@ real macOS extension.
   socket with a peer check (spike S1); phase 5 then reuses that code on a second
   socket, since the first one admits only the Chrome helper.
 - Once this extension offers passkeys, an AI agent's Chrome on the same Mac can
-  reach them through the system route: Chrome uses system passkey providers by
-  design (S15, [macos.md](macos.md#7-chrome-on-macos-s15), hands-on test still
-  open). AuthPass probably cannot tell Chrome profiles apart there. Agents then
+  reach them through the system route: Chrome uses system passkey providers
+  (S15, [macos.md](macos.md#7-chrome-on-macos-s15), tested on 28 December 2026). AuthPass probably cannot tell Chrome profiles apart there. Agents then
   need their own macOS user, or the provider off where they run (agent-access
   autofill-and-save.md, *Passkeys in Chrome*).
 - Out of scope here: passwords in Chrome/Firefox on macOS (needs a WebExtension

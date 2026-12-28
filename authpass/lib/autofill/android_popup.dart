@@ -320,7 +320,12 @@ class AndroidPopupSession {
     }.contains(call.method)) {
       return _handlePasskey(call);
     }
-    if (const {'loginTexts', 'loginCheck', 'loginSave'}.contains(call.method)) {
+    if (const {
+      'loginTexts',
+      'loginCheck',
+      'loginSave',
+      'loginUpdate',
+    }.contains(call.method)) {
       final loc = localizations;
       // Only the app itself and a window for this may write.
       return readOnly && request != UnlockRequest.login || loc == null

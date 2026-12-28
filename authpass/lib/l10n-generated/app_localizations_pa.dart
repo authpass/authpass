@@ -1659,6 +1659,13 @@ class AppLocalizationsPa extends AppLocalizations {
       'This account is already saved with another password.';
 
   @override
+  String get saveLoginKnownSeveral =>
+      'This account is saved more than once, with other passwords. Which one do you want to update?';
+
+  @override
+  String get saveLoginUpdate => 'Update password';
+
+  @override
   String get saveLoginNoUsername =>
       'AuthPass found no username. Without one, it can’t suggest this login in forms that ask for one.';
 

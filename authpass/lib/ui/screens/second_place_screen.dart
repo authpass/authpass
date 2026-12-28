@@ -79,9 +79,6 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
   /// Email takes a moment. Offering this earlier makes people send several.
   static const _sendAgainAfter = Duration(seconds: 30);
 
-  /// After that the link is more likely forgotten than on its way.
-  static const _linkIsNew = Duration(hours: 1);
-
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _emailFocus = FocusNode();
@@ -183,7 +180,7 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
         createdAt != null &&
         // Storing it can round it.
         createdAt.difference(sentAt).abs() < const Duration(seconds: 1) &&
-        clock.now().difference(sentAt) < _linkIsNew;
+        SetupProgress.isLinkNew(sentAt, clock.now());
   }
 
   void _count(OnboardingStep step, OnboardingOutcome outcome) {
@@ -229,10 +226,14 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
     _pageSeen();
   }
 
-  void _back() {
+  void _countBack() {
     if (_stepOf(_page) case final step?) {
       _count(step, OnboardingOutcome.back);
     }
+  }
+
+  void _back() {
+    _countBack();
     setState(() => _page = _history.removeLast());
     _pageSeen();
   }
@@ -482,39 +483,47 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    return BackStep(
-      enabled: _history.isNotEmpty,
-      onBack: _back,
-      child: switch (_page) {
-        _Page.offer => _offer(loc),
-        _Page.others => _others(loc),
-        _Page.email => _emailPage(loc),
-        _Page.link => _linkPage(loc),
-        _Page.saving => _frame(
-          title: loc.placeSaving,
-          children: const [
-            SizedBox(height: 24),
-            Center(child: CircularProgressIndicator()),
-          ],
-        ),
-        _Page.failed => _frame(
-          title: loc.placeFailedTitle,
-          lead: loc.placeFailedText,
-          children: [
-            const SizedBox(height: 8),
-            SetupButton(
-              label: loc.placeTryAgain,
-              onPressed: () => _save?.call(),
-            ),
-            const SizedBox(height: 8),
-            SetupTextButton(
-              label: loc.placeLater,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ],
-        ),
-        _Page.saved => _savedPage(loc),
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        // The first page can be one of these. "Later" also leaves the offer.
+        if (didPop && _page != _Page.offer) {
+          _countBack();
+        }
       },
+      child: BackStep(
+        enabled: _history.isNotEmpty,
+        onBack: _back,
+        child: switch (_page) {
+          _Page.offer => _offer(loc),
+          _Page.others => _others(loc),
+          _Page.email => _emailPage(loc),
+          _Page.link => _linkPage(loc),
+          _Page.saving => _frame(
+            title: loc.placeSaving,
+            children: const [
+              SizedBox(height: 24),
+              Center(child: CircularProgressIndicator()),
+            ],
+          ),
+          _Page.failed => _frame(
+            title: loc.placeFailedTitle,
+            lead: loc.placeFailedText,
+            children: [
+              const SizedBox(height: 8),
+              SetupButton(
+                label: loc.placeTryAgain,
+                onPressed: () => _save?.call(),
+              ),
+              const SizedBox(height: 8),
+              SetupTextButton(
+                label: loc.placeLater,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+          _Page.saved => _savedPage(loc),
+        },
+      ),
     );
   }
 

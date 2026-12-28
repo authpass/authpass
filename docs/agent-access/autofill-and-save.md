@@ -651,9 +651,9 @@ page offers one.
 
 ## Passkeys in Chrome
 
-Chrome on macOS passes passkey requests to system providers by design, probably
-including third-party ones ([macos.md](../autofill/macos.md#7-chrome-on-macos-s15);
-the hands-on test, spike S15, is open). Where that is not available,
+Chrome on macOS passes passkey requests to system providers, including AuthPass
+([macos.md](../autofill/macos.md#7-chrome-on-macos-s15); tested in spike S15. Whether
+anything tells Chrome profiles apart is still open). Where that is not available,
 browser-extension
 password managers step in front of the page's WebAuthn call instead;
 KeePassXC-Browser does this with KeePassXC. AuthPass's extension can do the

@@ -396,6 +396,26 @@ void main() {
       );
       expect(putOff.isComplete, isFalse);
     });
+
+    testWidgets('is the second place while a link to it is on its way', (
+      tester,
+    ) async {
+      await show(tester);
+      final waiting = progress({}, (b) => b.cloudLinkSentAt = created);
+      expect(
+        waiting.next(created.add(const Duration(minutes: 59))),
+        SetupTask.place,
+      );
+      expect(
+        waiting.next(created.add(const Duration(hours: 1))),
+        SetupTask.login,
+      );
+      // The clock was set back.
+      expect(
+        waiting.next(created.subtract(const Duration(days: 1))),
+        SetupTask.login,
+      );
+    });
   });
 
   test('a vault keeps its setup when it moves or opens again', () async {

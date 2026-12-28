@@ -2851,11 +2851,23 @@ abstract class AppLocalizations {
   /// **'This login is already saved.'**
   String get saveLoginSame;
 
-  /// Android window when somebody wants to save a login, and the vault has the same account with a different password.
+  /// Android window when somebody wants to save a login, and the vault has the same account with a different password. Below are the title, username and vault of that entry, and the button saveLoginUpdate.
   ///
   /// In en, this message translates to:
   /// **'This account is already saved with another password.'**
   String get saveLoginKnown;
+
+  /// Like saveLoginKnown, but the vaults have several entries for this account. Each is listed below with its own button saveLoginUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is saved more than once, with other passwords. Which one do you want to update?'**
+  String get saveLoginKnownSeveral;
+
+  /// Button in the Android window that saves a login. It replaces the password of the entry shown above.
+  ///
+  /// In en, this message translates to:
+  /// **'Update password'**
+  String get saveLoginUpdate;
 
   /// Android window above a field for the username. The login is saved without it if the user chooses saveLoginWithout.
   ///
@@ -5793,7 +5805,7 @@ abstract class AppLocalizations {
   /// **'AuthPass can’t reach {storage}, and there is no copy of “{name}” on this device. Try again when you are online.'**
   String noConnectionNoCopy(String storage, String name);
 
-  /// In the dialog noConnectionTitle, if the current version of a vault can’t be loaded.
+  /// In the dialog noConnectionTitle, if the current version of a vault can’t be loaded, or an attachment can’t be opened or added.
   ///
   /// In en, this message translates to:
   /// **'AuthPass can’t reach {storage}. Try again when you are online.'**
