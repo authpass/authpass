@@ -403,6 +403,35 @@
   "@chromeSavedOnly": {
     "description": "Chrome autofill setup in AuthPass preferences: shown if a new login was saved, but the database also changed on another device. Chrome access is locked then and needs another approval."
   },
+  "chromeSavedNotFilled": "The new login is saved, but the website didn’t get it. You can find it in AuthPass and copy its password.",
+  "@chromeSavedNotFilled": {
+    "description": "Browser settings: like chromeSavedOnly, but for a login that was created for a sign-up form. The website was closed meanwhile, or Chrome access was locked."
+  },
+  "chromeNewLoginFor": "Save a new login",
+  "@chromeNewLoginFor": {
+    "description": "Title above the address of a website with a sign-up form in Chrome. Below it are the fields for the new login."
+  },
+  "chromeNewLoginFromPage": "As entered on the page",
+  "@chromeNewLoginFromPage": {
+    "description": "Below the username of a new login, if it comes from the website in Chrome and can’t be changed here"
+  },
+  "chromeNewLoginTooLong": "{count, plural, =1{This website takes only 1 character.} other{This website takes at most {count} characters.}}",
+  "@chromeNewLoginTooLong": {
+    "description": "Error below the password of a new login",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chromeNewLoginExists": "AuthPass already has a login with this username for this website, so it doesn’t save another one. You can find it in AuthPass, to copy or change its password.",
+  "@chromeNewLoginExists": {
+    "description": "Below the username of a new login for a website in Chrome. Above the title of the login that is already saved, and the name of its vault."
+  },
+  "chromeNewLoginNoVault": "AuthPass can’t save a login in any vault that Chrome can use. A vault may have unsaved changes or be read-only.",
+  "@chromeNewLoginNoVault": {
+    "description": "Instead of the fields for a new login for a sign-up form in Chrome"
+  },
   "chromeElsewhere": "{username} isn’t saved for this website. Compare the addresses and only continue if you trust this one.",
   "@chromeElsewhere": {
     "description": "Chrome account chooser: warning before filling a login that is saved for a different website or for none",
@@ -618,6 +647,24 @@
   "chromeFillReason": "fill a login on {origin}",
   "@chromeFillReason": {
     "description": "Device verification for a Chrome fill for fill reason",
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeRememberReason": "fill in and remember {origin}",
+  "@chromeRememberReason": {
+    "description": "Device verification before a login is filled in Chrome and the website is added to that login. Like chromeFillReason.",
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeSaveReason": "save a new login for {origin}",
+  "@chromeSaveReason": {
+    "description": "Device verification before a new login for a website in Chrome is saved. Like chromeFillReason.",
     "placeholders": {
       "origin": {
         "type": "String"

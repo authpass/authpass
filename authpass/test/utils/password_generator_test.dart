@@ -72,6 +72,45 @@ void main() {
     });
   });
 
+  group('a password for a website', () {
+    test('has only symbols that almost every website takes', () {
+      const recipe = PasswordRecipe(
+        length: 200,
+        characterSets: {
+          CharacterSet.numeric,
+          CharacterSet.alphabetUmlauts,
+          CharacterSet.specialCharacters,
+        },
+      );
+      expect(
+        recipe.generateForWebsite(),
+        allOf(hasLength(200), matches(RegExp(r'^[0-9!@#$%*?_.-]+$'))),
+      );
+      expect(
+        const PasswordRecipe(
+          characterSets: {CharacterSet.alphabetUmlauts},
+        ).generateForWebsite(),
+        matches(RegExp(r'^[A-Za-z0-9]{20}$')),
+      );
+    });
+
+    test('is never longer than the website takes', () {
+      expect(const PasswordRecipe().generateForWebsite(), hasLength(20));
+      expect(
+        const PasswordRecipe().generateForWebsite(maxLength: 64),
+        hasLength(20),
+      );
+      expect(
+        const PasswordRecipe().generateForWebsite(maxLength: 8),
+        hasLength(8),
+      );
+      const words = PasswordRecipe(isWords: true);
+      expect(words.generateForWebsite().split('-'), hasLength(5));
+      // Fewer words would be easy to guess.
+      expect(words.generateForWebsite(maxLength: 12), hasLength(12));
+    });
+  });
+
   group('the stored settings', () {
     PasswordRecipe of(void Function(AppDataBuilder b) updates) =>
         AppData(updates).passwordRecipe;

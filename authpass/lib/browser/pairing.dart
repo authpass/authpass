@@ -13,6 +13,7 @@ import 'package:uuid/uuid.dart';
 
 import 'codes.dart';
 import 'database.dart';
+import 'new_login.dart';
 import 'passkeys.dart';
 import 'presence.dart';
 import 'sample_files.dart';
@@ -25,12 +26,15 @@ const extensionVersion = '0.8.0';
 @NonNls
 final _version = RegExp(r'^\d{1,5}\.\d{1,5}\.\d{1,5}$');
 
-/// The steps that ask a person to choose something to fill.
+/// The steps that ask a person to choose or create something to fill.
 @NonNls
-const _fills = ['both', 'username', 'password', 'code'];
+const _fills = ['both', 'username', 'password', 'code', NewLoginForm.step];
 
-/// The steps for passkeys. Only these have `options`.
+/// The steps for passkeys.
 const _passkeys = PasskeyPrompt.steps;
+
+/// The steps with `options`.
+const _described = {..._passkeys, NewLoginForm.step};
 
 // Each instance belongs to one app-initiated attempt. A later pairing gets
 // fresh keys and a new instance, even when it chooses the same databases.
@@ -167,7 +171,7 @@ class Profile {
     final step = data['step'];
     final site = data['origin'];
     final asks = _fills.contains(step) || _passkeys.contains(step);
-    if (_passkeys.contains(step)
+    if (_described.contains(step)
         ? data['options'] is! String
         : data.containsKey('options')) {
       return null;
@@ -292,9 +296,13 @@ class Profile {
 }
 
 class Request {
-  Request(this.origin, this.step, this.entries, {this.top});
+  Request(this.origin, this.step, this.entries, {this.top, this.form});
 
   final String origin;
+
+  /// Set if the page asks for a new password. Then nothing gets filled but the
+  /// login that this request created, never a saved password.
+  final NewLoginForm? form;
 
   /// The page in the address bar, if it embeds the one that asks.
   final String? top;
@@ -327,6 +335,13 @@ class Request {
   /// The login that gets this website after the fill, if a person asked for it.
   KdbxEntry? get remember => _remember;
   KdbxEntry? _remember;
+
+  /// The new login that was saved for this request.
+  KdbxEntry? _created;
+
+  /// Ends once a new login is saved or not, also after the website is gone.
+  Future<KdbxEntry?>? get creating => _creating;
+  Future<KdbxEntry?>? _creating;
 
   void choose(KdbxEntry entry, {bool remember = false}) {
     if (!choice.isCompleted) {
@@ -1009,6 +1024,7 @@ class Demo extends ChangeNotifier {
       saveFailed = false;
     }
     if (value != null && !_noticeIsNew) {
+      _savedForForm = false;
       _passkeyNotice = null;
       _noticeOf = null;
     }
@@ -1119,6 +1135,7 @@ class Demo extends ChangeNotifier {
 
   bool allows(Profile session, KdbxEntry entry) =>
       profile == session &&
+      (pending?.form == null || identical(pending?._created, entry)) &&
       checkFiles() &&
       session
           .candidates(databases, code: pending?.code ?? false)
@@ -1130,6 +1147,24 @@ class Demo extends ChangeNotifier {
                 entry,
               ) !=
               null);
+
+  /// Asks the system before [entry] is filled for [request]. If that also saves
+  /// something, it asks every time, whatever the person chose for filling.
+  Future<bool> approve(
+    Profile session,
+    Request request,
+    KdbxEntry entry,
+  ) async {
+    if (identical(request._created, entry)) {
+      // It asked right before it saved this.
+      return true;
+    }
+    return identical(request.remember, entry)
+        ? session.presence.always(
+            browserStrings.chromeRememberReason(request.origin),
+          )
+        : session.presence.fill(request.origin, code: request.code);
+  }
 
   Completer<void>? _write;
 
@@ -1143,15 +1178,27 @@ class Demo extends ChangeNotifier {
   bool saveFailed = false;
 
   /// The last new login was saved, but could not be filled any more because
-  /// the session had ended.
+  /// the session had ended. Asking again fills it.
   bool savedOnly = false;
+
+  /// A new login for a [Request.form] was saved, but the website didn't get it.
+  /// Nothing can fill it there any more, so this stays until somebody could
+  /// read it.
+  bool get savedForForm => _savedForForm;
+  bool _savedForForm = false;
+
+  void tellSavedForForm() {
+    _savedForForm = _noticeIsNew = true;
+    notifyListeners();
+  }
 
   /// What somebody still has to know about the last new passkey.
   PasskeyNotice? get passkeyNotice => _passkeyNotice;
   PasskeyNotice? _passkeyNotice;
   NewPasskeyPrompt? _noticeOf;
 
-  /// Nobody could read it yet, so the next request must not hide it.
+  /// Nobody could read it or [savedForForm] yet, so the next request must not
+  /// hide them.
   bool _noticeIsNew = false;
 
   void tellPasskey(PasskeyNotice notice, NewPasskeyPrompt prompt) {
@@ -1162,7 +1209,7 @@ class Demo extends ChangeNotifier {
   }
 
   /// The settings with the notice were in front. The next request replaces it.
-  void passkeyNoticeSeen() => _noticeIsNew = false;
+  void noticeSeen() => _noticeIsNew = false;
 
   /// The website got the passkey of [prompt], maybe with a second try.
   void passkeyDelivered(NewPasskeyPrompt prompt) {
@@ -1193,7 +1240,7 @@ class Demo extends ChangeNotifier {
   Future<T?> _save<T extends Object>(
     KdbxFile? file,
     Future<T?> Function(KdbxFile file) save, {
-    bool fillAfterwards = false,
+    Request? fills,
   }) async {
     if (file == null || !canSave(file) || !checkFiles()) {
       saveFailed = true;
@@ -1209,6 +1256,7 @@ class Demo extends ChangeNotifier {
     final write = _write = Completer<void>();
     saveFailed = false;
     savedOnly = false;
+    notifyListeners();
     T? result;
     try {
       result = await save(file);
@@ -1226,11 +1274,16 @@ class Demo extends ChangeNotifier {
           _endSession();
         }
       }
-      savedOnly =
-          fillAfterwards &&
+      if (fills != null &&
           result != null &&
           before != generation &&
-          profile == session;
+          profile == session) {
+        if (fills.form == null) {
+          savedOnly = true;
+        } else {
+          _savedForForm = _noticeIsNew = true;
+        }
+      }
       notifyListeners();
       write.complete();
     }
@@ -1296,6 +1349,7 @@ class Demo extends ChangeNotifier {
     }
   }
 
+  /// Adds the website after the fill. [approve] has asked for both at once.
   Future<void> rememberSite(KdbxEntry entry, String site) async {
     // Disconnecting or locking right after the fill also drops this.
     if (!locked) {
@@ -1306,25 +1360,68 @@ class Demo extends ChangeNotifier {
     }
   }
 
+  /// The login that Chrome's vaults already have for [username] on the website
+  /// of [request]. Another one would only be hard to tell from it.
+  KdbxEntry? savedLogin(Request request, String username) => savedLogins(
+    databases.values,
+    origin: request.origin,
+    username: username,
+  ).firstOrNull;
+
+  /// Saves a new login, after asking the system. Returns null without asking if
+  /// there is a [savedLogin], or if the website doesn't take the [password].
   Future<KdbxEntry?> createLogin(
     Request request,
     Database db, {
     required String username,
     required String password,
   }) async {
-    if (_pending != request) {
+    final session = profile;
+    final file = databases[db];
+    // The session can end while this saves.
+    final files = databases.values.toList();
+    bool isNew() => savedLogins(
+      files,
+      origin: request.origin,
+      username: username,
+    ).isEmpty;
+    if (_pending != request ||
+        session == null ||
+        request._creating != null ||
+        !(request.form?.takes(password) ?? true) ||
+        !isNew()) {
       return null;
     }
-    return _save(
-      databases[db],
+    // Nobody has to confirm a save that can't work. It fails below.
+    if (file != null && canSave(file)) {
+      final before = generation;
+      final approved = await session.presence.always(
+        browserStrings.chromeSaveReason(request.origin),
+      );
+      if (!approved ||
+          request.cancelled ||
+          _pending != request ||
+          generation != before) {
+        return null;
+      }
+    }
+    final creating = request._creating = _save(
+      file,
       (file) => _files.createLogin(
         file,
         origin: request.origin,
         username: username,
         password: password,
+        isNew: isNew,
       ),
-      fillAfterwards: true,
+      fills: request,
     );
+    final created = request._created = await creating;
+    if (created == null) {
+      // The person can try again.
+      request._creating = null;
+    }
+    return created;
   }
 
   @NonNls

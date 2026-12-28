@@ -431,28 +431,57 @@ Decided 2026-12-26. The list above describes the last of three steps. Each one
 is useful by itself and is released separately. None of them works in an agent
 tab, and P15 applies to all of them.
 
-**P15 isn't built yet.** `Pairing.createLogin` and `rememberSite` save without
-asking for Touch ID or the Watch. Only the fill after it may ask, and not within
-15 minutes of the last check or if the person chose *Never*. So the check for
-every save is part of step 1, also for "New login" as it is today and for
-remembering a website.
+**P15 is built with step 1.** `MacPresence.always` asks for Touch ID, the Watch,
+Windows Hello or the Linux password before every save, also within 15 minutes of
+the last check and if the person chose *Never*. This includes "New login" from a
+login form and remembering a website. One check covers the save and the fill that
+belongs to it. If access is locked, unlocking it is a check of its own. The
+master password as a way out for a computer without any of these isn't built.
 
-**Step 1. New login on sign-up forms.** "New login" exists in the chooser of the
-app. It generates a password, saves the entry and fills it in. The extension
-skips every form with a `new-password` field, so many sign-ups don't get it.
+**Step 1. New login on sign-up forms.** Built 2026-12-28 for extension 0.8.0.
+"New login" in the chooser of the app generates a password, saves the entry and
+fills it in. The extension used to skip every form with a `new-password` field,
+so many sign-ups didn't get it.
 
-- Accept a form with one `new-password` field, or two for the confirmation, and
-  at most one field for the username. Refuse it if there is also a
-  `current-password` or `one-time-code` field.
-- Fill the username, the password and its confirmation, or nothing. A password
-  that is longer than the field's `maxlength` must not be saved, so the request
-  has to name that length.
-- For these forms the chooser opens with "New login". Never fill a saved
-  password there.
-- If the page has a username already, send it, and show it as page-chosen text
-  (below). Otherwise the person types it in AuthPass.
-- If there is a login for this website and username, show it and don't create
-  another one. Updating it comes with step 2.
+- The extension accepts a form with one `new-password` field, or two for the
+  confirmation, and at most one field for the username. It refuses it if there is
+  also a `current-password` or `one-time-code` field, even a hidden one. It
+  doesn't guess: every password field needs the marker.
+- It fills the username, the password and its confirmation, or nothing. The
+  request names the field's `maxlength`, so AuthPass never saves a longer
+  password.
+- For these forms the chooser has only "New login". It never fills a saved
+  password there. `Demo.allows` accepts nothing but the login that was just
+  created.
+- If the page has a username already, the extension sends it. AuthPass shows it
+  as page-chosen text (below), and it can't be changed there. Otherwise the
+  person types it in AuthPass. This also happens if the form has no field for it.
+- If there is a login for this website and username, AuthPass shows it and
+  doesn't create another one. The same now applies to "New login" from a login
+  form. It is checked again after loading a newer version of the vault. "This
+  website" is the same host and port, with or without `www`. Updating the login
+  comes with step 2.
+- If the website goes away while AuthPass saves, the Chrome settings in AuthPass
+  say that the login is saved but wasn't filled in. The window doesn't come to the
+  front for that. The message stays until somebody had AuthPass in front with it.
+
+The request is a step of its own, `new-login`, with a description of the form as
+`options`. See `NewLoginForm` in `authpass/lib/browser/new_login.dart`.
+
+What it doesn't do:
+
+- A login form on the same page comes first, as before. Two forms with a new
+  password are refused.
+- A form to set a new password after a reset looks the same as a sign-up. If the
+  login exists, AuthPass shows it and stops, until step 2 can update it. That
+  needs the username, which the person may have to type.
+- It looks for an existing login only in the vaults that Chrome may use. The
+  username has to be the same including upper and lower case, as on Android.
+- AuthPass doesn't learn whether the page took the login. If the form changed at
+  the last moment, only the badge of the extension shows that nothing was filled.
+  The login is saved by then, and asking again names it.
+- A website can refuse the username or password after the login was saved. Asking
+  again then names the saved login, whose password can be copied from AuthPass.
 
 **Step 2. Save on click.** The person types a login and clicks the AuthPass
 button or uses the shortcut before submitting. Today the button in the field
@@ -482,7 +511,9 @@ are allowed already.
 
 **For all steps.** An older app refuses a request with a step or key it doesn't
 know. So the status reply has to say what the app can do, as with `frames`.
-Otherwise the extension asks for an update of the app.
+Otherwise the extension asks for an update of the app. Step 1 has
+`newLogin: true`. The extension asks for the status before each such request, so
+an older app never gets the username from the page.
 
 **For steps 2 and 3**
 
@@ -508,7 +539,7 @@ stored in the entry and then counts as a match on every device.
 - **Remember this website for this login** is offered only if the login has no
   website yet, or one on the same registrable domain. A website in a protected
   field counts too, although it isn't shown.
-- Adding it is a save, so P15 applies.
+- Adding it is a save, so P15 applies. AuthPass asks once, before the fill.
 - If it has a website on another domain, the login can still be filled once,
   after the confirmation that shows both addresses. Otherwise one wrong choice on
   a fake page would give it the login for good.
@@ -533,6 +564,10 @@ which means from the agent or the site. It is shown:
 - labelled "as entered on the page".
 
 It is never used to label anything else in the dialog.
+
+"New login" saves this name, so it must be the one that the page has. A name with
+such characters or with more than 100 characters is refused instead of being
+changed.
 
 ## Saving back on macOS
 
@@ -648,6 +683,11 @@ is not ready for this:
 The create tool needs a site-safe profile: guaranteed classes, a conservative
 symbol set, the field's `maxlength`, and the `passwordrules` attribute where a
 page offers one.
+
+Part of this exists since. `AppData.passwordRecipe` has the settings, and each
+chosen set appears at least once. `PasswordRecipe.generateForWebsite` leaves out
+umlauts, uses only the symbols `!@#$%*?-_.` and respects the `maxlength`. "New
+login" in the chooser uses it. Moving it and `passwordrules` are still left.
 
 ## Passkeys in Chrome
 

@@ -256,7 +256,8 @@ async function start(tab) {
   }
 }
 // Why nothing was filled, until the extension page has explained it: 'no-form',
-// 'old-app', 'old-app-frame' or the hosts of embedded pages it can't look at.
+// 'old-app', 'old-app-frame', 'old-app-new-login' or the hosts of embedded pages
+// it can't look at.
 let notice = null;
 
 // Without a pairing or a form there is nothing to fill. Show the connection
@@ -280,7 +281,7 @@ chrome.runtime.onConnect.addListener(async page => {
   // A sandboxed frame has the address of its site, but not its origin.
   if (!ready(sender.tab) || !sender.documentId || sender.documentLifecycle !== 'active' ||
       !sender.origin || sender.origin !== eligibleOrigin(sender.url) ||
-      !['both', 'username', 'password', 'code'].includes(step)) {
+      !['both', 'username', 'password', 'code', 'new-login'].includes(step)) {
     page.disconnect();
     return;
   }
@@ -298,7 +299,12 @@ chrome.runtime.onConnect.addListener(async page => {
   request.origin = sender.origin;
   request.page = page;
   page.onDisconnect.addListener(() => finish(request));
+  const described = Promise.withResolvers();
   page.onMessage.addListener(ok => {
+    if (step === 'new-login' && request.options === undefined) {
+      request.options = ok;
+      return described.resolve();
+    }
     finish(request, ok === true ? '✓' : '—');
     // AuthPass can have been updated since the last time.
     if (ok === true) setTimeout(askForPasskeys, 1000);
@@ -311,11 +317,35 @@ chrome.runtime.onConnect.addListener(async page => {
     const own = request.chain?.[0];
     if (pending !== request || own?.documentId !== sender.documentId ||
         own.url !== sender.url || own.origin !== sender.origin) return finish(request);
+    if (step === 'new-login') {
+      // The page sends this right away. Without it, the request ends by itself.
+      await described.promise;
+      if (!await canSaveLogin(request)) return;
+    }
     await connect(request, step);
   } catch {
     await unanswered(request);
   }
 });
+
+// An AuthPass that doesn't know this step never gets to see it, or the user name
+// from the page.
+async function canSaveLogin(request) {
+  if (pending !== request || typeof request.options !== 'string') {
+    finish(request);
+    return false;
+  }
+  const profile = await profileStore();
+  await checking?.catch(() => {});
+  checking = pairingStatus(profile);
+  const { newLogin } = await checking;
+  if (pending !== request) return false;
+  if (newLogin === true) return true;
+  finish(request, '!', 'Update AuthPass to save new logins from Chrome');
+  notice = 'old-app-new-login';
+  await chrome.runtime.openOptionsPage();
+  return false;
+}
 
 // Passkeys. Until the request went to AuthPass, Chrome can take over. After
 // that only if AuthPass says so: silence could mean that it signed or saved.
@@ -436,7 +466,7 @@ async function connect(request, step) {
   await checking?.catch(() => {});
   const above = request.chain.slice(1).map(({ origin }) => origin);
   const signed = await signedRequest(profile, step, request.origin, undefined, undefined,
-    above.length ? above : undefined);
+    above.length ? above : undefined, step === 'new-login' ? request.options : undefined);
   if (pending !== request) return;
   const host = request.host = chrome.runtime.connectNative('app.authpass.demo');
   host.onDisconnect.addListener(() => {
@@ -452,7 +482,9 @@ async function connect(request, step) {
       const current = await chrome.tabs.get(request.tab.id);
       // The same documents at the same addresses, from the form to the top.
       const chain = chainOf(await framesIn(current), request.chain[0].frameId);
-      const expected = step === 'both' ? ['username', 'password'] : [step];
+      const expected = step === 'both' ? ['username', 'password']
+        : step === 'new-login' ? [...JSON.parse(request.options).username === '' ? ['username'] : [], 'password']
+          : [step];
       if (pending !== request || !ready(current) ||
           JSON.stringify(chain) !== JSON.stringify(request.chain) ||
           Object.keys(answer).length !== expected.length ||

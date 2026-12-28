@@ -66,8 +66,14 @@ proof that signs you in, or the public key of a new passkey. You can always choo
 handle passkeys on a website. The extension keeps the names of those websites in
 your Chrome profile, and you can remove them in its options.
 
-If a website already filled in your username, the extension fills only the
-password. It doesn't tell AuthPass that username.
+If a website already filled in your username on a login form, the extension fills
+only the password. It doesn't tell AuthPass that username.
+
+Also from version 0.8.0, the extension can create a login on a form that asks
+for a new password, such as a sign-up. When you request it there, the extension
+sends AuthPass the username that is already in the form, if any, and the longest
+password the form takes. AuthPass shows you that username. It saves a login only
+after you confirm it, and then fills in the new password.
 
 AuthPass allows requests from other HTTPS sites by default, once you pair
 Chrome. You still choose each login yourself. To stop filling on websites,
@@ -81,7 +87,7 @@ installed and open its pairing page. No other website can.
 In AuthPass you can also save a new login for the page, or remember its
 address for a login you already have. AuthPass does this only when you
 choose it. It saves the page’s origin, and for a new login the username and
-password you enter, in your own database. If you keep that database in cloud
+password you see there, in your own database. If you keep that database in cloud
 storage, they sync there with it.
 
 The extension does not keep a password database, send data to AuthPass
