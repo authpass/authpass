@@ -88,10 +88,10 @@ class SetupProgress {
 
   /// The [tasks] in the order in which to suggest them. The sheet names the
   /// second place, so it comes after that. But who has nothing except the
-  /// master password needs it at once. Who asked for the link to AuthPass Cloud
-  /// is in the middle of that.
-  Iterable<SetupTask> get _suggestions => [
-    if (setup.cloudLinkSentAt != null) ...[
+  /// master password needs it at once. Who just asked for the link to AuthPass
+  /// Cloud is in the middle of that.
+  Iterable<SetupTask> _suggestions(DateTime now) => [
+    if (isLinkNew(setup.cloudLinkSentAt, now)) ...[
       SetupTask.place,
     ],
     if (setup.paperFirst ?? false) ...[
@@ -109,7 +109,7 @@ class SetupProgress {
     final putOffAt = setup.putOffAt;
     final isQuiet =
         putOffAt != null && now.difference(putOffAt).abs() < quietTime;
-    for (final task in _suggestions) {
+    for (final task in _suggestions(now)) {
       if (done.contains(task) || setup.putOff.contains(task.name)) {
         continue;
       }
@@ -126,6 +126,11 @@ class SetupProgress {
       provider is AuthPassCloudProvider,
     _ => false,
   };
+
+  /// Whether the link to AuthPass Cloud was [sentAt] a recent time. Later it is
+  /// more likely forgotten than on its way.
+  static bool isLinkNew(DateTime? sentAt, DateTime now) =>
+      sentAt != null && now.difference(sentAt) < const Duration(hours: 1);
 
   /// Whether the vault at [source] is lost together with this device.
   static bool isOnlyHere(FileSource source) =>

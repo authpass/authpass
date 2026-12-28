@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -66,11 +68,18 @@ class _NewVaultPlaceScreenState extends State<NewVaultPlaceScreen> {
 
   void _keepHere() {
     _count(OnboardingOutcome.later);
+    // Whoever asked for a link before that doesn't wait for it any more.
+    unawaited(
+      context.read<AppDataBloc>().updateSetup(
+        widget.progress.vault.fileSource.uuid,
+        (b) => b.cloudLinkSentAt = null,
+      ),
+    );
     _isLeaving = true;
     Navigator.of(context).pop();
   }
 
-  void _open(SecondPlaceStart start, OnboardingOutcome outcome) {
+  Future<void> _open(SecondPlaceStart start, OnboardingOutcome outcome) async {
     final progress = _progressOf(
       context.read<OpenedKdbxFiles>(),
       context.read<AppData>(),
@@ -81,7 +90,14 @@ class _NewVaultPlaceScreenState extends State<NewVaultPlaceScreen> {
     }
     _count(outcome);
     // This page stays below, to choose something else after going back.
-    Navigator.of(context).push(SecondPlaceScreen.route(progress, start: start));
+    await Navigator.of(
+      context,
+    ).push(SecondPlaceScreen.route(progress, start: start));
+    // In the next frame it leaves if the vault is in a second place.
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted && !_isLeaving) {
+      _count(OnboardingOutcome.seen);
+    }
   }
 
   /// The question is answered once the vault is in a second place.
