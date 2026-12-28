@@ -8603,7 +8603,7 @@
   "@cloudDevicesUnused": {
     "description": "On the page cloudDevicesTitle: small text below everything else."
   },
-  "cloudDevicesSignedOut":"{count, plural, =1{Signed out} other{{count} signed out}}",
+  "cloudDevicesSignedOut": "{count, plural, =1{Signed out} other{{count} signed out}}",
   "@cloudDevicesSignedOut": {
     "description": "On the page cloudDevicesTitle: message after signing out other devices.",
     "placeholders": {
