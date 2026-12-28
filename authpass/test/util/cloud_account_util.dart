@@ -268,6 +268,7 @@ class FakeCloudVaults extends AuthPassCloudProvider {
 
   @override
   Future<List<UserDevice>> listDevices() async {
+    await delay;
     if (devicesError ?? listDevicesError case final error?) {
       throw error;
     }

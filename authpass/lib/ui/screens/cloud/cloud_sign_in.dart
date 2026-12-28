@@ -7,7 +7,9 @@ import 'package:authpass/bloc/cloud_code.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/cloud/account_code_part.dart';
 import 'package:authpass/ui/screens/cloud/cloud_deleted_account.dart';
+import 'package:authpass/ui/screens/cloud/cloud_devices_question.dart';
 import 'package:authpass/ui/screens/cloud/cloud_no_email.dart';
+import 'package:authpass/ui/screens/settings/cloud_devices_settings.dart';
 import 'package:authpass/ui/widgets/code_field.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:authpass/utils/constants.dart';
@@ -30,6 +32,9 @@ enum _Page {
 
   /// The account was deleted, and can still come back.
   deleted,
+
+  /// Somebody is signed in, and other devices are, too.
+  devices,
 }
 
 /// The pages for signing in to AuthPass Cloud: the address, and the code from
@@ -142,6 +147,13 @@ class _CloudSignInState extends State<CloudSignIn>
 
   /// What [_Page.deleted] asks about.
   DeletedCloudAccount? _deleted;
+
+  /// What [_Page.devices] asks about.
+  CloudDevices? _devices;
+
+  /// Whether they are being loaded.
+  bool _isLooking = false;
+  bool _isDone = false;
 
   /// From a link which was opened meanwhile.
   String? _nextCode;
@@ -376,7 +388,34 @@ class _CloudSignInState extends State<CloudSignIn>
     if (hasCode) {
       widget.onStep?.call(OnboardingStep.cloudLink, OnboardingOutcome.done);
     }
-    widget.onSignedIn();
+    // Taking back an account leaves no other device signed in.
+    if (_page == _Page.link && _code != null) {
+      unawaited(_lookAtDevices());
+    } else {
+      _done();
+    }
+  }
+
+  /// Only once, as somebody can go back while the devices are loading.
+  void _done() {
+    if (!_isDone) {
+      _isDone = true;
+      widget.onSignedIn();
+    }
+  }
+
+  Future<void> _lookAtDevices() async {
+    setState(() => _isLooking = true);
+    final devices = await CloudDevicesQuestion.load(context);
+    if (!mounted || _isDone) {
+      return;
+    }
+    if (devices == null) {
+      _done();
+    } else {
+      _devices = devices;
+      _show(_Page.devices);
+    }
   }
 
   void _pageSeen() {
@@ -394,6 +433,7 @@ class _CloudSignInState extends State<CloudSignIn>
         });
       case _Page.tooMany:
       case _Page.deleted:
+      case _Page.devices:
         break;
     }
   }
@@ -569,7 +609,16 @@ class _CloudSignInState extends State<CloudSignIn>
     return switch (_page) {
       _Page.email => _emailPage(loc),
       _Page.link => switch (_code) {
-        final code? => _codePage(loc, code),
+        final code? => PopScope(
+          // Somebody is signed in by then, which has to be told.
+          canPop: !_isLooking,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && _isLooking) {
+              _done();
+            }
+          },
+          child: _codePage(loc, code),
+        ),
         null => _linkPage(loc),
       },
       _Page.tooMany => _tooManyPage(loc),
@@ -577,6 +626,10 @@ class _CloudSignInState extends State<CloudSignIn>
         account: _deleted!,
         onStartAgain: _useOtherAddress,
         onClose: widget.onClose,
+      ),
+      _Page.devices => CloudDevicesQuestion(
+        devices: _devices!,
+        onDone: _done,
       ),
     };
   }
@@ -692,7 +745,7 @@ class _CloudSignInState extends State<CloudSignIn>
     final email = _sentTo;
     final isLate = _isSentSince(_sendAgainAfter);
     final hasRunOut = code.hasRunOut;
-    final isBusy = task != null || _isTrying;
+    final isBusy = task != null || _isTrying || _isLooking;
     final codeProblem = _codeProblem(loc, code);
     final sendProblem = _problem;
     final hint =
@@ -738,7 +791,7 @@ class _CloudSignInState extends State<CloudSignIn>
           const SizedBox(height: 12),
           SizedBox(
             height: 4,
-            child: _isTrying
+            child: _isTrying || _isLooking
                 ? LinearProgressIndicator(semanticsLabel: loc.cloudLinkWorking)
                 : null,
           ),

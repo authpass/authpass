@@ -8641,13 +8641,25 @@
   "@cloudDevicesSignOutOthers": {
     "description": "On the page cloudDevicesTitle: button which signs out all devices but this one."
   },
+  "cloudDevicesAsk": "Are these all yours?",
+  "@cloudDevicesAsk": {
+    "description": "Title of a page once after signing in with a code, above a list of the other devices which are signed in to the account."
+  },
+  "cloudDevicesAskText": "They are signed in to your account, too.",
+  "@cloudDevicesAskText": {
+    "description": "Below cloudDevicesAsk."
+  },
+  "cloudDevicesAskYes": "Yes, all mine",
+  "@cloudDevicesAskYes": {
+    "description": "Main button below the list of cloudDevicesAsk. The other button is cloudDevicesSignOutOthers."
+  },
   "cloudDevicesSignOutOthersTitle": "Sign out all others?",
   "@cloudDevicesSignOutOthersTitle": {
     "description": "On the page cloudDevicesTitle: title of the question after cloudDevicesSignOutOthers."
   },
   "cloudDevicesSignOutOthersText": "Only this device stays signed in. On the others, you sign in again with an email.",
   "@cloudDevicesSignOutOthersText": {
-    "description": "On the page cloudDevicesTitle: first part of the question cloudDevicesSignOutOthersTitle."
+    "description": "On the page cloudDevicesTitle: first part of the question cloudDevicesSignOutOthersTitle. Also below the button cloudDevicesSignOutOthers on the page cloudDevicesAsk."
   },
   "cloudAddressTitle": "Change the address",
   "@cloudAddressTitle": {

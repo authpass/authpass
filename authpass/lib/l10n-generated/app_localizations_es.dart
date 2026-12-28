@@ -7046,6 +7046,15 @@ class AppLocalizationsEs extends AppLocalizations {
   String get cloudDevicesSignOutOthers => 'Sign out all others';
 
   @override
+  String get cloudDevicesAsk => 'Are these all yours?';
+
+  @override
+  String get cloudDevicesAskText => 'They are signed in to your account, too.';
+
+  @override
+  String get cloudDevicesAskYes => 'Yes, all mine';
+
+  @override
   String get cloudDevicesSignOutOthersTitle => 'Sign out all others?';
 
   @override

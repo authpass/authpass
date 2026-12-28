@@ -12,7 +12,9 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
 import 'package:authpass/ui/screens/cloud/cloud_deleted_account.dart';
+import 'package:authpass/ui/screens/cloud/cloud_devices_question.dart';
 import 'package:authpass/ui/screens/cloud/cloud_vaults_screen.dart';
+import 'package:authpass/ui/screens/settings/cloud_devices_settings.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/platform.dart';
@@ -29,6 +31,9 @@ enum _Page {
 
   /// The account was deleted.
   deleted,
+
+  /// Somebody is signed in, and other devices are, too.
+  devices,
   used,
   older,
 
@@ -71,6 +76,7 @@ class _CloudLinkScreenState extends State<CloudLinkScreen> {
   var _page = _Page.working;
   String? _email;
   DeletedCloudAccount? _deleted;
+  CloudDevices? _devices;
 
   @override
   void initState() {
@@ -97,7 +103,10 @@ class _CloudLinkScreenState extends State<CloudLinkScreen> {
             return _Page.deleted;
           }
           _countSignIn();
-          return _Page.signedIn;
+          if (mounted) {
+            _devices = await CloudDevicesQuestion.load(context);
+          }
+          return _devices == null ? _Page.signedIn : _Page.devices;
         case CloudSignInLinkState.used:
           _email = await _bloc.loadLastEmail();
           return _Page.used;
@@ -198,6 +207,11 @@ class _CloudLinkScreenState extends State<CloudLinkScreen> {
           onTakenBack: _takenBack,
           onStartAgain: _askAgain,
           onClose: _close,
+        );
+      case _Page.devices:
+        return CloudDevicesQuestion(
+          devices: _devices!,
+          onDone: () => setState(() => _page = _Page.signedIn),
         );
       case _Page.used:
         return SetupScaffold(

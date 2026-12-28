@@ -3,16 +3,20 @@ import 'dart:async';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/cloud_account_code.dart';
 import 'package:authpass/bloc/cloud_code.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
 import 'package:authpass/ui/screens/cloud/cloud_link_screen.dart';
 import 'package:authpass/ui/widgets/code_field.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../util/cloud_account_util.dart';
 import '../../util/kdbx3_fixture.dart';
 import '../../util/kdbx4_upgrade_util.dart';
 import '../../util/main_app_util.dart';
@@ -156,11 +160,13 @@ void main() {
   late _Account account;
   late DateTime now;
   late List<bool?> results;
+  late Set<CloudStorageProvider> storages;
 
   setUp(() {
     account = _Account();
     now = DateTime(2026, 5, 4, 15);
     results = [];
+    storages = {};
   });
 
   Future<void> show(
@@ -179,6 +185,7 @@ void main() {
       tester,
       harness.bloc,
       cloud: account,
+      storages: storages,
       textScaler: TextScaler.linear(textScale),
       home: Builder(
         builder: (context) => TextButton(
@@ -533,6 +540,140 @@ void main() {
       expect(account.decided, ['back']);
       expect(find.text(loc.cloudLinkSignedIn), findsOneWidget);
     });
+  });
+
+  group('other devices', () {
+    late FakeCloudVaults cloud;
+
+    setUp(() {
+      cloud = FakeCloudVaults(account)
+        ..devices = [
+          FakeCloudVaults.device(
+            UserDeviceSystem.macos,
+            isCurrent: true,
+            withCode: true,
+          ),
+          FakeCloudVaults.device(
+            UserDeviceSystem.ios,
+            lastUsedAt: DateTime(2026, 5, 4),
+          ),
+          FakeCloudVaults.device(
+            UserDeviceSystem.unknown,
+            signedInAt: DateTime(2026, 3),
+          ),
+        ];
+      storages = {cloud};
+    });
+
+    Future<void> tap(WidgetTester tester, String text) async {
+      await tester.ensureVisible(find.text(text));
+      await tester.tap(find.text(text));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testAt('are shown after the first code', (tester) async {
+      await send(tester);
+      await type(tester, _right);
+      expect(find.text(loc.cloudDevicesAsk), findsOneWidget);
+      expect(find.text('iPhone or iPad'), findsOneWidget);
+      expect(find.text('1 older sign-in'), findsOneWidget);
+      expect(find.text('Mac'), findsNothing);
+      expect(results, isEmpty);
+      await tap(tester, loc.cloudDevicesAskYes);
+      expect(results, [true]);
+      expect(cloud.devices, hasLength(3));
+    });
+
+    testAt('can be signed out', (tester) async {
+      await send(tester);
+      await type(tester, _right);
+      cloud.devicesError = StateError('synthetic');
+      await tap(tester, loc.cloudDevicesSignOutOthers);
+      expect(find.text(loc.cloudDevicesSignOutFailed), findsOneWidget);
+      expect(results, isEmpty);
+
+      cloud.devicesError = null;
+      await tap(tester, loc.cloudDevicesSignOutOthers);
+      expect(cloud.devices.single.isCurrent, isTrue);
+      expect(results, [true]);
+    });
+
+    testAt('going back is an answer, too', (tester) async {
+      await send(tester);
+      await type(tester, _right);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(results, [true]);
+      expect(account.tokenStatus, TokenStatus.confirmed);
+    });
+
+    testAt('going back while they load still signs in', (tester) async {
+      final delay = Completer<void>();
+      cloud.delay = delay.future;
+      await send(tester);
+      await type(tester, _right);
+      expect(results, isEmpty);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(results, [true]);
+      delay.complete();
+      await tester.pump(const Duration(seconds: 1));
+      expect(results, [true]);
+      expect(find.text(loc.cloudDevicesAsk), findsNothing);
+    });
+
+    testAt('are no question if the list takes too long', (tester) async {
+      cloud.delay = Completer<void>().future;
+      await send(tester);
+      await type(tester, _right);
+      expect(results, isEmpty);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 1));
+      expect(results, [true]);
+    });
+
+    testAt('without a connection they can be signed out later', (tester) async {
+      await send(tester);
+      await type(tester, _right);
+      cloud.devicesError = StorageUnreachableException(
+        'Synthetic',
+        'synthetic',
+      );
+      await tap(tester, loc.cloudDevicesSignOutOthers);
+      expect(find.text(loc.noConnectionTitle), findsOneWidget);
+      expect(results, isEmpty);
+    });
+
+    testAt('are shown after a link', (tester) async {
+      account.wait();
+      await show(tester, () => CloudLinkScreen.route(link));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(loc.cloudDevicesAsk), findsOneWidget);
+      await tap(tester, loc.cloudDevicesAskYes);
+      expect(find.text(loc.cloudLinkSignedIn), findsOneWidget);
+    });
+
+    for (final (description, change) in <(String, void Function())>[
+      ('there are no others', () => cloud.devices.length = 1),
+      (
+        'another one signed in with a code already',
+        () => cloud.devices[1] = FakeCloudVaults.device(
+          UserDeviceSystem.ios,
+          withCode: true,
+        ),
+      ),
+      ('nobody can list them', () => cloud.listDevicesError = 'synthetic'),
+    ]) {
+      testAt('are no question if $description', (tester) async {
+        change();
+        await send(tester);
+        await type(tester, _right);
+        expect(find.text(loc.cloudDevicesAsk), findsNothing);
+        expect(results, [true]);
+      });
+    }
   });
 
   group('a link without a page', () {

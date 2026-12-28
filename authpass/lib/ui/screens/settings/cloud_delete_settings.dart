@@ -313,7 +313,8 @@ class _CloudDeleteSettingsState extends State<CloudDeleteSettings>
     if (mounted) {
       setState(() {
         _isDeleting = false;
-        _erasedAt = erasedAt;
+        // Another try can have been faster.
+        _erasedAt ??= erasedAt;
       });
       _leaveIfSignedOut();
     }
