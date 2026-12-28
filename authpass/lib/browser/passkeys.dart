@@ -219,7 +219,8 @@ sealed class PasskeyPrompt extends Request {
         return _refused;
       }
       _show(PasskeyStage.busy);
-      _failed = false;
+      // Forget how an earlier check ended, also one for something else.
+      _failed = profile.presence.failed = false;
       // The last passkey can still be on its way to a slow storage.
       if (demo.writing) {
         await Future.any([demo.written, whenCancelled]);

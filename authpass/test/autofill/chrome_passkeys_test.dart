@@ -526,8 +526,9 @@ void main() {
     add('login.example.com');
     await start(tester, unlocked: false);
     final (:answer, :prompt) = await open(tester, options());
-    // Something else is opening the vaults already.
+    // Something else is opening the vaults already. The last check failed.
     demo.opening = true;
+    demo.profile!.presence.failed = true;
     await tap(tester, loc.chromePasskeyUse);
     expect(prompt.stage.value, PasskeyStage.offer);
     expect(checks, isEmpty);
