@@ -716,6 +716,73 @@ void main() {
     expect(writer.problem, isNull);
   });
 
+  group('a vault which was only just unlocked', () {
+    /// Adds the login on another device.
+    Future<void> addElsewhere(String password) => elsewhere((file) {
+      final group = file.body.rootGroup;
+      group.addEntry(
+        KdbxEntry.create(file, group)
+          ..setString(KdbxKeyCommon.URL, PlainValue(site))
+          ..setString(KdbxKeyCommon.USER_NAME, PlainValue('anna'))
+          ..setString(
+            KdbxKeyCommon.PASSWORD,
+            ProtectedValue.fromString(password),
+          ),
+      );
+    });
+
+    test('is looked through in its current version', () async {
+      await addElsewhere('typed');
+      expect(writer.check(typed()), isA<LoginIsNew>());
+      await writer.load();
+      expect(writer.check(typed()), isA<LoginIsSame>());
+      expect(harness.source.written, isEmpty);
+    });
+
+    test('never decides from an old copy', () async {
+      await save();
+      await save(typed(username: 'ben', password: 'old'));
+      harness.source.offline = true;
+      await writer.load();
+      for (final login in [typed(), typed(username: 'ben')]) {
+        expect(writer.check(login), failed(SavedEntryProblem.unreachable));
+      }
+      // What isn't there gets its answer when it is saved.
+      final other = typed(username: 'carl');
+      expect(writer.check(other), isA<LoginIsNew>());
+      expect(await save(other), failed(SavedEntryProblem.unreachable));
+      harness.source.offline = false;
+      await writer.load();
+      expect(writer.check(typed()), isA<LoginIsSame>());
+      expect(writer.check(typed(username: 'ben')), isA<LoginIsKnown>());
+    });
+
+    test('counts more than the old copy of another one', () async {
+      final other = UpgradeFileSource(
+        await createKdbx3Fixture(),
+        uuid: 'other-source',
+      );
+      await harness.bloc.openFile(other, kdbx3FixtureCredentials()).last;
+      final otherFile = harness.bloc.fileForFileSource(other)!.kdbxFile;
+      final group = otherFile.body.rootGroup;
+      group.addEntry(
+        KdbxEntry.create(otherFile, group)
+          ..setString(KdbxKeyCommon.URL, PlainValue(site))
+          ..setString(KdbxKeyCommon.USER_NAME, PlainValue('anna'))
+          ..setString(
+            KdbxKeyCommon.PASSWORD,
+            ProtectedValue.fromString('typed'),
+          ),
+      );
+      await harness.bloc.saveFile(otherFile);
+      await addElsewhere('old');
+      other.offline = true;
+      await writer.load();
+      final answer = writer.check(typed()) as LoginIsKnown;
+      expect(answer.entries, hasLength(1));
+    });
+  });
+
   test('what somebody only typed into a vault is not saved yet', () async {
     await save(typed(password: 'old'));
     final entry = harness.file.body.rootGroup.getAllEntries().singleWhere(

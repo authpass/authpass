@@ -144,9 +144,11 @@ class LoginWriter {
     if (login.request.newLink == null) {
       return const LoginIsRefused();
     }
-    final known = _find(login).toList();
-    if (known.isNotEmpty &&
-        known.every((entry) => _old.contains(id(entry.file)))) {
+    final found = _find(login).toList();
+    final known = found
+        .where((entry) => !_old.contains(id(entry.file)))
+        .toList();
+    if (known.isEmpty && found.isNotEmpty) {
       return const LoginFailed(SavedEntryProblem.unreachable);
     }
     final same = known.where(
