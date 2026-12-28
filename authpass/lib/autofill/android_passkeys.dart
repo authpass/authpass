@@ -1,4 +1,3 @@
-import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/autofill/open_passkeys.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
@@ -96,22 +95,16 @@ class AndroidPasskeys {
 
   /// The open vaults that can take a new passkey. For `verified` see [matches].
   @NonNls
-  List<Map<String, Object>> vaults() {
-    // A personal vault with unsaved edits must not silently redirect creation
-    // to the only writable vault, which might be shared.
-    // AutoFill rule: passkey-vault (docs/autofill/rules.md)
-    final choose = AndroidAutofillRequest.eligibleVaults(_bloc).length > 1;
-    return [
-      for (final file in _open.vaults()) ...[
-        {
-          'id': _open.id(file),
-          'name': _bloc.fileForKdbxFile(file).fileSource.displayName,
-          'verified': provesUser(file.credentials),
-          'choose': choose,
-        },
-      ],
-    ];
-  }
+  List<Map<String, Object>> vaults() => [
+    for (final file in _open.vaults()) ...[
+      {
+        'id': _open.id(file),
+        'name': _bloc.fileForKdbxFile(file).fileSource.displayName,
+        'verified': provesUser(file.credentials),
+        'choose': _open.hasToAsk,
+      },
+    ],
+  ];
 
   /// Creates a passkey in a new entry of [vault] and saves it. The user must
   /// have agreed and been verified, because the outcome tells the site whether
