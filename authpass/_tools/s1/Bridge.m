@@ -3,14 +3,16 @@
 #include <sys/un.h>
 #include <unistd.h>
 
+#include "../chrome_fill/Channel.h"
+
 extern const char *s1Socket(void);
 extern bool s1CheckRunner(int fd);
 #ifndef S1_PING_ONLY
 extern bool s1CheckChrome(pid_t parent);
 #endif
 
-// Keep the signed launcher alive until the Runner has identified it. The
-// snapshot inherits this exact socket and cannot reconnect as a launcher.
+// Both sides check each other on this socket. Never reopen it or retry a
+// lost request.
 static int openChannel(void) {
     struct sockaddr_un address = {.sun_family = AF_UNIX};
     const char *path = s1Socket();
@@ -35,8 +37,26 @@ static int openChannel(void) {
     return fd;
 }
 
-// Chrome supplies the origin, but the runtime needs the snapshot path first.
-// Replace this process so Chrome retains its pipes, PID and termination control.
+#ifdef S1_PING_ONLY
+// The fixture accepts only the exact JSON string "ping".
+static int ping(int fd) {
+    static const char expected[] = "\6\0\0\0\"ping\"";
+    uint8_t bytes[kFrameMax];
+    const char *result = "invalid";
+    if (readFrame(STDIN_FILENO, bytes, 2000, -1) == sizeof(expected) - 1 &&
+        !memcmp(bytes, expected, sizeof(expected) - 1)) {
+        uint8_t byte = 1;
+        const bool answered = fd >= 3 && write(fd, &byte, 1) == 1 &&
+            read(fd, &byte, 1) == 1 && byte == 2;
+        result = answered ? "pong" : "unavailable";
+    }
+    const uint32_t length = (uint32_t)snprintf(
+        (char *)bytes + 4, sizeof(bytes) - 4, "\"%s\"", result);
+    memcpy(bytes, &length, 4);
+    return writeAll(STDOUT_FILENO, bytes, length + 4) ? 0 : 1;
+}
+#endif
+
 int main(int argc, char **argv) {
     @autoreleasepool {
         if (argc < 2 || strcmp(argv[1], S1_ORIGIN)) {
@@ -55,19 +75,11 @@ int main(int argc, char **argv) {
         int fd = openChannel();
 #ifndef S1_PING_ONLY
         // The socket handshake can block. Require the same live Chrome
-        // parent before handing either pipe to the chooser runtime.
+        // parent before reading its request.
         if (fd < 3 || !s1CheckChrome(parent)) return 77;
+        return relay(fd) ? 0 : 1;
+#else
+        return ping(fd);
 #endif
-        NSBundle *bundle = NSBundle.mainBundle;
-        NSURL *runtime = [bundle.executableURL.URLByDeletingLastPathComponent
-            URLByAppendingPathComponent:@"dartaotruntime"];
-        NSURL *snapshot = [bundle.privateFrameworksURL
-            URLByAppendingPathComponent:@"bridge.dylib"];
-        char descriptor[16];
-        snprintf(descriptor, sizeof(descriptor), "%d", fd);
-        execl(runtime.fileSystemRepresentation, runtime.fileSystemRepresentation,
-              snapshot.fileSystemRepresentation, argv[1], descriptor, (char *)NULL);
-        perror("S1 exec dartaotruntime");
-        return 70;
     }
 }

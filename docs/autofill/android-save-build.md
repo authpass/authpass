@@ -18,9 +18,9 @@ without a screen, so 2.0.0 can be released at any time in between.
 | 1 | [Writing to the vault](#1-writing-to-the-vault), only Dart | | M | [#712](https://github.com/authpass/authpass/pull/712), merged |
 | 2 | [Share the passkey code](#2-share-the-passkey-code) | | M | [#714](https://github.com/authpass/authpass/pull/714), merged |
 | 3 | [Recognize forms](#3-recognize-forms-and-ask) and ask to save | 0 | M | [#717](https://github.com/authpass/authpass/pull/717), merged |
-| 4 | [Save a new login](#4-save-a-new-login) with an open vault | 1, 2, 3 | L | [#720](https://github.com/authpass/authpass/pull/720) |
-| 5 | [Closed and several vaults](#5-closed-and-several-vaults) | 4 | L | [#728](https://github.com/authpass/authpass/pull/728) |
-| 6 | [Update a password](#6-update-a-password) | 5 | M | |
+| 4 | [Save a new login](#4-save-a-new-login) with an open vault | 1, 2, 3 | L | [#720](https://github.com/authpass/authpass/pull/720), merged |
+| 5 | [Closed and several vaults](#5-closed-and-several-vaults) | 4 | L | [#728](https://github.com/authpass/authpass/pull/728), merged |
+| 6 | [Update a password](#6-update-a-password) | 5 | M | [#733](https://github.com/authpass/authpass/pull/733) |
 | 7 | [Undo and Edit](#7-undo-and-edit) | 6 | M | |
 | 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S | [#738](https://github.com/authpass/authpass/pull/738) |
 | 9 | [Turn it on](#9-turn-it-on) | all | S | |
@@ -326,8 +326,6 @@ saves at once, a passkey in between, a marker without a save.
 - `loginCheck` also returns the vaults, so there is no `loginVaults`. `loginTexts` gets
   only the texts, for a form without a usable password.
 - Number 4 alone can't open a vault. [Number 5](#5-closed-and-several-vaults) adds that.
-- **Until number 6** an account with another password is a failure without "Try again".
-  The password can be copied.
 - Losses are reported in the app and in the next save window, also on top of a vault
   that this window unlocked. The search and the unlock window for passkeys don't report
   them. Whoever fills a login there wants to go on, and the marker stays until one of
@@ -477,6 +475,33 @@ key file, a cloud vault, and AuthPass opened in the middle of a write.
 
 Tests: with an open and a closed vault, a failed save changes nothing (compare the
 file's content), a conflict asks again.
+
+**As built:**
+
+- Several entries for one account are listed, each with its own "Update password". A
+  protected title or username isn't shown. Two entries with the same title in one vault
+  can't be told apart here.
+- If none of the entries can be changed, for example in a read-only vault, the window
+  says why instead of asking. If only some can be changed, only those are listed.
+- After a failed update there is no "Another vault", because the account would then
+  exist twice. "Try again" looks for the entry and asks again.
+- If somebody deleted the entry meanwhile, the login is saved as a new one in the same
+  vault, without another question.
+- The question shows contents of the vault, so it goes away once AuthPass or the unlock
+  window locks, and is asked again after unlocking. That also holds if AuthPass keeps
+  the vault open behind its lock because of unsaved edits.
+- If AuthPass opened the vault during an update from the unlock window, it loads the
+  current version before it says whether the password is there.
+- If another save is writing at the moment of the answer, the window waits and asks
+  again. That save can have changed the entry.
+- Dart remembers which entry a question was about, by the random id of the save. Kotlin
+  only gets a random handle for it, with title, username and vault.
+
+**Limit:** if AuthPass has several vaults open and somebody closes only the one with the
+entry, the question stays until it is answered. Nothing can be written then.
+
+**Tested:** Kotlin tests on Android 12 and 14 (Robolectric) and Dart tests. Each new rule
+was removed once, and a test failed. **Not tried on a phone yet.**
 
 ## 7. Undo and Edit
 

@@ -13,9 +13,8 @@ struct CheckInstalled {
         }
         let app = URL(fileURLWithPath: CommandLine.arguments[1])
         let host = app.appendingPathComponent("Contents/Helpers/S1Bridge.app")
-        let runtime = host.appendingPathComponent("Contents/MacOS/dartaotruntime")
         let bundle = "design.codeux.authpass"
-        for (url, identifier) in [(app, bundle), (host, bundle + ".bridge"), (runtime, bundle + ".runtime")] {
+        for (url, identifier) in [(app, bundle), (host, bundle + ".bridge")] {
             var code: SecStaticCode?
             guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let code else {
                 print("Missing signed component: \(identifier)")
