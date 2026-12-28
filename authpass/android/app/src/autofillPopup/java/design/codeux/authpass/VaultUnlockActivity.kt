@@ -23,6 +23,7 @@ abstract class VaultUnlockActivity : MainActivity(), EngineKeeper, VaultSaver {
     private var version = 0
     final override var saving = false
         private set
+    private var allowBack = {}
 
     /** The name of an `UnlockRequest` in Dart. */
     protected abstract val session: String
@@ -63,6 +64,11 @@ abstract class VaultUnlockActivity : MainActivity(), EngineKeeper, VaultSaver {
             when (call.method) {
                 "session" -> result.success(session)
                 "open", "invalidate" -> result.success(null)
+                // Typing on the screen isn't an interaction for Android.
+                "userEdit" -> {
+                    onUserInteraction()
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
@@ -85,9 +91,15 @@ abstract class VaultUnlockActivity : MainActivity(), EngineKeeper, VaultSaver {
 
     /** From now on Back does nothing. Closing the window would stop its engine
      * in the middle of saving. */
-    protected fun beginSaving() {
+    internal fun beginSaving() {
         saving = true
-        ignoreBack()
+        allowBack = ignoreBack()
+    }
+
+    /** Only for a window that stays open afterwards. */
+    internal open fun endSaving() {
+        saving = false
+        allowBack()
     }
 
     override fun blocksBack() = saving || super.blocksBack()

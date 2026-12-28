@@ -1606,6 +1606,16 @@ class AppLocalizationsZh extends AppLocalizations {
       'Open AuthPass and unlock your vault. This window then comes back.';
 
   @override
+  String get saveLoginLocked => 'Unlock your vault to save this login.';
+
+  @override
+  String get saveLoginUnlock => 'Unlock';
+
+  @override
+  String get saveLoginNoVault =>
+      'Open the vault in which you want to save this login.';
+
+  @override
   String get saveLoginExcluded => 'This vault is excluded from AutoFill.';
 
   @override

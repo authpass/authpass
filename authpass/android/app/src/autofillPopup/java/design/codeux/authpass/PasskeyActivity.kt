@@ -12,6 +12,7 @@ import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.Toast
+import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.annotation.RequiresApi
 import androidx.credentials.GetCredentialResponse
@@ -72,11 +73,13 @@ internal fun Activity.returnPasskey(json: String) {
 internal fun Activity.explain(message: Int) =
     Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
 
-/** Until the activity is gone. This wins over the callback of Flutter. Android 12
- * has no such callbacks, see [MainActivity.blocksBack]. */
-internal fun Activity.ignoreBack() {
-    if (Build.VERSION.SDK_INT < 33) return
-    onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY) {}
+/** Until the result is called or the activity is gone. This wins over the callback of
+ * Flutter. Android 12 has no such callbacks, see [MainActivity.blocksBack]. */
+internal fun Activity.ignoreBack(): () -> Unit {
+    if (Build.VERSION.SDK_INT < 33) return {}
+    val ignore = OnBackInvokedCallback {}
+    onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, ignore)
+    return { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(ignore) }
 }
 
 /** Signs in with a chosen passkey if its vault is still open, or creates one in

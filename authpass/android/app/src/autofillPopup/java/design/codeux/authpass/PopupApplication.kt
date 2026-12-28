@@ -107,6 +107,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
     /** Off until somebody turns it on. If nothing is stored, nobody chose yet. */
     internal val offerSave get() = settings.getBoolean("offerSave", false)
     private var policy = LockPolicy()
+    internal val lockPolicy get() = policy
     private val launcherLock get() = launchers[owner.get()]
     private var launcherChannel: MethodChannel? = null
     private var pendingGrant: PickerGrant? = null
@@ -144,6 +145,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                 revoke()
                 shownRows.forgetLogins()
                 passkeySession.closeWindow()
+                saves.lock()
                 launchers.values.forEach { it.lock() }
             }
         }, IntentFilter(Intent.ACTION_SCREEN_OFF))
@@ -231,6 +233,8 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                     if (call.arguments == true) {
                         if (unlocked()) enableLauncher(guard) else guard.lock()
                         bringSaveBack()
+                    } else {
+                        saves.vaultClosed()
                     }
                 }
                 "invalidate" -> if (picker != null) revoke() else invalidate()
@@ -299,6 +303,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         owner.clear()
         foreground = false
         save?.stop()
+        saves.vaultClosed()
     }
 
     internal fun unlockState(id: Int): UnlockState {
@@ -335,8 +340,8 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
 
     /** The engine of this window is gone. Storage may still finish what it was
      * given, so leave it a moment before anyone else opens the vault. */
-    internal fun vaultSaveLost(activity: Activity) {
-        val save = vaultSave?.takeIf { it.owner === activity } ?: return
+    internal fun vaultSaveLost(owner: Any) {
+        val save = vaultSave?.takeIf { it.owner === owner } ?: return
         handler.postDelayed({ save.stop() }, 10_000)
     }
 
