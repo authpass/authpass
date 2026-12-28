@@ -185,6 +185,9 @@ class AuthPassCloudBloc with ChangeNotifier {
   /// restart. Personal data, must never be logged.
   String? get pendingEmail => _pendingEmail;
 
+  /// Another object after each new sign-in. Only compare it.
+  Object? get signInMarker => _storedToken;
+
   /// When the last link was sent.
   DateTime? get tokenCreatedAt => (_pendingToken ?? _storedToken)?.createdAt;
 

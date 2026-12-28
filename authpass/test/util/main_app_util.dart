@@ -43,6 +43,10 @@ class FakeAnalytics extends Fake implements Analytics {
 
   final onboarding = <(OnboardingStep, OnboardingOutcome)>[];
   final checks = <(OnboardingCheck, String)>[];
+  final cloudVaults = <CloudVaultsFound>[];
+
+  @override
+  void trackCloudVaults(CloudVaultsFound found) => cloudVaults.add(found);
 
   @override
   void trackOnboardingCheck(

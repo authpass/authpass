@@ -440,6 +440,11 @@ class Analytics {
     }
   }
 
+  /// What AuthPass Cloud has for somebody who wants to open a vault from there.
+  @NonNls
+  void trackCloudVaults(CloudVaultsFound found) =>
+      _send('cloud', 'vaults', found.name);
+
   @NonNls
   void trackError(ErrorSource source) => _send('error', source.eventAction);
 
@@ -748,6 +753,8 @@ enum CloudAuthAction {
   authSuccess,
   authCanceled,
 }
+
+enum CloudVaultsFound { none, one, several, failed }
 
 enum AttachmentAddType {
   success,

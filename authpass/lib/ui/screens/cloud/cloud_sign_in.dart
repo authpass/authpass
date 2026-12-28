@@ -26,6 +26,7 @@ enum _Page { email, link, tooMany }
 class CloudSignIn extends StatefulWidget {
   const CloudSignIn({
     super.key,
+    this.otherWay,
     required this.onSignedIn,
     required this.onClose,
     this.onSent,
@@ -33,6 +34,9 @@ class CloudSignIn extends StatefulWidget {
     this.resumes = true,
     this.keyParts = KeyLogo.allParts,
   });
+
+  /// What works without signing in, below the address.
+  final Widget? otherWay;
 
   /// Called once, also if somebody signed in elsewhere meanwhile.
   final VoidCallback onSignedIn;
@@ -459,6 +463,7 @@ class _CloudSignInState extends State<CloudSignIn>
           onPressed: () =>
               DialogUtils.openUrl(AppConstants.authPassCloudPrivacyUrl),
         ),
+        ?widget.otherWay,
       ],
     ],
   );
