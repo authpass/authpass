@@ -209,7 +209,10 @@ internal class PendingSave(
         checked = channel
         val check = ++checks
         channel.ask(app.handler, "loginCheck", arguments(typed), if (channel === unlocked) LOAD_MS else CHECK_MS) {
-            if (check == checks) answer(take(it))
+            if (check != checks) return@ask
+            val data = take(it)
+            // Another one can have started to write meanwhile, so that the vault was busy.
+            if (app.vaultSaving && (data == null || data["outcome"] == "failed")) waiting = true else answer(data)
         }
     }
 
@@ -381,8 +384,11 @@ internal class PendingSave(
     private var closed = false
 
     fun attach(activity: SaveActivity) {
+        val before = window
         window = activity
         app.handler.removeCallbacks(alone)
+        // Android opened its own late, after AuthPass did.
+        if (before !== activity) before?.finishAndRemoveTask()
     }
 
     private fun show() {
@@ -461,7 +467,7 @@ internal class PendingSave(
      * because whoever leaves it again wants to do something else. Somebody who read why
      * it failed may be in AuthPass to change that. */
     val canComeBack: Boolean get() {
-        if (window?.resumed != false || unlock?.resumed == true) return false
+        if (window?.resumed == true || unlock?.resumed == true) return false
         return when (val now = step) {
             SaveStep.Working -> false
             SaveStep.Locked -> true
@@ -474,7 +480,7 @@ internal class PendingSave(
         cameBack = true
         // The vault can be open by now.
         if (step === SaveStep.Locked || (step as? SaveStep.Failed)?.retry == true) start()
-        window?.bringBack()
+        app.bringSaveWindow(token)
     }
 
     /** The window is in front. */
@@ -508,6 +514,8 @@ internal class PendingSave(
         if (step !== SaveStep.Working) end(knows = false)
     }
 
+    /** While it writes, or waits until another one has written, there is still a way to
+     * save it. Neither takes longer than a write may. */
     private fun closeWithoutWindow() {
         // Android can remove the window below the one where somebody types a password.
         if (step === SaveStep.Working || unlock != null) app.handler.postDelayed(alone, NO_WINDOW_MS)

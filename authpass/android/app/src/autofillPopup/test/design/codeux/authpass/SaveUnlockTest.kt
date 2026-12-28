@@ -408,7 +408,7 @@ class SaveUnlockTest {
         // Nothing is open yet. The user can look for a key file in another app.
         above.pause().stop()
         assertFalse(above.get().isFinishing)
-        above.start().resume()
+        above.restart().resume()
         above.get().unlock()
         dart.isNew(personal, work)
         idle(600)

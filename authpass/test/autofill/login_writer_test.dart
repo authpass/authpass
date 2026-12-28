@@ -716,6 +716,16 @@ void main() {
     expect(writer.problem, isNull);
   });
 
+  test('what somebody only typed into a vault is not saved yet', () async {
+    await save(typed(password: 'old'));
+    final entry = harness.file.body.rootGroup.getAllEntries().singleWhere(
+      (entry) => entry.getString(KdbxKeyCommon.PASSWORD)?.getText() == 'old',
+    )..setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString('typed'));
+    expect(writer.check(typed()), failed(SavedEntryProblem.unsavedEdits));
+    await harness.bloc.saveFile(entry.file);
+    expect(writer.check(typed()), isA<LoginIsSame>());
+  });
+
   test('never uses an excluded vault', () async {
     await save(typed(password: 'old'));
     final opened = harness.opened;
