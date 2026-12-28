@@ -1,11 +1,9 @@
 package design.codeux.authpass
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Intent
 import android.os.CancellationSignal
 import android.util.Log
-import android.view.ContextThemeWrapper
 import androidx.annotation.RequiresApi
 import androidx.credentials.CreatePublicKeyCredentialRequest
 import androidx.credentials.CreatePublicKeyCredentialResponse
@@ -37,6 +35,22 @@ internal fun newPasskeySite(request: String): String? = try {
 } catch (_: JSONException) {
     null
 }
+
+/** The name of the account the site wants a passkey for. The site chooses it, so
+ * leave out what could hide or reorder a part of it. */
+internal fun newPasskeyAccount(request: String): String = try {
+    JSONObject(request).optJSONObject("user")?.optString("name").orEmpty()
+        // Not by Char: some invisible characters consist of two.
+        .codePoints().filter { Character.getType(it) !in HIDDEN }.limit(100)
+        .collect(::StringBuilder, StringBuilder::appendCodePoint, StringBuilder::append).toString().trim()
+} catch (_: JSONException) {
+    ""
+}
+
+private val HIDDEN = setOf(
+    Character.CONTROL, Character.FORMAT, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR,
+    // Half a character.
+    Character.SURROGATE).map { it.toInt() }
 
 internal class PasskeyVault(val id: String, val name: String, val verified: Boolean) {
     companion object {
@@ -117,11 +131,9 @@ internal class PasskeyCreation(
 
     private fun choose(vaults: List<PasskeyVault>, next: (PasskeyVault) -> Unit) {
         vaults.singleOrNull()?.let { return next(it) }
-        AlertDialog.Builder(ContextThemeWrapper(activity, android.R.style.Theme_DeviceDefault_DayNight))
-            .setTitle(R.string.passkey_choose_database)
-            .setItems(vaults.map { it.name }.toTypedArray()) { _, index -> if (!gone) next(vaults[index]) }
-            .setOnCancelListener { activity.finish() }
-            .show()
+        PasskeyVaultSheet(activity, passkey.site, newPasskeyAccount(passkey.request.requestJson), vaults) {
+            if (!gone) next(it)
+        }.show()
     }
 
     private fun save(vault: PasskeyVault, proof: PasskeyProof) {

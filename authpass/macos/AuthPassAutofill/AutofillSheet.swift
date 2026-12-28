@@ -239,14 +239,20 @@ struct AppIcon: View {
 }
 
 extension Color {
-  /// AuthPassTheme.primaryColor in lib/theme.dart.
-  static let authPass = Color(red: 0x62 / 255, green: 0x6b / 255, blue: 0xc6 / 255)
+  /// For buttons: the primary color in lib/theme.dart. macOS writes in white on
+  /// it, so it is AuthPassTheme.logoColor in dark mode.
+  static let authPass = authPass(0x4A52AE, dark: 0x626BC6)
 
-  /// Lighter in dark mode: shade 300 of AuthPassTheme.primarySwatch.
-  fileprivate static let authPassIcon = Color(
-    nsColor: NSColor(name: nil) { appearance in
-      appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        ? NSColor(srgbRed: 0x91 / 255, green: 0x97 / 255, blue: 0xd7 / 255, alpha: 1)
-        : NSColor(Color.authPass)
-    })
+  /// The primary color in lib/theme.dart.
+  fileprivate static let authPassIcon = authPass(0x4A52AE, dark: 0xB4BBFB)
+
+  private static func authPass(_ light: Int, dark: Int) -> Color {
+    Color(
+      nsColor: NSColor(name: nil) { appearance in
+        let value = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+        return NSColor(
+          srgbRed: CGFloat(value >> 16 & 0xFF) / 255, green: CGFloat(value >> 8 & 0xFF) / 255,
+          blue: CGFloat(value & 0xFF) / 255, alpha: 1)
+      })
+  }
 }

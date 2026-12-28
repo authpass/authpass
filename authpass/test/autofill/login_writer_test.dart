@@ -772,6 +772,22 @@ void main() {
       expect(writer.check(typed(username: 'ben')), isA<LoginIsKnown>());
     });
 
+    test('never decides from a copy with unsaved changes', () async {
+      await save(typed(password: 'old'));
+      harness
+          .entry('shop.example.net')
+          .setString(KdbxKeyCommon.TITLE, PlainValue('edited'));
+      await writer.load();
+      expect(writer.check(typed()), failed(SavedEntryProblem.unsavedEdits));
+    });
+
+    test('counts although it is read-only', () async {
+      await save();
+      harness.source.readOnly = true;
+      await writer.load();
+      expect(writer.check(typed()), isA<LoginIsSame>());
+    });
+
     test('counts more than the old copy of another one', () async {
       final other = UpgradeFileSource(
         await createKdbx3Fixture(),

@@ -285,8 +285,9 @@ internal class PendingSave(
                 if (vaults.isEmpty()) return fail("error")
                 val before = vault
                 if (stored) {
-                    // AuthPass opened only other vaults.
-                    if (data["open"] != true) return saved()
+                    // Only AuthPass can have an old copy, and it opened only other vaults.
+                    // The unlock window has to look into the right one.
+                    if (data["open"] != true) return if (checked === unlocked) openAnother() else saved()
                     if (vaults.none { it.id == before?.id }) return fail("error")
                 }
                 // Never replace the one the user picked, if it can't take the login now.
@@ -414,7 +415,9 @@ internal class PendingSave(
     private fun fail(text: String, message: String? = null, retry: Boolean = true, otherVault: Boolean = true) {
         if (over) return
         step = SaveStep.Failed(message ?: app.saveText(texts, text), retry,
-            otherVault = otherVault && retry && (vaults.size > 1 || unlocked != null), closed = text == "closed")
+            // It would be there twice.
+            otherVault = otherVault && retry && !stored && (vaults.size > 1 || unlocked != null),
+            closed = text == "closed")
         // Nothing can bring its window back.
         if (closed) end(knows = false)
     }
