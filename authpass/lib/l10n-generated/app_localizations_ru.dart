@@ -4236,7 +4236,7 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get cloudOtherAccountNotSaved => 'Your change is not saved yet.';
+  String get cloudOtherAccountNotSaved => 'Your change was not saved.';
 
   @override
   String get cloudOtherAccountSignIn => 'Sign in to another account';

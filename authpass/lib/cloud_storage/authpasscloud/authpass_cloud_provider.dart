@@ -131,9 +131,15 @@ class AuthPassCloudProvider extends CloudStorageProvider
 
   /// Remembers whose vault this is, for when somebody else is signed in. Never
   /// throws, as it only helps later.
-  Future<void> _rememberAccount(String fileId, {bool isOwn = false}) async {
-    final signIn = signInMarker;
-    if (signIn == null) {
+  ///
+  /// [signIn] is the [signInMarker] from before the request for the vault, as
+  /// somebody can sign in to another account until it is answered.
+  Future<void> _rememberAccount(
+    String fileId, {
+    required Object? signIn,
+    bool isOwn = false,
+  }) async {
+    if (signIn == null || !identical(signIn, signInMarker)) {
       return;
     }
     try {
@@ -154,9 +160,11 @@ class AuthPassCloudProvider extends CloudStorageProvider
       if (!identical(signIn, signInMarker)) {
         return;
       }
-      await (isInAccount
-          ? accounts.remember(fileId, accountId, account.addresses.first)
-          : accounts.rememberShared(fileId));
+      if (isInAccount) {
+        await accounts.remember(fileId, accountId, account.addresses.first);
+      } else if (owner == null) {
+        await accounts.rememberShared(fileId);
+      }
     } catch (e) {
       // Only log the type, the message can contain the response.
       _logger.info('Unable to remember an account. (${e.runtimeType})');
@@ -181,10 +189,18 @@ class AuthPassCloudProvider extends CloudStorageProvider
       _logger.info('Unable to load the account. (${e.runtimeType})');
     }
     final ownerId = owner?.accountId;
+    final accountId = account?.id;
+    // Without both it can also be a deleted vault. The same address can be a new
+    // account, and signing in to it again wouldn't help.
+    final isOther =
+        ownerId != null &&
+        accountId != null &&
+        ownerId != accountId &&
+        !account!.addresses.contains(owner!.email);
     return FileAccount(
-      owner: owner?.email,
+      owner: isOther ? owner.email : null,
       current: account?.email,
-      isGone: ownerId != null && ownerId == account?.id,
+      isGone: ownerId != null && ownerId == accountId,
     );
   }
 
@@ -217,6 +233,7 @@ class AuthPassCloudProvider extends CloudStorageProvider
     CloudStorageSelectorSaveResult saveAs,
     Uint8List bytes,
   ) async {
+    final signIn = signInMarker;
     final c = await getClient();
     final saved = await _requireSignIn(
       () => c
@@ -228,7 +245,7 @@ class AuthPassCloudProvider extends CloudStorageProvider
       fileToken: saved.fileToken,
       versionToken: saved.versionToken,
     );
-    unawaited(_rememberAccount(saved.fileToken, isOwn: true));
+    unawaited(_rememberAccount(saved.fileToken, signIn: signIn, isOwn: true));
     final metadataJson = metadata.toJsonSimple();
     //c.checkStatusPost()
     return toFileSource(
@@ -306,6 +323,7 @@ class AuthPassCloudProvider extends CloudStorageProvider
 
   @override
   Future<FileContent> loadEntity(CloudStorageEntity file) async {
+    final signIn = signInMarker;
     final c = await getClient();
     final response = await _requireVault(
       file.id,
@@ -326,7 +344,7 @@ class AuthPassCloudProvider extends CloudStorageProvider
       fileToken: file.id,
       versionToken: versionToken,
     );
-    unawaited(_rememberAccount(file.id));
+    unawaited(_rememberAccount(file.id, signIn: signIn));
     return FileContent(fileContent, metadata.toJsonSimple());
   }
 

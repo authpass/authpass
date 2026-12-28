@@ -6639,10 +6639,10 @@ abstract class AppLocalizations {
   /// **'You are signed in as {account}.'**
   String cloudOtherAccountSignedInAs(String account);
 
-  /// Last sentence on the page if somebody just tried to save the vault.
+  /// Last sentence on the page if somebody just tried to save the vault. Depending on the change, it stays in the open vault or was undone.
   ///
   /// In en, this message translates to:
-  /// **'Your change is not saved yet.'**
+  /// **'Your change was not saved.'**
   String get cloudOtherAccountNotSaved;
 
   /// Button on the page if AuthPass doesn’t know whose vault it is.

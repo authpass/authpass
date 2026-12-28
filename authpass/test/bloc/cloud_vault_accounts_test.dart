@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -45,9 +46,15 @@ class _Server {
     },
   };
 
+  /// What a new vault gets.
+  String? createdId;
+
   /// Whether it tells the id of an account.
   bool knowsIds = true;
   bool isDown = false;
+
+  /// The next vaults are sent after this.
+  Future<void>? delay;
   final paths = <String>[];
 
   static http.Response _json(Object data) => http.Response(
@@ -87,6 +94,12 @@ class _Server {
             },
           ],
         });
+      case '/user/register':
+        return _json({
+          'userUuid': _sam.id,
+          'authToken': _sam.name,
+          'status': 'created',
+        });
       case '/email/status':
         return _json({'status': 'confirmed'});
       case '/filecloud/file' when request.method == 'GET':
@@ -98,7 +111,9 @@ class _Server {
           ],
         });
       case '/filecloud/file':
-        return http.Response('', 404);
+        return createdId == null
+            ? http.Response('', 404)
+            : _json({'fileToken': createdId!, 'versionToken': 'v1'});
       case '/filecloud/file/retrieve' || '/filecloud/file/metadata':
         final id = (json.decode(request.body) as Map)['fileToken'] as String;
         if (vaults[id] != name && !shareCodes.contains(id)) {
@@ -182,24 +197,33 @@ void main() {
       'isConfirmed': true,
       'createdAt': '2026-01-01T00:00:00.000Z',
     });
-    await http.runWithClient(() async {
-      final bloc = AuthPassCloudBloc(
-        env: _Env(),
-        featureFlags: FeatureFlags(
-          (b) => b
-            ..authpassCloud = true
-            ..authpassCloudUri = 'https://cloud.example.com/',
-        ),
-      );
-      await bloc.client;
-      await body(
-        bloc,
-        AuthPassCloudProvider(helper: MemoryCloudHelper())
-          ..authPassCloudBloc = bloc,
-      );
-      await pumpEventQueue();
-      bloc.dispose();
-    }, () => MockClient((request) async => server.answer(request)));
+    await http.runWithClient(
+      () async {
+        final bloc = AuthPassCloudBloc(
+          env: _Env(),
+          featureFlags: FeatureFlags(
+            (b) => b
+              ..authpassCloud = true
+              ..authpassCloudUri = 'https://cloud.example.com/',
+          ),
+        );
+        await bloc.client;
+        await body(
+          bloc,
+          AuthPassCloudProvider(helper: MemoryCloudHelper())
+            ..authPassCloudBloc = bloc,
+        );
+        await pumpEventQueue();
+        bloc.dispose();
+      },
+      () => MockClient((request) async {
+        final answer = server.answer(request);
+        if (request.url.path.startsWith('/filecloud')) {
+          await server.delay;
+        }
+        return answer;
+      }),
+    );
   }
 
   Map<String, String?> info(String id) => {'id': id, 'name': 'vault.kdbx'};
@@ -350,19 +374,57 @@ void main() {
     expect(accounts(), contains('"vault"'));
   });
 
-  test('replaces something malformed', () async {
-    stored[storageName] = '{';
-    await runAs(_sam, (_, cloud) => load(cloud));
-    expect(accounts(), contains('"vault"'));
-  });
+  for (final malformed in ['{', '[]', '{"vaults": 1}']) {
+    test('replaces something malformed: $malformed', () async {
+      stored[storageName] = malformed;
+      await runAs(_sam, (_, cloud) => load(cloud));
+      expect(accounts(), contains('"vault"'));
+    });
+  }
 
-  test('without a connection there is only the owner', () async {
+  test('nobody else has it as long as the account is not known', () async {
     await runAs(_sam, (_, cloud) => load(cloud));
     await runAs(_alex, (_, cloud) async {
       server.isDown = true;
       final account = await cloud.loadFileAccount(info('vault'));
-      expect(account.owner, 'sam@example.com');
+      expect(account.owner, isNull);
       expect(account.current, isNull);
+      expect(account.isGone, isFalse);
     });
   });
+
+  test('a new account with the same address is not the one before', () async {
+    await runAs(_sam, (_, cloud) => load(cloud));
+    server.addresses[_alex.name] = server.addresses[_sam.name]!;
+    await runAs(_alex, (_, cloud) async {
+      final account = await cloud.loadFileAccount(info('vault'));
+      expect(account.owner, isNull);
+      expect(account.isGone, isFalse);
+    });
+  });
+
+  for (final isNew in [true, false]) {
+    test('another account can sign in meanwhile (new vault: $isNew)', () async {
+      server.vaults['vault'] = _alex.name;
+      final gate = Completer<void>();
+      server
+        ..delay = gate.future
+        ..createdId = 'vault';
+      await runAs(_alex, (bloc, cloud) async {
+        final done = isNew
+            ? cloud.createEntity(
+                CloudStorageSelectorSaveResult(null, 'vault.kdbx'),
+                Uint8List(3),
+              )
+            : cloud.loadFile(info('vault'));
+        await pumpEventQueue();
+        await bloc.authenticate('sam@example.com');
+        expect(await bloc.checkConfirmed(), isTrue);
+        gate.complete();
+        await done;
+        await pumpEventQueue();
+        expect(accounts(), isNull);
+      });
+    });
+  }
 }

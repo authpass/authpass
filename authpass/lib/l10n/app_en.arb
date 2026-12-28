@@ -5159,9 +5159,9 @@
       }
     }
   },
-  "cloudOtherAccountNotSaved": "Your change is not saved yet.",
+  "cloudOtherAccountNotSaved": "Your change was not saved.",
   "@cloudOtherAccountNotSaved": {
-    "description": "Last sentence on the page if somebody just tried to save the vault."
+    "description": "Last sentence on the page if somebody just tried to save the vault. Depending on the change, it stays in the open vault or was undone."
   },
   "cloudOtherAccountSignIn": "Sign in to another account",
   "@cloudOtherAccountSignIn": {

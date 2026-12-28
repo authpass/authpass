@@ -104,9 +104,24 @@ class CloudVaultAccounts {
     try {
       final stored = await (await _openFile()).read();
       if (stored != null) {
-        final data = json.decode(stored) as Map<String, dynamic>;
-        _accountIds.addAll((data[_vaultsKey] as Map).cast());
-        _emails.addAll((data[_emailsKey] as Map).cast());
+        final data = json.decode(stored);
+        if (data case {
+          _vaultsKey: final Map<String, dynamic> vaults,
+          _emailsKey: final Map<String, dynamic> emails,
+        }) {
+          for (final MapEntry(:key, :value) in vaults.entries) {
+            if (value is String?) {
+              _accountIds[key] = value;
+            }
+          }
+          for (final MapEntry(:key, :value) in emails.entries) {
+            if (value is String) {
+              _emails[key] = value;
+            }
+          }
+        } else {
+          throw const FormatException();
+        }
       }
       _isLoaded = true;
     } on FormatException {
