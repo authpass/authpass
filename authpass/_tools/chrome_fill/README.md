@@ -123,8 +123,9 @@ anything, start AuthPass or enable remote debugging.
 
 ## Pair and fill
 
-1. In AuthPass, click **Pair Chrome**. In the extension options, click
-   **Compare codes** within 90 seconds. Cancel if the codes differ.
+1. In the extension options, click **Open AuthPass**, and then **Pair Chrome** in
+   AuthPass. The code appears in Chrome by itself. You can also click
+   **Pair Chrome** first, and **Compare codes** in Chrome within 90 seconds. Cancel if the codes differ.
 2. Select **Personal**, **Work** or both in AuthPass. With two open databases, neither is preselected.
    Choose when to authenticate. Click **Codes match · Pair** and confirm with
    Touch ID or Apple Watch. A Mac with neither asks for the login password.

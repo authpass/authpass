@@ -373,6 +373,26 @@ void main() {
     expect(find.text(loc.chromeUnlock).hitTestable(), findsOneWidget);
   });
 
+  testWidgets('Whoever comes from Chrome to pair it sees that first', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(600, 700);
+    addTearDown(tester.view.reset);
+    final demo = (await show(tester, chrome: true))!;
+    final pair = find.text(loc.chromePair).hitTestable();
+    expect(pair, findsNothing);
+    expect(demo.askForPairing(), isTrue);
+    await tester.pumpAndSettle();
+    expect(pair, findsOneWidget);
+    // Only this time.
+    visible.value = false;
+    await tester.pumpAndSettle();
+    visible.value = true;
+    await tester.pumpAndSettle();
+    expect(pair, findsNothing);
+  });
+
   testWidgets('says what a database needs before Chrome can be paired', (
     tester,
   ) async {
