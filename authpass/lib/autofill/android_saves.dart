@@ -257,6 +257,7 @@ class AndroidLoginSaves {
     'late': loc.saveLoginLate('{time}'),
     'known': loc.saveLoginKnown,
     'several': loc.saveLoginKnownSeveral,
+    'changed': loc.saveLoginChanged,
     'update': loc.saveLoginUpdate,
     'undo': loc.undoButtonLabel,
     'edit': loc.editAction,
