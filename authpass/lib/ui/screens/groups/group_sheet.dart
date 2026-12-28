@@ -63,9 +63,12 @@ Future<T?> showGroupSheet<T>(
 }
 
 class GroupSheetTitle extends StatelessWidget {
-  const GroupSheetTitle(this.title, {super.key});
+  const GroupSheetTitle(this.title, {super.key, this.maxLines = 2});
 
   final String title;
+
+  /// Null if all of the [title] matters. A name can be too long for that.
+  final int? maxLines;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -77,8 +80,8 @@ class GroupSheetTitle extends StatelessWidget {
             header: true,
             child: Text(
               title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+              maxLines: maxLines,
+              overflow: maxLines == null ? null : TextOverflow.ellipsis,
               style: Theme.of(
                 context,
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),

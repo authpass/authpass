@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/kdbx/entry_versions.dart';
 import 'package:authpass/bloc/kdbx/tree_change.dart';
+import 'package:authpass/bloc/kdbx/vault_rollback.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -70,11 +72,21 @@ class GroupActions {
     return entries + groups == 0 ? null : _contents(loc, entries, groups);
   }
 
-  String _nameOf(KdbxObject object) => switch (object) {
-    KdbxGroup() => groupName(_loc, object),
-    KdbxEntry() => object.label?.nullIfBlank() ?? _loc.unnamedEntryPlaceholder,
-    _ => CharConstants.empty,
-  };
+  /// How many [objects] there are, without what is in them.
+  static String countOf(AppLocalizations loc, List<KdbxObject> objects) {
+    final groups = objects.whereType<KdbxGroup>().length;
+    return _contents(loc, objects.length - groups, groups);
+  }
+
+  String _nameOf(KdbxObject object) => nameOf(_loc, object);
+
+  static String nameOf(AppLocalizations loc, KdbxObject object) =>
+      switch (object) {
+        KdbxGroup() => groupName(loc, object),
+        KdbxEntry() =>
+          object.label?.nullIfBlank() ?? loc.unnamedEntryPlaceholder,
+        _ => CharConstants.empty,
+      };
 
   /// [objects] within a sentence: the only one by its name, or how many. A
   /// new entry has no name until it is saved.
@@ -84,8 +96,7 @@ class GroupActions {
         (only is! KdbxEntry || only.label?.nullIfBlank() != null)) {
       return _loc.quotedTitle(_nameOf(objects.single));
     }
-    final groups = objects.whereType<KdbxGroup>().length;
-    return _contents(_loc, objects.length - groups, groups);
+    return countOf(_loc, objects);
   }
 
   /// The name of a group, or of the vault for its root group.
@@ -421,6 +432,64 @@ class GroupActions {
     }
     _finishSelection(objects);
     _say(deleted ? message : _loc.changeImpossible);
+  }
+
+  // Older versions
+
+  /// Makes [part] of [entry] what it was in [version]. The [name] is that of
+  /// a field.
+  void useAgain(
+    KdbxEntry entry,
+    KdbxEntry version,
+    EntryPart part, {
+    required String name,
+  }) {
+    if (!entry.isInTree) {
+      _say(_loc.changeImpossible);
+      return;
+    }
+    final change = _try(
+      entry.file,
+      () => TreeChange.useAgain(entry, version, [part]),
+    );
+    if (change == null || change.isEmpty) {
+      return;
+    }
+    _done(change, switch (part) {
+      FieldPart(key: KdbxKeyCommon.PASSWORD) => _loc.earlierPasswordBack,
+      CodePart() => _loc.earlierCodeBack,
+      PasskeyPart() => _loc.earlierPasskeyBack,
+      AttachmentPart() => _loc.earlierAttachmentBack(name),
+      _ => _loc.earlierValueBack(name),
+    });
+  }
+
+  /// Takes the whole vault back. The user agreed to [rollback] just now. [when]
+  /// says its time in a sentence.
+  void goBack(VaultRollback rollback, {required String when}) {
+    final file = rollback.file;
+    if (!_context.mounted || !_bloc.openedFilesKdbx.contains(file)) {
+      return;
+    }
+    final parents = {
+      for (final group in rollback.trashed.whereType<KdbxGroup>()) ...{
+        group: ?group.parent,
+      },
+    };
+    final change = _try(file, rollback.apply);
+    if (change == null || change.isEmpty) {
+      return;
+    }
+    for (final MapEntry(key: group, value: parent) in parents.entries) {
+      _navigation?.leaveGroup(group, parent, isOnlyVault: _isOnlyVault);
+    }
+    _finishSelection(change.moved);
+    _done(
+      change,
+      rollback.isComplete
+          ? _loc.rollbackDone(when)
+          : _loc.rollbackDonePartly(when),
+    );
   }
 
   // A single group
