@@ -241,6 +241,82 @@ void main() {
     },
   );
 
+  test('asks to unlock once all paired vaults are open', () async {
+    final bloc = _Bloc();
+    final files = OpenFiles(bloc);
+    await bloc.publish(sample());
+    final first = bloc.openedFiles;
+    await bloc.publish(sample(), uuid: 'other', path: 'other.kdbx');
+    final both = together(first, bloc.openedFiles);
+    bloc.openedFiles = both;
+    final scope = files.available.toSet();
+    expect(scope, hasLength(2));
+    var asked = 0;
+    final channel = demoChannel;
+    addTearDown(() => demoChannel = channel);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      switch (call.method) {
+        case 'restore':
+          return {
+            'scope': scope.map((db) => db.name).join(','),
+            'app': 'paired',
+            'frequency': 'recent',
+            'files': files.identity(scope),
+            'configured': 'true',
+          };
+        case 'authenticate':
+          asked++;
+          return true;
+        case 'elapsed':
+          return 0;
+        default:
+          return true;
+      }
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final demo = Demo(
+      'run',
+      'https://login.example.com:8443',
+      files,
+      configured: true,
+    );
+    addTearDown(demo.dispose);
+    final closed = OpenedKdbxFiles({});
+    void open(OpenedKdbxFiles now) {
+      bloc.openedFiles = now;
+      demo.filesChanged();
+    }
+
+    open(closed);
+    await demo.restore();
+    expect(demo.profile!.scope, scope);
+
+    // AuthPass just started for this request.
+    final waiting = demo.requestUnlock('https://shop.example');
+    await demo.unlockFor(waiting);
+    open(first);
+    await pumpEventQueue();
+    expect(demo.ready, isTrue);
+    expect(asked, 0);
+    open(both);
+    expect(await waiting, isTrue);
+    expect(asked, 1);
+
+    // Never for a request that is over.
+    open(closed);
+    demo.lock();
+    final over = demo.requestUnlock('https://shop.example');
+    await demo.unlockFor(over);
+    demo.lock();
+    expect(await over, isFalse);
+    open(both);
+    await pumpEventQueue();
+    expect(demo.locked, isTrue);
+    expect(asked, 1);
+  });
+
   testWidgets('Preferences exposes only an attached bridge', (tester) async {
     final app = Provider<KdbxBloc>.value(
       value: _Bloc(),
