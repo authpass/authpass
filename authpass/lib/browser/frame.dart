@@ -4,7 +4,9 @@ import 'dart:typed_data';
 // One Chrome native message per connection, with the same framing on the
 // inherited socket. Reject surplus bytes instead of parsing another request.
 class Frame {
-  static const limit = 1024;
+  /// Enough for a passkey. The helper for Macs uses this too. The ones for
+  /// Windows and Linux are written in C++ and have their own copy, `kMax`.
+  static const limit = 16 * 1024;
   final _bytes = Uint8List(4 + limit);
   int _used = 0;
 

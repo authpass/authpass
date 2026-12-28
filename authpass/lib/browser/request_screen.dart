@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 
 import 'chooser.dart';
 import 'pairing.dart';
+import 'passkey_screen.dart';
+import 'passkeys.dart';
 
 /// Whether the Chrome settings cover AuthPass. A request from Chrome moves
 /// between the two and puts back what was open before.
@@ -109,7 +111,12 @@ void showRequests(
     unlocking = unlock;
     ready = demo.ready;
 
-    final request = demo.locked ? null : demo.pending;
+    // A passkey is asked about before anything has to be unlocked. If somebody
+    // has to open a vault for it, the question must not cover the vaults.
+    final request =
+        demo.locked && (demo.pending is! PasskeyPrompt || demo.requestedUnlock)
+        ? null
+        : demo.pending;
     if (identical(request, shown)) {
       return;
     }
@@ -129,7 +136,9 @@ void showRequests(
       settings: const RouteSettings(name: '/chromeRequest'), // NON-NLS
       transitionDuration: Duration.zero,
       reverseTransitionDuration: Duration.zero,
-      pageBuilder: (_, _, _) => Chooser(demo, request),
+      pageBuilder: (_, _, _) => request is PasskeyPrompt
+          ? PasskeyScreen(demo, request)
+          : Chooser(demo, request),
     );
     app.push(next);
   });
