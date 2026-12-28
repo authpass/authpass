@@ -458,21 +458,94 @@ void main() {
       });
     });
 
-    testWidgets('the list leads back to a link which is on its way', (
+    testWidgets('who asked for a link can still keep it only here', (
       tester,
     ) async {
       await atTime(() async {
-        account
-          ..tokenStatus = TokenStatus.created
-          ..tokenCreatedAt = start;
-        // For example after the vault was locked.
-        await show(
-          tester,
-          entries: 0,
-          updates: (b) => b.cloudLinkSentAt = start,
+        await showPlaces(tester);
+        await tapText(tester, loc.newVaultPlaceCloud(device));
+        await tester.enterText(find.byType(TextFormField), 'alex@example.com');
+        await tapText(tester, loc.cloudEmailSend);
+        expect(setup('local').cloudLinkSentAt, start);
+        for (final title in [loc.cloudEmailTitle, loc.newVaultPlaceTitle]) {
+          await tester.binding.handlePopRoute();
+          await move(tester);
+          expect(find.text(title), findsOneWidget);
+        }
+        await tapText(tester, loc.newVaultPlaceHere(device));
+        expect(page, findsNothing);
+        expect(setup('local').cloudLinkSentAt, isNull);
+        // The second place is not the next thing to do any more.
+        expect(find.text(loc.setupLoginTitle), findsOneWidget);
+        expect(
+          analytics.onboarding.where(
+            (event) =>
+                event.$1 == OnboardingStep.newVaultPlace ||
+                event.$1 == OnboardingStep.cloudEmail ||
+                event.$1 == OnboardingStep.cloudLink,
+          ),
+          [
+            (OnboardingStep.newVaultPlace, OnboardingOutcome.seen),
+            (OnboardingStep.newVaultPlace, OnboardingOutcome.cloud),
+            (OnboardingStep.cloudEmail, OnboardingOutcome.seen),
+            (OnboardingStep.cloudEmail, OnboardingOutcome.done),
+            (OnboardingStep.cloudLink, OnboardingOutcome.seen),
+            (OnboardingStep.cloudLink, OnboardingOutcome.back),
+            (OnboardingStep.cloudEmail, OnboardingOutcome.seen),
+            (OnboardingStep.cloudEmail, OnboardingOutcome.back),
+            (OnboardingStep.newVaultPlace, OnboardingOutcome.seen),
+            (OnboardingStep.newVaultPlace, OnboardingOutcome.later),
+          ],
         );
-        await tapText(tester, loc.setupPlaceAction);
-        expect(find.text(loc.cloudLinkTitle), findsOneWidget);
+      });
+    });
+
+    testWidgets('going back also keeps it only here', (tester) async {
+      await atTime(() async {
+        await showPlaces(tester);
+        await tapText(tester, loc.newVaultPlaceCloud(device));
+        await tester.enterText(find.byType(TextFormField), 'alex@example.com');
+        await tapText(tester, loc.cloudEmailSend);
+        expect(setup('local').cloudLinkSentAt, start);
+        for (var i = 0; i < 3; i++) {
+          await tester.binding.handlePopRoute();
+          await move(tester);
+        }
+        expect(page, findsNothing);
+        expect(setup('local').cloudLinkSentAt, isNull);
+        expect(
+          analytics.onboarding,
+          contains((OnboardingStep.newVaultPlace, OnboardingOutcome.back)),
+        );
+      });
+    });
+
+    testWidgets('is not counted again when locking removes it', (tester) async {
+      await atTime(() async {
+        await showPlaces(tester);
+        await tapText(tester, loc.newVaultPlaceCloud(device));
+        unawaited(
+          Navigator.of(
+            tester.element(find.byType(SecondPlaceScreen)),
+          ).pushAndRemoveUntil(
+            MaterialPageRoute<void>(
+              settings: const RouteSettings(name: '/locked'),
+              builder: (_) => const Scaffold(),
+            ),
+            (_) => false,
+          ),
+        );
+        await move(tester);
+        expect(page, findsNothing);
+        expect(
+          analytics.onboarding.where(
+            (event) => event.$1 == OnboardingStep.newVaultPlace,
+          ),
+          [
+            (OnboardingStep.newVaultPlace, OnboardingOutcome.seen),
+            (OnboardingStep.newVaultPlace, OnboardingOutcome.cloud),
+          ],
+        );
       });
     });
 
@@ -719,6 +792,24 @@ void main() {
       await show(tester);
       await tapText(tester, loc.setupPlaceAction);
       expect(find.text(loc.placeTitle(device)), findsOneWidget);
+    });
+  });
+
+  testWidgets('the list leads back to a link which is on its way', (
+    tester,
+  ) async {
+    await atTime(() async {
+      account
+        ..tokenStatus = TokenStatus.created
+        ..tokenCreatedAt = start;
+      // For example after the vault was locked.
+      await show(
+        tester,
+        entries: 0,
+        updates: (b) => b.cloudLinkSentAt = start,
+      );
+      await tapText(tester, loc.setupPlaceAction);
+      expect(find.text(loc.cloudLinkTitle), findsOneWidget);
     });
   });
 
