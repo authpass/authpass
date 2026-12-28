@@ -95,18 +95,34 @@ void main() {
   test('doesn’t change the version of the format', () async {
     move(1, work, museum);
     move(2, work, attic);
-    final (major, minor) = (
-      file.header.version.major,
-      file.header.version.minor,
-    );
     final saved = await reopen(file);
+    expect((saved.header.version.major, saved.header.version.minor), (4, 0));
+    expect(daysOf(named(saved, 'Work')), [1, 2]);
     expect(
-      file.body.meta.customData.lastModificationTime(
+      saved.body.meta.customData.lastModificationTime(
         earlierMovesKeyPrefix + work.uuid.uuid,
       ),
-      minor == 0 ? isNull : isNotNull,
+      isNull,
     );
-    expect(saved.header.version.major, major);
+  });
+
+  test('newer notes win by their date in KDBX 4.1', () async {
+    // Something with a date makes it 4.1.
+    file.body.meta.customData['synthetic'] = 'value';
+    file = await reopen(file);
+    expect((file.header.version.major, file.header.version.minor), (4, 1));
+    work = named(file, 'Work');
+    museum = named(file, 'Harbour Museum');
+    attic = named(file, 'Attic');
+    move(1, work, museum);
+    move(2, work, attic);
+    final other = await reopen(file);
+    move(3, work, museum);
+    move(4, work, attic);
+    // Without a date, the notes of this one would count.
+    other.body.meta.settingsChanged.set(start.add(const Duration(days: 9)));
+    file.merge(await reopen(other));
+    expect(daysOf(work), [1, 2, 3, 4]);
   });
 
   test('another device gets them, and the newer ones win', () async {

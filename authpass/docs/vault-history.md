@@ -18,7 +18,7 @@ Other apps don't keep earlier moves, and neither did AuthPass before 2.0.0. The 
 
 If a move is missing, something can still end up in another group than the one it was in. The preview lists where everything goes. The message afterwards only says that the vault went back, not that it is exactly the same.
 
-Going back is a move as well. So that somebody can go back and then go back further, AuthPass notes earlier moves (`EarlierMoves`). Such a note only has ids and times, and stays after the group or entry was deleted for good, because custom data can't be deleted. If two devices move the same group before they sync, only the notes of one of them stay. A vault which keeps no older versions gets no notes either.
+Going back is a move as well. So that somebody can go back and then go back further, AuthPass notes earlier moves (`EarlierMoves`). Such a note only has ids and times, and stays after the group or entry was deleted for good, because custom data can't be deleted. If two devices move the same group before they sync, only the notes of one of them stay. In a vault older than KDBX 4.1, a merge can also bring back older notes, as nothing there says which ones are newer. A vault which keeps no older versions gets no notes either.
 
 An app can turn off the versions of entries. Then there is only what was added, moved and deleted.
 
