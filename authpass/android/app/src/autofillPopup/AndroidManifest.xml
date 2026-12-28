@@ -13,6 +13,24 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:theme="@style/PopupDialog" />
+        <!-- The app with the form starts it, in a task of its own. Without an affinity
+             it never ends up on top of AuthPass itself. It must be among the recent
+             apps: Android removes a hidden task once somebody opens another app, and
+             the login with it. -->
+        <activity android:name=".SaveActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/PopupDialog" />
+        <!-- On top of the one above, in its task. -->
+        <activity android:name=".SaveUnlockActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:theme="@style/LaunchTheme"
+            android:windowSoftInputMode="adjustResize">
+            <meta-data android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/AuthPassAppTheme" />
+        </activity>
         <activity android:name=".PopupUnlockActivity"
             android:exported="false"
             android:excludeFromRecents="true"
