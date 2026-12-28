@@ -97,6 +97,9 @@ class LoginWriter {
   // in memory.
   final _handles = <String, _KnownEntry>{};
 
+  /// Vaults of which only an older copy is open.
+  final _old = <String>{};
+
   /// The open vaults which can take a new login.
   Iterable<KdbxFile> vaults() => AndroidAutofillRequest.eligibleVaults(
     _bloc,
@@ -117,18 +120,46 @@ class LoginWriter {
         problems.firstOrNull;
   }
 
+  /// Loads the current version of all open vaults. [check] doesn't trust what it
+  /// finds in a vault for which that wasn't possible.
+  Future<void> load() async {
+    _old.clear();
+    await Future.wait([
+      for (final file in AndroidAutofillRequest.eligibleVaults(_bloc)) ...[
+        _load(file),
+      ],
+    ]);
+  }
+
+  Future<void> _load(KdbxFile file) async {
+    final vault = id(file);
+    if (await _prepare(file) == SavedEntryProblem.unreachable) {
+      _old.add(vault);
+    }
+  }
+
   /// Looks for [login] in all open vaults, also in those which can't be written.
   /// It would otherwise be saved a second time in another vault.
   LoginAnswer check(TypedLogin login) {
     if (login.request.newLink == null) {
       return const LoginIsRefused();
     }
-    final known = _find(login).toList();
-    if (known.any(
+    final found = _find(login).toList();
+    final known = found
+        .where((entry) => !_old.contains(id(entry.file)))
+        .toList();
+    if (known.isEmpty && found.isNotEmpty) {
+      return const LoginFailed(SavedEntryProblem.unreachable);
+    }
+    final same = known.where(
       (entry) =>
           OpenPasskeys.plain(entry, KdbxKeyCommon.PASSWORD) == login.password,
-    )) {
-      return const LoginIsSame();
+    );
+    if (same.isNotEmpty) {
+      final unsure = same.map((entry) => _unsure(entry.file)).toList();
+      return unsure.contains(null)
+          ? const LoginIsSame()
+          : LoginFailed(unsure.first!);
     }
     return known.isEmpty
         ? const LoginIsNew()
@@ -227,6 +258,27 @@ class LoginWriter {
       _ => LoginFailed(problem),
     };
   }
+
+  /// Why what is in the open [file] may not be stored, or null. While a save
+  /// runs, the entry can still go away again if that fails. And somebody can
+  /// have typed it there without saving, even into a read-only vault.
+  SavedEntryProblem? _unsure(KdbxFile file) {
+    final problem = _bloc.savedEntryProblem(file);
+    return _onlyForNow.contains(problem) || file.hasChangesToSave
+        ? problem
+        : null;
+  }
+
+  static const _onlyForNow = {
+    SavedEntryProblem.busy,
+    SavedEntryProblem.unsavedEdits,
+  };
+
+  /// Whether a vault is left out of [vaults] only for now. The user may want the
+  /// login there, so another one must not be taken without asking.
+  bool get hasOthers => AndroidAutofillRequest.eligibleVaults(
+    _bloc,
+  ).any((file) => _onlyForNow.contains(_bloc.savedEntryProblem(file)));
 
   /// Once a save is over, nobody may use its entries any more.
   void forget() => _handles.clear();

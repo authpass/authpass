@@ -174,6 +174,22 @@ android {
         defaultConfig.resValue 'string', 'passkey_not_saved', strings.passkeyNotSaved
         defaultConfig.resValue 'string', 'passkey_busy', strings.passkeyBusy
         defaultConfig.resValue 'string', 'passkey_slow', strings.passkeySlow
+        // The window for saving a login gets its texts from Dart. These are for
+        // when AuthPass isn't open. The names are those in android_saves.dart.
+        [
+            title: strings.saveLoginTitle, saving: strings.saveLoginSaving,
+            saved: strings.saveLoginSaved, no_username: strings.saveLoginNoUsername,
+            username: strings.saveLoginUsername, store: strings.saveLoginStore,
+            without: strings.saveLoginWithout, vault: strings.saveLoginVault,
+            failed: strings.saveLoginFailed, retry: strings.saveLoginRetry,
+            other_vault: strings.saveLoginOtherVault, copy: strings.saveLoginCopy,
+            discard: strings.saveLoginDiscard, unreadable: strings.saveLoginUnreadable,
+            different: strings.saveLoginDifferent, closed: strings.saveLoginClosed,
+            locked: strings.saveLoginLocked, unlock: strings.saveLoginUnlock,
+            error: strings.saveLoginError, lost: strings.saveLoginLost,
+            late: strings.saveLoginLate, website: strings.fieldWebsite,
+            app: strings.autofillRequester, close: strings.close, cancel: strings.cancel,
+        ].each { name, text -> defaultConfig.resValue 'string', "save_$name", text }
     }
     // The sign-in for Google Drive. F-Droid has an empty one, without Google Play
     // services.
