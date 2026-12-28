@@ -614,10 +614,10 @@ packages:
     dependency: "direct main"
     description:
       name: file_picker_writable
-      sha256: d8fc9e20ecec40858db21f57fd3f7ca750ad88c60ff608da763afa6478204508
+      sha256: "002e0b820e52dd3e459ad26d239e064a8e70caa9e6be2903b76089ca2598b281"
       url: "https://pub.dev"
     source: hosted
-    version: "2.3.1"
+    version: "2.4.0"
   file_selector:
     dependency: "direct main"
     description:
