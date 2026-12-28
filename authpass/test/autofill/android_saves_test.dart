@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:authpass/autofill/android_popup.dart';
+import 'package:authpass/autofill/android_saves.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
@@ -397,6 +398,55 @@ void main() {
         );
       });
 
+      test('a failed Undo says so before it says why', () async {
+        // Somebody edits another entry and hasn't saved it.
+        harness.file.body.rootGroup
+            .getAllEntries()
+            .firstWhere(
+              (e) => e.getString(KdbxKeyCommon.TITLE)?.getText() != 'Fixture',
+            )
+            .setString(KdbxKeyCommon.TITLE, PlainValue('edited'));
+        final answer = await undo();
+        final loc = AppLocalizationsEn();
+        expect(answer!['outcome'], 'failed');
+        expect(
+          answer['message'],
+          '${loc.saveLoginUndoFailed}\n\n${loc.saveLoginUnsavedEdits}',
+        );
+      });
+
+      Map<String, Object?> ben() => {
+        'requester': 'app.fixture.login',
+        'webDomains': <Object>[],
+        'trustedBrowser': false,
+        'webTargetsCovered': false,
+        'username': 'ben',
+        'password': 'synthetic',
+        'save': '3',
+        'vault': writtenTo,
+      };
+
+      test('stays forgotten if AuthPass locks during a write', () async {
+        final saves = AndroidLoginSaves(harness.bloc);
+        final loc = AppLocalizationsEn();
+        final save = saves.handle('loginSave', ben(), loc);
+        saves.forget();
+        expect((await save)['outcome'], 'saved');
+        expect(saves.savedEntry('3'), isNull);
+      });
+
+      test('says if only its vault was closed', () async {
+        // Nobody tells this one that a vault was closed, as if another one is
+        // still open.
+        final saves = AndroidLoginSaves(harness.bloc);
+        final loc = AppLocalizationsEn();
+        await saves.handle('loginSave', ben(), loc);
+        expect(saves.savedEntry('3'), isNotNull);
+        await harness.bloc.closeAllFiles(clearQuickUnlock: false);
+        final answer = await saves.handle('loginUndo', ben(), loc);
+        expect(answer['outcome'], 'closed');
+      });
+
       test('opens its form', () async {
         await ask('editLogin', {'save': 'other'});
         expect(edited, isEmpty);
@@ -410,7 +460,7 @@ void main() {
       test('is forgotten once its window or the vault closes', () async {
         await ask('forgetLogin', {'save': 'other'});
         await ask('forgetLogin', {'save': '1'});
-        expect((await undo())!['outcome'], 'failed');
+        expect((await undo())!['outcome'], 'closed');
         await ask('loginSave', {
           'save': '1',
           'vault': writtenTo,
@@ -420,7 +470,7 @@ void main() {
         await harness.bloc
             .openFile(harness.source, kdbx3FixtureCredentials())
             .last;
-        expect((await undo())!['outcome'], 'failed');
+        expect((await undo())!['outcome'], 'closed');
         await ask('editLogin', {'save': '1'});
         expect(edited, isEmpty);
         expect(await stored(), hasLength(2));
