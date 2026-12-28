@@ -754,12 +754,15 @@ class Demo extends ChangeNotifier {
             clock.now().difference(last).abs() < const Duration(seconds: 30))) {
       return;
     }
+    // From the start, as the system can take a moment to end a question. An
+    // approval clears it.
+    _unanswered = clock.now();
     if (!await unlock()) {
       _unanswered = clock.now();
     }
   }
 
-  /// When a question of [unlockFor] last ended without an approval.
+  /// When [unlockFor] last asked, or its question ended without an approval.
   DateTime? _unanswered;
 
   Future<bool> unlock() async {

@@ -1244,7 +1244,8 @@ void main() {
     var now = DateTime(2026);
     await withClock(Clock(() => now), () async {
       // Whoever leaves the website takes the question along.
-      checks = [Completer<bool>()];
+      final question = Completer<bool>();
+      checks = [question];
       var request = await requestLocked(tester);
       await settle(tester, () => reasons.isNotEmpty);
       request.leave();
@@ -1253,15 +1254,18 @@ void main() {
       expect(demo.locked, isTrue);
       expect(reasons, hasLength(1));
 
-      // The next click only opens the page with the button.
+      // The next click only opens the page with the button, even if the system
+      // takes its time to end the question.
       now = now.add(const Duration(seconds: 29));
       request = await requestLocked(tester);
       await tester.pumpAndSettle();
       expect(reasons, hasLength(1));
       request.leave();
       await settle(tester, request.finished);
+      question.complete(false);
+      await tester.pumpAndSettle();
 
-      now = now.add(const Duration(seconds: 1));
+      now = now.add(const Duration(seconds: 30));
       checks = [];
       request = await requestLocked(tester);
       await settle(tester, () => demo.pending != null);
