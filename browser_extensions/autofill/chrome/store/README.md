@@ -139,6 +139,10 @@ No account needed. Windows 11 x64, Windows Hello (PIN works), Chrome for all use
 6. Passkeys: allow all websites, try https://webauthn.io
 ```
 
+The test page got its own [sign-up form](../../../../authpass/web/autofill-test-sign-up.html)
+after 0.8.0 was submitted. Once it is live, use this for step 5 in the next
+submission: `5. New login: same on the sign-up form linked there`.
+
 There is no public Mac download with Chrome support yet. The Mac App Store has
 1.9.13, so the reviewer steps use Windows. A Mac tester confirms
 Chrome's `NativeMessagingHosts` folder in step 3 and uses Touch ID, Apple
@@ -174,8 +178,10 @@ Watch or, on a Mac with neither, the Mac password.
   that people download.
 - Turn on 2-Step Verification for the publisher's Google account.
 - Check that the [live test page](https://web.authpass.app/autofill-test.html)
-  matches the [reviewed form](../../../../authpass/web/autofill-test.html).
-  The web release deploys it separately.
+  and its sign-up form match the
+  [reviewed form](../../../../authpass/web/autofill-test.html) and the
+  [one for signing up](../../../../authpass/web/autofill-test-sign-up.html).
+  The web release deploys them separately.
 - Open every link above from a signed-out browser. The
   [artifact directory](https://data.authpass.app/data/artifacts/) lists all
   builds. The `latest` links change as new builds arrive.
