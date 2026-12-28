@@ -4688,6 +4688,20 @@
   "@logoutTooltip": {
     "description": "Tooltip for logging out of a cloud storage provider."
   },
+  "signOutFailedTitle": "You are not signed out",
+  "@signOutFailedTitle": {
+    "description": "Title of the message shown if signing out of a cloud storage didn't work."
+  },
+  "signOutFailedBody": "AuthPass could not delete your sign-in to {storage} from this device. Please try again.",
+  "@signOutFailedBody": {
+    "description": "Message shown if signing out of a cloud storage didn't work, for example because the password store of the computer is locked.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "example": "Dropbox"
+      }
+    }
+  },
   "successfullyDeletedFileCloudStorage": "Successfully deleted file.",
   "@successfullyDeletedFileCloudStorage": {
     "description": "deleted file from cloud storage."
@@ -6535,6 +6549,59 @@
   "setupPaperAction": "Write it down",
   "@setupPaperAction": {
     "description": "Button below setupPaperText. Shows what to write on paper, which can also be printed."
+  },
+  "newVaultPlaceTitle": "Where do you want to keep your vault?",
+  "@newVaultPlaceTitle": {
+    "description": "Title of the page after creating a vault. It offers newVaultPlaceCloud, newVaultPlaceHere and newVaultPlaceOther."
+  },
+  "newVaultPlaceLead": "It is encrypted, so only you can open it, wherever it is.",
+  "@newVaultPlaceLead": {
+    "description": "Below newVaultPlaceTitle. \"It\" is the vault."
+  },
+  "newVaultPlaceCloud": "{device, select, phone{This phone and AuthPass Cloud} browser{AuthPass Cloud} other{This computer and AuthPass Cloud}}",
+  "@newVaultPlaceCloud": {
+    "description": "First choice on the page newVaultPlaceTitle. The placeholder device is \"phone\", \"browser\" or \"other\", which is a computer.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "newVaultPlaceCloudHint": "{device, select, phone{Best for most people. If you lose the phone, sign in on a new one and your logins are there.} browser{Best for most people. Sign in on any device and your logins are there.} other{Best for most people. If the computer breaks, sign in on a new one and your logins are there.}}",
+  "@newVaultPlaceCloudHint": {
+    "description": "Below newVaultPlaceCloud. The placeholder device is \"phone\", \"browser\" or \"other\", which is a computer.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "newVaultPlaceHere": "{device, select, phone{Only this phone} browser{Only this browser} other{Only this computer}}",
+  "@newVaultPlaceHere": {
+    "description": "Second choice on the page newVaultPlaceTitle. The placeholder device is \"phone\", \"browser\" or \"other\", which is a computer.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "newVaultPlaceHereHint": "{device, select, phone{No email address needed. If you lose the phone, your logins are gone.} browser{No email address needed. If the data of the browser is deleted, your logins are gone.} other{No email address needed. If the computer breaks, your logins are gone.}}",
+  "@newVaultPlaceHereHint": {
+    "description": "Below newVaultPlaceHere. The placeholder device is \"phone\", \"browser\" or \"other\", which is a computer.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "newVaultPlaceOther": "{device, select, phone{This phone and another cloud} browser{Another cloud} other{This computer and another cloud}}",
+  "@newVaultPlaceOther": {
+    "description": "Third choice on the page newVaultPlaceTitle. The names of the clouds are below it, for example Dropbox. The placeholder device is \"phone\", \"browser\" or \"other\", which is a computer.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
   },
   "placeTitle": "{device, select, phone{If you lose this phone} other{If you lose this computer}}",
   "@placeTitle": {

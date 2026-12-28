@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx/master_password_rating.dart';
+import 'package:authpass/bloc/kdbx/setup_progress.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/bloc/onboarding_progress.dart';
+import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/import/import_into_vault.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -15,6 +18,7 @@ import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/import_passwords_screen.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
+import 'package:authpass/ui/screens/new_vault_place_screen.dart';
 import 'package:authpass/ui/screens/quick_unlock_offer.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/screens/vault/vault_summary.dart';
@@ -685,21 +689,22 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
         }
         unawaited(MasterPasswordRating.rate(vault.kdbxFile, password));
         final navigator = Navigator.of(context);
-        final opened = navigator.pushAndRemoveUntil(
-          MainAppScaffold.route(),
-          (route) => false,
-        );
-        if (offerQuickUnlock) {
-          // The app takes the focus when it appears. The offer has to come
-          // after that, or else the keyboard would act on what it covers.
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (navigator.mounted) {
-              unawaited(
-                navigator.push(QuickUnlockOffer.route(created, _progress)),
-              );
-            }
-          });
-        }
+        final asksForPlace =
+            !AndroidPopupSession.isAutofill &&
+            SetupProgress.isOnlyHere(created) &&
+            context.read<CloudStorageBloc>().availableCloudStorage.isNotEmpty;
+        final app = MainAppScaffold.route();
+        final opened = navigator.pushAndRemoveUntil(app, (route) => false);
+        // The app takes the focus when it appears. The offers have to come
+        // after that, or else the keyboard would act on what they cover.
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          if (offerQuickUnlock && navigator.mounted) {
+            await navigator.push(QuickUnlockOffer.route(created, _progress));
+          }
+          if (asksForPlace) {
+            await _askForPlace(kdbxBloc, created, app);
+          }
+        });
         await opened;
       } on FileExistsException catch (e, stackTrace) {
         _logger.warning('Showing file exists error dialog.', e, stackTrace);
@@ -722,6 +727,23 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
       }
     }
   });
+}
+
+/// Asks where to keep the vault at [source], unless [app] was locked or left
+/// in the meantime.
+Future<void> _askForPlace(
+  KdbxBloc kdbxBloc,
+  FileSource source,
+  Route<void> app,
+) async {
+  final data = await kdbxBloc.appDataBloc.load();
+  final vault = kdbxBloc.fileForFileSource(source);
+  final progress = vault == null
+      ? null
+      : SetupProgress.of(vault, data, autofillOn: null);
+  if (progress != null && app.isCurrent) {
+    await app.navigator?.push(NewVaultPlaceScreen.route(progress));
+  }
 }
 
 /// Tells which passwords will be imported, or that they have to be chosen again.

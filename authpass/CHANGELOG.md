@@ -20,12 +20,15 @@ release notes. Untagged entries go everywhere.
 * [android] AutoFill: always allow a login. Fix dark mode.
 * [linux] Usage statistics include the name of your Linux distribution and desktop. You can turn them off in the settings.
 * [linux] Fix the Snap, which didn't start. It is only for Intel and AMD processors.
+* [linux] Fix opening attachments in the Snap.
 * [linux, macos, windows] New shortcuts for adding an entry, generating a password and copying. The start page lists the most useful ones.
 * [linux, windows] Google Drive works again. You sign in with your browser.
 * [android] Google Drive: choose your vaults again.
 * [ios, linux, macos, windows] Google Drive: AuthPass only gets access to the vaults you choose. On an iPhone, iPad or Mac, choose the vaults you already use once more.
 * [ios, linux, macos, windows] Google Drive: a new vault shows its name, no longer a long ID.
 * [ios, linux, macos, windows] Without a connection, AuthPass says how old the copy of your vault is, and loads the current one later.
+* [ios, linux, macos, windows] Signing out of Dropbox, OneDrive or WebDAV also deletes the saved sign-in.
+* [ios, linux, macos, windows] Attachments you open don't stay on the device unencrypted. AuthPass deletes them after an hour, or at its next start.
 * [linux] Fill logins and one-time codes in Chrome with the AuthPass extension. Needs Chrome from google.com. Not in the Snap or Flatpak.
 * [ios] Create passkeys and sign in with them, in Safari and apps. Needs iOS 17. A new passkey is added to your vault when you open AuthPass next.
 * [ios] AutoFill no longer says at times that it could not read your vaults.

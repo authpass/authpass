@@ -8,6 +8,7 @@ import 'package:authpass/ui/screens/hud.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/key_shape.dart';
 import 'package:authpass/ui/widgets/swipe_to_copy.dart';
+import 'package:authpass/utils/platform.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
@@ -620,6 +621,12 @@ void main() {
       await tester.tap(find.text('codes.txt'));
       await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.text(loc.entryAttachmentOpenActionLabel), findsOneWidget);
+      // Not possible on Linux, where this would only be an error.
+      expect(
+        find.text(loc.entryAttachmentShareActionLabel),
+        AuthPassPlatform.isLinux ? findsNothing : findsOneWidget,
+      );
     });
   });
 

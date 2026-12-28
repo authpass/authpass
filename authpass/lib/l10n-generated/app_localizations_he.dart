@@ -3940,6 +3940,14 @@ class AppLocalizationsHe extends AppLocalizations {
   String get logoutTooltip => 'Logout';
 
   @override
+  String get signOutFailedTitle => 'You are not signed out';
+
+  @override
+  String signOutFailedBody(String storage) {
+    return 'AuthPass could not delete your sign-in to $storage from this device. Please try again.';
+  }
+
+  @override
   String get successfullyDeletedFileCloudStorage =>
       'Successfully deleted file.';
 
@@ -5337,6 +5345,84 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get setupPaperAction => 'Write it down';
+
+  @override
+  String get newVaultPlaceTitle => 'Where do you want to keep your vault?';
+
+  @override
+  String get newVaultPlaceLead =>
+      'It is encrypted, so only you can open it, wherever it is.';
+
+  @override
+  String newVaultPlaceCloud(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'This phone and AuthPass Cloud',
+        'browser': 'AuthPass Cloud',
+        'other': 'This computer and AuthPass Cloud',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String newVaultPlaceCloudHint(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone':
+            'Best for most people. If you lose the phone, sign in on a new one and your logins are there.',
+        'browser':
+            'Best for most people. Sign in on any device and your logins are there.',
+        'other':
+            'Best for most people. If the computer breaks, sign in on a new one and your logins are there.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String newVaultPlaceHere(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'Only this phone',
+        'browser': 'Only this browser',
+        'other': 'Only this computer',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String newVaultPlaceHereHint(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone':
+            'No email address needed. If you lose the phone, your logins are gone.',
+        'browser':
+            'No email address needed. If the data of the browser is deleted, your logins are gone.',
+        'other':
+            'No email address needed. If the computer breaks, your logins are gone.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String newVaultPlaceOther(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'This phone and another cloud',
+        'browser': 'Another cloud',
+        'other': 'This computer and another cloud',
+      },
+    );
+    return '$_temp0';
+  }
 
   @override
   String placeTitle(String device) {

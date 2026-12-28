@@ -6369,6 +6369,18 @@ abstract class AppLocalizations {
   /// **'Logout'**
   String get logoutTooltip;
 
+  /// Title of the message shown if signing out of a cloud storage didn't work.
+  ///
+  /// In en, this message translates to:
+  /// **'You are not signed out'**
+  String get signOutFailedTitle;
+
+  /// Message shown if signing out of a cloud storage didn't work, for example because the password store of the computer is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass could not delete your sign-in to {storage} from this device. Please try again.'**
+  String signOutFailedBody(String storage);
+
   /// deleted file from cloud storage.
   ///
   /// In en, this message translates to:
@@ -8348,6 +8360,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Write it down'**
   String get setupPaperAction;
+
+  /// Title of the page after creating a vault. It offers newVaultPlaceCloud, newVaultPlaceHere and newVaultPlaceOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Where do you want to keep your vault?'**
+  String get newVaultPlaceTitle;
+
+  /// Below newVaultPlaceTitle. "It" is the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'It is encrypted, so only you can open it, wherever it is.'**
+  String get newVaultPlaceLead;
+
+  /// First choice on the page newVaultPlaceTitle. The placeholder device is "phone", "browser" or "other", which is a computer.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{This phone and AuthPass Cloud} browser{AuthPass Cloud} other{This computer and AuthPass Cloud}}'**
+  String newVaultPlaceCloud(String device);
+
+  /// Below newVaultPlaceCloud. The placeholder device is "phone", "browser" or "other", which is a computer.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{Best for most people. If you lose the phone, sign in on a new one and your logins are there.} browser{Best for most people. Sign in on any device and your logins are there.} other{Best for most people. If the computer breaks, sign in on a new one and your logins are there.}}'**
+  String newVaultPlaceCloudHint(String device);
+
+  /// Second choice on the page newVaultPlaceTitle. The placeholder device is "phone", "browser" or "other", which is a computer.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{Only this phone} browser{Only this browser} other{Only this computer}}'**
+  String newVaultPlaceHere(String device);
+
+  /// Below newVaultPlaceHere. The placeholder device is "phone", "browser" or "other", which is a computer.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{No email address needed. If you lose the phone, your logins are gone.} browser{No email address needed. If the data of the browser is deleted, your logins are gone.} other{No email address needed. If the computer breaks, your logins are gone.}}'**
+  String newVaultPlaceHereHint(String device);
+
+  /// Third choice on the page newVaultPlaceTitle. The names of the clouds are below it, for example Dropbox. The placeholder device is "phone", "browser" or "other", which is a computer.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{This phone and another cloud} browser{Another cloud} other{This computer and another cloud}}'**
+  String newVaultPlaceOther(String device);
 
   /// Title of a page which suggests to keep the vault in AuthPass Cloud, too. The placeholder device is "phone" or "other", which is a computer.
   ///
