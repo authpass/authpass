@@ -30,6 +30,8 @@ struct OpenVaults: Equatable {
   /// Whether any database is open, also one which cannot take a passkey.
   let isOpen: Bool
   let vaults: [OpenVault]
+  /// Several are open, even if only one can take a passkey right now.
+  var hasToAsk = false
 
   static let none = OpenVaults(isOpen: false, vaults: [])
 }
@@ -114,7 +116,7 @@ final class NewPasskeyModel: ObservableObject {
 
   /// Waits until a database can take the passkey.
   func start() async {
-    var hadToWait = false
+    var hasToShowForm = false
     await run { [self] in
       content = .working
       guard passkey.algorithms.contains(NewPasskey.algorithm) else {
@@ -139,19 +141,22 @@ final class NewPasskeyModel: ObservableObject {
         if isFinished { return }
         if !open.vaults.isEmpty {
           vaults = open.vaults
+          if open.hasToAsk { hasToShowForm = true }
           vault = vaults.first { $0.id == vault?.id } ?? vaults[0]
           content = .form
           return
         }
         content = .waiting(isOpen: open.isOpen)
-        hadToWait = true
+        hasToShowForm = true
         await pause()
         if isFinished { return }
       }
     }
     // Nothing to choose, and the user has just chosen AuthPass. After a wait
-    // the user may still be in the other window, so do not surprise them.
-    if content == .form, vaults.count == 1, !hadToWait {
+    // the user may still be in the other window, so do not surprise them. If
+    // another database is open too, this one may not be the one they expect.
+    // AutoFill rule: passkey-vault (docs/autofill/rules.md)
+    if content == .form, vaults.count == 1, !hasToShowForm {
       await create()
     }
   }

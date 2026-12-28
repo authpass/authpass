@@ -71,6 +71,39 @@ void main() {
     expect(passkeys.map((e) => e['user']), ['jane', 'entry user']);
   });
 
+  test('a protected username stays in the vault', () async {
+    KdbxEntry secret(String title) => add(title)
+      ..setString(KdbxKeyCommon.USER_NAME, ProtectedValue.fromString('hidden'))
+      ..setString(KdbxKeyCommon.URL, PlainValue('https://example.com'))
+      ..setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString('made up'));
+    secret('Shop');
+    secret('').setString(
+      KdbxKeyCommon.TITLE,
+      ProtectedValue.fromString('hidden title'),
+    );
+    // The passkey has a name of its own.
+    KdbxPasskey.write(secret('Named'), generatePasskey());
+    KdbxPasskey.write(secret('Unnamed'), generatePasskey(username: ''));
+    final own = add('Own');
+    KdbxPasskey.write(own, generatePasskey());
+    own.setString(KdbxPasskey.username, ProtectedValue.fromString('hidden'));
+    final untitled = add('');
+    KdbxPasskey.write(untitled, generatePasskey());
+    untitled.setString(
+      KdbxPasskey.legacyUsername,
+      ProtectedValue.fromString('hidden'),
+    );
+    final sent = await publish();
+    List<Object?> users(String kind) => [
+      for (final row in sent[kind]! as List<Object?>) ...[
+        (row! as Map<Object?, Object?>)['user'],
+      ],
+    ];
+    expect(users('identities'), ['Shop', 'example.com', 'Named', 'Unnamed']);
+    expect(users('passkeys'), ['jane', 'Unnamed', 'Own', 'example.com']);
+    expect('$sent', isNot(contains('hidden')));
+  });
+
   test('deleted and damaged passkeys are not offered', () async {
     final deleted = add('Deleted');
     KdbxPasskey.write(deleted, generatePasskey());

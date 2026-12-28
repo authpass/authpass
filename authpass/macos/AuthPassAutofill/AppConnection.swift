@@ -42,7 +42,7 @@ final class AppConnection: PasskeySaver {
       vaults: rows.compactMap { row in
         guard let id = row["id"] as? String, let name = row["name"] as? String else { return nil }
         return OpenVault(id: id, name: name)
-      })
+      }, hasToAsk: answer["choose"] as? Bool ?? false)
   }
 
   func create(_ passkey: NewPasskey, in vault: OpenVault) async throws -> NewPasskeyAnswer {

@@ -161,7 +161,7 @@ class AutofillVaultService {
           (entry) => {
             'uuid': entry.uuid.uuid,
             'label': entry.label,
-            'username': entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
+            'username': entry.shownUsername,
             'url': entry.getString(KdbxKeyCommon.URL)?.getText(),
           },
         )
@@ -365,7 +365,9 @@ class AutofillVaultService {
     'fileName': candidate.fileName,
     'uuid': candidate.entry.uuid.uuid,
     'label': candidate.entry.label,
-    'username': candidate.entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
+    'username': candidate.entry.shownUsername,
+    // The window must not say that there is none.
+    if (candidate.entry.hasHiddenUsername) ...{'usernameHidden': true},
     'quality': _matcher.matchBest(requests, candidate.entry.autofillUrls)?.name,
   };
 
@@ -449,9 +451,10 @@ class AutofillVaultService {
         'fileName': candidate.fileName,
         'uuid': candidate.entry.uuid.uuid,
         'label': candidate.entry.label,
-        'username': passkey.username.isNotEmpty
-            ? passkey.username
-            : candidate.entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
+        'username': KdbxPasskey.shownUsername(candidate.entry),
+        if (KdbxPasskey.hasHiddenUsername(candidate.entry)) ...{
+          'usernameHidden': true,
+        },
         'credentialId': passkey.credentialId,
       },
     ],
@@ -531,11 +534,13 @@ class AutofillVaultService {
         if (!request.isSameAccount(passkey)) {
           continue;
         }
-        if (!KdbxPasskey.isRetry(
-          candidate.entry,
-          origin: _createdAt,
-          now: DateTime.now(),
-        )) {
+        // AutoFill rule: passkey-retry (docs/autofill/rules.md)
+        if (candidate.fileUuid != args['fileUuid'] ||
+            !KdbxPasskey.isRetry(
+              candidate.entry,
+              origin: _createdAt,
+              now: DateTime.now(),
+            )) {
           throw PlatformException(code: AutofillErrors.exists);
         }
         return await _created(passkey, candidate.fileUuid, candidate.entry);

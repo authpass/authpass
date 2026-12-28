@@ -35,12 +35,13 @@ Saving is stricter: a field called "passcode" gets filled, but never saved.
 
 **Never show a title or username that is protected in the vault.** Whoever
 protected it doesn't want to see it in a list, and suggestions appear outside of
-AuthPass. Show another name instead, for example the website.
+AuthPass. Show another name instead, for example the website, and never say that
+there is no username.
 
 | Platform | State |
 | --- | --- |
 | Android | Follows it for logins, passkeys and saving. |
-| iPhone, Mac | Titles are fine. **Gap:** `AutofillIdentities.publish` gives a protected username to the system, which shows it as a suggestion. The list of the extension shows it too, from `autofill_module`. |
+| iPhone, Mac | Follows it, in the suggestions of the system and in the list of the extension. Searching the list still finds an entry by its protected username. |
 | Chrome | Doesn't offer logins with a protected username. **Gap:** `PasskeyMatch` shows a protected title or username of a passkey. |
 
 ## passkey-vault
@@ -53,7 +54,7 @@ one, for example a shared vault.
 | --- | --- |
 | Android | Follows it. It asks, even if only one vault is left. |
 | iPhone | Follows it. A tap on the name of the vault is always needed. |
-| Mac | **Gap:** with one vault left, it saves there after Touch ID, without naming it. With several, one is chosen in advance, but visible. |
+| Mac | Follows it. A form names the vault, even if only one is left. With several, one is chosen in advance, but visible. |
 | Chrome | **Gap:** with one vault left, it saves there without naming it. |
 
 ## passkey-retry
@@ -65,4 +66,4 @@ answer. If the passkey is in another vault, say that it exists.
 | Platform | State |
 | --- | --- |
 | Android, Mac, Chrome | Follow it, in `OpenPasskeys.create`. |
-| iPhone | **Gap:** `_createPasskey` in `autofill_module` returns the passkey from any vault. |
+| iPhone | Follows it, in `_createPasskey` of `autofill_module`. |
