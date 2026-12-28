@@ -85,6 +85,7 @@ that steps are counted, and has a button to turn it off.
 | typeWords | Typing them once |
 | ownPassword | Choosing an own password instead |
 | quickUnlock | Offer to unlock with biometrics. For an own password it is a switch, so it has no `seen` |
+| newVaultPlace | Where to keep the new vault: `cloud`, `other`, or `later` for only on this device. Not counted if no storage is available |
 | firstLogin | Suggestion to save a first login |
 | autofill | Suggestion to turn on AutoFill |
 | loginForm | The short form for the first login. `other` is the form with all fields |
@@ -125,7 +126,8 @@ which is done by then. Compare those with `opened`, not with the vaults
 created: the rest did not come back. There, `practise` is who typed the master
 password at least once when it was time, on that page or to unlock.
 
-For AuthPass Cloud, the way is `placeChoice` cloud, `cloudEmail` done,
+For AuthPass Cloud, the way is `newVaultPlace` cloud, or later
+`placeChoice` cloud, then `cloudEmail` done,
 `cloudLink` done and `placeSaved` cloud. On `cloudEmail`, `done` means that the
 link was sent. On `cloudLink`, it means that it was opened, and `changed` that
 somebody went back for another address. The address is never part of an event.

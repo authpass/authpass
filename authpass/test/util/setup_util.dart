@@ -107,7 +107,9 @@ class SetupBloc extends KdbxBloc {
   }
 
   final RecordingQuickUnlock quickUnlock;
-  late final UpgradeFileSource source;
+
+  /// What creating a vault returns.
+  late FileSource source;
 
   /// Whether there is a file with every name already.
   bool exists = false;
