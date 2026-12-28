@@ -461,6 +461,8 @@ class OpenedKdbxFiles {
 
   bool containsKey(FileSource file) => _files.containsKey(file);
 
+  bool isOpen(KdbxFile file) => values.any((it) => it.kdbxFile == file);
+
   //  Map<K2, V2> map<K2, V2>(
   //          MapEntry<K2, V2> Function(FileSource key, KdbxOpenedFile value) f) =>
   //      _files.map(f);
