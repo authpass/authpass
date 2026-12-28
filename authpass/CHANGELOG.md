@@ -38,8 +38,8 @@ notes for Android and Windows short:
 * [ios, linux, macos] Without a connection, AuthPass says how old the copy of your vault is, and loads the current one later.
 * [windows] Without a connection, AuthPass says how old the copy of your vault is.
 * [ios, linux, macos] The copy also opens if you are signed out or your storage has a problem.
-* [ios, linux, macos] OneDrive, Dropbox, WebDAV: AuthPass asks you to sign in again when your sign-in has expired.
-* [windows] Dropbox, WebDAV: AuthPass asks you to sign in again when your sign-in has expired.
+* [ios, macos] OneDrive, Dropbox, WebDAV: AuthPass asks you to sign in again when your sign-in has expired.
+* [linux, windows] Dropbox, WebDAV: AuthPass asks you to sign in again when your sign-in has expired.
 * [ios, linux, macos] Signing in to AuthPass Cloud notices typos in your email address, and says when you can ask for another email.
 * [ios, linux, macos, web] Your AuthPass Cloud account is in the settings: your address, your vaults, your mail, signing out and deleting the account.
 * [ios, linux, macos, web] Sign in to AuthPass Cloud with a code from an email. On a phone or a Mac, a tap on its link does the same.
@@ -52,7 +52,8 @@ notes for Android and Windows short:
 * [ios, linux, macos, web] Before your first mail address, AuthPass says how mail differs from your vault.
 * [ios, linux, macos, web] Your vault in AuthPass Cloud opens right after you sign in. If you have several, you choose from a short list.
 * [ios, linux, macos, web] If AuthPass Cloud already has a vault, AuthPass asks before it saves a second one there.
-* [ios, linux, macos] Signing out of Dropbox, OneDrive or WebDAV also deletes the saved sign-in.
+* [ios, macos] Signing out of Dropbox, OneDrive or WebDAV also deletes the saved sign-in.
+* [linux] Signing out of Dropbox or WebDAV also deletes the saved sign-in.
 * [ios, linux, macos, web] Attachments in AuthPass Cloud open on every device, also if the setting for them is off there.
 * [ios, linux, macos, web] AuthPass Cloud no longer gets the names of new attachments.
 * [ios, linux, macos, web] See your attachments in AuthPass Cloud, and delete those you no longer need.
