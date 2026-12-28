@@ -10,6 +10,7 @@ import 'package:authpass/autofill/windows_passkeys.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/cloud_code.dart';
 import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
@@ -30,6 +31,7 @@ import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
+import 'package:authpass/ui/screens/cloud/cloud_link_screen.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/screens/preferences.dart';
@@ -41,6 +43,7 @@ import 'package:authpass/ui/widgets/savefile/save_csv_export.dart';
 import 'package:authpass/ui/widgets/utils/old_material_bridge.dart';
 import 'package:authpass/ui/widgets/windows_passkey_layer.dart';
 import 'package:authpass/utils/cache_manager.dart';
+import 'package:authpass/utils/cloud_links.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/diac_utils.dart';
 import 'package:authpass/utils/dialog_utils.dart';
@@ -364,6 +367,9 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   late final AppLifecycleListener _lifecycleListener;
   AndroidEngineProbe? _engineProbe;
   AndroidPopupSession? _popup;
+
+  /// The language of AuthPass, once it shows something.
+  String? _languageTag;
   MacPasskeys? _macPasskeys;
   WindowsPasskeys? _windowsPasskeys;
   late final _waitingPasskeys = WaitingPasskeys(
@@ -499,6 +505,11 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         unawaited(_waitingPasskeys.resume());
         unawaited(_showAutofillSettings());
         unawaited(_deps.analytics.collectAutofillOutcomes());
+        unawaited(
+          _navigatorKey?.currentContext
+              ?.read<AuthPassCloudBloc>()
+              .checkSignIn(),
+        );
         if (!AndroidPopupSession.isAutofill) {
           // Its timer stands still while the app or the device sleeps.
           unawaited(PathUtils().deleteOldTempFiles());
@@ -550,17 +561,76 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
     }
   }
 
+  /// Returns whether it is a link from an email for signing in.
+  bool _takeCloudLink(Uri uri) {
+    final link = CloudSignInLink.parse(uri);
+    if (link != null) {
+      unawaited(_openCloudLink(link));
+    }
+    return link != null;
+  }
+
+  /// Somebody said on another device that this one was lost. From now on, only
+  /// the master password opens the vaults.
+  Future<void> _lockLostDevice() async {
+    await _deps.kdbxBloc.closeAllFiles(clearQuickUnlock: true);
+    // This can happen before there is anything on the screen.
+    unawaited(_tellAboutLostDevice());
+  }
+
+  Future<void> _tellAboutLostDevice() async {
+    final context = await _firstContext();
+    if (context == null || !context.mounted) {
+      return;
+    }
+    unawaited(SelectFileScreen.navigate(context));
+    final loc = AppLocalizations.of(context);
+    await DialogUtils.showUntilClosed(
+      Navigator.of(context),
+      title: loc.cloudLostTitle,
+      text: loc.cloudLostText,
+      routeAppend: 'cloudLost',
+    );
+  }
+
+  /// Waits a moment for the navigator, as AuthPass can have just started.
+  Future<BuildContext?> _firstContext() async {
+    for (var i = 0; i < 100; i++) {
+      final context = _navigatorKey?.currentContext;
+      if (context != null && context.mounted) {
+        return context;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    return null;
+  }
+
+  /// The link can also be what starts AuthPass.
+  Future<void> _openCloudLink(CloudSignInLink link) async {
+    final context = await _firstContext();
+    if (context == null || !context.mounted) {
+      _logger.warning('Giving up on a link.');
+      return;
+    }
+    if (!context.read<AuthPassCloudBloc>().handOver(link)) {
+      await Navigator.of(context).push(CloudLinkScreen.route(link));
+    }
+  }
+
   FilePickerState _initFilePickerState() {
     // file picker writable currently has only ios, android, macos support.
     if (AuthPassPlatform.isIOS ||
         AuthPassPlatform.isAndroid ||
         AuthPassPlatform.isMacOS) {
       _logger.fine('Register FilePickerWritable listeners.');
+      if (AuthPassPlatform.isIOS) {
+        unawaited(CloudLinks().listen(_takeCloudLink));
+      }
       return FilePickerWritable().init()
         ..registerUriHandler((uri) {
           // It can contain the code of a cloud storage sign-in.
           _logger.fine('we have received a uri');
-          return false;
+          return _takeCloudLink(uri);
         })
         ..registerFileOpenHandler((fileInfo, file) async {
           _logger.fine('got a new fileInfo: $fileInfo');
@@ -647,6 +717,9 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
             final bloc = AuthPassCloudBloc(
               env: _deps.env,
               featureFlags: featureFlags,
+              language: () => _languageTag,
+              // What AutoFill opens can't change what AuthPass has stored.
+              onLost: AndroidPopupSession.isAutofill ? null : _lockLostDevice,
             );
 
             _deps.cloudStorageBloc.availableCloudStorage
@@ -693,6 +766,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
           final mq = MediaQuery.of(context);
           final locale = Localizations.localeOf(context);
           final localizations = AppLocalizations.of(context);
+          _languageTag = locale.toLanguageTag();
           _popup?.localizations = localizations;
           final Widget ret = OldMaterialBridge(
             child: MultiProvider(

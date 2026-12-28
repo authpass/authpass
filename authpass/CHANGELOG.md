@@ -37,7 +37,8 @@ Google Play allows 500 characters, so keep the notes for Android short:
 * [ios, linux, macos, windows] OneDrive, Dropbox, WebDAV: AuthPass asks you to sign in again when your sign-in has expired.
 * [ios, linux, macos, windows] Signing in to AuthPass Cloud notices typos in your email address, and says when you can ask for another email.
 * [ios, linux, macos, web, windows] Your AuthPass Cloud account is in the settings: your address, your vaults, your mail, signing out and deleting the account.
-* [ios, linux, macos, web, windows] See which devices are signed in to your AuthPass Cloud account, and sign them out.
+* [ios, linux, macos, web, windows] Sign in to AuthPass Cloud with a code from an email. On a phone or a Mac, a tap on its link does the same.
+* [ios, linux, macos, web, windows] See which devices are signed in to your AuthPass Cloud account, and sign them out. One you lost then asks for the master password again.
 * [ios, linux, macos, web, windows] A vault which is in another AuthPass Cloud account says whose it is, and leads to signing in there. Its copy on your device still opens.
 * [ios, linux, macos, web, windows] AuthPass remembers the email address of your AuthPass Cloud account, so you don't type it again after signing out.
 * [ios, linux, macos, web, windows] Before your first mail address, AuthPass says how mail differs from your vault.

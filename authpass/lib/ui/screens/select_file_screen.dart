@@ -23,6 +23,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
+import 'package:authpass/ui/screens/cloud/cloud_link_screen.dart';
 import 'package:authpass/ui/screens/cloud/cloud_other_account.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
@@ -54,13 +55,15 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 
 final _logger = Logger('authpass.select_file_screen');
 
-/// Shows [list] instead of the chooser of [context]. A page which Android asked
-/// for meanwhile stays on top.
+/// Shows [list] instead of the chooser of [context]. A page which Android or a
+/// link asked for meanwhile stays on top.
 @visibleForTesting
 void showInsteadOfChooser(BuildContext context, Route<void> list) {
   final navigator = Navigator.of(context);
   final chooser = ModalRoute.of(context);
-  if (chooser != null && (PreferencesScreen.fromSystem?.isActive ?? false)) {
+  if (chooser != null &&
+      ((PreferencesScreen.fromSystem?.isActive ?? false) ||
+          (CloudLinkScreen.last?.isActive ?? false))) {
     navigator.replace<void>(oldRoute: chooser, newRoute: list);
     return;
   }

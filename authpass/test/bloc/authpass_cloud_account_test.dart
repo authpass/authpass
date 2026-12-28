@@ -230,7 +230,11 @@ void main() {
     for (final status in [401, 404]) {
       test('is over if the server answers with $status', () async {
         storedToken = token(confirmed: true);
-        responses = {signOutPath: http.Response('', status)};
+        responses = {
+          signOutPath: http.Response('', status),
+          // It says the same if it never knew the key.
+          '/user/device/ended': http.Response('', status),
+        };
         await withBloc((bloc) async {
           await bloc.client;
           await bloc.clearToken();
@@ -740,6 +744,8 @@ void main() {
       confirmed = {'synthetic'};
       sent = 0;
       server = (request) => switch (request.url.path) {
+        // From before there were codes.
+        '/user/signin' => http.Response('', 404),
         '/user/register' => ok({
           'userUuid': '00000000-0000-4000-8000-000000000001',
           'authToken': 'new ${++sent}'.replaceAll(' ', '-'),
