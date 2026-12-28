@@ -34,14 +34,15 @@ jobs:
           FLT=~/deps/flutter/bin/flutter
           $FLT config --enable-windows-desktop
           $FLT build windows -t lib/env/development.dart --release
-          $FLT pub run msix:build --version 1.0.0.0
+          version=$(_tools/windows/package-version.sh 2.0.0 1)
+          $FLT pub run msix:build --version "$version"
           $FLT pub run _tools/windows/passkeys/manifest.dart \
             build/windows/x64/runner/Release/AppxManifest.xml
           cat build/windows/x64/runner/Release/AppxManifest.xml
           # Packing has to keep the entry. It removes the files it needed, and
           # check.ps1 packs them again to sign the package.
           cp -r build/windows/x64/runner/Release build/unpacked
-          $FLT pub run msix:pack --version 1.0.0.0
+          $FLT pub run msix:pack --version "$version"
           # The tar of Windows reads zip files, the one of Git doesn't.
           /c/Windows/System32/tar.exe -xOf \
             build/windows/x64/runner/Release/authpass.msix \

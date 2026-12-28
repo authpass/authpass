@@ -301,11 +301,12 @@ case "${flavor}" in
         git checkout -- pubspec.lock
         outputdir="build/windows/x64/runner/Release"
 
+        package_version=$(_tools/windows/package-version.sh "${version}" "${buildnumber}")
         # msix:create does both at once, but can't declare the passkey provider.
-        $FLT pub run msix:build --version "${version}.0"
+        $FLT pub run msix:build --version "${package_version}"
         $FLT pub run _tools/windows/passkeys/manifest.dart \
           "${outputdir}/AppxManifest.xml"
-        $FLT pub run msix:pack --version "${version}.0"
+        $FLT pub run msix:pack --version "${package_version}"
 
         outputfilename="authpass-${version}_${buildnumber}.msix"
         outputpath="${outputdir}/${outputfilename}"
