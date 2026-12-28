@@ -178,8 +178,12 @@ openApp.onclick = async () => {
     return waitForPairing();
   }
   openApp.disabled = true;
+  // The click can also be what brings somebody back to this page, which may
+  // already show the code before AuthPass answers here.
+  const mine = turn;
   try {
     const { run } = await chrome.runtime.sendNativeMessage('app.authpass.demo', { open: 'pairing' });
+    if (mine !== turn) return;
     if (typeof run !== 'string') throw Error();
     openApp.hidden = button.hidden = true;
     show('setup', 'Set up autofill', 'Choose Pair Chrome in AuthPass',
@@ -187,7 +191,9 @@ openApp.onclick = async () => {
     void waitForPairing();
   } catch {
     // Somebody may have closed it since the last look.
-    if (!await running()) return restore();
+    const open = await running();
+    if (mine !== turn) return;
+    if (!open) return restore();
     // Older versions can't, and others not while they ask something.
     openApp.hidden = true;
     show('setup', 'Set up autofill', 'Continue in AuthPass',

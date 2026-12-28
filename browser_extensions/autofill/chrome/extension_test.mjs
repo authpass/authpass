@@ -1197,6 +1197,25 @@ test('the pairing page opens AuthPass and waits for somebody to start pairing th
   assert(start.sent.includes('run,commitment,signing,box'));
   waiting = false;
 
+  // The click that brings somebody back can land on the button. The code stays,
+  // whatever AuthPass answers, and nothing keeps waiting.
+  for (const answer of [() => ({ run }), closed]) {
+    let reply;
+    const both = await open('win', message => message.open
+      ? new Promise(resolve => { reply = resolve; }).then(answer) : app(message));
+    waiting = true;
+    await both.click('#open');
+    await both.focus();
+    assert.equal(both.title(), 'Try pairing again');
+    reply();
+    both.sent.length = 0;
+    await both.second();
+    await both.second();
+    assert.equal(both.title(), 'Try pairing again');
+    assert(!both.sent.includes('discover,pairing'));
+    waiting = false;
+  }
+
   // Somebody can close AuthPass while the page is open.
   for (const [os, link] of [['win', false], ['mac', true]]) {
     let alive = true;
