@@ -1094,7 +1094,8 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
       if (reason == OfflineReason.noAccess) ...[
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: TextButton(
+          child: LinkButton(
+            padding: EdgeInsets.zero,
             onPressed: _loadingFile == null && !_isRegaining
                 ? () => _regainAccess(source)
                 : null,
