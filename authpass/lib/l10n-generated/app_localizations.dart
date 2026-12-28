@@ -4643,6 +4643,24 @@ abstract class AppLocalizations {
   /// **'The master password stays the current one.'**
   String get rollbackMasterPassword;
 
+  /// Warning before the vault goes back, if it keeps no older versions of entries.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} loses its passkey for good.'**
+  String rollbackLosesPasskeyForGood(String name);
+
+  /// Warning before the vault goes back, if it keeps no older versions of entries.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} loses its one-time code (TOTP) for good.'**
+  String rollbackLosesCodeForGood(String name);
+
+  /// Below what changes if the vault goes back, in place of rollbackNothingLost.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault keeps no older versions. You can undo this only until you lock it.'**
+  String get rollbackNoVersions;
+
   /// Below what changes if the vault goes back.
   ///
   /// In en, this message translates to:

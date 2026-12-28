@@ -40,6 +40,10 @@ class _RollbackSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!context.watch<OpenedKdbxFiles>().isOpen(rollback.file)) {
+      // This can still be there for a moment after the vault was locked.
+      return const SizedBox.shrink();
+    }
     final words = EventWords.of(context);
     final loc = words.loc;
     final theme = Theme.of(context);
@@ -55,7 +59,7 @@ class _RollbackSheet extends StatelessWidget {
         loc.rollbackDeletedForGood(rollback.deletedForGood),
       ],
       if (rollback.isMasterPasswordNewer) ...[loc.rollbackMasterPassword],
-      loc.rollbackNothingLost,
+      rollback.keepsVersions ? loc.rollbackNothingLost : loc.rollbackNoVersions,
     ];
     return Column(
       children: [
@@ -92,9 +96,10 @@ class _RollbackSheet extends StatelessWidget {
                 for (final object in rollback.trashed) ...[
                   (
                     object: object,
-                    detail: switch (object.parent) {
-                      final parent? => words.groupName(parent),
-                      null => null,
+                    detail: switch (object) {
+                      KdbxGroup() => GroupActions.contentsOf(loc, object),
+                      KdbxObject(:final parent?) => words.groupName(parent),
+                      _ => null,
                     },
                   ),
                 ],
@@ -152,9 +157,15 @@ class _RollbackSheet extends StatelessWidget {
       PasskeyPart() =>
         isOlder
             ? loc.rollbackOlderPasskey(name)
-            : loc.rollbackLosesPasskey(name),
+            : rollback.keepsVersions
+            ? loc.rollbackLosesPasskey(name)
+            : loc.rollbackLosesPasskeyForGood(name),
       CodePart() =>
-        isOlder ? loc.rollbackOlderCode(name) : loc.rollbackLosesCode(name),
+        isOlder
+            ? loc.rollbackOlderCode(name)
+            : rollback.keepsVersions
+            ? loc.rollbackLosesCode(name)
+            : loc.rollbackLosesCodeForGood(name),
       _ => null,
     };
   }

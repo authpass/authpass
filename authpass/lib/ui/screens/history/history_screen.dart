@@ -35,7 +35,9 @@ class _HistoryBuilder extends StatefulWidget {
 }
 
 class _HistoryBuilderState extends State<_HistoryBuilder> {
-  late VaultHistory _history;
+  /// Null if the vault changed since it was read. Taking a vault back changes
+  /// many entries at once, and reading all of them each time takes too long.
+  VaultHistory? _history;
   StreamSubscription<void>? _changes;
 
   @override
@@ -49,7 +51,7 @@ class _HistoryBuilderState extends State<_HistoryBuilder> {
     super.didChangeDependencies();
     // It changes without a new file when another device changed the vault.
     context.watch<OpenedKdbxFiles>();
-    _history = VaultHistory.of(widget.file);
+    _history = null;
   }
 
   @override
@@ -58,13 +60,13 @@ class _HistoryBuilderState extends State<_HistoryBuilder> {
     if (oldWidget.file != widget.file) {
       _changes?.cancel();
       _listen();
-      _history = VaultHistory.of(widget.file);
+      _history = null;
     }
   }
 
   void _listen() {
     _changes = widget.file.dirtyObjectsChanged.listen(
-      (_) => setState(() => _history = VaultHistory.of(widget.file)),
+      (_) => setState(() => _history = null),
     );
   }
 
@@ -75,7 +77,11 @@ class _HistoryBuilderState extends State<_HistoryBuilder> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(context, _history);
+  Widget build(BuildContext context) =>
+      context.watch<OpenedKdbxFiles>().isOpen(widget.file)
+      ? widget.builder(context, _history ??= VaultHistory.of(widget.file))
+      // This page can still be there for a moment after the vault was locked.
+      : const SizedBox.shrink();
 }
 
 class _SaveButton extends StatelessWidget {

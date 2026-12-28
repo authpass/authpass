@@ -321,7 +321,9 @@ class PlacesList extends StatelessWidget {
   ) sync* {
     for (final group in _shownIn(navigation, parent)) {
       // The trash is the last one.
-      if (group == group.file.recycleBin && !readOnly) {
+      if (group == group.file.recycleBin &&
+          group.parent == group.file.body.rootGroup &&
+          !readOnly) {
         yield _historyTile(context, navigation, group.file, level);
       }
       yield KeyedSubtree(

@@ -86,6 +86,7 @@ class _EarlierValuesState extends State<EarlierValues> {
         label: isRecent && !_isOpen
             ? loc.earlierPasswordUntil(until)
             : loc.earlierUntil(until),
+        entry: widget.entry,
         version: value.version,
         part: widget.part,
         codeSince: value.since,

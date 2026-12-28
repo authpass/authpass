@@ -1,3 +1,6 @@
+import 'dart:typed_data';
+
+import 'package:authpass/bloc/kdbx/entry_versions.dart';
 import 'package:authpass/bloc/kdbx/tree_change.dart';
 import 'package:authpass/bloc/kdbx/vault_rollback.dart';
 import 'package:clock/clock.dart';
@@ -120,6 +123,80 @@ void main() {
     expect(bank.parent, work);
     expect(mail.isInRecycleBin(), isFalse);
     expect(before(4).isEmpty, isTrue);
+  });
+
+  test('an older expiry date gets saved', () {
+    final bank = at(1, () => add(work, 'Bank'));
+    at(2, () {
+      bank.modify(() {
+        bank.times.expires.set(true);
+        bank.times.expiryTime.set(day(100));
+      });
+    });
+    expect(before(2).values.single.parts, const [ExpiryPart()]);
+    withClock(Clock.fixed(day(3)), () => before(2).apply());
+    expect(ExpiryPart.of(bank), isNull);
+    expect(bank.isDirty, isTrue);
+    expect(ExpiryPart.of(bank.history.last), day(100));
+  });
+
+  test('an older icon comes back, and the newer one with undo', () {
+    final bank = at(1, () => add(work, 'Bank'));
+    final picture = KdbxCustomIcon(
+      uuid: KdbxUuid.random(),
+      data: Uint8List.fromList([1, 2, 3]),
+    );
+    at(2, () => bank.customIcon = picture);
+    final change = at(3, () => before(2).apply());
+    expect(bank.customIcon, isNull);
+    expect(at(4, change.undo), isTrue);
+    expect(bank.customIcon?.uuid, picture.uuid);
+
+    at(5, () => bank.customIcon = null);
+    at(6, () => bank.icon.set(KdbxIcon.Star));
+    expect(before(6).values.single.parts, const [IconPart()]);
+  });
+
+  test('new groups go to the trash with what is in them', () {
+    final bank = at(1, () => add(work, 'Bank'));
+    final (import, inner) = at(3, () {
+      final import = file.createGroup(parent: root, name: 'Import');
+      final inner = file.createGroup(parent: import, name: 'Inner');
+      add(inner, 'Shop');
+      return (import, inner);
+    });
+    expect(before(2).trashed, [import]);
+
+    // What is older leaves first.
+    at(4, () => TreeChange.move([bank], inner));
+    expect(before(2).trashed, [import]);
+    final change = at(5, () => before(2).apply());
+    expect(bank.parent, work);
+    expect(import.isInRecycleBin(), isTrue);
+    expect(at(6, change.undo), isTrue);
+    expect(bank.parent, inner);
+    expect(import.parent, root);
+  });
+
+  test('nothing goes to the trash without a proof', () {
+    file.body.meta.historyMaxItems.set(0);
+    final bank = at(1, () => add(work, 'Bank'));
+    final change = at(5, () => TreeChange.trash([bank]));
+    at(6, change.undo);
+    expect(before(4).isEmpty, isTrue);
+    expect(before(4).keepsVersions, isFalse);
+  });
+
+  test('keeps each version only once', () {
+    final bank = at(1, () => add(work, 'Bank'));
+    at(2, () => setPassword(bank, 'second'));
+    withClock(Clock.fixed(day(3)), () {
+      TreeChange.move([bank], museum);
+      TreeChange.useAgain(bank, bank.versions.first, const [
+        FieldPart(KdbxKeyCommon.PASSWORD),
+      ]);
+    });
+    expect(bank.versions.map(password), ['first', 'second', 'first']);
   });
 
   test('keeping a move costs no older version', () {

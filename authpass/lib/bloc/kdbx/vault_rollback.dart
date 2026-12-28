@@ -50,6 +50,9 @@ class VaultRollback {
   /// The master password stays the current one.
   bool isMasterPasswordNewer = false;
 
+  /// Whether what is replaced stays in the vault as an older version.
+  bool get keepsVersions => file.body.meta.historyMaxItems.get() != 0;
+
   bool get isEmpty =>
       restored.isEmpty && moved.isEmpty && trashed.isEmpty && values.isEmpty;
 
@@ -68,8 +71,13 @@ class VaultRollback {
     final groups = {
       for (final group in root.getAllGroups()) ...{group.uuid: group},
     };
-    // Where groups go, as other objects can be in there.
+    final entries = [
+      for (final group in groups.values) ...[...group.entries],
+    ];
+    // Where things go. Something else can be in there.
     final targets = <KdbxObject, KdbxGroup>{};
+
+    bool isNew(KdbxObject object) => _isSince(object.times.creationTime.get());
 
     bool endsInTrash(KdbxObject object) {
       var steps = groups.length + 1;
@@ -86,26 +94,27 @@ class VaultRollback {
       return false;
     }
 
-    bool isInTrash(KdbxGroup group) => group == bin || group.isInRecycleBin();
-
     /// Where [object] was, if that is known and somewhere else.
     KdbxGroup? formerPlace(KdbxObject object) {
-      final move = VaultHistory.movesOf(
-        object,
-      ).where((move) => _isSince(move.time)).firstOrNull;
-      if (move == null || _isSince(object.times.creationTime.get())) {
+      if (isNew(object)) {
         return null;
       }
-      final former = groups[move.from];
-      if (object is KdbxGroup && former != null && isInTrash(former)) {
-        // It may have been in there for a moment only. Too much depends on it.
+      final moves = VaultHistory.movesOf(object);
+      final next = moves.indexWhere((move) => _isSince(move.time));
+      if (next < 0) {
         return null;
       }
-      if (former != null) {
-        return former == object.parent ? null : former;
+      final former = groups[moves[next].from];
+      if (former == null) {
+        // Its group is gone, but it wasn't in the trash.
+        return object.parent == bin ? root : null;
       }
-      // Its group is gone, but it wasn't in the trash.
-      return object.parent == bin ? root : null;
+      // It may have been in the trash for a moment only, after [time]. Nothing
+      // goes there without a proof.
+      final isUncertain = object is KdbxGroup
+          ? former == bin || former.isInRecycleBin()
+          : former == bin && next == 0;
+      return isUncertain || former == object.parent ? null : former;
     }
 
     void place(KdbxObject object) {
@@ -121,36 +130,55 @@ class VaultRollback {
       }
     }
 
-    for (final group in groups.values) {
-      if (group != root && group != bin) {
-        if (formerPlace(group) case final former?) {
-          targets[group] = former;
+    for (final object in <KdbxObject>[...groups.values, ...entries]) {
+      if (object != root && object != bin) {
+        if (formerPlace(object) case final former?) {
+          targets[object] = former;
         }
       }
     }
-    groups.values.forEach(place);
 
+    /// Whether [group] is new, and nothing older stays in it.
+    bool isAllNew(KdbxGroup group) =>
+        group != root &&
+        group != bin &&
+        isNew(group) &&
+        group.entries.every(
+          (entry) => isNew(entry) || targets.containsKey(entry),
+        ) &&
+        group.groups.every(
+          (child) => targets.containsKey(child) || isAllNew(child),
+        );
+
+    final newGroups = {
+      for (final group in groups.values) ...{
+        if (isAllNew(group) && !endsInTrash(group)) ...{group},
+      },
+    };
     for (final group in groups.values) {
-      for (final entry in group.entries) {
-        if (_isSince(entry.times.creationTime.get())) {
-          if (!endsInTrash(entry)) {
-            trashed.add(entry);
-          }
-          continue;
+      if (!newGroups.contains(group)) {
+        place(group);
+      } else if (!newGroups.contains(group.parent)) {
+        trashed.add(group);
+      }
+    }
+    for (final entry in entries) {
+      if (isNew(entry)) {
+        // It goes along with a new group.
+        if (!endsInTrash(entry) && !newGroups.contains(entry.parent)) {
+          trashed.add(entry);
         }
-        if (formerPlace(entry) case final former?) {
-          targets[entry] = former;
-        }
-        place(entry);
-        if (!endsInTrash(entry)) {
-          _findValues(entry);
-        }
+        continue;
+      }
+      place(entry);
+      if (!endsInTrash(entry)) {
+        _findValues(entry);
       }
     }
 
     final existing = {
       ...groups.keys,
-      for (final entry in root.getAllEntries()) ...{entry.uuid},
+      for (final entry in entries) ...{entry.uuid},
     };
     deletedForGood = file.ctx.deletionTimes.entries
         .where(

@@ -46,105 +46,111 @@ class EventView extends StatelessWidget {
     final loc = words.loc;
     final theme = Theme.of(context);
     final only = event.objects.length == 1 ? event.objects.single : null;
-    return SingleChildScrollView(
+    // An import can have added thousands.
+    final objects = event is EntriesAdded || event is ObjectsMoved
+        ? event.objects
+        : const <KdbxObject>[];
+    final before = [
+      Row(
+        spacing: 16,
+        children: [
+          EventPicture(event: event),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    words.title(event),
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Text(words.detail(event)),
+                Text(
+                  [
+                    dayHeading(context, event.time),
+                    formatTime(context, event.time),
+                  ].join(Nls.COMMA_SPACE),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 16),
+      ...switch (event) {
+        EntryChanged() => [
+          for (final part in event.parts) ...[
+            _PartChange(event: event, part: part, words: words),
+          ],
+        ],
+        EntriesAdded() || ObjectsMoved() => const <Widget>[],
+        DeletedForGood() => [Text(loc.historyDeletedHint)],
+        MasterPasswordChanged() => [
+          Text(loc.historyMasterPasswordHint),
+        ],
+      },
+    ];
+    final after = [
+      if (event is ObjectsMoved) ...[
+        _MoveBack(event: event, words: words),
+      ],
+      if (leadsToEntry && only is KdbxEntry) ...[
+        const SizedBox(height: 16),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            icon: const Icon(AppIcons.key),
+            label: Text(loc.mailOpenEntry),
+            onPressed: () => context.read<AppNavigation>().showEntry(only),
+          ),
+        ),
+      ],
+      if (rollback case final rollback? when !rollback.isEmpty) ...[
+        const Divider(height: 33),
+        ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          leading: const Icon(AppIcons.history),
+          title: Text(loc.rollbackAction),
+          subtitle: Text(loc.rollbackActionHint),
+          trailing: const Icon(AppIcons.chevronRight),
+          onTap: () => showRollback(context, rollback),
+        ),
+      ],
+    ];
+    // The title says it already if there is only one.
+    final listed = only == null ? objects : const <KdbxObject>[];
+    return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-      child: Align(
+      itemCount: before.length + listed.length + after.length,
+      itemBuilder: (context, index) => Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                spacing: 16,
-                children: [
-                  EventPicture(event: event),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            words.title(event),
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        Text(words.detail(event)),
-                        Text(
-                          [
-                            dayHeading(context, event.time),
-                            formatTime(context, event.time),
-                          ].join(Nls.COMMA_SPACE),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              ...switch (event) {
-                EntryChanged() => [
-                  for (final part in event.parts) ...[
-                    _PartChange(event: event, part: part, words: words),
-                  ],
-                ],
-                EntriesAdded() => _objects(event.objects),
-                ObjectsMoved() => [
-                  ..._objects(event.objects),
-                  _MoveBack(event: event, words: words),
-                ],
-                DeletedForGood() => [Text(loc.historyDeletedHint)],
-                MasterPasswordChanged() => [
-                  Text(loc.historyMasterPasswordHint),
-                ],
-              },
-              if (leadsToEntry && only is KdbxEntry) ...[
-                const SizedBox(height: 16),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    icon: const Icon(AppIcons.key),
-                    label: Text(loc.mailOpenEntry),
-                    onPressed: () =>
-                        context.read<AppNavigation>().showEntry(only),
-                  ),
-                ),
-              ],
-              if (rollback case final rollback? when !rollback.isEmpty) ...[
-                const Divider(height: 33),
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  leading: const Icon(AppIcons.history),
-                  title: Text(loc.rollbackAction),
-                  subtitle: Text(loc.rollbackActionHint),
-                  trailing: const Icon(AppIcons.chevronRight),
-                  onTap: () => showRollback(context, rollback),
-                ),
-              ],
-            ],
+          child: SizedBox(
+            width: double.infinity,
+            child: index < before.length
+                ? before[index]
+                : index < before.length + listed.length
+                ? _ObjectTile(
+                    object: listed[index - before.length],
+                    leadsToEntry: leadsToEntry,
+                  )
+                : after[index - before.length - listed.length],
           ),
         ),
       ),
     );
   }
-
-  /// The title is above this already if there is only one.
-  List<Widget> _objects(List<KdbxObject> objects) => [
-    if (objects.length > 1) ...[
-      for (final object in objects) ...[
-        _ObjectTile(object: object, leadsToEntry: leadsToEntry),
-      ],
-    ],
-  ];
 }
 
 class _ObjectTile extends StatelessWidget {
@@ -153,12 +159,21 @@ class _ObjectTile extends StatelessWidget {
   final KdbxObject object;
   final bool leadsToEntry;
 
+  static String? _userName(KdbxEntry entry) {
+    try {
+      return entry.getString(KdbxKeyCommon.USER_NAME)?.getText();
+    } on FormatException {
+      // A protected value is not necessarily valid text.
+      return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final words = EventWords.of(context);
     final object = this.object;
     final detail = switch (object) {
-      KdbxEntry() => object.getString(KdbxKeyCommon.USER_NAME)?.getText(),
+      KdbxEntry() => _userName(object),
       KdbxGroup() => GroupActions.contentsOf(words.loc, object),
       _ => null,
     };
@@ -217,6 +232,7 @@ class _PartChange extends StatelessWidget {
             children: [
               EntryPartValue(
                 label: loc.historyBefore,
+                entry: entry,
                 version: before,
                 part: part,
                 codeSince: _codeSince(before),
@@ -225,6 +241,7 @@ class _PartChange extends StatelessWidget {
                 label: part.isIn(after) && part.isSame(after, entry)
                     ? loc.historyAfterCurrent
                     : loc.historyAfter,
+                entry: entry,
                 version: after,
                 part: part,
                 codeSince: event.time,

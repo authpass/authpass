@@ -63,6 +63,7 @@ void main() {
     final changes = events().whereType<EntryChanged>().toList();
     expect(changes, hasLength(2));
     expect(changes.first.after, entry);
+    expect(changes.first.id, isNot(changes.last.id));
   });
 
   test('has what happened, the last one first', () {

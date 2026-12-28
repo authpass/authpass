@@ -228,9 +228,15 @@ class IconPart extends EntryPart {
   bool isIn(KdbxEntry entry) => true;
 
   @override
-  bool isSame(KdbxEntry a, KdbxEntry b) =>
-      a.customIconUuid.get() == b.customIconUuid.get() &&
-      (a.customIconUuid.get() != null || a.icon.get() == b.icon.get());
+  bool isSame(KdbxEntry a, KdbxEntry b) => _of(a) == _of(b);
+
+  static Object? _of(KdbxEntry entry) => _customOf(entry) ?? entry.icon.get();
+
+  /// Null if the vault doesn't have the picture any more.
+  static KdbxUuid? _customOf(KdbxEntry entry) {
+    final uuid = entry.customIconUuid.get();
+    return entry.file.body.meta.customIcons[uuid]?.uuid;
+  }
 
   @override
   void copy(KdbxEntry from, KdbxEntry to) {
@@ -240,8 +246,7 @@ class IconPart extends EntryPart {
     if (from.icon.get() case final icon? when icon != to.icon.get()) {
       to.icon.set(icon);
     }
-    // The vault may not have the picture any more.
-    final custom = from.customIconUuid.get();
+    final custom = _customOf(from);
     to.customIcon = custom == null
         ? null
         : to.file.body.meta.customIcons[custom];
@@ -266,10 +271,13 @@ class ExpiryPart extends EntryPart {
       return;
     }
     final expiry = of(from);
-    to.times.expires.set(expiry != null);
-    if (expiry != null) {
-      to.times.expiryTime.set(expiry);
-    }
+    // The times alone don't count as a change of the entry.
+    to.modify(() {
+      to.times.expires.set(expiry != null);
+      if (expiry != null) {
+        to.times.expiryTime.set(expiry);
+      }
+    });
   }
 }
 
@@ -368,11 +376,16 @@ extension EntryVersions on KdbxEntry {
     history.add(copyAsVersion());
   }
 
-  /// Keeps what is about to be replaced. The entry does so by itself with the
-  /// first change after saving, but not with those which follow.
-  void keepUnsavedVersion() {
-    if (isDirty && file.body.meta.historyMaxItems.get() != 0) {
-      history.add(copyAsVersion());
+  /// Keeps [version], which was just replaced. The entry does so by itself with
+  /// the first change after saving, but not with those which follow.
+  void keepVersion(KdbxEntry version) {
+    if (file.body.meta.historyMaxItems.get() != 0 &&
+        !history.any(
+          (other) =>
+              other.versionTime == version.versionTime &&
+              EntryPart.different(other, version).isEmpty,
+        )) {
+      history.add(version);
     }
   }
 }

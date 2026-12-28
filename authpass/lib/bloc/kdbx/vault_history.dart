@@ -26,6 +26,7 @@ class EntryChanged extends VaultEvent {
     required this.before,
     required this.after,
     required this.parts,
+    this.sameTime = 0,
   }) : super(start: after.versionTime, time: after.versionTime);
 
   final KdbxEntry entry;
@@ -35,8 +36,11 @@ class EntryChanged extends VaultEvent {
   final KdbxEntry after;
   final List<EntryPart> parts;
 
+  /// How many versions from the same second came before this one.
+  final int sameTime;
+
   @override
-  Object get id => (EntryChanged, entry.uuid, time);
+  Object get id => (EntryChanged, entry.uuid, time, sameTime);
 
   @override
   List<KdbxObject> get objects => [entry];
@@ -159,6 +163,12 @@ class VaultHistory {
               before: versions[i - 1],
               after: versions[i],
               parts: parts,
+              sameTime: versions
+                  .take(i)
+                  .where(
+                    (version) => version.versionTime == versions[i].versionTime,
+                  )
+                  .length,
             ),
           );
         }

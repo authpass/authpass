@@ -60,6 +60,7 @@ class EntryPartValue extends StatefulWidget {
   const EntryPartValue({
     super.key,
     required this.label,
+    required this.entry,
     required this.version,
     required this.part,
     this.codeSince,
@@ -67,6 +68,9 @@ class EntryPartValue extends StatefulWidget {
   });
 
   final String label;
+  final KdbxEntry entry;
+
+  /// The [entry] itself or an older version of it.
   final KdbxEntry version;
   final EntryPart part;
 
@@ -133,7 +137,10 @@ class _EntryPartValueState extends State<EntryPartValue> {
       switch (part) {
         case FieldPart(:final key):
           final stored = version.getString(key);
-          isSecret = fields.isSecret(key, stored);
+          // Somebody may have protected it later.
+          isSecret = widget.entry.versions.any(
+            (version) => fields.isSecret(key, version.getString(key)),
+          );
           try {
             text = stored?.getText() ?? CharConstants.empty;
           } on FormatException {

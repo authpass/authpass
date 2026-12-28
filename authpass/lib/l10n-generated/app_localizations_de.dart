@@ -2890,6 +2890,20 @@ class AppLocalizationsDe extends AppLocalizations {
       'The master password stays the current one.';
 
   @override
+  String rollbackLosesPasskeyForGood(String name) {
+    return '$name loses its passkey for good.';
+  }
+
+  @override
+  String rollbackLosesCodeForGood(String name) {
+    return '$name loses its one-time code (TOTP) for good.';
+  }
+
+  @override
+  String get rollbackNoVersions =>
+      'This vault keeps no older versions. You can undo this only until you lock it.';
+
+  @override
   String get rollbackNothingLost =>
       'Nothing gets lost. What you have today stays in the history or in the trash, and you can undo this.';
 

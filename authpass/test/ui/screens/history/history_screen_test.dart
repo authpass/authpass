@@ -1,3 +1,4 @@
+import 'package:authpass/bloc/kdbx/tree_change.dart';
 import 'package:authpass/bloc/kdbx/vault_history.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -291,6 +292,70 @@ void main() {
     expect(find.byType(EntryView), findsOneWidget);
   });
 
+  testAt('closes the preview and the history of an entry, too', (
+    tester,
+    size,
+  ) async {
+    for (final opensPreview in [true, false]) {
+      final harness = await start(tester, size);
+      if (opensPreview) {
+        await openHistory(tester, size);
+        await tap(tester, inList(loc.historyTrashed));
+        await tester.ensureVisible(find.text(loc.rollbackAction));
+        await tap(tester, find.text(loc.rollbackAction));
+      } else {
+        AppNavigation.current!.showEntry(entry(harness, 'Bank'));
+        await tester.pumpAndSettle();
+        final row = find.text(loc.entryChangedAt(loc.timeToday('8:47 AM')));
+        await tester.ensureVisible(row);
+        await tap(tester, row);
+        await tap(tester, find.text(loc.historyPartsChanged('Password, User')));
+      }
+      await tester.runAsync(
+        () => harness.bloc.close(harness.bloc.openedFilesKdbx.single),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testAt('reads the history once after a large change', (tester, size) async {
+    final harness = await start(tester, size);
+    final file = harness.bloc.openedFilesKdbx.single;
+    final group = file.body.rootGroup.groups.first;
+    await openHistory(tester, size);
+    for (var i = 0; i < 1000; i++) {
+      final added = KdbxEntry.create(file, group);
+      group.addEntry(added);
+      added.setString(KdbxKeyCommon.TITLE, PlainValue('$i'));
+    }
+    final time = Stopwatch()..start();
+    TreeChange.trash(group.entries.toList());
+    await tester.pumpAndSettle();
+    // Reading it for each of them took more than a minute.
+    expect(time.elapsed, lessThan(const Duration(seconds: 10)));
+    await tap(tester, inList(loc.historyAdded).first);
+    expect(tester.widgetList(find.byType(ListTile)).length, lessThan(100));
+  });
+
+  testAt('an older value stays hidden if the field is protected now', (
+    tester,
+    size,
+  ) async {
+    final harness = await start(tester, size);
+    final bank = entry(harness, 'Bank');
+    final pin = KdbxKey('PIN');
+    bank.setString(pin, PlainValue('1111'));
+    harness.bloc.openedFilesKdbx.single.markClean([bank]);
+    bank.setString(pin, ProtectedValue.fromString('2222'));
+    await tester.pumpAndSettle();
+    await openHistory(tester, size);
+    await tap(tester, inList(loc.historyPartsChanged('PIN')));
+    expect(find.byTooltip(loc.entryShowValue('PIN')), findsNWidgets(2));
+    expect(find.text('1111'), findsNothing);
+  });
+
   testAt('leaves when the vault closes', (tester, size) async {
     final harness = await start(tester, size);
     await openHistory(tester, size);
@@ -316,7 +381,15 @@ void main() {
       );
       expect(find.byType(EventView), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.ensureVisible(find.text(loc.rollbackAction));
+      await tester.scrollUntilVisible(
+        find.text(loc.rollbackAction),
+        200,
+        scrollable: find.descendant(
+          of: find.byType(EventView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.pumpAndSettle();
       await tap(tester, find.text(loc.rollbackAction));
       expect(find.text(loc.rollbackConfirm), findsOneWidget);
       expect(tester.takeException(), isNull);

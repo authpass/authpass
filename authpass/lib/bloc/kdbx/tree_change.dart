@@ -279,11 +279,11 @@ class TreeChange {
       return;
     }
     final before = entry.copyAsVersion();
-    entry.keepUnsavedVersion();
     for (final part in different) {
       _values.add((entry: entry, part: part, before: before, after: version));
       part.copy(version, entry);
     }
+    entry.keepVersion(before);
   }
 
   /// Where [object] goes if it is taken out of the recycle bin. That is the

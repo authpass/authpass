@@ -3351,6 +3351,32 @@
   "@rollbackMasterPassword": {
     "description": "Below what changes if the vault goes back, if the master password was changed since then."
   },
+  "rollbackLosesPasskeyForGood": "{name} loses its passkey for good.",
+  "@rollbackLosesPasskeyForGood": {
+    "description": "Warning before the vault goes back, if it keeps no older versions of entries.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Title of an entry",
+        "example": "Shop"
+      }
+    }
+  },
+  "rollbackLosesCodeForGood": "{name} loses its one-time code (TOTP) for good.",
+  "@rollbackLosesCodeForGood": {
+    "description": "Warning before the vault goes back, if it keeps no older versions of entries.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Title of an entry",
+        "example": "Shop"
+      }
+    }
+  },
+  "rollbackNoVersions": "This vault keeps no older versions. You can undo this only until you lock it.",
+  "@rollbackNoVersions": {
+    "description": "Below what changes if the vault goes back, in place of rollbackNothingLost."
+  },
   "rollbackNothingLost": "Nothing gets lost. What you have today stays in the history or in the trash, and you can undo this.",
   "@rollbackNothingLost": {
     "description": "Below what changes if the vault goes back."
