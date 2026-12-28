@@ -8659,7 +8659,7 @@
   },
   "cloudDevicesSignOutOthersText": "Only this device stays signed in. On the others, you sign in again with an email.",
   "@cloudDevicesSignOutOthersText": {
-    "description": "On the page cloudDevicesTitle: first part of the question cloudDevicesSignOutOthersTitle."
+    "description": "On the page cloudDevicesTitle: first part of the question cloudDevicesSignOutOthersTitle. Also below the button cloudDevicesSignOutOthers on the page cloudDevicesAsk."
   },
   "cloudAddressTitle": "Change the address",
   "@cloudAddressTitle": {

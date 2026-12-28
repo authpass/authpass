@@ -153,6 +153,7 @@ class _CloudSignInState extends State<CloudSignIn>
 
   /// Whether they are being loaded.
   bool _isLooking = false;
+  bool _isDone = false;
 
   /// From a link which was opened meanwhile.
   String? _nextCode;
@@ -391,6 +392,14 @@ class _CloudSignInState extends State<CloudSignIn>
     if (_page == _Page.link && _code != null) {
       unawaited(_lookAtDevices());
     } else {
+      _done();
+    }
+  }
+
+  /// Only once, as somebody can go back while the devices are loading.
+  void _done() {
+    if (!_isDone) {
+      _isDone = true;
       widget.onSignedIn();
     }
   }
@@ -398,11 +407,11 @@ class _CloudSignInState extends State<CloudSignIn>
   Future<void> _lookAtDevices() async {
     setState(() => _isLooking = true);
     final devices = await CloudDevicesQuestion.load(context);
-    if (!mounted) {
+    if (!mounted || _isDone) {
       return;
     }
     if (devices == null) {
-      widget.onSignedIn();
+      _done();
     } else {
       _devices = devices;
       _show(_Page.devices);
@@ -600,7 +609,16 @@ class _CloudSignInState extends State<CloudSignIn>
     return switch (_page) {
       _Page.email => _emailPage(loc),
       _Page.link => switch (_code) {
-        final code? => _codePage(loc, code),
+        final code? => PopScope(
+          // Somebody is signed in by then, which has to be told.
+          canPop: !_isLooking,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && _isLooking) {
+              _done();
+            }
+          },
+          child: _codePage(loc, code),
+        ),
         null => _linkPage(loc),
       },
       _Page.tooMany => _tooManyPage(loc),
@@ -611,7 +629,7 @@ class _CloudSignInState extends State<CloudSignIn>
       ),
       _Page.devices => CloudDevicesQuestion(
         devices: _devices!,
-        onDone: widget.onSignedIn,
+        onDone: _done,
       ),
     };
   }

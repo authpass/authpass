@@ -60,33 +60,32 @@ class CloudDevicesQuestion extends StatefulWidget {
 }
 
 class _CloudDevicesQuestionState extends State<CloudDevicesQuestion> {
-  static const _timeout = Duration(seconds: 30);
-
   bool _isBusy = false;
-  bool _hasFailed = false;
+  Object? _error;
   bool _isDone = false;
 
   Future<void> _signOutOthers() async {
     setState(() {
       _isBusy = true;
-      _hasFailed = false;
+      _error = null;
     });
     try {
-      await CloudDevicesQuestion._provider(context)!
-          .signOutDevices([
-            for (final device in widget.devices.all) ...[
-              if (!device.isCurrent) ...[device.id],
-            ],
-          ])
-          .timeout(_timeout);
+      // Has its own time limit.
+      await CloudDevicesQuestion._provider(context)!.signOutDevices([
+        for (final device in widget.devices.all) ...[
+          if (!device.isCurrent) ...[device.id],
+        ],
+      ]);
     } on CloudSignInRequiredException {
       // This one was signed out meanwhile. Whatever comes next finds out.
     } catch (error) {
-      _logger.warning('Unable to sign out devices. ${error.runtimeType}');
+      if (error is! StorageUnreachableException) {
+        _logger.warning('Unable to sign out devices. ${error.runtimeType}');
+      }
       if (mounted) {
         setState(() {
           _isBusy = false;
-          _hasFailed = true;
+          _error = error;
         });
       }
       return;
@@ -130,11 +129,13 @@ class _CloudDevicesQuestionState extends State<CloudDevicesQuestion> {
             ),
           ],
           const SizedBox(height: 16),
-          if (_hasFailed) ...[
+          if (_error case final error?) ...[
             Semantics(
               liveRegion: true,
               child: Text(
-                loc.cloudDevicesSignOutFailed,
+                error is StorageUnreachableException
+                    ? loc.noConnectionTitle
+                    : loc.cloudDevicesSignOutFailed,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
@@ -148,6 +149,20 @@ class _CloudDevicesQuestionState extends State<CloudDevicesQuestion> {
           SetupTextButton(
             label: loc.cloudDevicesSignOutOthers,
             onPressed: _isBusy ? null : _signOutOthers,
+          ),
+          SizedBox(
+            height: 4,
+            child: _isBusy
+                ? LinearProgressIndicator(
+                    semanticsLabel: loc.cloudDevicesSignOutOthers,
+                  )
+                : null,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            loc.cloudDevicesSignOutOthersText,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
       ),

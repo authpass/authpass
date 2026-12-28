@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/cloud_account_code.dart';
 import 'package:authpass/bloc/cloud_code.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
@@ -606,6 +607,43 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(results, [true]);
       expect(account.tokenStatus, TokenStatus.confirmed);
+    });
+
+    testAt('going back while they load still signs in', (tester) async {
+      final delay = Completer<void>();
+      cloud.delay = delay.future;
+      await send(tester);
+      await type(tester, _right);
+      expect(results, isEmpty);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(results, [true]);
+      delay.complete();
+      await tester.pump(const Duration(seconds: 1));
+      expect(results, [true]);
+      expect(find.text(loc.cloudDevicesAsk), findsNothing);
+    });
+
+    testAt('are no question if the list takes too long', (tester) async {
+      cloud.delay = Completer<void>().future;
+      await send(tester);
+      await type(tester, _right);
+      expect(results, isEmpty);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 1));
+      expect(results, [true]);
+    });
+
+    testAt('without a connection they can be signed out later', (tester) async {
+      await send(tester);
+      await type(tester, _right);
+      cloud.devicesError = StorageUnreachableException(
+        'Synthetic',
+        'synthetic',
+      );
+      await tap(tester, loc.cloudDevicesSignOutOthers);
+      expect(find.text(loc.noConnectionTitle), findsOneWidget);
+      expect(results, isEmpty);
     });
 
     testAt('are shown after a link', (tester) async {

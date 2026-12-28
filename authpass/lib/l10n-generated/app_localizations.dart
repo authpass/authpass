@@ -10485,7 +10485,7 @@ abstract class AppLocalizations {
   /// **'Sign out all others?'**
   String get cloudDevicesSignOutOthersTitle;
 
-  /// On the page cloudDevicesTitle: first part of the question cloudDevicesSignOutOthersTitle.
+  /// On the page cloudDevicesTitle: first part of the question cloudDevicesSignOutOthersTitle. Also below the button cloudDevicesSignOutOthers on the page cloudDevicesAsk.
   ///
   /// In en, this message translates to:
   /// **'Only this device stays signed in. On the others, you sign in again with an email.'**
