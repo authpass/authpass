@@ -4,7 +4,7 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/cloud_code.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
-import 'package:authpass/ui/day_and_time.dart';
+import 'package:authpass/ui/screens/cloud/account_code_part.dart';
 import 'package:authpass/ui/screens/cloud/cloud_no_email.dart';
 import 'package:authpass/ui/widgets/code_field.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
@@ -18,7 +18,6 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:simple_form_field_validator/simple_form_field_validator.dart';
-import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 final _logger = Logger('cloud_sign_in');
 
@@ -537,14 +536,10 @@ class _CloudSignInState extends State<CloudSignIn>
     _ => null,
   };
 
-  /// Why no email went out, except for too many.
-  String? _problem(AppLocalizations loc) => switch (_error) {
+  /// Why no email went out.
+  String? get _problem => switch (_error) {
+    final error? => emailProblem(context, error),
     null => null,
-    EmailRefusedException(reason: EmailRefusal.invalid) =>
-      loc.authPassCloudAuthEmailInvalid,
-    EmailRefusedException(reason: EmailRefusal.notWanted) =>
-      loc.cloudEmailNotWanted,
-    _ => loc.cloudEmailFailed,
   };
 
   @override
@@ -584,7 +579,7 @@ class _CloudSignInState extends State<CloudSignIn>
           focusNode: _emailFocus,
           decoration: InputDecoration(
             labelText: loc.cloudEmailLabel,
-            errorText: _problem(loc),
+            errorText: _problem,
             errorMaxLines: 5,
           ),
           // It has to stay the address which the email goes to.
@@ -650,15 +645,6 @@ class _CloudSignInState extends State<CloudSignIn>
     ],
   );
 
-  /// Why the last email was not sent again.
-  String? _sendProblem(AppLocalizations loc) => switch (_tooMany) {
-    final tooMany? => [
-      loc.cloudTooManyTitle,
-      _tryAgain(loc, tooMany),
-    ].join(CharConstants.newLine),
-    null => _problem(loc),
-  };
-
   String? _codeProblem(AppLocalizations loc, WaitingCloudCode code) {
     final error = _codeError;
     if (error is CloudCodeRefusedException) {
@@ -682,7 +668,7 @@ class _CloudSignInState extends State<CloudSignIn>
     final hasRunOut = code.hasRunOut;
     final isBusy = task != null || _isTrying;
     final codeProblem = _codeProblem(loc, code);
-    final sendProblem = _sendProblem(loc);
+    final sendProblem = _problem;
     final hint =
         sendProblem ??
         (hasRunOut
@@ -797,7 +783,7 @@ class _CloudSignInState extends State<CloudSignIn>
     final email = _sentTo;
     final isLate = _isSentSince(_sendAgainAfter);
     final hasRunOut = _hasRunOut;
-    final problem = _sendProblem(loc);
+    final problem = _problem;
     return _frame(
       title: loc.cloudLinkTitle,
       lead: email == null ? loc.cloudLinkLeadAgain : loc.cloudLinkLead(email),
@@ -866,7 +852,7 @@ class _CloudSignInState extends State<CloudSignIn>
       children: [
         Text(
           [
-            _tryAgain(loc, _tooMany),
+            tryEmailAgain(context, _tooMany?.nextAt),
             CharConstants.space,
             loc.cloudTooManyLogins(thisDevice),
           ].join(),
@@ -884,20 +870,5 @@ class _CloudSignInState extends State<CloudSignIn>
         ),
       ],
     );
-  }
-
-  @NonNls
-  String _tryAgain(AppLocalizations loc, EmailRefusedException? error) {
-    final nextAt = error?.nextAt;
-    return nextAt == null
-        ? loc.cloudTooManyAgain('other', '')
-        : loc.cloudTooManyAgain(
-            switch (daysAgo(nextAt)) {
-              0 => 'today',
-              -1 => 'tomorrow',
-              _ => 'other',
-            },
-            formatTime(context, nextAt),
-          );
   }
 }

@@ -450,6 +450,14 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
   /// Whether somebody has seen that Android can offer to save logins.
   bool? get dismissedSaveLogins;
 
+  /// Until when somebody knows what was asked for their account at AuthPass
+  /// Cloud. What was asked after that is still to be shown.
+  DateTime? get accountChangeSeenAt;
+
+  /// Whether not to say again that the account at AuthPass Cloud has an address
+  /// whose mail arrives there.
+  bool? get dismissedOwnMailAddress;
+
   double? get themeVisualDensity;
 
   double? get themeFontSizeFactor;

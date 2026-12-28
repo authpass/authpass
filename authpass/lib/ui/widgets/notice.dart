@@ -2,7 +2,7 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Something worth knowing above a list, with one thing to do about it. The
-/// [action] has to be a [TextButton], which gets its look here.
+/// [action] has to be a [TextButton], or several, which get their look here.
 class Notice extends StatelessWidget {
   const Notice({
     super.key,

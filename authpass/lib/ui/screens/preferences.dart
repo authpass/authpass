@@ -12,6 +12,7 @@ import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
 import 'package:authpass/ui/screens/manage_file.dart';
 import 'package:authpass/ui/screens/settings/appearance_settings.dart';
 import 'package:authpass/ui/screens/settings/cloud_account_settings.dart';
+import 'package:authpass/ui/screens/settings/cloud_address_settings.dart';
 import 'package:authpass/ui/screens/settings/cloud_attachments_settings.dart';
 import 'package:authpass/ui/screens/settings/cloud_devices_settings.dart';
 import 'package:authpass/ui/screens/settings/help_settings.dart';
@@ -156,7 +157,8 @@ class PreferencesScreen extends HookWidget {
         // The page which another one belongs to. Back leads there.
         final parent = switch (page) {
           SettingsPage.cloudAttachments => beforeAttachments,
-          SettingsPage.cloudDevices => SettingsPage.cloudAccount,
+          SettingsPage.cloudDevices ||
+          SettingsPage.cloudAddress => SettingsPage.cloudAccount,
           _ => null,
         };
         final toParent = parent != null && vault == null;
@@ -260,6 +262,7 @@ class PreferencesScreen extends HookWidget {
         SettingsPage.vaults => loc.placesVaults,
         SettingsPage.cloudAttachments => loc.cloudAttachmentsPageTitle,
         SettingsPage.cloudDevices => loc.cloudDevicesTitle,
+        SettingsPage.cloudAddress => loc.cloudAddressTitle,
         SettingsPage.help => loc.settingsHelp,
       };
 
@@ -274,6 +277,7 @@ class PreferencesScreen extends HookWidget {
       onVaultSelected: showVault,
       onAttachments: () => show(SettingsPage.cloudAttachments),
       onDevices: () => show(SettingsPage.cloudDevices),
+      onAddress: () => show(SettingsPage.cloudAddress),
       onMail: showMail,
     ),
     SettingsPage.setup => const SetupSettings(),
@@ -290,6 +294,9 @@ class PreferencesScreen extends HookWidget {
     ),
     SettingsPage.cloudDevices => CloudDevicesSettings(
       onSignedOut: () => show(SettingsPage.cloudAccount),
+    ),
+    SettingsPage.cloudAddress => CloudAddressSettings(
+      onDone: () => show(SettingsPage.cloudAccount),
     ),
     SettingsPage.help => const HelpSettings(),
   };

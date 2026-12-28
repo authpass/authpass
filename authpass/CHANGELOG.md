@@ -45,6 +45,7 @@ notes for Android and Windows short:
 * [windows] Sign in to AuthPass Cloud with a code from an email.
 * [ios, linux, macos, web] See which devices are signed in to your AuthPass Cloud account, and sign them out. One you lost then asks for the master password again.
 * [windows] Your AuthPass Cloud account is in the settings, with your vaults, mail, attachments and devices. You can sign out a device you lost.
+* [ios, linux, macos, web, windows] Change the email address of your AuthPass Cloud account, also if you can't open the old mailbox any more.
 * [ios, linux, macos, web] A vault which is in another AuthPass Cloud account says whose it is, and leads to signing in there. Its copy on your device still opens.
 * [ios, linux, macos, web] AuthPass remembers the email address of your AuthPass Cloud account, so you don't type it again after signing out.
 * [ios, linux, macos, web] Before your first mail address, AuthPass says how mail differs from your vault.
