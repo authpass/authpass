@@ -410,6 +410,11 @@ void main() {
         waiting.next(created.add(const Duration(hours: 1))),
         SetupTask.login,
       );
+      // The clock was set back.
+      expect(
+        waiting.next(created.subtract(const Duration(days: 1))),
+        SetupTask.login,
+      );
     });
   });
 

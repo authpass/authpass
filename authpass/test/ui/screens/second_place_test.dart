@@ -500,6 +500,55 @@ void main() {
       });
     });
 
+    testWidgets('going back also keeps it only here', (tester) async {
+      await atTime(() async {
+        await showPlaces(tester);
+        await tapText(tester, loc.newVaultPlaceCloud(device));
+        await tester.enterText(find.byType(TextFormField), 'alex@example.com');
+        await tapText(tester, loc.cloudEmailSend);
+        expect(setup('local').cloudLinkSentAt, start);
+        for (var i = 0; i < 3; i++) {
+          await tester.binding.handlePopRoute();
+          await move(tester);
+        }
+        expect(page, findsNothing);
+        expect(setup('local').cloudLinkSentAt, isNull);
+        expect(
+          analytics.onboarding,
+          contains((OnboardingStep.newVaultPlace, OnboardingOutcome.back)),
+        );
+      });
+    });
+
+    testWidgets('is not counted again when locking removes it', (tester) async {
+      await atTime(() async {
+        await showPlaces(tester);
+        await tapText(tester, loc.newVaultPlaceCloud(device));
+        unawaited(
+          Navigator.of(
+            tester.element(find.byType(SecondPlaceScreen)),
+          ).pushAndRemoveUntil(
+            MaterialPageRoute<void>(
+              settings: const RouteSettings(name: '/locked'),
+              builder: (_) => const Scaffold(),
+            ),
+            (_) => false,
+          ),
+        );
+        await move(tester);
+        expect(page, findsNothing);
+        expect(
+          analytics.onboarding.where(
+            (event) => event.$1 == OnboardingStep.newVaultPlace,
+          ),
+          [
+            (OnboardingStep.newVaultPlace, OnboardingOutcome.seen),
+            (OnboardingStep.newVaultPlace, OnboardingOutcome.cloud),
+          ],
+        );
+      });
+    });
+
     for (final (kind, size, scale, locale) in [
       ('on a small phone', const Size(320, 568), 1.0, null),
       ('with large text', const Size(320, 568), 3.0, null),

@@ -66,15 +66,17 @@ class _NewVaultPlaceScreenState extends State<NewVaultPlaceScreen> {
         : SetupProgress.of(vault, data, autofillOn: null);
   }
 
+  /// Whoever keeps the vault only here doesn't wait for a link any more.
+  void _forgetLink() => unawaited(
+    context.read<AppDataBloc>().updateSetup(
+      widget.progress.vault.fileSource.uuid,
+      (b) => b.cloudLinkSentAt = null,
+    ),
+  );
+
   void _keepHere() {
     _count(OnboardingOutcome.later);
-    // Whoever asked for a link before that doesn't wait for it any more.
-    unawaited(
-      context.read<AppDataBloc>().updateSetup(
-        widget.progress.vault.fileSource.uuid,
-        (b) => b.cloudLinkSentAt = null,
-      ),
-    );
+    _forgetLink();
     _isLeaving = true;
     Navigator.of(context).pop();
   }
@@ -93,9 +95,12 @@ class _NewVaultPlaceScreenState extends State<NewVaultPlaceScreen> {
     await Navigator.of(
       context,
     ).push(SecondPlaceScreen.route(progress, start: start));
-    // In the next frame it leaves if the vault is in a second place.
+    // In the next frame it leaves if the vault is in a second place. Locking
+    // removes both pages.
     await WidgetsBinding.instance.endOfFrame;
-    if (mounted && !_isLeaving) {
+    if (mounted &&
+        !_isLeaving &&
+        (ModalRoute.of(context)?.isCurrent ?? false)) {
       _count(OnboardingOutcome.seen);
     }
   }
@@ -141,6 +146,7 @@ class _NewVaultPlaceScreenState extends State<NewVaultPlaceScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (didPop && !_isLeaving) {
           _count(OnboardingOutcome.back);
+          _forgetLink();
         }
       },
       child: SetupScaffold(

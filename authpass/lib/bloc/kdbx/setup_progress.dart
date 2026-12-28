@@ -130,7 +130,7 @@ class SetupProgress {
   /// Whether the link to AuthPass Cloud was [sentAt] a recent time. Later it is
   /// more likely forgotten than on its way.
   static bool isLinkNew(DateTime? sentAt, DateTime now) =>
-      sentAt != null && now.difference(sentAt) < const Duration(hours: 1);
+      sentAt != null && now.difference(sentAt).abs() < const Duration(hours: 1);
 
   /// Whether the vault at [source] is lost together with this device.
   static bool isOnlyHere(FileSource source) =>
