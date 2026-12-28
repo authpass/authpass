@@ -1088,6 +1088,58 @@ void main() {
     });
   });
 
+  test('lists the vaults, the last changed one first', () async {
+    storedToken = token(confirmed: true);
+    await withBloc((bloc) async {
+      final provider = AuthPassCloudProvider(helper: CloudStorageHelperMock())
+        ..authPassCloudBloc = bloc;
+      Map<String, Object> vault(String name, String updatedAt) => {
+        'fileToken': 'synthetic',
+        'versionToken': 'synthetic',
+        'name': name,
+        'createdAt': '2026-01-01T00:00:00.000Z',
+        'updatedAt': updatedAt,
+        'size': 1,
+        'readOnly': false,
+      };
+      responses['/filecloud/file'] = http.Response(
+        json.encode({
+          'files': [
+            vault('old', '2026-02-01T00:00:00.000Z'),
+            vault('new', '2026-04-01T00:00:00.000Z'),
+            vault('older', '2026-01-01T00:00:00.000Z'),
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+      expect((await provider.listVaults()).map((vault) => vault.name), [
+        'new',
+        'old',
+        'older',
+      ]);
+
+      responses['/filecloud/file'] = http.Response('', 401);
+      await expectLater(
+        provider.listVaults(),
+        throwsA(isA<CloudSignInRequiredException>()),
+      );
+      server = (_) => throw http.ClientException('synthetic');
+      await expectLater(
+        provider.listVaults(),
+        throwsA(isA<StorageUnreachableException>()),
+      );
+      // Nobody answers.
+      server = null;
+      responses['/filecloud/file'] = Completer<http.Response>().future;
+      provider.listTimeout = const Duration(milliseconds: 10);
+      await expectLater(
+        provider.listVaults(),
+        throwsA(isA<StorageUnreachableException>()),
+      );
+    });
+  });
+
   test('tries again after a failed request', () async {
     storedToken = token(confirmed: true);
     final success = respond;
