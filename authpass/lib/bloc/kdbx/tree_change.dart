@@ -1,3 +1,4 @@
+import 'package:authpass/bloc/kdbx/earlier_moves.dart';
 import 'package:authpass/bloc/kdbx/entry_versions.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:kdbx/kdbx.dart';
@@ -333,9 +334,7 @@ class TreeChange {
   }
 
   static void _moveInFile(KdbxObject object, KdbxGroup to) {
-    if (object is KdbxEntry) {
-      object.keepLastMove();
-    }
+    EarlierMoves.keepLast(object);
     object.file.move(object, to);
   }
 
