@@ -4,7 +4,7 @@
 
 // The same as Frame.limit in the app, which chrome_frame_test.dart checks. The
 // length in front has four more bytes.
-enum { kFrameLimit = 1024, kFrameMax = 4 + kFrameLimit };
+enum { kFrameLimit = 16384, kFrameMax = 4 + kFrameLimit };
 
 // One message with its length in front. Returns 0 for anything else, after the
 // timeout in milliseconds, or if anything happens on watch (-1 for nothing).
