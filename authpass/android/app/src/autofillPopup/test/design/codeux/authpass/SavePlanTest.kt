@@ -252,6 +252,33 @@ class SavePlanTest : PopupWindow() {
     }
 
     @Test
+    fun aLoginNeverPairsFieldsFromDifferentForms() {
+        val user = input("text", "username", value = "someone")
+        val password = input("password", "current-password", value = "synthetic")
+        val separate = webForms("find" to listOf(user), "login" to listOf(password))
+        assertNull(app.popupPlan(separate)!!.username)
+        assertTyped(read(separate), null, "synthetic")
+        verify(user.node, never()).autofillValue
+        val together = webForms("find" to emptyList(), "login" to listOf(user, password))
+        assertEquals(user.id, app.popupPlan(together)!!.username)
+        assertTyped(read(together), "someone", "synthetic")
+    }
+
+    @Test
+    fun aCardFieldCannotDoubleAsALogin() {
+        val form = webForm(input("password", "current-password cc-csc"))
+        assertNull(app.popupPlan(form))
+        assertRefused(form)
+        val code = webForm(input("password", "current-password", "cvv"),
+            input("password", visible = false))
+        assertNull(app.popupPlan(code))
+        assertRefused(code)
+        assertNull(app.popupPlan(webForm(input("password", "current-password", prediction = "ONE_TIME_CODE"))))
+        assertNotNull(plan(webForm(input("password", "current-password"),
+            input("password", name = "cvv", visible = false))))
+    }
+
+    @Test
     fun takesTheUsernameOfTheSameForm() {
         val search = input("text", name = "username")
         val new = input("password", "new-password")
