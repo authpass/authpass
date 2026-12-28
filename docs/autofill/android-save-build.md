@@ -9,8 +9,7 @@ which code each one touches, and how it is tested.
 ## Pull requests
 
 Each one is merged before the next one that needs it. Users see nothing new until
-number 9, apart from number 8. Until then the switch exists only as a stored setting
-without a screen, so 2.0.0 can be released at any time in between.
+number 9, apart from number 8, so 2.0.0 can be released at any time in between.
 
 | | Pull request | Needs | Size | On GitHub |
 | --- | --- | --- | --- | --- |
@@ -21,17 +20,16 @@ without a screen, so 2.0.0 can be released at any time in between.
 | 4 | [Save a new login](#4-save-a-new-login) with an open vault | 1, 2, 3 | L | [#720](https://github.com/authpass/authpass/pull/720), merged |
 | 5 | [Closed and several vaults](#5-closed-and-several-vaults) | 4 | L | [#728](https://github.com/authpass/authpass/pull/728), merged |
 | 6 | [Update a password](#6-update-a-password) | 5 | M | [#733](https://github.com/authpass/authpass/pull/733), merged |
-| 7 | [Undo and Edit](#7-undo-and-edit) | 6 | M | [#737](https://github.com/authpass/authpass/pull/737) |
-| 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S | |
-| 9 | [Turn it on](#9-turn-it-on) | all | S | |
+| 7 | [Undo and Edit](#7-undo-and-edit) | 6 | M | [#737](https://github.com/authpass/authpass/pull/737), merged |
+| 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S | [#738](https://github.com/authpass/authpass/pull/738), merged |
+| 9 | [Turn it on](#9-turn-it-on) | all | S | [#739](https://github.com/authpass/authpass/pull/739), merged |
 
 The list for all platforms is [issue #716](https://github.com/authpass/authpass/issues/716).
 
 Numbers 0, 1, 2 and 8 don't depend on each other.
 
 The switch is stored with the other AutoFill settings that Kotlin reads without
-Flutter (`vault_timeouts`, like `inline`). Debug builds get a way to set it from
-number 3 on, for tests on phones. Release builds don't.
+Flutter (`vault_timeouts`, like `inline`).
 
 ## The parts and who owns what
 
@@ -198,12 +196,7 @@ nobody can reach this in a release.
 Tests: each kind of form, every answer with and without the switch, the compatibility
 mode, a changed client state, bullets.
 
-**As built.** `PopupForm` is the walk, and `SavePlan.kt` has the rest. In a debug build,
-adb turns the switch on, and with `false` off:
-
-```bash
-adb shell am broadcast -n design.codeux.authpass.dev.debug/design.codeux.authpass.OfferSaveReceiver --ez on true
-```
+**As built.** `PopupForm` is the walk, and `SavePlan.kt` has the rest.
 
 - **An earlier form isn't lost.** If AuthPass gives no answer to a later form of the
   same screen, Android forgets the earlier one, or passes on both. So an answer to a
@@ -362,8 +355,8 @@ On 2026-12-28 also with "Don't keep activities": Android destroyed the windows a
 Home, and unlocking in AuthPass brought the save window back. Two saves at once had a
 task each, and closing one left the other alone.
 
-**Not tested on a phone:** a cloud vault, the other browsers, the
-keyboard's suggestions, a release build, and whether TalkBack reads "Saved to *vault*".
+**Not tested on a phone:** a cloud vault, the other browsers, and whether TalkBack reads
+"Saved to *vault*".
 
 Two reviews on 2026-12-27 found, among other things, a window that Android removed, the
 wrong vault after "Try again", saves that didn't wait, and a missing username that was
@@ -463,8 +456,8 @@ If somebody turns on Quick Unlock while unlocking in AuthPass, Android's fingerp
 question appears on top of the save window that comes back. Nothing gets lost, but it is
 one question too many at once.
 
-**Not tested on a phone:** Quick Unlock in the unlock window, turning the screen off, a
-key file, a cloud vault, and AuthPass opened in the middle of a write.
+**Not tested on a phone:** turning the screen off, a key file, a cloud vault, and AuthPass
+opened in the middle of a write.
 
 ## 6. Update a password
 
@@ -575,6 +568,10 @@ history, and no login that was undone:
   "Undone" or "already saved", which they have read.
 - Edit opens the form above an untouched one, so Back leads to that.
 
+**With a release build** (2026-12-28, vaults in the Downloads folder): saving, updating and
+Undo with an open vault; Undo after only the vault with the login was closed; Edit while
+"Create a vault" is open.
+
 ## 8. Rows that look the same
 
 `_label` in `android_popup.dart` shows the title and the first letter of the username.
@@ -585,6 +582,34 @@ Add a second letter if that makes them different, and otherwise a number. This c
 the suggestions of people who never turn saving on, so it is a pull request of its
 own. The plan lists it under part 4, but wants it before anything is saved.
 
+**As built:**
+
+- Until now one such pair left the menu without any suggestion, only with the search.
+- Rows with the same text get a second letter if that tells at least two of them apart:
+  "Shop · an•••" and "Shop · al•••". Those that still look the same get a number, for
+  example "Shop · a••• (1)". Other rows stay as they were.
+- A row never shows more than half of a username, and no second letter that nobody can
+  see. A title that already looks like a number was added keeps its text for itself.
+- The numbers count all fitting logins, also those which only the search shows. There,
+  rows with different addresses need nothing, because each shows its address.
+- The search shows ten results and asks to refine it only if there are more. Its numbers
+  count only the results, so a login can have another number there than in the menu.
+- In the keyboard the letters or the number have a text of their own, and a long title
+  before them loses its middle: "A very long…a username (1)". Android gives the title all
+  the space it wants, so they didn't show at all. If two different titles would look the
+  same because of that, all rows keep the full ones.
+
+**Limits:** the numbers follow the order in the vault, and say nothing about which login
+is which. The same login in two vaults now shows up twice. After a tap on a suggestion
+from before a lock, the window shows the row without the letter or number.
+
+**Tested:** Dart tests, and a Kotlin test for the keyboard. Each rule was removed once,
+and a test failed. On the Galaxy A54 with Android 17 (2026-12-28) with seven logins of one
+app: letters and numbers in the menu and the search, and "an••• (2)" filled the login it
+stands for. In Samsung's keyboard with a release build: two logins with the same long title
+and no username, which show their number. **Not tested on a phone:** other keyboards, a
+long title with a username, and two long titles that would look the same.
+
 ## 9. Turn it on
 
 - "Offer to save logins" under Settings → AutoFill, only from Android 12. Stored as
@@ -593,10 +618,45 @@ own. The plan lists it under part 4, but wants it before anything is saved.
   this needs the older notices in the list.
 - Analytics: one event with `saved` or `failed`.
 - Release notes. Google Play allows 500 characters and 498 are used, so another line
-  gets shorter. Herbert decides which one.
+  gets shorter. Herbert decided to drop "Fix dark mode".
 - The plan says what is built, tested and untested.
 
+**As built.**
+
+- `offerSave` answers null as long as nobody chose. As with the other switches, Android
+  refuses a change while AuthPass is locked, and the page says so.
+- The card is a `Notice` in the list. It appears if AuthPass fills logins, nobody chose,
+  and there is no suggestion for a new vault. To dismiss it is no choice, so a later
+  version can still turn saving on for these people. A choice in the settings removes it.
+- The event is `autofill`, `save`, described in [analytics](../analytics.md). It counts
+  what the Dart side has written or couldn't write. Lost logins are only reported to the
+  user.
+- The receiver for adb is gone, because the switch does the same.
+
+**Tested:** a Kotlin test for the switch, on Android 12 and 14 (Robolectric), and Dart
+tests for the page, the card and the event. The rules of the card and the event were
+removed once, and a test failed.
+
+**Tested on the Galaxy A54 with Android 17** (2026-12-28): never chosen, on and off. The
+card waits for the suggestions for a new vault, and its button works at once. Without a
+choice and turned off, Android asks nothing. The log has no login, password or app of a
+save. **Not tested:** whether the event arrives, because debug builds send none.
+
 ## Tests on phones
+
+**With a release build on the Galaxy A54 with Android 17** (2026-12-28), besides what the
+parts above say:
+
+- Quick Unlock with a fingerprint from an ended process, and the master password after
+  "Cancel".
+- With TalkBack on, saving and Undo work and all buttons have a name. It speaks after the
+  window opens, but nobody has checked yet what it says.
+- With Android's setting for more time, the window stays longer.
+- In one of 13 saves Android never opened the window. The login was in the vault, and
+  the next window said that an earlier login was saved. It didn't happen again, and the
+  log shows no reason.
+
+What was planned:
 
 After number 7 and before number 9, with synthetic logins, with the dropdown and with
 the keyboard:

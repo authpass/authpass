@@ -3317,6 +3317,7 @@ class KdbxBloc {
         saveCountKey,
         newCounter.toString(),
       );
+      _rememberCloudAttachments(file);
     }
     return await file.saveTo((bytes) async {
       if (_hasAutofillMirror) {
@@ -3330,6 +3331,33 @@ class KdbxBloc {
       }
       return saved;
     });
+  }
+
+  /// Notes the name and the entry of each attachment in AuthPass Cloud in the
+  /// vault. The server doesn't know them, and once somebody removes an
+  /// attachment from its entry, nothing else would say what it was.
+  void _rememberCloudAttachments(KdbxFile file) {
+    final customData = file.body.meta.customData;
+    final seen = <String>{};
+    for (final entry in file.body.rootGroup.getAllEntries()) {
+      // The newest first, so that its names win.
+      for (final version in [entry, ...entry.history.reversed]) {
+        for (final MapEntry(key: name, value: binary)
+            in version.binaryEntries) {
+          final info = attachmentInfo(binary);
+          if (info == null) {
+            continue;
+          }
+          final key = cloudAttachmentKeyPrefix + info.attachmentId;
+          final names = json.encode(
+            nonNls({'name': name.key, 'entry': version.label ?? ''}),
+          );
+          if (seen.add(key) && customData[key] != names) {
+            customData.setKeepingVersion(key, names);
+          }
+        }
+      }
+    }
   }
 
   /// A background edit must never submit another editor's changes or
@@ -4751,12 +4779,29 @@ class KdbxBloc {
       return AttachmentProviderLocal();
     }
     return AttachmentProviderAuthPassCloud(
-      kdbxBloc: this,
       fs: fs,
       provider: provider,
     );
   }
 
+  /// The content of an attachment. What is in AuthPass Cloud is loaded from
+  /// there, no matter where the vault is and what the settings say: they only
+  /// decide about new attachments.
+  ///
+  /// Throws [StorageUnreachableException] without a connection, and what
+  /// [AuthPassCloudProvider.loadAttachment] throws.
+  Future<Uint8List> readAttachment(KdbxBinary binary) async {
+    final info = attachmentInfo(binary);
+    if (info == null) {
+      return binary.value;
+    }
+    final provider = cloudStorageBloc.availableCloudStorage
+        .whereType<AuthPassCloudProvider>()
+        .single;
+    return await provider.reach(() => provider.loadAttachment(info));
+  }
+
+  /// Returns null if the content of the attachment is in the vault.
   AuthPassExternalAttachment? attachmentInfo(KdbxBinary binary) {
     if (!attachmentIsFromCloud(binary)) {
       return null;
@@ -4764,8 +4809,15 @@ class KdbxBloc {
     final data = binary.value.sublist(
       AuthPassExternalAttachment.prefixIdentifierBytes.length,
     );
-    final infoJson = json.decode(utf8.decode(data)) as Map<String, dynamic>;
-    return AuthPassExternalAttachment.fromJson(infoJson);
+    try {
+      final infoJson = json.decode(utf8.decode(data)) as Map<String, dynamic>;
+      return AuthPassExternalAttachment.fromJson(infoJson);
+    } catch (e) {
+      // Another file which only starts the same. Without the message, as it can
+      // quote the key.
+      _logger.warning('Not a valid cloud attachment. (${e.runtimeType})');
+      return null;
+    }
   }
 
   bool attachmentIsFromCloud(KdbxBinary binary) {
@@ -4783,10 +4835,10 @@ extension KdbxFileUnsavedChanges on KdbxFile {
   bool get hasChangesToSave => dirtyObjects.isNotEmpty || body.meta.isDirty;
 }
 
-/// Throws [StorageUnreachableException] if an attachment is in AuthPass Cloud
-/// and there is no connection.
+/// Decides where new attachments go. [KdbxBloc.readAttachment] reads them.
 abstract class AttachmentProvider {
-  Future<Uint8List> readAttachmentBytes(KdbxFile file, KdbxBinary binary);
+  /// Throws [StorageUnreachableException] or [CloudSignInRequiredException] if
+  /// it should go to AuthPass Cloud, but can't.
   Future<void> attachFile({
     required KdbxEntry entry,
     required String fileName,
@@ -4795,14 +4847,6 @@ abstract class AttachmentProvider {
 }
 
 class AttachmentProviderLocal extends AttachmentProvider {
-  @override
-  Future<Uint8List> readAttachmentBytes(
-    KdbxFile file,
-    KdbxBinary binary,
-  ) async {
-    return binary.value;
-  }
-
   @override
   Future<void> attachFile({
     required KdbxEntry entry,
@@ -4819,12 +4863,10 @@ class AttachmentProviderLocal extends AttachmentProvider {
 
 class AttachmentProviderAuthPassCloud extends AttachmentProvider {
   AttachmentProviderAuthPassCloud({
-    required this.kdbxBloc,
     required this.provider,
     required this.fs,
   });
 
-  final KdbxBloc kdbxBloc;
   final AuthPassCloudProvider provider;
   final FileSourceCloudStorage fs;
 
@@ -4859,7 +4901,6 @@ class AttachmentProviderAuthPassCloud extends AttachmentProvider {
       final attachmentInfo = await provider.reach(
         () => provider.createAttachment(
           fileSource: fs,
-          name: fileName,
           bytes: bytes,
         ),
       );
@@ -4876,23 +4917,13 @@ class AttachmentProviderAuthPassCloud extends AttachmentProvider {
     } on StorageUnreachableException catch (e) {
       _logger.info('Unable to upload attachment. ${e.details}');
       rethrow;
+    } on CloudSignInRequiredException {
+      _logger.info('Unable to upload attachment without a sign in.');
+      rethrow;
     } catch (e, stackTrace) {
       _logger.severe('Error while uploading attachment.', e, stackTrace);
       rethrow;
     }
-  }
-
-  @override
-  Future<Uint8List> readAttachmentBytes(
-    KdbxFile file,
-    KdbxBinary binary,
-  ) async {
-    final info = kdbxBloc.attachmentInfo(binary);
-    if (info == null) {
-      return binary.value;
-    }
-
-    return await provider.reach(() => provider.loadAttachment(info));
   }
 }
 

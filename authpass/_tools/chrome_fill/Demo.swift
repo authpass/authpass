@@ -168,12 +168,42 @@ private struct Session {
 #error("Simulated authentication must never ship with the registered extension")
 #endif
 
+// The page of the extension can start AuthPass with this link. Every website can
+// do that too, so it must never do more than show a page. Only takes exactly this
+// one, so that others can mean something else later.
+private final class LinkOpener: NSObject, FlutterAppLifecycleDelegate {
+    private let opened: () -> Void
+    // Kept until the app asks, which can be long after it started.
+    private var waiting = false
+
+    init(opened: @escaping () -> Void) {
+        self.opened = opened
+    }
+
+    func handleOpen(_ urls: [URL]) -> Bool {
+        let link = "authpass://open/autofill"
+        guard urls.contains(where: { $0.absoluteString == link }) else { return false }
+        waiting = true
+        opened()
+        // Others that came along are for somebody else.
+        return urls.allSatisfy { $0.absoluteString == link }
+    }
+
+    func take() -> Bool {
+        defer { waiting = false }
+        return waiting
+    }
+}
+
 @available(macOS 15.0, *)
 func registerChromePreview(registry: FlutterPluginRegistry) {
-    let messenger = registry.registrar(forPlugin: "ChromeDemo").messenger
-    let channel = FlutterMethodChannel(name: "authpass/chrome-demo", binaryMessenger: messenger)
+    let registrar = registry.registrar(forPlugin: "ChromeDemo")
+    let channel = FlutterMethodChannel(name: "authpass/chrome-demo", binaryMessenger: registrar.messenger)
+    let links = LinkOpener { channel.invokeMethod("link", arguments: nil) }
+    registrar.addApplicationDelegate(links)
     var session: Session?
     var pending: PendingKey?
+    var requested = false
     let presence = Presence()
     let store = GrantStore()
     func lockSession() {
@@ -229,6 +259,9 @@ func registerChromePreview(registry: FlutterPluginRegistry) {
 #else
             result(ChromeHost.status().rawValue)
 #endif
+            return
+        case "takeLink":
+            result(links.take())
             return
         case "configured":
             result(presence.configured)
@@ -293,10 +326,25 @@ func registerChromePreview(registry: FlutterPluginRegistry) {
             break
         }
         if call.method == "activate" {
+            requested = true
             NSApp.unhide(nil)
             NSApp.activate(ignoringOtherApps: true)
             NSApp.windows.first?.makeKeyAndOrderFront(nil)
+            // While the cursor is in a password field, macOS doesn't let another
+            // app come to the front by itself. Opening it still works. The window
+            // is on top in any case, even if it doesn't get the keyboard.
+            NSApp.windows.first?.orderFrontRegardless()
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.addsToRecentItems = false
+            NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL,
+                                               configuration: configuration) { _, _ in
+                // The request can have ended before macOS got to this.
+                DispatchQueue.main.async {
+                    if !requested { NSApp.hide(nil) }
+                }
+            }
         } else if call.method == "dismiss" {
+            requested = false
             NSApp.hide(nil)
         }
         result(nil)

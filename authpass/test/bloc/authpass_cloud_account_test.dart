@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
@@ -911,6 +912,142 @@ void main() {
           throwsA(isNot(isA<StorageException>())),
         );
       }
+    });
+  });
+
+  group('an attachment', () {
+    final content = utf8.encode('synthetic content');
+    late AuthPassCloudProvider provider;
+    late AuthPassExternalAttachment info;
+    late Uint8List stored;
+
+    http.Response jsonResponse(Object body) => http.Response(
+      json.encode(body),
+      200,
+      headers: {'content-type': 'application/json'},
+    );
+
+    /// With an attachment which was uploaded before.
+    Future<void> withAttachment(Future<void> Function() body) async {
+      storedToken = token(confirmed: true);
+      await withBloc((bloc) async {
+        provider = AuthPassCloudProvider(helper: CloudStorageHelperMock())
+          ..authPassCloudBloc = bloc;
+        await bloc.loadAccountEmail();
+        requests.clear();
+        responses['/email/status'] = jsonResponse({'status': 'confirmed'});
+        respond = () => jsonResponse({'attachmentToken': 'synthetic-id'});
+        info = await provider.createAttachment(
+          fileSource: FileSourceCloudStorage(
+            provider: provider,
+            fileInfo: const {
+              'id': 'synthetic',
+              'name': 'vault.kdbx',
+              'fileToken': 'synthetic',
+              'versionToken': 'synthetic',
+            },
+            uuid: 'synthetic',
+          ),
+          bytes: content,
+        );
+        stored = requests.single.bodyBytes;
+        respond = () => http.Response.bytes(
+          stored,
+          200,
+          headers: {'content-type': 'application/octet-stream'},
+        );
+        await body();
+      });
+    }
+
+    AuthPassExternalAttachment changed(Map<String, Object?> values) =>
+        AuthPassExternalAttachment.fromJson({
+          ...json.decode(json.encode(info)) as Map<String, dynamic>,
+          ...values,
+        });
+
+    Matcher throwsProblem(AttachmentProblem problem) => throwsA(
+      isA<AttachmentUnavailableException>().having(
+        (e) => e.problem,
+        'problem',
+        problem,
+      ),
+    );
+
+    test('opens again, and the server learns no name', () async {
+      await withAttachment(() async {
+        expect(
+          requests.single.headers.keys.map((name) => name.toLowerCase()),
+          isNot(contains('filename')),
+        );
+        expect(await provider.loadAttachment(info), content);
+        // From before there was a checksum.
+        final old = changed({'sha256': null});
+        expect(old.toJson(), isNot(contains('sha256')));
+        expect(await provider.loadAttachment(old), content);
+      });
+    });
+
+    test('is not opened if somebody has changed it', () async {
+      await withAttachment(() async {
+        stored = Uint8List.fromList(stored)..last ^= 1;
+        await expectLater(
+          provider.loadAttachment(info),
+          throwsProblem(AttachmentProblem.changed),
+        );
+      });
+    });
+
+    test('without a checksum is not opened if it is cut off', () async {
+      await withAttachment(() async {
+        stored = Uint8List.sublistView(stored, 0, stored.length - 12);
+        await expectLater(
+          provider.loadAttachment(changed({'sha256': null})),
+          throwsProblem(AttachmentProblem.changed),
+        );
+      });
+    });
+
+    test('with a damaged key does not show it', () async {
+      await withAttachment(() async {
+        for (final secret in ['not base64!', 'c2hvcnQ=']) {
+          await expectLater(
+            provider.loadAttachment(changed({'secret': secret})),
+            throwsProblem(AttachmentProblem.changed),
+          );
+        }
+      });
+    });
+
+    test('says if it is gone', () async {
+      await withAttachment(() async {
+        respond = () => http.Response('', 404);
+        await expectLater(
+          provider.loadAttachment(info),
+          throwsProblem(AttachmentProblem.missing),
+        );
+      });
+    });
+
+    test('needs a sign in', () async {
+      await withAttachment(() async {
+        respond = () => http.Response('', 401);
+        await expectLater(
+          provider.loadAttachment(info),
+          throwsA(isA<CloudSignInRequiredException>()),
+        );
+      });
+    });
+
+    test('of a newer version is not even loaded', () async {
+      await withAttachment(() async {
+        requests.clear();
+        await expectLater(
+          provider.loadAttachment(changed({'format': 'from the future'})),
+          throwsProblem(AttachmentProblem.unknownFormat),
+        );
+        expect(requests, isEmpty);
+      });
     });
   });
 

@@ -784,6 +784,12 @@ abstract class AppLocalizations {
   /// **'unlock access to the paired vaults for Chrome'**
   String get chromeUnlockReason;
 
+  /// What the system asks to confirm with Touch ID or Windows Hello, right after a click on AuthPass's button on a website. On a Mac it comes after 'AuthPass is trying to'.
+  ///
+  /// In en, this message translates to:
+  /// **'unlock the paired vaults for {origin}'**
+  String chromeUnlockForReason(String origin);
+
   /// Device verification for a Chrome fill for database
   ///
   /// In en, this message translates to:
@@ -2308,6 +2314,36 @@ abstract class AppLocalizations {
   /// **'Couldn’t change suggestions in the keyboard.'**
   String get androidAutofillInlineFailed;
 
+  /// Switch in the Android autofill settings. After somebody signed in to another app or a website, Android then asks whether AuthPass should save the login.
+  ///
+  /// In en, this message translates to:
+  /// **'Offer to save logins'**
+  String get androidOfferSave;
+
+  /// Below androidOfferSave. The new password is one that somebody changed for a login which is already saved.
+  ///
+  /// In en, this message translates to:
+  /// **'After you sign in to an app or website, Android asks whether AuthPass should save the login or your new password.'**
+  String get androidOfferSaveHelp;
+
+  /// Android could not change the preference androidOfferSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t change whether AuthPass offers to save logins.'**
+  String get androidOfferSaveFailed;
+
+  /// Shown once above the list of logins on Android, with a button to turn on androidOfferSave and one to dismiss this.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can save the logins you type into apps and websites.'**
+  String get androidOfferSaveNotice;
+
+  /// Button below androidOfferSaveNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get androidOfferSaveTurnOn;
+
   /// Per-database Android autofill switch. Applies to suggestions and manual search.
   ///
   /// In en, this message translates to:
@@ -3145,11 +3181,59 @@ abstract class AppLocalizations {
   /// **'Android can sign in with passkeys from your vaults and save new ones.'**
   String get androidPasskeysOn;
 
-  /// Status in Android autofill settings when AuthPass is not turned on as a passkey provider. Tapping opens the setting.
+  /// Status in Android autofill settings when AuthPass is not turned on as a passkey provider. Beside a switch.
   ///
   /// In en, this message translates to:
-  /// **'Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your vaults.'**
+  /// **'Turn this on to sign in with passkeys from your vaults.'**
   String get androidPasskeysOff;
+
+  /// Title of a message on Android. AuthPass is chosen for AutoFill already, but passkeys only work after choosing it again in the list of Android.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose AuthPass once more'**
+  String get androidPasskeysChooseTitle;
+
+  /// Explains what to do in the settings of Android, which open next.
+  ///
+  /// In en, this message translates to:
+  /// **'Android uses AuthPass for passwords, but not for passkeys yet. Choose AuthPass again in the list that opens now, and it is on for both. If you go back without choosing it, AutoFill stays off.'**
+  String get androidPasskeysChooseBody;
+
+  /// Button which opens the list of AutoFill services in the settings of Android.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get androidPasskeysChooseContinue;
+
+  /// Message after somebody came back from the settings of Android without choosing AuthPass.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass wasn’t chosen, so Android doesn’t use it for AutoFill now. You can turn it on again in the AutoFill settings.'**
+  String get androidPasskeysNotChosen;
+
+  /// Message after somebody chose AuthPass in the settings of Android, but only AutoFill is on. Some versions of Android may turn on passkeys separately.
+  ///
+  /// In en, this message translates to:
+  /// **'Android uses AuthPass for passwords, but still not for passkeys. Look for AuthPass in Android’s settings for passwords and passkeys.'**
+  String get androidPasskeysStillOff;
+
+  /// Notice above the list of entries on Android.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vault has passkeys, but Android doesn’t ask AuthPass for them yet.'**
+  String get passkeySuggestion;
+
+  /// Button of the notice that Android doesn't ask AuthPass for passkeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on passkeys'**
+  String get passkeySuggestionAction;
+
+  /// Tooltip of the button which closes the notice about passkeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Don’t show this again'**
+  String get passkeySuggestionDismiss;
 
   /// Snackbar text when copying text to clipboard.
   ///
@@ -5871,7 +5955,7 @@ abstract class AppLocalizations {
   /// **'Your changes are not saved yet, because you are not signed in to AuthPass Cloud. Keep the vault open until they are saved, or they are lost.'**
   String get saveSignInBody;
 
-  /// Button below saveSignInBody. Opens the screen for signing in to AuthPass Cloud, and then saves the vault.
+  /// Button below saveSignInBody and attachmentSignInBody. Opens the screen for signing in to AuthPass Cloud, and then carries on, for example saves the vault.
   ///
   /// In en, this message translates to:
   /// **'Sign in'**
@@ -5972,6 +6056,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show protected field'**
   String get entryFieldActionRevealField;
+
+  /// Title of a dialog. An attachment could not be opened or added, because the user is signed out. Its button is saveSignInButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to AuthPass Cloud'**
+  String get attachmentSignInTitle;
+
+  /// Text of the dialog attachmentSignInTitle, both for opening and for adding an attachment. After signing in, AuthPass carries on without asking again.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass Cloud stores this attachment, so you have to sign in.'**
+  String get attachmentSignInBody;
+
+  /// Title of a dialog with attachmentMissing, attachmentChanged or attachmentUnknownFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t open the attachment'**
+  String get attachmentUnavailableTitle;
+
+  /// In the dialog attachmentUnavailableTitle. The vault only has a reference to the attachment, for example because the account was deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This attachment is no longer in AuthPass Cloud.'**
+  String get attachmentMissing;
+
+  /// In the dialog attachmentUnavailableTitle. What the server sent is not what AuthPass has uploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'This attachment was changed or damaged in AuthPass Cloud, so AuthPass doesn’t open it.'**
+  String get attachmentChanged;
+
+  /// In the dialog attachmentUnavailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This attachment was added with a newer version of AuthPass. Update AuthPass to open it.'**
+  String get attachmentUnknownFormat;
 
   ///
   ///
@@ -6609,16 +6729,16 @@ abstract class AppLocalizations {
   /// **'Share'**
   String get authPassCloudShareFileActionLabel;
 
-  ///
+  /// A setting which can be turned on and off. Files attached to an entry are then stored in AuthPass Cloud instead of in the vault.
   ///
   /// In en, this message translates to:
-  /// **'Use AuthPass Cloud Attachments'**
+  /// **'Keep new attachments in AuthPass Cloud'**
   String get preferenceAuthPassCloudAttachmentTitle;
 
-  ///
+  /// Below preferenceAuthPassCloudAttachmentTitle.
   ///
   /// In en, this message translates to:
-  /// **'Store Attachments encrypted on AuthPass Cloud separately.'**
+  /// **'Encrypted and separate from the vault, so it stays small. Only for vaults in AuthPass Cloud. Attachments you already have stay where they are.'**
   String get preferenceAuthPassCloudAttachmentSubtitle;
 
   /// input dialog for inputting secret share code to access password file in AuthPassCloud

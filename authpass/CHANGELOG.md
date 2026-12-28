@@ -17,7 +17,7 @@ release notes. Untagged entries go everywhere.
 * CSV import and export. Thanks to 01000001x01001110x01010011x01001000.
 * Fix some one-time codes and freezes.
 * [ios, linux, macos, windows] Says if a vault needs too much memory.
-* [android] AutoFill: always allow a login. Fix dark mode.
+* [android] AutoFill can save logins and always allow one.
 * [linux] Usage statistics include the name of your Linux distribution and desktop. You can turn them off in the settings.
 * [linux] Fix the Snap, which didn't start. It is only for Intel and AMD processors.
 * [linux] Fix opening attachments in the Snap.
@@ -30,6 +30,8 @@ release notes. Untagged entries go everywhere.
 * [ios, linux, macos, windows] Signing in to AuthPass Cloud notices typos in your email address, and says when you can ask for another email.
 * [ios, macos] OneDrive: AuthPass asks you to sign in again when your sign-in has expired.
 * [ios, linux, macos, windows] Signing out of Dropbox, OneDrive or WebDAV also deletes the saved sign-in.
+* [ios, linux, macos, web, windows] Attachments in AuthPass Cloud open on every device, also if the setting for them is off there.
+* [ios, linux, macos, web, windows] AuthPass Cloud no longer gets the names of new attachments.
 * [ios, linux, macos, windows] Attachments you open don't stay on the device unencrypted. AuthPass deletes them after an hour, or at its next start.
 * [linux] Fill logins and one-time codes in Chrome with the AuthPass extension. Needs Chrome from google.com. Not in the Snap or Flatpak.
 * [ios] Create passkeys and sign in with them, in Safari and apps. Needs iOS 17. A new passkey is added to your vault when you open AuthPass next.

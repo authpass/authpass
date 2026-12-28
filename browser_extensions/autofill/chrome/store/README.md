@@ -4,8 +4,7 @@ Copy each field below into the [dashboard](https://chrome.google.com/webstore/de
 item `ihihmaghjcnhlgihikkiopeikigoicli`. The title and short description
 come from [the manifest](../manifest.json) when you upload the ZIP.
 These fields are for version 0.7.0, which adds one-time codes and embedded
-sign-in forms. It was submitted for review on 2026-12-27. The store has 0.6.0
-since 2026-12-25.
+sign-in forms. The store has it since 2026-12-28 at the latest.
 
 ## Store listing tab
 
@@ -142,6 +141,32 @@ There is no public Mac download with Chrome support yet. The Mac App Store has
 Chrome's `NativeMessagingHosts` folder in step 3 and uses Touch ID, Apple
 Watch or, on a Mac with neither, the Mac password.
 
+## Changes for 0.8.0, which adds passkeys
+
+Not submitted. The fields above belong to 0.7.0. Change these with the upload:
+
+- **Description**, a new point under *Good to know*: `Sign in with
+  passkeys from AuthPass and save new ones there, on Windows and Linux with AuthPass <version> or later. You can always use
+  another place instead.` Fill in the first release that has them.
+- **Single purpose**: `Sign in to the website in the current tab with what the user
+  chooses in the AuthPass desktop app: a username and password, the current one-time
+  code, or a passkey.`
+- **nativeMessaging**, add: `It also passes on a website’s request for a passkey and
+  returns the answer that AuthPass made after asking the user: a signature, or the
+  public key of a new passkey. The private key never leaves the app.`
+- **scripting**, add: `If the desktop app can handle passkeys on this computer, the
+  extension also registers two scripts on the allowed sites. One runs in the page’s own
+  world, because websites ask for passkeys through navigator.credentials. It only
+  passes a request on to the other one, gives it to Chrome if the user doesn’t want
+  to use AuthPass, and answers the website’s question whether this computer can use
+  passkeys.` Replace `sends nothing until the user clicks the button` with
+  `sends nothing until the user clicks the button or the website asks for a passkey
+  right after a click`.
+- **Data usage**: *Authentication information* also covers the answer to a request
+  for a passkey. *Web history* also covers the origin of a website that asks for one,
+  and the list of websites where the user prefers Chrome.
+- **Test instructions**: how to try a passkey on Windows or Linux, with a public test page.
+
 ## Before submission
 
 - The website can follow later. On 2026-12-27, the
@@ -153,12 +178,11 @@ Watch or, on a Mac with neither, the Mac password.
   has 1.9.13. The help page says so. Keep that note there until a newer version
   is out.
 - Choose not to publish automatically after the review. Then you decide when
-  0.7.0 goes out. After 30 days, an approved version needs a new review.
+  the new version goes out. After 30 days, an approved version needs a new review.
 - If an older version is still in review, choose **Cancel review** in the
   dashboard first. Only then can you upload the new package.
-- Publish 0.7.0 before or together with the first AuthPass release after
-  1.10.0. That AuthPass asks people with an older extension installed by
-  hand to update it.
+- The first AuthPass release after 1.10.0 asks people with an extension older
+  than 0.7.0 installed by hand to update it.
 - Test with real device authentication on every platform before publishing: a
   fresh installation, pairing, Chrome and app restarts, disconnection and
   removal with the actual distribution builds.
