@@ -5124,6 +5124,96 @@
   "@offlineServerStill": {
     "description": "Short message after the button offlineRetry, if the paragraph above starts with offlineServerTrouble."
   },
+  "cloudOtherAccountTitle": "This vault is in another account",
+  "@cloudOtherAccountTitle": {
+    "description": "Title of the page if somebody opens a vault which is in another account at AuthPass Cloud than the one which is signed in."
+  },
+  "cloudOtherAccountOwner": "It belongs to the account last known as {owner}.",
+  "@cloudOtherAccountOwner": {
+    "description": "Below cloudOtherAccountTitle. The address of an account can change.",
+    "placeholders": {
+      "owner": {
+        "type": "String",
+        "example": "sam@example.org"
+      }
+    }
+  },
+  "cloudOtherAccountUnknownTitle": "This vault is not in your account",
+  "@cloudOtherAccountUnknownTitle": {
+    "description": "Title of the page if the account at AuthPass Cloud doesn’t have a vault, and AuthPass doesn’t know whose it is."
+  },
+  "cloudOtherAccountUnknown": "Another account can have it, or somebody deleted it.",
+  "@cloudOtherAccountUnknown": {
+    "description": "Below cloudOtherAccountUnknownTitle."
+  },
+  "cloudOtherAccountGoneTitle": "This vault is no longer in {storage}",
+  "@cloudOtherAccountGoneTitle": {
+    "description": "Title of the page if the account had the vault before.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "example": "AuthPass Cloud"
+      }
+    }
+  },
+  "cloudOtherAccountGone": "It was in your account, so somebody probably deleted it there.",
+  "@cloudOtherAccountGone": {
+    "description": "Below cloudOtherAccountGoneTitle."
+  },
+  "cloudOtherAccountSignedInAs": "You are signed in as {account}.",
+  "@cloudOtherAccountSignedInAs": {
+    "description": "Sentence after cloudOtherAccountOwner, cloudOtherAccountUnknown or cloudOtherAccountGone.",
+    "placeholders": {
+      "account": {
+        "type": "String",
+        "example": "alex@example.com"
+      }
+    }
+  },
+  "cloudOtherAccountNotSaved": "Your change was not saved.",
+  "@cloudOtherAccountNotSaved": {
+    "description": "Last sentence on the page if somebody just tried to save the vault. Depending on the change, it stays in the open vault or was undone."
+  },
+  "cloudOtherAccountSignIn": "Sign in to another account",
+  "@cloudOtherAccountSignIn": {
+    "description": "Button on the page if AuthPass doesn’t know whose vault it is."
+  },
+  "cloudOtherAccountSignInAs": "Sign in as {owner}",
+  "@cloudOtherAccountSignInAs": {
+    "description": "Button which leads to signing in to the account of the vault.",
+    "placeholders": {
+      "owner": {
+        "type": "String",
+        "example": "sam@example.org"
+      }
+    }
+  },
+  "cloudOtherAccountOpenCopy": "Open the copy on this device",
+  "@cloudOtherAccountOpenCopy": {
+    "description": "Button which opens the vault as it was when AuthPass loaded it last."
+  },
+  "cloudOtherAccountKeepCopy": "Keep using the copy",
+  "@cloudOtherAccountKeepCopy": {
+    "description": "Button which closes the page, because the copy on this device is open already."
+  },
+  "offlineOtherAccount": "Your account at {storage} doesn’t have this vault.",
+  "@offlineOtherAccount": {
+    "description": "First sentence of a notice above the logins. The other ones say how old the copy is.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "example": "AuthPass Cloud"
+      }
+    }
+  },
+  "offlineOtherAccountSaving": "Changes can’t be saved there now.",
+  "@offlineOtherAccountSaving": {
+    "description": "Last sentence of the notice with offlineOtherAccount."
+  },
+  "offlineOtherAccountButton": "What to do",
+  "@offlineOtherAccountButton": {
+    "description": "Button of the notice with offlineOtherAccount. It opens a page which explains it."
+  },
   "offlineSignedOut": "You are not signed in to {storage}.",
   "@offlineSignedOut": {
     "description": "Above the list of logins instead of offlineNotLoaded, if somebody signed out of the cloud storage, or the sign-in ended. offlineCopyToday or similar follows in the same paragraph.",
@@ -8228,6 +8318,142 @@
         "type": "int"
       }
     }
+  },
+  "cloudDevicesTitle": "Devices",
+  "@cloudDevicesTitle": {
+    "description": "On the page “AuthPass Cloud” of the settings, and the title of the page it leads to: the devices which are signed in to the account."
+  },
+  "cloudDevicesOnlyThis": "Only this one",
+  "@cloudDevicesOnlyThis": {
+    "description": "Below cloudDevicesTitle, if no other device is signed in to the account."
+  },
+  "cloudDevicesOthers": "{count, plural, =1{This one and 1 other} other{This one and {count} others}}",
+  "@cloudDevicesOthers": {
+    "description": "Below cloudDevicesTitle: how many other devices are signed in to the account.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudDevicesThisAndOlder": "This one and older sign-ins",
+  "@cloudDevicesThisAndOlder": {
+    "description": "Below cloudDevicesTitle, if there are only older sign-ins besides this device, see cloudDevicesOlder."
+  },
+  "cloudDevicesOthersAndOlder": "{count, plural, =1{This one, 1 other and older sign-ins} other{This one, {count} others and older sign-ins}}",
+  "@cloudDevicesOthersAndOlder": {
+    "description": "Below cloudDevicesTitle: how many other devices are signed in, if there are older sign-ins as well, see cloudDevicesOlder.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudDevicesAbout": "They are signed in to your account. Choose one to sign it out.",
+  "@cloudDevicesAbout": {
+    "description": "On the page cloudDevicesTitle, above the list of the devices."
+  },
+  "cloudDeviceName": "{system, select, android{Android device} ios{iPhone or iPad} macos{Mac} windows{Windows computer} linux{Linux computer} web{Web browser} other{Unknown device}}",
+  "@cloudDeviceName": {
+    "description": "On the page cloudDevicesTitle: what kind of device is signed in. Don’t translate the words before the braces.",
+    "placeholders": {
+      "system": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeviceThis": "{device}, this one",
+  "@cloudDeviceThis": {
+    "description": "On the page cloudDevicesTitle: the device somebody is looking at. Device is one of cloudDeviceName, for example “Mac”.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeviceSince": "Signed in on {date}",
+  "@cloudDeviceSince": {
+    "description": "On the page cloudDevicesTitle, below the name of a device: since when it is signed in.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeviceUsedToday": "Used today",
+  "@cloudDeviceUsedToday": {
+    "description": "On the page cloudDevicesTitle, below the name of a device."
+  },
+  "cloudDeviceUsedYesterday": "Used yesterday",
+  "@cloudDeviceUsedYesterday": {
+    "description": "On the page cloudDevicesTitle, below the name of a device."
+  },
+  "cloudDeviceUsedOn": "Last used on {date}",
+  "@cloudDeviceUsedOn": {
+    "description": "On the page cloudDevicesTitle, below the name of a device.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeviceSignOutTitle": "Sign out this device?",
+  "@cloudDeviceSignOutTitle": {
+    "description": "On the page cloudDevicesTitle: title of the question after a tap on another device. What is known about the device comes first below it."
+  },
+  "cloudDeviceSignOutText": "The vaults and the mail in AuthPass Cloud can’t be reached from there any more. A copy of a vault can stay there, encrypted.",
+  "@cloudDeviceSignOutText": {
+    "description": "On the page cloudDevicesTitle: at the end of each question before signing out other devices."
+  },
+  "cloudDevicesSignedOut": "{count, plural, =1{Signed out} other{{count} signed out}}",
+  "@cloudDevicesSignedOut": {
+    "description": "On the page cloudDevicesTitle: message after signing out other devices.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudDevicesSignOutFailed": "Signing out didn’t work. Please try again.",
+  "@cloudDevicesSignOutFailed": {
+    "description": "On the page cloudDevicesTitle: message after an unexpected problem."
+  },
+  "cloudDevicesFailed": "Your devices could not be loaded",
+  "@cloudDevicesFailed": {
+    "description": "On the page cloudDevicesTitle: shown instead of the list after an unexpected problem. A tap tries again."
+  },
+  "cloudDevicesOlder": "{count, plural, =1{1 older sign-in} other{{count} older sign-ins}}",
+  "@cloudDevicesOlder": {
+    "description": "On the page cloudDevicesTitle: one entry for all sign-ins which nobody used since AuthPass Cloud lists devices.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudDevicesOlderText": "Not used since AuthPass Cloud lists devices",
+  "@cloudDevicesOlderText": {
+    "description": "Below cloudDevicesOlder."
+  },
+  "cloudDevicesOlderSignOutTitle": "Sign out older sign-ins?",
+  "@cloudDevicesOlderSignOutTitle": {
+    "description": "On the page cloudDevicesTitle: title of the question after a tap on cloudDevicesOlder."
+  },
+  "cloudDevicesOlderSignOutText": "They are from before AuthPass Cloud listed devices. If you still have a device you haven’t used lately, it can be one of them. Then sign in there again.",
+  "@cloudDevicesOlderSignOutText": {
+    "description": "On the page cloudDevicesTitle: first part of the question cloudDevicesOlderSignOutTitle."
+  },
+  "cloudDevicesSignOutOthers": "Sign out all others",
+  "@cloudDevicesSignOutOthers": {
+    "description": "On the page cloudDevicesTitle: button which signs out all devices but this one."
+  },
+  "cloudDevicesSignOutOthersTitle": "Sign out all others?",
+  "@cloudDevicesSignOutOthersTitle": {
+    "description": "On the page cloudDevicesTitle: title of the question after cloudDevicesSignOutOthers."
+  },
+  "cloudDevicesSignOutOthersText": "Only this device stays signed in. On the others, you sign in again with an email.",
+  "@cloudDevicesSignOutOthersText": {
+    "description": "On the page cloudDevicesTitle: first part of the question cloudDevicesSignOutOthersTitle."
   },
   "cloudAccountDelete": "Delete the account",
   "@cloudAccountDelete": {

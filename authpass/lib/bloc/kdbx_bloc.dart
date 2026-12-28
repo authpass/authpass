@@ -2859,7 +2859,7 @@ class KdbxBloc {
 
   /// Whether asking the storage again makes sense without the user.
   static bool _canLoadAgain(FileSourceCloudStorage source, OfflineCopy copy) =>
-      copy.reason != OfflineReason.noAccess ||
+      !copy.reason.needsSignIn ||
       // Somebody can have signed in since, for example to save another vault.
       (source.provider.isAuthenticated &&
           !identical(source.provider.signInMarker, copy.signInMarker) &&
@@ -2897,9 +2897,7 @@ class KdbxBloc {
         _setOfflineReason(
           source,
           // The user did their part, so AuthPass tries again by itself.
-          copy.reason == OfflineReason.noAccess
-              ? OfflineReason.notLoaded
-              : copy.reason,
+          copy.reason.needsSignIn ? OfflineReason.notLoaded : copy.reason,
           needsUser: loaded == OfflineLoadResult.needsRepair,
         );
         if (result == OfflineLoadResult.done) {
@@ -2919,6 +2917,9 @@ class KdbxBloc {
               if (result != OfflineLoadResult.offline) {
                 result = OfflineLoadResult.serverTrouble;
               }
+            case OfflineReason.otherAccount:
+              // The notice explains it.
+              break;
             case OfflineReason.noAccess:
               if (copy.reason != reason) {
                 _requireChoice(source);
@@ -5393,6 +5394,9 @@ enum OfflineReason {
   /// The user has to sign in to the storage, or to choose the vault there.
   noAccess,
 
+  /// The account which is signed in doesn't have the vault.
+  otherAccount,
+
   /// The storage has a problem itself, see [isServerTrouble].
   serverTrouble,
 
@@ -5400,9 +5404,13 @@ enum OfflineReason {
   /// reason. For example, it has a new master password. Never from [of].
   notLoaded;
 
+  /// Whether only the user can help, with another sign-in.
+  bool get needsSignIn => this == noAccess || this == otherAccount;
+
   /// Null if something else is wrong, which the copy is no answer to.
   static OfflineReason? of(Object error) => switch (error) {
     StorageUnreachableException() => noConnection,
+    StorageOtherAccountException() => otherAccount,
     StorageAccessRequiredException() => noAccess,
     _ when isServerTrouble(error) => serverTrouble,
     _ => null,

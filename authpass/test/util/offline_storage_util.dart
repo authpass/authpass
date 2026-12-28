@@ -159,6 +159,16 @@ class OfflineStorage extends Fake implements CloudStorageProvider {
   @override
   Future<String?> loadAccountName() async => null;
 
+  /// Whose vaults these are, if the account doesn't have them.
+  FileAccount fileAccount = const FileAccount();
+
+  @override
+  Future<FileAccount> loadFileAccount(Map<String, String?> fileInfo) async =>
+      fileAccount;
+
+  @override
+  Future<void> forgetFile(Map<String, String?> fileInfo) async {}
+
   @override
   String displayPath(Map<String, String?> fileInfo) => '/${fileInfo['id']}';
 

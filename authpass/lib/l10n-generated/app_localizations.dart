@@ -6603,6 +6603,96 @@ abstract class AppLocalizations {
   /// **'The problem is still there.'**
   String get offlineServerStill;
 
+  /// Title of the page if somebody opens a vault which is in another account at AuthPass Cloud than the one which is signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault is in another account'**
+  String get cloudOtherAccountTitle;
+
+  /// Below cloudOtherAccountTitle. The address of an account can change.
+  ///
+  /// In en, this message translates to:
+  /// **'It belongs to the account last known as {owner}.'**
+  String cloudOtherAccountOwner(String owner);
+
+  /// Title of the page if the account at AuthPass Cloud doesn’t have a vault, and AuthPass doesn’t know whose it is.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault is not in your account'**
+  String get cloudOtherAccountUnknownTitle;
+
+  /// Below cloudOtherAccountUnknownTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Another account can have it, or somebody deleted it.'**
+  String get cloudOtherAccountUnknown;
+
+  /// Title of the page if the account had the vault before.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault is no longer in {storage}'**
+  String cloudOtherAccountGoneTitle(String storage);
+
+  /// Below cloudOtherAccountGoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'It was in your account, so somebody probably deleted it there.'**
+  String get cloudOtherAccountGone;
+
+  /// Sentence after cloudOtherAccountOwner, cloudOtherAccountUnknown or cloudOtherAccountGone.
+  ///
+  /// In en, this message translates to:
+  /// **'You are signed in as {account}.'**
+  String cloudOtherAccountSignedInAs(String account);
+
+  /// Last sentence on the page if somebody just tried to save the vault. Depending on the change, it stays in the open vault or was undone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your change was not saved.'**
+  String get cloudOtherAccountNotSaved;
+
+  /// Button on the page if AuthPass doesn’t know whose vault it is.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to another account'**
+  String get cloudOtherAccountSignIn;
+
+  /// Button which leads to signing in to the account of the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in as {owner}'**
+  String cloudOtherAccountSignInAs(String owner);
+
+  /// Button which opens the vault as it was when AuthPass loaded it last.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the copy on this device'**
+  String get cloudOtherAccountOpenCopy;
+
+  /// Button which closes the page, because the copy on this device is open already.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep using the copy'**
+  String get cloudOtherAccountKeepCopy;
+
+  /// First sentence of a notice above the logins. The other ones say how old the copy is.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account at {storage} doesn’t have this vault.'**
+  String offlineOtherAccount(String storage);
+
+  /// Last sentence of the notice with offlineOtherAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes can’t be saved there now.'**
+  String get offlineOtherAccountSaving;
+
+  /// Button of the notice with offlineOtherAccount. It opens a page which explains it.
+  ///
+  /// In en, this message translates to:
+  /// **'What to do'**
+  String get offlineOtherAccountButton;
+
   /// Above the list of logins instead of offlineNotLoaded, if somebody signed out of the cloud storage, or the sign-in ended. offlineCopyToday or similar follows in the same paragraph.
   ///
   /// In en, this message translates to:
@@ -9992,6 +10082,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 new mail} other{{count} new mails}}'**
   String cloudAccountNewMail(int count);
+
+  /// On the page “AuthPass Cloud” of the settings, and the title of the page it leads to: the devices which are signed in to the account.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get cloudDevicesTitle;
+
+  /// Below cloudDevicesTitle, if no other device is signed in to the account.
+  ///
+  /// In en, this message translates to:
+  /// **'Only this one'**
+  String get cloudDevicesOnlyThis;
+
+  /// Below cloudDevicesTitle: how many other devices are signed in to the account.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This one and 1 other} other{This one and {count} others}}'**
+  String cloudDevicesOthers(int count);
+
+  /// Below cloudDevicesTitle, if there are only older sign-ins besides this device, see cloudDevicesOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'This one and older sign-ins'**
+  String get cloudDevicesThisAndOlder;
+
+  /// Below cloudDevicesTitle: how many other devices are signed in, if there are older sign-ins as well, see cloudDevicesOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This one, 1 other and older sign-ins} other{This one, {count} others and older sign-ins}}'**
+  String cloudDevicesOthersAndOlder(int count);
+
+  /// On the page cloudDevicesTitle, above the list of the devices.
+  ///
+  /// In en, this message translates to:
+  /// **'They are signed in to your account. Choose one to sign it out.'**
+  String get cloudDevicesAbout;
+
+  /// On the page cloudDevicesTitle: what kind of device is signed in. Don’t translate the words before the braces.
+  ///
+  /// In en, this message translates to:
+  /// **'{system, select, android{Android device} ios{iPhone or iPad} macos{Mac} windows{Windows computer} linux{Linux computer} web{Web browser} other{Unknown device}}'**
+  String cloudDeviceName(String system);
+
+  /// On the page cloudDevicesTitle: the device somebody is looking at. Device is one of cloudDeviceName, for example “Mac”.
+  ///
+  /// In en, this message translates to:
+  /// **'{device}, this one'**
+  String cloudDeviceThis(String device);
+
+  /// On the page cloudDevicesTitle, below the name of a device: since when it is signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in on {date}'**
+  String cloudDeviceSince(String date);
+
+  /// On the page cloudDevicesTitle, below the name of a device.
+  ///
+  /// In en, this message translates to:
+  /// **'Used today'**
+  String get cloudDeviceUsedToday;
+
+  /// On the page cloudDevicesTitle, below the name of a device.
+  ///
+  /// In en, this message translates to:
+  /// **'Used yesterday'**
+  String get cloudDeviceUsedYesterday;
+
+  /// On the page cloudDevicesTitle, below the name of a device.
+  ///
+  /// In en, this message translates to:
+  /// **'Last used on {date}'**
+  String cloudDeviceUsedOn(String date);
+
+  /// On the page cloudDevicesTitle: title of the question after a tap on another device. What is known about the device comes first below it.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out this device?'**
+  String get cloudDeviceSignOutTitle;
+
+  /// On the page cloudDevicesTitle: at the end of each question before signing out other devices.
+  ///
+  /// In en, this message translates to:
+  /// **'The vaults and the mail in AuthPass Cloud can’t be reached from there any more. A copy of a vault can stay there, encrypted.'**
+  String get cloudDeviceSignOutText;
+
+  /// On the page cloudDevicesTitle: message after signing out other devices.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Signed out} other{{count} signed out}}'**
+  String cloudDevicesSignedOut(int count);
+
+  /// On the page cloudDevicesTitle: message after an unexpected problem.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing out didn’t work. Please try again.'**
+  String get cloudDevicesSignOutFailed;
+
+  /// On the page cloudDevicesTitle: shown instead of the list after an unexpected problem. A tap tries again.
+  ///
+  /// In en, this message translates to:
+  /// **'Your devices could not be loaded'**
+  String get cloudDevicesFailed;
+
+  /// On the page cloudDevicesTitle: one entry for all sign-ins which nobody used since AuthPass Cloud lists devices.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 older sign-in} other{{count} older sign-ins}}'**
+  String cloudDevicesOlder(int count);
+
+  /// Below cloudDevicesOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'Not used since AuthPass Cloud lists devices'**
+  String get cloudDevicesOlderText;
+
+  /// On the page cloudDevicesTitle: title of the question after a tap on cloudDevicesOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out older sign-ins?'**
+  String get cloudDevicesOlderSignOutTitle;
+
+  /// On the page cloudDevicesTitle: first part of the question cloudDevicesOlderSignOutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'They are from before AuthPass Cloud listed devices. If you still have a device you haven’t used lately, it can be one of them. Then sign in there again.'**
+  String get cloudDevicesOlderSignOutText;
+
+  /// On the page cloudDevicesTitle: button which signs out all devices but this one.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out all others'**
+  String get cloudDevicesSignOutOthers;
+
+  /// On the page cloudDevicesTitle: title of the question after cloudDevicesSignOutOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out all others?'**
+  String get cloudDevicesSignOutOthersTitle;
+
+  /// On the page cloudDevicesTitle: first part of the question cloudDevicesSignOutOthersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Only this device stays signed in. On the others, you sign in again with an email.'**
+  String get cloudDevicesSignOutOthersText;
 
   /// Last entry on the page “AuthPass Cloud” of the settings. It is the account at AuthPass Cloud.
   ///

@@ -33,6 +33,8 @@ class CloudSignIn extends StatefulWidget {
     this.onStep,
     this.resumes = true,
     this.fillsIn = true,
+    this.email,
+    this.replaces = false,
     this.keyParts = KeyLogo.allParts,
   });
 
@@ -58,6 +60,13 @@ class CloudSignIn extends StatefulWidget {
 
   /// Whether it starts with the address from the last time.
   final bool fillsIn;
+
+  /// What it starts with instead of the address from the last time.
+  final String? email;
+
+  /// Whether somebody is signed in, but wants to use another account. They stay
+  /// signed in until the link of the new one was opened.
+  final bool replaces;
 
   /// See [SetupScaffold.keyParts].
   final Set<KeyPart> keyParts;
@@ -92,6 +101,9 @@ class _CloudSignInState extends State<CloudSignIn>
   bool _isChecking = false;
   bool _isSignedIn = false;
 
+  /// The sign-in which is there already, with [CloudSignIn.replaces].
+  Object? _replaced;
+
   /// When the last link was sent, and where to. The address is not known any
   /// more after a restart.
   DateTime? _sentAt;
@@ -114,6 +126,9 @@ class _CloudSignInState extends State<CloudSignIn>
     _analytics = context.read<Analytics>();
     _bloc = context.read<AuthPassCloudBloc>();
     _bloc.addListener(_tokenChanged);
+    if (widget.replaces) {
+      _replaced = _bloc.signInMarker;
+    }
     final isWaiting =
         widget.resumes && _bloc.tokenStatus == TokenStatus.created;
     // The system can close AuthPass while somebody reads their email.
@@ -123,7 +138,7 @@ class _CloudSignInState extends State<CloudSignIn>
     }
     _pageSeen();
     // Not while the page is being created.
-    if (_bloc.tokenStatus == TokenStatus.confirmed) {
+    if (_isConfirmed) {
       scheduleMicrotask(_signedIn);
     } else if (isWaiting && _page == _Page.email) {
       // The link has run out, but it can have been opened in time.
@@ -131,10 +146,14 @@ class _CloudSignInState extends State<CloudSignIn>
     }
   }
 
+  bool get _isConfirmed =>
+      _bloc.tokenStatus == TokenStatus.confirmed &&
+      (_replaced == null || !identical(_bloc.signInMarker, _replaced));
+
   /// Whoever was signed in before probably uses the same address again. It is
   /// selected, so that typing replaces it.
   Future<void> _fillIn() async {
-    final email = await _bloc.loadLastEmail();
+    final email = widget.email ?? await _bloc.loadLastEmail();
     if (mounted && email != null && _email.text.isEmpty) {
       _email.value = TextEditingValue(
         text: email,
@@ -195,7 +214,7 @@ class _CloudSignInState extends State<CloudSignIn>
   }
 
   void _tokenChanged() {
-    if (_bloc.tokenStatus == TokenStatus.confirmed) {
+    if (_isConfirmed) {
       _signedIn();
     }
   }
@@ -259,7 +278,8 @@ class _CloudSignInState extends State<CloudSignIn>
     final isLast = _page == _Page.link && _hasRunOut;
     _isChecking = true;
     try {
-      if (await _bloc.checkConfirmed().timeout(_checkTimeout)) {
+      final isConfirmed = await _bloc.checkConfirmed().timeout(_checkTimeout);
+      if (isConfirmed && (_replaced == null || _isConfirmed)) {
         _signedIn();
       } else if (isLast) {
         _checkTimer?.cancel();
