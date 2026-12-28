@@ -234,7 +234,9 @@ internal class PendingSave(
         val channel = channel() ?: return noVault()
         checked = channel
         val check = ++checks
-        channel.ask(app.handler, "loginCheck", arguments(typed), if (channel === unlocked) LOAD_MS else CHECK_MS) {
+        // What was just written may not be in the copy which AuthPass has.
+        val arguments = arguments(typed) + ("load" to stored)
+        channel.ask(app.handler, "loginCheck", arguments, if (stored || channel === unlocked) LOAD_MS else CHECK_MS) {
             if (check != checks) return@ask
             val data = take(it)
             // Another one can have started to write meanwhile, so that the vault was busy.
@@ -248,6 +250,9 @@ internal class PendingSave(
         VaultWriter.Window -> unlocked
         VaultWriter.Nobody -> null
     }
+
+    /** Whether the vaults are still open where the last check looked. */
+    private val open get() = checked != null && (checked === unlocked || checked === app.openVault())
 
     private fun noVault() {
         if (app.vaultWriter(this) === VaultWriter.Window) return ask(SaveStep.Locked)
@@ -304,6 +309,8 @@ internal class PendingSave(
                     needsUsername -> ask(SaveStep.AskUsername)
                     outcome == "same" -> done(message ?: app.saveText(texts, "error"), saved = false)
                     accounts.isEmpty() -> fail("error", message, otherVault = false)
+                    // It would show what is in the vault.
+                    !open -> noVault()
                     else -> ask(SaveStep.AskUpdate(accounts))
                 }
             }

@@ -393,7 +393,10 @@ class SaveUnlockTest {
         authPass.calls.clear()
         dart.answer("loginUpdate", "saved")
         leave(above, below)
-        assertEquals("1", authPass.answer("loginCheck", "same")!!["vault"])
+        val check = authPass.answer("loginCheck", "same")!!
+        assertEquals("1", check["vault"])
+        // AuthPass can have read the vault before that.
+        assertEquals(true, check["load"])
         assertTrue(views(below).any { it.text.toString() == "Saved to Personal" })
     }
 
@@ -697,7 +700,10 @@ class SaveUnlockTest {
         dart.answer("loginSave", "saved")
         assertTrue((save.step as SaveStep.Failed).closed)
         authPass.tell("open", true)
-        assertEquals("1", authPass.answer("loginCheck", "same")!!["vault"])
+        val check = authPass.answer("loginCheck", "same")!!
+        assertEquals("1", check["vault"])
+        // AuthPass can have read the vault before that.
+        assertEquals(true, check["load"])
         assertEquals("Saved to Personal", (save.step as SaveStep.Done).message)
     }
 

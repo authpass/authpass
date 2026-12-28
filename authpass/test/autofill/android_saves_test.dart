@@ -213,8 +213,56 @@ void main() {
         harness.source.readOnly = true;
         final answer = await ask('loginCheck', {'save': '1'});
         expect(answer!['outcome'], 'known');
-        expect(answer['message'], AppLocalizationsEn().saveLoginReadOnly);
+        final loc = AppLocalizationsEn();
+        expect(
+          answer['message'],
+          '${loc.saveLoginKnown} ${loc.saveLoginReadOnly}',
+        );
         expect(answer['accounts'], isNull);
+      });
+
+      test('offers only the entries which can be changed', () async {
+        final other = UpgradeFileSource(
+          await createKdbx3Fixture(),
+          uuid: 'other-source',
+        );
+        await harness.bloc.openFile(other, kdbx3FixtureCredentials()).last;
+        final file = harness.bloc.fileForFileSource(other)!.kdbxFile;
+        file.body.rootGroup.addEntry(
+          KdbxEntry.create(file, file.body.rootGroup)
+            ..setString(
+              KdbxKeyCommon.URL,
+              PlainValue('androidapp://app.fixture.login'),
+            )
+            ..setString(KdbxKeyCommon.TITLE, PlainValue('Elsewhere'))
+            ..setString(KdbxKeyCommon.USER_NAME, PlainValue('anna'))
+            ..setString(
+              KdbxKeyCommon.PASSWORD,
+              ProtectedValue.fromString('older'),
+            ),
+        );
+        await harness.bloc.saveFile(file);
+        final both = await ask('loginCheck', {'save': '1'});
+        expect(both!['accounts'], hasLength(2));
+        other.readOnly = true;
+        final one = account(await ask('loginCheck', {'save': '1'}));
+        expect(one['title'], 'Fixture');
+      });
+
+      test('looks at the current version when asked to', () async {
+        final old = harness.source.stored;
+        await update(await check());
+        final updated = harness.source.stored;
+        // AuthPass opened the vault right before the other window wrote it.
+        harness.source.stored = old;
+        await harness.bloc.closeAllFiles(clearQuickUnlock: false);
+        await harness.bloc
+            .openFile(harness.source, kdbx3FixtureCredentials())
+            .last;
+        harness.source.changeElsewhere(updated);
+        await check();
+        final answer = await ask('loginCheck', {'save': '1', 'load': true});
+        expect(answer!['outcome'], 'same');
       });
 
       test('is updated in the window that unlocks a vault', () async {
