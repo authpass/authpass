@@ -355,8 +355,8 @@ On 2026-12-28 also with "Don't keep activities": Android destroyed the windows a
 Home, and unlocking in AuthPass brought the save window back. Two saves at once had a
 task each, and closing one left the other alone.
 
-**Not tested on a phone:** a cloud vault, the other browsers, the
-keyboard's suggestions, a release build, and whether TalkBack reads "Saved to *vault*".
+**Not tested on a phone:** a cloud vault, the other browsers, and whether TalkBack reads
+"Saved to *vault*".
 
 Two reviews on 2026-12-27 found, among other things, a window that Android removed, the
 wrong vault after "Try again", saves that didn't wait, and a missing username that was
@@ -456,8 +456,8 @@ If somebody turns on Quick Unlock while unlocking in AuthPass, Android's fingerp
 question appears on top of the save window that comes back. Nothing gets lost, but it is
 one question too many at once.
 
-**Not tested on a phone:** Quick Unlock in the unlock window, turning the screen off, a
-key file, a cloud vault, and AuthPass opened in the middle of a write.
+**Not tested on a phone:** turning the screen off, a key file, a cloud vault, and AuthPass
+opened in the middle of a write.
 
 ## 6. Update a password
 
@@ -568,6 +568,10 @@ history, and no login that was undone:
   "Undone" or "already saved", which they have read.
 - Edit opens the form above an untouched one, so Back leads to that.
 
+**With a release build** (2026-12-28, vaults in the Downloads folder): saving, updating and
+Undo with an open vault; Undo after only the vault with the login was closed; Edit while
+"Create a vault" is open.
+
 ## 8. Rows that look the same
 
 `_label` in `android_popup.dart` shows the title and the first letter of the username.
@@ -590,8 +594,10 @@ own. The plan lists it under part 4, but wants it before anything is saved.
   rows with different addresses need nothing, because each shows its address.
 - The search shows ten results and asks to refine it only if there are more. Its numbers
   count only the results, so a login can have another number there than in the menu.
-- In the keyboard the number has a text of its own if there is no username, because a long
-  title could push it out.
+- In the keyboard the letters or the number have a text of their own, and a long title
+  before them loses its middle: "A very long…a username (1)". Android gives the title all
+  the space it wants, so they didn't show at all. If two different titles would look the
+  same because of that, all rows keep the full ones.
 
 **Limits:** the numbers follow the order in the vault, and say nothing about which login
 is which. The same login in two vaults now shows up twice. After a tap on a suggestion
@@ -600,7 +606,9 @@ from before a lock, the window shows the row without the letter or number.
 **Tested:** Dart tests, and a Kotlin test for the keyboard. Each rule was removed once,
 and a test failed. On the Galaxy A54 with Android 17 (2026-12-28) with seven logins of one
 app: letters and numbers in the menu and the search, and "an••• (2)" filled the login it
-stands for. **Not tested there:** the texts in the keyboard.
+stands for. In Samsung's keyboard with a release build: two logins with the same long title
+and no username, which show their number. **Not tested on a phone:** other keyboards, a
+long title with a username, and two long titles that would look the same.
 
 ## 9. Turn it on
 
@@ -635,6 +643,20 @@ choice and turned off, Android asks nothing. The log has no login, password or a
 save. **Not tested:** whether the event arrives, because debug builds send none.
 
 ## Tests on phones
+
+**With a release build on the Galaxy A54 with Android 17** (2026-12-28), besides what the
+parts above say:
+
+- Quick Unlock with a fingerprint from an ended process, and the master password after
+  "Cancel".
+- With TalkBack on, saving and Undo work and all buttons have a name. It speaks after the
+  window opens, but nobody has checked yet what it says.
+- With Android's setting for more time, the window stays longer.
+- In one of 13 saves Android never opened the window. The login was in the vault, and
+  the next window said that an earlier login was saved. It didn't happen again, and the
+  log shows no reason.
+
+What was planned:
 
 After number 7 and before number 9, with synthetic logins, with the dropdown and with
 the keyboard:

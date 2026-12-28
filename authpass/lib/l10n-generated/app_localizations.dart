@@ -3181,11 +3181,59 @@ abstract class AppLocalizations {
   /// **'Android can sign in with passkeys from your vaults and save new ones.'**
   String get androidPasskeysOn;
 
-  /// Status in Android autofill settings when AuthPass is not turned on as a passkey provider. Tapping opens the setting.
+  /// Status in Android autofill settings when AuthPass is not turned on as a passkey provider. Beside a switch.
   ///
   /// In en, this message translates to:
-  /// **'Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your vaults.'**
+  /// **'Turn this on to sign in with passkeys from your vaults.'**
   String get androidPasskeysOff;
+
+  /// Title of a message on Android. AuthPass is chosen for AutoFill already, but passkeys only work after choosing it again in the list of Android.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose AuthPass once more'**
+  String get androidPasskeysChooseTitle;
+
+  /// Explains what to do in the settings of Android, which open next.
+  ///
+  /// In en, this message translates to:
+  /// **'Android uses AuthPass for passwords, but not for passkeys yet. Choose AuthPass again in the list that opens now, and it is on for both. If you go back without choosing it, AutoFill stays off.'**
+  String get androidPasskeysChooseBody;
+
+  /// Button which opens the list of AutoFill services in the settings of Android.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get androidPasskeysChooseContinue;
+
+  /// Message after somebody came back from the settings of Android without choosing AuthPass.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass wasn’t chosen, so Android doesn’t use it for AutoFill now. You can turn it on again in the AutoFill settings.'**
+  String get androidPasskeysNotChosen;
+
+  /// Message after somebody chose AuthPass in the settings of Android, but only AutoFill is on. Some versions of Android may turn on passkeys separately.
+  ///
+  /// In en, this message translates to:
+  /// **'Android uses AuthPass for passwords, but still not for passkeys. Look for AuthPass in Android’s settings for passwords and passkeys.'**
+  String get androidPasskeysStillOff;
+
+  /// Notice above the list of entries on Android.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vault has passkeys, but Android doesn’t ask AuthPass for them yet.'**
+  String get passkeySuggestion;
+
+  /// Button of the notice that Android doesn't ask AuthPass for passkeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on passkeys'**
+  String get passkeySuggestionAction;
+
+  /// Tooltip of the button which closes the notice about passkeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Don’t show this again'**
+  String get passkeySuggestionDismiss;
 
   /// Snackbar text when copying text to clipboard.
   ///
@@ -3998,50 +4046,8 @@ abstract class AppLocalizations {
   ///
   ///
   /// In en, this message translates to:
-  /// **'For details visit {url}'**
-  String forDetailsVisitUrl(Object url);
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Enter email address to register or sign in.'**
-  String get authPassCloudAuthEmailInputLabel;
-
-  ///
-  ///
-  /// In en, this message translates to:
   /// **'Please enter a valid email address.'**
   String get authPassCloudAuthEmailInvalid;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Confirm Address'**
-  String get authPassCloudAuthConfirmEmailButtonLabel;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Please check your emails to confirm your email address.'**
-  String get authPassCloudAuthConfirmEmail;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Keep this screen open until you visited the link you received by email.'**
-  String get authPassCloudAuthConfirmEmailExplain;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'If you have not received an email, please check your spam folder. Otherwise you can try to request a new confirmation link.'**
-  String get authPassCloudAuthResendExplain;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Request a new confirmation link'**
-  String get authPassCloudAuthResendButtonLabel;
 
   /// title in the app bar for the groups list
   ///
@@ -5991,7 +5997,7 @@ abstract class AppLocalizations {
   /// **'Your changes are not saved yet, because you are not signed in to AuthPass Cloud. Keep the vault open until they are saved, or they are lost.'**
   String get saveSignInBody;
 
-  /// Button below saveSignInBody, which opens the screen for signing in to AuthPass Cloud and then saves the vault. Also below offlineSignInToSave, for any cloud storage.
+  /// Button below saveSignInBody and attachmentSignInBody. Opens the screen for signing in to AuthPass Cloud, and then carries on, for example saves the vault. Also below offlineSignInToSave, for any cloud storage.
   ///
   /// In en, this message translates to:
   /// **'Sign in'**
@@ -6092,6 +6098,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show protected field'**
   String get entryFieldActionRevealField;
+
+  /// Title of a dialog. An attachment could not be opened or added, because the user is signed out. Its button is saveSignInButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to AuthPass Cloud'**
+  String get attachmentSignInTitle;
+
+  /// Text of the dialog attachmentSignInTitle, both for opening and for adding an attachment. After signing in, AuthPass carries on without asking again.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass Cloud stores this attachment, so you have to sign in.'**
+  String get attachmentSignInBody;
+
+  /// Title of a dialog with attachmentMissing, attachmentChanged or attachmentUnknownFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Can’t open the attachment'**
+  String get attachmentUnavailableTitle;
+
+  /// In the dialog attachmentUnavailableTitle. The vault only has a reference to the attachment, for example because the account was deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This attachment is no longer in AuthPass Cloud.'**
+  String get attachmentMissing;
+
+  /// In the dialog attachmentUnavailableTitle. What the server sent is not what AuthPass has uploaded.
+  ///
+  /// In en, this message translates to:
+  /// **'This attachment was changed or damaged in AuthPass Cloud, so AuthPass doesn’t open it.'**
+  String get attachmentChanged;
+
+  /// In the dialog attachmentUnavailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This attachment was added with a newer version of AuthPass. Update AuthPass to open it.'**
+  String get attachmentUnknownFormat;
 
   ///
   ///
@@ -6729,16 +6771,16 @@ abstract class AppLocalizations {
   /// **'Share'**
   String get authPassCloudShareFileActionLabel;
 
-  ///
+  /// A setting which can be turned on and off. Files attached to an entry are then stored in AuthPass Cloud instead of in the vault.
   ///
   /// In en, this message translates to:
-  /// **'Use AuthPass Cloud Attachments'**
+  /// **'Keep new attachments in AuthPass Cloud'**
   String get preferenceAuthPassCloudAttachmentTitle;
 
-  ///
+  /// Below preferenceAuthPassCloudAttachmentTitle.
   ///
   /// In en, this message translates to:
-  /// **'Store Attachments encrypted on AuthPass Cloud separately.'**
+  /// **'Encrypted and separate from the vault, so it stays small. Only for vaults in AuthPass Cloud. Attachments you already have stay where they are.'**
   String get preferenceAuthPassCloudAttachmentSubtitle;
 
   /// input dialog for inputting secret share code to access password file in AuthPassCloud
@@ -6872,24 +6914,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Change master password'**
   String get changeMasterPasswordScreenTitle;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'I received email and visited link'**
-  String get authPassCloudAuthClickedLink;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Email address was not yet confirmed. Make sure to click the link in the email you received and solve the captcha to confirm your email address.'**
-  String get authPassCloudAuthNotConfirmed;
-
-  ///
-  ///
-  /// In en, this message translates to:
-  /// **'Get help in the forum'**
-  String get getHelpButton;
 
   ///
   ///
@@ -8796,14 +8820,80 @@ abstract class AppLocalizations {
   /// On the page cloudLinkTitle, after the button cloudLinkAgain.
   ///
   /// In en, this message translates to:
-  /// **'Sent again. Only the link in the newest email works.'**
+  /// **'Sent again. It can take a few minutes to arrive.'**
   String get cloudLinkSentAgain;
 
-  /// Button on the page cloudLinkTitle. Goes back to enter another email address.
+  /// On the page cloudLinkTitle instead of cloudLinkWaiting, if nobody opened the link in time. Below it are the buttons cloudLinkAgain and cloudLinkOther.
+  ///
+  /// In en, this message translates to:
+  /// **'The link worked for one hour. Get a new one to carry on.'**
+  String get cloudLinkRanOut;
+
+  /// Button on the pages cloudLinkTitle and cloudTooManyTitle. Goes back to enter another email address.
   ///
   /// In en, this message translates to:
   /// **'Another address'**
   String get cloudLinkOther;
+
+  /// Below the field on the page cloudEmailTitle, if the email address probably has a typo. The placeholder is the corrected address.
+  ///
+  /// In en, this message translates to:
+  /// **'Did you mean {email}?'**
+  String cloudEmailSuggest(String email);
+
+  /// Button below cloudEmailSuggest. Takes the corrected address.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, use that'**
+  String get cloudEmailSuggestYes;
+
+  /// Button below cloudEmailSuggest. Keeps the address as it was typed.
+  ///
+  /// In en, this message translates to:
+  /// **'No, mine is right'**
+  String get cloudEmailSuggestNo;
+
+  /// Error below the field on the page cloudEmailTitle. Emails to people without an account have a link to get no more of them.
+  ///
+  /// In en, this message translates to:
+  /// **'Somebody asked AuthPass Cloud not to write to this address. The link in the email where they did that takes it back.'**
+  String get cloudEmailNotWanted;
+
+  /// Button on the page cloudEmailTitle. Opens the privacy policy on the website.
+  ///
+  /// In en, this message translates to:
+  /// **'How AuthPass Cloud handles your data'**
+  String get cloudEmailPrivacy;
+
+  /// Button on the page cloudEmailTitle. Opens a page of the website.
+  ///
+  /// In en, this message translates to:
+  /// **'What is AuthPass Cloud?'**
+  String get cloudEmailAbout;
+
+  /// Title of a page after asking AuthPass Cloud for an email, and also shown on the page cloudLinkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No email can go out right now'**
+  String get cloudTooManyTitle;
+
+  /// Below the title cloudTooManyTitle. There is a limit of emails for each day.
+  ///
+  /// In en, this message translates to:
+  /// **'There were too many today.'**
+  String get cloudTooManyLead;
+
+  /// On the page cloudTooManyTitle. The placeholder time is for example "18:00".
+  ///
+  /// In en, this message translates to:
+  /// **'{day, select, today{Try again at {time}.} tomorrow{Try again tomorrow at {time}.} other{Try again tomorrow.}}'**
+  String cloudTooManyAgain(String day, String time);
+
+  /// On the page cloudTooManyTitle. The placeholder device is "phone" or "other", which is a computer.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{Your logins on this phone still open.} other{Your logins on this computer still open.}}'**
+  String cloudTooManyLogins(String device);
 
   /// Title of a page while the vault is being saved in another place.
   ///

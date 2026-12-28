@@ -4,16 +4,20 @@ import 'dart:typed_data';
 
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/common_fields.dart';
+import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
+import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:clock/clock.dart';
@@ -26,6 +30,7 @@ import 'package:mockito/mockito.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:provider/provider.dart';
 
+import '../../util/main_app_util.dart';
 import '../../util/test_util.dart';
 import '../../util/test_util.mocks.dart';
 
@@ -57,24 +62,38 @@ class _Cloud extends Fake implements AuthPassCloudProvider {
   /// Ends with the error once this completes.
   final lost = Completer<void>();
 
-  Future<Never> _fail() async {
+  /// What happens after that.
+  Future<Uint8List> Function() answer = () =>
+      throw const SocketException("Failed host lookup: '$_address'");
+
+  Future<Uint8List> _answer() async {
     await lost.future;
-    throw const SocketException("Failed host lookup: '$_address'");
+    return await answer();
   }
 
   @override
   String get displayName => 'AuthPass Cloud';
 
   @override
-  Future<Uint8List> loadAttachment(AuthPassExternalAttachment info) => _fail();
+  Future<Uint8List> loadAttachment(AuthPassExternalAttachment info) =>
+      _answer();
 
   @override
   Future<AuthPassExternalAttachment> createAttachment({
     required FileSourceCloudStorage fileSource,
-    required String name,
     required Uint8List bytes,
-  }) => _fail();
+  }) async {
+    await _answer();
+    return _info;
+  }
 }
+
+final _info = AuthPassExternalAttachment(
+  attachmentId: 'synthetic',
+  secret: 'synthetic',
+  format: AttachmentFormat.gzipChaCha7539,
+  size: 1,
+);
 
 class _Files extends FileSelectorPlatform with MockPlatformInterfaceMixin {
   int saveDialogs = 0;
@@ -101,6 +120,7 @@ void main() {
   final message = find.text(loc.noConnectionText('AuthPass Cloud'));
   late KdbxEntry entry;
   late _Cloud cloud;
+  late FakeMailCloud account;
   late _Files files;
 
   setUpAll(() => initializeDateFormatting('en'));
@@ -115,6 +135,7 @@ void main() {
   Future<void> showEntry(WidgetTester tester) async {
     // In here, so that it belongs to the clock of the test.
     cloud = _Cloud();
+    account = FakeMailCloud(available: true);
     tester.view.physicalSize = const Size(1000, 3000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -145,17 +166,12 @@ void main() {
     );
     when(bloc.fileForKdbxFile(any)).thenReturn(openedFile);
     when(bloc.openedFilesKdbx).thenReturn([file]);
-    when(bloc.attachmentInfo(any)).thenReturn(
-      AuthPassExternalAttachment(
-        attachmentId: 'synthetic',
-        secret: 'synthetic',
-        format: AttachmentFormat.gzipChaCha7539,
-        size: 1,
-      ),
+    when(bloc.attachmentInfo(any)).thenReturn(_info);
+    when(bloc.readAttachment(any)).thenAnswer(
+      (_) => cloud.reach(() => cloud.loadAttachment(_info)),
     );
     when(bloc.attachmentProviderForFileSource(any)).thenAnswer(
       (_) async => AttachmentProviderAuthPassCloud(
-        kdbxBloc: bloc,
         provider: cloud,
         fs: source,
       ),
@@ -166,6 +182,7 @@ void main() {
         providers: [
           Provider<Env>.value(value: await TestUtil.createEnv()),
           Provider<KdbxBloc>.value(value: bloc),
+          ChangeNotifierProvider<AuthPassCloudBloc>.value(value: account),
           Provider.value(value: AppData()),
           Provider.value(value: OpenedKdbxFiles({source: openedFile})),
           Provider<Analytics>.value(value: _FakeAnalytics()),
@@ -224,6 +241,64 @@ void main() {
       expect(files.saveDialogs, 0);
     });
   }
+
+  Future<void> save(WidgetTester tester) async {
+    await tester.tap(find.text('a.txt'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(loc.entryAttachmentSaveActionLabel));
+    cloud.lost.complete();
+    await tester.pumpAndSettle();
+  }
+
+  for (final (problem, text) in [
+    (AttachmentProblem.missing, loc.attachmentMissing),
+    (AttachmentProblem.changed, loc.attachmentChanged),
+    (AttachmentProblem.unknownFormat, loc.attachmentUnknownFormat),
+  ]) {
+    testWidgets('says why it can\'t be opened: ${problem.name}', (
+      tester,
+    ) async {
+      await showEntry(tester);
+      cloud.answer = () => throw AttachmentUnavailableException(problem);
+      await save(tester);
+
+      expect(find.text(loc.attachmentUnavailableTitle), findsOneWidget);
+      expect(find.text(text), findsOneWidget);
+      expect(files.saveDialogs, 0);
+    });
+  }
+
+  testWidgets('asks to sign in and then carries on', (tester) async {
+    await showEntry(tester);
+    cloud.answer = () async => account.tokenStatus == TokenStatus.confirmed
+        ? Uint8List(1)
+        : throw CloudSignInRequiredException();
+    await save(tester);
+
+    expect(find.text(loc.attachmentSignInBody), findsOneWidget);
+    await tester.tap(find.text(loc.saveSignInButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(AuthPassCloudAuthScreen), findsOneWidget);
+    expect(files.saveDialogs, 0);
+    account.signedIn = true;
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AuthPassCloudAuthScreen), findsNothing);
+    expect(files.saveDialogs, 1);
+  });
+
+  testWidgets('does nothing if somebody doesn\'t want to sign in', (
+    tester,
+  ) async {
+    await showEntry(tester);
+    cloud.answer = () => throw CloudSignInRequiredException();
+    await save(tester);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AuthPassCloudAuthScreen), findsNothing);
+    expect(files.saveDialogs, 0);
+  });
 
   testWidgets('adding one says that there is no connection', (tester) async {
     await showEntry(tester);

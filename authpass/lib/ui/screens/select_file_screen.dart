@@ -26,6 +26,7 @@ import 'package:authpass/ui/screens/app_bar_menu.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/screens/practise_screen.dart';
+import 'package:authpass/ui/screens/preferences.dart';
 import 'package:authpass/ui/screens/quick_unlock_offer.dart';
 import 'package:authpass/ui/widgets/key_shape.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
@@ -51,6 +52,19 @@ import 'package:provider/provider.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 final _logger = Logger('authpass.select_file_screen');
+
+/// Shows [list] instead of the chooser of [context]. A page which Android asked
+/// for meanwhile stays on top.
+@visibleForTesting
+void showInsteadOfChooser(BuildContext context, Route<void> list) {
+  final navigator = Navigator.of(context);
+  final chooser = ModalRoute.of(context);
+  if (chooser != null && (PreferencesScreen.fromSystem?.isActive ?? false)) {
+    navigator.replace<void>(oldRoute: chooser, newRoute: list);
+    return;
+  }
+  unawaited(navigator.pushReplacement(list));
+}
 
 class SelectFileScreen extends StatelessWidget {
   const SelectFileScreen({super.key, this.skipQuickUnlock = false});
@@ -340,7 +354,7 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
                 ModalRoute.of(context)?.isCurrent == false
             ? null
             : PractiseScreen.due(kdbxBloc, context.read<AppData>());
-        unawaited(navigator.pushReplacement(MainAppScaffold.route()));
+        showInsteadOfChooser(context, MainAppScaffold.route());
         if (due != null) {
           unawaited(navigator.push(PractiseScreen.route(due)));
         }

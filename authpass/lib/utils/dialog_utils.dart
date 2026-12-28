@@ -199,13 +199,27 @@ class DialogUtils {
   /// Returns whether the user is signed in to AuthPass Cloud afterwards.
   static Future<bool> _signInToSave(BuildContext context) async {
     final loc = AppLocalizations.of(context);
+    return await signInToCloud(
+      context,
+      title: loc.saveSignInTitle,
+      content: loc.saveSignInBody,
+    );
+  }
+
+  /// Asks to sign in to AuthPass Cloud after it has refused a request. Returns
+  /// whether it makes sense to try again.
+  static Future<bool> signInToCloud(
+    BuildContext context, {
+    required String title,
+    required String content,
+  }) async {
     final cloud = context.read<AuthPassCloudBloc>();
     final confirmed = await showConfirmDialog(
       context: context,
       params: ConfirmDialogParams(
-        title: loc.saveSignInTitle,
-        content: loc.saveSignInBody,
-        positiveButtonText: loc.saveSignInButton,
+        title: title,
+        content: content,
+        positiveButtonText: AppLocalizations.of(context).saveSignInButton,
       ),
     );
     if (!confirmed) {

@@ -1858,7 +1858,35 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get androidPasskeysOff =>
-      'Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your vaults.';
+      'Turn this on to sign in with passkeys from your vaults.';
+
+  @override
+  String get androidPasskeysChooseTitle => 'Choose AuthPass once more';
+
+  @override
+  String get androidPasskeysChooseBody =>
+      'Android uses AuthPass for passwords, but not for passkeys yet. Choose AuthPass again in the list that opens now, and it is on for both. If you go back without choosing it, AutoFill stays off.';
+
+  @override
+  String get androidPasskeysChooseContinue => 'Continue';
+
+  @override
+  String get androidPasskeysNotChosen =>
+      'AuthPass wasn’t chosen, so Android doesn’t use it for AutoFill now. You can turn it on again in the AutoFill settings.';
+
+  @override
+  String get androidPasskeysStillOff =>
+      'Android uses AuthPass for passwords, but still not for passkeys. Look for AuthPass in Android’s settings for passwords and passkeys.';
+
+  @override
+  String get passkeySuggestion =>
+      'Your vault has passkeys, but Android doesn’t ask AuthPass for them yet.';
+
+  @override
+  String get passkeySuggestionAction => 'Turn on passkeys';
+
+  @override
+  String get passkeySuggestionDismiss => 'Don’t show this again';
 
   @override
   String get copiedToClipboard => 'In die Zwischenablage kopiert.';
@@ -2406,36 +2434,8 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String forDetailsVisitUrl(Object url) {
-    return 'Für weitere Informationen besuchen Sie $url';
-  }
-
-  @override
-  String get authPassCloudAuthEmailInputLabel =>
-      'Geben Sie die E-Mail-Adresse ein, um sich zu registrieren oder anzumelden.';
-
-  @override
   String get authPassCloudAuthEmailInvalid =>
       'Bitte geben sie ein gültige Email-Adresse an.';
-
-  @override
-  String get authPassCloudAuthConfirmEmailButtonLabel => 'Adresse Bestätigen';
-
-  @override
-  String get authPassCloudAuthConfirmEmail =>
-      'Bitte überprüfen sie ihre Email-Adresse um diese zu bestätigen.';
-
-  @override
-  String get authPassCloudAuthConfirmEmailExplain =>
-      'Bitte schließen Sie nicht diese Seite bevor Sie denn Link geöffnet haben den wir ihnen per Email geschickt haben.';
-
-  @override
-  String get authPassCloudAuthResendExplain =>
-      'Falls sie noch keine Email von uns geschickt bekommen haben, dann kontrollieren Sie ihren Spam Ordner. Andernfalls können sie versuchen einen neuen Bestätigungslink anzufordern.';
-
-  @override
-  String get authPassCloudAuthResendButtonLabel =>
-      'Einen neuen Bestätigungslink anfordern';
 
   @override
   String get groupListAppBarTitle => 'Gruppen';
@@ -3778,6 +3778,28 @@ class AppLocalizationsDe extends AppLocalizations {
   String get entryFieldActionRevealField => 'Geschütztes Feld anzeigen';
 
   @override
+  String get attachmentSignInTitle => 'Sign in to AuthPass Cloud';
+
+  @override
+  String get attachmentSignInBody =>
+      'AuthPass Cloud stores this attachment, so you have to sign in.';
+
+  @override
+  String get attachmentUnavailableTitle => 'Can’t open the attachment';
+
+  @override
+  String get attachmentMissing =>
+      'This attachment is no longer in AuthPass Cloud.';
+
+  @override
+  String get attachmentChanged =>
+      'This attachment was changed or damaged in AuthPass Cloud, so AuthPass doesn’t open it.';
+
+  @override
+  String get attachmentUnknownFormat =>
+      'This attachment was added with a newer version of AuthPass. Update AuthPass to open it.';
+
+  @override
   String get entryAttachmentOpenActionLabel => 'Öffnen';
 
   @override
@@ -4255,17 +4277,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get changeMasterPasswordScreenTitle => 'Master-Passwort ändern';
-
-  @override
-  String get authPassCloudAuthClickedLink =>
-      'Ich habe eine Email erhalten und klickte auf denn Link';
-
-  @override
-  String get authPassCloudAuthNotConfirmed =>
-      'Die E-Mail-Adresse wurde noch nicht bestätigt. Bitte klicken Sie auf den Link in der erhaltenen E-Mail und lösen Sie das Captcha, um Ihre E-Mail-Adresse zu bestätigen.';
-
-  @override
-  String get getHelpButton => 'Erhalte Hilfe im Forum';
 
   @override
   String get shortcutCopyUsername => 'Benutzername kopieren';
@@ -5710,10 +5721,66 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get cloudLinkSentAgain =>
-      'Sent again. Only the link in the newest email works.';
+      'Sent again. It can take a few minutes to arrive.';
+
+  @override
+  String get cloudLinkRanOut =>
+      'The link worked for one hour. Get a new one to carry on.';
 
   @override
   String get cloudLinkOther => 'Another address';
+
+  @override
+  String cloudEmailSuggest(String email) {
+    return 'Did you mean $email?';
+  }
+
+  @override
+  String get cloudEmailSuggestYes => 'Yes, use that';
+
+  @override
+  String get cloudEmailSuggestNo => 'No, mine is right';
+
+  @override
+  String get cloudEmailNotWanted =>
+      'Somebody asked AuthPass Cloud not to write to this address. The link in the email where they did that takes it back.';
+
+  @override
+  String get cloudEmailPrivacy => 'How AuthPass Cloud handles your data';
+
+  @override
+  String get cloudEmailAbout => 'What is AuthPass Cloud?';
+
+  @override
+  String get cloudTooManyTitle => 'No email can go out right now';
+
+  @override
+  String get cloudTooManyLead => 'There were too many today.';
+
+  @override
+  String cloudTooManyAgain(String day, String time) {
+    String _temp0 = intl.Intl.selectLogic(
+      day,
+      {
+        'today': 'Try again at $time.',
+        'tomorrow': 'Try again tomorrow at $time.',
+        'other': 'Try again tomorrow.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudTooManyLogins(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'Your logins on this phone still open.',
+        'other': 'Your logins on this computer still open.',
+      },
+    );
+    return '$_temp0';
+  }
 
   @override
   String get placeSaving => 'Your vault is on its way';

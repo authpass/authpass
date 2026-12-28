@@ -76,6 +76,8 @@ class _AutofillPageState extends State<AutofillPage> {
     if (widget.visible.value) {
       unawaited(_mac.refresh());
       widget.files.locate();
+    } else {
+      widget.demo?.pairingPageClosed();
     }
   }
 
@@ -99,10 +101,12 @@ class _AutofillPageState extends State<AutofillPage> {
         ),
       ],
     ];
-    // Chrome waits for an answer, or something went wrong there.
+    // Chrome waits for an answer, something went wrong there, or somebody came
+    // from there to pair it.
     final chromeFirst =
         demo != null &&
         (demo.requestedUnlock ||
+            demo.pairingAsked ||
             demo.storageError ||
             demo.saveFailed ||
             demo.savedOnly ||

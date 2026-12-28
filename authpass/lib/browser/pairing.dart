@@ -441,6 +441,24 @@ class Demo extends ChangeNotifier {
   /// Whether both sides compared the code and vaults were chosen. That stays
   /// after a restart.
   bool get isPaired => profile?.scope.isNotEmpty ?? false;
+
+  /// Whether somebody came from Chrome to pair it. The AutoFill page then
+  /// starts with Chrome, until it closes.
+  bool get pairingAsked => _pairingAsked;
+  bool _pairingAsked = false;
+
+  /// Only leads to where pairing starts. Starting it takes a click there.
+  /// Returns false while a request needs the attention.
+  bool askForPairing() {
+    if (busy || saving || pending != null || requestedUnlock) {
+      return false;
+    }
+    _pairingAsked = true;
+    notifyListeners();
+    return true;
+  }
+
+  void pairingPageClosed() => _pairingAsked = false;
   Timer? _timeout;
   Request? _pending;
   bool busy = false;

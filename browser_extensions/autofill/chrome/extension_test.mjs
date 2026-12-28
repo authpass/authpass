@@ -1048,7 +1048,7 @@ test('the pairing page shows no code unless AuthPass kept its commitment', async
         action: { getUserSettings: async () => ({ isOnToolbar: true }) },
         commands: { getAll: async () => [] },
         permissions: { getAll: async () => ({ origins: [] }), onAdded: nothing, onRemoved: nothing },
-        runtime: { getManifest: readManifest, sendNativeMessage: async (_, message) => {
+        runtime: { getManifest: readManifest, getPlatformInfo: async () => ({ os: 'win' }), sendNativeMessage: async (_, message) => {
           sent.push(Object.keys(message).join());
           if (message.signing) return { app };
           if (message.pairing) return { run, commitment };
@@ -1073,6 +1073,191 @@ test('the pairing page shows no code unless AuthPass kept its commitment', async
   const broken = await pair(await key());
   assert.equal(broken.code, '');
   assert.deepEqual(broken.sent, offer);
+});
+
+test('the pairing page opens AuthPass and waits for somebody to start pairing there', async () => {
+  const read = file => readFile(join(import.meta.dirname, '../src', file), 'utf8');
+  const source = await read('site.js') + await read('profile.js') + await read('pair.js');
+  const run = '01234567-89ab-4567-89ab-0123456789ab';
+  const next = () => new Promise(resolve => setImmediate(resolve));
+  // Making a key takes longer on a busy machine, so count what isn't done yet.
+  let busy = 0;
+  const subtle = new Proxy(crypto.subtle, {
+    get: (target, name) => async (...args) => {
+      busy++;
+      try {
+        return await target[name](...args);
+      } finally {
+        busy--;
+      }
+    },
+  });
+
+  async function open(os, app) {
+    const elements = {};
+    const element = () => ({ dataset: {}, style: {}, textContent: '', append() {}, replaceChildren() {} });
+    const nothing = { addListener() {} };
+    const timers = [];
+    const listeners = {};
+    const sent = [];
+    const page = {
+      TextEncoder, TextDecoder, URL, btoa, atob, location: {},
+      crypto: { subtle, randomUUID: () => crypto.randomUUID() },
+      addEventListener: (name, call) => { listeners[name] = call; },
+      setTimeout: call => timers.push(call),
+      document: { querySelector: name => elements[name] ??= element(), createElement: element },
+      indexedDB: { open: () => {
+        // An empty store.
+        const request = {};
+        const get = {};
+        const tx = { objectStore: () => ({ get: () => get }) };
+        request.result = { transaction: () => (setImmediate(() => tx.oncomplete()), tx), close() {} };
+        setImmediate(() => request.onsuccess());
+        return request;
+      } },
+      chrome: {
+        action: { getUserSettings: async () => ({ isOnToolbar: true }) },
+        commands: { getAll: async () => [] },
+        permissions: { getAll: async () => ({ origins: [] }), onAdded: nothing, onRemoved: nothing },
+        runtime: { getManifest: readManifest, getPlatformInfo: async () => ({ os }), sendNativeMessage: async (_, message) => {
+          sent.push(Object.keys(message).join());
+          return app(message);
+        } },
+      },
+    };
+    runInNewContext(source, page);
+    const settle = async () => {
+      for (let quiet = 0; quiet < 20; quiet = busy ? 0 : quiet + 1) await next();
+    };
+    await settle();
+    sent.length = 0;
+    return {
+      sent, page, title: () => elements.h1.textContent, shown: name => elements[name].hidden === false,
+      async click(name) {
+        void elements[name].onclick();
+        await settle();
+      },
+      async second() {
+        for (const call of timers.splice(0)) call();
+        await settle();
+      },
+      async focus() {
+        void listeners.focus();
+        await settle();
+      },
+    };
+  }
+  const closed = () => {
+    throw Error('Native host has exited.');
+  };
+
+  // AuthPass is open. Pairing only starts once it says so.
+  let waiting = false;
+  const app = message => message.open || message.discover
+    ? { run, ...waiting && message.pairing ? { commitment: 'promise' } : {} } : closed();
+  const it = await open('win', app);
+  assert.deepEqual([it.title(), it.shown('#open'), it.shown('#pair')], ['Connect to AuthPass', true, true]);
+  await it.click('#open');
+  assert.deepEqual([it.title(), it.sent, it.shown('#open')], ['Choose Pair Chrome in AuthPass', ['open'], false]);
+  await it.second();
+  await it.second();
+  assert.deepEqual(it.sent, ['open', 'discover,pairing', 'discover,pairing']);
+  waiting = true;
+  await it.second();
+  assert(it.sent.includes('run,commitment,signing,box'));
+  assert.deepEqual([it.title(), it.shown('#open')], ['Try pairing again', true]);
+  // It doesn't try again by itself.
+  it.sent.length = 0;
+  await it.second();
+  assert.deepEqual(it.sent, []);
+
+  // Checking the connection ends the wait.
+  waiting = false;
+  await it.click('#open');
+  await it.click('#retry');
+  it.sent.length = 0;
+  await it.second();
+  assert.deepEqual(it.sent, []);
+
+  // Whoever goes to AuthPass without the button sees the code on return.
+  const back = await open('win', app);
+  await back.focus();
+  assert.deepEqual([back.title(), back.sent], ['Connect to AuthPass', ['discover,pairing']]);
+  waiting = true;
+  await back.focus();
+  assert(back.sent.includes('run,commitment,signing,box'));
+  waiting = false;
+
+  // Also if AuthPass was closed before.
+  let started = false;
+  const start = await open('linux', message => started ? app(message) : closed());
+  assert.equal(start.title(), 'Can’t reach AuthPass');
+  started = waiting = true;
+  await start.focus();
+  assert(start.sent.includes('run,commitment,signing,box'));
+  waiting = false;
+
+  // The click that brings somebody back can land on the button. The code stays,
+  // whatever AuthPass answers, and nothing keeps waiting.
+  for (const answer of [() => ({ run }), closed]) {
+    let reply;
+    const both = await open('win', message => message.open
+      ? new Promise(resolve => { reply = resolve; }).then(answer) : app(message));
+    waiting = true;
+    await both.click('#open');
+    await both.focus();
+    assert.equal(both.title(), 'Try pairing again');
+    reply();
+    both.sent.length = 0;
+    await both.second();
+    await both.second();
+    assert.equal(both.title(), 'Try pairing again');
+    assert(!both.sent.includes('discover,pairing'));
+    waiting = false;
+  }
+
+  // Somebody can close AuthPass while the page is open.
+  for (const [os, link] of [['win', false], ['mac', true]]) {
+    let alive = true;
+    const gone = await open(os, message => alive ? app(message) : closed());
+    alive = false;
+    await gone.click('#open');
+    assert.deepEqual([gone.title(), gone.shown('#open')], ['Can’t reach AuthPass', link]);
+  }
+
+  // An older AuthPass closes the connection.
+  const old = await open('mac', message => message.open ? closed() : app(message));
+  await old.click('#open');
+  assert.deepEqual([old.title(), old.shown('#open'), old.shown('#pair')], ['Continue in AuthPass', false, true]);
+  assert.equal(old.page.location.href, undefined);
+
+  // Only a Mac has a link that starts AuthPass.
+  let running = false;
+  const later = message => running ? app(message) : closed();
+  for (const os of ['win', 'linux']) {
+    const other = await open(os, later);
+    assert.deepEqual([other.title(), other.shown('#open'), other.shown('#get')], ['Can’t reach AuthPass', false, true]);
+  }
+  const mac = await open('mac', later);
+  assert.deepEqual([mac.title(), mac.shown('#open'), mac.shown('#get')], ['Can’t reach AuthPass', true, true]);
+  await mac.click('#open');
+  assert.equal(mac.page.location.href, 'authpass://open/autofill');
+  await mac.second();
+  assert.equal(mac.title(), 'Can’t reach AuthPass');
+  running = true;
+  await mac.second();
+  assert.equal(mac.title(), 'Connect to AuthPass');
+  waiting = true;
+  await mac.second();
+  assert(mac.sent.includes('run,commitment,signing,box'));
+
+  // One from before the commitment only answers the first question.
+  running = waiting = false;
+  const older = await open('mac', message => running && !message.pairing && message.discover ? { run } : closed());
+  await older.click('#open');
+  running = true;
+  await older.second();
+  assert.equal(older.title(), 'Connect to AuthPass');
 });
 
 test('only an extension installed by hand sends its version', async () => {

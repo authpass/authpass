@@ -13,8 +13,11 @@ on:
       - main
 
 concurrency:
-  # Supersede only this workflow on the same PR. Give every push its own group.
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  # A new push to a PR replaces its older run. On main, a run finishes, and only
+  # the newest of the waiting ones follows. It also checks what the others would
+  # have checked, see ci-changes.yml. Release branches and tags never wait or
+  # replace each other.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -41,7 +44,13 @@ jobs:
           - ${{ startsWith(github.ref, 'refs/tags/v') }}
         isMain:
           - ${{ contains(github.ref, 'main') }}
+        isPullRequest:
+          - ${{ github.event_name == 'pull_request' }}
         exclude:
+          # This one also uploads to Play, which accepts only so many uploads
+          # a day. Nothing unmerged belongs there anyway.
+          - isPullRequest: true
+            flavor: playstoredev
           - shouldRelease: false
             flavor: amazon
           - shouldRelease: false
