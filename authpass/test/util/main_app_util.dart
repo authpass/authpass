@@ -115,6 +115,9 @@ class FakeMailCloud extends Fake
       _signedIn ? TokenStatus.confirmed : TokenStatus.none;
 
   @override
+  Object? get signInMarker => _signedIn ? this : null;
+
+  @override
   DateTime? get tokenCreatedAt => null;
 
   @override
