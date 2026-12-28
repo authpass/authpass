@@ -118,7 +118,7 @@ class OpenPasskeys {
       if (!request.isSameAccount(passkey)) {
         continue;
       }
-      if (_isRetry(entry, createdAt)) {
+      if (identical(entry.file, file) && _isRetry(entry, createdAt)) {
         final response = await respond(passkey);
         return proceed?.call() == false
             ? (null, NewPasskeyProblem.failed)
