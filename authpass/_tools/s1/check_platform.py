@@ -56,12 +56,9 @@ for contents in (app, host):
     if plist.get("LSMinimumSystemVersion") != "15.0":
         sys.exit(f"{contents} must declare macOS 15.0")
     check_binary(contents / "MacOS" / plist["CFBundleExecutable"], built_here=True)
-    check_binary(contents / "Frameworks/group.dylib", built_here=True)
-
+check_binary(app / "Frameworks/group.dylib", built_here=True)
 check_binary(app / "Frameworks/FlutterMacOS.framework/FlutterMacOS")
 check_binary(app / "Frameworks/App.framework/App")
-check_binary(host / "MacOS/dartaotruntime")
-check_binary(host / "Frameworks/bridge.dylib")
 
 subprocess.run(["codesign", "--verify", "--deep", "--strict", args.bundle], check=True)
 bundle = plistlib.loads((app / "Info.plist").read_bytes())["CFBundleIdentifier"]
@@ -77,14 +74,8 @@ app_permissions = plistlib.loads(
     (Path(__file__).resolve().parents[2] / "macos/Runner/Release.entitlements").read_bytes()
 )
 del app_permissions["keychain-access-groups"]
-if app_permissions.get("com.apple.security.network.server"):
-    sys.exit("S1 must run without a network server entitlement")
+# The bridge must work without it, see build.sh.
+del app_permissions["com.apple.security.network.server"]
 check_signature(args.bundle, bundle, {**app_permissions, **group})
 check_signature(host.parent, bundle + ".bridge", group)
-check_signature(host / "MacOS/dartaotruntime", bundle + ".runtime", {
-    "com.apple.security.app-sandbox": True,
-    "com.apple.security.inherit": True,
-})
-check_signature(host / "Frameworks/bridge.dylib", "bridge", {})
-for contents in (app, host):
-    check_signature(contents / "Frameworks/group.dylib", "group", {})
+check_signature(app / "Frameworks/group.dylib", "group", {})

@@ -63,7 +63,7 @@ swiftc -target arm64-apple-macosx15.0 _tools/s1/PeerIdentity.swift \
 "$out/check-installed" "$app"
 ```
 
-Expect all three signing identifiers to pass. The tool applies the live
+Expect both signing identifiers to pass. The tool applies the live
 bridge’s identity rule to files on disk. It also accepts Developer ID.
 Record the installation channel and build separately. Then launch the
 downloaded build in a clean macOS test account with Chrome Stable, register
@@ -323,7 +323,7 @@ The [host](windows/pipe.cpp) checks both standard streams against the same
 Chrome Stable process in this session. It accepts a direct Chrome parent
 or the system command processor launched by that same Chrome process.
 The driver leaves the browser's native messaging launch policy unchanged.
-It checks the argument, limits each message to 1024 payload bytes and
+It checks the argument, limits each message to 16 KB and
 withdraws requests if Chrome disconnects. The reader and host check the
 local named pipe's peer process against the expected sibling executable.
 These path checks assume an isolated, trusted VM. They do not authenticate
@@ -646,7 +646,7 @@ sleep and session deactivation.
 ## Signed transport
 
 The build embeds a public extension key in the signed app and pins its
-extension ID in the launcher and Dart AOT program. The test harness
+extension ID in the launcher. The test harness
 registers the nested helper in the dedicated Chrome profile. It enables extension
 debugging only for that child process and uses
 [`Extensions.loadUnpacked`](https://chromedevtools.github.io/devtools-protocol/tot/Extensions/#method-loadUnpacked)
@@ -662,10 +662,16 @@ direct launches.
 The Runner and launcher use the dedicated `64ZPC769JY.authpass.s1.chooser`
 App Group. The Runner checks the launcher before acknowledging the
 connection. The launcher checks the Runner's socket audit token, signature
-and enclosing bundle path before starting Dart. The Runner checks the
-runtime on that same socket before decoding the request.
-The [helper](bridge.dart) relays a single length-prefixed
-message in each direction, capped at 1024 payload bytes. While the
+and enclosing bundle path before it reads the request. The Runner checks the
+launcher again on that same socket before decoding it.
+
+These checks keep out accidents and simple imitations. Another program of the
+same user can connect first and then turn itself into the real launcher with
+`exec`, which keeps the socket. It gets no logins that way, because every
+request for them needs the key from pairing.
+
+The [helper](Channel.c) relays a single length-prefixed
+message in each direction, capped at 16 KB. While the
 chooser is open it monitors Chrome's pipe for disconnects and extra input.
 Only one demo Runner can own the listener at a time.
 

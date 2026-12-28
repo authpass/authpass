@@ -9,18 +9,13 @@ final _library = DynamicLibrary.open(
   '@executable_path/../Frameworks/group.dylib', // NON-NLS
 );
 
-final pingRunner = _library
-    .lookupFunction<Int32 Function(Int32), int Function(int)>(
-      's1Ping', // NON-NLS
-    );
-
 final _checkPeer = _library
     .lookupFunction<
-      Bool Function(Pointer<Uint8>, Bool),
-      bool Function(Pointer<Uint8>, bool)
+      Bool Function(Pointer<Uint8>),
+      bool Function(Pointer<Uint8>)
     >('s1CheckPeer'); // NON-NLS
 
-bool trustedPeer(Socket client, {required bool runtime}) {
+bool trustedPeer(Socket client) {
   // Darwin SOL_LOCAL, LOCAL_PEERTOKEN and sizeof(audit_token_t), see Peer.m.
   final token = client.getRawOption(RawSocketOption(0, 6, Uint8List(32)));
   if (token.length != 32) {
@@ -29,7 +24,7 @@ bool trustedPeer(Socket client, {required bool runtime}) {
   final buffer = malloc<Uint8>(token.length);
   try {
     buffer.asTypedList(token.length).setAll(0, token);
-    return _checkPeer(buffer, runtime);
+    return _checkPeer(buffer);
   } finally {
     malloc.free(buffer);
   }
@@ -51,7 +46,7 @@ Future<ServerSocket> bindGroupSocket() async {
 }
 
 Future<bool> acceptLauncher(Socket client) async {
-  if (!trustedPeer(client, runtime: false)) {
+  if (!trustedPeer(client)) {
     return false;
   }
   client.add([0]);
