@@ -14,6 +14,7 @@ import 'package:authpass/ui/screens/settings/appearance_settings.dart';
 import 'package:authpass/ui/screens/settings/cloud_account_settings.dart';
 import 'package:authpass/ui/screens/settings/cloud_address_settings.dart';
 import 'package:authpass/ui/screens/settings/cloud_attachments_settings.dart';
+import 'package:authpass/ui/screens/settings/cloud_delete_settings.dart';
 import 'package:authpass/ui/screens/settings/cloud_devices_settings.dart';
 import 'package:authpass/ui/screens/settings/help_settings.dart';
 import 'package:authpass/ui/screens/settings/search_settings.dart';
@@ -158,7 +159,8 @@ class PreferencesScreen extends HookWidget {
         final parent = switch (page) {
           SettingsPage.cloudAttachments => beforeAttachments,
           SettingsPage.cloudDevices ||
-          SettingsPage.cloudAddress => SettingsPage.cloudAccount,
+          SettingsPage.cloudAddress ||
+          SettingsPage.cloudDelete => SettingsPage.cloudAccount,
           _ => null,
         };
         final toParent = parent != null && vault == null;
@@ -263,6 +265,7 @@ class PreferencesScreen extends HookWidget {
         SettingsPage.cloudAttachments => loc.cloudAttachmentsPageTitle,
         SettingsPage.cloudDevices => loc.cloudDevicesTitle,
         SettingsPage.cloudAddress => loc.cloudAddressTitle,
+        SettingsPage.cloudDelete => loc.cloudAccountDelete,
         SettingsPage.help => loc.settingsHelp,
       };
 
@@ -278,6 +281,7 @@ class PreferencesScreen extends HookWidget {
       onAttachments: () => show(SettingsPage.cloudAttachments),
       onDevices: () => show(SettingsPage.cloudDevices),
       onAddress: () => show(SettingsPage.cloudAddress),
+      onDelete: () => show(SettingsPage.cloudDelete),
       onMail: showMail,
     ),
     SettingsPage.setup => const SetupSettings(),
@@ -296,6 +300,9 @@ class PreferencesScreen extends HookWidget {
       onSignedOut: () => show(SettingsPage.cloudAccount),
     ),
     SettingsPage.cloudAddress => CloudAddressSettings(
+      onDone: () => show(SettingsPage.cloudAccount),
+    ),
+    SettingsPage.cloudDelete => CloudDeleteSettings(
       onDone: () => show(SettingsPage.cloudAccount),
     ),
     SettingsPage.help => const HelpSettings(),

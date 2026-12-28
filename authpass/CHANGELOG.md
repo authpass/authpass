@@ -40,6 +40,7 @@ Google Play allows 500 characters, so keep the notes for Android short:
 * [ios, linux, macos, web, windows] Sign in to AuthPass Cloud with a code from an email. On a phone or a Mac, a tap on its link does the same.
 * [ios, linux, macos, web, windows] See which devices are signed in to your AuthPass Cloud account, and sign them out. One you lost then asks for the master password again.
 * [ios, linux, macos, web, windows] Change the email address of your AuthPass Cloud account, also if you can't open the old mailbox any more.
+* [ios, linux, macos, web, windows] Delete your AuthPass Cloud account right in AuthPass. It says what goes away and what stays, and you can take it back for 7 days.
 * [ios, linux, macos, web, windows] A vault which is in another AuthPass Cloud account says whose it is, and leads to signing in there. Its copy on your device still opens.
 * [ios, linux, macos, web, windows] AuthPass remembers the email address of your AuthPass Cloud account, so you don't type it again after signing out.
 * [ios, linux, macos, web, windows] Before your first mail address, AuthPass says how mail differs from your vault.

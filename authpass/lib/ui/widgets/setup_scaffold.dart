@@ -263,11 +263,15 @@ class SetupButton extends StatelessWidget {
     required this.label,
     this.icon,
     this.busy = false,
+    this.isDestructive = false,
     required this.onPressed,
   });
 
   final String label;
   final IconData? icon;
+
+  /// Whether it deletes something.
+  final bool isDestructive;
 
   /// Shows progress and ignores taps.
   final bool busy;
@@ -276,8 +280,11 @@ class SetupButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final icon = this.icon;
+    final colors = Theme.of(context).colorScheme;
     return FilledButton(
       style: FilledButton.styleFrom(
+        backgroundColor: isDestructive ? colors.error : null,
+        foregroundColor: isDestructive ? colors.onError : null,
         minimumSize: const Size.fromHeight(52),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: Theme.of(
