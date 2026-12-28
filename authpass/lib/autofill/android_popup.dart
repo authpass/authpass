@@ -64,10 +64,13 @@ class AndroidPopupSession {
     this.readOnly = false,
     this.request,
     this.onLock,
+    this.onEdit,
+    this.onSave,
   }) : _passkeys = AndroidPasskeys(_bloc),
        _saves = AndroidLoginSaves(
          _bloc,
          loadFirst: request == UnlockRequest.login,
+         onSave: onSave,
        ) {
     _channel.setMethodCallHandler(_handle);
     _files = _bloc.openedFilesChanged.listen(_watch);
@@ -104,6 +107,25 @@ class AndroidPopupSession {
   @NonNls
   static Future<bool> setInline(bool enabled) async =>
       await _channel.invokeMethod<bool>('setInline', enabled) == true;
+
+  /// Whether Android asks to save a login after signing in. Null if nobody has
+  /// chosen yet. It is off then, but a later version may turn it on.
+  @NonNls
+  static Future<bool?> offerSave() => _channel.invokeMethod<bool>('offerSave');
+
+  @NonNls
+  static Future<bool> setOfferSave(bool enabled) async {
+    final saved =
+        await _channel.invokeMethod<bool>('setOfferSave', enabled) == true;
+    if (saved) {
+      _offerSaveChanges.value++;
+    }
+    return saved;
+  }
+
+  /// Tells that the answer of [offerSave] is another one.
+  static ValueListenable<int> get offerSaveChanges => _offerSaveChanges;
+  static final _offerSaveChanges = ValueNotifier(0);
 
   /// The apps in which a login is always allowed. The name is null if Android
   /// doesn't tell, for example once the app is gone.
@@ -175,6 +197,12 @@ class AndroidPopupSession {
   static const _channel = OptionalMethodChannel('app.authpass/popup/v1');
   final Future<void> Function(int token, bool forFilePicker)? onLock;
 
+  /// Whether saving a login or a new password worked, for the statistics.
+  final void Function({required bool success})? onSave;
+
+  /// Opens the form of a login which was just saved.
+  final void Function(KdbxEntry entry)? onEdit;
+
   /// Software keyboard input can bypass Activity.onUserInteraction.
   /// Call only from user edits. No text or field identity crosses the channel.
   @NonNls
@@ -241,6 +269,9 @@ class AndroidPopupSession {
     final open = files.length > 0;
     if (_wasOpen != open) {
       _wasOpen = open;
+      if (!open) {
+        _saves.forget();
+      }
       unawaited(_channel.invokeMethod<void>('open', open));
     }
   }
@@ -325,6 +356,7 @@ class AndroidPopupSession {
       'loginCheck',
       'loginSave',
       'loginUpdate',
+      'loginUndo',
     }.contains(call.method)) {
       final loc = localizations;
       // Only the app itself and a window for this may write.
@@ -336,12 +368,22 @@ class AndroidPopupSession {
               loc,
             );
     }
+    if (const {'editLogin', 'forgetLogin'}.contains(call.method)) {
+      final save = (call.arguments as Map<Object?, Object?>)['save'] as String;
+      if (call.method == 'forgetLogin') {
+        _saves.forget(save);
+      } else if (_saves.savedEntry(save) case final entry?) {
+        onEdit?.call(entry);
+      }
+      return null;
+    }
     try {
       final forFilePicker = call.method == 'lockForFilePicker';
       if ((call.method == 'autoLock' || forFilePicker) &&
           !readOnly &&
           onLock != null) {
         _clear();
+        _saves.forget();
         await onLock!(call.arguments as int, forFilePicker);
         return true;
       }
@@ -416,7 +458,7 @@ class AndroidPopupSession {
       return null;
     }
     final username = args['username'] == true;
-    final labels = <String>{};
+    final entries = <KdbxEntry>[];
     final candidates = args['previews'] == true
         ? _eligible(username)
         : const <KdbxEntry>[];
@@ -424,25 +466,22 @@ class AndroidPopupSession {
       if (!request.matchesPreview(entry)) {
         continue;
       }
-      final label = _label(entry);
-      if (label == null) {
-        continue;
+      if (_label(entry) != null) {
+        entries.add(entry);
       }
-      if (!labels.add(label)) {
-        _choices.clear();
-        break;
-      }
-      // Leave the third visible row for Search. Keep scanning for duplicates.
-      if (_choices.length < 2) {
-        _choices.add(_Choice(entry, label));
-      }
+    }
+    // Leave the third visible row for Search. The text of a row depends on all
+    // of them, so that nobody takes it for one which isn't there.
+    final texts = _tellApart(entries);
+    for (final (index, entry) in entries.take(2).indexed) {
+      _choices.add(_Choice(entry, _label(entry)!, text: texts[index]));
     }
     _request = (id: id, target: request, username: username);
     final key = args['loginKey'] as Uint8List;
     final (always, alwaysHint) = request.alwaysTexts(loc);
     return {
       'id': id,
-      'labels': _choices.map((choice) => choice.label).toList(),
+      'labels': _choices.map((choice) => choice.text).toList(),
       'logins': [
         for (final choice in _choices) ...[
           autofillLoginHash(choice.reference.target!, key),
@@ -522,7 +561,7 @@ class AndroidPopupSession {
   ) {
     final entry = result.reference.target!;
     return {
-      'label': result.label,
+      'label': result.text,
       'saved': result.destination!,
       'permit': ?target.permit(entry),
       if (target.isVerified(entry)) ...{
@@ -554,39 +593,34 @@ class AndroidPopupSession {
     _revision = revision;
     _results.clear();
     final term = query.trim().toLowerCase();
-    final unique = <(String, String), _Choice?>{};
-    var refine = false;
+    final found = <KdbxEntry>[];
     if (term.isNotEmpty && query.length <= 128) {
       for (final entry in _eligible(request.username)) {
         if (!_contains(entry, KdbxKeyCommon.TITLE, term) &&
             !_contains(entry, KdbxKeyCommon.USER_NAME, term)) {
           continue;
         }
-        final label = _label(entry);
-        if (label == null) {
-          continue;
-        }
-        final destination = _saved(entry);
-        final key = (label, destination);
-        if (unique.containsKey(key)) {
-          unique[key] = null;
-          refine = true;
-        } else if (unique.length < 10) {
-          unique[key] = _Choice(
-            entry,
-            label,
-            destination: destination,
-            link: _newLink(request.target, entry),
-          );
-        } else {
-          refine = true;
+        if (_label(entry) != null) {
+          found.add(entry);
         }
       }
     }
-    _results.addAll(unique.values.whereType<_Choice>());
+    // Each row also shows where its login belongs.
+    final texts = _tellApart(found, place: _saved);
+    for (final (index, entry) in found.take(_searchRows).indexed) {
+      _results.add(
+        _Choice(
+          entry,
+          _label(entry)!,
+          text: texts[index],
+          destination: _saved(entry),
+          link: _newLink(request.target, entry),
+        ),
+      );
+    }
     return {
       'revision': revision,
-      'refine': refine,
+      'refine': found.length > _searchRows,
       'rows': _results.map((result) => _row(request.target, result)).toList(),
     };
   }
@@ -601,8 +635,69 @@ class AndroidPopupSession {
   static String _saved(KdbxEntry entry) =>
       AndroidAutofillRequest.savedDestinations(entry).take(3).join('\n');
 
+  static const _searchRows = 10;
+
+  /// The text of the row for each of [entries], which all have a [_label]. Those
+  /// with the same one in the same [place] show a second letter of the username.
+  /// If they still look the same, or if that doesn't help, they get a number.
   @NonNls
-  static String? _label(KdbxEntry entry) {
+  static List<String> _tellApart(
+    List<KdbxEntry> entries, {
+    String Function(KdbxEntry entry)? place,
+  }) {
+    final places = [
+      for (final entry in entries) ...[
+        place?.call(entry) ?? '',
+      ],
+    ];
+    final texts = [
+      for (final entry in entries) ...[
+        _label(entry)!,
+      ],
+    ];
+    Map<(String, String), List<int>> groups() {
+      final groups = <(String, String), List<int>>{};
+      for (final (index, text) in texts.indexed) {
+        groups.putIfAbsent((places[index], text), () => []).add(index);
+      }
+      return groups;
+    }
+
+    for (final same in groups().values) {
+      final longer = [
+        for (final index in same) ...[
+          _label(entries[index], letters: 2)!,
+        ],
+      ];
+      // Not a letter more than necessary.
+      if (longer.toSet().length > 1) {
+        for (final (position, index) in same.indexed) {
+          texts[index] = longer[position];
+        }
+      }
+    }
+    final found = groups();
+    final taken = found.keys.toSet();
+    for (final MapEntry(key: (place, text), value: same) in found.entries) {
+      if (same.length < 2) {
+        continue;
+      }
+      var number = 0;
+      for (final index in same) {
+        // A title can look like a number was added.
+        do {
+          number++;
+          texts[index] = '$text ($number)';
+        } while (!taken.add((place, texts[index])));
+      }
+    }
+    return texts;
+  }
+
+  /// What a row shows of [entry], or null if it can't have one. Shows [letters]
+  /// of the username, but never more than half of it.
+  @NonNls
+  static String? _label(KdbxEntry entry, {int letters = 1}) {
     final title = entry.getString(KdbxKeyCommon.TITLE);
     final user = entry.getString(KdbxKeyCommon.USER_NAME);
     if (title == null || title is ProtectedValue) {
@@ -619,8 +714,19 @@ class AndroidPopupSession {
     if (local.length < 3 || AndroidAutofillRequest.unsafe.hasMatch(local)) {
       return name;
     }
-    return '$name · ${String.fromCharCode(local.runes.first)}•••';
+    final runes = local.runes.toList();
+    // Some characters can't be seen.
+    final shown =
+        letters == 2 &&
+            runes.length >= 4 &&
+            _visible.hasMatch(String.fromCharCode(runes[1]))
+        ? 2
+        : 1;
+    return '$name · ${String.fromCharCodes(runes.take(shown))}•••';
   }
+
+  @NonNls
+  static final _visible = RegExp(r'[\p{L}\p{N}]', unicode: true);
 
   @NonNls
   Map<String, String>? _resolve(
@@ -702,13 +808,24 @@ class AndroidPopupSession {
 }
 
 class _Choice {
-  _Choice(KdbxEntry entry, this.label, {this.destination, this.link})
-    : reference = WeakReference(entry),
-      modified = entry.times.lastModificationTime.get();
+  _Choice(
+    KdbxEntry entry,
+    this.label, {
+    String? text,
+    this.destination,
+    this.link,
+  }) : reference = WeakReference(entry),
+       text = text ?? label,
+       modified = entry.times.lastModificationTime.get();
 
   final WeakReference<KdbxEntry> reference;
   final DateTime? modified;
+
+  /// Of the entry alone, to notice if that changes.
   final String label;
+
+  /// What the row shows. It can differ if others look the same.
+  final String text;
   final String? destination;
   final String? link;
 }

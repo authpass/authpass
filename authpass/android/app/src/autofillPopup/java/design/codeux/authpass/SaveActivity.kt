@@ -64,6 +64,10 @@ private val saveTexts = mapOf(
     "known" to R.string.save_known,
     "several" to R.string.save_several,
     "update" to R.string.save_update,
+    "undo" to R.string.save_undo,
+    "edit" to R.string.save_edit,
+    "undone" to R.string.save_undone,
+    "undo_failed" to R.string.save_undo_failed,
     "entry" to R.string.save_entry,
     "place" to R.string.save_place,
     "website" to R.string.save_website,
@@ -120,6 +124,12 @@ class SaveActivity : Activity() {
     private fun unlock() {
         if (!resumed || save?.takeUnlock() != true) return
         startActivity(Intent(this, SaveUnlockActivity::class.java).setData(intent.data))
+    }
+
+    /** The result stays as long as somebody touches it. */
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        panel?.report()
     }
 
     override fun onResume() {

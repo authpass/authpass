@@ -129,6 +129,7 @@ open class SaveUnlockActivity : VaultUnlockActivity() {
 
     override fun onUserInteraction() {
         super.onUserInteraction()
+        panel?.report()
         idle.input()
     }
 
