@@ -122,7 +122,13 @@ class AndroidLoginSaves {
     if (load) {
       await writer.load();
     }
-    final answer = writer.check(login);
+    var answer = writer.check(login);
+    // An open vault can be an offline copy too. Before discarding the typed
+    // password, make sure the login still exists in storage.
+    if (!load && answer is LoginIsSame) {
+      await writer.load();
+      answer = writer.check(login);
+    }
     if (answer is! LoginIsNew) {
       return _answer(answer, loc);
     }
@@ -246,6 +252,8 @@ class AndroidLoginSaves {
     'retry': loc.saveLoginRetry,
     'other_vault': loc.saveLoginOtherVault,
     'copy': loc.saveLoginCopy,
+    'copy_unavailable': loc.saveLoginCopyUnavailable,
+    'confirm_discard': loc.saveLoginConfirmDiscard,
     'discard': loc.saveLoginDiscard,
     'unreadable': loc.saveLoginUnreadable,
     'different': loc.saveLoginDifferent,
@@ -257,6 +265,7 @@ class AndroidLoginSaves {
     'late': loc.saveLoginLate('{time}'),
     'known': loc.saveLoginKnown,
     'several': loc.saveLoginKnownSeveral,
+    'changed': loc.saveLoginChanged,
     'update': loc.saveLoginUpdate,
     'undo': loc.undoButtonLabel,
     'edit': loc.editAction,

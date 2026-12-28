@@ -3,22 +3,24 @@ import 'dart:math';
 
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/day_and_time.dart';
 import 'package:authpass/ui/widgets/notice.dart';
 import 'package:authpass/utils/format_utils.dart';
-import 'package:kdbx/kdbx.dart';
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// Loads the current version of vaults which were opened without a connection,
-/// as soon as there is one. See [KdbxBloc.offlineCopies].
+/// Loads the current version of vaults which are open with their copy, as soon
+/// as that is possible. See [KdbxBloc.offlineCopies].
 ///
 /// Nothing tells when a storage can be reached again, so this has to try: when
 /// somebody comes back to AuthPass, and less and less often while it is open.
 /// If a vault has another master password by now or needs a repair, waiting
-/// doesn't help. That ends it until AuthPass was in the background.
+/// doesn't help. That one is left out until AuthPass was in the background.
 class OfflineCopyWatcher extends StatefulWidget {
   const OfflineCopyWatcher({super.key, required this.child});
 
@@ -41,8 +43,12 @@ class _OfflineCopyWatcherState extends State<OfflineCopyWatcher> {
   Timer? _timer;
   bool _isHidden = false;
 
-  /// Trying again would only decrypt the vault for nothing.
-  bool _hasGivenUp = false;
+  /// Whether the next try includes the vaults with [OfflineCopy.needsUser].
+  bool _triesAll = false;
+
+  bool get _hasGivenUp =>
+      !_triesAll &&
+      _kdbxBloc.offlineCopies.value.values.every((copy) => copy.needsUser);
 
   @override
   void initState() {
@@ -50,34 +56,35 @@ class _OfflineCopyWatcherState extends State<OfflineCopyWatcher> {
     _lifecycle = AppLifecycleListener(
       onHide: () {
         _isHidden = true;
-        _hasGivenUp = false;
+        _triesAll = true;
         _timer?.cancel();
         _timer = null;
       },
       onResume: () {
         _isHidden = false;
-        // On a computer, this is every time the window gets the focus.
-        if (!_hasGivenUp) {
+        // On a computer, this is every time the window gets the focus. That can
+        // bring back the connection, but it doesn't help a server.
+        final canHelp =
+            _timer == null ||
+            _kdbxBloc.offlineCopies.value.values.any(
+              (copy) => copy.reason != OfflineReason.serverTrouble,
+            );
+        if (!_hasGivenUp && canHelp) {
           _wait = OfflineCopyWatcher.firstWait;
           unawaited(_load());
         }
       },
     );
-    _kdbxBloc.offlineCopies.addListener(_copiesChanged);
+    _kdbxBloc.offlineCopies.addListener(_schedule);
     _schedule();
   }
 
   @override
   void dispose() {
-    _kdbxBloc.offlineCopies.removeListener(_copiesChanged);
+    _kdbxBloc.offlineCopies.removeListener(_schedule);
     _lifecycle.dispose();
     _timer?.cancel();
     super.dispose();
-  }
-
-  void _copiesChanged() {
-    _hasGivenUp = false;
-    _schedule();
   }
 
   void _schedule() {
@@ -102,18 +109,15 @@ class _OfflineCopyWatcherState extends State<OfflineCopyWatcher> {
     if (_kdbxBloc.offlineCopies.value.isEmpty) {
       return;
     }
-    var hasGivenUp = false;
+    final all = _triesAll;
+    _triesAll = false;
     try {
-      hasGivenUp =
-          await _kdbxBloc.loadOfflineCopies() == OfflineLoadResult.needsRepair;
-    } catch (e) {
-      // Is in the log. Nobody asked for this, and the notice stays. Other
-      // errors can pass, like the page for signing in to a wireless network.
-      hasGivenUp = e is KdbxInvalidKeyException;
+      await _kdbxBloc.loadOfflineCopies(all: all);
+    } catch (_) {
+      // Is in the log. Nobody asked for this, and the notice stays. Most errors
+      // can pass, like the page for signing in to a wireless network.
     }
     if (mounted) {
-      // AuthPass can be in the background by now, which starts over.
-      _hasGivenUp = hasGivenUp && !_isHidden;
       _schedule();
     }
   }
@@ -122,12 +126,37 @@ class _OfflineCopyWatcherState extends State<OfflineCopyWatcher> {
   Widget build(BuildContext context) => widget.child;
 }
 
+/// Loads the current version of [KdbxBloc.offlineCopies] because the user asked
+/// for that, and says if it didn't work.
+Future<void> loadOfflineCopies(
+  BuildContext context, {
+  CloudStorageProvider? regained,
+}) async {
+  final kdbxBloc = context.read<KdbxBloc>();
+  final messenger = ScaffoldMessenger.of(context);
+  final loc = AppLocalizations.of(context);
+  final message = switch (await kdbxBloc.loadOfflineCopies(
+    regained: regained,
+  )) {
+    OfflineLoadResult.done => null,
+    OfflineLoadResult.offline => loc.offlineStill,
+    OfflineLoadResult.serverTrouble => loc.offlineServerStill,
+    OfflineLoadResult.editing => loc.offlineEditing,
+    OfflineLoadResult.needsRepair => loc.offlineNotLoaded,
+  };
+  if (message != null) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
 /// Tells that [copies] are open with what this device has of them.
 class OfflineCopyNotice extends StatefulWidget {
   const OfflineCopyNotice({super.key, required this.copies});
 
   /// Not empty, see [KdbxBloc.offlineCopies].
-  final Map<FileSourceCloudStorage, DateTime?> copies;
+  final Map<FileSourceCloudStorage, OfflineCopy> copies;
 
   @override
   State<OfflineCopyNotice> createState() => _OfflineCopyNoticeState();
@@ -136,23 +165,95 @@ class OfflineCopyNotice extends StatefulWidget {
 class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
   bool _isLoading = false;
 
-  Future<void> _load() async {
-    final kdbxBloc = context.read<KdbxBloc>();
-    final messenger = ScaffoldMessenger.of(context);
-    final loc = AppLocalizations.of(context);
+  /// Whose account [_account] is.
+  CloudStorageProvider? _accountOf;
+
+  /// The one which was signed in last, once it is known.
+  String? _account;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAccount();
+  }
+
+  @override
+  void didUpdateWidget(OfflineCopyNotice oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _loadAccount();
+  }
+
+  Future<void> _loadAccount() async {
+    final (reason, copies) = _first();
+    final provider = copies.first.key.provider;
+    if (reason != OfflineReason.noAccess) {
+      // It can be another one the next time.
+      _accountOf = null;
+      return;
+    }
+    if (identical(provider, _accountOf)) {
+      return;
+    }
+    _accountOf = provider;
+    _account = null;
+    final account = await provider.loadLastAccountName();
+    if (mounted && account != null && identical(provider, _accountOf)) {
+      setState(() => _account = account);
+    }
+  }
+
+  /// One thing at a time, and first what only the user can do. Those which are
+  /// left get their turn after that.
+  (OfflineReason, List<MapEntry<FileSourceCloudStorage, OfflineCopy>>)
+  _first() {
+    final copies = widget.copies.entries;
+    for (final reason in [
+      OfflineReason.noAccess,
+      OfflineReason.serverTrouble,
+    ]) {
+      final first = copies.firstWhereOrNull(
+        (copy) => copy.value.reason == reason,
+      );
+      if (first != null) {
+        return (
+          reason,
+          copies
+              .where(
+                (copy) =>
+                    copy.value.reason == reason &&
+                    identical(copy.key.provider, first.key.provider),
+              )
+              .toList(),
+        );
+      }
+    }
+    return (
+      copies.every((copy) => copy.value.reason == OfflineReason.notLoaded)
+          ? OfflineReason.notLoaded
+          : OfflineReason.noConnection,
+      copies.toList(),
+    );
+  }
+
+  /// Signs in to the storage of [source], or has the user choose it there.
+  Future<void> _regain(FileSourceCloudStorage source) async {
+    final provider = source.provider;
+    final hasAccess = provider is CloudStorageFileChooser
+        ? await CloudStorageAuthentication.regainAccessTo(context, source)
+        : await CloudStorageAuthentication.signIn(context, provider);
+    if (hasAccess && mounted) {
+      await loadOfflineCopies(context, regained: provider);
+    }
+  }
+
+  /// One [task] at a time, also one which first asks the storage.
+  Future<void> _run(Future<void> Function() task) async {
+    if (_isLoading) {
+      return;
+    }
     setState(() => _isLoading = true);
     try {
-      final message = switch (await kdbxBloc.loadOfflineCopies()) {
-        OfflineLoadResult.done => null,
-        OfflineLoadResult.offline => loc.offlineStill,
-        OfflineLoadResult.editing => loc.offlineEditing,
-        OfflineLoadResult.needsRepair => loc.offlineNotLoaded,
-      };
-      if (message != null) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(message)));
-      }
+      await task();
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -160,14 +261,17 @@ class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
     }
   }
 
-  String _copies(AppLocalizations loc) {
-    final copies = widget.copies.entries.toList();
+  String _copies(
+    AppLocalizations loc,
+    List<MapEntry<FileSourceCloudStorage, OfflineCopy>> copies,
+  ) {
     if (copies.length > 1) {
       return loc.offlineCopies(
         copies.map((copy) => copy.key.displayName).join(Nls.COMMA_SPACE),
       );
     }
-    final MapEntry(key: source, value: savedAt) = copies.single;
+    final MapEntry(key: source, value: copy) = copies.single;
+    final savedAt = copy.savedAt;
     final name = source.displayName;
     if (savedAt == null) {
       return loc.offlineCopyUndated(name);
@@ -188,6 +292,36 @@ class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final (reason, copies) = _first();
+    final source = copies.first.key;
+    final storage = source.provider.displayName;
+    final chooses = source.provider is CloudStorageFileChooser;
+    final (problem, saving, button) = switch (reason) {
+      OfflineReason.noConnection => (
+        loc.offlineNotLoaded,
+        loc.offlineCopySaving,
+        loc.offlineRetry,
+      ),
+      OfflineReason.notLoaded => (loc.offlineNotLoaded, null, loc.offlineRetry),
+      OfflineReason.serverTrouble => (
+        loc.offlineServerTrouble(storage),
+        loc.offlineTriesAgain,
+        loc.offlineRetry,
+      ),
+      OfflineReason.noAccess when chooses => (
+        loc.offlineNotLoaded,
+        loc.offlineChooseToSave(storage),
+        loc.cloudStorageChooseVault,
+      ),
+      OfflineReason.noAccess => (
+        loc.offlineSignedOut(storage),
+        switch (_account) {
+          final account? => loc.offlineSignInAs(account),
+          null => loc.offlineSignInToSave,
+        },
+        loc.saveSignInButton,
+      ),
+    };
     // It can appear while somebody already uses the list.
     return Semantics(
       container: true,
@@ -195,14 +329,20 @@ class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
       child: Notice(
         icon: AppIcons.cloudOff,
         text: [
-          loc.offlineNotLoaded,
-          _copies(loc),
+          problem,
+          _copies(loc, copies),
           loc.offlineCopyHint,
-          loc.offlineCopySaving,
+          ?saving,
         ].join(Nls.SP),
         action: TextButton(
-          onPressed: _isLoading ? null : _load,
-          child: Text(loc.offlineRetry),
+          onPressed: _isLoading
+              ? null
+              : () => _run(
+                  () => reason == OfflineReason.noAccess
+                      ? _regain(source)
+                      : loadOfflineCopies(context),
+                ),
+          child: Text(button),
         ),
       ),
     );

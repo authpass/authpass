@@ -100,9 +100,9 @@
   "@chromePairStepInfo": {
     "description": "Explains the second step to connect Chrome, “Pair Chrome with AuthPass”. Both means Chrome and AuthPass"
   },
-  "chromeAfterStart": "Chrome asks the running AuthPass, so AuthPass and the vault have to be open. You unlock Chrome access after each start.",
+  "chromeAfterStart": "If AuthPass is closed, a click on its button in Chrome starts it. The vault has to be open, and you unlock Chrome access after each start.",
   "@chromeAfterStart": {
-    "description": "Note in the Chrome part of the AutoFill page. “After each start” means of AuthPass"
+    "description": "Note in the Chrome part of the AutoFill page. “Its button” is the one of AuthPass, in a login field or in Chrome’s toolbar. “After each start” means of AuthPass"
   },
   "chromeGetExtension": "Get the extension",
   "@chromeGetExtension": {
@@ -1735,6 +1735,10 @@
   "@saveLoginKnownSeveral": {
     "description": "Like saveLoginKnown, but the vaults have several entries for this account. Each is listed below with its own button saveLoginUpdate."
   },
+  "saveLoginChanged": "AuthPass hasn’t replaced the password yet, because something has changed in the meantime, for example on another device.",
+  "@saveLoginChanged": {
+    "description": "Android window after a tap on saveLoginUpdate, if the entry or the vault may have changed since the question. Shown above saveLoginKnown or saveLoginKnownSeveral, which ask the same question again."
+  },
   "saveLoginUpdate": "Update password",
   "@saveLoginUpdate": {
     "description": "Button in the Android window that saves a login. It replaces the password of the entry shown above."
@@ -1786,6 +1790,14 @@
   "saveLoginCopy": "Copy password",
   "@saveLoginCopy": {
     "description": "Button in the Android window after a login could not be saved, so that the password is not lost."
+  },
+  "saveLoginCopyUnavailable": "Keep this window open. Unlock your vault in AuthPass or set up a screen lock, then try again.",
+  "@saveLoginCopyUnavailable": {
+    "description": "Shown when Android cannot verify the user to copy a pending password. Leaving the window open preserves the login."
+  },
+  "saveLoginConfirmDiscard": "Discard this login? You may lose the only copy of the password.",
+  "@saveLoginConfirmDiscard": {
+    "description": "Confirmation before closing a locked or failed Android save request that still holds a password."
   },
   "saveLoginDiscard": "Discard",
   "@saveLoginDiscard": {
@@ -1947,9 +1959,41 @@
   "@androidPasskeysOn": {
     "description": "Status in Android autofill settings when AuthPass is turned on as a passkey provider."
   },
-  "androidPasskeysOff": "Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your vaults.",
+  "androidPasskeysOff": "Turn this on to sign in with passkeys from your vaults.",
   "@androidPasskeysOff": {
-    "description": "Status in Android autofill settings when AuthPass is not turned on as a passkey provider. Tapping opens the setting."
+    "description": "Status in Android autofill settings when AuthPass is not turned on as a passkey provider. Beside a switch."
+  },
+  "androidPasskeysChooseTitle": "Choose AuthPass once more",
+  "@androidPasskeysChooseTitle": {
+    "description": "Title of a message on Android. AuthPass is chosen for AutoFill already, but passkeys only work after choosing it again in the list of Android."
+  },
+  "androidPasskeysChooseBody": "Android uses AuthPass for passwords, but not for passkeys yet. Choose AuthPass again in the list that opens now, and it is on for both. If you go back without choosing it, AutoFill stays off.",
+  "@androidPasskeysChooseBody": {
+    "description": "Explains what to do in the settings of Android, which open next."
+  },
+  "androidPasskeysChooseContinue": "Continue",
+  "@androidPasskeysChooseContinue": {
+    "description": "Button which opens the list of AutoFill services in the settings of Android."
+  },
+  "androidPasskeysNotChosen": "AuthPass wasn’t chosen, so Android doesn’t use it for AutoFill now. You can turn it on again in the AutoFill settings.",
+  "@androidPasskeysNotChosen": {
+    "description": "Message after somebody came back from the settings of Android without choosing AuthPass."
+  },
+  "androidPasskeysStillOff": "Android uses AuthPass for passwords, but still not for passkeys. Look for AuthPass in Android’s settings for passwords and passkeys.",
+  "@androidPasskeysStillOff": {
+    "description": "Message after somebody chose AuthPass in the settings of Android, but only AutoFill is on. Some versions of Android may turn on passkeys separately."
+  },
+  "passkeySuggestion": "Your vault has passkeys, but Android doesn’t ask AuthPass for them yet.",
+  "@passkeySuggestion": {
+    "description": "Notice above the list of entries on Android."
+  },
+  "passkeySuggestionAction": "Turn on passkeys",
+  "@passkeySuggestionAction": {
+    "description": "Button of the notice that Android doesn't ask AuthPass for passkeys."
+  },
+  "passkeySuggestionDismiss": "Don’t show this again",
+  "@passkeySuggestionDismiss": {
+    "description": "Tooltip of the button which closes the notice about passkeys."
   },
   "copiedToClipboard": "Copied to clipboard.",
   "@copiedToClipboard": {
@@ -2677,39 +2721,8 @@
       "mergeSummary": {}
     }
   },
-  "forDetailsVisitUrl": "For details visit {url}",
-  "@forDetailsVisitUrl": {
-    "description": "",
-    "placeholders": {
-      "url": {}
-    }
-  },
-  "authPassCloudAuthEmailInputLabel": "Enter email address to register or sign in.",
-  "@authPassCloudAuthEmailInputLabel": {
-    "description": ""
-  },
   "authPassCloudAuthEmailInvalid": "Please enter a valid email address.",
   "@authPassCloudAuthEmailInvalid": {
-    "description": ""
-  },
-  "authPassCloudAuthConfirmEmailButtonLabel": "Confirm Address",
-  "@authPassCloudAuthConfirmEmailButtonLabel": {
-    "description": ""
-  },
-  "authPassCloudAuthConfirmEmail": "Please check your emails to confirm your email address.",
-  "@authPassCloudAuthConfirmEmail": {
-    "description": ""
-  },
-  "authPassCloudAuthConfirmEmailExplain": "Keep this screen open until you visited the link you received by email.",
-  "@authPassCloudAuthConfirmEmailExplain": {
-    "description": ""
-  },
-  "authPassCloudAuthResendExplain": "If you have not received an email, please check your spam folder. Otherwise you can try to request a new confirmation link.",
-  "@authPassCloudAuthResendExplain": {
-    "description": ""
-  },
-  "authPassCloudAuthResendButtonLabel": "Request a new confirmation link",
-  "@authPassCloudAuthResendButtonLabel": {
     "description": ""
   },
   "groupListAppBarTitle": "Groups",
@@ -4749,6 +4762,42 @@
   "@mailAllToAddress": {
     "description": "Button below the address to which a mail was sent."
   },
+  "firstAddressTitle": "A mail address from AuthPass",
+  "@firstAddressTitle": {
+    "description": "Title of the page before somebody creates their first email address in AuthPass Cloud."
+  },
+  "firstAddressLead": "Give each website its own address. Its mail arrives here.",
+  "@firstAddressLead": {
+    "description": "Below firstAddressTitle. Here means in AuthPass."
+  },
+  "firstAddressVaultTitle": "Your vault is encrypted.",
+  "@firstAddressVaultTitle": {
+    "description": "On the page firstAddressTitle, in bold. firstAddressVault follows on the same line."
+  },
+  "firstAddressVault": "Only you can read it.",
+  "@firstAddressVault": {
+    "description": "Follows firstAddressVaultTitle. It is the vault."
+  },
+  "firstAddressMailTitle": "Mail is different.",
+  "@firstAddressMailTitle": {
+    "description": "On the page firstAddressTitle, in bold: mail is not encrypted like the vault. firstAddressMail follows on the same line."
+  },
+  "firstAddressMail": "It arrives readable, and AuthPass Cloud keeps it for you like any mail service.",
+  "@firstAddressMail": {
+    "description": "Follows firstAddressMailTitle. Readable means that the mail service could read it. AuthPass Cloud is a name."
+  },
+  "firstAddressAccountTitle": "It belongs to your account.",
+  "@firstAddressAccountTitle": {
+    "description": "On the page firstAddressTitle, in bold. It is the new email address, and the account is the one of AuthPass Cloud. firstAddressAccount follows on the same line."
+  },
+  "firstAddressAccount": "Without the account, websites can’t reach you there.",
+  "@firstAddressAccount": {
+    "description": "Follows firstAddressAccountTitle. There means at the new email address."
+  },
+  "firstAddressCreate": "Create an address",
+  "@firstAddressCreate": {
+    "description": "Button of the page firstAddressTitle. Afterwards the address is created, or a dialog asks for its name."
+  },
   "mailNewAddressBody": "You get a random address. Mail to it arrives here.",
   "@mailNewAddressBody": {
     "description": "In the dialog mailNewAddress."
@@ -4791,9 +4840,22 @@
   "@mailSignOutTitle": {
     "description": "Title of the question before signing out. AuthPass Cloud is a name."
   },
-  "mailSignOutBody": "Your mail and vaults stay in AuthPass Cloud. To read your mail, or to open and save those vaults on this device, you have to sign in again with a link sent by email.",
-  "@mailSignOutBody": {
-    "description": "Explains what signing out of AuthPass Cloud means. The link comes in an email to the address the user signs in with."
+  "cloudSignOutVaults": "Vaults you opened on this device still open. Changes can’t be saved until you sign in again.",
+  "@cloudSignOutVaults": {
+    "description": "In the question mailSignOutTitle: what happens to the vaults from AuthPass Cloud. There is a copy of them on the device."
+  },
+  "cloudSignOutMail": "{count, plural, =1{Mail to your AuthPass address keeps arriving.} other{Mail to your {count} AuthPass addresses keeps arriving.}} You see it when you are signed in.",
+  "@cloudSignOutMail": {
+    "description": "In the question mailSignOutTitle, below cloudSignOutVaults, if somebody has email addresses from AuthPass Cloud. Count is how many.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudSignOutMailUnknown": "Mail to your AuthPass addresses keeps arriving, if you have any. You see it when you are signed in.",
+  "@cloudSignOutMailUnknown": {
+    "description": "In place of cloudSignOutMail, if AuthPass couldn’t find out whether somebody has such addresses."
   },
   "errorWhileSavingTitle": "Error while saving",
   "@errorWhileSavingTitle": {
@@ -4947,6 +5009,68 @@
   "@offlineStill": {
     "description": "Short message after the button offlineRetry."
   },
+  "offlineServerTrouble": "{storage} has a problem right now.",
+  "@offlineServerTrouble": {
+    "description": "Above the list of logins instead of offlineNotLoaded, if the server of the cloud storage answered with an error. offlineCopyToday or similar follows in the same paragraph.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "description": "Name of the cloud storage, for example Dropbox."
+      }
+    }
+  },
+  "offlineTriesAgain": "AuthPass tries again by itself.",
+  "@offlineTriesAgain": {
+    "description": "Last sentence of the paragraph which starts with offlineServerTrouble."
+  },
+  "serverTroubleNoCopy": "There is no copy of “{name}” on this device. Try again later.",
+  "@serverTroubleNoCopy": {
+    "description": "In a dialog after offlineServerTrouble, if somebody wants to open a vault from this cloud storage.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the vault."
+      }
+    }
+  },
+  "offlineServerStill": "The problem is still there.",
+  "@offlineServerStill": {
+    "description": "Short message after the button offlineRetry, if the paragraph above starts with offlineServerTrouble."
+  },
+  "offlineSignedOut": "You are not signed in to {storage}.",
+  "@offlineSignedOut": {
+    "description": "Above the list of logins instead of offlineNotLoaded, if somebody signed out of the cloud storage, or the sign-in ended. offlineCopyToday or similar follows in the same paragraph.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "description": "Name of the cloud storage, for example Dropbox."
+      }
+    }
+  },
+  "offlineSignInToSave": "To save changes, sign in.",
+  "@offlineSignInToSave": {
+    "description": "Last sentence of the paragraph which starts with offlineSignedOut. The button below it is saveSignInButton."
+  },
+  "offlineSignInAs": "To save changes, sign in as {account}.",
+  "@offlineSignInAs": {
+    "description": "In place of offlineSignInToSave, if AuthPass remembers the account from the last time.",
+    "placeholders": {
+      "account": {
+        "type": "String",
+        "description": "Email address of the account, for example alex@example.com."
+      }
+    }
+  },
+  "offlineChooseToSave": "To save changes, choose the vault in {storage} again.",
+  "@offlineChooseToSave": {
+    "description": "Last sentence of the paragraph which starts with offlineNotLoaded, for a storage where AuthPass only gets access to the vaults somebody chose. The button below it is cloudStorageChooseVault.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "description": "Name of the cloud storage, for example Google Drive."
+      }
+    }
+  },
   "errorWhileSavingBody": "Unable to save file: {errorMessage}",
   "@errorWhileSavingBody": {
     "description": "",
@@ -4964,7 +5088,7 @@
   },
   "saveSignInButton": "Sign in",
   "@saveSignInButton": {
-    "description": "Button below saveSignInBody. Opens the screen for signing in to AuthPass Cloud, and then saves the vault."
+    "description": "Button below saveSignInBody and attachmentSignInBody. Opens the screen for signing in to AuthPass Cloud, and then carries on, for example saves the vault. Also below offlineSignInToSave, for any cloud storage."
   },
   "errorWhileSavingMemory": "This device does not have enough free memory to save the vault. Nothing was saved, and nothing is lost while the vault stays open. Close other apps and try again.",
   "@errorWhileSavingMemory": {
@@ -5042,6 +5166,30 @@
   "entryFieldActionRevealField": "Show protected field",
   "@entryFieldActionRevealField": {
     "description": ""
+  },
+  "attachmentSignInTitle": "Sign in to AuthPass Cloud",
+  "@attachmentSignInTitle": {
+    "description": "Title of a dialog. An attachment could not be opened or added, because the user is signed out. Its button is saveSignInButton."
+  },
+  "attachmentSignInBody": "AuthPass Cloud stores this attachment, so you have to sign in.",
+  "@attachmentSignInBody": {
+    "description": "Text of the dialog attachmentSignInTitle, both for opening and for adding an attachment. After signing in, AuthPass carries on without asking again."
+  },
+  "attachmentUnavailableTitle": "Can’t open the attachment",
+  "@attachmentUnavailableTitle": {
+    "description": "Title of a dialog with attachmentMissing, attachmentChanged or attachmentUnknownFormat."
+  },
+  "attachmentMissing": "This attachment is no longer in AuthPass Cloud.",
+  "@attachmentMissing": {
+    "description": "In the dialog attachmentUnavailableTitle. The vault only has a reference to the attachment, for example because the account was deleted."
+  },
+  "attachmentChanged": "This attachment was changed or damaged in AuthPass Cloud, so AuthPass doesn’t open it.",
+  "@attachmentChanged": {
+    "description": "In the dialog attachmentUnavailableTitle. What the server sent is not what AuthPass has uploaded."
+  },
+  "attachmentUnknownFormat": "This attachment was added with a newer version of AuthPass. Update AuthPass to open it.",
+  "@attachmentUnknownFormat": {
+    "description": "In the dialog attachmentUnavailableTitle."
   },
   "entryAttachmentOpenActionLabel": "Open",
   "@entryAttachmentOpenActionLabel": {
@@ -5534,13 +5682,13 @@
   "@authPassCloudShareFileActionLabel": {
     "description": ""
   },
-  "preferenceAuthPassCloudAttachmentTitle": "Use AuthPass Cloud Attachments",
+  "preferenceAuthPassCloudAttachmentTitle": "Keep new attachments in AuthPass Cloud",
   "@preferenceAuthPassCloudAttachmentTitle": {
-    "description": ""
+    "description": "A setting which can be turned on and off. Files attached to an entry are then stored in AuthPass Cloud instead of in the vault."
   },
-  "preferenceAuthPassCloudAttachmentSubtitle": "Store Attachments encrypted on AuthPass Cloud separately.",
+  "preferenceAuthPassCloudAttachmentSubtitle": "Encrypted and separate from the vault, so it stays small. Only for vaults in AuthPass Cloud. Attachments you already have stay where they are.",
   "@preferenceAuthPassCloudAttachmentSubtitle": {
-    "description": ""
+    "description": "Below preferenceAuthPassCloudAttachmentTitle."
   },
   "shareCodeInputDialogTitle": "Input Secret Share Code",
   "@shareCodeInputDialogTitle": {
@@ -5641,18 +5789,6 @@
   "changeMasterPasswordScreenTitle": "Change master password",
   "@changeMasterPasswordScreenTitle": {
     "description": "app bar title for change password screen."
-  },
-  "authPassCloudAuthClickedLink": "I received email and visited link",
-  "@authPassCloudAuthClickedLink": {
-    "description": ""
-  },
-  "authPassCloudAuthNotConfirmed": "Email address was not yet confirmed. Make sure to click the link in the email you received and solve the captcha to confirm your email address.",
-  "@authPassCloudAuthNotConfirmed": {
-    "description": ""
-  },
-  "getHelpButton": "Get help in the forum",
-  "@getHelpButton": {
-    "description": ""
   },
   "shortcutCopyUsername": "Copy Username",
   "@shortcutCopyUsername": {
@@ -7485,17 +7621,213 @@
   "@cloudLinkAgain": {
     "description": "Button on the page cloudLinkTitle, after a while."
   },
-  "cloudLinkSentAgain": "Sent again. Only the link in the newest email works.",
+  "cloudLinkSentAgain": "Sent again. It can take a few minutes to arrive.",
   "@cloudLinkSentAgain": {
     "description": "On the page cloudLinkTitle, after the button cloudLinkAgain."
   },
+  "cloudLinkRanOut": "The link worked for one hour. Get a new one to carry on.",
+  "@cloudLinkRanOut": {
+    "description": "On the page cloudLinkTitle instead of cloudLinkWaiting, if nobody opened the link in time. Below it are the buttons cloudLinkAgain and cloudLinkOther."
+  },
   "cloudLinkOther": "Another address",
   "@cloudLinkOther": {
-    "description": "Button on the page cloudLinkTitle. Goes back to enter another email address."
+    "description": "Button on the pages cloudLinkTitle and cloudTooManyTitle. Goes back to enter another email address."
+  },
+  "cloudEmailSuggest": "Did you mean {email}?",
+  "@cloudEmailSuggest": {
+    "description": "Below the field on the page cloudEmailTitle, if the email address probably has a typo. The placeholder is the corrected address.",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudEmailSuggestYes": "Yes, use that",
+  "@cloudEmailSuggestYes": {
+    "description": "Button below cloudEmailSuggest. Takes the corrected address."
+  },
+  "cloudEmailSuggestNo": "No, mine is right",
+  "@cloudEmailSuggestNo": {
+    "description": "Button below cloudEmailSuggest. Keeps the address as it was typed."
+  },
+  "cloudEmailNotWanted": "Somebody asked AuthPass Cloud not to write to this address. The link in the email where they did that takes it back.",
+  "@cloudEmailNotWanted": {
+    "description": "Error below the field on the page cloudEmailTitle. Emails to people without an account have a link to get no more of them."
+  },
+  "cloudEmailPrivacy": "How AuthPass Cloud handles your data",
+  "@cloudEmailPrivacy": {
+    "description": "Button on the page cloudEmailTitle. Opens the privacy policy on the website."
+  },
+  "cloudEmailAbout": "What is AuthPass Cloud?",
+  "@cloudEmailAbout": {
+    "description": "Button on the page cloudEmailTitle. Opens a page of the website."
+  },
+  "cloudTooManyTitle": "No email can go out right now",
+  "@cloudTooManyTitle": {
+    "description": "Title of a page after asking AuthPass Cloud for an email, and also shown on the page cloudLinkTitle."
+  },
+  "cloudTooManyLead": "There were too many today.",
+  "@cloudTooManyLead": {
+    "description": "Below the title cloudTooManyTitle. There is a limit of emails for each day."
+  },
+  "cloudTooManyAgain": "{day, select, today{Try again at {time}.} tomorrow{Try again tomorrow at {time}.} other{Try again tomorrow.}}",
+  "@cloudTooManyAgain": {
+    "description": "On the page cloudTooManyTitle. The placeholder time is for example \"18:00\".",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudTooManyLogins": "{device, select, phone{Your logins on this phone still open.} other{Your logins on this computer still open.}}",
+  "@cloudTooManyLogins": {
+    "description": "On the page cloudTooManyTitle. The placeholder device is \"phone\" or \"other\", which is a computer.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudVaultsLoading": "Looking for your vaults",
+  "@cloudVaultsLoading": {
+    "description": "Title of a page with a turning circle, right after signing in to AuthPass Cloud to open a vault."
+  },
+  "cloudVaultsTitle": "{count, plural, =1{Your vault} other{Which vault?}}",
+  "@cloudVaultsTitle": {
+    "description": "Title of the page with the vaults in AuthPass Cloud. A tap on one opens it. Below it is the email address of the account.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudVaultChangedToday": "Changed today, {time}",
+  "@cloudVaultChangedToday": {
+    "description": "Below the name of a vault on the page cloudVaultsTitle. The placeholder time is for example \"18:00\".",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudVaultChangedYesterday": "Changed yesterday",
+  "@cloudVaultChangedYesterday": {
+    "description": "Like cloudVaultChangedToday."
+  },
+  "cloudVaultChangedOn": "Changed on {date}",
+  "@cloudVaultChangedOn": {
+    "description": "Like cloudVaultChangedToday, for older ones. The placeholder date is for example \"Mar 3, 2026\".",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudVaultsNoneTitle": "There is no vault here",
+  "@cloudVaultsNoneTitle": {
+    "description": "Title of the page after signing in to AuthPass Cloud to open a vault, if the account has none. Often somebody took the wrong one of their email addresses."
+  },
+  "cloudVaultsNone": "AuthPass Cloud has nothing for {email}. Is the address right?",
+  "@cloudVaultsNone": {
+    "description": "On the page cloudVaultsNoneTitle.",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudVaultsNoneUnknown": "AuthPass Cloud has nothing for your email address. Is it the right one?",
+  "@cloudVaultsNoneUnknown": {
+    "description": "Like cloudVaultsNone, if AuthPass doesn’t know the address."
+  },
+  "cloudVaultsOtherAddress": "Use another address",
+  "@cloudVaultsOtherAddress": {
+    "description": "Button on the pages cloudVaultsNoneTitle and cloudVaultsTitle. Signs out of AuthPass Cloud, to sign in with another email address."
+  },
+  "cloudVaultsCreate": "Create a vault here",
+  "@cloudVaultsCreate": {
+    "description": "Button on the page cloudVaultsNoneTitle. The new vault is saved in AuthPass Cloud."
+  },
+  "cloudVaultsShared": "Open a shared vault",
+  "@cloudVaultsShared": {
+    "description": "In the menu of the page cloudVaultsTitle. Asks for the code which somebody got from the owner of the vault."
+  },
+  "cloudVaultsManage": "Share or delete vaults",
+  "@cloudVaultsManage": {
+    "description": "In the menu of the page cloudVaultsTitle. Opens a list where each vault has a menu for that."
+  },
+  "cloudVaultsFailed": "AuthPass Cloud doesn’t answer the way it should. Try again in a few minutes.",
+  "@cloudVaultsFailed": {
+    "description": "Below placeFailedTitle, if AuthPass couldn’t get the list of vaults although there is a connection. Above the button placeTryAgain."
+  },
+  "cloudAccountSignIn": "Sign in",
+  "@cloudAccountSignIn": {
+    "description": "In the settings below “AuthPass Cloud” if nobody is signed in, and the button on that page."
+  },
+  "cloudAccountSignedIn": "Signed in",
+  "@cloudAccountSignedIn": {
+    "description": "Below the email address of the account at AuthPass Cloud in the settings."
+  },
+  "cloudAccountAbout": "Keep your vault in AuthPass Cloud and open it on all your devices. You also get mail addresses for websites.",
+  "@cloudAccountAbout": {
+    "description": "On the page “AuthPass Cloud” of the settings, if nobody is signed in. The button cloudAccountSignIn follows."
+  },
+  "cloudAccountEnded": "You are not signed in any more. Sign in again to see your account.",
+  "@cloudAccountEnded": {
+    "description": "On the page “AuthPass Cloud” of the settings, in place of cloudAccountAbout, if the server ended the sign-in of this device."
+  },
+  "cloudAccountNoVault": "No vault in AuthPass Cloud",
+  "@cloudAccountNoVault": {
+    "description": "On the page “AuthPass Cloud” of the settings, in place of the vaults, if there are none."
+  },
+  "cloudAccountVaultsFailed": "Your vaults didn’t load",
+  "@cloudAccountVaultsFailed": {
+    "description": "On the page “AuthPass Cloud” of the settings, in place of the vaults, if AuthPass couldn’t get their list. placeTryAgain follows, and a tap does that."
+  },
+  "cloudAccountAddresses": "{count, plural, =0{No mail address yet} =1{1 mail address} other{{count} mail addresses}}",
+  "@cloudAccountAddresses": {
+    "description": "On the page “AuthPass Cloud” of the settings: how many email addresses somebody has for websites. Leads to the mail.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudAccountNewMail": "{count, plural, =1{1 new mail} other{{count} new mails}}",
+  "@cloudAccountNewMail": {
+    "description": "Below cloudAccountAddresses: how many mails nobody has read yet.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudAccountDelete": "Delete the account",
+  "@cloudAccountDelete": {
+    "description": "Last entry on the page “AuthPass Cloud” of the settings. It is the account at AuthPass Cloud."
+  },
+  "cloudAccountDeleteHow": "On a page in your browser",
+  "@cloudAccountDeleteHow": {
+    "description": "Below cloudAccountDelete: a tap opens the page where the account can be deleted."
   },
   "placeSaving": "Your vault is on its way",
   "@placeSaving": {
     "description": "Title of a page while the vault is being saved in another place."
+  },
+  "placeSavingLead": "You can leave this page. Saving goes on.",
+  "@placeSavingLead": {
+    "description": "Below the title placeSaving. It goes on in AuthPass, not if AuthPass is closed."
+  },
+  "placeFailedMessage": "Your vault couldn’t be saved in a second place. It is still here, and nothing is lost.",
+  "@placeFailedMessage": {
+    "description": "Appears at the bottom if saving failed after somebody left the page placeSaving. Next to it is the button placeShow."
+  },
+  "placeShow": "Show",
+  "@placeShow": {
+    "description": "Button next to placeFailedMessage or placeSavedTitle. Opens the page which says what happened to the vault and what to do next."
   },
   "placeFailedTitle": "That didn’t work",
   "@placeFailedTitle": {
@@ -7813,6 +8145,20 @@
   "unlockWrongPasswordOrKeyFile": "The password or the key file is not right. Nothing was cleared, check both and try again.",
   "@unlockWrongPasswordOrKeyFile": {
     "description": "Like unlockWrongPassword, if a key file was chosen too."
+  },
+  "unlockCopyPassword": "This is the copy on this device. If you changed the master password somewhere else, the copy still has the old one.",
+  "@unlockCopyPassword": {
+    "description": "After unlockWrongPassword, if the current version of a vault from a cloud storage couldn’t be loaded."
+  },
+  "unlockCopySignIn": "Sign in to {storage}",
+  "@unlockCopySignIn": {
+    "description": "Button below unlockCopyPassword, if somebody is signed out of the cloud storage. Loads the current version of the vault, which has the new master password.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "description": "Name of the cloud storage, for example Dropbox."
+      }
+    }
   },
   "unlockOtherVault": "Choose another vault",
   "@unlockOtherVault": {

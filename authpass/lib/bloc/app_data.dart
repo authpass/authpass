@@ -429,6 +429,9 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
 
   bool? get dismissedAutofillSuggestion;
 
+  /// Whether not to say again that Android can't use the passkeys of a vault.
+  bool? get dismissedPasskeySuggestion;
+
   /// Whether somebody has seen that Android can offer to save logins.
   bool? get dismissedSaveLogins;
 
@@ -488,6 +491,14 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
 
   OpenedFile? recentFileByUuid(String uuid) {
     return previousFiles.firstWhereOrNull((f) => f.uuid == uuid);
+  }
+
+  /// The record of the same file as [source], which can have another UUID.
+  OpenedFile? recentFileLike(FileSource source) {
+    final file = OpenedFile.fromFileSource(source, source.displayName);
+    return previousFiles.reversed.firstWhereOrNull(
+      (other) => other.isSameFileAs(file),
+    );
   }
 
   /// Quick Unlock credentials are keyed by this record's UUID. Keep it

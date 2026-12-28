@@ -55,9 +55,25 @@ class _Account extends FakeMailCloud {
     if (offline) {
       throw StateError('offline');
     }
+    if (refusal case final refusal?) {
+      throw refusal;
+    }
+    await gate?.future;
     sentTo.add(email);
+    pendingEmail = email;
     tokenStatus = TokenStatus.created;
     tokenCreatedAt = clock.now();
+  }
+
+  EmailRefusedException? refusal;
+
+  /// Holds back the email until it completes.
+  Completer<void>? gate;
+
+  @override
+  Future<void> cancelSignIn() async {
+    tokenStatus = TokenStatus.none;
+    pendingEmail = null;
   }
 
   @override
@@ -80,6 +96,10 @@ class _Account extends FakeMailCloud {
 
 class _Storage extends Fake implements AuthPassCloudProvider {
   Object? error;
+
+  /// Holds back saving until it completes.
+  Completer<void>? gate;
+  int saves = 0;
   Uint8List? stored;
   String? name;
   Future<String?> accountName = Future.value();
@@ -111,6 +131,8 @@ class _Storage extends Fake implements AuthPassCloudProvider {
     CloudStorageSelectorSaveResult saveAs,
     Uint8List bytes,
   ) async {
+    saves++;
+    await gate?.future;
     if (error case final error?) {
       throw error;
     }
@@ -123,6 +145,19 @@ class _Storage extends Fake implements AuthPassCloudProvider {
       databaseName: 'Personal',
       initialCachedContent: FileContent(bytes, {'version': '1'}),
     );
+  }
+
+  @override
+  bool refusesOutdatedWrite(Map<String, dynamic>? metadata) => true;
+
+  @override
+  Future<Map<String, dynamic>> saveFile(
+    Map<String, String?> fileInfo,
+    Uint8List bytes,
+    Map<String, dynamic>? previousMetadata,
+  ) async {
+    stored = bytes;
+    return {'version': '1'};
   }
 
   @override
@@ -449,6 +484,31 @@ void main() {
       });
     });
 
+    testWidgets('is answered once saving has started', (tester) async {
+      await atTime(() async {
+        account.tokenStatus = TokenStatus.confirmed;
+        final gate = storage.gate = Completer<void>();
+        await showPlaces(tester);
+        await tapText(tester, loc.newVaultPlaceCloud(device));
+        expect(find.text(loc.placeSaving), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await move(tester);
+        expect(find.byType(SecondPlaceScreen), findsNothing);
+        expect(page, findsNothing);
+        gate.complete();
+        await waitFor(tester, find.text(loc.placeSavedTitle('AuthPass Cloud')));
+        expect(
+          analytics.onboarding.where(
+            (event) => event.$1 == OnboardingStep.newVaultPlace,
+          ),
+          [
+            (OnboardingStep.newVaultPlace, OnboardingOutcome.seen),
+            (OnboardingStep.newVaultPlace, OnboardingOutcome.cloud),
+          ],
+        );
+      });
+    });
+
     testWidgets('another cloud leads to the list of them', (tester) async {
       await atTime(() async {
         await showPlaces(tester);
@@ -467,11 +527,9 @@ void main() {
         await tester.enterText(find.byType(TextFormField), 'alex@example.com');
         await tapText(tester, loc.cloudEmailSend);
         expect(setup('local').cloudLinkSentAt, start);
-        for (final title in [loc.cloudEmailTitle, loc.newVaultPlaceTitle]) {
-          await tester.binding.handlePopRoute();
-          await move(tester);
-          expect(find.text(title), findsOneWidget);
-        }
+        await tester.binding.handlePopRoute();
+        await move(tester);
+        expect(find.text(loc.newVaultPlaceTitle), findsOneWidget);
         await tapText(tester, loc.newVaultPlaceHere(device));
         expect(page, findsNothing);
         expect(setup('local').cloudLinkSentAt, isNull);
@@ -491,8 +549,6 @@ void main() {
             (OnboardingStep.cloudEmail, OnboardingOutcome.done),
             (OnboardingStep.cloudLink, OnboardingOutcome.seen),
             (OnboardingStep.cloudLink, OnboardingOutcome.back),
-            (OnboardingStep.cloudEmail, OnboardingOutcome.seen),
-            (OnboardingStep.cloudEmail, OnboardingOutcome.back),
             (OnboardingStep.newVaultPlace, OnboardingOutcome.seen),
             (OnboardingStep.newVaultPlace, OnboardingOutcome.later),
           ],
@@ -507,7 +563,7 @@ void main() {
         await tester.enterText(find.byType(TextFormField), 'alex@example.com');
         await tapText(tester, loc.cloudEmailSend);
         expect(setup('local').cloudLinkSentAt, start);
-        for (var i = 0; i < 3; i++) {
+        for (var i = 0; i < 2; i++) {
           await tester.binding.handlePopRoute();
           await move(tester);
         }
@@ -615,6 +671,16 @@ void main() {
         expect(local.existsSync(), isFalse);
         expect(appData().appData.recentFileByUuid('local'), isNull);
         expect(setup().isFirst, isTrue);
+      });
+    });
+
+    testWidgets('stays if something was written to it since', (tester) async {
+      await atTime(() async {
+        await moveToCloud(tester);
+        local.writeAsBytesSync([1, 2, 3]);
+        await tapText(tester, loc.placeOldRemove);
+        await waitFor(tester, find.text(loc.placeOldFailed('AuthPass Cloud')));
+        expect(local.existsSync(), isTrue);
       });
     });
 
@@ -738,8 +804,10 @@ void main() {
       );
       await tapText(tester, loc.setupPlaceAction);
       expect(find.text(loc.cloudLinkTitle), findsNothing);
-      expect(storage.stored, isNull);
-      expect(find.text(loc.placeUseCloud), findsOneWidget);
+      await tapText(tester, loc.placeUseCloud);
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text(loc.cloudEmailTitle), findsOneWidget);
+      expect(storage.saves, 0);
     });
   });
 
@@ -756,8 +824,10 @@ void main() {
       await tapText(tester, loc.setupPlaceAction);
       await tester.pump(const Duration(seconds: 3));
       expect(find.text(loc.cloudLinkTitle), findsNothing);
-      expect(storage.stored, isNull);
-      expect(find.text(loc.placeUseCloud), findsOneWidget);
+      await tapText(tester, loc.placeUseCloud);
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text(loc.cloudEmailTitle), findsOneWidget);
+      expect(storage.saves, 0);
     });
   });
 
@@ -813,15 +883,311 @@ void main() {
     });
   });
 
+  testWidgets('leads back to the other places after too many emails', (
+    tester,
+  ) async {
+    await atTime(() async {
+      account.refusal = const EmailRefusedException(EmailRefusal.tooMany);
+      await show(tester);
+      await sendLink(tester);
+      expect(find.text(loc.cloudTooManyTitle), findsOneWidget);
+      expect(setup('local').cloudLinkSentAt, isNull);
+      await tapText(tester, 'OK');
+      expect(find.text(loc.placeTitle(device)), findsOneWidget);
+      expect(find.text(loc.placeOther), findsOneWidget);
+      expect(
+        analytics.onboarding,
+        containsAllInOrder(<Object>[
+          (OnboardingStep.cloudEmail, OnboardingOutcome.seen),
+          (OnboardingStep.cloudEmail, OnboardingOutcome.failed),
+          (OnboardingStep.cloudEmail, OnboardingOutcome.back),
+          (OnboardingStep.placeChoice, OnboardingOutcome.seen),
+        ]),
+      );
+    });
+  });
+
+  testWidgets('leads from a link before a restart to the other places', (
+    tester,
+  ) async {
+    await atTime(() async {
+      account
+        ..tokenStatus = TokenStatus.created
+        ..tokenCreatedAt = start
+        ..refusal = const EmailRefusedException(EmailRefusal.tooMany);
+      await show(tester, updates: (b) => b.cloudLinkSentAt = start);
+      await tapText(tester, loc.setupPlaceAction);
+      await tapText(tester, loc.cloudLinkOther);
+      await tester.enterText(find.byType(TextFormField), 'alex@example.com');
+      await tapText(tester, loc.cloudEmailSend);
+      await tapText(tester, 'OK');
+      expect(find.text(loc.placeOther), findsOneWidget);
+    });
+  });
+
+  testWidgets('waits for a link which was sent after somebody went back', (
+    tester,
+  ) async {
+    await atTime(() async {
+      final gate = account.gate = Completer<void>();
+      await show(tester);
+      await sendLink(tester);
+      await tester.binding.handlePopRoute();
+      await move(tester);
+      await tapText(tester, loc.placeUseCloud);
+      expect(find.text(loc.cloudEmailTitle), findsOneWidget);
+      gate.complete();
+      await move(tester);
+      expect(
+        find.text(loc.cloudLinkLead('alex@example.com')),
+        findsOneWidget,
+      );
+      account.linkWasOpened = true;
+      await tester.pump(const Duration(seconds: 3));
+      await waitFor(tester, find.text(loc.placeCompleteTitle));
+      expect(
+        analytics.onboarding.where(
+          (event) => event.$1 == OnboardingStep.cloudLink,
+        ),
+        [
+          (OnboardingStep.cloudLink, OnboardingOutcome.seen),
+          (OnboardingStep.cloudLink, OnboardingOutcome.done),
+        ],
+      );
+    });
+  });
+
+  testWidgets('also after the page was closed meanwhile', (tester) async {
+    await atTime(() async {
+      final gate = account.gate = Completer<void>();
+      await show(tester);
+      await sendLink(tester);
+      for (var i = 0; i < 2; i++) {
+        await tester.binding.handlePopRoute();
+        await move(tester);
+      }
+      await tapText(tester, loc.setupPlaceAction);
+      await tapText(tester, loc.placeUseCloud);
+      expect(find.text(loc.cloudEmailTitle), findsOneWidget);
+      gate.complete();
+      await move(tester);
+      expect(find.text(loc.cloudLinkTitle), findsOneWidget);
+    });
+  });
+
+  group('after somebody left while it saves', () {
+    late Completer<void> gate;
+
+    Future<void> leave(WidgetTester tester) async {
+      account.tokenStatus = TokenStatus.confirmed;
+      gate = storage.gate = Completer<void>();
+      await show(tester);
+      await tapText(tester, loc.setupPlaceAction);
+      await tapText(tester, loc.placeUseCloud);
+      expect(find.text(loc.placeSavingLead), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await move(tester);
+      expect(find.byType(SecondPlaceScreen), findsNothing);
+      expect(bloc.openedFiles.values.single.fileSource, source);
+    }
+
+    testWidgets('it goes on and says so', (tester) async {
+      await atTime(() async {
+        await leave(tester);
+        gate.complete();
+        await waitFor(tester, find.text(loc.placeSavedTitle('AuthPass Cloud')));
+        expect(
+          bloc.openedFiles.values.single.fileSource,
+          isA<FileSourceCloudStorage>(),
+        );
+        // There, the old copy can still be deleted.
+        await tapText(tester, loc.placeShow);
+        expect(find.text(loc.placeCompleteTitle), findsOneWidget);
+        await tapText(tester, loc.placeOldRemove);
+        await waitFor(tester, find.text(loc.placeOldRemoved));
+        expect(storage.saves, 1);
+      });
+    });
+
+    testWidgets('it says that it failed, and can be tried again', (
+      tester,
+    ) async {
+      await atTime(() async {
+        await leave(tester);
+        storage.error = StateError('offline');
+        gate.complete();
+        await waitFor(tester, find.text(loc.placeFailedMessage));
+        await tapText(tester, loc.placeShow);
+        expect(find.text(loc.placeFailedTitle), findsOneWidget);
+        storage.error = null;
+        await tapText(tester, loc.placeTryAgain);
+        await waitFor(tester, find.text(loc.placeCompleteTitle));
+        expect(storage.saves, 2);
+      });
+    });
+
+    testWidgets('it asks who it is if the server forgot that', (tester) async {
+      await atTime(() async {
+        await leave(tester);
+        storage.error = CloudSignInRequiredException();
+        gate.complete();
+        await waitFor(tester, find.text(loc.placeFailedMessage));
+        await tapText(tester, loc.placeShow);
+        expect(find.text(loc.cloudEmailTitle), findsOneWidget);
+        expect(account.cleared, 1);
+        await tester.binding.handlePopRoute();
+        await move(tester);
+        expect(find.text(loc.placeOther), findsOneWidget);
+      });
+    });
+
+    testWidgets('a login added meanwhile gets there, too', (tester) async {
+      await atTime(() async {
+        await leave(tester);
+        for (var i = 0; i < 500 && storage.saves == 0; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+        expect(storage.saves, 1);
+        final before = local.readAsBytesSync();
+        final file = bloc.openedFiles.values.single.kdbxFile;
+        file.body.rootGroup.addEntry(
+          KdbxEntry.create(file, file.body.rootGroup)
+            ..setString(KdbxKeyCommon.TITLE, PlainValue('Florist')),
+        );
+        var isSaved = false;
+        unawaited(bloc.saveFile(file).then((_) => isSaved = true));
+        await move(tester);
+        expect(isSaved, isFalse);
+        gate.complete();
+        await waitFor(tester, find.text(loc.placeShow));
+        for (var i = 0; i < 500 && !isSaved; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+        expect(isSaved, isTrue);
+        expect(file.isDirty, isFalse);
+        expect(local.readAsBytesSync(), before);
+        final stored = await tester.runAsync(
+          () => KdbxFormat().read(storage.stored!, kdbx3FixtureCredentials()),
+        );
+        expect(
+          stored!.body.rootGroup.getAllEntries().map((entry) => entry.label),
+          unorderedEquals(['Bakery', 'Florist']),
+        );
+      });
+    });
+
+    testWidgets('it says so even while the page still goes away', (
+      tester,
+    ) async {
+      await atTime(() async {
+        account.tokenStatus = TokenStatus.confirmed;
+        final gate = storage.gate = Completer<void>();
+        await show(tester);
+        await tapText(tester, loc.setupPlaceAction);
+        await tapText(tester, loc.placeUseCloud);
+        storage.error = StateError('offline');
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        expect(find.byType(SecondPlaceScreen), findsOneWidget);
+        gate.complete();
+        // Not enough for the page to be gone.
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(find.byType(SecondPlaceScreen), findsOneWidget);
+        await move(tester);
+        expect(find.byType(SecondPlaceScreen), findsNothing);
+        await waitFor(tester, find.text(loc.placeFailedMessage));
+      });
+    });
+
+    testWidgets('signing in for something else later doesn’t save', (
+      tester,
+    ) async {
+      await atTime(() async {
+        await leave(tester);
+        storage.error = CloudSignInRequiredException();
+        gate.complete();
+        await waitFor(tester, find.text(loc.placeFailedMessage));
+        storage.error = null;
+        account.tokenStatus = TokenStatus.confirmed;
+        await tapText(tester, loc.setupPlaceAction);
+        expect(find.text(loc.placeUseCloud), findsOneWidget);
+        expect(storage.saves, 1);
+      });
+    });
+
+    testWidgets('an old success is forgotten once it is only here again', (
+      tester,
+    ) async {
+      await atTime(() async {
+        await leave(tester);
+        gate.complete();
+        await waitFor(tester, find.text(loc.placeShow));
+        await tester.runAsync(
+          () => bloc.saveAs(
+            bloc.openedFiles.values.single,
+            FileSourceLocal(
+              fs.file('${documents.path}/Again.kdbx'),
+              uuid: 'again',
+              databaseName: 'Personal',
+            ),
+          ),
+        );
+        // The message is gone after a while.
+        await tester.pump(const Duration(seconds: 9));
+        await move(tester);
+        await tapText(tester, loc.setupPlaceAction);
+        expect(find.text(loc.placeTitle(device)), findsOneWidget);
+      });
+    });
+
+    testWidgets('two taps on “Try again” save once', (tester) async {
+      await atTime(() async {
+        account.tokenStatus = TokenStatus.confirmed;
+        storage.error = StateError('offline');
+        await show(tester);
+        await tapText(tester, loc.setupPlaceAction);
+        await tapText(tester, loc.placeUseCloud);
+        await waitFor(tester, find.text(loc.placeFailedTitle));
+        storage.error = null;
+        final again = find.text(loc.placeTryAgain);
+        await tester.tap(again);
+        await tester.tap(again);
+        await waitFor(tester, find.text(loc.placeCompleteTitle));
+        expect(storage.saves, 2);
+        expect(find.text(loc.placeShow), findsNothing);
+      });
+    });
+
+    testWidgets('opening it again doesn’t save twice', (tester) async {
+      await atTime(() async {
+        await leave(tester);
+        await tapText(tester, loc.setupPlaceAction);
+        expect(find.text(loc.placeSaving), findsOneWidget);
+        gate.complete();
+        await waitFor(tester, find.text(loc.placeCompleteTitle));
+        expect(storage.saves, 1);
+        // The page says it already.
+        expect(find.text(loc.placeShow), findsNothing);
+      });
+    });
+  });
+
   testWidgets('Back goes one page at a time', (tester) async {
     await atTime(() async {
       await show(tester);
       await sendLink(tester);
-      for (final title in [loc.cloudEmailTitle, loc.placeTitle(device)]) {
-        await tester.binding.handlePopRoute();
-        await move(tester);
-        expect(find.text(title), findsOneWidget);
-      }
+      await tester.binding.handlePopRoute();
+      await move(tester);
+      expect(find.text(loc.placeTitle(device)), findsOneWidget);
       // The link is still on its way, so the address isn't asked for again.
       await tapText(tester, loc.placeUseCloud);
       expect(find.text(loc.cloudLinkTitle), findsOneWidget);
@@ -1157,7 +1523,10 @@ void main() {
         await move(tester);
         await tap(tester, find.byType(SetupButton).last);
         await tester.enterText(find.byType(TextFormField), 'a@example.com');
+        // Scrolls to the field.
+        await move(tester);
         await tap(tester, find.byType(SetupButton).last);
+        expect(account.sentTo, hasLength(1));
         now = now.add(const Duration(minutes: 1));
         account.linkWasOpened = true;
         await tester.pump(const Duration(seconds: 3));

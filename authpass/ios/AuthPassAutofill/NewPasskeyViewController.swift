@@ -37,6 +37,7 @@ final class NewPasskeyViewController: AutofillPage {
   private let onFinish: (Outcome) -> Void
 
   /// None is chosen in advance: that one could be wrong without being noticed.
+  // AutoFill rule: passkey-vault (docs/autofill/rules.md)
   private var vaults: [AutofillVaultStore.VaultStatus] = []
   private var state = State.choosing(nil) {
     didSet { showState(after: oldValue) }

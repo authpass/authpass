@@ -52,7 +52,7 @@ private val HIDDEN = setOf(
     // Half a character.
     Character.SURROGATE).map { it.toInt() }
 
-internal class PasskeyVault(val id: String, val name: String, val verified: Boolean) {
+internal data class PasskeyVault(val id: String, val name: String, val verified: Boolean, val choose: Boolean = false) {
     companion object {
         /** Null for anything but a complete list. */
         fun list(data: Any?): List<PasskeyVault>? = (data as? List<*>)?.map {
@@ -61,6 +61,7 @@ internal class PasskeyVault(val id: String, val name: String, val verified: Bool
                 row["id"] as? String ?: return null,
                 row["name"] as? String ?: return null,
                 row["verified"] == true,
+                row["choose"] == true,
             )
         }
     }
@@ -103,7 +104,7 @@ internal class PasskeyCreation(
 
     fun start() = channel.ask(app.handler, "passkeyVaults", emptyMap(), 10_000) { data ->
         if (gone) return@ask
-        val vaults = PasskeyVault.list(data)?.map { PasskeyVault(it.id, it.name, unlockedNow && it.verified) }
+        val vaults = PasskeyVault.list(data)?.map { it.copy(verified = unlockedNow && it.verified) }
         if (vaults.isNullOrEmpty()) return@ask noVault()
         verifyPasskeyCaller(passkey.caller, passkey.site, passkey.request.clientDataHash, app) { proof ->
             when {
@@ -129,8 +130,9 @@ internal class PasskeyCreation(
         }
     }
 
+    // AutoFill rule: passkey-vault (docs/autofill/rules.md)
     private fun choose(vaults: List<PasskeyVault>, next: (PasskeyVault) -> Unit) {
-        vaults.singleOrNull()?.let { return next(it) }
+        vaults.singleOrNull()?.takeUnless { it.choose }?.let { return next(it) }
         PasskeyVaultSheet(activity, passkey.site, newPasskeyAccount(passkey.request.requestJson), vaults) {
             if (!gone) next(it)
         }.show()

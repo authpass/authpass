@@ -5,6 +5,7 @@ import android.os.Looper
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.ScrollView
@@ -40,6 +41,14 @@ class PasskeyVaultSheetTest {
         listOf(this) + ((this as? ViewGroup)?.let { group -> (0 until group.childCount).flatMap { group.getChildAt(it).all() } }.orEmpty())
 
     private fun PasskeyVaultSheet.vault(name: String) = views.single { it is Button && it.text == name }
+
+    @Test
+    fun theDialogProtectsTheAccountAndVaultNames() {
+        val window = sheet().window!!
+        assertTrue(window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0)
+        assertEquals(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS, window.decorView.importantForAutofill)
+        assertEquals(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS, window.decorView.importantForContentCapture)
+    }
 
     @Test
     fun aTapChoosesAVault() {

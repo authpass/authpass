@@ -187,6 +187,10 @@ bridge protocol together. The build never uploads or publishes anything.
   doesn't add its scripts to any website. It asks for the status again before each
   request, as older versions refuse the longer message. The rules are in the
   [plan for passkeys](../../docs/autofill/passkeys.md#chrome-extension).
+- **Starting AuthPass** (extension 0.8.0) is a message for the helper alone:
+  `{"start":true}`, answered with `{"started":true}`. The helper of AuthPass
+  1.10.0 closes the connection if AuthPass is closed, so everything stays as it
+  was there. Only send it after a click.
 - **Anything further** needs an announcement in the status reply in the same way,
   never in the discovery reply, which older extensions check strictly.
 - **Recovery** uses a higher extension version containing the last working

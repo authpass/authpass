@@ -299,6 +299,8 @@ async function testWorker(manifest = readManifest()) {
   const frames = [{ frameId: 0, parentFrameId: -1, documentId: 'original', documentLifecycle: 'active',
     frameType: 'outermost_frame', url }];
   const signed = [];
+  // How long a request may take, until it ends.
+  const limits = new Set();
   const host = { onDisconnect: event, postMessage() {}, disconnect() {} };
   const settled = () => new Promise(resolve => setTimeout(resolve, 5));
   const chrome = {
@@ -344,18 +346,36 @@ async function testWorker(manifest = readManifest()) {
       if (change) Object.assign(profile.passkeys, change(profile.passkeys));
       return profile.passkeys;
     },
+    IncompatibleBridge: class extends Error {},
+    discoverRun: async () => {
+      if (profile.closed) throw Error();
+      return 'run';
+    },
+    startApp: async () => {
+      profile.starts = (profile.starts ?? 0) + 1;
+      if (!profile.start) throw Error();
+    },
+    startedRun: wanted => profile.start(wanted),
     signedRequest: async (_, step, origin, nonce, run, above, options) => {
+      assert.equal(run, 'run');
       signed.push({ step, origin, above: above && [...above], ...options && { options } });
       return { body: 'a'.repeat(profile.size ?? 0) };
     }, openReply: async () => profile.answer, bytes: text => new TextEncoder().encode(text),
     // An open request must not keep the test process waiting for its timeout.
-    chrome, URL, importScripts() {}, setTimeout: (...args) => setTimeout(...args).unref(), clearTimeout, profileStore: async () => profile.stored,
+    chrome, URL, importScripts() {}, setTimeout: (call, delay) => {
+      const timer = setTimeout(call, delay).unref();
+      if (delay === 5 * 60000) limits.add(timer);
+      return timer;
+    }, clearTimeout: timer => {
+      limits.delete(timer);
+      clearTimeout(timer);
+    }, profileStore: async () => profile.stored,
     pairingStatus: async () => {
       if (!profile.status) throw Error();
       return profile.status;
     },
   });
-  return {
+  return { limits,
     ...worker, profile, scripts, injections, messages, tab, url, frames, signed,
     install: reason => installed({ reason }),
     navigate: frameId => navigating({ tabId: tab.id, frameId }),
@@ -569,6 +589,81 @@ test('an unanswered request opens the extension page unless AuthPass confirms th
   // A finished request must not open it again.
   await unanswered(request);
   assert.equal(profile.opened, 1);
+});
+
+test('a click starts AuthPass if it is closed, and nothing else does', async () => {
+  const manifest = { ...readManifest(), host_permissions: ['https://login.example.com/*'] };
+  async function closed() {
+    const it = await testWorker(manifest);
+    it.frames[0].url = it.tab.url = 'https://login.example.com:8443/';
+    const started = Promise.withResolvers();
+    Object.assign(it.profile, { closed: true, status: { paired: true, locked: true, passkeys: ['get'] },
+      start: wanted => {
+        it.profile.wanted = wanted;
+        return started.promise;
+      } });
+    return { ...it, started };
+  }
+
+  // The request goes on once AuthPass answers.
+  const it = await closed();
+  const asking = it.asks(0);
+  await new Promise(setImmediate);
+  assert.deepEqual([it.profile.starts, it.profile.wanted(), it.signed.length], [1, true, 0]);
+  it.started.resolve('run');
+  assert.deepEqual(await (await asking)(), { username: 'sam', password: 'demo' });
+
+  // Whoever leaves the page wants nothing any more.
+  const left = await closed();
+  const gone = left.asks(0);
+  await new Promise(setImmediate);
+  left.navigate(0);
+  assert.equal(left.profile.wanted(), false);
+  left.started.resolve('run');
+  await gone;
+  assert.deepEqual([left.signed.length, left.profile.opened], [0, 0]);
+
+  // Older versions stay closed. Then the setup page says what to do.
+  const old = await closed();
+  old.profile.status = undefined;
+  old.started.reject(Error());
+  await old.asks(0);
+  assert.deepEqual([old.profile.starts, old.signed.length, old.profile.opened, old.active()], [1, 0, 1, undefined]);
+  // The next click doesn't wait again.
+  assert.deepEqual((await old.passkey()).got, [{ browser: true }]);
+  assert.deepEqual([old.profile.starts, old.signed.length], [1, 0]);
+
+  // The same for passkeys, but there Chrome goes on instead.
+  const passkey = await closed();
+  Object.assign(passkey.profile, { stored: {}, passkeys: { available: true, chrome: [] } });
+  const page = await passkey.passkey();
+  assert.deepEqual([passkey.profile.starts, page.got, passkey.signed.length], [1, [], 0]);
+  const [limit] = passkey.limits;
+  passkey.started.resolve('run');
+  await new Promise(resolve => setTimeout(resolve, 5));
+  // AuthPass gets the whole time, however long it took to start.
+  assert.equal(passkey.limits.size, 1);
+  assert(!passkey.limits.has(limit));
+  assert.deepEqual(await page.answer({ response: '{}' }), [{ response: '{}' }]);
+  // A page that takes its request back can't start it again at once.
+  const again = await closed();
+  Object.assign(again.profile, { stored: {}, passkeys: { available: true, chrome: [] } });
+  const first = await again.passkey();
+  await first.leave();
+  assert.equal(again.active(), undefined);
+  again.started.resolve('run');
+  assert((await again.passkey()).closed());
+  assert.deepEqual([again.profile.starts, again.signed.length, first.got], [1, 0, []]);
+  const chrome = await closed();
+  chrome.profile.stored = {};
+  chrome.started.reject(Error());
+  assert.deepEqual((await chrome.passkey()).got, [{ browser: true }]);
+
+  // Checking on its own, for example after Chrome started.
+  const quiet = await closed();
+  quiet.profile.stored = {};
+  await quiet.install('update');
+  assert.equal(quiet.profile.starts, undefined);
 });
 
 test('a new request waits until AuthPass has answered whether it is still paired', async () => {
@@ -987,6 +1082,61 @@ test('accept v1 discovery and fail closed on incompatible or malformed hosts', a
   await assert.rejects(probe({ run: 'invalid' }));
 });
 
+test('wait for an AuthPass that starts only as long as somebody wants it', async () => {
+  const run = '01234567-89ab-4567-89ab-0123456789ab';
+  const source = await readFile(join(import.meta.dirname, '../src/profile.js'), 'utf8');
+  function page(answer) {
+    let now = 0, asked = 0;
+    const timers = new Set();
+    const context = runInNewContext(source + '\n({ startApp, startedRun, IncompatibleBridge })', {
+      TextEncoder, Date: { now: () => now },
+      setTimeout: (call, delay) => {
+        const timer = { call, at: now + delay };
+        timers.add(timer);
+        // The next one is due once nothing else happens.
+        setImmediate(() => {
+          const [next] = [...timers].sort((a, b) => a.at - b.at);
+          if (!next) return;
+          timers.delete(next);
+          now = Math.max(now, next.at);
+          next.call();
+        });
+        return timer;
+      },
+      clearTimeout: timer => timers.delete(timer),
+      chrome: { runtime: { sendNativeMessage: async message => {
+        asked++;
+        const reply = await answer(asked);
+        if (!reply) throw Error('Native host has exited.');
+        return reply;
+      } } },
+    });
+    return { ...context, asked: () => asked, now: () => now };
+  }
+  await page(() => ({ started: true })).startApp();
+  // Anything else is no answer from the helper.
+  for (const reply of [undefined, {}, { run }, { started: 'true' }]) {
+    await assert.rejects(page(() => reply).startApp());
+  }
+  const later = page(asked => asked === 4 && { run });
+  assert.equal(await later.startedRun(() => true), run);
+  assert.equal(later.asked(), 4);
+  const never = page(() => {});
+  await assert.rejects(never.startedRun(() => true));
+  assert.equal(never.asked(), 60);
+  // It takes the message, but never replies.
+  const silent = page(() => new Promise(() => {}));
+  await assert.rejects(silent.startedRun(() => true));
+  assert.deepEqual([silent.asked(), silent.now()], [1, 30000]);
+  const left = page(() => {});
+  let looks = 0;
+  await assert.rejects(left.startedRun(() => ++looks < 3));
+  assert.equal(left.asked(), 2);
+  const newer = page(() => ({ run, protocol: 2 }));
+  await assert.rejects(newer.startedRun(() => true), newer.IncompatibleBridge);
+  assert.equal(newer.asked(), 1);
+});
+
 test('pair only with a key that AuthPass fixed before seeing ours', async () => {
   const run = '01234567-89ab-4567-89ab-0123456789ab';
   const app = Buffer.alloc(32, 7).toString('base64');
@@ -1048,7 +1198,7 @@ test('the pairing page shows no code unless AuthPass kept its commitment', async
         action: { getUserSettings: async () => ({ isOnToolbar: true }) },
         commands: { getAll: async () => [] },
         permissions: { getAll: async () => ({ origins: [] }), onAdded: nothing, onRemoved: nothing },
-        runtime: { getManifest: readManifest, sendNativeMessage: async (_, message) => {
+        runtime: { getManifest: readManifest, getPlatformInfo: async () => ({ os: 'win' }), sendNativeMessage: async (_, message) => {
           sent.push(Object.keys(message).join());
           if (message.signing) return { app };
           if (message.pairing) return { run, commitment };
@@ -1073,6 +1223,245 @@ test('the pairing page shows no code unless AuthPass kept its commitment', async
   const broken = await pair(await key());
   assert.equal(broken.code, '');
   assert.deepEqual(broken.sent, offer);
+});
+
+test('the pairing page opens AuthPass and waits for somebody to start pairing there', async () => {
+  const read = file => readFile(join(import.meta.dirname, '../src', file), 'utf8');
+  const source = await read('site.js') + await read('profile.js') + await read('pair.js');
+  const run = '01234567-89ab-4567-89ab-0123456789ab';
+  const next = () => new Promise(resolve => setImmediate(resolve));
+  // Making a key takes longer on a busy machine, so count what isn't done yet.
+  let busy = 0;
+  const subtle = new Proxy(crypto.subtle, {
+    get: (target, name) => async (...args) => {
+      busy++;
+      try {
+        return await target[name](...args);
+      } finally {
+        busy--;
+      }
+    },
+  });
+
+  async function open(os, app) {
+    const elements = {};
+    const element = () => ({ dataset: {}, style: {}, textContent: '', append() {}, replaceChildren() {} });
+    const nothing = { addListener() {} };
+    const timers = [];
+    const listeners = {};
+    const sent = [];
+    const page = {
+      TextEncoder, TextDecoder, URL, btoa, atob, location: {},
+      crypto: { subtle, randomUUID: () => crypto.randomUUID() },
+      addEventListener: (name, call) => { listeners[name] = call; },
+      setTimeout: (call, delay) => {
+        const timer = { call, delay };
+        timers.push(timer);
+        return timer;
+      },
+      clearTimeout: timer => {
+        if (timers.includes(timer)) timers.splice(timers.indexOf(timer), 1);
+      },
+      document: { querySelector: name => elements[name] ??= element(), createElement: element },
+      indexedDB: { open: () => {
+        // An empty store.
+        const request = {};
+        const get = {};
+        const tx = { objectStore: () => ({ get: () => get }) };
+        request.result = { transaction: () => (setImmediate(() => tx.oncomplete()), tx), close() {} };
+        setImmediate(() => request.onsuccess());
+        return request;
+      } },
+      chrome: {
+        action: { getUserSettings: async () => ({ isOnToolbar: true }) },
+        commands: { getAll: async () => [] },
+        permissions: { getAll: async () => ({ origins: [] }), onAdded: nothing, onRemoved: nothing },
+        runtime: { getManifest: readManifest, getPlatformInfo: async () => ({ os }), sendNativeMessage: async (_, message) => {
+          sent.push(Object.keys(message).join());
+          return app(message);
+        } },
+      },
+    };
+    runInNewContext(source, page);
+    const settle = async () => {
+      for (let quiet = 0; quiet < 20; quiet = busy ? 0 : quiet + 1) await next();
+    };
+    await settle();
+    sent.length = 0;
+    return {
+      sent, page, title: () => elements.h1.textContent, shown: name => elements[name].hidden === false,
+      async click(name) {
+        void elements[name].onclick();
+        await settle();
+      },
+      async second() {
+        const due = timers.filter(it => it.delay <= 1000);
+        for (const timer of due) {
+          page.clearTimeout(timer);
+          timer.call();
+        }
+        await settle();
+      },
+      async focus() {
+        void listeners.focus();
+        await settle();
+      },
+    };
+  }
+  const closed = () => {
+    throw Error('Native host has exited.');
+  };
+
+  // AuthPass is open. Pairing only starts once it says so.
+  let waiting = false;
+  const app = message => message.open || message.discover
+    ? { run, ...waiting && message.pairing ? { commitment: 'promise' } : {} } : closed();
+  const it = await open('win', app);
+  assert.deepEqual([it.title(), it.shown('#open'), it.shown('#pair')], ['Connect to AuthPass', true, true]);
+  await it.click('#open');
+  assert.deepEqual([it.title(), it.sent, it.shown('#open')], ['Choose Pair Chrome in AuthPass', ['open'], false]);
+  await it.second();
+  await it.second();
+  assert.deepEqual(it.sent, ['open', 'discover,pairing', 'discover,pairing']);
+  waiting = true;
+  await it.second();
+  assert(it.sent.includes('run,commitment,signing,box'));
+  assert.deepEqual([it.title(), it.shown('#open')], ['Try pairing again', true]);
+  // It doesn't try again by itself.
+  it.sent.length = 0;
+  await it.second();
+  assert.deepEqual(it.sent, []);
+
+  // Checking the connection ends the wait.
+  waiting = false;
+  await it.click('#open');
+  await it.click('#retry');
+  it.sent.length = 0;
+  await it.second();
+  assert.deepEqual(it.sent, []);
+
+  // Whoever goes to AuthPass without the button sees the code on return.
+  const back = await open('win', app);
+  await back.focus();
+  assert.deepEqual([back.title(), back.sent], ['Connect to AuthPass', ['discover,pairing']]);
+  waiting = true;
+  await back.focus();
+  assert(back.sent.includes('run,commitment,signing,box'));
+  waiting = false;
+
+  // Also if AuthPass was closed before.
+  let started = false;
+  const start = await open('linux', message => started ? app(message) : closed());
+  assert.equal(start.title(), 'Can’t reach AuthPass');
+  started = waiting = true;
+  await start.focus();
+  assert(start.sent.includes('run,commitment,signing,box'));
+  waiting = false;
+
+  // The click that brings somebody back can land on the button. The code stays,
+  // whatever AuthPass answers, and nothing keeps waiting.
+  for (const answer of [() => ({ run }), closed]) {
+    let reply;
+    const both = await open('win', message => message.open
+      ? new Promise(resolve => { reply = resolve; }).then(answer) : app(message));
+    waiting = true;
+    await both.click('#open');
+    await both.focus();
+    assert.equal(both.title(), 'Try pairing again');
+    reply();
+    both.sent.length = 0;
+    await both.second();
+    await both.second();
+    assert.equal(both.title(), 'Try pairing again');
+    assert(!both.sent.includes('discover,pairing'));
+    waiting = false;
+  }
+
+  // Somebody can close AuthPass while the page is open.
+  for (const [os, link] of [['win', true], ['mac', true]]) {
+    let alive = true;
+    const gone = await open(os, message => alive ? app(message) : closed());
+    alive = false;
+    await gone.click('#open');
+    assert.deepEqual([gone.title(), gone.shown('#open')], ['Can’t reach AuthPass', link]);
+  }
+
+  // An older AuthPass closes the connection.
+  const old = await open('mac', message => message.open ? closed() : app(message));
+  await old.click('#open');
+  assert.deepEqual([old.title(), old.shown('#open'), old.shown('#pair')], ['Continue in AuthPass', false, true]);
+  assert.equal(old.page.location.href, undefined);
+
+  // The helper starts AuthPass, which then opens where pairing starts.
+  for (const os of ['win', 'linux', 'mac']) {
+    let alive = false;
+    const it = await open(os, message => {
+      if (message.start) return { started: true };
+      return alive ? app(message) : closed();
+    });
+    assert.deepEqual([it.title(), it.shown('#open')], ['Can’t reach AuthPass', true]);
+    await it.click('#open');
+    assert.deepEqual([it.title(), it.sent], ['Starting AuthPass…', ['start']]);
+    // Coming back meanwhile changes nothing.
+    await it.focus();
+    await it.second();
+    assert.equal(it.title(), 'Starting AuthPass…');
+    alive = true;
+    await it.second();
+    assert.deepEqual([it.title(), it.sent.at(-1)], ['Choose Pair Chrome in AuthPass', 'open']);
+    assert.equal(it.page.location.href, undefined);
+  }
+
+  // A check that is still waiting must not cover the code.
+  waiting = false;
+  let answer;
+  const slow = await open('win', message => message.discover && !message.pairing && answer !== false
+    ? new Promise(resolve => { answer = resolve; }) : app(message));
+  const late = answer;
+  answer = false;
+  waiting = true;
+  await slow.click('#pair');
+  assert.equal(slow.title(), 'Try pairing again');
+  late({ run });
+  await slow.second();
+  assert.equal(slow.title(), 'Try pairing again');
+  waiting = false;
+
+  // Older helpers can't, so the button would do nothing the next time.
+  const helper = await open('win', closed);
+  await helper.click('#open');
+  assert.deepEqual([helper.title(), helper.shown('#open'), helper.shown('#get')], ['Can’t reach AuthPass', false, true]);
+
+  // Without a helper, only a Mac has a link that starts AuthPass.
+  let running = false;
+  const later = message => {
+    if (running) return app(message);
+    throw Error('Specified native messaging host not found.');
+  };
+  for (const os of ['win', 'linux']) {
+    const other = await open(os, later);
+    assert.deepEqual([other.title(), other.shown('#open'), other.shown('#get')], ['Can’t reach AuthPass', false, true]);
+  }
+  const mac = await open('mac', later);
+  assert.deepEqual([mac.title(), mac.shown('#open'), mac.shown('#get')], ['Can’t reach AuthPass', true, true]);
+  await mac.click('#open');
+  assert.equal(mac.page.location.href, 'authpass://open/autofill');
+  await mac.second();
+  assert.equal(mac.title(), 'Can’t reach AuthPass');
+  running = true;
+  await mac.second();
+  assert.equal(mac.title(), 'Connect to AuthPass');
+  waiting = true;
+  await mac.second();
+  assert(mac.sent.includes('run,commitment,signing,box'));
+
+  // One from before the commitment only answers the first question.
+  running = waiting = false;
+  const older = await open('mac', message => running && !message.pairing && message.discover ? { run } : closed());
+  await older.click('#open');
+  running = true;
+  await older.second();
+  assert.equal(older.title(), 'Connect to AuthPass');
 });
 
 test('only an extension installed by hand sends its version', async () => {

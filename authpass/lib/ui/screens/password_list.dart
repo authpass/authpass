@@ -4,8 +4,10 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:authpass/autofill/android_autofill.dart';
+import 'package:authpass/autofill/android_passkey_switch.dart';
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/autofill/autofill_switch.dart';
+import 'package:authpass/autofill/open_passkeys.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -421,6 +423,10 @@ class _PasswordListContentState extends State<PasswordListContent>
   bool? _autofillOn;
   bool? _dismissedAutofillSuggestion;
 
+  /// Whether a vault has passkeys, but Android doesn't ask AuthPass for them.
+  bool _passkeysUnused = false;
+  bool? _dismissedPasskeySuggestion;
+
   /// Whether somebody still has to hear that Android can offer to save logins.
   bool _saveLoginsUndecided = false;
 
@@ -454,6 +460,7 @@ class _PasswordListContentState extends State<PasswordListContent>
     setState(() {
       _dismissedLocalFiles = data.dismissedBackupLocalFiles;
       _dismissedAutofillSuggestion = data.dismissedAutofillSuggestion;
+      _dismissedPasskeySuggestion = data.dismissedPasskeySuggestion;
     });
   }
 
@@ -468,6 +475,10 @@ class _PasswordListContentState extends State<PasswordListContent>
         // Android only asks for the service which fills logins.
         await AutofillService().hasEnabledAutofillServices;
     _logger.fine('autofill enabled: $_autofillOn');
+    _passkeysUnused =
+        AndroidPopupSession.isLauncher &&
+        await AndroidPopupSession.passkeyStatus() == false &&
+        OpenPasskeys.isAnyIn(AndroidAutofillRequest.eligibleVaults(_kdbxBloc));
     if (!mounted) {
       return;
     }
@@ -1484,6 +1495,34 @@ class _PasswordListContentState extends State<PasswordListContent>
     ];
   }
 
+  /// A new vault gets its own hints from [SetupCard], but none about this.
+  List<Widget>? _buildPasskeySuggestBanner() {
+    if (!_passkeysUnused || _dismissedPasskeySuggestion == true) {
+      return null;
+    }
+    final loc = AppLocalizations.of(context);
+    return [
+      Notice(
+        icon: AppIcons.key,
+        text: loc.passkeySuggestion,
+        dismissText: loc.passkeySuggestionDismiss,
+        onDismiss: () => context.read<AppDataBloc>().update(
+          (builder, data) => builder.dismissedPasskeySuggestion = true,
+        ),
+        action: TextButton(
+          onPressed: () async {
+            await AndroidPasskeySwitch.change(context, enable: true);
+            // The vault can lock while the settings of Android are open.
+            if (mounted) {
+              await _updateAutofillPrefs();
+            }
+          },
+          child: Text(loc.passkeySuggestionAction),
+        ),
+      ),
+    ];
+  }
+
   /// Only once, and only for whoever fills logins with AuthPass. To dismiss it
   /// is no choice, so that a later version can still turn it on.
   List<Widget>? _buildSaveLoginsNotice() {
@@ -1578,7 +1617,7 @@ class _PasswordListContentState extends State<PasswordListContent>
     // Whoever searches or went to a group wants to see what is there.
     final showSuggestions = !picking && !_isSearching && _place is AllEntries;
     final offlineCopies = _isReadOnly || _isSearching
-        ? const <FileSourceCloudStorage, DateTime?>{}
+        ? const <FileSourceCloudStorage, OfflineCopy>{}
         : _kdbxBloc.offlineCopies.value;
     // Otherwise it is beside the list.
     final setupCard = showSuggestions && widget.layout == MainLayout.phone
@@ -1596,10 +1635,10 @@ class _PasswordListContentState extends State<PasswordListContent>
       ] else if (showSuggestions) ...[
         if (AndroidPopupSession.isLauncher) ...[
           ...?_buildBackupWarningBanners(),
-          ...?_buildAutofillSuggestBanners(),
-          if (setup == null) ...[
-            ...?_buildSaveLoginsNotice(),
-          ],
+          // One of them at a time. Turning on AutoFill turns on passkeys, too.
+          ...?_buildAutofillSuggestBanners() ??
+              _buildPasskeySuggestBanner() ??
+              (setup == null ? _buildSaveLoginsNotice() : null),
         ] else ...[
           ...?_buildBackupWarningBanners() ?? _buildAutofillSuggestBanners(),
         ],

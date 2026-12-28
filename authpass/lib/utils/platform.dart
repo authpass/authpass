@@ -10,6 +10,11 @@ final _logger = Logger('platform');
 /// we do this ourselves so we do not have to depend on flutter for this file.
 const bool _kIsWeb = authPassIsWeb;
 
+/// For texts with "this phone" or "this computer".
+@NonNls
+String get thisDevice =>
+    AuthPassPlatform.isAndroid || AuthPassPlatform.isIOS ? 'phone' : 'other';
+
 class AuthPassPlatform {
   static final Map<String, String> environment = _kIsWeb
       ? const {}

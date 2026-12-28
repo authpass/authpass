@@ -190,10 +190,14 @@ AutoFill is also excluded here.
 - The rules under [Shared core](#shared-core) apply, including saving before
   reporting success.
 
-**Settings.** Show a separate passkey status next to the AutoFill status, with
-a button that opens the system screen (`createSettingsPendingIntent()`).
-Existing users probably have to select AuthPass again after the update. Test
-this, and test Samsung's extra selection screens.
+**Settings.** A switch next to the one for AutoFill shows whether Android asks
+AuthPass for passkeys. Android stores the two apart. Whoever chose AuthPass as
+the preferred service before it had passkeys only has AutoFill, and the page of
+Android has no switch for the preferred service. Choosing AuthPass again turns on
+both (tested on 2026-12-28 on the A54, Android 17). Android opens that list only
+for an app which isn't the current AutoFill service, so `AndroidPasskeySwitch`
+explains it, turns AutoFill off and then asks for AuthPass. A notice in the list
+of entries suggests it if a vault has passkeys.
 
 **Prototype results** (2026-12-24, Android 16 emulator, Chrome 128, a separate
 test app on the branch `claude/passkey-android-probe`)
@@ -316,6 +320,9 @@ test app on the branch `claude/passkey-android-probe`)
 - Passkeys in Chrome also work without **Autofill using another service** and
   without AuthPass as the preferred service. Being turned on under *Additional
   services* is enough (tested on Android 16).
+- Scanning the QR code of a browser on a computer works, too. Google Play services
+  ask like a browser, and a locked AuthPass is offered as "Unlock AuthPass" (A54,
+  Android 17, Chrome on a Mac, 2026-12-28).
 - Brave 1.101 does need **Autofill using another service**. With its default
   settings, Google's dialog offers only security keys and other devices when
   creating a passkey, and there is no way to AuthPass.
@@ -542,8 +549,9 @@ extension, a made-up page and Chrome's virtual authenticator:
 
 **When Chrome takes over.** Only in these two cases:
 
-- Before the request went to AuthPass: it doesn't fit, or AuthPass is closed, busy or
-  doesn't offer passkeys.
+- Before the request went to AuthPass: it doesn't fit, or AuthPass is busy, doesn't
+  offer passkeys, or is closed and can't be started. Every request has begun with a
+  click, so the extension may [start it](../agent-access/mode-a-trusted-fill.md#pairing-the-extension).
 - AuthPass says so in its encrypted reply: the user chose "another passkey" or "always
   use Chrome", or the site id doesn't fit. In the last case no window opens.
 

@@ -179,6 +179,14 @@ class AndroidPopupSession {
       await _channel.invokeMethod<bool>('passkeySettings') == true;
 
   @NonNls
+  static const _misc = OptionalMethodChannel('app.authpass/misc');
+
+  /// Whether Android asked for the settings of AutoFill. Only true once.
+  @NonNls
+  static Future<bool> takeAutofillSettings() async =>
+      await _misc.invokeMethod<bool>('takeAutofillSettings') == true;
+
+  @NonNls
   static const _unlockChannel = OptionalMethodChannel('app.authpass/passkey');
 
   /// Lets the native side answer [unlockRequest] from the vaults that are open
@@ -696,6 +704,7 @@ class AndroidPopupSession {
 
   /// What a row shows of [entry], or null if it can't have one. Shows [letters]
   /// of the username, but never more than half of it.
+  // AutoFill rule: protected-names (docs/autofill/rules.md)
   @NonNls
   static String? _label(KdbxEntry entry, {int letters = 1}) {
     final title = entry.getString(KdbxKeyCommon.TITLE);

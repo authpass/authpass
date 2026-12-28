@@ -688,6 +688,21 @@ void main() {
       });
     }
 
+    test('keeps a new login moved to another group elsewhere', () async {
+      await save();
+      await elsewhere((file) {
+        final root = file.body.rootGroup;
+        final login = root.getAllEntries().singleWhere(
+          (e) => text(e, KdbxKeyCommon.URL) == site,
+        );
+        file.move(login, file.createGroup(parent: root, name: 'Filed'));
+      });
+      final before = harness.source.stored;
+      expect(await writer.undo(), SavedEntryProblem.changed);
+      expect(harness.source.stored, before);
+      expect(await stored(), hasLength(1));
+    });
+
     test('leaves a login alone that was changed and changed back', () async {
       await save();
       final last = await stored();

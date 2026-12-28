@@ -419,6 +419,7 @@ class LoginWriter {
   }
 
   /// Whoever protected a title or username doesn't want to see it everywhere.
+  // AutoFill rule: protected-names (docs/autofill/rules.md)
   @NonNls
   static String _shown(KdbxEntry entry, KdbxKey key) =>
       entry.getString(key) is ProtectedValue
@@ -430,6 +431,7 @@ class LoginWriter {
 class _SavedLogin {
   _SavedLogin(this.vault, KdbxEntry entry, {this.before, this.password})
     : after = _KnownEntry(vault, entry),
+      _parent = entry.parent?.uuidOrNull?.uuid,
       _modified = _seconds(entry);
 
   final String vault;
@@ -438,6 +440,8 @@ class _SavedLogin {
 
   /// The old one. A vault can be set to keep no history.
   final StringValue? password;
+  // Moving an entry changes neither its fields nor its modification time.
+  final String? _parent;
   final int? _modified;
 
   bool isUndone(KdbxEntry? entry) => switch (before) {
@@ -449,7 +453,10 @@ class _SavedLogin {
   /// changed there.
   bool isUnchanged(KdbxEntry entry) =>
       _KnownEntry(vault, entry) == after &&
-      (before != null || entry.history.isEmpty && _seconds(entry) == _modified);
+      (before != null ||
+          entry.history.isEmpty &&
+              entry.parent?.uuidOrNull?.uuid == _parent &&
+              _seconds(entry) == _modified);
 
   /// Files have no fractions.
   static int? _seconds(KdbxEntry entry) {

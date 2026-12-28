@@ -1,4 +1,5 @@
 import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 OpenedFile _openedFile([void Function(OpenedFileBuilder b)? updates]) =>
@@ -63,6 +64,19 @@ void main() {
       // Only Android gives a file which is open the same uuid again.
       final data = AppData((b) => b.previousFiles.add(first));
       expect(data.recentAndroidDocument(again.filePickerIdentifier!), isNull);
+    });
+
+    test('finds the record of the same file', () {
+      FileSourceUrl source(String url, String uuid) =>
+          FileSourceUrl(Uri.parse(url), uuid: uuid);
+      const url = 'https://example.com/a.kdbx';
+      final known = OpenedFile.fromFileSource(source(url, 'known'), 'A');
+      final data = AppData((b) => b.previousFiles.add(known));
+      expect(data.recentFileLike(source(url, 'new')), same(known));
+      expect(
+        data.recentFileLike(source('https://example.com/b.kdbx', 'new')),
+        isNull,
+      );
     });
 
     test('a database nobody chose for is offered', () {

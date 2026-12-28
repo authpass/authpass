@@ -12,6 +12,7 @@ import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
@@ -164,6 +165,13 @@ class AuthPassCloudProvider extends CloudStorageProvider
       _authPassCloudBloc.tokenStatus == TokenStatus.confirmed;
 
   @override
+  Future<String?> loadLastAccountName() => _authPassCloudBloc.loadLastEmail();
+
+  @override
+  Object? get signInMarker =>
+      isAuthenticated ? _authPassCloudBloc.signInMarker : null;
+
+  @override
   Future<SearchResponse> list({CloudStorageEntity? parent}) async {
     final c = await getClient();
     final fileList = await c.filecloudFileGet().requireSuccess();
@@ -175,6 +183,20 @@ class AuthPassCloudProvider extends CloudStorageProvider
         ),
     );
   }
+
+  /// A connection can die while AuthPass is in the background, for example
+  /// while somebody opens the link in the email, and then never answers.
+  @visibleForTesting
+  Duration listTimeout = const Duration(seconds: 20);
+
+  /// The vaults of this account. The one which was changed last comes first.
+  Future<List<FileInfo>> listVaults() => reach(() async {
+    final c = await getClient();
+    final list = await _requireSignIn(
+      () => c.filecloudFileGet().requireSuccess(),
+    ).timeout(listTimeout);
+    return list.files.sorted((a, b) => b.updatedAt.compareTo(a.updatedAt));
+  });
 
   @override
   Future<FileContent> loadEntity(CloudStorageEntity file) async {
@@ -252,12 +274,17 @@ class AuthPassCloudProvider extends CloudStorageProvider
               DummyUserAuthenticationPromptResult,
               AuthPassCloudAuthPromptData
             >;
+    if (isAuthenticated && !await _isSignInValid()) {
+      // The screen for signing in would only close.
+      await logout();
+    }
     final completer = Completer<bool>();
     await p(
       UserAuthenticationPrompt(AuthPassCloudAuthPromptData(), (
         DummyUserAuthenticationPromptResult? data,
       ) {
-        completer.complete(true);
+        // Also called if somebody only closed the screen.
+        completer.complete(isAuthenticated);
       }),
     );
     return completer.future;
@@ -315,7 +342,6 @@ class AuthPassCloudProvider extends CloudStorageProvider
 
   Future<AuthPassExternalAttachment> createAttachment({
     required FileSourceCloudStorage fileSource,
-    required String name,
     required Uint8List bytes,
   }) async {
     final client = await _client;
@@ -335,33 +361,63 @@ class AuthPassCloudProvider extends CloudStorageProvider
     final encrypted = chaCha.process(gzipped);
     _logger.finer('encrypted attachment ${encrypted.length} - uploading…');
 
-    final response = await client
-        .filecloudAttachmentPost(
-          encrypted,
-          fileName: name,
-          fileToken: fileToken,
-        )
-        .requireSuccess();
+    final response = await _requireSignIn(
+      () => client
+          .filecloudAttachmentPost(encrypted, fileToken: fileToken)
+          .requireSuccess(),
+    );
     _logger.fine('Successfully uploaded file.');
     return AuthPassExternalAttachment(
       attachmentId: response.attachmentToken,
       secret: base64.encode(key),
       format: AttachmentFormat.gzipChaCha7539,
       size: bytes.length,
+      sha256: AuthPassExternalAttachment.checksum(encrypted),
     );
   }
 
+  /// Throws [AttachmentUnavailableException] if it can't be opened, and
+  /// [CloudSignInRequiredException] if nobody is signed in.
   Future<Uint8List> loadAttachment(AuthPassExternalAttachment info) async {
-    final client = await _client;
-    final data = await client
-        .filecloudAttachmentRetrievePost(
-          AttachmentId(attachmentToken: info.attachmentId),
-        )
-        .requireSuccess();
     if (info.format != AttachmentFormat.gzipChaCha7539) {
-      throw StateError('Unsupported.');
+      throw AttachmentUnavailableException(AttachmentProblem.unknownFormat);
     }
-    final key = base64.decode(info.secret);
+    final Uint8List data;
+    try {
+      final client = await _client;
+      data = await _requireSignIn(
+        () => client
+            .filecloudAttachmentRetrievePost(
+              AttachmentId(attachmentToken: info.attachmentId),
+            )
+            .requireSuccess(),
+      );
+    } on UnexpectedResponseException catch (e) {
+      if (e.status != OpenApiHttpStatus.notFound) {
+        rethrow;
+      }
+      throw AttachmentUnavailableException(AttachmentProblem.missing);
+    }
+    if (info.sha256 case final expected?
+        when expected != AuthPassExternalAttachment.checksum(data)) {
+      throw AttachmentUnavailableException(AttachmentProblem.changed);
+    }
+    final Uint8List content;
+    try {
+      content = _decrypt(data, base64.decode(info.secret));
+    } on FormatException {
+      // Its message can quote the key.
+      throw AttachmentUnavailableException(AttachmentProblem.changed);
+    }
+    // Attachments without a checksum can still be cut off.
+    if (content.length != info.size) {
+      throw AttachmentUnavailableException(AttachmentProblem.changed);
+    }
+    _logger.fine('decompressed attachment. ${content.length}');
+    return content;
+  }
+
+  Uint8List _decrypt(Uint8List data, Uint8List key) {
     if (key.length != 32 + 12) {
       throw FormatException(
         'Expected secret to be 44 bytes. was: ${key.length}',
@@ -373,9 +429,7 @@ class AuthPassCloudProvider extends CloudStorageProvider
       ..init(false, ParametersWithIV(KeyParameter(cipherKey), cipherNonce));
     final compressed = chaCha.process(data);
     _logger.fine('decrypted attachment. ${compressed.length}');
-    final content = _gzipDecode(compressed);
-    _logger.fine('decompressed attachment. ${content.length}');
-    return content;
+    return _gzipDecode(compressed);
   }
 
   Future<void> openedFile(KdbxBloc bloc, KdbxOpenedFile openedFile) async {
@@ -444,6 +498,7 @@ class AuthPassExternalAttachment {
     required this.secret,
     required this.format,
     required this.size,
+    this.sha256,
   });
   factory AuthPassExternalAttachment.fromJson(Map<String, dynamic> json) =>
       _$AuthPassExternalAttachmentFromJson(json);
@@ -455,10 +510,18 @@ class AuthPassExternalAttachment {
   /// for ChaCha7539 contains secret and nonce.
   final String secret;
 
-  // @JsonKey(unknownEnumValue: AttachmentFormat.unsupported)
+  @JsonKey(unknownEnumValue: AttachmentFormat.unsupported)
   final AttachmentFormat format;
 
   final int size;
+
+  /// Of what is stored in AuthPass Cloud. The encryption alone doesn't notice
+  /// if somebody changes that. Attachments from before 2.0.0 have none.
+  @JsonKey(includeIfNull: false)
+  final String? sha256;
+
+  static String checksum(Uint8List encrypted) =>
+      base64.encode(SHA256Digest().process(encrypted));
 
   @NonNls
   String get identifier => prefixIdentifier;
@@ -467,6 +530,29 @@ class AuthPassExternalAttachment {
   static const prefixIdentifier = 'https://authpass.app/filecloud ';
 
   static final prefixIdentifierBytes = utf8.encode(prefixIdentifier);
+}
+
+enum AttachmentProblem {
+  /// It is no longer in AuthPass Cloud.
+  missing,
+
+  /// It is not what AuthPass has uploaded.
+  changed,
+
+  /// A newer version of AuthPass has uploaded it.
+  unknownFormat,
+}
+
+/// An attachment in AuthPass Cloud which can't be opened. Trying again doesn't
+/// help.
+class AttachmentUnavailableException implements Exception {
+  AttachmentUnavailableException(this.problem);
+
+  final AttachmentProblem problem;
+
+  @NonNls
+  @override
+  String toString() => 'Attachment unavailable: ${problem.name}';
 }
 
 enum AttachmentFormat {
@@ -483,7 +569,7 @@ Uint8List _gzipEncode(Uint8List bytes) {
 
 Uint8List _gzipDecode(Uint8List bytes) {
   if (AuthPassPlatform.isWeb) {
-    return archive.GZipDecoder().decodeBytes(bytes);
+    return archive.GZipDecoder().decodeBytes(bytes, verify: true);
   }
   return io.GZipCodec().decode(bytes) as Uint8List;
 }

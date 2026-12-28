@@ -218,6 +218,7 @@ enum VaultPage {
 
 /// What the settings are divided into.
 enum SettingsPage {
+  cloudAccount,
   setup,
   security,
   autofill,
@@ -276,7 +277,8 @@ class AppNavigation extends ChangeNotifier {
 
   /// Leads to the page about [vault].
   void showVault(FileSource vault) {
-    if (_section != AppSection.settings) {
+    if (_section != AppSection.settings ||
+        _settingsPage == SettingsPage.cloudAccount) {
       _beforeVault = (section: _section, page: _settingsPage);
     }
     _section = AppSection.settings;

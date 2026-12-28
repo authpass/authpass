@@ -101,7 +101,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get chromeAfterStart =>
-      'Chrome asks the running AuthPass, so AuthPass and the vault have to be open. You unlock Chrome access after each start.';
+      'If AuthPass is closed, a click on its button in Chrome starts it. The vault has to be open, and you unlock Chrome access after each start.';
 
   @override
   String get chromeGetExtension => 'Get the extension';
@@ -1692,6 +1692,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'This account is saved more than once, with other passwords. Which one do you want to update?';
 
   @override
+  String get saveLoginChanged =>
+      'AuthPass hasn’t replaced the password yet, because something has changed in the meantime, for example on another device.';
+
+  @override
   String get saveLoginUpdate => 'Update password';
 
   @override
@@ -1732,6 +1736,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get saveLoginCopy => 'Copy password';
+
+  @override
+  String get saveLoginCopyUnavailable =>
+      'Keep this window open. Unlock your vault in AuthPass or set up a screen lock, then try again.';
+
+  @override
+  String get saveLoginConfirmDiscard =>
+      'Discard this login? You may lose the only copy of the password.';
 
   @override
   String get saveLoginDiscard => 'Discard';
@@ -1863,7 +1875,35 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get androidPasskeysOff =>
-      'Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your vaults.';
+      'Turn this on to sign in with passkeys from your vaults.';
+
+  @override
+  String get androidPasskeysChooseTitle => 'Choose AuthPass once more';
+
+  @override
+  String get androidPasskeysChooseBody =>
+      'Android uses AuthPass for passwords, but not for passkeys yet. Choose AuthPass again in the list that opens now, and it is on for both. If you go back without choosing it, AutoFill stays off.';
+
+  @override
+  String get androidPasskeysChooseContinue => 'Continue';
+
+  @override
+  String get androidPasskeysNotChosen =>
+      'AuthPass wasn’t chosen, so Android doesn’t use it for AutoFill now. You can turn it on again in the AutoFill settings.';
+
+  @override
+  String get androidPasskeysStillOff =>
+      'Android uses AuthPass for passwords, but still not for passkeys. Look for AuthPass in Android’s settings for passwords and passkeys.';
+
+  @override
+  String get passkeySuggestion =>
+      'Your vault has passkeys, but Android doesn’t ask AuthPass for them yet.';
+
+  @override
+  String get passkeySuggestionAction => 'Turn on passkeys';
+
+  @override
+  String get passkeySuggestionDismiss => 'Don’t show this again';
 
   @override
   String get copiedToClipboard => 'Copiado al portapapeles.';
@@ -2413,36 +2453,8 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String forDetailsVisitUrl(Object url) {
-    return 'Para más información, visite $url';
-  }
-
-  @override
-  String get authPassCloudAuthEmailInputLabel =>
-      'Introduzca una dirección de correo para registrarse o iniciar sesión.';
-
-  @override
   String get authPassCloudAuthEmailInvalid =>
       'Por favor, introduzca una dirección de correo válida.';
-
-  @override
-  String get authPassCloudAuthConfirmEmailButtonLabel => 'Confirmar dirección';
-
-  @override
-  String get authPassCloudAuthConfirmEmail =>
-      'Por favor, compruebe su correo para confirmar la dirección.';
-
-  @override
-  String get authPassCloudAuthConfirmEmailExplain =>
-      'Mantenga esta pantalla abierta hasta que haya visitado el enlace recibido por correo.';
-
-  @override
-  String get authPassCloudAuthResendExplain =>
-      'Si no has recibido un correo electrónico, por favor revisa tu carpeta de spam. De lo contrario, puedes intentar solicitar un nuevo enlace de confirmación.';
-
-  @override
-  String get authPassCloudAuthResendButtonLabel =>
-      'Solicitar un nuevo enlace de confirmación';
 
   @override
   String get groupListAppBarTitle => 'Grupos';
@@ -3969,6 +3981,36 @@ class AppLocalizationsEs extends AppLocalizations {
   String get mailAllToAddress => 'All mail to this address';
 
   @override
+  String get firstAddressTitle => 'A mail address from AuthPass';
+
+  @override
+  String get firstAddressLead =>
+      'Give each website its own address. Its mail arrives here.';
+
+  @override
+  String get firstAddressVaultTitle => 'Your vault is encrypted.';
+
+  @override
+  String get firstAddressVault => 'Only you can read it.';
+
+  @override
+  String get firstAddressMailTitle => 'Mail is different.';
+
+  @override
+  String get firstAddressMail =>
+      'It arrives readable, and AuthPass Cloud keeps it for you like any mail service.';
+
+  @override
+  String get firstAddressAccountTitle => 'It belongs to your account.';
+
+  @override
+  String get firstAddressAccount =>
+      'Without the account, websites can’t reach you there.';
+
+  @override
+  String get firstAddressCreate => 'Create an address';
+
+  @override
   String get mailNewAddressBody =>
       'You get a random address. Mail to it arrives here.';
 
@@ -4000,8 +4042,23 @@ class AppLocalizationsEs extends AppLocalizations {
   String get mailSignOutTitle => 'Sign out of AuthPass Cloud?';
 
   @override
-  String get mailSignOutBody =>
-      'Your mail and vaults stay in AuthPass Cloud. To read your mail, or to open and save those vaults on this device, you have to sign in again with a link sent by email.';
+  String get cloudSignOutVaults =>
+      'Vaults you opened on this device still open. Changes can’t be saved until you sign in again.';
+
+  @override
+  String cloudSignOutMail(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mail to your $count AuthPass addresses keeps arriving.',
+      one: 'Mail to your AuthPass address keeps arriving.',
+    );
+    return '$_temp0 You see it when you are signed in.';
+  }
+
+  @override
+  String get cloudSignOutMailUnknown =>
+      'Mail to your AuthPass addresses keeps arriving, if you have any. You see it when you are signed in.';
 
   @override
   String get errorWhileSavingTitle => 'Error al guardar';
@@ -4078,6 +4135,40 @@ class AppLocalizationsEs extends AppLocalizations {
   String get offlineStill => 'Still no connection.';
 
   @override
+  String offlineServerTrouble(String storage) {
+    return '$storage has a problem right now.';
+  }
+
+  @override
+  String get offlineTriesAgain => 'AuthPass tries again by itself.';
+
+  @override
+  String serverTroubleNoCopy(String name) {
+    return 'There is no copy of “$name” on this device. Try again later.';
+  }
+
+  @override
+  String get offlineServerStill => 'The problem is still there.';
+
+  @override
+  String offlineSignedOut(String storage) {
+    return 'You are not signed in to $storage.';
+  }
+
+  @override
+  String get offlineSignInToSave => 'To save changes, sign in.';
+
+  @override
+  String offlineSignInAs(String account) {
+    return 'To save changes, sign in as $account.';
+  }
+
+  @override
+  String offlineChooseToSave(String storage) {
+    return 'To save changes, choose the vault in $storage again.';
+  }
+
+  @override
   String errorWhileSavingBody(Object errorMessage) {
     return 'No es posible guardar el archivo: $errorMessage';
   }
@@ -4151,6 +4242,28 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get entryFieldActionRevealField => 'Mostrar campo protegido';
+
+  @override
+  String get attachmentSignInTitle => 'Sign in to AuthPass Cloud';
+
+  @override
+  String get attachmentSignInBody =>
+      'AuthPass Cloud stores this attachment, so you have to sign in.';
+
+  @override
+  String get attachmentUnavailableTitle => 'Can’t open the attachment';
+
+  @override
+  String get attachmentMissing =>
+      'This attachment is no longer in AuthPass Cloud.';
+
+  @override
+  String get attachmentChanged =>
+      'This attachment was changed or damaged in AuthPass Cloud, so AuthPass doesn’t open it.';
+
+  @override
+  String get attachmentUnknownFormat =>
+      'This attachment was added with a newer version of AuthPass. Update AuthPass to open it.';
 
   @override
   String get entryAttachmentOpenActionLabel => 'Abrir';
@@ -4635,17 +4748,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get changeMasterPasswordScreenTitle => 'Cambiar contraseña maestra';
-
-  @override
-  String get authPassCloudAuthClickedLink =>
-      'Recibí correo electrónico y he visitado el enlace';
-
-  @override
-  String get authPassCloudAuthNotConfirmed =>
-      'La dirección de correo electrónico aún no ha sido confirmada. Asegúrate de hacer clic en el enlace del correo electrónico que recibiste y resolver el captcha para confirmar tu dirección de correo electrónico.';
-
-  @override
-  String get getHelpButton => 'Obtener ayuda en el foro';
 
   @override
   String get shortcutCopyUsername => 'Copiar Usuario';
@@ -6090,13 +6192,183 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get cloudLinkSentAgain =>
-      'Sent again. Only the link in the newest email works.';
+      'Sent again. It can take a few minutes to arrive.';
+
+  @override
+  String get cloudLinkRanOut =>
+      'The link worked for one hour. Get a new one to carry on.';
 
   @override
   String get cloudLinkOther => 'Another address';
 
   @override
+  String cloudEmailSuggest(String email) {
+    return 'Did you mean $email?';
+  }
+
+  @override
+  String get cloudEmailSuggestYes => 'Yes, use that';
+
+  @override
+  String get cloudEmailSuggestNo => 'No, mine is right';
+
+  @override
+  String get cloudEmailNotWanted =>
+      'Somebody asked AuthPass Cloud not to write to this address. The link in the email where they did that takes it back.';
+
+  @override
+  String get cloudEmailPrivacy => 'How AuthPass Cloud handles your data';
+
+  @override
+  String get cloudEmailAbout => 'What is AuthPass Cloud?';
+
+  @override
+  String get cloudTooManyTitle => 'No email can go out right now';
+
+  @override
+  String get cloudTooManyLead => 'There were too many today.';
+
+  @override
+  String cloudTooManyAgain(String day, String time) {
+    String _temp0 = intl.Intl.selectLogic(
+      day,
+      {
+        'today': 'Try again at $time.',
+        'tomorrow': 'Try again tomorrow at $time.',
+        'other': 'Try again tomorrow.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudTooManyLogins(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'Your logins on this phone still open.',
+        'other': 'Your logins on this computer still open.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudVaultsLoading => 'Looking for your vaults';
+
+  @override
+  String cloudVaultsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Which vault?',
+      one: 'Your vault',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudVaultChangedToday(String time) {
+    return 'Changed today, $time';
+  }
+
+  @override
+  String get cloudVaultChangedYesterday => 'Changed yesterday';
+
+  @override
+  String cloudVaultChangedOn(String date) {
+    return 'Changed on $date';
+  }
+
+  @override
+  String get cloudVaultsNoneTitle => 'There is no vault here';
+
+  @override
+  String cloudVaultsNone(String email) {
+    return 'AuthPass Cloud has nothing for $email. Is the address right?';
+  }
+
+  @override
+  String get cloudVaultsNoneUnknown =>
+      'AuthPass Cloud has nothing for your email address. Is it the right one?';
+
+  @override
+  String get cloudVaultsOtherAddress => 'Use another address';
+
+  @override
+  String get cloudVaultsCreate => 'Create a vault here';
+
+  @override
+  String get cloudVaultsShared => 'Open a shared vault';
+
+  @override
+  String get cloudVaultsManage => 'Share or delete vaults';
+
+  @override
+  String get cloudVaultsFailed =>
+      'AuthPass Cloud doesn’t answer the way it should. Try again in a few minutes.';
+
+  @override
+  String get cloudAccountSignIn => 'Sign in';
+
+  @override
+  String get cloudAccountSignedIn => 'Signed in';
+
+  @override
+  String get cloudAccountAbout =>
+      'Keep your vault in AuthPass Cloud and open it on all your devices. You also get mail addresses for websites.';
+
+  @override
+  String get cloudAccountEnded =>
+      'You are not signed in any more. Sign in again to see your account.';
+
+  @override
+  String get cloudAccountNoVault => 'No vault in AuthPass Cloud';
+
+  @override
+  String get cloudAccountVaultsFailed => 'Your vaults didn’t load';
+
+  @override
+  String cloudAccountAddresses(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mail addresses',
+      one: '1 mail address',
+      zero: 'No mail address yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudAccountNewMail(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new mails',
+      one: '1 new mail',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudAccountDelete => 'Delete the account';
+
+  @override
+  String get cloudAccountDeleteHow => 'On a page in your browser';
+
+  @override
   String get placeSaving => 'Your vault is on its way';
+
+  @override
+  String get placeSavingLead => 'You can leave this page. Saving goes on.';
+
+  @override
+  String get placeFailedMessage =>
+      'Your vault couldn’t be saved in a second place. It is still here, and nothing is lost.';
+
+  @override
+  String get placeShow => 'Show';
 
   @override
   String get placeFailedTitle => 'That didn’t work';
@@ -6347,6 +6619,15 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get unlockWrongPasswordOrKeyFile =>
       'The password or the key file is not right. Nothing was cleared, check both and try again.';
+
+  @override
+  String get unlockCopyPassword =>
+      'This is the copy on this device. If you changed the master password somewhere else, the copy still has the old one.';
+
+  @override
+  String unlockCopySignIn(String storage) {
+    return 'Sign in to $storage';
+  }
 
   @override
   String get unlockOtherVault => 'Choose another vault';

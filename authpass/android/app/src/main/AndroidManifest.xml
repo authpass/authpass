@@ -133,6 +133,24 @@
                 android:resource="@style/AuthPassAppTheme" />
         </activity>
 
+        <!-- What Android opens for the settings of AutoFill. The page of the
+             plugin is an empty example, and its name is in the configuration of
+             the service. Without an affinity it never starts the task of
+             AuthPass, which Android would only bring to the front next time. -->
+        <activity
+            android:name=".AutofillSettingsActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay" />
+        <activity
+            android:name="design.codeux.autofill_service.SettingsActivity"
+            tools:node="remove" />
+        <activity-alias
+            android:name="design.codeux.autofill_service.SettingsActivity"
+            android:exported="false"
+            android:targetActivity=".AutofillSettingsActivity" />
+
         <service
             android:name="design.codeux.autofill_service.FlutterMyAutofillService"
             android:label="@string/autofill_service_label"

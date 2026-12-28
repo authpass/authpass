@@ -2,7 +2,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from suites import ALL, APP, changed_suites, select
+from suites import ALL, APP, APPLE, changed_suites, select
 
 
 class SuiteTests(unittest.TestCase):
@@ -25,6 +25,7 @@ class SuiteTests(unittest.TestCase):
             (["autofill_module/pubspec.lock"], {"ios", "analyze"}),
             (["autofill_module/build_ios_framework.sh"], {"ios"}),
             (["authpass/test/entry_details_test.dart"], {"unit", "analyze"}),
+            (["authpass/test_driver/app.dart"], {"unit", "analyze"}),
             (["authpass/_tools/windows/vm/bootstrap.ps1", "CLAUDE.md"], {"windows_vm"}),
             (["authpass/_tools/windows/vm/test_vm.py"], {"windows_vm"}),
             (["authpass/_tools/windows/windows-vm-run.sh"], {"windows_vm"}),
@@ -44,6 +45,40 @@ class SuiteTests(unittest.TestCase):
         for paths, expected in examples:
             with self.subTest(paths=paths):
                 self.assertEqual(select(paths), expected)
+
+    def test_iphone_tests_of_a_pull_request(self):
+        shared = APP - {"ios"}
+        examples = [
+            (["authpass/lib/main.dart", "authpass/lib/l10n/app_en.arb"], shared),
+            (["authpass/assets/help.md", "authpass_totp/lib/totp.dart"], shared),
+            (["authpass/lib/main.dart", "authpass/ios/Runner/AppDelegate.swift"], APP),
+            (["authpass/macos/Runner/AppDelegate.swift"], APP),
+            (["authpass/lib/autofill/mac_passkeys.dart"], APP),
+            (["authpass/lib/autofill/autofill_mirror.dart"], APP),
+            (["authpass/pubspec.lock"], APP),
+            (["authpass/integration_test/simple_kdbx_open_test.dart"], APP),
+            (["authpass_passkey/lib/kdbx_passkey.dart"], APP),
+            (["authpass/_tools/install_flutter.sh"], APP | {"kotlin"}),
+            (["unknown"], APP),
+            ([".github/workflows/integration_test.yml"], ALL),
+        ]
+        for paths, expected in examples:
+            with self.subTest(paths=paths):
+                self.assertEqual(select(paths, pull_request=True), expected)
+                self.assertEqual(select(paths), expected | {"ios"})
+
+    @patch("subprocess.check_output", return_value=b"authpass/lib/main.dart\0")
+    def test_only_a_pull_request_leaves_out_the_iphone(self, git):
+        self.assertEqual(changed_suites("base", pull_request=True), APP - {"ios"})
+        self.assertEqual(changed_suites("base"), APP)
+
+    def test_apple_files_exist(self):
+        # A renamed file would silently lose its tests. The checkout in CI has
+        # only the tree, not the files.
+        files = subprocess.check_output(["git", "ls-tree", "-r", "--full-tree", "--name-only", "HEAD"], text=True).split("\n")
+        for path in APPLE:
+            with self.subTest(path=path):
+                self.assertTrue(any(file.startswith(path) for file in files))
 
     @patch("subprocess.check_output")
     def test_large_move_includes_deleted_source(self, git):
