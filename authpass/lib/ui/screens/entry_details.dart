@@ -2093,7 +2093,10 @@ class _EntryFieldState extends State<EntryField>
         context.events.trackEntryAction(EntryActionType.generateEmail);
         final bloc = context.read<AuthPassCloudBloc>();
         if (bloc.tokenStatus != TokenStatus.confirmed) {
-          await Navigator.of(context).push(AuthPassCloudAuthScreen.route());
+          await Navigator.of(
+            context,
+            rootNavigator: true,
+          ).push(AuthPassCloudAuthScreen.route());
         } else {
           await asyncRunTask(() async {
             final address = await bloc.createMailbox(

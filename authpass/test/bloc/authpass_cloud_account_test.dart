@@ -37,6 +37,7 @@ void main() {
 
   late String? storedToken;
   late bool deleteFails;
+  late bool writeFails;
   late List<http.Request> requests;
   late FutureOr<http.Response> Function() respond;
   late Map<String, FutureOr<http.Response>> responses;
@@ -47,12 +48,19 @@ void main() {
     responses = {};
     server = null;
     deleteFails = false;
+    writeFails = false;
     messenger.setMockMethodCallHandler(channel, (call) async {
       switch (call.method) {
         case 'init':
           return true;
         case 'read':
           return storedToken;
+        case 'write':
+          if (writeFails) {
+            throw PlatformException(code: 'test');
+          }
+          storedToken = (call.arguments as Map)['content'] as String;
+          return null;
         case 'delete':
           if (deleteFails) {
             throw PlatformException(code: 'test');
@@ -519,6 +527,293 @@ void main() {
         throwsA(isA<PlatformException>()),
       );
       expect(bloc.tokenStatus, TokenStatus.confirmed);
+    });
+  });
+
+  group('signing in', () {
+    /// The keys whose link was opened.
+    late Set<String> confirmed;
+    late int sent;
+
+    String keyOf(http.Request request) =>
+        request.headers['authorization']!.split(' ').last;
+
+    setUp(() {
+      confirmed = {'synthetic'};
+      sent = 0;
+      server = (request) => switch (request.url.path) {
+        '/user/register' => ok({
+          'userUuid': '00000000-0000-4000-8000-000000000001',
+          'authToken': 'new ${++sent}'.replaceAll(' ', '-'),
+          'status': 'created',
+        }),
+        '/email/status' => ok({
+          'status': confirmed.contains(keyOf(request))
+              ? 'confirmed'
+              : 'created',
+        }),
+        '/user' => ok({
+          'emails': [
+            {
+              'address': '${keyOf(request)}@example.com',
+              'confirmedAt': '2026-01-01T00:00:00.000Z',
+            },
+          ],
+        }),
+        '/status' => ok({
+          'mail': {'messagesUnread': 0},
+        }),
+        '/mailbox' => ok({'data': <Object>[]}),
+        _ => http.Response('', 500),
+      };
+    });
+
+    test('counts once the link was opened', () async {
+      storedToken = null;
+      await withBloc((bloc) async {
+        await bloc.authenticate(_email);
+        expect(bloc.tokenStatus, TokenStatus.created);
+        expect(await bloc.checkConfirmed(), isFalse);
+        expect(await bloc.loadAccountEmail(), isNull);
+        confirmed.add('new-1');
+        expect(await bloc.checkConfirmed(), isTrue);
+        expect(bloc.tokenStatus, TokenStatus.confirmed);
+        expect(await bloc.loadAccountEmail(), 'new-1@example.com');
+      });
+      await withBloc((bloc) async {
+        expect(await bloc.loadAccountEmail(), 'new-1@example.com');
+      });
+    });
+
+    test('goes on after a restart', () async {
+      storedToken = token(confirmed: false);
+      await withBloc((bloc) async {
+        await pumpEventQueue();
+        expect(bloc.tokenStatus, TokenStatus.created);
+        expect(await bloc.checkConfirmed(), isTrue);
+        expect(bloc.tokenStatus, TokenStatus.confirmed);
+      });
+    });
+
+    test('keeps the old key until the new one counts', () async {
+      storedToken = token(confirmed: true);
+      await withBloc((bloc) async {
+        expect(await bloc.loadAccountEmail(), 'synthetic@example.com');
+        await bloc.authenticate(_email);
+        expect(bloc.tokenStatus, TokenStatus.confirmed);
+        expect(await bloc.checkConfirmed(), isFalse);
+        expect(await bloc.loadAccountEmail(), 'synthetic@example.com');
+      });
+      await withBloc((bloc) async {
+        expect(await bloc.loadAccountEmail(), 'synthetic@example.com');
+        confirmed.add('new-1');
+        expect(await bloc.checkConfirmed(), isTrue);
+        expect(await bloc.loadAccountEmail(), 'new-1@example.com');
+      });
+    });
+
+    test('an older version still finds the old key', () async {
+      storedToken = token(confirmed: true);
+      await withBloc((bloc) async {
+        await bloc.loadAccountEmail();
+        await bloc.authenticate(_email);
+      });
+      final stored = json.decode(storedToken!) as Map<String, dynamic>;
+      expect(stored['authToken'], 'synthetic');
+      expect(stored['isConfirmed'], isTrue);
+    });
+
+    test('can be given up', () async {
+      storedToken = token(confirmed: true);
+      await withBloc((bloc) async {
+        await bloc.loadAccountEmail();
+        await bloc.authenticate(_email);
+        await bloc.cancelSignIn();
+        confirmed.add('new-1');
+        expect(await bloc.checkConfirmed(), isTrue);
+        expect(await bloc.loadAccountEmail(), 'synthetic@example.com');
+        expect(storedToken, isNot(contains('new-1')));
+      });
+      storedToken = null;
+      await withBloc((bloc) async {
+        await bloc.authenticate(_email);
+        await bloc.cancelSignIn();
+        expect(bloc.tokenStatus, TokenStatus.none);
+        expect(storedToken, isNull);
+        expect(await bloc.checkConfirmed(), isFalse);
+      });
+    });
+
+    test('shows nothing of the account from before', () async {
+      storedToken = token(confirmed: true);
+      final register = server!;
+      server = (request) =>
+          request.url.path == '/mailbox/message' ||
+              request.url.path == '/mailbox/list'
+          ? mails()
+          : register(request);
+      await withBloc((bloc) async {
+        await bloc.loadMessageListMore();
+        expect(bloc.messageList.value.messages, hasLength(1));
+        await bloc.authenticate(_email);
+        expect(bloc.messageList.value.messages, hasLength(1));
+        confirmed.add('new-1');
+        await bloc.checkConfirmed();
+        expect(bloc.messageList.value.messages, isEmpty);
+      });
+    });
+
+    test('ignores an answer for a link which was replaced', () async {
+      storedToken = null;
+      await withBloc((bloc) async {
+        await bloc.authenticate(_email);
+        confirmed.add('new-1');
+        final checking = bloc.checkConfirmed();
+        await bloc.cancelSignIn();
+        expect(await checking, isFalse);
+        expect(bloc.tokenStatus, TokenStatus.none);
+      });
+    });
+
+    test('takes the link of an earlier email, too', () async {
+      storedToken = null;
+      await withBloc((bloc) async {
+        await bloc.authenticate(_email);
+        await bloc.authenticate(_email);
+        expect(await bloc.checkConfirmed(), isFalse);
+        confirmed.add('new-1');
+        expect(await bloc.checkConfirmed(), isTrue);
+        expect(await bloc.loadAccountEmail(), 'new-1@example.com');
+      });
+    });
+
+    test('ignores the link which another address got', () async {
+      storedToken = null;
+      await withBloc((bloc) async {
+        await bloc.authenticate('typo@example.com');
+        await bloc.authenticate(_email);
+        confirmed.add('new-1');
+        expect(await bloc.checkConfirmed(), isFalse);
+
+        await bloc.authenticate(_email);
+        await bloc.cancelSignIn();
+        await bloc.authenticate(_email);
+        confirmed.addAll(['new-2', 'new-3']);
+        expect(await bloc.checkConfirmed(), isFalse);
+        expect(bloc.tokenStatus, TokenStatus.created);
+      });
+    });
+
+    test('works if nothing can be stored', () async {
+      storedToken = null;
+      await withBloc((bloc) async {
+        writeFails = true;
+        await bloc.authenticate(_email);
+        expect(bloc.tokenStatus, TokenStatus.created);
+        var changes = 0;
+        bloc.addListener(() => changes++);
+        confirmed.add('new-1');
+        expect(await bloc.checkConfirmed(), isTrue);
+        expect(bloc.tokenStatus, TokenStatus.confirmed);
+        expect(changes, 1);
+      });
+    });
+
+    test('a broken link does not sign out', () async {
+      for (final pending in ['text', <String, Object>{}]) {
+        storedToken = json.encode({
+          ...json.decode(token(confirmed: true)) as Map<String, dynamic>,
+          'pending': pending,
+        });
+        await withBloc((bloc) async {
+          expect(await bloc.loadAccountEmail(), 'synthetic@example.com');
+          expect(await bloc.checkConfirmed(), isTrue);
+        });
+      }
+    });
+
+    test('a mail which was marked before does not come back', () async {
+      storedToken = token(confirmed: true);
+      final accounts = server!;
+      server = null;
+      final marked = Completer<http.Response>();
+      const id = '00000000-0000-4000-8000-000000000001';
+      responses = {'/mailbox/message/$id/read': marked.future};
+      respond = mails;
+      await withBloc((bloc) async {
+        final list = await bloc.loadMessageListMore();
+        final marking = bloc.markMail(list.messages.single, isRead: true);
+        await pumpEventQueue();
+
+        server = (request) => request.url.path == '/mailbox/list'
+            ? ok({'page': <String, Object>{}, 'data': <Object>[]})
+            : accounts(request);
+        await bloc.authenticate(_email);
+        confirmed.add('new-1');
+        await bloc.checkConfirmed();
+        final loading = bloc.loadMessageListMore();
+        marked.complete(http.Response('', 200));
+        await marking;
+        expect((await loading).messages, isEmpty);
+        expect(bloc.messageList.value.messages, isEmpty);
+      });
+    });
+
+    test('says why there is no email', () async {
+      storedToken = null;
+      Future<Object> refused(http.Response response) async {
+        server = (_) => response;
+        late Object result;
+        await withBloc((bloc) async {
+          try {
+            await bloc.authenticate(_email);
+            fail('sent');
+          } catch (error) {
+            result = error;
+          }
+          expect(bloc.tokenStatus, TokenStatus.none);
+        });
+        return result;
+      }
+
+      TypeMatcher<EmailRefusedException> reason(EmailRefusal reason) =>
+          isA<EmailRefusedException>().having(
+            (error) => error.reason,
+            'reason',
+            reason,
+          );
+
+      http.Response answer(int status, Object body) => http.Response(
+        json.encode(body),
+        status,
+        headers: {'content-type': 'application/json'},
+      );
+
+      expect(
+        await refused(answer(429, {'nextAt': '2026-01-01T18:00:00.000Z'})),
+        reason(EmailRefusal.tooMany).having(
+          (error) => error.nextAt,
+          'nextAt',
+          DateTime.utc(2026, 1, 1, 18),
+        ),
+      );
+      expect(
+        await refused(answer(403, <String, Object>{})),
+        reason(EmailRefusal.notWanted),
+      );
+      expect(
+        await refused(http.Response('', 400)),
+        reason(EmailRefusal.invalid),
+      );
+      // From a proxy.
+      expect(
+        await refused(http.Response('<html></html>', 403)),
+        isNot(isA<EmailRefusedException>()),
+      );
+      expect(
+        await refused(http.Response('', 500)),
+        isNot(isA<EmailRefusedException>()),
+      );
     });
   });
 

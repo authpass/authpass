@@ -2423,32 +2423,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String forDetailsVisitUrl(Object url) {
-    return '详情请访问 $url';
-  }
-
-  @override
-  String get authPassCloudAuthEmailInputLabel => '请输入邮箱地址以开始注册或登录';
-
-  @override
   String get authPassCloudAuthEmailInvalid => '请输入有效的电子邮件地址。';
-
-  @override
-  String get authPassCloudAuthConfirmEmailButtonLabel => '请确认地址';
-
-  @override
-  String get authPassCloudAuthConfirmEmail => '请检查您的邮箱以确认您的代理邮件地址。';
-
-  @override
-  String get authPassCloudAuthConfirmEmailExplain =>
-      '保持此界面打开，直到您成功打开从电子邮件收到的链接。';
-
-  @override
-  String get authPassCloudAuthResendExplain =>
-      '如果您没有收到电子邮件，请检查您的垃圾邮件。您也可以重新发送请求。';
-
-  @override
-  String get authPassCloudAuthResendButtonLabel => '重新发送请求';
 
   @override
   String get groupListAppBarTitle => '分组';
@@ -4238,16 +4213,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get changeMasterPasswordScreenTitle => '更改主密码';
 
   @override
-  String get authPassCloudAuthClickedLink => '我已收到电子邮件并访问了链接';
-
-  @override
-  String get authPassCloudAuthNotConfirmed =>
-      '邮箱地址尚未确认。请确保点击您收到的电子邮件中的链接并通过验证以便确认您的电子邮箱地址。';
-
-  @override
-  String get getHelpButton => '在论坛中寻求帮助';
-
-  @override
   String get shortcutCopyUsername => '复制登录帐号';
 
   @override
@@ -5690,10 +5655,66 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cloudLinkSentAgain =>
-      'Sent again. Only the link in the newest email works.';
+      'Sent again. It can take a few minutes to arrive.';
+
+  @override
+  String get cloudLinkRanOut =>
+      'The link worked for one hour. Get a new one to carry on.';
 
   @override
   String get cloudLinkOther => 'Another address';
+
+  @override
+  String cloudEmailSuggest(String email) {
+    return 'Did you mean $email?';
+  }
+
+  @override
+  String get cloudEmailSuggestYes => 'Yes, use that';
+
+  @override
+  String get cloudEmailSuggestNo => 'No, mine is right';
+
+  @override
+  String get cloudEmailNotWanted =>
+      'Somebody asked AuthPass Cloud not to write to this address. The link in the email where they did that takes it back.';
+
+  @override
+  String get cloudEmailPrivacy => 'How AuthPass Cloud handles your data';
+
+  @override
+  String get cloudEmailAbout => 'What is AuthPass Cloud?';
+
+  @override
+  String get cloudTooManyTitle => 'No email can go out right now';
+
+  @override
+  String get cloudTooManyLead => 'There were too many today.';
+
+  @override
+  String cloudTooManyAgain(String day, String time) {
+    String _temp0 = intl.Intl.selectLogic(
+      day,
+      {
+        'today': 'Try again at $time.',
+        'tomorrow': 'Try again tomorrow at $time.',
+        'other': 'Try again tomorrow.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudTooManyLogins(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'Your logins on this phone still open.',
+        'other': 'Your logins on this computer still open.',
+      },
+    );
+    return '$_temp0';
+  }
 
   @override
   String get placeSaving => 'Your vault is on its way';
@@ -6456,32 +6477,7 @@ class AppLocalizationsZhTw extends AppLocalizationsZh {
   }
 
   @override
-  String forDetailsVisitUrl(Object url) {
-    return '有關詳細信息，請訪問 $url';
-  }
-
-  @override
-  String get authPassCloudAuthEmailInputLabel => '輸入電子郵件地址以註冊或登錄。';
-
-  @override
   String get authPassCloudAuthEmailInvalid => '請輸入有效的電子郵件地址。';
-
-  @override
-  String get authPassCloudAuthConfirmEmailButtonLabel => '確認地址';
-
-  @override
-  String get authPassCloudAuthConfirmEmail => '請檢查您的電子郵件以確認您的電子郵件地址。';
-
-  @override
-  String get authPassCloudAuthConfirmEmailExplain =>
-      '將此界面保持開啟，直到您已訪問通過電子郵件收到的鏈接。';
-
-  @override
-  String get authPassCloudAuthResendExplain =>
-      '如果您沒有收到電子郵件，請檢查您的垃圾郵件文件夾。 否則，您可以嘗試請求新的確認鏈接。';
-
-  @override
-  String get authPassCloudAuthResendButtonLabel => '請求新的確認鏈接';
 
   @override
   String get groupListAppBarTitle => '群組清單';

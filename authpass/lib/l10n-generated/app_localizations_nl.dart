@@ -2438,35 +2438,7 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
-  String forDetailsVisitUrl(Object url) {
-    return 'Voor details bezoek $url';
-  }
-
-  @override
-  String get authPassCloudAuthEmailInputLabel =>
-      'Voer e-mailadres in om te registreren of in te loggen.';
-
-  @override
   String get authPassCloudAuthEmailInvalid => 'Vul een geldig e-mailadres in.';
-
-  @override
-  String get authPassCloudAuthConfirmEmailButtonLabel => 'Bevestig Adres';
-
-  @override
-  String get authPassCloudAuthConfirmEmail =>
-      'Controleer uw e-mails om uw e-mailadres te bevestigen.';
-
-  @override
-  String get authPassCloudAuthConfirmEmailExplain =>
-      'Houd dit scherm open totdat u de link heeft bezocht die u per e-mail heeft ontvangen.';
-
-  @override
-  String get authPassCloudAuthResendExplain =>
-      'Als je nog geen e-mail hebt ontvangen, controleer dan je spam folder. Anders kun je proberen een nieuwe bevestigingslink aan te vragen.';
-
-  @override
-  String get authPassCloudAuthResendButtonLabel =>
-      'Vraag een nieuwe bevestigingslink aan';
 
   @override
   String get groupListAppBarTitle => 'Groepen';
@@ -4278,17 +4250,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get changeMasterPasswordScreenTitle => 'Hoofdwachtwoord wijzigen';
 
   @override
-  String get authPassCloudAuthClickedLink =>
-      'Ik heb de e-mail ontvangen en de link bezocht';
-
-  @override
-  String get authPassCloudAuthNotConfirmed =>
-      'E-mailadres is nog niet bevestigd. Zorg ervoor dat in de e-mail op de link klikt en vervolgens de captcha oplost om je e-mailadres te bevestigen.';
-
-  @override
-  String get getHelpButton => 'Hulp krijgen in het forum';
-
-  @override
   String get shortcutCopyUsername => 'Gebruikersnaam kopiëren';
 
   @override
@@ -5731,10 +5692,66 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get cloudLinkSentAgain =>
-      'Sent again. Only the link in the newest email works.';
+      'Sent again. It can take a few minutes to arrive.';
+
+  @override
+  String get cloudLinkRanOut =>
+      'The link worked for one hour. Get a new one to carry on.';
 
   @override
   String get cloudLinkOther => 'Another address';
+
+  @override
+  String cloudEmailSuggest(String email) {
+    return 'Did you mean $email?';
+  }
+
+  @override
+  String get cloudEmailSuggestYes => 'Yes, use that';
+
+  @override
+  String get cloudEmailSuggestNo => 'No, mine is right';
+
+  @override
+  String get cloudEmailNotWanted =>
+      'Somebody asked AuthPass Cloud not to write to this address. The link in the email where they did that takes it back.';
+
+  @override
+  String get cloudEmailPrivacy => 'How AuthPass Cloud handles your data';
+
+  @override
+  String get cloudEmailAbout => 'What is AuthPass Cloud?';
+
+  @override
+  String get cloudTooManyTitle => 'No email can go out right now';
+
+  @override
+  String get cloudTooManyLead => 'There were too many today.';
+
+  @override
+  String cloudTooManyAgain(String day, String time) {
+    String _temp0 = intl.Intl.selectLogic(
+      day,
+      {
+        'today': 'Try again at $time.',
+        'tomorrow': 'Try again tomorrow at $time.',
+        'other': 'Try again tomorrow.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudTooManyLogins(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'Your logins on this phone still open.',
+        'other': 'Your logins on this computer still open.',
+      },
+    );
+    return '$_temp0';
+  }
 
   @override
   String get placeSaving => 'Your vault is on its way';
