@@ -22,7 +22,7 @@ without a screen, so 2.0.0 can be released at any time in between.
 | 5 | [Closed and several vaults](#5-closed-and-several-vaults) | 4 | L | [#728](https://github.com/authpass/authpass/pull/728) |
 | 6 | [Update a password](#6-update-a-password) | 5 | M | |
 | 7 | [Undo and Edit](#7-undo-and-edit) | 6 | M | |
-| 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S | |
+| 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S | [#738](https://github.com/authpass/authpass/pull/738) |
 | 9 | [Turn it on](#9-turn-it-on) | all | S | |
 
 The list for all platforms is [issue #716](https://github.com/authpass/authpass/issues/716).
@@ -509,6 +509,25 @@ so this gets more common.
 Add a second letter if that makes them different, and otherwise a number. This changes
 the suggestions of people who never turn saving on, so it is a pull request of its
 own. The plan lists it under part 4, but wants it before anything is saved.
+
+**As built:**
+
+- Until now one such pair left the menu without any suggestion, only with the search.
+- Rows with the same text get a second letter if that tells at least two of them apart:
+  "Shop · an•••" and "Shop · al•••". Those that still look the same get a number, for
+  example "Shop · a••• (1)". Other rows stay as they were.
+- A row never shows more than half of a username, and no second letter that nobody can
+  see. A title that already looks like a number was added keeps its text for itself.
+- The numbers count all fitting logins, also those which only the search shows. There,
+  rows with different addresses need nothing, because each shows its address.
+- The search shows ten results and asks to refine it only if there are more.
+
+**Limits:** the numbers follow the order in the vault, and say nothing about which login
+is which. The same login in two vaults now shows up twice. After a tap on a suggestion
+from before a lock, the window shows the row without the letter or number.
+
+**Tested:** Dart tests. Each rule was removed once, and a test failed. **Not tried on a
+phone yet.**
 
 ## 9. Turn it on
 
