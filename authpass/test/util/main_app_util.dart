@@ -111,7 +111,11 @@ class FakeMailCloud extends Fake
   /// What the server was told to do.
   final List<String> told = [];
 
+  /// Set to let the addresses wait.
+  Completer<void>? slowAddresses;
+
   late final _mailboxList = LazyBehaviorSubject(() async {
+    await slowAddresses?.future;
     _checkOnline();
     return MailboxList(mailboxes: mailboxes.toList());
   });

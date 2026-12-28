@@ -9,11 +9,13 @@ import 'package:provider/provider.dart';
 
 /// Makes an address which belongs to no entry, and shows it.
 Future<void> showNewAddress(BuildContext context) async {
-  if (!await mayCreateAddress(context) || !context.mounted) {
+  // What was tapped can be gone by then, for example in a wider window.
+  final app = Navigator.of(context, rootNavigator: true).context;
+  if (!await mayCreateAddress(context) || !app.mounted) {
     return;
   }
   await showDialog<void>(
-    context: context,
+    context: app,
     routeSettings: const RouteSettings(name: '/dialog/mail/new_address'),
     builder: (context) => const _NewAddressDialog(),
   );

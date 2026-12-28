@@ -54,30 +54,45 @@ class FirstAddressScreen extends StatelessWidget {
   }
 }
 
+/// Longer than that, nobody should wait to be asked.
+const _loadTimeout = Duration(seconds: 5);
+
+bool _isAsking = false;
+
 /// Shows [FirstAddressScreen] if the account has no address yet. Returns
 /// whether to make one.
+///
+/// Whoever taps again while this waits for the list doesn't get a second one.
 Future<bool> mayCreateAddress(BuildContext context) async {
-  final addresses = context.read<AuthPassCloudBloc>().mailboxList;
+  if (_isAsking) {
+    return false;
+  }
+  // What was tapped can be gone by then, for example in a wider window.
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final bloc = context.read<AuthPassCloudBloc>();
+  _isAsking = true;
   try {
-    // A list which didn't load before would only repeat its error.
-    final list = addresses.hasError
-        ? await addresses.reload()
-        : await addresses.load();
-    if (list?.mailboxes?.isNotEmpty ?? false) {
+    if (await _hasAddress(bloc)) {
       return true;
     }
+    return navigator.mounted &&
+        (await navigator.push(FirstAddressScreen.route()) ?? false);
+  } finally {
+    _isAsking = false;
+  }
+}
+
+/// Also true if nobody knows. Making an address then says what is wrong.
+Future<bool> _hasAddress(AuthPassCloudBloc bloc) async {
+  final addresses = bloc.mailboxList;
+  try {
+    // A list which never loaded would only repeat its error.
+    final list =
+        await (addresses.hasValue ? addresses.load() : addresses.reload())
+            .timeout(_loadTimeout);
+    return list?.mailboxes?.isNotEmpty ?? false;
   } catch (error) {
-    // Making one says what is wrong.
     _logger.info('Unable to look for addresses. ${error.runtimeType}');
     return true;
   }
-  // Somebody can tap twice, or leave, while the list loads.
-  if (!context.mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) {
-    return false;
-  }
-  return await Navigator.of(
-        context,
-        rootNavigator: true,
-      ).push(FirstAddressScreen.route()) ??
-      false;
 }

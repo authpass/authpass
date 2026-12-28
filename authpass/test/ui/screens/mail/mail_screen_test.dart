@@ -655,6 +655,55 @@ void main() {
     });
   });
 
+  testWidgets('goes on after the page if the window changed', (tester) async {
+    await prepare(tester);
+    cloud.mailboxes.clear();
+    await show(tester, () async {
+      await tap(tester, find.text(loc.mailNewAddress));
+      tester.view.physicalSize = computer;
+      await tester.pumpAndSettle();
+      await tap(tester, find.text(loc.firstAddressCreate));
+      expect(find.byType(TextField), findsOneWidget);
+    });
+  });
+
+  testWidgets('a second tap while the addresses load does nothing', (
+    tester,
+  ) async {
+    await prepare(tester);
+    cloud.slowAddresses = Completer();
+    await show(tester, () async {
+      await tap(tester, find.text(loc.mailNewAddress));
+      await tap(tester, find.text(loc.mailNewAddress));
+      expect(find.byType(TextField), findsNothing);
+      cloud.slowAddresses!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget);
+    });
+  });
+
+  testWidgets('nobody waits long for the addresses', (tester) async {
+    await prepare(tester);
+    cloud.slowAddresses = Completer();
+    await show(tester, () async {
+      await tap(tester, find.text(loc.mailNewAddress));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.byType(FirstAddressScreen), findsNothing);
+      expect(find.byType(TextField), findsOneWidget);
+    });
+  });
+
+  testWidgets('goes on if the addresses do not load', (tester) async {
+    await prepare(tester);
+    cloud.offline = true;
+    await show(tester, () async {
+      await tap(tester, find.text(loc.mailNewAddress));
+      expect(find.byType(FirstAddressScreen), findsNothing);
+      expect(find.byType(TextField), findsOneWidget);
+    });
+  });
+
   testWidgets('the next user sees nothing of the one before', (tester) async {
     await prepare(tester);
     cloud.receive(shop, 'Parcel', at: ago(days: 1), isRead: true);

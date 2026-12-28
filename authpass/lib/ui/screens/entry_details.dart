@@ -2099,10 +2099,10 @@ class _EntryFieldState extends State<EntryField>
             rootNavigator: true,
           ).push(AuthPassCloudAuthScreen.route());
         } else {
-          if (!await mayCreateAddress(context) || !mounted) {
-            break;
-          }
           await asyncRunTask(() async {
+            if (!await mayCreateAddress(context) || !mounted) {
+              return;
+            }
             final address = await bloc.createMailbox(
               entryUuid: widget.entry.entryUuid,
             );
