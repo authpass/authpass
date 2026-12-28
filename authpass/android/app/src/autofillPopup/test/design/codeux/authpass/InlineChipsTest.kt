@@ -50,7 +50,9 @@ class InlineChipsTest {
 
     @Test
     fun shorterTitlesNeverLookTheSame() {
-        val labels = listOf("our-big-company-live.example.com · a•••", "our-big-company-test.example.com · a•••")
-        assertEquals(labels.map(::chipText), chipTexts(labels))
+        for (other in listOf("a•••", "h•••")) {
+            val labels = listOf("our-big-company-live.example.com · a•••", "our-big-company-test.example.com · $other")
+            assertEquals(labels.map(::chipText), chipTexts(labels))
+        }
     }
 }

@@ -594,9 +594,10 @@ own. The plan lists it under part 4, but wants it before anything is saved.
   rows with different addresses need nothing, because each shows its address.
 - The search shows ten results and asks to refine it only if there are more. Its numbers
   count only the results, so a login can have another number there than in the menu.
-- In the keyboard a long title loses its middle: "A very long…a username (1)". Android
-  gives the title all the space it wants, so the letters or the number after it didn't
-  show at all. If two rows would look the same because of that, both keep the full title.
+- In the keyboard the letters or the number have a text of their own, and a long title
+  before them loses its middle: "A very long…a username (1)". Android gives the title all
+  the space it wants, so they didn't show at all. If two different titles would look the
+  same because of that, all rows keep the full ones.
 
 **Limits:** the numbers follow the order in the vault, and say nothing about which login
 is which. The same login in two vaults now shows up twice. After a tap on a suggestion
@@ -606,7 +607,8 @@ from before a lock, the window shows the row without the letter or number.
 and a test failed. On the Galaxy A54 with Android 17 (2026-12-28) with seven logins of one
 app: letters and numbers in the menu and the search, and "an••• (2)" filled the login it
 stands for. In Samsung's keyboard with a release build: two logins with the same long title
-and no username, which show their number.
+and no username, which show their number. **Not tested on a phone:** other keyboards, a
+long title with a username, and two long titles that would look the same.
 
 ## 9. Turn it on
 

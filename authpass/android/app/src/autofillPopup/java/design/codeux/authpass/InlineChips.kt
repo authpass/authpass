@@ -41,9 +41,12 @@ private const val TITLE_LENGTH = 24
 internal fun chipTexts(labels: List<String>): List<Pair<String, String?>> {
     val full = labels.map(::chipText)
     val short = full.map { (title, end) -> (if (end == null) title else shorten(title)) to end }
-    // Two accounts must not look the same because of this.
-    return if (short.toSet().size < full.toSet().size) full else short
+    // Different titles must not look the same because of this, even if something else
+    // follows. That is what doesn't fit in a narrow keyboard.
+    return if (titles(short) < titles(full)) full else short
 }
+
+private fun titles(texts: List<Pair<String, String?>>) = texts.distinctBy { it.first }.size
 
 private fun shorten(title: String): String {
     if (title.codePointCount(0, title.length) <= TITLE_LENGTH) return title
