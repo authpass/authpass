@@ -3675,6 +3675,35 @@ class AppLocalizationsId extends AppLocalizations {
   String get offlineStill => 'Still no connection.';
 
   @override
+  String offlineServerTrouble(String storage) {
+    return '$storage has a problem right now.';
+  }
+
+  @override
+  String get offlineTriesAgain => 'AuthPass tries again by itself.';
+
+  @override
+  String serverTroubleNoCopy(String name) {
+    return 'There is no copy of “$name” on this device. Try again later.';
+  }
+
+  @override
+  String get offlineServerStill => 'The problem is still there.';
+
+  @override
+  String offlineSignedOut(String storage) {
+    return 'You are not signed in to $storage.';
+  }
+
+  @override
+  String get offlineSignInToSave => 'To save changes, sign in.';
+
+  @override
+  String offlineChooseToSave(String storage) {
+    return 'To save changes, choose the vault in $storage again.';
+  }
+
+  @override
   String errorWhileSavingBody(Object errorMessage) {
     return 'Tidak dapat menyimpan file: $errorMessage';
   }
@@ -6002,6 +6031,15 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get unlockWrongPasswordOrKeyFile =>
       'The password or the key file is not right. Nothing was cleared, check both and try again.';
+
+  @override
+  String get unlockCopyPassword =>
+      'This is the copy on this device. If you changed the master password somewhere else, the copy still has the old one.';
+
+  @override
+  String unlockCopySignIn(String storage) {
+    return 'Sign in to $storage';
+  }
 
   @override
   String get unlockOtherVault => 'Choose another vault';

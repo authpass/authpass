@@ -9,6 +9,7 @@ import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/oauth_client.dart';
 import 'package:authpass/cloud_storage/onedrive/onedrive_models.dart';
 import 'package:authpass/env/_base.dart';
+import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/uuid_util.dart';
 import 'package:http/http.dart';
 import 'package:logging/logging.dart';
@@ -17,7 +18,8 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 
 final _logger = Logger('onedrive_provider');
 
-class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient> {
+class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient>
+    with OAuthSignedIn {
   OneDriveProvider({required this.env, required super.helper});
 
   @NonNls
@@ -123,43 +125,12 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient> {
     }
   }
 
-  /// What OAuth calls it if only a new sign-in helps.
-  @NonNls
-  static const _signInErrors = {
-    'invalid_grant',
-    'invalid_token',
-    'interaction_required',
-    'consent_required',
-  };
-
-  /// Runs a [request]. Throws [StorageSignInRequiredException] if Microsoft no
-  /// longer accepts the sign-in.
-  Future<Response> _signedIn(
-    Future<Response> Function(Client client) request,
-  ) async {
-    final client = await requireAuthenticatedClient();
-    try {
-      final response = await request(client);
-      if (response.statusCode != HttpStatus.unauthorized) {
-        return response;
-      }
-    } on oauth2.ExpirationException {
-      // Can't be renewed.
-    } on oauth2.AuthorizationException catch (e) {
-      if (!_signInErrors.contains(e.error)) {
-        rethrow;
-      }
-    }
-    _logger.info('OneDrive access is no longer valid.');
-    throw StorageSignInRequiredException('Please sign in to OneDrive again.');
-  }
-
   @override
   Future<SearchResponse> list({CloudStorageEntity? parent}) async {
     final listUri = _uri(
       parent == null ? ['root', 'children'] : ['items', parent.id, 'children'],
     );
-    final response = await _signedIn((client) => client.get(listUri));
+    final response = await signedIn((client) => client.get(listUri));
     _assertSuccessResponse(response);
     final jsonData = json.decode(response.body) as Map<String, dynamic>;
     final jsonResponse = ListChildrenResponse.fromJson(jsonData);
@@ -177,9 +148,12 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient> {
   @override
   Future<FileContent> loadEntity(CloudStorageEntity file) async {
     final uri = _uri(['items', file.id, 'content']);
-    final response = await _signedIn((client) => client.get(uri));
+    final response = await signedIn((client) => client.get(uri));
     if (response.statusCode == HttpStatus.notFound) {
       throw LoadFileNotFoundException('File was not found on OneDrive.');
+    }
+    if (isServerErrorStatus(response.statusCode)) {
+      throw StorageServerException(response.statusCode);
     }
     if (response.statusCode ~/ 100 != 2) {
       throw LoadFileException(
@@ -226,7 +200,7 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient> {
     if (cTag != null) {
       _logger.finer('Setting if-match to: $cTag');
     }
-    final createResponse = await _signedIn(
+    final createResponse = await signedIn(
       (client) => client.post(
         uri,
         headers: {

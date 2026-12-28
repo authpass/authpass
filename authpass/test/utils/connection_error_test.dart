@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/oauth_client.dart';
 import 'package:authpass/utils/connection_error.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:googleapis/drive/v3.dart' show DetailedApiRequestError;
 import 'package:http/http.dart' as http;
 
 class _Provider extends Fake implements CloudStorageProvider {
@@ -135,6 +137,29 @@ void main() {
       expect(isConnectionError(StateError('offline')), isFalse);
       expect(isConnectionError(const FormatException()), isFalse);
     });
+  });
+
+  test('knows when a storage has a problem itself', () {
+    expect(isServerTrouble(StorageServerException(503)), isTrue);
+    expect(isServerTrouble(DetailedApiRequestError(500, 'synthetic')), isTrue);
+    expect(isServerTrouble(OAuthTokenException('', status: 503)), isTrue);
+    for (final other in [
+      OAuthTokenException('', status: 400),
+      OAuthTokenException(''),
+      DetailedApiRequestError(404, 'synthetic'),
+      DetailedApiRequestError(null, 'synthetic'),
+      LoadFileException('500'),
+      StorageUnreachableException('Test Drive', const SocketException('')),
+      StateError('503'),
+    ]) {
+      expect(isServerTrouble(other), isFalse, reason: '$other');
+    }
+    expect([499, 500, 599, 600].map(isServerErrorStatus), [
+      false,
+      true,
+      true,
+      false,
+    ]);
   });
 
   test('a browser does not tell why there was no answer', () {
