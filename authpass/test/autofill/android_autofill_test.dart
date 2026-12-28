@@ -787,6 +787,111 @@ void main() {
       }
     });
 
+    testWidgets('passkeys turn on by choosing AuthPass again', (tester) async {
+      const service = MethodChannel('codeux.design/autofill_service');
+      final calls = <String>[];
+      var autofill = true;
+      var passkeys = false;
+      var chooses = false;
+      var choosesPasskeys = true;
+      addTearDown(() async {
+        messenger.setMockMethodCallHandler(channel, null);
+        messenger.setMockMethodCallHandler(service, null);
+        await AndroidPopupSession.initialize();
+      });
+      messenger.setMockMethodCallHandler(service, (call) async {
+        switch (call.method) {
+          case 'disableAutofillServices':
+            calls.add('disable');
+            autofill = false;
+          case 'requestSetAutofillService':
+            calls.add('request');
+            autofill = chooses;
+            passkeys = chooses && choosesPasskeys;
+            return chooses;
+          case 'getBrowserAutofillStatus':
+            return <Object>[];
+        }
+        return autofill;
+      });
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        switch (call.method) {
+          case 'session':
+            return 'launcher';
+          case 'passkeyStatus':
+            return passkeys;
+          case 'passkeySettings':
+            calls.add('settings');
+            return true;
+          case 'allowedApps':
+            return <Object>[];
+        }
+        return false;
+      });
+      await AndroidPopupSession.initialize();
+      final loc = AppLocalizationsEn();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: const Scaffold(
+            body: SingleChildScrollView(child: AndroidAutofillSettings()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final row = find.widgetWithText(SwitchListTile, loc.passkeys);
+      bool shown() => tester.widget<SwitchListTile>(row).value;
+      Future<void> tapRow() async {
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+      }
+
+      expect(shown(), isFalse);
+
+      // Nothing happens to AutoFill before somebody agrees.
+      await tapRow();
+      expect(find.text(loc.androidPasskeysChooseBody), findsOneWidget);
+      Navigator.of(tester.element(row)).pop();
+      await tester.pumpAndSettle();
+      expect(calls, isEmpty);
+
+      await tapRow();
+      await tester.tap(find.text(loc.androidPasskeysChooseContinue));
+      await tester.pumpAndSettle();
+      expect(calls, ['disable', 'request']);
+      expect(find.text(loc.androidPasskeysNotChosen), findsOneWidget);
+      expect(find.text(loc.androidAutofillOff), findsOneWidget);
+      expect(shown(), isFalse);
+
+      // Then the page of Android has a switch for AuthPass.
+      calls.clear();
+      await tapRow();
+      expect(calls, ['settings']);
+
+      // Not every Android may turn on both.
+      calls.clear();
+      autofill = chooses = true;
+      choosesPasskeys = false;
+      await tapRow();
+      await tester.tap(find.text(loc.androidPasskeysChooseContinue));
+      await tester.pumpAndSettle();
+      expect(find.text(loc.androidPasskeysStillOff), findsOneWidget);
+      expect(shown(), isFalse);
+
+      calls.clear();
+      choosesPasskeys = true;
+      await tapRow();
+      await tester.tap(find.text(loc.androidPasskeysChooseContinue));
+      await tester.pumpAndSettle();
+      expect(calls, ['disable', 'request']);
+      expect(find.text(loc.androidAutofillOn), findsOneWidget);
+      expect(shown(), isTrue);
+
+      calls.clear();
+      await tapRow();
+      expect(calls, ['settings']);
+    });
+
     testWidgets('only user input signals activity without sending text', (
       tester,
     ) async {

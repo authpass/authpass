@@ -1,3 +1,4 @@
+import 'package:authpass/autofill/android_passkey_switch.dart';
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -198,16 +199,17 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
           ),
         ],
         if (_passkeys case final enabled?) ...[
-          ListTile(
-            leading: const Icon(AppIcons.key),
+          SwitchListTile(
+            secondary: const Icon(AppIcons.key),
             title: Text(loc.passkeys),
             subtitle: Text(
               enabled ? loc.androidPasskeysOn : loc.androidPasskeysOff,
             ),
-            trailing: const Icon(AppIcons.open),
-            onTap: () async {
-              if (!await AndroidPopupSession.openPasskeySettings()) {
-                _settingsFailed();
+            value: enabled,
+            onChanged: (enable) async {
+              await AndroidPasskeySwitch.change(context, enable: enable);
+              if (mounted) {
+                await _refresh();
               }
             },
           ),
