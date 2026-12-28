@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 # What must never happen in the extension, whatever the tests say.
 sources=(
   macos/AuthPassAutofill/*.swift ios/AuthPassAutofill/AutofillEngine.swift
-  ../autofill_module/lib/main.dart macos/Shared/*.swift macos/Runner/PasskeyListener.swift
+  ../autofill_module/lib/main.dart macos/Shared/*.swift macos/Runner/{PasskeyListener,LinkReceiver}.swift
   lib/autofill/{mac,open}_passkeys.dart
 )
 if grep -nE 'print\(|NSLog|debugPrint|dump\(|privacy: \.public' "${sources[@]}" |
@@ -43,3 +43,8 @@ xcrun swiftc -parse-as-library -target "$(uname -m)-apple-macosx14.0" \
   macos/Shared/{LocalSocket,SecureConversation}.swift test/autofill/{AutofillUnlockTests,NewPasskeyTests}.swift -o "$work/test"
 # The tests expect the English texts, whatever the language of this Mac.
 "$work/test" "$work" -AppleLanguages '(en)'
+
+# Not AutoFill, but it needs just as little: the links which open the app.
+xcrun swiftc -parse-as-library macos/Runner/LinkReceiver.swift \
+  test/macos/WaitingLinksTests.swift -o "$work/links"
+"$work/links"

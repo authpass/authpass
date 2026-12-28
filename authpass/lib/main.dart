@@ -54,6 +54,7 @@ import 'package:diac_client/diac_client.dart';
 import 'package:file/local.dart';
 import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:flutter_store_listing/flutter_store_listing.dart';
 import 'package:flutter_windowmanager/flutter_windowmanager.dart';
@@ -517,7 +518,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         AuthPassPlatform.isAndroid ||
         AuthPassPlatform.isMacOS) {
       _logger.fine('Register FilePickerWritable listeners.');
-      return FilePickerWritable().init()
+      final state = FilePickerWritable().init()
         ..registerUriHandler((uri) {
           // It can contain the code of a cloud storage sign-in.
           _logger.fine('we have received a uri');
@@ -555,6 +556,15 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
           _deps.analytics.trackError(ErrorSource.app);
           return true;
         });
+      if (AuthPassPlatform.isMacOS) {
+        // See LinkReceiver.swift, which keeps the links until now.
+        unawaited(
+          const MethodChannel(
+            'design.codeux.authpass/links', // NON-NLS
+          ).invokeMethod<void>('listen'), // NON-NLS
+        );
+      }
+      return state;
     } else {
       return FilePickerStateNoop();
     }
