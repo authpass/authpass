@@ -1571,7 +1571,15 @@
   },
   "saveLoginKnown": "This account is already saved with another password.",
   "@saveLoginKnown": {
-    "description": "Android window when somebody wants to save a login, and the vault has the same account with a different password."
+    "description": "Android window when somebody wants to save a login, and the vault has the same account with a different password. Below are the title, username and vault of that entry, and the button saveLoginUpdate."
+  },
+  "saveLoginKnownSeveral": "This account is saved more than once, with other passwords. Which one do you want to update?",
+  "@saveLoginKnownSeveral": {
+    "description": "Like saveLoginKnown, but the vaults have several entries for this account. Each is listed below with its own button saveLoginUpdate."
+  },
+  "saveLoginUpdate": "Update password",
+  "@saveLoginUpdate": {
+    "description": "Button in the Android window that saves a login. It replaces the password of the entry shown above."
   },
   "saveLoginNoUsername": "AuthPass found no username. Without one, it can’t suggest this login in forms that ask for one.",
   "@saveLoginNoUsername": {

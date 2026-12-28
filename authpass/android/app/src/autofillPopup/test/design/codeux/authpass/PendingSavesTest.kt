@@ -384,17 +384,210 @@ class PendingSavesTest {
     }
 
     @Test
-    fun aKnownOrRefusedLoginHasNoRetry() {
+    fun aRefusedLoginHasNoRetry() {
         openVault()
-        for (outcome in listOf("known", "refused")) {
-            val save = request()
-            val window = open(save)
-            dart.answer("loginCheck", outcome, "message" to "reason")
-            assertTrue(shows(window, "reason"))
-            assertFalse(shows(window, R.string.save_retry))
-            assertTrue(shows(window, R.string.save_copy))
-            click(window, R.string.save_discard)
-        }
+        val window = open(request())
+        dart.answer("loginCheck", "refused", "message" to "reason")
+        assertTrue(shows(window, "reason"))
+        assertFalse(shows(window, R.string.save_retry))
+        assertTrue(shows(window, R.string.save_copy))
+    }
+
+    // An account with another password
+
+    private fun account(handle: String, title: String = "Shop", vault: Map<String, String> = personal) =
+        mapOf("handle" to handle, "title" to title, "username" to NAME, "vault" to vault)
+
+    private fun isKnown(vararg accounts: Map<String, Any>, method: String = "loginCheck") =
+        dart.answer(method, "known", "accounts" to accounts.toList())
+
+    @Test
+    fun updatesAPasswordOnlyAfterAQuestion() {
+        openVault()
+        val save = request()
+        isKnown(account("a"))
+        val window = open(save)
+        for (text in listOf("Shop", NAME, "Personal")) assertTrue(shows(window, text))
+        assertTrue(shows(window, R.string.save_known))
+        idle(60)
+        assertEquals(0, dart.calls.size)
+        assertFalse(app.vaultSaving)
+        click(window, R.string.save_update)
+        assertTrue(app.vaultSaving)
+        val update = dart.answer("loginUpdate", "saved")!!
+        assertEquals("a", update["handle"])
+        assertEquals(save.token, update["save"])
+        assertEquals(SECRET, update["password"])
+        assertTrue(shows(window, "Saved to Personal"))
+        assertFalse(app.vaultSaving)
+        assertEquals(emptyList<Boolean>(), reports())
+    }
+
+    @Test
+    fun theUserChoosesBetweenSeveralEntries() {
+        openVault()
+        val window = open(request())
+        isKnown(account("a"), account("b", title = "", vault = work))
+        assertTrue(shows(window, R.string.save_several))
+        val buttons = views(window).filter { it.text.toString() == app.getString(R.string.save_update) }
+        assertEquals(listOf("Update password, Shop, $NAME, Personal", "Update password, $NAME, Work"),
+            buttons.map { it.contentDescription })
+        // One of the titles is protected.
+        assertEquals(1, views(window).count { it.text.toString() == app.getString(R.string.save_entry) })
+        buttons[1].performClick()
+        assertEquals("b", dart.answer("loginUpdate", "saved")!!["handle"])
+        assertTrue(shows(window, "Saved to Work"))
+    }
+
+    @Test
+    fun cancellingAnUpdateChangesNothing() {
+        openVault()
+        val save = request()
+        val window = open(save)
+        isKnown(account("a"))
+        click(window, R.string.save_cancel)
+        assertTrue(window.get().isFinishing)
+        assertEquals(0, dart.calls.size)
+        assertEquals(emptyList<Boolean>(), reports())
+        gone(save)
+    }
+
+    /** In another vault there would be two logins for the same account. */
+    @Test
+    fun aFailedUpdateOffersNoOtherVault() {
+        openVault()
+        val window = open(request())
+        isNew(personal, work)
+        click(window, "Personal")
+        isKnown(account("a", vault = work), method = "loginSave")
+        assertTrue(shows(window, R.string.save_known))
+        click(window, R.string.save_update)
+        dart.answer("loginUpdate", "failed", "message" to "reason")
+        assertTrue(shows(window, "reason"))
+        assertTrue(shows(window, R.string.save_copy))
+        assertFalse(shows(window, R.string.save_other_vault))
+        assertFalse(app.vaultSaving)
+        // The entry can be another one by now.
+        click(window, R.string.save_retry)
+        assertEquals("2", isKnown(account("b", vault = work))!!["vault"])
+        click(window, R.string.save_update)
+        assertEquals("b", dart.answer("loginUpdate", null)!!["handle"])
+        assertTrue(shows(window, R.string.save_error))
+        assertFalse(shows(window, R.string.save_other_vault))
+    }
+
+    @Test
+    fun saysWhyAnAccountCannotBeUpdated() {
+        openVault()
+        val window = open(request())
+        dart.answer("loginCheck", "known", "message" to "reason")
+        assertTrue(shows(window, "reason"))
+        assertFalse(shows(window, R.string.save_update))
+        assertTrue(shows(window, R.string.save_retry))
+        click(window, R.string.save_retry)
+        dart.answer("loginCheck", "known", "accounts" to listOf(mapOf("handle" to "a")))
+        assertTrue(shows(window, R.string.save_error))
+    }
+
+    @Test
+    fun anEntryThatChangedAsksAgain() {
+        openVault()
+        val window = open(request())
+        isKnown(account("a"))
+        click(window, R.string.save_update)
+        isKnown(account("b", title = "Renamed"), method = "loginUpdate")
+        assertTrue(shows(window, "Renamed"))
+        assertEquals(0, dart.calls.size)
+        assertFalse(app.vaultSaving)
+        click(window, R.string.save_update)
+        assertEquals("b", dart.answer("loginUpdate", "saved")!!["handle"])
+    }
+
+    @Test
+    fun anEntryThatWasDeletedIsSavedAgain() {
+        openVault()
+        val window = open(request())
+        isKnown(account("a", vault = work))
+        click(window, R.string.save_update)
+        dart.answer("loginUpdate", "new")
+        assertFalse(app.vaultSaving)
+        isNew(personal, work)
+        assertTrue(app.vaultSaving)
+        assertEquals("2", dart.answer("loginSave", "saved")!!["vault"])
+        assertTrue(shows(window, "Saved to Work"))
+        assertFalse(app.vaultSaving)
+    }
+
+    /** It shows what is in the vault. */
+    @Test
+    fun theLockHidesTheEntryAndAsksAgain() {
+        openVault()
+        val window = open(request())
+        isKnown(account("a"))
+        dart.tell("open", false)
+        assertFalse(shows(window, "Shop"))
+        assertTrue(shows(window, R.string.save_closed))
+        val back = leave(window)
+        dart.tell("open", true)
+        assertTrue(back())
+        window.start().resume()
+        isKnown(account("b"))
+        assertTrue(shows(window, "Shop"))
+        app.foreground(engine, false)
+        dart.tell("open", false)
+        assertFalse(shows(window, "Shop"))
+        assertTrue(shows(window, R.string.save_locked))
+        // Nobody asked for a window to unlock it.
+        assertNull(shadowOf(window.get()).nextStartedActivity)
+    }
+
+    /** AuthPass keeps a vault with unsaved edits open behind its lock. */
+    @Test
+    fun theLockHidesTheEntryOfAVaultThatStaysOpen() {
+        openVault()
+        val window = open(request())
+        isKnown(account("a"))
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        idle(1)
+        assertFalse(shows(window, "Shop"))
+        assertTrue(shows(window, R.string.save_closed))
+        val back = leave(window)
+        dart.tell("resumeDrafts", dart.lock)
+        assertTrue(back())
+        window.start().resume()
+        isKnown(account("b"))
+        assertTrue(shows(window, "Shop"))
+    }
+
+    @Test
+    fun neverShowsTheEntryIfTheLockCameFirst() {
+        openVault()
+        val window = open(request())
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        idle(1)
+        isKnown(account("a"))
+        assertFalse(shows(window, "Shop"))
+        assertTrue(shows(window, R.string.save_closed))
+    }
+
+    /** The other one can change the entry. */
+    @Test
+    fun anUpdateWaitsForAnotherSaveAndAsksAgain() {
+        openVault()
+        val save = request()
+        val window = open(save)
+        isKnown(account("a"))
+        val other = request(typed(username = "other"))
+        isNew()
+        assertTrue(other.writing)
+        click(window, R.string.save_update)
+        assertTrue(save.waiting)
+        assertTrue(shows(window, R.string.save_saving))
+        dart.answer("loginSave", "saved")
+        isKnown(account("b"))
+        assertTrue(shows(window, "Shop"))
+        click(window, R.string.save_update)
+        assertEquals("b", dart.answer("loginUpdate", "saved")!!["handle"])
     }
 
     @Test
