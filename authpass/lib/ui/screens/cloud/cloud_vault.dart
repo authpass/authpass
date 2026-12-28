@@ -13,10 +13,17 @@ import 'package:path/path.dart' as path;
 class CloudVault {
   CloudVault(AuthPassCloudProvider provider, FileInfo file, AppData appData)
     : source = _sourceOf(provider, file, appData),
-      changedAt = file.updatedAt;
+      changedAt = file.updatedAt,
+      _version = file.versionToken;
 
   final FileSourceCloudStorage source;
   final DateTime changedAt;
+  final String _version;
+
+  /// Whether the copy on this device has all changes. Null if there is none.
+  Future<bool?> isCopyCurrent() async => await source.copySavedAt() == null
+      ? null
+      : await source.loadCopyVersion() == _version;
 
   /// With the id from the last time, so that the copy on this device is
   /// replaced and not joined by another one.

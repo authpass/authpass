@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/cloud_account_code.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
@@ -16,41 +17,69 @@ import 'package:provider/provider.dart';
 
 final _logger = Logger('cloud_account_notice');
 
-/// Tells above the logins that the address of the account at AuthPass Cloud is
-/// going to change, and how to stop that. Every device says so until somebody
-/// answers there. Otherwise it asks for another address if the account can't be
-/// reached by the one it has.
+/// Tells above the logins that the account at AuthPass Cloud is going to be
+/// deleted or to get another address, and how to stop that. Every device says so
+/// until somebody answers there. It can also ask for another address if the
+/// account can't be reached by the one it has.
 class CloudAccountNotice extends StatefulWidget {
   const CloudAccountNotice._({
-    required this.change,
+    super.key,
+    this.deletion,
+    this.change,
     required this.navigation,
   });
 
-  /// Null if there is nothing to say.
-  static CloudAccountNotice? of(
+  /// What waits to happen to the account. Null if there is nothing to say.
+  static CloudAccountNotice? waiting(
     AuthPassCloudBloc bloc,
     AppData appData,
     AppNavigation? navigation,
   ) {
-    if (bloc.tokenStatus != TokenStatus.confirmed) {
-      return null;
-    }
-    final change = bloc.account?.addressChange;
-    if (change != null) {
-      final seenAt = appData.accountChangeSeenAt;
-      if (seenAt == null || change.requestedAt.isAfter(seenAt)) {
-        return CloudAccountNotice._(change: change, navigation: navigation);
-      }
-      return null;
-    }
-    return bloc.hasOwnMailAddress &&
-            appData.dismissedOwnMailAddress != true &&
-            navigation != null
-        ? CloudAccountNotice._(change: null, navigation: navigation)
+    final account = bloc.tokenStatus == TokenStatus.confirmed
+        ? bloc.account
         : null;
+    final deletion = account?.deletion;
+    if (deletion != null &&
+        _isNew(deletion.requestedAt, appData.accountDeletionSeenAt)) {
+      return CloudAccountNotice._(
+        key: const ValueKey(SettingsPage.cloudDelete),
+        deletion: deletion,
+        navigation: navigation,
+      );
+    }
+    final change = account?.addressChange;
+    if (change != null &&
+        _isNew(change.requestedAt, appData.accountChangeSeenAt)) {
+      return CloudAccountNotice._(
+        key: const ValueKey(SettingsPage.cloudAddress),
+        change: change,
+        navigation: navigation,
+      );
+    }
+    return null;
   }
 
-  /// Null if it is about the address which the account has.
+  /// Not just later than [seenAt], which can be about another account.
+  static bool _isNew(DateTime requestedAt, DateTime? seenAt) =>
+      seenAt == null || !requestedAt.isAtSameMomentAs(seenAt);
+
+  /// Null if the account can be reached.
+  static CloudAccountNotice? ownAddress(
+    AuthPassCloudBloc bloc,
+    AppData appData,
+    AppNavigation? navigation,
+  ) =>
+      bloc.tokenStatus == TokenStatus.confirmed &&
+          bloc.account?.addressChange == null &&
+          bloc.account?.deletion == null &&
+          bloc.hasOwnMailAddress &&
+          appData.dismissedOwnMailAddress != true &&
+          navigation != null
+      ? CloudAccountNotice._(navigation: navigation)
+      : null;
+
+  /// Without this and [change] it is about the address which the account has.
+  final AccountDeletion? deletion;
   final EmailChange? change;
 
   /// Leads to the settings. Null if there is no way from here.
@@ -75,100 +104,149 @@ class _CloudAccountNoticeState extends State<CloudAccountNotice> {
       ..showSettingsPage(page);
   }
 
-  Future<void> _stop() async {
+  /// Returns what to say about it, and null if nobody is signed in any more.
+  Future<String?> _keep(AppLocalizations loc) async {
+    final bloc = context.read<AuthPassCloudBloc>();
+    final before = bloc.account;
+    if (widget.deletion != null) {
+      return await bloc.keepAccount().timeout(_timeout) == null
+          ? null
+          : loc.cloudDeleteKept;
+    }
+    return addressKeptText(
+      loc,
+      before,
+      await bloc.keepAddress().timeout(_timeout),
+    );
+  }
+
+  Future<void> _stop({required bool wasAskedHere}) async {
     setState(() => _isStopping = true);
     final loc = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final navigation = widget.navigation;
-    SnackBar message;
+    final isDeletion = widget.deletion != null;
+    SnackBar? message;
     try {
-      final account = await context
-          .read<AuthPassCloudBloc>()
-          .keepAddress()
-          .timeout(_timeout);
-      message = SnackBar(
-        content: Text(
-          [
-            loc.cloudAddressKept(account?.email ?? AppConstants.authPassCloud),
-            loc.cloudAccountLookAtDevices,
-          ].join(CharConstants.space),
-        ),
-        action: navigation == null
-            ? null
-            : SnackBarAction(
-                label: loc.cloudDevicesTitle,
-                // This notice is gone by then.
-                onPressed: () => navigation
-                  ..showSection(AppSection.settings)
-                  ..showSettingsPage(SettingsPage.cloudDevices),
-              ),
-      );
+      final kept = await _keep(loc);
+      if (kept != null) {
+        message = SnackBar(
+          content: Text(
+            [
+              kept,
+              if (!wasAskedHere) ...[loc.cloudAccountLookAtDevices],
+            ].join(CharConstants.space),
+          ),
+          action: navigation == null || wasAskedHere
+              ? null
+              : SnackBarAction(
+                  label: loc.cloudDevicesTitle,
+                  // This notice is gone by then.
+                  onPressed: () => navigation
+                    ..showSection(AppSection.settings)
+                    ..showSettingsPage(SettingsPage.cloudDevices),
+                ),
+        );
+      }
+    } on CloudAccountGoneException {
+      message = SnackBar(content: Text(loc.cloudDeleteKeepLate));
     } catch (error) {
       // Without details, which can have the answer of the server.
-      _logger.warning('Unable to keep the address. ${error.runtimeType}');
-      message = SnackBar(content: Text(loc.cloudAddressKeepFailed));
+      _logger.warning('Unable to stop it. ${error.runtimeType}');
+      message = SnackBar(
+        content: Text(
+          isDeletion ? loc.cloudDeleteKeepFailed : loc.cloudAddressKeepFailed,
+        ),
+      );
     }
-    messenger
-      ..removeCurrentSnackBar()
-      ..showSnackBar(message);
+    if (message != null) {
+      messenger
+        ..removeCurrentSnackBar()
+        ..showSnackBar(message);
+    }
     if (mounted) {
       setState(() => _isStopping = false);
     }
   }
 
-  void _setSeen(DateTime requestedAt) => unawaited(
-    context.read<AppDataBloc>().update(
-      (builder, _) => builder.accountChangeSeenAt = requestedAt.toUtc(),
-    ),
+  void _setSeen() => unawaited(
+    context.read<AppDataBloc>().update((builder, _) {
+      if (widget.deletion case final deletion?) {
+        builder.accountDeletionSeenAt = deletion.requestedAt.toUtc();
+      } else if (widget.change case final change?) {
+        builder.accountChangeSeenAt = change.requestedAt.toUtc();
+      }
+    }),
   );
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final change = widget.change;
-    if (change == null) {
-      return Notice(
-        icon: AppIcons.email,
-        text: loc.cloudAddressOwnNow,
-        dismissText: loc.dismissAutofillSuggestionBannerButton,
-        onDismiss: () => context.read<AppDataBloc>().update(
-          (builder, _) => builder.dismissedOwnMailAddress = true,
-        ),
-        action: TextButton(
-          onPressed: () => _show(SettingsPage.cloudAddress),
-          child: Text(loc.cloudAddressTitle),
-        ),
+    if (widget.deletion case final deletion?) {
+      return _waiting(
+        loc,
+        loc.cloudDeleteNotice(accountDay(context, deletion.closesAt)),
+        system: deletion.system.name,
+        wasAskedHere: deletion.isCurrentDevice,
       );
     }
-    return Notice(
-      icon: AppIcons.user,
-      text: [
+    if (widget.change case final change?) {
+      return _waiting(
+        loc,
         loc.cloudAddressNotice(
           accountDay(context, change.changesAt),
           change.address,
         ),
-        change.isCurrentDevice
-            ? loc.cloudAccountAskedHere
-            : loc.cloudAccountAskedOn(change.system.name),
-        loc.cloudAccountWasIt,
-      ].join(CharConstants.space),
-      action: Wrap(
-        spacing: 8,
-        children: [
-          TextButton(
-            onPressed: _isStopping ? null : _stop,
-            child: Text(loc.cloudAccountStop),
-          ),
-          TextButton(
-            style: TextButton.styleFrom(
-              backgroundColor: Colors.transparent,
-              foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
-            ),
-            onPressed: _isStopping ? null : () => _setSeen(change.requestedAt),
-            child: Text(loc.cloudAccountWasMe),
-          ),
-        ],
+        system: change.system.name,
+        wasAskedHere: change.isCurrentDevice,
+      );
+    }
+    return Notice(
+      icon: AppIcons.email,
+      text: loc.cloudAddressOwnNow,
+      dismissText: loc.dismissAutofillSuggestionBannerButton,
+      onDismiss: () => context.read<AppDataBloc>().update(
+        (builder, _) => builder.dismissedOwnMailAddress = true,
+      ),
+      action: TextButton(
+        onPressed: () => _show(SettingsPage.cloudAddress),
+        child: Text(loc.cloudAddressTitle),
       ),
     );
   }
+
+  Widget _waiting(
+    AppLocalizations loc,
+    String text, {
+    required String system,
+    required bool wasAskedHere,
+  }) => Notice(
+    icon: AppIcons.user,
+    text: [
+      text,
+      wasAskedHere
+          ? loc.cloudAccountAskedHere
+          : loc.cloudAccountAskedOn(system),
+      loc.cloudAccountWasIt,
+    ].join(CharConstants.space),
+    action: Wrap(
+      spacing: 8,
+      children: [
+        TextButton(
+          onPressed: _isStopping
+              ? null
+              : () => _stop(wasAskedHere: wasAskedHere),
+          child: Text(loc.cloudAccountStop),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(
+            backgroundColor: Colors.transparent,
+            foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
+          ),
+          onPressed: _isStopping ? null : _setSeen,
+          child: Text(loc.cloudAccountWasMe),
+        ),
+      ],
+    ),
+  );
 }

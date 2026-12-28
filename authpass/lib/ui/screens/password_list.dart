@@ -1624,19 +1624,27 @@ class _PasswordListContentState extends State<PasswordListContent>
     final setupCard = showSuggestions && widget.layout == MainLayout.phone
         ? setup
         : null;
-    final accountNotice = showSuggestions && !widget.isAutofillSelector
-        ? CloudAccountNotice.of(
-            context.watch<AuthPassCloudBloc>(),
+    final cloud = showSuggestions && !widget.isAutofillSelector
+        ? context.watch<AuthPassCloudBloc>()
+        : null;
+    final accountNotice = cloud == null
+        ? null
+        : CloudAccountNotice.waiting(cloud, widget.appData, widget.navigation);
+    final addressNotice = cloud == null
+        ? null
+        : CloudAccountNotice.ownAddress(
+            cloud,
             widget.appData,
             widget.navigation,
-          )
-        : null;
+          );
     final listPrefix = [
       // One thing at a time, and most of the others need a connection.
       if (accountNotice != null) ...[
         accountNotice,
       ] else if (offlineCopies.isNotEmpty) ...[
         OfflineCopyNotice(copies: offlineCopies),
+      ] else if (addressNotice != null) ...[
+        addressNotice,
       ] else if (setupCard != null) ...[
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),

@@ -20,7 +20,6 @@ import 'package:authpass/ui/screens/settings/cloud_devices_settings.dart';
 import 'package:authpass/ui/widgets/cloud_address.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:authpass/utils/constants.dart';
-import 'package:authpass/utils/dialog_utils.dart';
 import 'package:collection/collection.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,6 +36,7 @@ class CloudAccountSettings extends StatefulWidget {
     required this.onAttachments,
     required this.onDevices,
     required this.onAddress,
+    required this.onDelete,
     this.onMail,
   });
 
@@ -51,6 +51,9 @@ class CloudAccountSettings extends StatefulWidget {
 
   /// Leads to changing the address.
   final VoidCallback onAddress;
+
+  /// Leads to deleting the account.
+  final VoidCallback onDelete;
 
   /// Leads to the mail. Null if there is no way from here.
   final VoidCallback? onMail;
@@ -67,9 +70,6 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
 
   /// Whether the server doesn't accept the sign-in any more.
   bool _hasEnded = false;
-
-  /// Whether somebody opened the page for deleting the account.
-  bool _wasDeleting = false;
 
   /// Null until they are loaded once.
   List<CloudVault>? _vaults;
@@ -96,7 +96,7 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Perhaps back from deleting the account in the browser.
+    // Another device can have changed something meanwhile.
     if (state == AppLifecycleState.resumed && _isSignedIn) {
       _loadAgain();
     }
@@ -178,9 +178,6 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
   Future<void> _forgetSignIn() async {
     setState(() => _hasEnded = true);
     try {
-      if (_wasDeleting) {
-        await _bloc.forgetLastEmail();
-      }
       await _bloc.clearToken();
     } catch (error) {
       _logger.warning('Unable to forget the sign-in. ${error.runtimeType}');
@@ -210,15 +207,6 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
       context,
       rootNavigator: true,
     ).push(CredentialsScreen.route(vault.source));
-  }
-
-  Future<void> _delete() async {
-    _wasDeleting = true;
-    await DialogUtils.openUri(
-      Uri.parse(
-        _bloc.featureFlags.authpassCloudUri!,
-      ).resolve('user/delete'), // NON-NLS
-    );
   }
 
   @override
@@ -297,8 +285,13 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
           titleTextStyle: Theme.of(
             context,
           ).textTheme.bodyLarge?.copyWith(color: colors.error),
-          subtitle: Text(loc.cloudAccountDeleteHow),
-          onTap: _delete,
+          subtitle: switch (_bloc.account?.deletion) {
+            final deletion? => Text(
+              loc.cloudDeleteWaits(accountDay(context, deletion.closesAt)),
+            ),
+            null => null,
+          },
+          onTap: widget.onDelete,
         ),
       ],
     );

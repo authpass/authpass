@@ -234,6 +234,9 @@ enum SettingsPage {
 
   /// Belongs to [cloudAccount].
   cloudAddress,
+
+  /// Belongs to [cloudAccount].
+  cloudDelete,
   help;
 
   /// Where Back leads from [cloudAttachments], if this page was open before.

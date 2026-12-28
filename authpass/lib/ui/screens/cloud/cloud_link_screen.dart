@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/cloud_account_code.dart';
 import 'package:authpass/bloc/cloud_code.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
@@ -10,6 +11,7 @@ import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
+import 'package:authpass/ui/screens/cloud/cloud_deleted_account.dart';
 import 'package:authpass/ui/screens/cloud/cloud_vaults_screen.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:authpass/utils/constants.dart';
@@ -24,6 +26,9 @@ final _logger = Logger('cloud_link_screen');
 enum _Page {
   working,
   signedIn,
+
+  /// The account was deleted.
+  deleted,
   used,
   older,
 
@@ -65,6 +70,7 @@ class _CloudLinkScreenState extends State<CloudLinkScreen> {
   late final _bloc = context.read<AuthPassCloudBloc>();
   var _page = _Page.working;
   String? _email;
+  DeletedCloudAccount? _deleted;
 
   @override
   void initState() {
@@ -84,12 +90,13 @@ class _CloudLinkScreenState extends State<CloudLinkScreen> {
       switch (await _bloc.stateOfLink(widget.link)) {
         case CloudSignInLinkState.waiting:
           _email = _bloc.pendingEmail;
-          await _bloc.signInWithCode(widget.link.code).timeout(_timeout);
-          if (mounted) {
-            context.read<Analytics>().events.trackCloudAuth(
-              CloudAuthAction.authSuccess,
-            );
+          _deleted = await _bloc
+              .signInWithCode(widget.link.code)
+              .timeout(_timeout);
+          if (_deleted != null) {
+            return _Page.deleted;
           }
+          _countSignIn();
           return _Page.signedIn;
         case CloudSignInLinkState.used:
           _email = await _bloc.loadLastEmail();
@@ -109,6 +116,19 @@ class _CloudLinkScreenState extends State<CloudLinkScreen> {
       _logger.warning('Unable to use the link. ${error.runtimeType}');
       return _Page.failed;
     }
+  }
+
+  void _countSignIn() {
+    if (mounted) {
+      context.read<Analytics>().events.trackCloudAuth(
+        CloudAuthAction.authSuccess,
+      );
+    }
+  }
+
+  void _takenBack() {
+    _countSignIn();
+    setState(() => _page = _Page.signedIn);
   }
 
   void _close() => Navigator.of(context).pop();
@@ -171,6 +191,13 @@ class _CloudLinkScreenState extends State<CloudLinkScreen> {
               SetupButton(label: ok, onPressed: _close),
             ],
           ],
+        );
+      case _Page.deleted:
+        return CloudDeletedAccount(
+          account: _deleted!,
+          onTakenBack: _takenBack,
+          onStartAgain: _askAgain,
+          onClose: _close,
         );
       case _Page.used:
         return SetupScaffold(

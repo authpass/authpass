@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/cloud_account_code.dart';
 import 'package:authpass/bloc/cloud_code.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/screens/cloud/account_code_part.dart';
+import 'package:authpass/ui/screens/cloud/cloud_deleted_account.dart';
 import 'package:authpass/ui/screens/cloud/cloud_no_email.dart';
 import 'package:authpass/ui/widgets/code_field.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
@@ -21,7 +23,14 @@ import 'package:simple_form_field_validator/simple_form_field_validator.dart';
 
 final _logger = Logger('cloud_sign_in');
 
-enum _Page { email, link, tooMany }
+enum _Page {
+  email,
+  link,
+  tooMany,
+
+  /// The account was deleted, and can still come back.
+  deleted,
+}
 
 /// The pages for signing in to AuthPass Cloud: the address, and the code from
 /// the email, whose link does the same. A server which doesn't know codes only
@@ -130,6 +139,9 @@ class _CloudSignInState extends State<CloudSignIn>
 
   /// Whether a code is being checked.
   bool _isTrying = false;
+
+  /// What [_Page.deleted] asks about.
+  DeletedCloudAccount? _deleted;
 
   /// From a link which was opened meanwhile.
   String? _nextCode;
@@ -297,9 +309,10 @@ class _CloudSignInState extends State<CloudSignIn>
     });
     final linkId = _code?.linkId;
     Object? failure;
+    DeletedCloudAccount? deleted;
     try {
       // After that this page closes, see [_tokenChanged].
-      await _bloc.signInWithCode(code).timeout(_codeTimeout);
+      deleted = await _bloc.signInWithCode(code).timeout(_codeTimeout);
     } catch (error) {
       // Without details, which can have the code.
       _logger.info('Unable to use the code. ${error.runtimeType}');
@@ -310,6 +323,12 @@ class _CloudSignInState extends State<CloudSignIn>
     }
     final next = _nextCode;
     _nextCode = null;
+    if (deleted != null) {
+      _isTrying = false;
+      _deleted = deleted;
+      _show(_Page.deleted);
+      return;
+    }
     if (_code?.linkId != linkId) {
       // Somebody chose another address meanwhile.
       setState(() => _isTrying = false);
@@ -350,10 +369,11 @@ class _CloudSignInState extends State<CloudSignIn>
     }
     _isSignedIn = true;
     _checkTimer?.cancel();
-    if (_page == _Page.link || _isChecking) {
+    final hasCode = _page == _Page.link || _page == _Page.deleted;
+    if (hasCode || _isChecking) {
       _analytics.events.trackCloudAuth(CloudAuthAction.authSuccess);
     }
-    if (_page == _Page.link) {
+    if (hasCode) {
       widget.onStep?.call(OnboardingStep.cloudLink, OnboardingOutcome.done);
     }
     widget.onSignedIn();
@@ -373,6 +393,7 @@ class _CloudSignInState extends State<CloudSignIn>
           }
         });
       case _Page.tooMany:
+      case _Page.deleted:
         break;
     }
   }
@@ -552,6 +573,11 @@ class _CloudSignInState extends State<CloudSignIn>
         null => _linkPage(loc),
       },
       _Page.tooMany => _tooManyPage(loc),
+      _Page.deleted => CloudDeletedAccount(
+        account: _deleted!,
+        onStartAgain: _useOtherAddress,
+        onClose: widget.onClose,
+      ),
     };
   }
 
