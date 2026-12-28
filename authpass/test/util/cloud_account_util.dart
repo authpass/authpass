@@ -1,0 +1,99 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:authpass/bloc/kdbx/file_content.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
+
+import 'main_app_util.dart';
+import 'test_util.dart';
+
+const fakeCloudEmail = 'alex@example.com';
+
+/// Somebody who can be signed in to AuthPass Cloud.
+class FakeCloudAccount extends FakeMailCloud {
+  FakeCloudAccount({required super.signedIn}) : super(available: true);
+
+  String? email = fakeCloudEmail;
+  bool signOutFails = false;
+
+  /// The address waits for this.
+  Future<void>? emailDelay;
+
+  @override
+  Future<String?> loadAccountEmail() async {
+    await emailDelay;
+    final email = this.email ?? (throw StateError('synthetic'));
+    if (!_knowsEmail) {
+      _knowsEmail = true;
+      notifyListeners();
+    }
+    return email;
+  }
+
+  bool _knowsEmail = false;
+
+  @override
+  Future<void> clearToken() async {
+    if (signOutFails) {
+      throw StateError('synthetic');
+    }
+    signedIn = false;
+  }
+}
+
+/// The vaults which AuthPass Cloud has for a [FakeCloudAccount].
+class FakeCloudVaults extends AuthPassCloudProvider {
+  FakeCloudVaults(FakeCloudAccount account)
+    : super(helper: CloudStorageHelperMock()) {
+    authPassCloudBloc = account;
+  }
+
+  List<FileInfo> vaults = [];
+  Object? error;
+
+  /// The next answers wait for this.
+  Future<void>? delay;
+  int loads = 0;
+
+  void add(String name, DateTime changedAt) => vaults.add(
+    FileInfo(
+      fileToken: 'synthetic ${vaults.length}',
+      versionToken: 'synthetic',
+      name: name,
+      createdAt: changedAt,
+      updatedAt: changedAt,
+      size: 1,
+      readOnly: false,
+    ),
+  );
+
+  @override
+  Future<List<FileInfo>> listVaults() async {
+    loads++;
+    final answer = vaults.toList();
+    await delay;
+    if (error case final error?) {
+      throw error;
+    }
+    return answer;
+  }
+
+  @override
+  Future<SearchResponse> list({CloudStorageEntity? parent}) async =>
+      SearchResponse(
+        (b) => b
+          ..hasMore = false
+          ..results.addAll(vaults.map((vault) => vault.toCloudStorageEntity())),
+      );
+
+  /// What each vault contains. Without it there is no connection.
+  Uint8List? content;
+
+  @override
+  Future<FileContent> loadEntity(CloudStorageEntity file) async => FileContent(
+    content ?? (throw StorageUnreachableException(displayName, 'synthetic')),
+  );
+}

@@ -5823,11 +5823,23 @@ abstract class AppLocalizations {
   /// **'Sign out of AuthPass Cloud?'**
   String get mailSignOutTitle;
 
-  /// Explains what signing out of AuthPass Cloud means. The link comes in an email to the address the user signs in with.
+  /// In the question mailSignOutTitle: what happens to the vaults from AuthPass Cloud. There is a copy of them on the device.
   ///
   /// In en, this message translates to:
-  /// **'Your mail and vaults stay in AuthPass Cloud. To read your mail, or to open and save those vaults on this device, you have to sign in again with a link sent by email.'**
-  String get mailSignOutBody;
+  /// **'Vaults you opened on this device still open. Changes can’t be saved until you sign in again.'**
+  String get cloudSignOutVaults;
+
+  /// In the question mailSignOutTitle, below cloudSignOutVaults, if somebody has email addresses from AuthPass Cloud. Count is how many.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Mail to your AuthPass address keeps arriving.} other{Mail to your {count} AuthPass addresses keeps arriving.}} You see it when you are signed in.'**
+  String cloudSignOutMail(int count);
+
+  /// In place of cloudSignOutMail, if AuthPass couldn’t find out whether somebody has such addresses.
+  ///
+  /// In en, this message translates to:
+  /// **'Mail to your AuthPass addresses keeps arriving, if you have any. You see it when you are signed in.'**
+  String get cloudSignOutMailUnknown;
 
   /// title for error dialog shown when an error occurs while saving
   ///
@@ -8972,6 +8984,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'AuthPass Cloud doesn’t answer the way it should. Try again in a few minutes.'**
   String get cloudVaultsFailed;
+
+  /// In the settings below “AuthPass Cloud” if nobody is signed in, and the button on that page.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get cloudAccountSignIn;
+
+  /// Below the email address of the account at AuthPass Cloud in the settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in'**
+  String get cloudAccountSignedIn;
+
+  /// On the page “AuthPass Cloud” of the settings, if nobody is signed in. The button cloudAccountSignIn follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep your vault in AuthPass Cloud and open it on all your devices. You also get mail addresses for websites.'**
+  String get cloudAccountAbout;
+
+  /// On the page “AuthPass Cloud” of the settings, in place of cloudAccountAbout, if the server ended the sign-in of this device.
+  ///
+  /// In en, this message translates to:
+  /// **'You are not signed in any more. Sign in again to see your account.'**
+  String get cloudAccountEnded;
+
+  /// On the page “AuthPass Cloud” of the settings, in place of the vaults, if there are none.
+  ///
+  /// In en, this message translates to:
+  /// **'No vault in AuthPass Cloud'**
+  String get cloudAccountNoVault;
+
+  /// On the page “AuthPass Cloud” of the settings, in place of the vaults, if AuthPass couldn’t get their list. placeTryAgain follows, and a tap does that.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vaults didn’t load'**
+  String get cloudAccountVaultsFailed;
+
+  /// On the page “AuthPass Cloud” of the settings: how many email addresses somebody has for websites. Leads to the mail.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No mail address yet} =1{1 mail address} other{{count} mail addresses}}'**
+  String cloudAccountAddresses(int count);
+
+  /// Below cloudAccountAddresses: how many mails nobody has read yet.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 new mail} other{{count} new mails}}'**
+  String cloudAccountNewMail(int count);
+
+  /// Last entry on the page “AuthPass Cloud” of the settings. It is the account at AuthPass Cloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the account'**
+  String get cloudAccountDelete;
+
+  /// Below cloudAccountDelete: a tap opens the page where the account can be deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'On a page in your browser'**
+  String get cloudAccountDeleteHow;
 
   /// Title of a page while the vault is being saved in another place.
   ///
