@@ -36,12 +36,14 @@ abstract class ChromeFiles {
   bool canSave(KdbxFile file);
   Future<bool> addWebsite(KdbxEntry entry, String origin);
 
-  /// Returns the new entry only once it is saved.
+  /// Returns the new entry only once it is saved. Asks [isNew] again if this
+  /// loaded a newer version of [file].
   Future<KdbxEntry?> createLogin(
     KdbxFile file, {
     required String origin,
     required String username,
     required String password,
+    required bool Function() isNew,
   });
 
   /// Whether AuthPass can save a new passkey in [file] right now.
@@ -160,6 +162,7 @@ class SampleFiles implements ChromeFiles {
     required String origin,
     required String username,
     required String password,
+    required bool Function() isNew,
   }) async => null;
 
   @override
