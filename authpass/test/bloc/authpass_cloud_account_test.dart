@@ -1092,6 +1092,14 @@ void main() {
         provider.listVaults(),
         throwsA(isA<StorageUnreachableException>()),
       );
+      // Nobody answers.
+      server = null;
+      responses['/filecloud/file'] = Completer<http.Response>().future;
+      provider.listTimeout = const Duration(milliseconds: 10);
+      await expectLater(
+        provider.listVaults(),
+        throwsA(isA<StorageUnreachableException>()),
+      );
     });
   });
 

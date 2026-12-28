@@ -177,12 +177,17 @@ class AuthPassCloudProvider extends CloudStorageProvider
     );
   }
 
+  /// A connection can die while AuthPass is in the background, for example
+  /// while somebody opens the link in the email, and then never answers.
+  @visibleForTesting
+  Duration listTimeout = const Duration(seconds: 20);
+
   /// The vaults of this account. The one which was changed last comes first.
   Future<List<FileInfo>> listVaults() => reach(() async {
     final c = await getClient();
     final list = await _requireSignIn(
       () => c.filecloudFileGet().requireSuccess(),
-    );
+    ).timeout(listTimeout);
     return list.files.sorted((a, b) => b.updatedAt.compareTo(a.updatedAt));
   });
 

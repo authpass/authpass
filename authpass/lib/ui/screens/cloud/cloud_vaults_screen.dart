@@ -19,6 +19,7 @@ import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
+import 'package:authpass/utils/uuid_util.dart';
 import 'package:authpass_cloud_shared/authpass_cloud_shared.dart' show FileInfo;
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -86,6 +87,7 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
   /// With [openSingle], goes on with the only vault there is.
   Future<void> _load({bool openSingle = true}) async {
     final load = ++_loads;
+    _vaults = const [];
     final List<FileInfo> vaults;
     final emailLoading = _loadEmail();
     try {
@@ -105,15 +107,7 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
       _email = email;
       _vaults = [
         for (final vault in vaults) ...[
-          (
-            source: FileSourceCloudStorage(
-              provider: widget.provider,
-              fileInfo: vault.toCloudStorageEntity().toSimpleFileInfo(),
-              databaseName: _nameOf(vault.name),
-              uuid: AppDataBloc.createUuid(),
-            ),
-            changedAt: vault.updatedAt,
-          ),
+          (source: _sourceOf(vault), changedAt: vault.updatedAt),
         ],
       ];
     });
@@ -130,16 +124,36 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
     }
   }
 
+  /// With the id from the last time, so that the copy on this device is
+  /// replaced and not joined by another one.
+  FileSourceCloudStorage _sourceOf(FileInfo vault) {
+    FileSourceCloudStorage withId(String uuid) => FileSourceCloudStorage(
+      provider: widget.provider,
+      fileInfo: vault.toCloudStorageEntity().toSimpleFileInfo(),
+      databaseName: _nameOf(vault.name),
+      uuid: uuid,
+    );
+    final source = withId(
+      UuidUtil.uuidFor('${widget.provider.id}/${vault.fileToken}'), // NON-NLS
+    );
+    return switch (context.read<AppData>().recentFileLike(source)) {
+      final recent? => withId(recent.uuid),
+      null => source,
+    };
+  }
+
   /// Without the ending, which is in the name of the file.
   static String _nameOf(String fileName) =>
       path.extension(fileName).toLowerCase() == AppConstants.kdbxExtension
       ? path.basenameWithoutExtension(fileName)
       : fileName;
 
-  /// Nothing else has to fail because of it.
+  static const _emailTimeout = Duration(seconds: 5);
+
+  /// Nothing else has to fail or wait for long because of it.
   Future<String?> _loadEmail() async {
     try {
-      return await _bloc.loadAccountEmail();
+      return await _bloc.loadAccountEmail().timeout(_emailTimeout);
     } catch (error) {
       // Without details, which can have the address.
       _logger.info('Unable to load the address. ${error.runtimeType}');
@@ -147,7 +161,6 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
     }
   }
 
-  /// If it isn't the [isFirst] time, there is a list already, which can stay.
   Future<void> _failed(Object error, {required bool isFirst}) async {
     if (error is CloudSignInRequiredException) {
       // The server doesn't accept it any more. Otherwise the page for signing
@@ -162,7 +175,7 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
         return;
       }
     }
-    if (!mounted || !isFirst) {
+    if (!mounted) {
       return;
     }
     _isOffline = error is StorageUnreachableException;
@@ -170,7 +183,9 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
       // Without details, which can have the answer of the server.
       _logger.warning('Unable to list the vaults. ${error.runtimeType}');
     }
-    context.read<Analytics>().trackCloudVaults(CloudVaultsFound.failed);
+    if (isFirst) {
+      context.read<Analytics>().trackCloudVaults(CloudVaultsFound.failed);
+    }
     _show(_Page.failed);
   }
 
@@ -218,6 +233,8 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
   /// The list with a menu for sharing and deleting each vault.
   Future<void> _manage() async {
     final navigator = Navigator.of(context);
+    // Somebody can sign out there, or sign in as somebody else.
+    _loads++;
     final chosen = await navigator.push(
       CloudStorageSelector.route(widget.provider, CloudStorageOpenConfig()),
     );
@@ -228,7 +245,7 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
       _show(_Page.signIn);
       return;
     }
-    // One of them can be gone.
+    _show(_Page.loading);
     unawaited(_load(openSingle: false));
     if (chosen != null) {
       await navigator.push(CredentialsScreen.route(chosen.fileSource));
@@ -240,6 +257,10 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
     final loc = AppLocalizations.of(context);
     return switch (_page) {
       _Page.signIn => CloudSignIn(
+        otherWay: SetupTextButton(
+          label: loc.cloudVaultsShared,
+          onPressed: _openShared,
+        ),
         onSignedIn: _signedIn,
         onClose: () => Navigator.of(context).pop(),
       ),
@@ -261,6 +282,7 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
     lead: _isOffline
         ? loc.noConnectionText(widget.provider.displayName)
         : loc.cloudVaultsFailed,
+    actions: [_menu(loc)],
     children: [
       const SizedBox(height: 8),
       SetupButton(
@@ -314,23 +336,31 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
     ],
   );
 
+  void _openShared() => unawaited(
+    ShareCodeInputDialog.show(context, provider: widget.provider),
+  );
+
+  /// What the open page doesn't have a button for.
   Widget _menu(AppLocalizations loc) => PopupMenuButton<VoidCallback>(
     icon: const Icon(AppIcons.more),
     enabled: !_isSigningOut,
     onSelected: (action) => action(),
     itemBuilder: (context) => [
       PopupMenuItem(
-        value: () =>
-            ShareCodeInputDialog.show(this.context, provider: widget.provider),
+        value: _openShared,
         child: Text(loc.cloudVaultsShared),
       ),
-      if (_vaults.isNotEmpty) ...[
-        if (!AndroidPopupSession.isAutofill) ...[
-          PopupMenuItem(
-            value: _manage,
-            child: Text(loc.cloudVaultsManage),
-          ),
-        ],
+      if (_vaults.isNotEmpty && !AndroidPopupSession.isAutofill) ...[
+        PopupMenuItem(
+          value: _create,
+          child: Text(loc.cloudVaultsCreate),
+        ),
+        PopupMenuItem(
+          value: _manage,
+          child: Text(loc.cloudVaultsManage),
+        ),
+      ],
+      if (_vaults.isNotEmpty || _page == _Page.failed) ...[
         PopupMenuItem(
           value: _signOut,
           child: Text(loc.cloudVaultsOtherAddress),

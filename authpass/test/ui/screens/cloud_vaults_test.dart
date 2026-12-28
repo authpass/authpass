@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
+import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui.dart';
+import 'package:authpass/cloud_storage/cloud_storage_ui_authpass_cloud.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/cloud/cloud_sign_in.dart';
@@ -30,9 +32,14 @@ class _Account extends FakeMailCloud {
   String? email = _email;
   bool signOutFails = false;
 
+  /// The address waits for this.
+  Future<void>? emailDelay;
+
   @override
-  Future<String?> loadAccountEmail() async =>
-      email ?? (throw StateError('synthetic'));
+  Future<String?> loadAccountEmail() async {
+    await emailDelay;
+    return email ?? (throw StateError('synthetic'));
+  }
 
   @override
   Future<void> clearToken() async {
@@ -288,19 +295,27 @@ void main() {
     expect(find.text('Personal'), findsOneWidget);
     expect(analytics.cloudVaults, [CloudVaultsFound.several]);
 
-    // An answer from before signing out comes too late.
+    // Somebody can sign in as somebody else there, so nothing stays.
     final answer = Completer<void>();
     cloud.delay = answer.future;
     await choose(tester, loc.cloudVaultsManage);
     await tester.binding.handlePopRoute();
     await settle(tester);
-    await choose(tester, loc.cloudVaultsOtherAddress);
+    expect(find.text(loc.cloudVaultsLoading), findsOneWidget);
+    expect(find.text('Personal'), findsNothing);
+    expect(find.text(_email), findsNothing);
     answer.complete();
+    await settle(tester);
+    expect(find.text('Personal'), findsOneWidget);
+
+    await choose(tester, loc.cloudVaultsManage);
+    account.signedIn = false;
+    await tester.binding.handlePopRoute();
     await settle(tester);
     expect(find.byType(CloudSignIn), findsOneWidget);
   });
 
-  testAt('the list stays if it cannot be loaded again', (tester) async {
+  testAt('says it if the list cannot be loaded again', (tester) async {
     cloud
       ..add('Personal.kdbx', now)
       ..add('Garden club.kdbx', now);
@@ -310,7 +325,62 @@ void main() {
     await tester.binding.handlePopRoute();
     await settle(tester);
     expect(cloud.loads, 2);
-    expect(find.text('Garden club'), findsOneWidget);
+    expect(find.text('Garden club'), findsNothing);
+    expect(find.text(loc.noConnectionTitle), findsOneWidget);
+    // Only the first time counts.
     expect(analytics.cloudVaults, [CloudVaultsFound.several]);
+
+    await choose(tester, loc.cloudVaultsOtherAddress);
+    expect(account.tokenStatus, TokenStatus.none);
+    expect(find.byType(CloudSignIn), findsOneWidget);
+  });
+
+  testAt('a shared vault needs no account', (tester) async {
+    signIn(isSignedIn: false);
+    await show(tester);
+    expect(find.byType(CloudSignIn), findsOneWidget);
+    await tapText(tester, loc.cloudVaultsShared);
+    expect(find.byType(ShareCodeInputDialog), findsOneWidget);
+  });
+
+  testAt('another vault can be created from the menu', (tester) async {
+    cloud
+      ..add('Personal.kdbx', now)
+      ..add('Garden club.kdbx', now);
+    await show(tester);
+    await choose(tester, loc.cloudVaultsCreate);
+    expect(find.byType(CreateFile), findsOneWidget);
+  });
+
+  testAt('the address does not hold up the vaults', (tester) async {
+    account.emailDelay = Completer<void>().future;
+    cloud
+      ..add('Personal.kdbx', now)
+      ..add('Garden club.kdbx', now);
+    await show(tester);
+    await tester.pump(const Duration(seconds: 5));
+    await settle(tester);
+    expect(find.text('Personal'), findsOneWidget);
+    expect(find.text(_email), findsNothing);
+  });
+
+  testAt('a vault keeps its id, so there is only one copy of it', (
+    tester,
+  ) async {
+    cloud.add('Personal.kdbx', now);
+    FileSource opened() => tester
+        .widget<CredentialsScreen>(find.byType(CredentialsScreen))
+        .kdbxFilePath;
+    await show(tester);
+    final first = opened();
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    await choose(tester, loc.cloudVaultsManage);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    await tapText(tester, 'Personal');
+    expect(opened(), isNot(same(first)));
+    expect(opened().uuid, first.uuid);
+    expect(first.uuid, isNot(contains('synthetic')));
   });
 }
