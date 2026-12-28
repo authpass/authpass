@@ -175,6 +175,9 @@ class PasskeyCallerTest {
         assertEquals("mia@example.org", account(" mia@example.org "))
         assertEquals("abcd", account("a\u202Eb\nc\u200Bd"))
         assertEquals(100, account("a".repeat(300)).length)
+        // An invisible tag, and characters which consist of two.
+        assertEquals("ab", account("a\uDB40\uDC41b"))
+        assertEquals("\uD83D\uDD11".repeat(100), account("\uD83D\uDD11".repeat(101)))
         assertEquals("", account(""))
         assertEquals("", newPasskeyAccount("{}"))
         assertEquals("", newPasskeyAccount("no json"))

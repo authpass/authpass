@@ -40,13 +40,17 @@ internal fun newPasskeySite(request: String): String? = try {
  * leave out what could hide or reorder a part of it. */
 internal fun newPasskeyAccount(request: String): String = try {
     JSONObject(request).optJSONObject("user")?.optString("name").orEmpty()
-        .filterNot { it.category in HIDDEN }.take(100).trim()
+        // Not by Char: some invisible characters consist of two.
+        .codePoints().filter { Character.getType(it) !in HIDDEN }.limit(100)
+        .collect(::StringBuilder, StringBuilder::appendCodePoint, StringBuilder::append).toString().trim()
 } catch (_: JSONException) {
     ""
 }
 
 private val HIDDEN = setOf(
-    CharCategory.CONTROL, CharCategory.FORMAT, CharCategory.LINE_SEPARATOR, CharCategory.PARAGRAPH_SEPARATOR)
+    Character.CONTROL, Character.FORMAT, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR,
+    // Half a character.
+    Character.SURROGATE).map { it.toInt() }
 
 internal class PasskeyVault(val id: String, val name: String, val verified: Boolean) {
     companion object {

@@ -2,6 +2,7 @@ package design.codeux.authpass
 
 import android.app.Activity
 import android.app.Dialog
+import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Outline
 import android.graphics.Typeface
@@ -75,8 +76,7 @@ internal class PasskeyVaultSheet(
             }
         }
         // Many vaults, large text or a phone on its side need more space.
-        val page = ScrollView(context).apply {
-            isFillViewport = false
+        val page = SheetPage(context, dp(480)).apply {
             setBackgroundColor(context.getColor(R.color.popup_background))
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -90,9 +90,8 @@ internal class PasskeyVaultSheet(
                     outline.setRoundRect(0, 0, view.width, view.height + dp(28), dp(28).toFloat())
             }
         }
-        val width = minOf(context.resources.displayMetrics.widthPixels, dp(480))
         setContentView(FrameLayout(context).apply {
-            addView(page, FrameLayout.LayoutParams(width, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+            addView(page, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
             // The sheet also fills the space behind the navigation bar.
             setOnApplyWindowInsetsListener { _, insets ->
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
@@ -102,8 +101,11 @@ internal class PasskeyVaultSheet(
             }
             // Beside the sheet, like outside of any other dialog.
             setOnClickListener { cancel() }
-            page.isClickable = true
+            // TalkBack has the button to close it, and would read this as another one.
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         })
+        // Not visible. TalkBack says it when the sheet opens.
+        setTitle(R.string.passkey_choose_database)
         window!!.apply {
             setDecorFitsSystemWindows(false)
             setLayout(MATCH_PARENT, MATCH_PARENT)
@@ -142,4 +144,13 @@ internal class PasskeyVaultSheet(
             filterTouchesWhenObscured = true
             setOnClickListener { choose() }
         }
+}
+
+/** At most [maxWidth] wide, also after the phone was turned. The activity stays
+ * then, and the sheet with it. */
+private class SheetPage(context: Context, private val maxWidth: Int) : ScrollView(context) {
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = minOf(MeasureSpec.getSize(widthMeasureSpec), maxWidth)
+        super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), heightMeasureSpec)
+    }
 }

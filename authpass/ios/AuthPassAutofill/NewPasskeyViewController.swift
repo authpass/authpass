@@ -39,7 +39,7 @@ final class NewPasskeyViewController: AutofillPage {
   /// None is chosen in advance: that one could be wrong without being noticed.
   private var vaults: [AutofillVaultStore.VaultStatus] = []
   private var state = State.choosing(nil) {
-    didSet { showState() }
+    didSet { showState(after: oldValue) }
   }
   private var isFinished = false
   private var work: Task<Void, Never>?
@@ -222,13 +222,18 @@ final class NewPasskeyViewController: AutofillPage {
     }
   }
 
-  private func showState() {
+  private func showState(after last: State) {
     content.arrangedSubviews.forEach { $0.removeFromSuperview() }
     switch state {
     case .choosing(let problem):
-      showVaults(problem: problem)
+      // Back from Face ID.
+      if case .creating(let vault) = last {
+        showVaults(problem: problem, toRead: vault)
+      } else {
+        showVaults(problem: problem)
+      }
     case .creating(let vault):
-      showVaults(creatingIn: vault)
+      showVaults(creatingIn: vault, toRead: vault)
     case .stopped(let text):
       let box = problemBox(text)
       content.addArrangedSubview(box)
@@ -238,8 +243,11 @@ final class NewPasskeyViewController: AutofillPage {
     }
   }
 
+  /// The buttons are new each time, so VoiceOver has to be told where to go on:
+  /// with the problem, or else with the button of `current`.
   private func showVaults(
-    problem: Problem? = nil, creatingIn busy: AutofillVaultStore.VaultStatus? = nil
+    problem: Problem? = nil, creatingIn busy: AutofillVaultStore.VaultStatus? = nil,
+    toRead current: AutofillVaultStore.VaultStatus? = nil
   ) {
     if vaults.count > 1 {
       let question = UILabel(
@@ -264,8 +272,11 @@ final class NewPasskeyViewController: AutofillPage {
         [weak self] in self?.choose(only)
       }
       button.configuration?.showsActivityIndicator = busy != nil
-      button.isUserInteractionEnabled = busy == nil
+      setEnabled(button, busy == nil)
       content.addArrangedSubview(button)
+      if toRead == nil, current != nil {
+        toRead = button
+      }
     } else {
       for vault in vaults {
         let isBusy = busy?.fileUuid == vault.fileUuid
@@ -273,10 +284,10 @@ final class NewPasskeyViewController: AutofillPage {
         let button = VaultButton(vault.name, problem: failed, isBusy: isBusy) {
           [weak self] in self?.choose(vault)
         }
-        button.isUserInteractionEnabled = busy == nil
+        setEnabled(button, busy == nil)
         button.alpha = busy == nil || isBusy ? 1 : 0.5
         content.addArrangedSubview(button)
-        if failed != nil {
+        if failed != nil || (toRead == nil && current?.fileUuid == vault.fileUuid) {
           toRead = button
         }
       }
@@ -284,6 +295,12 @@ final class NewPasskeyViewController: AutofillPage {
     if let toRead {
       UIAccessibility.post(notification: .layoutChanged, argument: toRead)
     }
+  }
+
+  /// Not `isEnabled`, which would also turn the button gray.
+  private func setEnabled(_ button: UIButton, _ isEnabled: Bool) {
+    button.isUserInteractionEnabled = isEnabled
+    button.accessibilityTraits = isEnabled ? .button : [.button, .notEnabled]
   }
 
   private func problemBox(_ text: String) -> UIView {
@@ -319,6 +336,8 @@ private final class VaultButton: UIButton {
     look.contentInsets = .init(top: 13, leading: 16, bottom: 13, trailing: 44)
     self.init(configuration: look, primaryAction: UIAction { _ in action() })
     contentHorizontalAlignment = .leading
+    accessibilityLabel = name
+    accessibilityValue = problem
     accessibilityHint = autofillText("VaultHint")
 
     let arrow = UIImageView(image: UIImage(systemName: "chevron.forward"))

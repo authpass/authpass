@@ -75,10 +75,13 @@ final class KeyView: UIView {
       self.layer.addSublayer(layer)
     }
     let ratio = Self.drawing.width / Self.drawing.height
-    NSLayoutConstraint.activate([
+    let size = [
       heightAnchor.constraint(equalToConstant: height),
       widthAnchor.constraint(equalToConstant: height * ratio),
-    ])
+    ]
+    // A stack view hides a view by making its size zero.
+    size.forEach { $0.priority = .required - 1 }
+    NSLayoutConstraint.activate(size)
   }
 
   required init?(coder: NSCoder) {

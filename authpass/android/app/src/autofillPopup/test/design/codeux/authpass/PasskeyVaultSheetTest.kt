@@ -2,10 +2,12 @@ package design.codeux.authpass
 
 import android.app.Activity
 import android.os.Looper
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.ImageButton
+import android.widget.ScrollView
 import android.widget.TextView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -54,6 +56,44 @@ class PasskeyVaultSheetTest {
         sheet().views.single { it is ImageButton }.performClick()
         shadowOf(Looper.getMainLooper()).idle()
         assertEquals(null, chosen)
+        assertTrue(activity.isFinishing)
+    }
+
+    private fun PasskeyVaultSheet.layOut(width: Int, height: Int) = window!!.decorView.run {
+        measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+        layout(0, 0, width, height)
+    }
+
+    private fun PasskeyVaultSheet.tapAt(x: Int, y: Int) {
+        listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP).forEach {
+            window!!.decorView.dispatchTouchEvent(MotionEvent.obtain(0, 0, it, x.toFloat(), y.toFloat(), 0))
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    @Test
+    fun fitsAfterTurningThePhone() {
+        val sheet = sheet()
+        val page = sheet.views.single { it is ScrollView }
+        sheet.layOut(1600, 800)
+        assertEquals(960, page.width)
+        assertEquals(320, page.left)
+        sheet.layOut(800, 1600)
+        assertEquals(800, page.width)
+        assertEquals(0, page.left)
+    }
+
+    @Test
+    fun onlyATapBesideTheSheetCancels() {
+        val sheet = sheet()
+        sheet.layOut(800, 1600)
+        val page = sheet.views.single { it is ScrollView }
+        assertTrue(page.top > 20)
+        sheet.tapAt(400, page.top + 10)
+        assertTrue(sheet.isShowing)
+        sheet.tapAt(400, 10)
+        assertFalse(sheet.isShowing)
         assertTrue(activity.isFinishing)
     }
 
