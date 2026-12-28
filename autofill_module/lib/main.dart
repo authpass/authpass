@@ -161,7 +161,7 @@ class AutofillVaultService {
           (entry) => {
             'uuid': entry.uuid.uuid,
             'label': entry.label,
-            'username': entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
+            'username': entry.shownUsername,
             'url': entry.getString(KdbxKeyCommon.URL)?.getText(),
           },
         )
@@ -365,20 +365,24 @@ class AutofillVaultService {
     'fileName': candidate.fileName,
     'uuid': candidate.entry.uuid.uuid,
     'label': candidate.entry.label,
-    'username': candidate.entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
+    'username': candidate.entry.shownUsername,
+    // The window must not say that there is none.
+    if (candidate.entry.hasHiddenUsername) ...{'usernameHidden': true},
     'quality': _matcher.matchBest(requests, candidate.entry.autofillUrls)?.name,
   };
+
+  List<String> _words(String query) => query
+      .toLowerCase()
+      .split(RegExp(r'\s+'))
+      .where((word) => word.isNotEmpty)
+      .toList();
 
   /// Entries containing every word of the query, those for this site first.
   ///
   /// For a person looking for an entry that does not match the site, or an app
   /// that does not say who it is. An empty query lists everything.
   List<Map<String, Object?>> _searchEntries(Map<String, Object?> args) {
-    final words = (args['query']! as String)
-        .toLowerCase()
-        .split(RegExp(r'\s+'))
-        .where((word) => word.isNotEmpty)
-        .toList();
+    final words = _words(args['query']! as String);
     final limit = args['limit'] as int? ?? 200;
     final requests = _requests(args);
 
@@ -442,20 +446,33 @@ class AutofillVaultService {
   }
 
   /// The passkeys that can answer this sign-in, without anything secret.
-  List<Map<String, Object?>> _matchPasskeys(Map<String, Object?> args) => [
-    for (final (candidate, passkey) in _passkeys(args)) ...[
-      {
+  List<Map<String, Object?>> _matchPasskeys(Map<String, Object?> args) {
+    final words = _words(args['query'] as String? ?? '');
+    final rows = <Map<String, Object?>>[];
+    for (final (candidate, passkey) in _passkeys(args)) {
+      // Search the account here so a hidden name never crosses the channel.
+      final entry = candidate.entry;
+      if (words.isNotEmpty) {
+        final account = passkey.username.isNotEmpty
+            ? passkey.username
+            : entry.getString(KdbxKeyCommon.USER_NAME)?.getText() ?? '';
+        final text = '${entry.label ?? ''}\n$account'.toLowerCase();
+        if (!words.every(text.contains)) {
+          continue;
+        }
+      }
+      rows.add({
         'fileUuid': candidate.fileUuid,
         'fileName': candidate.fileName,
-        'uuid': candidate.entry.uuid.uuid,
-        'label': candidate.entry.label,
-        'username': passkey.username.isNotEmpty
-            ? passkey.username
-            : candidate.entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
+        'uuid': entry.uuid.uuid,
+        'label': entry.label,
+        'username': KdbxPasskey.shownUsername(entry),
+        if (KdbxPasskey.hasHiddenUsername(entry)) ...{'usernameHidden': true},
         'credentialId': passkey.credentialId,
-      },
-    ],
-  ];
+      });
+    }
+    return rows;
+  }
 
   /// Signs in with the passkey of one entry.
   ///
@@ -531,11 +548,13 @@ class AutofillVaultService {
         if (!request.isSameAccount(passkey)) {
           continue;
         }
-        if (!KdbxPasskey.isRetry(
-          candidate.entry,
-          origin: _createdAt,
-          now: DateTime.now(),
-        )) {
+        // AutoFill rule: passkey-retry (docs/autofill/rules.md)
+        if (candidate.fileUuid != args['fileUuid'] ||
+            !KdbxPasskey.isRetry(
+              candidate.entry,
+              origin: _createdAt,
+              now: DateTime.now(),
+            )) {
           throw PlatformException(code: AutofillErrors.exists);
         }
         return await _created(passkey, candidate.fileUuid, candidate.entry);
@@ -573,7 +592,10 @@ class AutofillVaultService {
   ) async => {
     'fileUuid': fileUuid,
     'uuid': entry.uuid.uuid,
-    'username': passkey.username,
+    'username': KdbxPasskey.suggestionName(
+      entry,
+      fallback: entry.shownTitle ?? passkey.relyingParty,
+    ),
     'credentialId': passkey.credentialId,
     'attestationObject': (await passkey.register(
       userVerified: true,

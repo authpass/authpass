@@ -134,7 +134,8 @@ private extension EntryRow {
   var details: String {
     let parts = [
       id.isPasskey ? autofillText("Passkey") : nil,
-      username.isEmpty ? autofillText("NoUserName") : username,
+      // Say nothing about a hidden one, above all not that there is none.
+      isUsernameHidden ? nil : username.isEmpty ? autofillText("NoUserName") : username,
       // Two databases can hold entries that look the same otherwise.
       database,
     ]

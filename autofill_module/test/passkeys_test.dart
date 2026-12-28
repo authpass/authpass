@@ -57,7 +57,8 @@ void main() {
 
   final waiting = <Map<String, Object?>>[];
 
-  Future<void> open() async {
+  /// With [second], an empty vault is open too.
+  Future<void> open({bool second = false}) async {
     final path = '${tmp.path}/vault.kdbx';
     File(path).writeAsBytesSync(await vault.save());
     final credentials = vault.transformedKeyCredentials!;
@@ -71,6 +72,15 @@ void main() {
           'kdfFingerprint': credentials.kdfFingerprint,
           'waiting': waiting,
         },
+        if (second) ...[
+          {
+            'fileUuid': 'two',
+            'name': 'Shared',
+            'path': path,
+            'transformedKey': Uint8List.fromList(credentials.transformedKey),
+            'kdfFingerprint': credentials.kdfFingerprint,
+          },
+        ],
       ],
     });
   }
@@ -182,6 +192,65 @@ void main() {
     for (final rpId in ['', 'com', 'EXAMPLE.com', 'www.example.com']) {
       expect(await match(rpId), isEmpty, reason: rpId);
     }
+  });
+
+  test('a protected username is filled, but never listed', () async {
+    final hidden = ProtectedValue.fromString('hidden');
+    final entry = add('Shop', passkey(1))
+      ..setString(KdbxPasskey.username, hidden)
+      ..setString(KdbxKeyCommon.USER_NAME, hidden)
+      ..setString(KdbxKeyCommon.URL, PlainValue('https://example.com'))
+      ..setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString('made up'));
+    await open();
+    final requests = {
+      'identifiers': ['example.com'],
+    };
+    for (final rows in [
+      await match('example.com'),
+      await call('matchEntries', requests),
+      await call('searchEntries', {...requests, 'query': 'shop'}),
+      await call('searchEntries', {...requests, 'query': 'hidden'}),
+      await call('searchEntries', {'query': ''}),
+    ]) {
+      final row = (rows! as List<Object?>).single! as Map<Object?, Object?>;
+      expect(row['label'], 'Shop');
+      expect(row['username'], isNull);
+      expect(row['usernameHidden'], isTrue);
+    }
+    final filled = await call('fillEntry', {
+      ...requests,
+      'fileUuid': 'one',
+      'uuid': entry.uuid.uuid,
+    });
+    expect(filled, {'username': 'hidden', 'password': 'made up'});
+  });
+
+  test('search finds protected passkey names without returning them', () async {
+    add('Shop', passkey(1))
+      ..setString(KdbxPasskey.username, ProtectedValue.fromString('private'))
+      ..setString(KdbxPasskey.legacyUsername, ProtectedValue.fromString('old'));
+    add(
+      'Shop',
+      passkey(2, name: ''),
+    ).setString(KdbxKeyCommon.USER_NAME, ProtectedValue.fromString('fallback'));
+    add('Shop', passkey(3, site: 'other.example', name: 'old'));
+    await open();
+
+    Future<Object?> search(String query) => call('matchPasskeys', {
+      'rpId': 'example.com',
+      'allowed': <Object?>[],
+      'query': query,
+    });
+
+    for (final (query, id) in [('OLD shop', 1), ('fallback', 2)]) {
+      final rows = await search(query) as List<Object?>;
+      final row = rows.single! as Map<Object?, Object?>;
+      expect(row['credentialId'], passkey(id).credentialId);
+      expect(row['username'], isNull);
+      expect(row['usernameHidden'], isTrue);
+    }
+    expect(await search('private'), isEmpty);
+    expect(await search('old missing'), isEmpty);
   });
 
   test('a list of the site limits what is offered and signed', () async {
@@ -313,6 +382,43 @@ void main() {
     expect(again['sealed'], isNull);
     // Another account gets its own.
     expect((await create(userHandle: [8]))['sealed'], isNotNull);
+  });
+
+  test('a retry keeps a protected name out of iOS suggestions', () async {
+    await open();
+    final first = await create();
+    final sealed = await WaitingPasskey.open(
+      first['sealed']! as Uint8List,
+      secret: secret,
+    );
+    final entry = add('Shop');
+    WaitingPasskey.copy(sealed, entry);
+    final hidden = ProtectedValue.fromString('hidden');
+    entry
+      ..setString(KdbxPasskey.username, hidden)
+      ..setString(KdbxKeyCommon.USER_NAME, hidden)
+      ..setString(KdbxKeyCommon.TITLE, PlainValue('Shop'));
+    await open();
+    final retry = await create();
+    expect(retry['sealed'], isNull);
+    expect(retry['credentialId'], first['credentialId']);
+    expect(retry['username'], 'Shop');
+
+    entry.setString(KdbxKeyCommon.TITLE, hidden);
+    await open();
+    expect((await create())['username'], 'example.com');
+  });
+
+  test('trying again in another vault says that it exists', () async {
+    await open(second: true);
+    final first = await create();
+    store(first);
+    await open(second: true);
+    await expectLater(
+      create(vault: 'two'),
+      throwsOnlyCode(AutofillErrors.exists),
+    );
+    expect((await create())['credentialId'], first['credentialId']);
   });
 
   test('refuses what is known, not supported or not open', () async {

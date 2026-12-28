@@ -114,6 +114,7 @@ void main() {
   test('lists the vaults that can store a passkey for this Mac', () async {
     expect(await vaults(), {
       'isOpen': true,
+      'choose': false,
       'vaults': [
         {'id': vault, 'name': 'Personal'},
       ],
@@ -123,14 +124,53 @@ void main() {
 
     // The extension could not sign in with a passkey in a vault without a copy.
     mirror.uuids = {};
-    expect(await vaults(), {'isOpen': true, 'vaults': isEmpty});
+    expect(await vaults(), {
+      'isOpen': true,
+      'choose': false,
+      'vaults': isEmpty,
+    });
     open(enabled: false);
-    expect(await vaults(), {'isOpen': true, 'vaults': isEmpty});
+    expect(await vaults(), {
+      'isOpen': true,
+      'choose': false,
+      'vaults': isEmpty,
+    });
     open();
     when(bloc.canAddSavedEntry(any)).thenReturn(false);
-    expect(await vaults(), {'isOpen': true, 'vaults': isEmpty});
+    expect(await vaults(), {
+      'isOpen': true,
+      'choose': false,
+      'vaults': isEmpty,
+    });
     when(bloc.openedFiles).thenReturn(OpenedKdbxFiles({}));
-    expect(await vaults(), {'isOpen': false, 'vaults': isEmpty});
+    expect(await vaults(), {
+      'isOpen': false,
+      'choose': false,
+      'vaults': isEmpty,
+    });
+  });
+
+  test('asks if the only vault left may be the wrong one', () async {
+    final personal = bloc.openedFiles.values.single;
+    file = TestUtil().createFile();
+    open();
+    final shared = bloc.openedFiles.values.single;
+    // Two sources need two addresses.
+    final files = {
+      FileSourceUrl(Uri.parse('https://one.example/'), uuid: 'one'): personal,
+      FileSourceUrl(Uri.parse('https://two.example/'), uuid: 'two'): shared,
+    };
+    when(bloc.openedFiles).thenReturn(OpenedKdbxFiles(files));
+    when(bloc.fileForKdbxFile(personal.kdbxFile)).thenReturn(personal);
+    when(bloc.fileForKdbxFile(shared.kdbxFile)).thenReturn(shared);
+    when(bloc.canAddSavedEntry(personal.kdbxFile)).thenReturn(false);
+    expect(await vaults(), {
+      'isOpen': true,
+      'choose': true,
+      'vaults': [
+        {'id': vault, 'name': 'Personal'},
+      ],
+    });
   });
 
   test('stores a passkey and answers for the site', () async {
