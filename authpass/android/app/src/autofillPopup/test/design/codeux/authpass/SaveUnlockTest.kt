@@ -3,6 +3,7 @@ package design.codeux.authpass
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
@@ -21,6 +22,7 @@ import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -36,6 +38,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
+import org.robolectric.util.ReflectionHelpers
 
 private const val SECRET = "synthetic"
 
@@ -139,6 +142,11 @@ class SaveUnlockTest {
         assertEquals(0, intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK)
         assertNull(intent.extras)
         below.pause()
+        // Robolectric doesn't read enableOnBackInvokedCallback from the manifest.
+        if (Build.VERSION.SDK_INT >= 33) {
+            ReflectionHelpers.callInstanceMethod<Unit>(app.applicationInfo, "setEnableOnBackInvokedCallback",
+                ReflectionHelpers.ClassParameter.from(Boolean::class.javaPrimitiveType, true))
+        }
         val window = Robolectric.buildActivity(TestedWindow::class.java, intent).setup()
         below.stop()
         return window
@@ -301,6 +309,29 @@ class SaveUnlockTest {
         assertTrue(shows("Saved to Work"))
     }
 
+    /** Back is ignored during a write, but has to work for the list of vaults. */
+    @Test
+    fun backWorksAgainAfterAFailedWrite() {
+        val above = above(open(request()))
+        val before = topBack(above)
+        above.get().unlock()
+        dart.isNew(personal)
+        assertFalse(above.get().back)
+        if (Build.VERSION.SDK_INT >= 33) assertNotSame(before, topBack(above))
+        dart.answer("loginSave", "failed", "message" to "reason")
+        click(R.string.save_other_vault)
+        assertNull(question)
+        assertTrue(above.get().back)
+        assertSame(before, topBack(above))
+    }
+
+    /** What Android calls for Back since Android 13. */
+    private fun topBack(window: ActivityController<TestedWindow>): Any? {
+        if (Build.VERSION.SDK_INT < 33) return null
+        val dispatcher: Any = ReflectionHelpers.getField(window.get().onBackInvokedDispatcher, "mActualDispatcher")
+        return ReflectionHelpers.callInstanceMethod(dispatcher, "getTopCallback")
+    }
+
     @Test
     fun givingUpClosesBothWindows() {
         val save = request(username = null)
@@ -426,7 +457,8 @@ class SaveUnlockTest {
         dart.calls.clear()
         above.get().lock()
         leave(above, below)
-        dart.reply(late, "new", "vaults" to listOf(personal))
+        // Asking would name them.
+        dart.reply(late, "new", "vaults" to listOf(personal, work))
         assertEquals(0, dart.calls.size)
         assertTrue(shows(below, R.string.save_locked))
     }
@@ -467,6 +499,24 @@ class SaveUnlockTest {
         authPass.isNew(personal)
         assertEquals(0, authPass.calls.size)
         assertTrue(save.step is SaveStep.AskVault)
+    }
+
+    /** Both can be on the screen at once. */
+    @Test
+    fun authPassNeverInterruptsSomebodyWhoTypesAMasterPassword() {
+        startAuthPass()
+        val save = request()
+        val above = above(open(save))
+        app.foreground(authPass.engine, true)
+        authPass.tell("open", true)
+        assertFalse(above.get().isFinishing)
+        assertNull(shadowOf(app).nextStartedActivity)
+        above.get().unlock()
+        assertTrue(above.get().isFinishing)
+        assertEquals(0, dart.calls.size)
+        authPass.isNew(personal)
+        authPass.answer("loginSave", "saved")
+        assertTrue(save.step is SaveStep.Done)
     }
 
     private fun writeWhileAuthPassOpens(): PendingSave {

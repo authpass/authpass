@@ -323,12 +323,13 @@ saves at once, a passkey in between, a marker without a save.
   `SaveActivity.kt`. A Dart test compares the first two.
 - `loginCheck` also returns the vaults, so there is no `loginVaults`. `loginTexts` gets
   only the texts, for a form without a usable password.
-- **Until number 5** a closed or locked vault is a failure: "Open AuthPass and unlock
-  your vault. This window then comes back." The list of several open vaults is there.
+- Number 4 alone can't open a vault. [Number 5](#5-closed-and-several-vaults) adds that.
 - **Until number 6** an account with another password is a failure without "Try again".
   The password can be copied.
-- Losses are reported in the app and in the next save window. The search and the
-  unlock windows don't report them yet. Decide in number 5 whether they need to.
+- Losses are reported in the app and in the next save window, also on top of a vault
+  that this window unlocked. The search and the unlock window for passkeys don't report
+  them. Whoever fills a login there wants to go on, and the marker stays until one of
+  the others has shown it.
 - If the login turns out to be saved already, that counts as saved, also for the marker.
 - A window that Android removed can come back for two minutes. After that the login
   counts as lost, unless it is being written.
@@ -387,6 +388,45 @@ share a task. These fixes weren't tried on a phone.
 
 Tests: Android 12 and 14 in Robolectric, the lock in the middle of a question and of a
 write, several vaults, none that can be written, AuthPass opened during the save.
+
+**As built.** `SaveUnlockActivity.kt` is the window, `IdleLock` its lock. `SavePanel.kt`
+draws the questions for both windows. `RequestUnlockScreen` has a second kind, `login`.
+
+- `SaveActivity` opens the unlock window by itself, but only once after the user did
+  something. Whoever leaves it finds "Unlock your vault to save this login." with
+  "Unlock" and "Copy password".
+- The questions and "Saved" are on top of the unlock window, because its vault is open
+  only as long as the window.
+- "Open AuthPass and unlock your vault" is left for the cases where nobody else may
+  write: AuthPass holds a locked vault with unsaved edits, or is open twice.
+- When it locks, a question disappears, because it can name the vaults. A reason for a
+  failure and "Saved" stay. A half-typed username stays too.
+- Before `loginCheck` answers, it loads the current version of every open vault. An old
+  copy never decides: if the login is only found there, it says that it couldn't load
+  the vault.
+- "Another vault" shows the list if several are open. Otherwise the user can open one
+  more, and then has to choose.
+- AuthPass opened a vault during the write: "Saved" appears after AuthPass has checked.
+  If only other vaults are open there, nothing can overwrite the login, so it counts as
+  saved. If AuthPass can't answer, the login is reported as not saved. That is careful,
+  because it can be saved after all.
+- If AuthPass opens a vault earlier, the unlock window closes as soon as somebody
+  unlocked a vault there or answers, and the login is saved through AuthPass.
+- Android ends the unlock window during a write: after ten seconds the login counts as
+  not saved, with "Try again".
+
+Limits:
+
+- The texts before the first vault is open are English, as they come from `build.gradle`.
+- If a storage needs a new sign-in, the window only says that it couldn't load the
+  vault. The user has to open AuthPass for that.
+- Every save unlocks its own vault. Two saves ask twice for the master password.
+
+**Tested** in Robolectric for Android 12 and 14 with the real windows, but without
+Flutter, and in Dart with a made-up storage. Each rule was removed once, and a test
+failed. **Nothing of number 5 was tried on a phone.** Try there: unlocking with the
+master password and with Quick Unlock, the keyboard in the question on top of the unlock
+window, a file picker in it, a cloud vault, several vaults, and the lock.
 
 ## 6. Update a password
 
@@ -462,7 +502,7 @@ the keyboard:
 
 **Untested: Android 12 on a device.** Herbert decided on 2026-12-27 to skip these
 tests, on a phone and on an emulator. Android 12 stays supported. Robolectric tests
-for it stay part of the numbers above; so far there is one, for number 2. They can't show:
+for it stay part of the numbers above. They can't show:
 
 - how the save window opens there. How Android starts it was only read in the current
   source, not in that of 12 to 14

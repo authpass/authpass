@@ -122,7 +122,7 @@ open class SaveUnlockActivity : VaultUnlockActivity() {
 
     override fun endSaving() {
         super.endSaving()
-        if (locksLater) finish() else idle.check()
+        if (locksLater) finish()
     }
 
     override fun onUserInteraction() {
