@@ -8,6 +8,7 @@ import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/webdav/webdav_models.dart';
+import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:http/http.dart';
 import 'package:http_auth/http_auth.dart';
@@ -292,18 +293,31 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
   @override
   Future<SearchResponse> list({CloudStorageEntity? parent}) async {
     final client = await requireAuthenticatedClient();
-    return propFind(client, parent);
+    try {
+      return await propFind(client, parent);
+    } on AuthenticationException {
+      throw _signInRequired();
+    }
   }
+
+  StorageSignInRequiredException _signInRequired() =>
+      StorageSignInRequiredException('Please sign in to WebDAV again.');
 
   @override
   Future<FileContent> loadEntity(CloudStorageEntity file) async {
     final client = await requireAuthenticatedClient();
     final uri = _uriForEntity(client, file);
     final response = await client.get(uri);
+    if (response.statusCode == HttpStatus.unauthorized) {
+      throw _signInRequired();
+    }
     if (response.statusCode == HttpStatus.notFound) {
       throw LoadFileNotFoundException(
         'File was not found on webdav server. $uri',
       );
+    }
+    if (isServerErrorStatus(response.statusCode)) {
+      throw StorageServerException(response.statusCode);
     }
     if (response.statusCode ~/ 100 != 2) {
       throw LoadFileException(
@@ -350,6 +364,9 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
     }
     request.bodyBytes = bytes;
     final response = await client.send(request);
+    if (response.statusCode == HttpStatus.unauthorized) {
+      throw _signInRequired();
+    }
     await _expectSuccessResponse(response);
     final etag =
         response.headers[HttpHeaders.etagHeader] ??

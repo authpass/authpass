@@ -8,4 +8,8 @@ class UuidUtil {
   static final _uuid = Uuid(goptions: GlobalOptions(CryptoRNG()));
 
   static String createUuid() => _uuid.v4();
+
+  /// Always the same for the same [name], which it doesn't reveal.
+  static String uuidFor(@NonNls String name) =>
+      _uuid.v5(Namespace.url.value, name);
 }

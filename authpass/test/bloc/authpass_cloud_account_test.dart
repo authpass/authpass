@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/env/_base.dart';
@@ -897,6 +898,17 @@ void main() {
         throwsA(isA<CloudSignInRequiredException>()),
       );
 
+      // So the copy opens, and says that somebody has to sign in.
+      Future<OfflineReason?> problem() => FileSourceCloudStorage(
+        provider: provider,
+        fileInfo: entity.toSimpleFileInfo(),
+        uuid: 'synthetic',
+      ).load().drain<OfflineReason?>().catchError(OfflineReason.of);
+      expect(await problem(), OfflineReason.noAccess);
+      respond = () => http.Response('', 503);
+      expect(await problem(), OfflineReason.serverTrouble);
+      respond = () => http.Response('', 404);
+
       // The file is really gone, or nobody knows better.
       for (final status in [
         http.Response(
@@ -913,6 +925,31 @@ void main() {
         );
       }
     });
+  });
+
+  test('signing in again forgets a sign-in the server refuses', () async {
+    for (final (status, stays) in [(401, false), (503, true)]) {
+      storedToken = token(confirmed: true);
+      responses['/email/status'] = http.Response('', status);
+      await withBloc((bloc) async {
+        final provider = AuthPassCloudProvider(helper: CloudStorageHelperMock())
+          ..authPassCloudBloc = bloc;
+        await bloc.loadAccountEmail();
+        var asked = 0;
+        // Somebody closes the screen without signing in.
+        final signedIn = await provider
+            .startAuth<
+              DummyUserAuthenticationPromptResult,
+              AuthPassCloudAuthPromptData
+            >((prompt) async {
+              asked++;
+              expect(provider.isAuthenticated, stays);
+              prompt.result(null);
+            });
+        expect(asked, 1);
+        expect(signedIn, stays);
+      });
+    }
   });
 
   group('an attachment', () {
@@ -1048,6 +1085,58 @@ void main() {
         );
         expect(requests, isEmpty);
       });
+    });
+  });
+
+  test('lists the vaults, the last changed one first', () async {
+    storedToken = token(confirmed: true);
+    await withBloc((bloc) async {
+      final provider = AuthPassCloudProvider(helper: CloudStorageHelperMock())
+        ..authPassCloudBloc = bloc;
+      Map<String, Object> vault(String name, String updatedAt) => {
+        'fileToken': 'synthetic',
+        'versionToken': 'synthetic',
+        'name': name,
+        'createdAt': '2026-01-01T00:00:00.000Z',
+        'updatedAt': updatedAt,
+        'size': 1,
+        'readOnly': false,
+      };
+      responses['/filecloud/file'] = http.Response(
+        json.encode({
+          'files': [
+            vault('old', '2026-02-01T00:00:00.000Z'),
+            vault('new', '2026-04-01T00:00:00.000Z'),
+            vault('older', '2026-01-01T00:00:00.000Z'),
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+      expect((await provider.listVaults()).map((vault) => vault.name), [
+        'new',
+        'old',
+        'older',
+      ]);
+
+      responses['/filecloud/file'] = http.Response('', 401);
+      await expectLater(
+        provider.listVaults(),
+        throwsA(isA<CloudSignInRequiredException>()),
+      );
+      server = (_) => throw http.ClientException('synthetic');
+      await expectLater(
+        provider.listVaults(),
+        throwsA(isA<StorageUnreachableException>()),
+      );
+      // Nobody answers.
+      server = null;
+      responses['/filecloud/file'] = Completer<http.Response>().future;
+      provider.listTimeout = const Duration(milliseconds: 10);
+      await expectLater(
+        provider.listVaults(),
+        throwsA(isA<StorageUnreachableException>()),
+      );
     });
   });
 
