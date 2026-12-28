@@ -160,7 +160,11 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         if (!supported) return
         revoke()
         val messenger = engine.popupChannel()
-        val guard = LauncherLock(activity, messenger, handler, { policy }, ::revoke)
+        val guard = LauncherLock(activity, messenger, handler, { policy }) {
+            revoke()
+            // AuthPass keeps a vault with unsaved edits open behind its lock.
+            saves.vaultClosed()
+        }
         launchers[engine] = guard
         if (launchers.size == 1) {
             owner = WeakReference(engine)
@@ -173,11 +177,18 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                 "inline" -> return@setMethodCallHandler result.success(inline)
                 "passkeyStatus" -> return@setMethodCallHandler result.success(passkeyStatus())
                 "passkeySettings" -> return@setMethodCallHandler result.success(openPasskeySettings(activity))
-                "setPreviews", "setInline" -> {
+                // Null if nobody chose yet.
+                "offerSave" -> return@setMethodCallHandler result.success(
+                    if (settings.contains("offerSave")) offerSave else null)
+                "setPreviews", "setInline", "setOfferSave" -> {
                     val enabled = call.arguments as? Boolean
                     if (guard.locked || enabled == null) return@setMethodCallHandler result.success(false)
                     invalidate()
-                    val key = if (call.method == "setInline") "inline" else "previews"
+                    val key = when (call.method) {
+                        "setInline" -> "inline"
+                        "setOfferSave" -> "offerSave"
+                        else -> "previews"
+                    }
                     settings.edit().putBoolean(key, enabled).apply()
                     return@setMethodCallHandler result.success(true)
                 }

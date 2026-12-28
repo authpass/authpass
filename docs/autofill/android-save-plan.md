@@ -636,6 +636,9 @@ untested.
   [Always allow](#2-always-allow) and saving in apps need this entry.
 
 Steps 3 and 4 are built. See [what is untested](#built).
+Step 5 is built, too, and off until somebody turns it on. Its
+[pull requests](android-save-build.md) say what is tested. Updating, Undo, Edit, the
+switch and its card still have to be tried on a phone.
 
 Of step 2, two cases are covered only by unit tests: a tap after ten minutes, and
 one after the screen was off.

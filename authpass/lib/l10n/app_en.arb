@@ -1190,6 +1190,16 @@
   "@androidAutofillInlineHelp": {"description": "Below androidAutofillInline. Some keyboards ask for suggestions but do not show them."},
   "androidAutofillInlineFailed": "Couldn’t change suggestions in the keyboard.",
   "@androidAutofillInlineFailed": {"description": "Android could not change the preference androidAutofillInline."},
+  "androidOfferSave": "Offer to save logins",
+  "@androidOfferSave": {"description": "Switch in the Android autofill settings. After somebody signed in to another app or a website, Android then asks whether AuthPass should save the login."},
+  "androidOfferSaveHelp": "After you sign in to an app or website, Android asks whether AuthPass should save the login or your new password.",
+  "@androidOfferSaveHelp": {"description": "Below androidOfferSave. The new password is one that somebody changed for a login which is already saved."},
+  "androidOfferSaveFailed": "Couldn’t change whether AuthPass offers to save logins.",
+  "@androidOfferSaveFailed": {"description": "Android could not change the preference androidOfferSave."},
+  "androidOfferSaveNotice": "AuthPass can save the logins you type into apps and websites.",
+  "@androidOfferSaveNotice": {"description": "Shown once above the list of logins on Android, with a button to turn on androidOfferSave and one to dismiss this."},
+  "androidOfferSaveTurnOn": "Turn on",
+  "@androidOfferSaveTurnOn": {"description": "Button below androidOfferSaveNotice."},
   "androidAutofillVault": "Include this vault in Android autofill suggestions and Search AuthPass.",
   "@androidAutofillVault": {"description": "Per-database Android autofill switch. Applies to suggestions and manual search."},
   "autofillExcludedVault": "Autofill is off for this vault. Open it in AuthPass to change that setting.",
@@ -1571,7 +1581,27 @@
   },
   "saveLoginKnown": "This account is already saved with another password.",
   "@saveLoginKnown": {
-    "description": "Android window when somebody wants to save a login, and the vault has the same account with a different password."
+    "description": "Android window when somebody wants to save a login, and the vault has the same account with a different password. Below are the title, username and vault of that entry, and the button saveLoginUpdate."
+  },
+  "saveLoginKnownSeveral": "This account is saved more than once, with other passwords. Which one do you want to update?",
+  "@saveLoginKnownSeveral": {
+    "description": "Like saveLoginKnown, but the vaults have several entries for this account. Each is listed below with its own button saveLoginUpdate."
+  },
+  "saveLoginUpdate": "Update password",
+  "@saveLoginUpdate": {
+    "description": "Button in the Android window that saves a login. It replaces the password of the entry shown above."
+  },
+  "saveLoginUndone": "Undone",
+  "@saveLoginUndone": {
+    "description": "Android window after somebody saved a login or updated its password, and then took that back."
+  },
+  "saveLoginUndoFailed": "AuthPass couldn’t undo this. Check this login in your vault.",
+  "@saveLoginUndoFailed": {
+    "description": "Android window after a login was saved, when taking that back failed. It can have worked although an error was reported. Below are the title, username and vault of the login."
+  },
+  "saveLoginUndoChanged": "This login was changed meanwhile, so AuthPass left it as it is.",
+  "@saveLoginUndoChanged": {
+    "description": "Like saveLoginUndoFailed, if somebody changed the login after it was saved, for example on another device."
   },
   "saveLoginNoUsername": "AuthPass found no username. Without one, it can’t suggest this login in forms that ask for one.",
   "@saveLoginNoUsername": {

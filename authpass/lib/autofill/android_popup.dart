@@ -64,10 +64,13 @@ class AndroidPopupSession {
     this.readOnly = false,
     this.request,
     this.onLock,
+    this.onEdit,
+    this.onSave,
   }) : _passkeys = AndroidPasskeys(_bloc),
        _saves = AndroidLoginSaves(
          _bloc,
          loadFirst: request == UnlockRequest.login,
+         onSave: onSave,
        ) {
     _channel.setMethodCallHandler(_handle);
     _files = _bloc.openedFilesChanged.listen(_watch);
@@ -104,6 +107,25 @@ class AndroidPopupSession {
   @NonNls
   static Future<bool> setInline(bool enabled) async =>
       await _channel.invokeMethod<bool>('setInline', enabled) == true;
+
+  /// Whether Android asks to save a login after signing in. Null if nobody has
+  /// chosen yet. It is off then, but a later version may turn it on.
+  @NonNls
+  static Future<bool?> offerSave() => _channel.invokeMethod<bool>('offerSave');
+
+  @NonNls
+  static Future<bool> setOfferSave(bool enabled) async {
+    final saved =
+        await _channel.invokeMethod<bool>('setOfferSave', enabled) == true;
+    if (saved) {
+      _offerSaveChanges.value++;
+    }
+    return saved;
+  }
+
+  /// Tells that the answer of [offerSave] is another one.
+  static ValueListenable<int> get offerSaveChanges => _offerSaveChanges;
+  static final _offerSaveChanges = ValueNotifier(0);
 
   /// The apps in which a login is always allowed. The name is null if Android
   /// doesn't tell, for example once the app is gone.
@@ -175,6 +197,12 @@ class AndroidPopupSession {
   static const _channel = OptionalMethodChannel('app.authpass/popup/v1');
   final Future<void> Function(int token, bool forFilePicker)? onLock;
 
+  /// Whether saving a login or a new password worked, for the statistics.
+  final void Function({required bool success})? onSave;
+
+  /// Opens the form of a login which was just saved.
+  final void Function(KdbxEntry entry)? onEdit;
+
   /// Software keyboard input can bypass Activity.onUserInteraction.
   /// Call only from user edits. No text or field identity crosses the channel.
   @NonNls
@@ -241,6 +269,9 @@ class AndroidPopupSession {
     final open = files.length > 0;
     if (_wasOpen != open) {
       _wasOpen = open;
+      if (!open) {
+        _saves.forget();
+      }
       unawaited(_channel.invokeMethod<void>('open', open));
     }
   }
@@ -320,7 +351,13 @@ class AndroidPopupSession {
     }.contains(call.method)) {
       return _handlePasskey(call);
     }
-    if (const {'loginTexts', 'loginCheck', 'loginSave'}.contains(call.method)) {
+    if (const {
+      'loginTexts',
+      'loginCheck',
+      'loginSave',
+      'loginUpdate',
+      'loginUndo',
+    }.contains(call.method)) {
       final loc = localizations;
       // Only the app itself and a window for this may write.
       return readOnly && request != UnlockRequest.login || loc == null
@@ -331,12 +368,22 @@ class AndroidPopupSession {
               loc,
             );
     }
+    if (const {'editLogin', 'forgetLogin'}.contains(call.method)) {
+      final save = (call.arguments as Map<Object?, Object?>)['save'] as String;
+      if (call.method == 'forgetLogin') {
+        _saves.forget(save);
+      } else if (_saves.savedEntry(save) case final entry?) {
+        onEdit?.call(entry);
+      }
+      return null;
+    }
     try {
       final forFilePicker = call.method == 'lockForFilePicker';
       if ((call.method == 'autoLock' || forFilePicker) &&
           !readOnly &&
           onLock != null) {
         _clear();
+        _saves.forget();
         await onLock!(call.arguments as int, forFilePicker);
         return true;
       }

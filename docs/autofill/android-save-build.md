@@ -18,12 +18,12 @@ without a screen, so 2.0.0 can be released at any time in between.
 | 1 | [Writing to the vault](#1-writing-to-the-vault), only Dart | | M | [#712](https://github.com/authpass/authpass/pull/712), merged |
 | 2 | [Share the passkey code](#2-share-the-passkey-code) | | M | [#714](https://github.com/authpass/authpass/pull/714), merged |
 | 3 | [Recognize forms](#3-recognize-forms-and-ask) and ask to save | 0 | M | [#717](https://github.com/authpass/authpass/pull/717), merged |
-| 4 | [Save a new login](#4-save-a-new-login) with an open vault | 1, 2, 3 | L | [#720](https://github.com/authpass/authpass/pull/720) |
-| 5 | [Closed and several vaults](#5-closed-and-several-vaults) | 4 | L | [#728](https://github.com/authpass/authpass/pull/728) |
-| 6 | [Update a password](#6-update-a-password) | 5 | M | |
-| 7 | [Undo and Edit](#7-undo-and-edit) | 6 | M | |
+| 4 | [Save a new login](#4-save-a-new-login) with an open vault | 1, 2, 3 | L | [#720](https://github.com/authpass/authpass/pull/720), merged |
+| 5 | [Closed and several vaults](#5-closed-and-several-vaults) | 4 | L | [#728](https://github.com/authpass/authpass/pull/728), merged |
+| 6 | [Update a password](#6-update-a-password) | 5 | M | [#733](https://github.com/authpass/authpass/pull/733) |
+| 7 | [Undo and Edit](#7-undo-and-edit) | 6 | M | [#737](https://github.com/authpass/authpass/pull/737) |
 | 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S | |
-| 9 | [Turn it on](#9-turn-it-on) | all | S | |
+| 9 | [Turn it on](#9-turn-it-on) | all | S | [#739](https://github.com/authpass/authpass/pull/739) |
 
 The list for all platforms is [issue #716](https://github.com/authpass/authpass/issues/716).
 
@@ -198,12 +198,7 @@ nobody can reach this in a release.
 Tests: each kind of form, every answer with and without the switch, the compatibility
 mode, a changed client state, bullets.
 
-**As built.** `PopupForm` is the walk, and `SavePlan.kt` has the rest. In a debug build,
-adb turns the switch on, and with `false` off:
-
-```bash
-adb shell am broadcast -n design.codeux.authpass.dev.debug/design.codeux.authpass.OfferSaveReceiver --ez on true
-```
+**As built.** `PopupForm` is the walk, and `SavePlan.kt` has the rest.
 
 - **An earlier form isn't lost.** If AuthPass gives no answer to a later form of the
   same screen, Android forgets the earlier one, or passes on both. So an answer to a
@@ -326,8 +321,6 @@ saves at once, a passkey in between, a marker without a save.
 - `loginCheck` also returns the vaults, so there is no `loginVaults`. `loginTexts` gets
   only the texts, for a form without a usable password.
 - Number 4 alone can't open a vault. [Number 5](#5-closed-and-several-vaults) adds that.
-- **Until number 6** an account with another password is a failure without "Try again".
-  The password can be copied.
 - Losses are reported in the app and in the next save window, also on top of a vault
   that this window unlocked. The search and the unlock window for passkeys don't report
   them. Whoever fills a login there wants to go on, and the marker stays until one of
@@ -478,16 +471,41 @@ key file, a cloud vault, and AuthPass opened in the middle of a write.
 Tests: with an open and a closed vault, a failed save changes nothing (compare the
 file's content), a conflict asks again.
 
+**As built:**
+
+- Several entries for one account are listed, each with its own "Update password". A
+  protected title or username isn't shown. Two entries with the same title in one vault
+  can't be told apart here.
+- If none of the entries can be changed, for example in a read-only vault, the window
+  says why instead of asking. If only some can be changed, only those are listed.
+- After a failed update there is no "Another vault", because the account would then
+  exist twice. "Try again" looks for the entry and asks again.
+- If somebody deleted the entry meanwhile, the login is saved as a new one in the same
+  vault, without another question.
+- The question shows contents of the vault, so it goes away once AuthPass or the unlock
+  window locks, and is asked again after unlocking. That also holds if AuthPass keeps
+  the vault open behind its lock because of unsaved edits.
+- If AuthPass opened the vault during an update from the unlock window, it loads the
+  current version before it says whether the password is there.
+- If another save is writing at the moment of the answer, the window waits and asks
+  again. That save can have changed the entry.
+- Dart remembers which entry a question was about, by the random id of the save. Kotlin
+  only gets a random handle for it, with title, username and vault.
+
+**Limit:** if AuthPass has several vaults open and somebody closes only the one with the
+entry, the question stays until it is answered. Nothing can be written then.
+
+**Tested:** Kotlin tests on Android 12 and 14 (Robolectric) and Dart tests. Each new rule
+was removed once, and a test failed. **Not tried on a phone yet.**
+
 ## 7. Undo and Edit
 
-Both appear with "Saved", which stays while somebody touches it. The values stay in
-memory until then, and so does the vault in the unlock window. That window remains the
-only writer.
+Both appear with "Saved", which stays while somebody touches it. Until then Dart
+remembers the entry and the old password, and the unlock window keeps its vault open.
+That window remains the only writer.
 
 - **Undo of a new login** removes the entry with a second save, only if nobody changed
-  it since. If that fails, the entry has to be back in memory. Try first whether kdbx
-  can do that cleanly after `deletePermanently`. If not, move the entry to the recycle
-  bin, which is an ordinary change.
+  it since. If that fails, the entry has to be back in memory.
 - **Undo of an update** is a second normal change back to the old password. The new
   one then stays in the history, in case the website did accept it. The old password
   is also kept in memory, because a vault can be set to keep no history.
@@ -499,6 +517,36 @@ only writer.
 
 Tests: Undo of both with an open and a closed vault, without history, after somebody
 else changed the entry, and with a failed save.
+
+**As built:**
+
+- Undo of a new login deletes the entry for good, not into the recycle bin, and other
+  devices delete it too. If the save fails, `KdbxFile.restore` brings it back and drops
+  the record of the deletion, so that a later save can't delete it after all.
+- "Nobody changed it" compares all fields. For a new login its history has to be empty
+  and its time of change the same, because everything in it gets deleted.
+- Undo loads the current version first. If somebody deleted the new login already, or
+  the old password is back, there is nothing left to do, and the window says "Undone".
+- If somebody else changed the entry, it stays as it is, and there is no "Try again".
+- After any other failure "Try again" is safe. Storage can have done it although it
+  reported an error, so Dart looks first.
+- If AuthPass opened the vault during an Undo in the unlock window, the window says that
+  it couldn't undo it, because AuthPass can have a copy with the login.
+- With Undo the window closes after 8 seconds instead of 5, or later if Android's
+  setting for that says so. Every touch starts that again.
+- If the vault closes or AuthPass locks, Undo and Edit go away, and so do the title and
+  username of a failed Undo. Dart forgets the entry and the old password with the window
+  or the vault.
+- If Android closes the window during an Undo, it goes on. A failure is reported as "An
+  earlier login was saved".
+- Edit leaves AuthPass as it is if somebody is in the middle of another entry there.
+
+**Limits:** after an undone update the history has one more version. If the process ends
+during an Undo, nobody hears how it ended.
+
+**Tested:** Kotlin tests on Android 12 and 14 (Robolectric) and Dart tests, for Edit in
+the layouts of phone, tablet and computer. Each rule was removed once, and a test failed.
+**Not tried on a phone yet.**
 
 ## 8. Rows that look the same
 
@@ -518,8 +566,24 @@ own. The plan lists it under part 4, but wants it before anything is saved.
   this needs the older notices in the list.
 - Analytics: one event with `saved` or `failed`.
 - Release notes. Google Play allows 500 characters and 498 are used, so another line
-  gets shorter. Herbert decides which one.
+  gets shorter. Herbert decided to drop "Fix dark mode".
 - The plan says what is built, tested and untested.
+
+**As built.**
+
+- `offerSave` answers null as long as nobody chose. As with the other switches, Android
+  refuses a change while AuthPass is locked, and the page says so.
+- The card is a `Notice` in the list. It appears if AuthPass fills logins, nobody chose,
+  and there is no suggestion for a new vault. To dismiss it is no choice, so a later
+  version can still turn saving on for these people. A choice in the settings removes it.
+- The event is `autofill`, `save`, described in [analytics](../analytics.md). It counts
+  what the Dart side has written or couldn't write. Lost logins are only reported to the
+  user.
+- The receiver for adb is gone, because the switch does the same.
+
+**Tested:** a Kotlin test for the switch, on Android 12 and 14 (Robolectric), and Dart
+tests for the page, the card and the event. The rules of the card and the event were
+removed once, and a test failed. **Not tried on a phone yet.**
 
 ## Tests on phones
 

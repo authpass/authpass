@@ -200,6 +200,10 @@ class _$AnalyticsEvents extends AnalyticsEvents with AnalyticsEventStubsImpl {
       trackEvent('autofillFilter', <String, Object?>{'matched': matched});
 
   @override
+  void trackAutofillSave({required bool success}) =>
+      trackEvent('autofillSave', <String, Object?>{'success': success});
+
+  @override
   void trackAutofillSelect() =>
       trackEvent('autofillSelect', <String, Object?>{});
 

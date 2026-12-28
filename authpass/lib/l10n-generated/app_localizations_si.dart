@@ -1240,6 +1240,24 @@ class AppLocalizationsSi extends AppLocalizations {
       'Couldn’t change suggestions in the keyboard.';
 
   @override
+  String get androidOfferSave => 'Offer to save logins';
+
+  @override
+  String get androidOfferSaveHelp =>
+      'After you sign in to an app or website, Android asks whether AuthPass should save the login or your new password.';
+
+  @override
+  String get androidOfferSaveFailed =>
+      'Couldn’t change whether AuthPass offers to save logins.';
+
+  @override
+  String get androidOfferSaveNotice =>
+      'AuthPass can save the logins you type into apps and websites.';
+
+  @override
+  String get androidOfferSaveTurnOn => 'Turn on';
+
+  @override
   String get androidAutofillVault =>
       'Include this vault in Android autofill suggestions and Search AuthPass.';
 
@@ -1560,6 +1578,24 @@ class AppLocalizationsSi extends AppLocalizations {
   @override
   String get saveLoginKnown =>
       'This account is already saved with another password.';
+
+  @override
+  String get saveLoginKnownSeveral =>
+      'This account is saved more than once, with other passwords. Which one do you want to update?';
+
+  @override
+  String get saveLoginUpdate => 'Update password';
+
+  @override
+  String get saveLoginUndone => 'Undone';
+
+  @override
+  String get saveLoginUndoFailed =>
+      'AuthPass couldn’t undo this. Check this login in your vault.';
+
+  @override
+  String get saveLoginUndoChanged =>
+      'This login was changed meanwhile, so AuthPass left it as it is.';
 
   @override
   String get saveLoginNoUsername =>

@@ -22,6 +22,7 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
   bool? _enabled;
   bool? _previews;
   bool? _inline;
+  bool? _offerSave;
   bool? _passkeys;
   List<({String package, String? name})> _allowed = [];
   bool _checking = true;
@@ -63,6 +64,9 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
     }
     final previews = await AndroidPopupSession.previews();
     final inline = await AndroidPopupSession.inline();
+    final offerSave = AndroidPopupSession.isLauncher
+        ? await AndroidPopupSession.offerSave()
+        : null;
     final passkeys = await AndroidPopupSession.passkeyStatus();
     final allowed = AndroidPopupSession.isLauncher
         ? await AndroidPopupSession.allowedApps()
@@ -81,6 +85,7 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
       _enabled = enabled;
       _previews = previews;
       _inline = inline;
+      _offerSave = offerSave;
       _passkeys = passkeys;
       _allowed = allowed;
       _browsers = browsers;
@@ -240,6 +245,24 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
               if (!saved) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text(loc.androidAutofillInlineFailed)),
+                );
+              }
+              await _refresh();
+            },
+          ),
+          SwitchListTile(
+            secondary: const Icon(AppIcons.save),
+            title: Text(loc.androidOfferSave),
+            subtitle: Text(loc.androidOfferSaveHelp),
+            value: _offerSave == true,
+            onChanged: (value) async {
+              final saved = await AndroidPopupSession.setOfferSave(value);
+              if (!context.mounted) {
+                return;
+              }
+              if (!saved) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(loc.androidOfferSaveFailed)),
                 );
               }
               await _refresh();
