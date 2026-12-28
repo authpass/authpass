@@ -39,6 +39,7 @@ import 'package:authpass/ui/widgets/entry_avatar.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/long_press_menu.dart';
 import 'package:authpass/ui/widgets/no_entry_selected.dart';
+import 'package:authpass/ui/widgets/cloud_account_notice.dart';
 import 'package:authpass/ui/widgets/notice.dart';
 import 'package:authpass/ui/widgets/offline_copy.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
@@ -1623,9 +1624,18 @@ class _PasswordListContentState extends State<PasswordListContent>
     final setupCard = showSuggestions && widget.layout == MainLayout.phone
         ? setup
         : null;
+    final accountNotice = showSuggestions && !widget.isAutofillSelector
+        ? CloudAccountNotice.of(
+            context.watch<AuthPassCloudBloc>(),
+            widget.appData,
+            widget.navigation,
+          )
+        : null;
     final listPrefix = [
       // One thing at a time, and most of the others need a connection.
-      if (offlineCopies.isNotEmpty) ...[
+      if (accountNotice != null) ...[
+        accountNotice,
+      ] else if (offlineCopies.isNotEmpty) ...[
         OfflineCopyNotice(copies: offlineCopies),
       ] else if (setupCard != null) ...[
         Padding(

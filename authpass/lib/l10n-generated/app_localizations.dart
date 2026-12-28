@@ -10002,7 +10002,7 @@ abstract class AppLocalizations {
   /// On the page cloudNoEmailTitle, after cloudNoEmailDeviceTitle.
   ///
   /// In en, this message translates to:
-  /// **'Your vault still opens there. Save it somewhere else.'**
+  /// **'Your vault still opens there. Save it somewhere else. Maybe you can also change the address of your account there, in the settings.'**
   String get cloudNoEmailDevice;
 
   /// On the page cloudNoEmailTitle. cloudNoEmailProvider comes after it.
@@ -10472,6 +10472,210 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Only this device stays signed in. On the others, you sign in again with an email.'**
   String get cloudDevicesSignOutOthersText;
+
+  /// Title of a page of the settings, below “AuthPass Cloud”, where the account gets another email address. Also the entry which leads there, and its main button.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the address'**
+  String get cloudAddressTitle;
+
+  /// First text on the page cloudAddressTitle. “It” is the email address of the account.
+  ///
+  /// In en, this message translates to:
+  /// **'Now it is {address}. Your vaults and mail addresses stay.'**
+  String cloudAddressNow(String address);
+
+  /// On the page cloudAddressTitle: label of the field for the new email address.
+  ///
+  /// In en, this message translates to:
+  /// **'New address'**
+  String get cloudAddressNew;
+
+  /// On the page cloudAddressTitle: below the field cloudAddressNew, above the button cloudAddressSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Both addresses get an email with a code.'**
+  String get cloudAddressSendText;
+
+  /// On the page cloudAddressTitle: button which sends an email to each address.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the codes'**
+  String get cloudAddressSend;
+
+  /// On the page cloudAddressTitle: above the fields for the codes, after cloudAddressSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Look into both mailboxes, and type the codes here.'**
+  String get cloudAddressCodesSent;
+
+  /// Above a field for a code which was sent to this email address. Also for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Code from {address}'**
+  String cloudAccountCodeFrom(String address);
+
+  /// Below the field for a code, after somebody asked for the email again.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent. It can take a few minutes to arrive.'**
+  String get cloudAccountCodeSentAgain;
+
+  /// On the page cloudAddressTitle: button below the field for the code from the old address. Somebody can’t open that mailbox.
+  ///
+  /// In en, this message translates to:
+  /// **'I can’t open the old one'**
+  String get cloudAddressLost;
+
+  /// On the page cloudAddressTitle: button which takes back cloudAddressLost.
+  ///
+  /// In en, this message translates to:
+  /// **'I can open the old one'**
+  String get cloudAddressCanOpen;
+
+  /// On the page cloudAddressTitle: after the button cloudAddressLost. The address is the old one.
+  ///
+  /// In en, this message translates to:
+  /// **'Then AuthPass waits for 3 days. We write to {address}, and until then it can be stopped from there and from each of your devices.'**
+  String cloudAddressWithout(String address);
+
+  /// On the page cloudAddressTitle: in place of cloudAddressWithout, on a device which signed in with an old version of AuthPass.
+  ///
+  /// In en, this message translates to:
+  /// **'This device can’t do that, as it signed in with an old link. Save the vault somewhere else and start a new account.'**
+  String get cloudAddressWithoutCode;
+
+  /// On the page cloudAddressTitle: main button after cloudAddressLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Change it in 3 days'**
+  String get cloudAddressChangeLater;
+
+  /// On the page cloudAddressTitle: error after the main button. The address is the new one.
+  ///
+  /// In en, this message translates to:
+  /// **'{address} has an account of its own already. Take another address.'**
+  String cloudAddressInUse(String address);
+
+  /// On the page cloudAddressTitle: error after the main button.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn’t work. Check your connection and try again.'**
+  String get cloudAddressFailed;
+
+  /// Error below a field for an email address.
+  ///
+  /// In en, this message translates to:
+  /// **'This address is from AuthPass Cloud itself. To read its mail you would have to be signed in already. Take another one.'**
+  String get cloudAddressOwn;
+
+  /// On the page cloudAddressTitle: error below the field cloudAddressNew.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the address you have now.'**
+  String get cloudAddressSame;
+
+  /// On the page cloudAddressTitle, and as a note above the logins with the button cloudAddressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The address of your account is from AuthPass Cloud itself. To read the code for signing in, you would have to be signed in already. Take another address, before you lose this device.'**
+  String get cloudAddressOwnNow;
+
+  /// Message after changing the address of the account.
+  ///
+  /// In en, this message translates to:
+  /// **'Your address is now {address}. If you wrote down the old one, change it there, too.'**
+  String cloudAddressChanged(String address);
+
+  /// Title on the page cloudAddressTitle, and below the entry which leads there, while the change waits. The date is for example “Wed, Dec 30”.
+  ///
+  /// In en, this message translates to:
+  /// **'The address changes on {date}'**
+  String cloudAddressWaits(String date);
+
+  /// Below cloudAddressWaits, on the device where somebody asked for it. The address is the old one.
+  ///
+  /// In en, this message translates to:
+  /// **'You couldn’t open the old one, so AuthPass waits for 3 days. We wrote to {address}.'**
+  String cloudAddressWaitsWhy(String address);
+
+  /// After cloudAddressWaitsWhy or cloudAccountAskedOn. “There” is the mailbox of the address.
+  ///
+  /// In en, this message translates to:
+  /// **'Until then it can be stopped from there, and from each of your devices.'**
+  String get cloudAccountWaitsStop;
+
+  /// Below cloudAddressWaits. On other devices only a part of the address is known, for example “a…@example.org”.
+  ///
+  /// In en, this message translates to:
+  /// **'New address: {address}'**
+  String cloudAddressNewIs(String address);
+
+  /// Button below cloudAddressWaits. The account keeps its address.
+  ///
+  /// In en, this message translates to:
+  /// **'Don’t change it'**
+  String get cloudAddressKeep;
+
+  /// Message after the button cloudAddressKeep or cloudAccountStop.
+  ///
+  /// In en, this message translates to:
+  /// **'The address stays {address}.'**
+  String cloudAddressKept(String address);
+
+  /// Message after the button cloudAddressKeep or cloudAccountStop, if it failed.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn’t work, so the address still changes. Check your connection and try again.'**
+  String get cloudAddressKeepFailed;
+
+  /// Note above the logins, at the start of the page with all entries. cloudAccountAskedOn or cloudAccountAskedHere comes after it.
+  ///
+  /// In en, this message translates to:
+  /// **'The address of your AuthPass Cloud account changes on {date}, to {address}.'**
+  String cloudAddressNotice(String date, String address);
+
+  /// After cloudAddressNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked for on this device.'**
+  String get cloudAccountAskedHere;
+
+  /// After cloudAddressNotice or below cloudAddressWaits: where somebody asked for the change. Don’t translate the words before the braces.
+  ///
+  /// In en, this message translates to:
+  /// **'{system, select, android{Asked for on an Android device.} ios{Asked for on an iPhone or iPad.} macos{Asked for on a Mac.} windows{Asked for on a Windows computer.} linux{Asked for on a Linux computer.} web{Asked for in a web browser.} other{Asked for on another device.}}'**
+  String cloudAccountAskedOn(String system);
+
+  /// After cloudAccountAskedOn or cloudAccountAskedHere, above the buttons cloudAccountStop and cloudAccountWasMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Wasn’t that you?'**
+  String get cloudAccountWasIt;
+
+  /// Button below cloudAccountWasIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop it'**
+  String get cloudAccountStop;
+
+  /// Button below cloudAccountWasIt. Hides the note.
+  ///
+  /// In en, this message translates to:
+  /// **'That was me'**
+  String get cloudAccountWasMe;
+
+  /// Message after cloudAddressKept, if somebody else asked for the change. A button leads to cloudDevicesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Look at your devices, too, and sign out any you don’t know.'**
+  String get cloudAccountLookAtDevices;
+
+  /// On a page about the account, in place of everything else. A tap tries again.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account could not be loaded'**
+  String get cloudAccountFailed;
 
   /// Last entry on the page “AuthPass Cloud” of the settings. It is the account at AuthPass Cloud.
   ///

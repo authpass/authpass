@@ -15,6 +15,7 @@ import 'package:authpass/ui/screens/cloud/cloud_vault.dart';
 import 'package:authpass/ui/screens/mail/mail_actions.dart';
 import 'package:authpass/ui/screens/mail/mail_overview.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/screens/settings/cloud_address_settings.dart';
 import 'package:authpass/ui/screens/settings/cloud_devices_settings.dart';
 import 'package:authpass/ui/widgets/cloud_address.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
@@ -35,6 +36,7 @@ class CloudAccountSettings extends StatefulWidget {
     required this.onVaultSelected,
     required this.onAttachments,
     required this.onDevices,
+    required this.onAddress,
     this.onMail,
   });
 
@@ -46,6 +48,9 @@ class CloudAccountSettings extends StatefulWidget {
 
   /// Leads to the devices which are signed in.
   final VoidCallback onDevices;
+
+  /// Leads to changing the address.
+  final VoidCallback onAddress;
 
   /// Leads to the mail. Null if there is no way from here.
   final VoidCallback? onMail;
@@ -116,6 +121,8 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
       unawaited(_load());
       // They can be from hours ago.
       unawaited(_bloc.refreshAccount());
+      // Whoever shows it hears about it.
+      _bloc.reloadAccount().ignore();
     }
   }
 
@@ -185,7 +192,7 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
     unawaited(_load());
     unawaited(_bloc.refreshAccount());
     // Whoever shows it hears about it.
-    _bloc.loadAccountEmail().ignore();
+    _bloc.reloadAccount().ignore();
   }
 
   Future<void> _open(CloudVault vault) async {
@@ -266,6 +273,17 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
             null => null,
           },
           onTap: widget.onDevices,
+        ),
+        ListTile(
+          leading: const Icon(AppIcons.edit),
+          title: Text(loc.cloudAddressTitle),
+          subtitle: switch (_bloc.account?.addressChange) {
+            final change? => Text(
+              loc.cloudAddressWaits(accountDay(context, change.changesAt)),
+            ),
+            null => null,
+          },
+          onTap: widget.onAddress,
         ),
         const Divider(),
         ListTile(

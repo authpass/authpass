@@ -8233,7 +8233,7 @@
   "@cloudNoEmailDeviceTitle": {
     "description": "On the page cloudNoEmailTitle. cloudNoEmailDevice comes after it."
   },
-  "cloudNoEmailDevice": "Your vault still opens there. Save it somewhere else.",
+  "cloudNoEmailDevice": "Your vault still opens there. Save it somewhere else. Maybe you can also change the address of your account there, in the settings.",
   "@cloudNoEmailDevice": {
     "description": "On the page cloudNoEmailTitle, after cloudNoEmailDeviceTitle."
   },
@@ -8648,6 +8648,200 @@
   "cloudDevicesSignOutOthersText": "Only this device stays signed in. On the others, you sign in again with an email.",
   "@cloudDevicesSignOutOthersText": {
     "description": "On the page cloudDevicesTitle: first part of the question cloudDevicesSignOutOthersTitle."
+  },
+  "cloudAddressTitle": "Change the address",
+  "@cloudAddressTitle": {
+    "description": "Title of a page of the settings, below “AuthPass Cloud”, where the account gets another email address. Also the entry which leads there, and its main button."
+  },
+  "cloudAddressNow": "Now it is {address}. Your vaults and mail addresses stay.",
+  "@cloudAddressNow": {
+    "description": "First text on the page cloudAddressTitle. “It” is the email address of the account.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAddressNew": "New address",
+  "@cloudAddressNew": {
+    "description": "On the page cloudAddressTitle: label of the field for the new email address."
+  },
+  "cloudAddressSendText": "Both addresses get an email with a code.",
+  "@cloudAddressSendText": {
+    "description": "On the page cloudAddressTitle: below the field cloudAddressNew, above the button cloudAddressSend."
+  },
+  "cloudAddressSend": "Send the codes",
+  "@cloudAddressSend": {
+    "description": "On the page cloudAddressTitle: button which sends an email to each address."
+  },
+  "cloudAddressCodesSent": "Look into both mailboxes, and type the codes here.",
+  "@cloudAddressCodesSent": {
+    "description": "On the page cloudAddressTitle: above the fields for the codes, after cloudAddressSend."
+  },
+  "cloudAccountCodeFrom": "Code from {address}",
+  "@cloudAccountCodeFrom": {
+    "description": "Above a field for a code which was sent to this email address. Also for screen readers.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAccountCodeSentAgain": "Sent. It can take a few minutes to arrive.",
+  "@cloudAccountCodeSentAgain": {
+    "description": "Below the field for a code, after somebody asked for the email again."
+  },
+  "cloudAddressLost": "I can’t open the old one",
+  "@cloudAddressLost": {
+    "description": "On the page cloudAddressTitle: button below the field for the code from the old address. Somebody can’t open that mailbox."
+  },
+  "cloudAddressCanOpen": "I can open the old one",
+  "@cloudAddressCanOpen": {
+    "description": "On the page cloudAddressTitle: button which takes back cloudAddressLost."
+  },
+  "cloudAddressWithout": "Then AuthPass waits for 3 days. We write to {address}, and until then it can be stopped from there and from each of your devices.",
+  "@cloudAddressWithout": {
+    "description": "On the page cloudAddressTitle: after the button cloudAddressLost. The address is the old one.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAddressWithoutCode": "This device can’t do that, as it signed in with an old link. Save the vault somewhere else and start a new account.",
+  "@cloudAddressWithoutCode": {
+    "description": "On the page cloudAddressTitle: in place of cloudAddressWithout, on a device which signed in with an old version of AuthPass."
+  },
+  "cloudAddressChangeLater": "Change it in 3 days",
+  "@cloudAddressChangeLater": {
+    "description": "On the page cloudAddressTitle: main button after cloudAddressLost."
+  },
+  "cloudAddressInUse": "{address} has an account of its own already. Take another address.",
+  "@cloudAddressInUse": {
+    "description": "On the page cloudAddressTitle: error after the main button. The address is the new one.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAddressFailed": "That didn’t work. Check your connection and try again.",
+  "@cloudAddressFailed": {
+    "description": "On the page cloudAddressTitle: error after the main button."
+  },
+  "cloudAddressOwn": "This address is from AuthPass Cloud itself. To read its mail you would have to be signed in already. Take another one.",
+  "@cloudAddressOwn": {
+    "description": "Error below a field for an email address."
+  },
+  "cloudAddressSame": "This is the address you have now.",
+  "@cloudAddressSame": {
+    "description": "On the page cloudAddressTitle: error below the field cloudAddressNew."
+  },
+  "cloudAddressOwnNow": "The address of your account is from AuthPass Cloud itself. To read the code for signing in, you would have to be signed in already. Take another address, before you lose this device.",
+  "@cloudAddressOwnNow": {
+    "description": "On the page cloudAddressTitle, and as a note above the logins with the button cloudAddressTitle."
+  },
+  "cloudAddressChanged": "Your address is now {address}. If you wrote down the old one, change it there, too.",
+  "@cloudAddressChanged": {
+    "description": "Message after changing the address of the account.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAddressWaits": "The address changes on {date}",
+  "@cloudAddressWaits": {
+    "description": "Title on the page cloudAddressTitle, and below the entry which leads there, while the change waits. The date is for example “Wed, Dec 30”.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAddressWaitsWhy": "You couldn’t open the old one, so AuthPass waits for 3 days. We wrote to {address}.",
+  "@cloudAddressWaitsWhy": {
+    "description": "Below cloudAddressWaits, on the device where somebody asked for it. The address is the old one.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAccountWaitsStop": "Until then it can be stopped from there, and from each of your devices.",
+  "@cloudAccountWaitsStop": {
+    "description": "After cloudAddressWaitsWhy or cloudAccountAskedOn. “There” is the mailbox of the address."
+  },
+  "cloudAddressNewIs": "New address: {address}",
+  "@cloudAddressNewIs": {
+    "description": "Below cloudAddressWaits. On other devices only a part of the address is known, for example “a…@example.org”.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAddressKeep": "Don’t change it",
+  "@cloudAddressKeep": {
+    "description": "Button below cloudAddressWaits. The account keeps its address."
+  },
+  "cloudAddressKept": "The address stays {address}.",
+  "@cloudAddressKept": {
+    "description": "Message after the button cloudAddressKeep or cloudAccountStop.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAddressKeepFailed": "That didn’t work, so the address still changes. Check your connection and try again.",
+  "@cloudAddressKeepFailed": {
+    "description": "Message after the button cloudAddressKeep or cloudAccountStop, if it failed."
+  },
+  "cloudAddressNotice": "The address of your AuthPass Cloud account changes on {date}, to {address}.",
+  "@cloudAddressNotice": {
+    "description": "Note above the logins, at the start of the page with all entries. cloudAccountAskedOn or cloudAccountAskedHere comes after it.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAccountAskedHere": "Asked for on this device.",
+  "@cloudAccountAskedHere": {
+    "description": "After cloudAddressNotice."
+  },
+  "cloudAccountAskedOn": "{system, select, android{Asked for on an Android device.} ios{Asked for on an iPhone or iPad.} macos{Asked for on a Mac.} windows{Asked for on a Windows computer.} linux{Asked for on a Linux computer.} web{Asked for in a web browser.} other{Asked for on another device.}}",
+  "@cloudAccountAskedOn": {
+    "description": "After cloudAddressNotice or below cloudAddressWaits: where somebody asked for the change. Don’t translate the words before the braces.",
+    "placeholders": {
+      "system": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAccountWasIt": "Wasn’t that you?",
+  "@cloudAccountWasIt": {
+    "description": "After cloudAccountAskedOn or cloudAccountAskedHere, above the buttons cloudAccountStop and cloudAccountWasMe."
+  },
+  "cloudAccountStop": "Stop it",
+  "@cloudAccountStop": {
+    "description": "Button below cloudAccountWasIt."
+  },
+  "cloudAccountWasMe": "That was me",
+  "@cloudAccountWasMe": {
+    "description": "Button below cloudAccountWasIt. Hides the note."
+  },
+  "cloudAccountLookAtDevices": "Look at your devices, too, and sign out any you don’t know.",
+  "@cloudAccountLookAtDevices": {
+    "description": "Message after cloudAddressKept, if somebody else asked for the change. A button leads to cloudDevicesTitle."
+  },
+  "cloudAccountFailed": "Your account could not be loaded",
+  "@cloudAccountFailed": {
+    "description": "On a page about the account, in place of everything else. A tap tries again."
   },
   "cloudAccountDelete": "Delete the account",
   "@cloudAccountDelete": {
