@@ -224,7 +224,7 @@ async function restore() {
       const paired = Boolean(await profileStore().catch(() => {}));
       show('attention', 'Not connected', 'Can’t reach AuthPass', paired
         ? 'Open AuthPass, then come back here. If it’s already open, look at Settings → AutoFill there (Preferences → Chrome autofill in version 1.10.0).'
-        : 'Open AuthPass on this computer and choose Settings → AutoFill → Pair Chrome (Preferences → Chrome autofill in version 1.10.0). Don’t have it yet? Get AuthPass.');
+        : 'Open AuthPass and choose Pair Chrome there. It’s in Settings → AutoFill (Preferences → Chrome autofill in version 1.10.0). Don’t have it yet? Get AuthPass.');
       get.hidden = paired;
       openApp.hidden = !await mac;
     }
