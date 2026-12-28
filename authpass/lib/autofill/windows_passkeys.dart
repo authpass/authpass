@@ -5,6 +5,7 @@ import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/autofill/open_passkeys.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_passkey/new_passkey_request.dart';
 import 'package:authpass_passkey/passkey.dart';
 import 'package:collection/collection.dart';
@@ -323,7 +324,7 @@ class WindowsPasskeys extends ChangeNotifier {
           for (final (entry, passkey) in OpenPasskeys.accounts(file)) ...[
             {
               'site': passkey.relyingParty,
-              'username': _label(entry, passkey.username),
+              'username': nameOf(entry, passkey.relyingParty),
               'credentialId': passkey.credentialId,
               'userHandle': passkey.userHandle,
             },
@@ -350,14 +351,19 @@ class WindowsPasskeys extends ChangeNotifier {
     }
   }
 
-  static String _label(KdbxEntry entry, String username) {
-    final name = OpenPasskeys.clean(username);
-    return name.isNotEmpty
-        ? name
-        : OpenPasskeys.clean(
-            OpenPasskeys.plain(entry, KdbxKeyCommon.USER_NAME),
-          );
-  }
+  /// How to call the passkey of [entry], both here and in Windows. Never what
+  /// somebody protected in the vault, but always something.
+  // AutoFill rule: protected-names (docs/autofill/rules.md)
+  static String nameOf(KdbxEntry entry, String site) =>
+      [
+            entry.getString(KdbxPasskey.legacyUsername) ??
+                entry.getString(KdbxPasskey.username),
+            entry.getString(KdbxKeyCommon.USER_NAME),
+            entry.getString(KdbxKeyCommon.TITLE),
+          ]
+          .whereType<PlainValue>()
+          .map((value) => OpenPasskeys.clean(value.getText()))
+          .firstWhere((name) => name.isNotEmpty, orElse: () => site);
 
   @NonNls
   Future<void> _handle(MethodCall call) async {
@@ -571,7 +577,7 @@ class WindowsPasskeys extends ChangeNotifier {
       final (entry, passkey) = chosen;
       if (!await _verify(
         request,
-        username: _label(entry, passkey.username),
+        username: nameOf(entry, request.site),
         hint: _loc.windowsPasskeySignIn(request.site),
       )) {
         continue;
@@ -598,7 +604,7 @@ class WindowsPasskeys extends ChangeNotifier {
         'signature': assertion.signature,
         'credentialId': passkey.credentialId,
         'userHandle': passkey.userHandle,
-        'username': passkey.username,
+        'username': nameOf(entry, request.site),
       });
       return null;
     }

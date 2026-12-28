@@ -1,8 +1,8 @@
 # Rules that apply on every platform
 
-AutoFill has separate code for Android, iPhone, Mac and Chrome. These rules
-should lead to the same result everywhere. The plans say how each platform
-works.
+AutoFill has separate code for Android, iPhone, Mac, Windows and Chrome. These
+rules should lead to the same result everywhere. The plans say how each platform
+works. Windows only asks for passkeys, never for passwords.
 
 Each rule has a name. A comment `AutoFill rule: <name>` marks the code that
 follows it:
@@ -41,6 +41,7 @@ AuthPass. Show another name instead, for example the website.
 | --- | --- |
 | Android | Follows it for logins, passkeys and saving. |
 | iPhone, Mac | Titles are fine. **Gap:** `AutofillIdentities.publish` gives a protected username to the system, which shows it as a suggestion. The list of the extension shows it too, from `autofill_module`. |
+| Windows | Follows it, in `WindowsPasskeys.nameOf`. |
 | Chrome | Doesn't offer logins with a protected username. **Gap:** `PasskeyMatch` shows a protected title or username of a passkey. |
 
 ## passkey-vault
@@ -54,6 +55,7 @@ one, for example a shared vault.
 | Android | Follows it. It asks, even if only one vault is left. |
 | iPhone | Follows it. A tap on the name of the vault is always needed. |
 | Mac | **Gap:** with one vault left, it saves there after Touch ID, without naming it. With several, one is chosen in advance, but visible. |
+| Windows | Follows it. A tap on the name of the vault is always needed. |
 | Chrome | **Gap:** with one vault left, it saves there without naming it. |
 
 ## passkey-retry
@@ -64,5 +66,5 @@ answer. If the passkey is in another vault, say that it exists.
 
 | Platform | State |
 | --- | --- |
-| Android, Mac, Chrome | Follow it, in `OpenPasskeys.create`. |
+| Android, Mac, Windows, Chrome | Follow it, in `OpenPasskeys.create`. |
 | iPhone | **Gap:** `_createPasskey` in `autofill_module` returns the passkey from any vault. |
