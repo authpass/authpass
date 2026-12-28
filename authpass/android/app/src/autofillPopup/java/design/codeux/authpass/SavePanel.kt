@@ -1,6 +1,7 @@
 package design.codeux.authpass
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -45,6 +46,7 @@ internal class SavePanel(
     private val app = activity.application as PopupApplication
     private val lost = app.saves.lost()
     private val closeSaved = Runnable { close() }
+    private var discard: AlertDialog? = null
 
     val isEmpty get() = save == null && lost.isEmpty()
 
@@ -52,8 +54,32 @@ internal class SavePanel(
     var resumed = false
         set(value) {
             field = value
+            if (!value) {
+                save?.cancelCopy()
+                discard?.dismiss()
+                discard = null
+            }
             report()
         }
+
+    /** Back or a tap on the close icon must not silently lose the only copy. */
+    fun requestClose() {
+        if (save?.login == null || (save.step !== SaveStep.Locked && save.step !is SaveStep.Failed)) return close()
+        if (!resumed || discard != null) return
+        save.cancelCopy()
+        val dialog = AlertDialog.Builder(activity)
+            .setMessage(text("confirm_discard"))
+            .setNegativeButton(text("cancel"), null)
+            .setPositiveButton(text("discard")) { current, _ ->
+                if (resumed && discard === current) close()
+            }
+            .create()
+        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        dialog.setOnDismissListener { if (discard === dialog) discard = null }
+        discard = dialog
+        dialog.show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).filterTouchesWhenObscured = true
+    }
 
     /** The user is done with it. */
     fun forgetLost() = app.saves.forget(lost.map { it.id })
@@ -75,6 +101,8 @@ internal class SavePanel(
     private fun text(key: String) = activity.saveText(save?.texts ?: emptyMap<Any, Any>(), key)
 
     fun view(): View {
+        discard?.dismiss()
+        discard = null
         val step = save?.step
         val padding = activity.dp(18)
         return ScrollView(activity).apply {
@@ -85,14 +113,14 @@ internal class SavePanel(
                 val title = if (failed) "failed" else "title"
                 // Nobody can take back what is being written.
                 val stop = if (save?.writing == true) null else text(if (step is SaveStep.Done || step is SaveStep.UndoFailed) "close" else "cancel")
-                heading(text(title), stop) { close() }
+                heading(text(title), stop) { requestClose() }
                 save?.let { target(it) }
                 when (step) {
                     SaveStep.Working -> working()
                     SaveStep.Locked -> locked()
                     SaveStep.AskUsername -> askUsername()
                     is SaveStep.AskVault -> askVault(step.vaults)
-                    is SaveStep.AskUpdate -> askUpdate(step.accounts)
+                    is SaveStep.AskUpdate -> askUpdate(step)
                     is SaveStep.Done -> done(step)
                     is SaveStep.UndoFailed -> undoFailed(step)
                     is SaveStep.Failed -> failed(step)
@@ -176,7 +204,10 @@ internal class SavePanel(
     }
 
     /** Always shows which entry it is, because its password is replaced. */
-    private fun LinearLayout.askUpdate(accounts: List<KnownAccount>) {
+    private fun LinearLayout.askUpdate(step: SaveStep.AskUpdate) {
+        val accounts = step.accounts
+        // It would look as if the button did nothing.
+        if (step.again) message(text("changed"))
         message(text(if (accounts.size > 1) "several" else "known"))
         accounts.forEach { account ->
             val details = facts(account)
@@ -228,15 +259,23 @@ internal class SavePanel(
         val copies = copy()
         if (step.otherVault) plain(text("other_vault")) { save?.retry(otherVault = true) }
         buttons {
-            if (copies) plain(text("discard")) { close() } else main(text("close")) { close() }
+            if (copies) plain(text("discard")) { requestClose() } else main(text("close")) { close() }
             if (step.retry) main(text("retry")) { save?.retry() }
         }
     }
 
     /** The website may have accepted the password, so nobody may lose it here. */
     private fun LinearLayout.copy(): Boolean {
-        val password = save?.login?.password ?: return false
-        plain(text("copy")) { SecretClipboard.copy(context, password) }
+        if (save?.login == null) return false
+        val hint = context.caption(text("copy_unavailable"), 15f).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            visibility = View.GONE
+        }
+        addView(hint)
+        plain(text("copy")) {
+            hint.visibility = View.GONE
+            save.copyPassword(activity, text("copy")) { hint.visibility = View.VISIBLE }
+        }
         return true
     }
 

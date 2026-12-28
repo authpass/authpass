@@ -1735,6 +1735,10 @@
   "@saveLoginKnownSeveral": {
     "description": "Like saveLoginKnown, but the vaults have several entries for this account. Each is listed below with its own button saveLoginUpdate."
   },
+  "saveLoginChanged": "AuthPass hasn’t replaced the password yet, because something has changed in the meantime, for example on another device.",
+  "@saveLoginChanged": {
+    "description": "Android window after a tap on saveLoginUpdate, if the entry or the vault may have changed since the question. Shown above saveLoginKnown or saveLoginKnownSeveral, which ask the same question again."
+  },
   "saveLoginUpdate": "Update password",
   "@saveLoginUpdate": {
     "description": "Button in the Android window that saves a login. It replaces the password of the entry shown above."
@@ -1786,6 +1790,14 @@
   "saveLoginCopy": "Copy password",
   "@saveLoginCopy": {
     "description": "Button in the Android window after a login could not be saved, so that the password is not lost."
+  },
+  "saveLoginCopyUnavailable": "Keep this window open. Unlock your vault in AuthPass or set up a screen lock, then try again.",
+  "@saveLoginCopyUnavailable": {
+    "description": "Shown when Android cannot verify the user to copy a pending password. Leaving the window open preserves the login."
+  },
+  "saveLoginConfirmDiscard": "Discard this login? You may lose the only copy of the password.",
+  "@saveLoginConfirmDiscard": {
+    "description": "Confirmation before closing a locked or failed Android save request that still holds a password."
   },
   "saveLoginDiscard": "Discard",
   "@saveLoginDiscard": {

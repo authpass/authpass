@@ -248,7 +248,12 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                         saves.vaultClosed()
                     }
                 }
-                "invalidate" -> if (picker != null) revoke() else invalidate()
+                "invalidate" -> {
+                    // A separate unlocked engine may still have the old list
+                    // of eligible vaults, even if the launcher kept one open.
+                    passkeySession.release()
+                    if (picker != null) revoke() else invalidate()
+                }
                 else -> return@setMethodCallHandler result.notImplemented()
             }
             result.success(null)
