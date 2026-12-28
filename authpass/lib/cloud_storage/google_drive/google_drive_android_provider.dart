@@ -125,6 +125,11 @@ class _GooglePlayClient extends BaseClient {
   /// Google Play services renew a token in time, so never keep it for long.
   static const _keep = Duration(minutes: 1);
 
+  /// An empty page on the server which also has the vaults.
+  @NonNls
+  static final _reachable = Uri.https('www.googleapis.com', '/generate_204');
+  static const _reachTimeout = Duration(seconds: 15);
+
   final GoogleAuthorization authorization;
   final String? account;
   final Future<Never> Function() onAccessLost;
@@ -144,7 +149,7 @@ class _GooglePlayClient extends BaseClient {
             !now.isBefore(since) &&
             now.difference(since) < _keep
         ? known
-        : _token = authorization.token(account);
+        : _token = _askForToken();
     if (!identical(token, known)) {
       _since = now;
     }
@@ -157,6 +162,25 @@ class _GooglePlayClient extends BaseClient {
       _forgetToken(token);
       rethrow;
     }
+  }
+
+  /// Once their token expired, Google Play services also say without a
+  /// connection that the user has to sign in. Believing that would forget the
+  /// sign-in, so look first whether Google can be reached.
+  Future<String> _askForToken() async {
+    try {
+      return await authorization.token(account);
+    } on StorageSignInRequiredException {
+      await _reachGoogle();
+    }
+    // The connection can just have come back.
+    return await authorization.token(account);
+  }
+
+  /// Throws if there is no connection to Google. Any answer will do.
+  Future<void> _reachGoogle() async {
+    final response = await _inner.get(_reachable).timeout(_reachTimeout);
+    _logger.fine('Google can be reached (${response.statusCode}).');
   }
 
   void _forgetToken(Future<String> token) {

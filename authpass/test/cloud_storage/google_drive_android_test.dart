@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show SocketException;
 
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/google_drive/google_authorization.dart';
@@ -290,9 +291,35 @@ void main() {
         withGoogle(provider.list),
         throwsA(isA<StorageSignInRequiredException>()),
       );
-      expect(requests, isEmpty);
+      // Only asked whether Google can be reached.
+      expect(authorization(requests.single), isNull);
       expect(provider.isAuthenticated, isFalse);
       expect(helper.credentials, isEmpty);
+    });
+
+    // What Play services say without a connection, once their token expired.
+    test('stays signed in if Google can not be reached', () async {
+      token = () => throw PlatformException(code: 'access_required');
+      driveResponse = (_) => throw const SocketException('No network');
+      await expectLater(
+        withGoogle(provider.list),
+        throwsA(predicate(isConnectionError)),
+      );
+      expect(provider.isAuthenticated, isTrue);
+      expect(helper.credentials, isNotEmpty);
+      token = () => 'token';
+      driveResponse = null;
+      expect((await withGoogle(provider.list)).results, hasLength(1));
+    });
+
+    test('asks again if the connection just came back', () async {
+      var count = 0;
+      token = () => ++count == 1
+          ? throw PlatformException(code: 'access_required')
+          : 'token';
+      expect((await withGoogle(provider.list)).results, hasLength(1));
+      expect(count, 2);
+      expect(provider.isAuthenticated, isTrue);
     });
 
     test('stays signed in without a connection', () async {
