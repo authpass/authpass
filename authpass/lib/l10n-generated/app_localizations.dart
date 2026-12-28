@@ -3181,11 +3181,59 @@ abstract class AppLocalizations {
   /// **'Android can sign in with passkeys from your vaults and save new ones.'**
   String get androidPasskeysOn;
 
-  /// Status in Android autofill settings when AuthPass is not turned on as a passkey provider. Tapping opens the setting.
+  /// Status in Android autofill settings when AuthPass is not turned on as a passkey provider. Beside a switch.
   ///
   /// In en, this message translates to:
-  /// **'Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your vaults.'**
+  /// **'Turn this on to sign in with passkeys from your vaults.'**
   String get androidPasskeysOff;
+
+  /// Title of a message on Android. AuthPass is chosen for AutoFill already, but passkeys only work after choosing it again in the list of Android.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose AuthPass once more'**
+  String get androidPasskeysChooseTitle;
+
+  /// Explains what to do in the settings of Android, which open next.
+  ///
+  /// In en, this message translates to:
+  /// **'Android uses AuthPass for passwords, but not for passkeys yet. Choose AuthPass again in the list that opens now, and it is on for both. If you go back without choosing it, AutoFill stays off.'**
+  String get androidPasskeysChooseBody;
+
+  /// Button which opens the list of AutoFill services in the settings of Android.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get androidPasskeysChooseContinue;
+
+  /// Message after somebody came back from the settings of Android without choosing AuthPass.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass wasn’t chosen, so Android doesn’t use it for AutoFill now. You can turn it on again in the AutoFill settings.'**
+  String get androidPasskeysNotChosen;
+
+  /// Message after somebody chose AuthPass in the settings of Android, but only AutoFill is on. Some versions of Android may turn on passkeys separately.
+  ///
+  /// In en, this message translates to:
+  /// **'Android uses AuthPass for passwords, but still not for passkeys. Look for AuthPass in Android’s settings for passwords and passkeys.'**
+  String get androidPasskeysStillOff;
+
+  /// Notice above the list of entries on Android.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vault has passkeys, but Android doesn’t ask AuthPass for them yet.'**
+  String get passkeySuggestion;
+
+  /// Button of the notice that Android doesn't ask AuthPass for passkeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on passkeys'**
+  String get passkeySuggestionAction;
+
+  /// Tooltip of the button which closes the notice about passkeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Don’t show this again'**
+  String get passkeySuggestionDismiss;
 
   /// Snackbar text when copying text to clipboard.
   ///

@@ -1947,9 +1947,41 @@
   "@androidPasskeysOn": {
     "description": "Status in Android autofill settings when AuthPass is turned on as a passkey provider."
   },
-  "androidPasskeysOff": "Turn on AuthPass in Android’s passkey settings to sign in with passkeys from your vaults.",
+  "androidPasskeysOff": "Turn this on to sign in with passkeys from your vaults.",
   "@androidPasskeysOff": {
-    "description": "Status in Android autofill settings when AuthPass is not turned on as a passkey provider. Tapping opens the setting."
+    "description": "Status in Android autofill settings when AuthPass is not turned on as a passkey provider. Beside a switch."
+  },
+  "androidPasskeysChooseTitle": "Choose AuthPass once more",
+  "@androidPasskeysChooseTitle": {
+    "description": "Title of a message on Android. AuthPass is chosen for AutoFill already, but passkeys only work after choosing it again in the list of Android."
+  },
+  "androidPasskeysChooseBody": "Android uses AuthPass for passwords, but not for passkeys yet. Choose AuthPass again in the list that opens now, and it is on for both. If you go back without choosing it, AutoFill stays off.",
+  "@androidPasskeysChooseBody": {
+    "description": "Explains what to do in the settings of Android, which open next."
+  },
+  "androidPasskeysChooseContinue": "Continue",
+  "@androidPasskeysChooseContinue": {
+    "description": "Button which opens the list of AutoFill services in the settings of Android."
+  },
+  "androidPasskeysNotChosen": "AuthPass wasn’t chosen, so Android doesn’t use it for AutoFill now. You can turn it on again in the AutoFill settings.",
+  "@androidPasskeysNotChosen": {
+    "description": "Message after somebody came back from the settings of Android without choosing AuthPass."
+  },
+  "androidPasskeysStillOff": "Android uses AuthPass for passwords, but still not for passkeys. Look for AuthPass in Android’s settings for passwords and passkeys.",
+  "@androidPasskeysStillOff": {
+    "description": "Message after somebody chose AuthPass in the settings of Android, but only AutoFill is on. Some versions of Android may turn on passkeys separately."
+  },
+  "passkeySuggestion": "Your vault has passkeys, but Android doesn’t ask AuthPass for them yet.",
+  "@passkeySuggestion": {
+    "description": "Notice above the list of entries on Android."
+  },
+  "passkeySuggestionAction": "Turn on passkeys",
+  "@passkeySuggestionAction": {
+    "description": "Button of the notice that Android doesn't ask AuthPass for passkeys."
+  },
+  "passkeySuggestionDismiss": "Don’t show this again",
+  "@passkeySuggestionDismiss": {
+    "description": "Tooltip of the button which closes the notice about passkeys."
   },
   "copiedToClipboard": "Copied to clipboard.",
   "@copiedToClipboard": {
