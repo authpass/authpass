@@ -63,6 +63,9 @@ class PreferencesScreen extends HookWidget {
     final navigation = useListenable(this.navigation);
     final ownPage = useState(initialPage);
     final page = navigation == null ? ownPage.value : navigation.settingsPage;
+    final ownBeforeAttachments = useRef(SettingsPage.vaults);
+    final beforeAttachments =
+        navigation?.beforeAttachments ?? ownBeforeAttachments.value;
 
     final ownVault = useState<FileSource?>(null);
     final chosenVault = navigation == null
@@ -90,6 +93,11 @@ class PreferencesScreen extends HookWidget {
 
     void show(SettingsPage? page) {
       if (navigation == null) {
+        if (page == SettingsPage.cloudAttachments) {
+          ownBeforeAttachments.value = SettingsPage.backFromAttachments(
+            ownPage.value,
+          );
+        }
         ownVault.value = null;
         ownPage.value = page;
       } else {
@@ -109,14 +117,24 @@ class PreferencesScreen extends HookWidget {
     }
 
     final mainNavigation = navigation ?? AppNavigation.current;
+    void leaveForMainScreen() {
+      if (navigation == null) {
+        // It is below. Pop would only undo the last step in here.
+        Navigator.of(context).removeRoute(ModalRoute.of(context)!);
+      }
+    }
+
     final showMail = mainNavigation == null
         ? null
         : () {
-            if (navigation == null) {
-              // The mail is in the main screen below.
-              Navigator.of(context).pop();
-            }
+            leaveForMainScreen();
             mainNavigation.showMail();
+          };
+    final showEntry = mainNavigation == null
+        ? null
+        : (KdbxEntry entry) {
+            leaveForMainScreen();
+            mainNavigation.showEntry(entry);
           };
 
     final vaultScreen = vault == null
@@ -141,7 +159,7 @@ class PreferencesScreen extends HookWidget {
             page != initialPage &&
             vault == null &&
             !fromAttachments;
-        void leaveAttachments() => show(SettingsPage.vaults);
+        void leaveAttachments() => show(beforeAttachments);
         final Widget child;
         if (wide) {
           final shown = page ?? SettingsPage.security;
@@ -160,7 +178,7 @@ class PreferencesScreen extends HookWidget {
                       title: loc.preferenceTitle,
                       child: _Overview(
                         selected: shown == SettingsPage.cloudAttachments
-                            ? SettingsPage.vaults
+                            ? beforeAttachments
                             : shown,
                         onSelected: show,
                         showSetup: navigation != null,
@@ -182,7 +200,13 @@ class PreferencesScreen extends HookWidget {
                           title: _title(loc, shown),
                           canLeave: false,
                           onBack: fromAttachments ? leaveAttachments : null,
-                          child: _page(shown, showVault, showMail, show),
+                          child: _page(
+                            shown,
+                            showVault,
+                            showMail,
+                            showEntry,
+                            show,
+                          ),
                         ),
                   ),
                 ),
@@ -208,7 +232,7 @@ class PreferencesScreen extends HookWidget {
                 : toOverview
                 ? () => show(null)
                 : null,
-            child: _page(page, showVault, showMail, show),
+            child: _page(page, showVault, showMail, showEntry, show),
           );
         }
         return BackStep(
@@ -237,10 +261,12 @@ class PreferencesScreen extends HookWidget {
     SettingsPage page,
     ValueChanged<FileSource> showVault,
     VoidCallback? showMail,
+    ValueChanged<KdbxEntry>? showEntry,
     ValueChanged<SettingsPage> show,
   ) => switch (page) {
     SettingsPage.cloudAccount => CloudAccountSettings(
       onVaultSelected: showVault,
+      onAttachments: () => show(SettingsPage.cloudAttachments),
       onMail: showMail,
     ),
     SettingsPage.setup => const SetupSettings(),
@@ -252,7 +278,9 @@ class PreferencesScreen extends HookWidget {
       onVaultSelected: showVault,
       onCloudAttachments: () => show(SettingsPage.cloudAttachments),
     ),
-    SettingsPage.cloudAttachments => const CloudAttachmentsSettings(),
+    SettingsPage.cloudAttachments => CloudAttachmentsSettings(
+      onEntrySelected: showEntry,
+    ),
     SettingsPage.help => const HelpSettings(),
   };
 }
