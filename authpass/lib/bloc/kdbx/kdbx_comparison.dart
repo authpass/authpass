@@ -12,6 +12,11 @@ import 'package:xml/xml.dart';
 @NonNls
 const saveCountKey = 'codeux.design.authpass.save';
 
+/// With the id of an attachment in AuthPass Cloud, the custom data of a vault
+/// has its name and entry. It stays after the attachment was removed.
+@NonNls
+const cloudAttachmentKeyPrefix = 'codeux.design.authpass.attachment.';
+
 enum DifferenceKind { added, changed, deleted, moved }
 
 /// What a [ValueDifference] is about.
@@ -541,7 +546,11 @@ class _Comparer {
 
   static List<Object?> _otherSettings(KdbxMeta meta) => [
     Map.fromEntries(
-      meta.customData.entries.where((item) => item.key != saveCountKey),
+      meta.customData.entries.where(
+        (item) =>
+            item.key != saveCountKey &&
+            !item.key.startsWith(cloudAttachmentKeyPrefix),
+      ),
     ),
     meta.historyMaxItems.get(),
     meta.historyMaxSize.get(),

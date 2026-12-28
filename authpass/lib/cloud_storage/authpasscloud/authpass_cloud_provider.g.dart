@@ -25,8 +25,13 @@ AuthPassExternalAttachment _$AuthPassExternalAttachmentFromJson(
 ) => AuthPassExternalAttachment(
   attachmentId: json['id'] as String,
   secret: json['secret'] as String,
-  format: $enumDecode(_$AttachmentFormatEnumMap, json['format']),
+  format: $enumDecode(
+    _$AttachmentFormatEnumMap,
+    json['format'],
+    unknownValue: AttachmentFormat.unsupported,
+  ),
   size: (json['size'] as num).toInt(),
+  sha256: json['sha256'] as String?,
 );
 
 Map<String, dynamic> _$AuthPassExternalAttachmentToJson(
@@ -36,6 +41,7 @@ Map<String, dynamic> _$AuthPassExternalAttachmentToJson(
   'secret': instance.secret,
   'format': _$AttachmentFormatEnumMap[instance.format]!,
   'size': instance.size,
+  'sha256': ?instance.sha256,
 };
 
 const _$AttachmentFormatEnumMap = {

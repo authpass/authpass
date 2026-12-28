@@ -131,6 +131,8 @@ A storage which works like this implements `CloudStorageFileChooser`. If access 
 
 A request which reads or writes a vault goes through `provider.reach` (`lib/utils/connection_error.dart`). Without a connection it throws `StorageUnreachableException`, which is nothing to report: show it with `DialogUtils.showNoConnection` and never with the text of the cause. A new way to notice a missing connection belongs into `isConnectionError`, not into a provider. `KdbxBloc.offlineCopies` has the vaults which are open with their offline copy. `OfflineCopyNotice` shows them above the list, and `OfflineCopyWatcher` tries to load the current version.
 
+An attachment in AuthPass Cloud is only a reference with its key in the vault. Read every attachment with `KdbxBloc.readAttachment`, as the setting and the place of the vault only decide where new ones go. The server must not learn their names. Each save notes them in the custom data of the vault (`cloudAttachmentKeyPrefix`), so that they are still known after an attachment was removed.
+
 ### Analytics
 
 Native analytics use a small allowlist in `lib/bloc/analytics.dart`. Declare events on `AnalyticsEvents` and regenerate `analytics.g.dart`. Only reviewed events and fixed outcomes are sent to Matomo. Never forward the parameter map, raw routes or exception text. See [analytics](docs/analytics.md) for the release dimensions and test instructions.

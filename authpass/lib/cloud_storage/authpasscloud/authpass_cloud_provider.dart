@@ -315,7 +315,6 @@ class AuthPassCloudProvider extends CloudStorageProvider
 
   Future<AuthPassExternalAttachment> createAttachment({
     required FileSourceCloudStorage fileSource,
-    required String name,
     required Uint8List bytes,
   }) async {
     final client = await _client;
@@ -335,31 +334,46 @@ class AuthPassCloudProvider extends CloudStorageProvider
     final encrypted = chaCha.process(gzipped);
     _logger.finer('encrypted attachment ${encrypted.length} - uploading…');
 
-    final response = await client
-        .filecloudAttachmentPost(
-          encrypted,
-          fileName: name,
-          fileToken: fileToken,
-        )
-        .requireSuccess();
+    final response = await _requireSignIn(
+      () => client
+          .filecloudAttachmentPost(encrypted, fileToken: fileToken)
+          .requireSuccess(),
+    );
     _logger.fine('Successfully uploaded file.');
     return AuthPassExternalAttachment(
       attachmentId: response.attachmentToken,
       secret: base64.encode(key),
       format: AttachmentFormat.gzipChaCha7539,
       size: bytes.length,
+      sha256: AuthPassExternalAttachment.checksum(encrypted),
     );
   }
 
+  /// Throws [AttachmentUnavailableException] if it can't be opened, and
+  /// [CloudSignInRequiredException] if nobody is signed in.
   Future<Uint8List> loadAttachment(AuthPassExternalAttachment info) async {
-    final client = await _client;
-    final data = await client
-        .filecloudAttachmentRetrievePost(
-          AttachmentId(attachmentToken: info.attachmentId),
-        )
-        .requireSuccess();
     if (info.format != AttachmentFormat.gzipChaCha7539) {
-      throw StateError('Unsupported.');
+      throw AttachmentUnavailableException(AttachmentProblem.unknownFormat);
+    }
+    final Uint8List data;
+    try {
+      final client = await _client;
+      data = await _requireSignIn(
+        () => client
+            .filecloudAttachmentRetrievePost(
+              AttachmentId(attachmentToken: info.attachmentId),
+            )
+            .requireSuccess(),
+      );
+    } on UnexpectedResponseException catch (e) {
+      if (e.status != OpenApiHttpStatus.notFound) {
+        rethrow;
+      }
+      throw AttachmentUnavailableException(AttachmentProblem.missing);
+    }
+    if (info.sha256 case final expected?
+        when expected != AuthPassExternalAttachment.checksum(data)) {
+      throw AttachmentUnavailableException(AttachmentProblem.changed);
     }
     final key = base64.decode(info.secret);
     if (key.length != 32 + 12) {
@@ -373,7 +387,12 @@ class AuthPassCloudProvider extends CloudStorageProvider
       ..init(false, ParametersWithIV(KeyParameter(cipherKey), cipherNonce));
     final compressed = chaCha.process(data);
     _logger.fine('decrypted attachment. ${compressed.length}');
-    final content = _gzipDecode(compressed);
+    final Uint8List content;
+    try {
+      content = _gzipDecode(compressed);
+    } on FormatException {
+      throw AttachmentUnavailableException(AttachmentProblem.changed);
+    }
     _logger.fine('decompressed attachment. ${content.length}');
     return content;
   }
@@ -444,6 +463,7 @@ class AuthPassExternalAttachment {
     required this.secret,
     required this.format,
     required this.size,
+    this.sha256,
   });
   factory AuthPassExternalAttachment.fromJson(Map<String, dynamic> json) =>
       _$AuthPassExternalAttachmentFromJson(json);
@@ -455,10 +475,18 @@ class AuthPassExternalAttachment {
   /// for ChaCha7539 contains secret and nonce.
   final String secret;
 
-  // @JsonKey(unknownEnumValue: AttachmentFormat.unsupported)
+  @JsonKey(unknownEnumValue: AttachmentFormat.unsupported)
   final AttachmentFormat format;
 
   final int size;
+
+  /// Of what is stored in AuthPass Cloud. The encryption alone doesn't notice
+  /// if somebody changes that. Attachments from before 2.0.0 have none.
+  @JsonKey(includeIfNull: false)
+  final String? sha256;
+
+  static String checksum(Uint8List encrypted) =>
+      base64.encode(SHA256Digest().process(encrypted));
 
   @NonNls
   String get identifier => prefixIdentifier;
@@ -467,6 +495,29 @@ class AuthPassExternalAttachment {
   static const prefixIdentifier = 'https://authpass.app/filecloud ';
 
   static final prefixIdentifierBytes = utf8.encode(prefixIdentifier);
+}
+
+enum AttachmentProblem {
+  /// It is no longer in AuthPass Cloud.
+  missing,
+
+  /// It is not what AuthPass has uploaded.
+  changed,
+
+  /// A newer version of AuthPass has uploaded it.
+  unknownFormat,
+}
+
+/// An attachment in AuthPass Cloud which can't be opened. Trying again doesn't
+/// help.
+class AttachmentUnavailableException implements Exception {
+  AttachmentUnavailableException(this.problem);
+
+  final AttachmentProblem problem;
+
+  @NonNls
+  @override
+  String toString() => 'Attachment unavailable: ${problem.name}';
 }
 
 enum AttachmentFormat {

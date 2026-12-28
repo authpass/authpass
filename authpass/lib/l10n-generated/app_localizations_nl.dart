@@ -3750,6 +3750,28 @@ class AppLocalizationsNl extends AppLocalizations {
   String get entryFieldActionRevealField => 'Toon beschermd veld';
 
   @override
+  String get attachmentSignInTitle => 'Sign in to AuthPass Cloud';
+
+  @override
+  String get attachmentSignInBody =>
+      'AuthPass Cloud stores this attachment, so you have to sign in.';
+
+  @override
+  String get attachmentUnavailableTitle => 'Can’t open the attachment';
+
+  @override
+  String get attachmentMissing =>
+      'This attachment is no longer in AuthPass Cloud.';
+
+  @override
+  String get attachmentChanged =>
+      'This attachment was changed or damaged in AuthPass Cloud, so AuthPass doesn’t open it.';
+
+  @override
+  String get attachmentUnknownFormat =>
+      'This attachment was added with a newer version of AuthPass. Update AuthPass to open it.';
+
+  @override
   String get entryAttachmentOpenActionLabel => 'Open';
 
   @override

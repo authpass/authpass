@@ -61,7 +61,9 @@ void main() {
   });
 
   test('ignores what a save changes on its own', () async {
-    after.body.meta.customData.setKeepingVersion(saveCountKey, '7');
+    after.body.meta.customData
+      ..setKeepingVersion(saveCountKey, '7')
+      ..setKeepingVersion('${cloudAttachmentKeyPrefix}synthetic', '{}');
     final saved = await read(await after.save());
     addTearDown(saved.dispose);
     expect(KdbxComparison.of(before, saved).isEmpty, isTrue);
