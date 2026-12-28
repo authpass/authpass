@@ -2681,8 +2681,9 @@ class KdbxBloc {
 
   bool _isOpen(FileSource file) => _openedFiles.value.containsKey(file);
 
-  /// Vaults which are open with their copy for reading offline, because their
-  /// storage needs something from the user first.
+  /// Vaults which are open with their copy for reading offline, because the
+  /// user has to choose them in their storage first. That needs an explanation.
+  /// For a missing sign-in, [offlineCopies] is enough.
   ///
   /// Only queued, for the same reason as [_duplicateUuidsPending].
   final _accessRequired = <FileSourceCloudStorage>{};
@@ -2709,10 +2710,17 @@ class KdbxBloc {
     return null;
   }
 
-  /// Vaults which are open with their copy for reading offline, because there
-  /// was no connection. The value is when the copy was the same as the stored
-  /// file, if that is known.
-  final offlineCopies = ValueNotifier<Map<FileSourceCloudStorage, DateTime?>>(
+  /// Asks to choose [source], if its storage works like that.
+  void _requireChoice(FileSource source) {
+    if (source is FileSourceCloudStorage &&
+        source.provider is CloudStorageFileChooser) {
+      requireAccess(source);
+    }
+  }
+
+  /// Vaults which are open with their copy for reading offline, because the
+  /// current version couldn't be loaded.
+  final offlineCopies = ValueNotifier<Map<FileSourceCloudStorage, OfflineCopy>>(
     const {},
   );
 
@@ -2722,13 +2730,20 @@ class KdbxBloc {
     }
   }
 
-  /// Notes that the storage of the open [source] can't be reached, so it can
-  /// have a newer version.
-  Future<void> addOfflineCopy(FileSource source) =>
-      _addOfflineCopy(source, _openedFiles.value[source]?._acceptedOrigin);
+  /// Notes that the current version of the open [source] couldn't be loaded.
+  Future<void> addOfflineCopy(FileSource source, OfflineReason reason) =>
+      _addOfflineCopy(
+        source,
+        _openedFiles.value[source]?._acceptedOrigin,
+        reason,
+      );
 
   /// [accepted] is what was open when loading started.
-  Future<void> _addOfflineCopy(FileSource source, FileContent? accepted) async {
+  Future<void> _addOfflineCopy(
+    FileSource source,
+    FileContent? accepted,
+    OfflineReason reason,
+  ) async {
     if (source is! FileSourceCloudStorage) {
       return;
     }
@@ -2736,25 +2751,97 @@ class KdbxBloc {
     // A save can have reached the storage meanwhile.
     final current = _openedFiles.value[source]?._acceptedOrigin;
     if (current != null && identical(current, accepted)) {
-      offlineCopies.value = {...offlineCopies.value, source: savedAt};
+      offlineCopies.value = {
+        ...offlineCopies.value,
+        source: OfflineCopy(
+          savedAt: savedAt,
+          reason: reason,
+          signInMarker: source.provider.signInMarker,
+        ),
+      };
+    }
+  }
+
+  void _setOfflineReason(
+    FileSourceCloudStorage source,
+    OfflineReason reason, {
+    bool needsUser = false,
+  }) {
+    final copy = offlineCopies.value[source];
+    final signInMarker = source.provider.signInMarker;
+    if (copy != null &&
+        (copy.reason != reason ||
+            copy.needsUser != needsUser ||
+            !identical(copy.signInMarker, signInMarker))) {
+      offlineCopies.value = {
+        ...offlineCopies.value,
+        source: OfflineCopy(
+          savedAt: copy.savedAt,
+          reason: reason,
+          signInMarker: signInMarker,
+          needsUser: needsUser,
+        ),
+      };
     }
   }
 
   Future<OfflineLoadResult>? _offlineCopiesLoading;
 
+  /// Whether [_offlineCopiesLoading] includes those with
+  /// [OfflineCopy.needsUser].
+  bool _isLoadingAllOfflineCopies = false;
+
   /// Loads the current version of all [offlineCopies]. Those which could not be
   /// loaded stay in there. Changes made meanwhile are kept, but not saved.
   ///
-  /// Throws if something else is wrong than the connection.
-  Future<OfflineLoadResult> loadOfflineCopies() =>
-      _offlineCopiesLoading ??= _loadOfflineCopies().whenComplete(
-        () => _offlineCopiesLoading = null,
-      );
+  /// Leaves out what waits for the user, except in the storage [regained],
+  /// which the user just gave access to.
+  ///
+  /// Without [all], leaves out those with [OfflineCopy.needsUser].
+  ///
+  /// Throws if something else is wrong than what [OfflineReason] has.
+  Future<OfflineLoadResult> loadOfflineCopies({
+    CloudStorageProvider? regained,
+    bool all = true,
+  }) async {
+    while ((regained != null || (all && !_isLoadingAllOfflineCopies)) &&
+        _offlineCopiesLoading != null) {
+      // Has possibly left out those which can be loaded now.
+      try {
+        await _offlineCopiesLoading;
+      } catch (_) {
+        // Whoever started that gets the error.
+      }
+    }
+    if (_offlineCopiesLoading == null) {
+      _isLoadingAllOfflineCopies = all;
+    }
+    return await (_offlineCopiesLoading ??= _loadOfflineCopies(
+      regained,
+      all: all,
+    ).whenComplete(() => _offlineCopiesLoading = null));
+  }
 
-  Future<OfflineLoadResult> _loadOfflineCopies() async {
+  /// Whether asking the storage again makes sense without the user.
+  static bool _canLoadAgain(FileSourceCloudStorage source, OfflineCopy copy) =>
+      copy.reason != OfflineReason.noAccess ||
+      // Somebody can have signed in since, for example to save another vault.
+      (source.provider.isAuthenticated &&
+          !identical(source.provider.signInMarker, copy.signInMarker) &&
+          source.provider is! CloudStorageFileChooser);
+
+  Future<OfflineLoadResult> _loadOfflineCopies(
+    CloudStorageProvider? regained, {
+    required bool all,
+  }) async {
     var result = OfflineLoadResult.done;
     (Object, StackTrace)? failed;
-    for (final source in offlineCopies.value.keys.toList()) {
+    for (final MapEntry(key: source, value: copy)
+        in offlineCopies.value.entries.toList()) {
+      if ((!_canLoadAgain(source, copy) || (copy.needsUser && !all)) &&
+          !identical(source.provider, regained)) {
+        continue;
+      }
       final opened = _openedFiles.value[source];
       if (opened == null) {
         _forgetOfflineCopy(source);
@@ -2770,19 +2857,52 @@ class KdbxBloc {
         }
         if (loaded == OfflineLoadResult.done) {
           _forgetOfflineCopy(source);
-        } else if (result == OfflineLoadResult.done) {
+          continue;
+        }
+        _setOfflineReason(
+          source,
+          // The user did their part, so AuthPass tries again by itself.
+          copy.reason == OfflineReason.noAccess
+              ? OfflineReason.notLoaded
+              : copy.reason,
+          needsUser: loaded == OfflineLoadResult.needsRepair,
+        );
+        if (result == OfflineLoadResult.done) {
           result = loaded;
         }
-      } on StorageUnreachableException {
-        _logger.fine('Still no connection for $source.');
-        result = OfflineLoadResult.offline;
-      } on StorageAccessRequiredException catch (e) {
-        _forgetOfflineCopy(source);
-        requireAccess(e.source);
       } catch (e, stackTrace) {
+        if (OfflineReason.of(e) case final reason?) {
+          _logger.fine('$source is still a copy. ($reason)');
+          if (!isOpen()) {
+            continue;
+          }
+          _setOfflineReason(source, reason);
+          switch (reason) {
+            case OfflineReason.noConnection:
+              result = OfflineLoadResult.offline;
+            case OfflineReason.serverTrouble:
+              if (result != OfflineLoadResult.offline) {
+                result = OfflineLoadResult.serverTrouble;
+              }
+            case OfflineReason.noAccess:
+              if (copy.reason != reason) {
+                _requireChoice(source);
+              }
+            case OfflineReason.notLoaded:
+              throw StateError('$reason comes from no error.');
+          }
+          continue;
+        }
         // This can be the page for signing in to a wireless network.
         _logger.warning('Unable to load $source again.', e, stackTrace);
         if (isOpen()) {
+          _setOfflineReason(
+            source,
+            copy.reason == OfflineReason.noConnection
+                ? OfflineReason.noConnection
+                : OfflineReason.notLoaded,
+            needsUser: e is KdbxInvalidKeyException,
+          );
           failed ??= (e, stackTrace);
         }
       }
@@ -2855,15 +2975,15 @@ class KdbxBloc {
         final r = openIt.current;
         _logger.fine('load:$debugName new data from ${r.fileContent!.source}');
       }
-    } on StorageAccessRequiredException catch (e) {
-      _logger.info('No access to the storage of $fileSource.');
-      requireAccess(e.source);
-      return;
-    } on StorageUnreachableException {
-      _logger.info('No connection to the storage of $fileSource.');
-      await _addOfflineCopy(fileSource, accepted);
-      return;
     } catch (e, stackTrace) {
+      if (OfflineReason.of(e) case final reason?) {
+        _logger.info('Only the copy of $fileSource is open. ($reason)');
+        await _addOfflineCopy(fileSource, accepted, reason);
+        if (reason == OfflineReason.noAccess) {
+          _requireChoice(fileSource);
+        }
+        return;
+      }
       _logger.severe(
         'Error while loading subsequent data from $fileSource.',
         e,
@@ -4858,12 +4978,61 @@ class AttachmentProviderAuthPassCloud extends AttachmentProvider {
   }
 }
 
+/// Why a vault is only open with its copy for reading offline.
+enum OfflineReason {
+  noConnection,
+
+  /// The user has to sign in to the storage, or to choose the vault there.
+  noAccess,
+
+  /// The storage has a problem itself, see [isServerTrouble].
+  serverTrouble,
+
+  /// The user has access, but the current version isn't open yet for another
+  /// reason. For example, it has a new master password. Never from [of].
+  notLoaded;
+
+  /// Null if something else is wrong, which the copy is no answer to.
+  static OfflineReason? of(Object error) => switch (error) {
+    StorageUnreachableException() => noConnection,
+    StorageAccessRequiredException() => noAccess,
+    _ when isServerTrouble(error) => serverTrouble,
+    _ => null,
+  };
+}
+
+/// What this device has of a vault, see [KdbxBloc.offlineCopies].
+class OfflineCopy {
+  const OfflineCopy({
+    required this.savedAt,
+    required this.reason,
+    this.signInMarker,
+    this.needsUser = false,
+  });
+
+  /// When the copy was the same as the stored file, if that is known.
+  final DateTime? savedAt;
+  final OfflineReason reason;
+
+  /// The [CloudStorageProvider.signInMarker] when AuthPass got [reason]. With
+  /// [OfflineReason.noAccess], the storage doesn't accept that sign-in any more.
+  /// Trying again with a wrong password can lock an account.
+  final Object? signInMarker;
+
+  /// Whether the current version has another master password or needs a repair.
+  /// Waiting doesn't help then, and trying would only decrypt it for nothing.
+  final bool needsUser;
+}
+
 /// How [KdbxBloc.loadOfflineCopies] ended.
 enum OfflineLoadResult {
   done,
 
   /// At least one storage still can't be reached.
   offline,
+
+  /// At least one storage still has a problem.
+  serverTrouble,
 
   /// A vault has to wait, because somebody edits an entry or saves.
   editing,

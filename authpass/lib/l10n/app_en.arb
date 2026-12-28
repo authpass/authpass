@@ -4356,6 +4356,58 @@
   "@offlineStill": {
     "description": "Short message after the button offlineRetry."
   },
+  "offlineServerTrouble": "{storage} has a problem right now.",
+  "@offlineServerTrouble": {
+    "description": "Above the list of logins instead of offlineNotLoaded, if the server of the cloud storage answered with an error. offlineCopyToday or similar follows in the same paragraph.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "description": "Name of the cloud storage, for example Dropbox."
+      }
+    }
+  },
+  "offlineTriesAgain": "AuthPass tries again by itself.",
+  "@offlineTriesAgain": {
+    "description": "Last sentence of the paragraph which starts with offlineServerTrouble."
+  },
+  "serverTroubleNoCopy": "There is no copy of “{name}” on this device. Try again later.",
+  "@serverTroubleNoCopy": {
+    "description": "In a dialog after offlineServerTrouble, if somebody wants to open a vault from this cloud storage.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the vault."
+      }
+    }
+  },
+  "offlineServerStill": "The problem is still there.",
+  "@offlineServerStill": {
+    "description": "Short message after the button offlineRetry, if the paragraph above starts with offlineServerTrouble."
+  },
+  "offlineSignedOut": "You are not signed in to {storage}.",
+  "@offlineSignedOut": {
+    "description": "Above the list of logins instead of offlineNotLoaded, if somebody signed out of the cloud storage, or the sign-in ended. offlineCopyToday or similar follows in the same paragraph.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "description": "Name of the cloud storage, for example Dropbox."
+      }
+    }
+  },
+  "offlineSignInToSave": "To save changes, sign in.",
+  "@offlineSignInToSave": {
+    "description": "Last sentence of the paragraph which starts with offlineSignedOut. The button below it is saveSignInButton."
+  },
+  "offlineChooseToSave": "To save changes, choose the vault in {storage} again.",
+  "@offlineChooseToSave": {
+    "description": "Last sentence of the paragraph which starts with offlineNotLoaded, for a storage where AuthPass only gets access to the vaults somebody chose. The button below it is cloudStorageChooseVault.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "description": "Name of the cloud storage, for example Google Drive."
+      }
+    }
+  },
   "errorWhileSavingBody": "Unable to save file: {errorMessage}",
   "@errorWhileSavingBody": {
     "description": "",
@@ -4373,7 +4425,7 @@
   },
   "saveSignInButton": "Sign in",
   "@saveSignInButton": {
-    "description": "Button below saveSignInBody. Opens the screen for signing in to AuthPass Cloud, and then saves the vault."
+    "description": "Button below saveSignInBody, which opens the screen for signing in to AuthPass Cloud and then saves the vault. Also below offlineSignInToSave, for any cloud storage."
   },
   "errorWhileSavingMemory": "This device does not have enough free memory to save the vault. Nothing was saved, and nothing is lost while the vault stays open. Close other apps and try again.",
   "@errorWhileSavingMemory": {
@@ -7222,6 +7274,20 @@
   "unlockWrongPasswordOrKeyFile": "The password or the key file is not right. Nothing was cleared, check both and try again.",
   "@unlockWrongPasswordOrKeyFile": {
     "description": "Like unlockWrongPassword, if a key file was chosen too."
+  },
+  "unlockCopyPassword": "This is the copy on this device. If you changed the master password somewhere else, the copy still has the old one.",
+  "@unlockCopyPassword": {
+    "description": "After unlockWrongPassword, if the current version of a vault from a cloud storage couldn’t be loaded."
+  },
+  "unlockCopySignIn": "Sign in to {storage}",
+  "@unlockCopySignIn": {
+    "description": "Button below unlockCopyPassword, if somebody is signed out of the cloud storage. Loads the current version of the vault, which has the new master password.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "description": "Name of the cloud storage, for example Dropbox."
+      }
+    }
   },
   "unlockOtherVault": "Choose another vault",
   "@unlockOtherVault": {
