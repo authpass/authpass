@@ -86,6 +86,34 @@ abstract final class KdbxPasskey {
     );
   }
 
+  /// The name for a system suggestion, with a public title or site in place
+  /// of a protected account. A missing username stays empty.
+  static String suggestionName(KdbxEntry entry, {required String fallback}) =>
+      hasHiddenUsername(entry) ? fallback : shownUsername(entry) ?? '';
+
+  /// The account of a passkey for a list or suggestion, or null if it is empty or
+  /// protected, see [hasHiddenUsername].
+  // AutoFill rule: protected-names (docs/autofill/rules.md)
+  static String? shownUsername(KdbxEntry entry) {
+    final value = _account(entry);
+    final text = value is PlainValue ? value.getText() : null;
+    return text == null || text.isEmpty ? null : text;
+  }
+
+  /// Whether the account of a passkey has a name that must not be shown.
+  static bool hasHiddenUsername(KdbxEntry entry) =>
+      _account(entry) is ProtectedValue && !_isEmpty(_account(entry));
+
+  /// The username of the entry, if the passkey has none.
+  static StringValue? _account(KdbxEntry entry) {
+    final own = entry.getString(legacyUsername) ?? entry.getString(username);
+    return _isEmpty(own) ? entry.getString(KdbxKeyCommon.USER_NAME) : own;
+  }
+
+  static bool _isEmpty(StringValue? value) => value is ProtectedValue
+      ? value.valueLength == 0
+      : (value?.getText() ?? '').isEmpty;
+
   /// Like [read], but never looks at the private key. So it can't tell whether
   /// that is damaged.
   static PasskeyAccount? readAccount(KdbxEntry entry) {

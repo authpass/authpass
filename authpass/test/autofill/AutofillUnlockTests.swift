@@ -182,8 +182,10 @@ final class FakeReader: VaultReader {
     if method == "fillEntry" { return fillAnswer }
     if method == "signPasskey" { return signAnswer }
     if method == "matchPasskeys" {
+      // The module searches before hiding the username from the window.
+      if arguments["query"] as? String == "nobody" { return [] }
       // The same entry as the first below: it has both.
-      return [["fileUuid": "one", "uuid": "a", "label": "Here", "username": "ann@home", "fileName": "One",
+      return [["fileUuid": "one", "uuid": "a", "label": "Here", "usernameHidden": true, "fileName": "One",
         "credentialId": Data([6])]]
     }
     return [
@@ -919,7 +921,13 @@ let tests: [(String, () async throws -> Void)] = [
     for (text, count) in [("HOME here", 1), ("nobody", 0), ("  ", 1)] {
       sheet.searchText = text
       await sheet.search()
+      let call = world.readers[0].calls.last!
+      precondition(call.method == "matchPasskeys")
+      precondition(call.arguments["query"] as? String == text.trimmingCharacters(in: .whitespaces))
       precondition(sheet.rows.filter(\.id.isPasskey).count == count, text)
+      if count == 1 {
+        precondition(sheet.rows[0].isUsernameHidden && sheet.rows[0].username.isEmpty)
+      }
     }
     await sheet.pick(sheet.rows[2])
     precondition(sheet.unconfirmed != nil && signed == 0 && filled == 0)
