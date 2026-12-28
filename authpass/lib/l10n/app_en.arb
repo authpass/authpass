@@ -8229,6 +8229,142 @@
       }
     }
   },
+  "cloudDevicesTitle": "Devices",
+  "@cloudDevicesTitle": {
+    "description": "On the page “AuthPass Cloud” of the settings, and the title of the page it leads to: the devices which are signed in to the account."
+  },
+  "cloudDevicesOnlyThis": "Only this one",
+  "@cloudDevicesOnlyThis": {
+    "description": "Below cloudDevicesTitle, if no other device is signed in to the account."
+  },
+  "cloudDevicesOthers": "{count, plural, =1{This one and 1 other} other{This one and {count} others}}",
+  "@cloudDevicesOthers": {
+    "description": "Below cloudDevicesTitle: how many other devices are signed in to the account.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudDevicesThisAndOlder": "This one and older sign-ins",
+  "@cloudDevicesThisAndOlder": {
+    "description": "Below cloudDevicesTitle, if there are only older sign-ins besides this device, see cloudDevicesOlder."
+  },
+  "cloudDevicesOthersAndOlder": "{count, plural, =1{This one, 1 other and older sign-ins} other{This one, {count} others and older sign-ins}}",
+  "@cloudDevicesOthersAndOlder": {
+    "description": "Below cloudDevicesTitle: how many other devices are signed in, if there are older sign-ins as well, see cloudDevicesOlder.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudDevicesAbout": "They are signed in to your account. Choose one to sign it out.",
+  "@cloudDevicesAbout": {
+    "description": "On the page cloudDevicesTitle, above the list of the devices."
+  },
+  "cloudDeviceName": "{system, select, android{Android device} ios{iPhone or iPad} macos{Mac} windows{Windows computer} linux{Linux computer} web{Web browser} other{Unknown device}}",
+  "@cloudDeviceName": {
+    "description": "On the page cloudDevicesTitle: what kind of device is signed in. Don’t translate the words before the braces.",
+    "placeholders": {
+      "system": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeviceThis": "{device}, this one",
+  "@cloudDeviceThis": {
+    "description": "On the page cloudDevicesTitle: the device somebody is looking at. Device is one of cloudDeviceName, for example “Mac”.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeviceSince": "Signed in on {date}",
+  "@cloudDeviceSince": {
+    "description": "On the page cloudDevicesTitle, below the name of a device: since when it is signed in.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeviceUsedToday": "Used today",
+  "@cloudDeviceUsedToday": {
+    "description": "On the page cloudDevicesTitle, below the name of a device."
+  },
+  "cloudDeviceUsedYesterday": "Used yesterday",
+  "@cloudDeviceUsedYesterday": {
+    "description": "On the page cloudDevicesTitle, below the name of a device."
+  },
+  "cloudDeviceUsedOn": "Last used on {date}",
+  "@cloudDeviceUsedOn": {
+    "description": "On the page cloudDevicesTitle, below the name of a device.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeviceSignOutTitle": "Sign out this device?",
+  "@cloudDeviceSignOutTitle": {
+    "description": "On the page cloudDevicesTitle: title of the question after a tap on another device. What is known about the device comes first below it."
+  },
+  "cloudDeviceSignOutText": "The vaults and the mail in AuthPass Cloud can’t be reached from there any more. A copy of a vault can stay there, encrypted.",
+  "@cloudDeviceSignOutText": {
+    "description": "On the page cloudDevicesTitle: at the end of each question before signing out other devices."
+  },
+  "cloudDevicesSignedOut": "{count, plural, =1{Signed out} other{{count} signed out}}",
+  "@cloudDevicesSignedOut": {
+    "description": "On the page cloudDevicesTitle: message after signing out other devices.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudDevicesSignOutFailed": "Signing out didn’t work. Please try again.",
+  "@cloudDevicesSignOutFailed": {
+    "description": "On the page cloudDevicesTitle: message after an unexpected problem."
+  },
+  "cloudDevicesFailed": "Your devices could not be loaded",
+  "@cloudDevicesFailed": {
+    "description": "On the page cloudDevicesTitle: shown instead of the list after an unexpected problem. A tap tries again."
+  },
+  "cloudDevicesOlder": "{count, plural, =1{1 older sign-in} other{{count} older sign-ins}}",
+  "@cloudDevicesOlder": {
+    "description": "On the page cloudDevicesTitle: one entry for all sign-ins which nobody used since AuthPass Cloud lists devices.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudDevicesOlderText": "Not used since AuthPass Cloud lists devices",
+  "@cloudDevicesOlderText": {
+    "description": "Below cloudDevicesOlder."
+  },
+  "cloudDevicesOlderSignOutTitle": "Sign out older sign-ins?",
+  "@cloudDevicesOlderSignOutTitle": {
+    "description": "On the page cloudDevicesTitle: title of the question after a tap on cloudDevicesOlder."
+  },
+  "cloudDevicesOlderSignOutText": "They are from before AuthPass Cloud listed devices. If you still have a device you haven’t used lately, it can be one of them. Then sign in there again.",
+  "@cloudDevicesOlderSignOutText": {
+    "description": "On the page cloudDevicesTitle: first part of the question cloudDevicesOlderSignOutTitle."
+  },
+  "cloudDevicesSignOutOthers": "Sign out all others",
+  "@cloudDevicesSignOutOthers": {
+    "description": "On the page cloudDevicesTitle: button which signs out all devices but this one."
+  },
+  "cloudDevicesSignOutOthersTitle": "Sign out all others?",
+  "@cloudDevicesSignOutOthersTitle": {
+    "description": "On the page cloudDevicesTitle: title of the question after cloudDevicesSignOutOthers."
+  },
+  "cloudDevicesSignOutOthersText": "Only this device stays signed in. On the others, you sign in again with an email.",
+  "@cloudDevicesSignOutOthersText": {
+    "description": "On the page cloudDevicesTitle: first part of the question cloudDevicesSignOutOthersTitle."
+  },
   "cloudAccountDelete": "Delete the account",
   "@cloudAccountDelete": {
     "description": "Last entry on the page “AuthPass Cloud” of the settings. It is the account at AuthPass Cloud."
