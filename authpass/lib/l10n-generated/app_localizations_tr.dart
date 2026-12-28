@@ -1566,6 +1566,13 @@ class AppLocalizationsTr extends AppLocalizations {
       'This account is already saved with another password.';
 
   @override
+  String get saveLoginKnownSeveral =>
+      'This account is saved more than once, with other passwords. Which one do you want to update?';
+
+  @override
+  String get saveLoginUpdate => 'Update password';
+
+  @override
   String get saveLoginNoUsername =>
       'AuthPass found no username. Without one, it can’t suggest this login in forms that ask for one.';
 
@@ -1611,6 +1618,16 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get saveLoginClosed =>
       'Open AuthPass and unlock your vault. This window then comes back.';
+
+  @override
+  String get saveLoginLocked => 'Unlock your vault to save this login.';
+
+  @override
+  String get saveLoginUnlock => 'Unlock';
+
+  @override
+  String get saveLoginNoVault =>
+      'Open the vault in which you want to save this login.';
 
   @override
   String get saveLoginExcluded => 'This vault is excluded from AutoFill.';

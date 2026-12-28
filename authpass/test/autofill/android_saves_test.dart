@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/widgets/lost_logins.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -106,8 +107,135 @@ void main() {
         'password': 'other',
       });
       expect(known!['outcome'], 'known');
-      expect(known['message'], AppLocalizationsEn().saveLoginKnown);
       expect(await stored(), hasLength(1));
+    });
+
+    group('an account with another password', () {
+      late String vault;
+
+      setUp(() async {
+        vault = await onlyVault();
+        await ask('loginSave', {'vault': vault, 'password': 'old'});
+      });
+
+      Map<Object?, Object?> account(Map<Object?, Object?>? answer) {
+        expect(answer!['outcome'], 'known');
+        return (answer['accounts']! as List<Object?>).single!
+            as Map<Object?, Object?>;
+      }
+
+      Future<Object?> check([String save = '1']) async =>
+          account(await ask('loginCheck', {'save': save}))['handle'];
+
+      Future<Map<Object?, Object?>?> update(
+        Object? handle, [
+        String save = '1',
+      ]) => ask('loginUpdate', {'save': save, 'handle': handle});
+
+      Future<String?> password() async =>
+          (await stored()).single.getString(KdbxKeyCommon.PASSWORD)?.getText();
+
+      test('is shown and then updated', () async {
+        final answer = await ask('loginCheck', {'save': '1'});
+        final known = account(answer);
+        expect(known..remove('handle'), {
+          'title': 'Fixture',
+          'username': 'anna',
+          'vault': {'id': vault, 'name': harness.source.displayName},
+        });
+        // The old password stays here.
+        expect('$answer', isNot(contains('old')));
+        expect(await password(), 'old');
+        expect((await update(await check()))!['outcome'], 'saved');
+        expect(await password(), 'synthetic');
+        expect((await ask('loginCheck'))!['outcome'], 'same');
+      });
+
+      test('can be found right before a save', () async {
+        final known = await ask('loginSave', {'save': '1', 'vault': vault});
+        final saved = await update(account(known)['handle']);
+        expect(saved!['outcome'], 'saved');
+        expect(await password(), 'synthetic');
+      });
+
+      test('asks again for anything but the entry that was shown', () async {
+        final handle = await check();
+        account(await update('unknown'));
+        // Another login has another question.
+        final other = await check('2');
+        account(await update(other));
+        account(await update(handle, '3'));
+        expect(await password(), 'old');
+      });
+
+      test('asks again if it changed, and once more does it', () async {
+        final handle = await check();
+        final entry = harness.file.body.rootGroup.getAllEntries().singleWhere(
+          (entry) =>
+              entry.getString(KdbxKeyCommon.TITLE)?.getText() == 'Fixture',
+        );
+        entry.setString(KdbxKeyCommon.TITLE, PlainValue('Renamed'));
+        await harness.bloc.saveFile(harness.file);
+        final again = account(await update(handle));
+        expect(again['title'], 'Renamed');
+        expect(await password(), 'old');
+        expect((await update(again['handle']))!['outcome'], 'saved');
+        expect(await password(), 'synthetic');
+      });
+
+      test('is new once somebody deleted it', () async {
+        final handle = await check();
+        harness.file.deleteEntry(
+          harness.file.body.rootGroup.getAllEntries().singleWhere(
+            (entry) =>
+                entry.getString(KdbxKeyCommon.TITLE)?.getText() == 'Fixture',
+          ),
+        );
+        await harness.bloc.saveFile(harness.file);
+        expect((await update(handle))!['outcome'], 'new');
+        expect((await ask('loginCheck'))!['outcome'], 'new');
+      });
+
+      test('keeps the file if the update fails', () async {
+        final handle = await check();
+        final before = harness.source.stored;
+        harness.source.failWrite = true;
+        final answer = await update(handle);
+        expect(answer!['outcome'], 'failed');
+        expect(answer['message'], AppLocalizationsEn().saveLoginError);
+        expect(harness.source.stored, before);
+        harness.source.failWrite = false;
+        expect((await update(await check()))!['outcome'], 'saved');
+        expect(await password(), 'synthetic');
+      });
+
+      test('says why instead of asking if nobody can change it', () async {
+        harness.source.readOnly = true;
+        final answer = await ask('loginCheck', {'save': '1'});
+        expect(answer!['outcome'], 'known');
+        expect(answer['message'], AppLocalizationsEn().saveLoginReadOnly);
+        expect(answer['accounts'], isNull);
+      });
+
+      test('is updated in the window that unlocks a vault', () async {
+        session.dispose();
+        session = AndroidPopupSession(
+          harness.bloc,
+          readOnly: true,
+          request: UnlockRequest.login,
+        )..localizations = AppLocalizationsEn();
+        expect((await update(await check()))!['outcome'], 'saved');
+        expect(await password(), 'synthetic');
+      });
+
+      test('is never updated by a window that only fills', () async {
+        final handle = await check();
+        session.dispose();
+        session = AndroidPopupSession(harness.bloc, readOnly: true)
+          ..localizations = AppLocalizationsEn();
+        expect(await update(handle), isNull);
+        expect(await password(), 'old');
+      });
     });
 
     test('a login for a website is saved', () async {
@@ -195,6 +323,55 @@ void main() {
       expect(await stored(), isEmpty);
     });
 
+    group('in the window that unlocks a vault', () {
+      void unlockFor(UnlockRequest request) {
+        session.dispose();
+        session = AndroidPopupSession(
+          harness.bloc,
+          readOnly: true,
+          request: request,
+        )..localizations = AppLocalizationsEn();
+      }
+
+      test('a login is saved', () async {
+        unlockFor(UnlockRequest.login);
+        final saved = await ask('loginSave', {'vault': await onlyVault()});
+        expect(saved!['outcome'], 'saved');
+        expect(await stored(), hasLength(1));
+      });
+
+      test('the current version is loaded first', () async {
+        final before = harness.source.stored;
+        await ask('loginSave', {'vault': await onlyVault()});
+        final after = harness.source.stored;
+        // Somebody unlocks an older copy.
+        harness.source.changeElsewhere(before);
+        await harness.bloc.closeAllFiles(clearQuickUnlock: false);
+        await harness.bloc
+            .openFile(harness.source, kdbx3FixtureCredentials())
+            .last;
+        harness.source.changeElsewhere(after);
+        expect((await ask('loginCheck'))!['outcome'], 'new');
+        unlockFor(UnlockRequest.login);
+        expect((await ask('loginCheck'))!['outcome'], 'same');
+      });
+
+      test('nothing is saved for a passkey', () async {
+        final vault = await onlyVault();
+        unlockFor(UnlockRequest.passkey);
+        expect(await ask('loginCheck'), isNull);
+        expect(await ask('loginSave', {'vault': vault}), isNull);
+        expect(await stored(), isEmpty);
+      });
+    });
+
+    test('tells whether the vault of an earlier try is open', () async {
+      final vault = await onlyVault();
+      expect((await ask('loginCheck', {'vault': vault}))!['open'], isTrue);
+      expect((await ask('loginCheck', {'vault': 'else'}))!['open'], isFalse);
+      expect((await ask('loginCheck'))!['open'], isFalse);
+    });
+
     test('the texts come with every answer', () async {
       final texts = (await ask('loginTexts'))!['texts']! as Map;
       expect(texts['saved'], 'Saved to {vault}');
@@ -211,6 +388,68 @@ void main() {
         expect(window, contains('"$key" to R.string.save_$key,'));
       }
     });
+  });
+
+  testWidgets('unlocking for a login tells the native side', (tester) async {
+    const unlock = MethodChannel('app.authpass/passkey');
+    final calls = <String>[];
+    addTearDown(() async {
+      messenger
+        ..setMockMethodCallHandler(channel, null)
+        ..setMockMethodCallHandler(unlock, null);
+      await AndroidPopupSession.initialize();
+    });
+    // The name which the window has.
+    final window = File(
+      'android/app/src/autofillPopup/java/design/codeux/authpass/'
+      'SaveUnlockActivity.kt',
+    ).readAsStringSync();
+    final name = RegExp('session = "(.*)"').firstMatch(window)!.group(1);
+    String? answer;
+    messenger
+      ..setMockMethodCallHandler(channel, (call) async {
+        calls.add(call.method);
+        return call.method == 'session' ? name : null;
+      })
+      ..setMockMethodCallHandler(unlock, (call) async {
+        calls.add(call.method);
+        return answer;
+      });
+    await AndroidPopupSession.initialize();
+    expect(AndroidPopupSession.unlockRequest, UnlockRequest.login);
+    // It has the rules of the picker, but typing keeps it open.
+    expect(AndroidPopupSession.isPicker, isTrue);
+    AndroidPopupSession.userEdit();
+    expect(calls, contains('userEdit'));
+
+    Future<void> open() async {
+      calls.clear();
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          onGenerateInitialRoutes: (_) => [MainAppScaffold.route()],
+          onGenerateRoute: (_) => null,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(calls, ['unlocked']);
+      expect(find.text('Save login'), findsOneWidget);
+      expect(find.byType(MainAppScaffold), findsNothing);
+    }
+
+    // The question is on top of it, so there is nothing to do here.
+    await open();
+    expect(find.byType(FilledButton), findsNothing);
+    // The user wants another vault.
+    answer = '';
+    await open();
+    expect(
+      find.text(AppLocalizationsEn().saveLoginNoVault),
+      findsOneWidget,
+    );
+    expect(find.text('Open Vault'), findsOneWidget);
   });
 
   group('lost logins', () {

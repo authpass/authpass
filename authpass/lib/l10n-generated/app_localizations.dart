@@ -2701,11 +2701,23 @@ abstract class AppLocalizations {
   /// **'This login is already saved.'**
   String get saveLoginSame;
 
-  /// Android window when somebody wants to save a login, and the vault has the same account with a different password.
+  /// Android window when somebody wants to save a login, and the vault has the same account with a different password. Below are the title, username and vault of that entry, and the button saveLoginUpdate.
   ///
   /// In en, this message translates to:
   /// **'This account is already saved with another password.'**
   String get saveLoginKnown;
+
+  /// Like saveLoginKnown, but the vaults have several entries for this account. Each is listed below with its own button saveLoginUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is saved more than once, with other passwords. Which one do you want to update?'**
+  String get saveLoginKnownSeveral;
+
+  /// Button in the Android window that saves a login. It replaces the password of the entry shown above.
+  ///
+  /// In en, this message translates to:
+  /// **'Update password'**
+  String get saveLoginUpdate;
 
   /// Android window above a field for the username. The login is saved without it if the user chooses saveLoginWithout.
   ///
@@ -2790,6 +2802,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open AuthPass and unlock your vault. This window then comes back.'**
   String get saveLoginClosed;
+
+  /// Android window that saves a typed login, while no vault is open. Below is the button saveLoginUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock your vault to save this login.'**
+  String get saveLoginLocked;
+
+  /// Button in the Android window that saves a typed login. It opens AuthPass to unlock a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get saveLoginUnlock;
+
+  /// Shown while saving a typed login on Android, after somebody chose saveLoginOtherVault. Below is a button that shows the list of vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the vault in which you want to save this login.'**
+  String get saveLoginNoVault;
 
   /// Reason in the Android window why a typed login was not saved.
   ///

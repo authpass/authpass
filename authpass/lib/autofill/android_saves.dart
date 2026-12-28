@@ -9,11 +9,20 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 /// into the open vaults and writes them.
 ///
 /// Every answer has the texts for the window, in the language of the user, and a
-/// fixed outcome. Never anything of an entry or an exception.
+/// fixed outcome. Never anything of an exception. Only the question about a known
+/// account has something of an entry: its title and username, never a password.
 class AndroidLoginSaves {
-  AndroidLoginSaves(this._bloc);
+  AndroidLoginSaves(this._bloc, {this.loadFirst = false});
 
   final KdbxBloc _bloc;
+
+  /// Whether the vaults were only just unlocked. They can come from a copy on
+  /// this device, so nothing may be decided before the current version is here.
+  final bool loadFirst;
+
+  /// The last one for each login, by the random id of the save. It knows the
+  /// entries which the window shows. If it is gone, the user is asked again.
+  final _writers = <String, LoginWriter>{};
 
   @NonNls
   Future<Map<String, Object>> handle(
@@ -22,16 +31,30 @@ class AndroidLoginSaves {
     AppLocalizations loc,
   ) async {
     try {
-      final writer = LoginWriter(_bloc);
+      final id = args['save'] as String?;
+      final asked = method == 'loginUpdate' ? _writers.remove(id) : null;
+      final writer = asked ?? LoginWriter(_bloc);
       final answer = switch (method) {
-        'loginCheck' => _check(writer, _typed(args), loc),
+        'loginCheck' => await _check(
+          writer,
+          _typed(args),
+          loc,
+          args['vault'] as String?,
+        ),
         'loginSave' => _answer(
           await writer.save(_typed(args), vault: args['vault'] as String),
+          loc,
+        ),
+        'loginUpdate' => _answer(
+          await writer.update(_typed(args), handle: args['handle'] as String),
           loc,
         ),
         // Only the texts, when the native side already knows what is wrong.
         _ => const <String, Object>{},
       };
+      if (id != null && answer['outcome'] == 'known') {
+        _writers[id] = writer;
+      }
       return {...answer, 'texts': texts(loc)};
     } catch (_) {
       // The exception can contain the login.
@@ -47,11 +70,15 @@ class AndroidLoginSaves {
   );
 
   @NonNls
-  Map<String, Object> _check(
+  Future<Map<String, Object>> _check(
     LoginWriter writer,
     TypedLogin login,
     AppLocalizations loc,
-  ) {
+    String? vault,
+  ) async {
+    if (loadFirst) {
+      await writer.load();
+    }
     final answer = writer.check(login);
     if (answer is! LoginIsNew) {
       return _answer(answer, loc);
@@ -63,6 +90,10 @@ class AndroidLoginSaves {
     return {
       'outcome': 'new',
       'others': writer.hasOthers,
+      // Whether the one the login may be in already is open here.
+      'open': _bloc.openedFiles.values.any(
+        (opened) => opened.openedFile.uuid == vault,
+      ),
       'vaults': [
         for (final file in vaults) ...[
           {
@@ -81,14 +112,31 @@ class AndroidLoginSaves {
   ) => switch (answer) {
     LoginIsSaved() => {'outcome': 'saved'},
     LoginIsSame() => {'outcome': 'same', 'message': loc.saveLoginSame},
-    LoginIsKnown() => {'outcome': 'known', 'message': loc.saveLoginKnown},
+    // Without a username it can be another account, so this is still known.
+    LoginIsKnown(:final problem?) => {
+      ..._failed(problem, loc),
+      'outcome': 'known',
+    },
+    LoginIsKnown(:final entries) => {
+      'outcome': 'known',
+      'accounts': [
+        for (final entry in entries) ...[
+          {
+            'handle': entry.handle,
+            'title': entry.title,
+            'username': entry.username,
+            'vault': {'id': entry.vaultId, 'name': entry.vault},
+          },
+        ],
+      ],
+    },
     LoginIsRefused() => {
       'outcome': 'refused',
       'message': loc.saveLoginRefused,
     },
     LoginFailed(:final problem) => _failed(problem, loc),
-    // Only a check says so, see [_check].
-    LoginIsNew() => _failed(SavedEntryProblem.failed, loc),
+    // The entry to update was deleted. The window checks again, see [_check].
+    LoginIsNew() => {'outcome': 'new'},
   };
 
   @NonNls
@@ -128,9 +176,16 @@ class AndroidLoginSaves {
     'unreadable': loc.saveLoginUnreadable,
     'different': loc.saveLoginDifferent,
     'closed': loc.saveLoginClosed,
+    'locked': loc.saveLoginLocked,
+    'unlock': loc.saveLoginUnlock,
     'error': loc.saveLoginError,
     'lost': loc.saveLoginLost('{time}'),
     'late': loc.saveLoginLate('{time}'),
+    'known': loc.saveLoginKnown,
+    'several': loc.saveLoginKnownSeveral,
+    'update': loc.saveLoginUpdate,
+    'entry': loc.fieldTitle,
+    'place': loc.entryVault,
     'website': loc.fieldWebsite,
     'app': loc.autofillRequester,
     'close': loc.close,

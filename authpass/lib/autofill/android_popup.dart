@@ -49,14 +49,26 @@ class AndroidCredentialLock extends ChangeNotifier {
 /// What a window of AuthPass that only unlocks a vault was opened for. It opens
 /// vaults under the same rules as the picker, but fills no passwords. The native
 /// side knows it by its name.
-enum UnlockRequest { passkey }
+enum UnlockRequest {
+  passkey,
+
+  /// To save a login which somebody typed into another app or a website.
+  login,
+}
 
 /// The native service holds only display labels and request-scoped row numbers.
 /// Keep one active menu. No handle can keep a closed vault alive.
 class AndroidPopupSession {
-  AndroidPopupSession(this._bloc, {this.readOnly = false, this.onLock})
-    : _passkeys = AndroidPasskeys(_bloc),
-      _saves = AndroidLoginSaves(_bloc) {
+  AndroidPopupSession(
+    this._bloc, {
+    this.readOnly = false,
+    this.request,
+    this.onLock,
+  }) : _passkeys = AndroidPasskeys(_bloc),
+       _saves = AndroidLoginSaves(
+         _bloc,
+         loadFirst: request == UnlockRequest.login,
+       ) {
     _channel.setMethodCallHandler(_handle);
     _files = _bloc.openedFilesChanged.listen(_watch);
   }
@@ -149,7 +161,8 @@ class AndroidPopupSession {
 
   /// Lets the native side answer [unlockRequest] from the vaults that are open
   /// now. Returns null once it was answered. Otherwise returns the site that has
-  /// no passkey here, or an empty string if no vault can take a new one.
+  /// no passkey here, or an empty string if no vault can take a new one. For a
+  /// login, the empty string means that the user wants to open another vault.
   @NonNls
   static Future<String?> unlocked() =>
       _unlockChannel.invokeMethod<String>('unlocked');
@@ -166,7 +179,7 @@ class AndroidPopupSession {
   /// Call only from user edits. No text or field identity crosses the channel.
   @NonNls
   static void userEdit() {
-    if (isLauncher) {
+    if (isLauncher || unlockRequest == UnlockRequest.login) {
       unawaited(_channel.invokeMethod<void>('userEdit'));
     }
   }
@@ -196,9 +209,13 @@ class AndroidPopupSession {
   final AndroidLoginSaves _saves;
   // A detached picker has no activity for storage prompts and can coexist
   // with an expired launcher holding a different revision of the same file.
-  // Creating a passkey is the exception. The native side only asks for it in
-  // an attached window, and while no launcher has a file open.
+  // Creating a passkey and saving a login are the exceptions. The native side
+  // only asks for them in an attached window, and while no launcher has a file
+  // open.
   final bool readOnly;
+
+  /// What this window unlocks a vault for, if it does nothing else.
+  final UnlockRequest? request;
   late final StreamSubscription<OpenedKdbxFiles> _files;
   final _edits = <StreamSubscription<Object?>>[];
   AppLocalizations? localizations;
@@ -303,10 +320,15 @@ class AndroidPopupSession {
     }.contains(call.method)) {
       return _handlePasskey(call);
     }
-    if (const {'loginTexts', 'loginCheck', 'loginSave'}.contains(call.method)) {
+    if (const {
+      'loginTexts',
+      'loginCheck',
+      'loginSave',
+      'loginUpdate',
+    }.contains(call.method)) {
       final loc = localizations;
-      // The native side writes only through the app itself.
-      return readOnly || loc == null
+      // Only the app itself and a window for this may write.
+      return readOnly && request != UnlockRequest.login || loc == null
           ? null
           : _saves.handle(
               call.method,
