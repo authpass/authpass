@@ -20,6 +20,8 @@ class AppConstants {
   static const authPassHost = 'authpass.app';
   static const authPassUrl = 'https://$authPassHost';
   static const authPassCloudInfoUrl = '$authPassUrl/docs/authpass-cloud/';
+  static const authPassCloudPrivacyUrl =
+      '$authPassUrl/legal/privacy-policy/#authpass-cloud';
   static final authPassInstall = Uri.parse(
     'https://authpass.app/docs/getting-started/#installation--getting-started',
   );
