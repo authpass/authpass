@@ -99,6 +99,14 @@ void main() {
       expect(await stored(), hasLength(1));
     });
 
+    test('a stale open copy cannot confirm a deleted login', () async {
+      final before = harness.source.stored;
+      await ask('loginSave', {'vault': await onlyVault()});
+      harness.source.changeElsewhere(before);
+      expect((await ask('loginCheck'))!['outcome'], 'new');
+      expect(await stored(), isEmpty);
+    });
+
     test('a saved login is recognized, also with another password', () async {
       final vault = await onlyVault();
       await ask('loginSave', {'vault': vault});

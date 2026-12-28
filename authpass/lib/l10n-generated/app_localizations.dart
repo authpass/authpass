@@ -2899,6 +2899,12 @@ abstract class AppLocalizations {
   /// **'This account is saved more than once, with other passwords. Which one do you want to update?'**
   String get saveLoginKnownSeveral;
 
+  /// Android window after a tap on saveLoginUpdate, if the entry or the vault may have changed since the question. Shown above saveLoginKnown or saveLoginKnownSeveral, which ask the same question again.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass hasn’t replaced the password yet, because something has changed in the meantime, for example on another device.'**
+  String get saveLoginChanged;
+
   /// Button in the Android window that saves a login. It replaces the password of the entry shown above.
   ///
   /// In en, this message translates to:
@@ -2976,6 +2982,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Copy password'**
   String get saveLoginCopy;
+
+  /// Shown when Android cannot verify the user to copy a pending password. Leaving the window open preserves the login.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep this window open. Unlock your vault in AuthPass or set up a screen lock, then try again.'**
+  String get saveLoginCopyUnavailable;
+
+  /// Confirmation before closing a locked or failed Android save request that still holds a password.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard this login? You may lose the only copy of the password.'**
+  String get saveLoginConfirmDiscard;
 
   /// Button in the Android window that gives up a login which could not be saved.
   ///

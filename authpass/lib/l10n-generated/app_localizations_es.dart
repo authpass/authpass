@@ -1692,6 +1692,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'This account is saved more than once, with other passwords. Which one do you want to update?';
 
   @override
+  String get saveLoginChanged =>
+      'AuthPass hasn’t replaced the password yet, because something has changed in the meantime, for example on another device.';
+
+  @override
   String get saveLoginUpdate => 'Update password';
 
   @override
@@ -1732,6 +1736,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get saveLoginCopy => 'Copy password';
+
+  @override
+  String get saveLoginCopyUnavailable =>
+      'Keep this window open. Unlock your vault in AuthPass or set up a screen lock, then try again.';
+
+  @override
+  String get saveLoginConfirmDiscard =>
+      'Discard this login? You may lose the only copy of the password.';
 
   @override
   String get saveLoginDiscard => 'Discard';
