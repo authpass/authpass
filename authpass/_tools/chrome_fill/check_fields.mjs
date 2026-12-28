@@ -14,6 +14,9 @@ const source = await readFile(join(import.meta.dirname, '../../../browser_extens
 const boxes = '<input inputmode="numeric">'.repeat(6);
 const code = '<input id="code" autocomplete="one-time-code">';
 const login = '<form method="post"><input autocomplete="username"><input type="password"></form>';
+const bank = (name = 'type="text" name="dn" id="lof5" maxlength="17"') =>
+  `form.innerHTML = '<input type="hidden" name="d"><input ${name}><input type="password" id="pin" name="pin" maxlength="16">` +
+  `<button type="button">Show</button><button>Login</button>'`;
 // What the extension should ask AuthPass for, or false.
 const pages = [
   ['a marked field', '/code', '', 'code'],
@@ -50,6 +53,14 @@ const pages = [
   ['a password', '/password', '', 'password'],
   ['a password beside a filled user name', '/', `form.elements[0].value = 'sam'`, 'password'],
   ['a password beside a filled name without a marker', '/dynamic', `form.elements[0].value = 'sam'`, 'password'],
+  // The page of a bank, whose names say nothing.
+  ['a name that only its place tells', '/', bank(), 'both'],
+  ['such a name that is filled', '/', bank() + `; form.elements[1].value = '123'`, 'password'],
+  ['such a name behind the password', '/', bank() + '; form.append(form.elements[1])', 'password'],
+  ['a field for something else', '/', bank('name="captcha"'), 'password'],
+  ['a field with another purpose', '/', bank('name="dn" autocomplete="organization"'), 'password'],
+  ['a field too short for a name', '/', bank('name="dn" maxlength="4"'), 'password'],
+  ['two fields without a telling name', '/', bank('name="dn"><input name="pn"'), 'password'],
   ['a filled user name alone', '/username', `form.elements[0].value = 'sam'`, false],
   ['a filled password', '/', `form.elements[1].value = 'x'`, false],
   // Stand in for fields that Chrome filled in, but still hides.

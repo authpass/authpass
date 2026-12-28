@@ -460,6 +460,16 @@
   "@chromeUnlockReason": {
     "description": "Device verification for a Chrome fill for unlock reason"
   },
+  "chromeUnlockForReason": "unlock the paired vaults for {origin}",
+  "@chromeUnlockForReason": {
+    "description": "What the system asks to confirm with Touch ID or Windows Hello, right after a click on AuthPass's button on a website. On a Mac it comes after 'AuthPass is trying to'.",
+    "placeholders": {
+      "origin": {
+        "type": "String",
+        "example": "https://example.com"
+      }
+    }
+  },
   "chromeDatabase": "Vault",
   "@chromeDatabase": {
     "description": "Device verification for a Chrome fill for database"

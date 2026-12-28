@@ -182,6 +182,10 @@ void main() {
   late GlobalKey<NavigatorState> navigator;
   late List<String> calls;
 
+  /// How the system answers the next checks. Without any, it agrees.
+  late List<Completer<bool>> checks;
+  late List<String> reasons;
+
   Future<Request> open(
     WidgetTester tester, {
     String site = origin,
@@ -189,6 +193,8 @@ void main() {
     Duration settle = const Duration(milliseconds: 500),
   }) async {
     calls = [];
+    checks = [];
+    reasons = [];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       demoChannel,
       (call) async => switch ((calls..add(call.method)).last) {
@@ -199,7 +205,10 @@ void main() {
           'files': 'pin',
           'configured': 'true',
         },
-        'authenticate' => true,
+        'authenticate' => await () async {
+          reasons.add(call.arguments as String);
+          return checks.isEmpty || await checks.removeAt(0).future;
+        }(),
         'elapsed' => 0,
         'verify' => true,
         'seal' => (call.arguments as Map<Object?, Object?>)['reply'],
@@ -1146,10 +1155,12 @@ void main() {
       // A locked session asks in the settings, then gives back the vault.
       visible.value = false;
       demo.lock();
+      final check = Completer<bool>();
+      checks = [check];
       final third = ask('both', site: origin);
       await until(() => demo.requestedUnlock);
       expect(visible.value, isTrue);
-      expect(await demo.unlock(), isTrue);
+      check.complete(true);
       await until(() => demo.pending != null);
       expect(visible.value, isFalse);
       demo.pending!.choose(bare);
@@ -1157,6 +1168,48 @@ void main() {
       await until(() => calls.contains('dismiss'));
       expect(visible.value, isFalse);
     });
+  });
+
+  testWidgets('a click in Chrome asks to unlock without another click', (
+    tester,
+  ) async {
+    await open(tester);
+    demo.pending = null;
+    demo.lock();
+    await tester.pumpAndSettle();
+    calls.clear();
+    reasons.clear();
+    final first = Completer<bool>();
+    checks = [first];
+
+    Map<String, dynamic>? answer;
+    var finished = false;
+    unawaited(
+      ask('both', site: origin).then((value) {
+        answer = value;
+        finished = true;
+      }),
+    );
+    await settle(tester, () => reasons.isNotEmpty);
+    // It names the website that asks.
+    expect(reasons, [loc.chromeUnlockForReason(origin)]);
+    expect(demo.requestedUnlock, isTrue);
+    expect(demo.pending, isNull);
+
+    // Whoever declines can still go on with the button. It asks only once by
+    // itself.
+    first.complete(false);
+    await settle(tester, () => !demo.profile!.presence.checking);
+    await tester.pumpAndSettle();
+    expect(demo.requestedUnlock, isTrue);
+    expect(finished, isFalse);
+    expect(reasons, hasLength(1));
+    unawaited(demo.unlock());
+    await settle(tester, () => demo.pending != null);
+    expect(reasons, hasLength(2));
+    demo.pending!.choose(match);
+    await settle(tester, () => finished);
+    expect(answer, {'username': 'match@example.com', 'password': 'demo'});
   });
 
   testWidgets('a website is saved for a login of the same domain', (
@@ -1218,13 +1271,15 @@ void main() {
           expect(calls, isNot(contains('dismiss')));
 
           // The next request takes it away and gives back the vault.
+          final check = Completer<bool>();
+          checks = [check];
           final next = ask('both', site: origin);
           await until(() => demo.requestedUnlock);
           expect(visible.value, isTrue);
-          expect(await demo.unlock(), isTrue);
+          check.complete(true);
+          await until(() => demo.pending != null);
           expect(demo.savedOnly, isFalse);
           expect(demo.saveFailed, isFalse);
-          await until(() => demo.pending != null);
           demo.pending!.choose(match);
           expect(await next, {
             'username': 'match@example.com',

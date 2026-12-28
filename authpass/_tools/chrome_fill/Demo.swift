@@ -296,6 +296,13 @@ func registerChromePreview(registry: FlutterPluginRegistry) {
             NSApp.unhide(nil)
             NSApp.activate(ignoringOtherApps: true)
             NSApp.windows.first?.makeKeyAndOrderFront(nil)
+            // While the cursor is in a password field, macOS doesn't let another
+            // app come to the front by itself. Opening it still works. The window
+            // is on top in any case, even if it doesn't get the keyboard.
+            NSApp.windows.first?.orderFrontRegardless()
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.addsToRecentItems = false
+            NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
         } else if call.method == "dismiss" {
             NSApp.hide(nil)
         }

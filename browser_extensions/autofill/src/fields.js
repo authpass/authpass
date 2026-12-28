@@ -11,6 +11,17 @@ function usernameHint(field) {
     login.test(value.replace(/[-_.\[\]]/g, '')));
 }
 
+// Some sites name the field after what they call it, such as a bank with its own
+// customer numbers. The only field to type into right before the only password
+// is the user name, unless the page says that it is something else.
+function besidePassword(field, password) {
+  const purpose = field.getAttribute('autocomplete')?.trim().toLowerCase();
+  if (purpose && purpose !== 'on' && purpose !== 'off') return false;
+  const other = /captcha|otp|2fa|mfa|token|code|search|query|coupon|voucher|company|tenant|domain/i;
+  return !other.test(field.name + ' ' + field.id) && (field.maxLength < 0 || field.maxLength >= 6) &&
+    Boolean(field.compareDocumentPosition(password) & Node.DOCUMENT_POSITION_FOLLOWING);
+}
+
 // An embedded page has to belong to the same site as every page above it. This
 // only skips what can't qualify. AuthPass decides, as it knows all shared
 // hosts and country domains, where this knows just the common ones.
@@ -91,6 +102,8 @@ function inspectLogin(requested = false) {
       const identifiers = inputs.filter(field => ['text', 'email', 'tel'].includes(field.type));
       if (identifiers.some(usernameHint)) {
         if (identifiers.length !== 1) return;
+        [username] = identifiers;
+      } else if (identifiers.length === 1 && besidePassword(identifiers[0], password)) {
         [username] = identifiers;
       }
     }

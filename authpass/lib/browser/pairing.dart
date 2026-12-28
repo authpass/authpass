@@ -761,7 +761,11 @@ class Demo extends ChangeNotifier {
       return false;
     }
     final waiting = _pending;
-    if (!await current.presence.unlock(waiting?.checkReason) ||
+    final site = requestedUnlock ? unlockSite : null;
+    final reason =
+        waiting?.checkReason ??
+        (site == null ? null : browserStrings.chromeUnlockForReason(site));
+    if (!await current.presence.unlock(reason) ||
         profile != current ||
         generation != before) {
       return false;
