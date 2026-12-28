@@ -64,54 +64,88 @@ class _RollbackSheet extends StatelessWidget {
       if (rollback.isMasterPasswordNewer) ...[loc.rollbackMasterPassword],
       rollback.keepsVersions ? loc.rollbackNothingLost : loc.rollbackNoVersions,
     ];
+    final content = [
+      if (warnings.isNotEmpty) ...[_Warnings(warnings)],
+      ..._section(
+        context,
+        words,
+        (what) => loc.rollbackRestored(what),
+        [
+          for (final (:object, :to) in rollback.restored) ...[
+            (
+              object: object,
+              detail: loc.restoreTo(words.groupName(to)),
+            ),
+          ],
+        ],
+      ),
+      ..._section(
+        context,
+        words,
+        (what) => loc.rollbackValues(what),
+        [
+          for (final (:entry, version: _, :parts) in rollback.values) ...[
+            (object: entry, detail: words.partNames(parts)),
+          ],
+        ],
+      ),
+      ..._section(
+        context,
+        words,
+        (what) => loc.rollbackMoved(what),
+        [
+          for (final (:object, :to) in rollback.moved) ...[
+            (
+              object: object,
+              detail: loc.restoreTo(words.groupName(to)),
+            ),
+          ],
+        ],
+      ),
+      ..._section(
+        context,
+        words,
+        (what) => loc.rollbackTrashed(what),
+        [
+          for (final object in rollback.trashed) ...[
+            (
+              object: object,
+              detail: switch (object) {
+                KdbxGroup() => GroupActions.contentsOf(
+                  loc,
+                  object,
+                ),
+                KdbxObject(:final parent?) => words.groupName(
+                  parent,
+                ),
+                _ => null,
+              },
+            ),
+          ],
+        ],
+      ),
+      const SizedBox(height: 8),
+      for (final note in notes) ...[
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(note, style: faint),
+        ),
+      ],
+    ];
     return Column(
       children: [
-        GroupSheetTitle(loc.rollbackTitle(when)),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            padding: const EdgeInsets.only(bottom: 8),
             children: [
-              if (warnings.isNotEmpty) ...[_Warnings(warnings)],
-              ..._section(
-                context,
-                words,
-                (what) => loc.rollbackRestored(what),
-                [
-                  for (final (:object, :to) in rollback.restored) ...[
-                    (
-                      object: object,
-                      detail: loc.restoreTo(words.groupName(to)),
-                    ),
-                  ],
-                ],
-              ),
-              ..._section(context, words, (what) => loc.rollbackValues(what), [
-                for (final (:entry, version: _, :parts) in rollback.values) ...[
-                  (object: entry, detail: words.partNames(parts)),
-                ],
-              ]),
-              ..._section(context, words, (what) => loc.rollbackMoved(what), [
-                for (final (:object, :to) in rollback.moved) ...[
-                  (object: object, detail: loc.restoreTo(words.groupName(to))),
-                ],
-              ]),
-              ..._section(context, words, (what) => loc.rollbackTrashed(what), [
-                for (final object in rollback.trashed) ...[
-                  (
-                    object: object,
-                    detail: switch (object) {
-                      KdbxGroup() => GroupActions.contentsOf(loc, object),
-                      KdbxObject(:final parent?) => words.groupName(parent),
-                      _ => null,
-                    },
-                  ),
-                ],
-              ]),
-              const SizedBox(height: 8),
-              for (final note in notes) ...[
+              // The time is at the end. With large text, all of it only has
+              // room if it can scroll.
+              GroupSheetTitle(loc.rollbackTitle(when), maxLines: null),
+              // One by one, as there can be thousands.
+              for (final child in content) ...[
                 Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(note, style: faint),
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: child,
                 ),
               ],
             ],

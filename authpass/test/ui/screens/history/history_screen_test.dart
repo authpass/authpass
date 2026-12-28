@@ -12,6 +12,7 @@ import 'package:authpass/ui/screens/history/event_view.dart';
 import 'package:authpass/ui/screens/history/history_screen.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:clock/clock.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
@@ -392,6 +393,16 @@ void main() {
       await tester.pumpAndSettle();
       await tap(tester, find.text(loc.rollbackAction));
       expect(find.text(loc.rollbackConfirm), findsOneWidget);
+      final title = tester.renderObject<RenderParagraph>(
+        find
+            .descendant(
+              of: find.byType(GroupSheetTitle),
+              matching: find.byType(RichText),
+            )
+            .first,
+      );
+      expect(title.text.toPlainText(), contains('8:47'));
+      expect(title.didExceedMaxLines, isFalse);
       expect(tester.takeException(), isNull);
     });
   });

@@ -60,22 +60,38 @@ class VaultRollback {
   bool get isEmpty =>
       restored.isEmpty && moved.isEmpty && trashed.isEmpty && values.isEmpty;
 
-  /// Whether everything is where this wanted it, and nothing was forgotten.
-  /// Only makes sense after [apply].
+  /// In the order in which nothing is in the way. Those into the trash as well.
+  final List<ObjectMove> _moves = [];
+
+  /// Whether something may have been in another place. If nobody knows where,
+  /// it comes out of the trash to the top of the vault.
+  bool _isPlaceGuessed = false;
+
+  /// Whether the vault really is as it was. Only makes sense after [apply].
   bool get isComplete =>
       unknown.isEmpty &&
       unplaced.isEmpty &&
-      [...restored, ...moved].every((move) => move.object.parent == move.to);
+      deletedForGood == 0 &&
+      !_isPlaceGuessed &&
+      _moves.every((move) => move.object.parent == move.to) &&
+      trashed.every((object) => object.isInRecycleBin());
 
   TreeChange apply() => TreeChange.several(
-    // Entries can go into groups which come back as well.
-    moves: [...restored, ...moved],
-    trash: trashed,
+    moves: _moves,
+    trash: [
+      for (final object in trashed) ...[
+        if (_isNew(object)) ...[object],
+      ],
+    ],
     values: values,
   );
 
+  bool _isNew(KdbxObject object) => _isSince(object.times.creationTime.get());
+
   bool _isSince(DateTime? other) => other != null && !other.isBefore(time);
 
+  /// Tries everything on a copy of the tree first. So this says exactly what
+  /// [apply] does, and nothing old follows a new group into the trash.
   void _find() {
     final root = file.body.rootGroup;
     final bin = file.recycleBin;
@@ -85,109 +101,115 @@ class VaultRollback {
     final entries = [
       for (final group in groups.values) ...[...group.entries],
     ];
-    // Where things go. Something else can be in there.
-    final targets = <KdbxObject, KdbxGroup>{};
+    final objects = [
+      for (final object in <KdbxObject>[...groups.values, ...entries]) ...[
+        if (object != root && object != bin) ...[object],
+      ],
+    ];
+    final old = objects.where((object) => !_isNew(object)).toList();
 
-    bool isNew(KdbxObject object) => _isSince(object.times.creationTime.get());
+    final tree = {
+      for (final object in <KdbxObject>[...groups.values, ...entries]) ...{
+        object: ?object.parent,
+      },
+    };
+    final (:targets, :lost, :unsure) = _formerPlaces(old, groups, tree);
 
-    bool endsInTrash(KdbxObject object) {
-      var steps = groups.length + 1;
+    void move(KdbxObject object, KdbxGroup to) {
+      _moves.add((object: object, to: to));
+      tree[object] = to;
+    }
+
+    // What already is in the trash and belongs there can stay.
+    var waiting = [
+      for (final MapEntry(key: object, value: to) in targets.entries) ...[
+        if (!object.isInRecycleBin() || !_isIn(object, bin, tree, targets)) ...[
+          (object: object, to: to),
+        ],
+      ],
+    ];
+    // A group can be in the way of another one which goes the other way.
+    while (waiting.isNotEmpty) {
+      final later = <ObjectMove>[];
+      for (final (:object, :to) in waiting) {
+        if (_isIn(to, object, tree)) {
+          later.add((object: object, to: to));
+        } else {
+          move(object, to);
+        }
+      }
+      if (later.length == waiting.length) {
+        for (final (:object, to: _) in later) {
+          targets.remove(object);
+          lost.add(object);
+        }
+        break;
+      }
+      waiting = later;
+    }
+
+    for (final object in old) {
+      final belongsInTrash =
+          !lost.contains(object) &&
+          (targets.containsKey(object) || object.isInRecycleBin()) &&
+          _isIn(object, bin, tree, targets);
+      if (belongsInTrash && !_isIn(object, bin, tree)) {
+        // The group around it left the trash.
+        move(object, targets[object] ?? bin!);
+      }
+    }
+    for (final object in old) {
+      if (lost.contains(object) && _isIn(object, bin, tree)) {
+        move(object, root);
+        lost.remove(object);
+        _isPlaceGuessed = true;
+      }
+    }
+
+    // The group around them left the trash.
+    lost.addAll(unsure.where((object) => !_isIn(object, bin, tree)));
+
+    final hasOld = <KdbxObject>{};
+    for (final object in [...old, ?bin]) {
       for (
-        KdbxObject? o = object;
-        o != null && steps > 0;
-        o = targets[o] ?? o.parent
-      ) {
-        if (o == bin) {
-          return true;
-        }
-        steps--;
-      }
-      return false;
+        KdbxGroup? group = tree[object];
+        group != null && hasOld.add(group);
+        group = tree[group]
+      ) {}
     }
+    final leaving = {
+      for (final object in objects) ...{
+        if (_isNew(object) &&
+            !hasOld.contains(object) &&
+            !_isIn(object, bin, tree)) ...{
+          object,
+        },
+      },
+    };
 
-    /// Where [object] was, if that is known and somewhere else.
-    KdbxGroup? formerPlace(KdbxObject object) {
-      if (isNew(object)) {
-        return null;
-      }
-      final moves = VaultHistory.movesOf(object);
-      final next = moves.indexWhere((move) => _isSince(move.time));
-      if (next < 0) {
-        return null;
-      }
-      final former = groups[moves[next].from];
-      if (former == null || isNew(former)) {
-        // It was somewhere else before, but not in the trash. A new group is no
-        // place for it, because that goes to the trash itself.
-        if (object.parent == bin) {
-          return root;
+    final moves = {
+      for (final (:object, :to) in _moves) ...{object: to},
+    };
+    for (final object in objects) {
+      if (moves[object] case final to?) {
+        if (to == object.parent) {
+          continue;
         }
-        unplaced.add(object);
-        return null;
-      }
-      // It may have been in the trash for a moment only, after [time]. Nothing
-      // goes there without a proof.
-      final isUncertain = object is KdbxGroup
-          ? former == bin || former.isInRecycleBin()
-          : former == bin && next == 0;
-      return isUncertain || former == object.parent ? null : former;
-    }
-
-    void place(KdbxObject object) {
-      final target = targets[object];
-      if (target == null) {
-        return;
-      }
-      final isDeleted = object.isInRecycleBin();
-      if (!endsInTrash(object)) {
-        (isDeleted ? restored : moved).add((object: object, to: target));
-      } else if (!isDeleted) {
+        if (_isIn(object, bin, tree)) {
+          trashed.add(object);
+        } else {
+          (object.isInRecycleBin() ? restored : moved).add((
+            object: object,
+            to: to,
+          ));
+        }
+      } else if (leaving.contains(object) && !leaving.contains(tree[object])) {
         trashed.add(object);
       }
     }
-
-    for (final object in <KdbxObject>[...groups.values, ...entries]) {
-      if (object != root && object != bin) {
-        if (formerPlace(object) case final former?) {
-          targets[object] = former;
-        }
-      }
-    }
-
-    /// Whether [group] is new, and nothing older stays in it.
-    bool isAllNew(KdbxGroup group) =>
-        group != root &&
-        group != bin &&
-        isNew(group) &&
-        group.entries.every(
-          (entry) => isNew(entry) || targets.containsKey(entry),
-        ) &&
-        group.groups.every(
-          (child) => targets.containsKey(child) || isAllNew(child),
-        );
-
-    final newGroups = {
-      for (final group in groups.values) ...{
-        if (isAllNew(group) && !endsInTrash(group)) ...{group},
-      },
-    };
-    for (final group in groups.values) {
-      if (!newGroups.contains(group)) {
-        place(group);
-      } else if (!newGroups.contains(group.parent)) {
-        trashed.add(group);
-      }
-    }
+    unplaced.addAll(objects.where(lost.contains));
     for (final entry in entries) {
-      if (isNew(entry)) {
-        // It goes along with a new group.
-        if (!endsInTrash(entry) && !newGroups.contains(entry.parent)) {
-          trashed.add(entry);
-        }
-        continue;
-      }
-      place(entry);
-      if (!endsInTrash(entry)) {
+      if (!_isNew(entry) && !_isIn(entry, bin, tree)) {
         _findValues(entry);
       }
     }
@@ -202,6 +224,84 @@ class VaultRollback {
         )
         .length;
     isMasterPasswordNewer = _isSince(file.body.meta.masterKeyChanged.get());
+  }
+
+  /// Whether [object] is [group] or in it, in a [tree] of parents. Those in
+  /// [first] count more.
+  static bool _isIn(
+    KdbxObject object,
+    KdbxObject? group,
+    Map<KdbxObject, KdbxGroup> tree, [
+    Map<KdbxObject, KdbxGroup> first = const {},
+  ]) {
+    // Groups which were in each other at different times lead in a circle.
+    final seen = <KdbxObject>{};
+    for (
+      KdbxObject? o = object;
+      o != null && seen.add(o);
+      o = first[o] ?? tree[o]
+    ) {
+      if (o == group) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Where each of [objects] was, if it is known and somewhere else. The `lost`
+  /// ones were somewhere else as well, but nobody knows where. The `unsure` ones
+  /// are in the trash and may have been there before.
+  ({
+    Map<KdbxObject, KdbxGroup> targets,
+    Set<KdbxObject> lost,
+    Set<KdbxObject> unsure,
+  })
+  _formerPlaces(
+    List<KdbxObject> objects,
+    Map<KdbxUuid, KdbxGroup> groups,
+    Map<KdbxObject, KdbxGroup> tree,
+  ) {
+    final bin = file.recycleBin;
+    final targets = <KdbxObject, KdbxGroup>{};
+    final lost = <KdbxObject>{};
+    final unsure = <KdbxObject>{};
+    for (final object in objects) {
+      final moves = VaultHistory.movesOf(object);
+      final next = moves.indexWhere((move) => _isSince(move.time));
+      if (next < 0) {
+        continue;
+      }
+      final former = groups[moves[next].from];
+      if (former == null || _isNew(former)) {
+        lost.add(object);
+      } else if (former == bin &&
+          (object is! KdbxEntry || next == 0 || object.mayMissMoves)) {
+        // It may have been in the trash for a moment only, after [time].
+        // Nothing goes there without a proof, or comes out.
+        (object.isInRecycleBin() ? unsure : lost).add(object);
+      } else {
+        targets[object] = former;
+      }
+    }
+    // A vault knows less about groups than about entries. One goes into a group
+    // in the trash only if that comes back.
+    bool isUncertain(KdbxObject object) =>
+        object is KdbxGroup && _isIn(targets[object]!, bin, tree, targets);
+    for (
+      var uncertain = targets.keys.where(isUncertain).toList();
+      uncertain.isNotEmpty;
+      uncertain = targets.keys.where(isUncertain).toList()
+    ) {
+      for (final object in uncertain) {
+        targets.remove(object);
+        (object.isInRecycleBin() ? unsure : lost).add(object);
+      }
+    }
+    _isPlaceGuessed = targets.keys.whereType<KdbxEntry>().any(
+      (entry) => entry.mayMissMoves,
+    );
+    targets.removeWhere((object, to) => to == object.parent);
+    return (targets: targets, lost: lost, unsure: unsure);
   }
 
   void _findValues(KdbxEntry entry) {

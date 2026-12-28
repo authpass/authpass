@@ -401,9 +401,24 @@ extension EntryVersions on KdbxEntry {
               version.times.locationChanged.get() ?? version.versionTime,
         );
     if (kept.length >= _maxMoves) {
-      history.remove(kept.first);
+      // The first one says where this was all the time before.
+      history.remove(kept[1]);
     }
     history.add(copyAsVersion());
+  }
+
+  /// Whether there was no room for some moves, so that others don't follow each
+  /// other. Nobody can see that if another app didn't keep them.
+  bool get mayMissMoves {
+    final max = file.body.meta.historyMaxItems.get();
+    if (max != null && max >= 0 && history.length >= max) {
+      return true;
+    }
+    final sameTime = <DateTime, int>{};
+    for (final version in history) {
+      sameTime.update(version.versionTime, (it) => it + 1, ifAbsent: () => 1);
+    }
+    return sameTime.values.any((count) => count >= _maxMoves);
   }
 
   bool _hasVersion(KdbxEntry version) => history.any(

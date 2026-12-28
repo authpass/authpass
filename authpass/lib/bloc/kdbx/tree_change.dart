@@ -354,15 +354,17 @@ class TreeChange {
         complete = false;
       }
     }
+    final undone = <KdbxEntry>{};
     for (final (:entry, :part, :before, :after) in _values.reversed) {
       if (entry.isInTree && part.isSame(entry, after)) {
         part.copy(before, entry);
+        undone.add(entry);
       } else {
         complete = false;
       }
     }
     for (final (:entry, :versions) in _versions) {
-      if (entry.isInTree) {
+      if (undone.contains(entry)) {
         entry.restoreVersions(versions);
       }
     }
