@@ -15,6 +15,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/main' && 'main') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Gradle ran out of memory with the 2 GB of android/gradle.properties, which are
+# meant for a laptop. The runners have enough for more.
+env:
+  GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx4G
+
 jobs:
   changes:
     uses: ./.github/workflows/ci-changes.yml
