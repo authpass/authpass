@@ -8,6 +8,7 @@ import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/day_and_time.dart';
+import 'package:authpass/ui/screens/cloud/cloud_other_account.dart';
 import 'package:authpass/ui/widgets/notice.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:collection/collection.dart';
@@ -209,12 +210,17 @@ class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
     final copies = widget.copies.entries;
     for (final reason in [
       OfflineReason.noAccess,
+      OfflineReason.otherAccount,
       OfflineReason.serverTrouble,
     ]) {
       final first = copies.firstWhereOrNull(
         (copy) => copy.value.reason == reason,
       );
       if (first != null) {
+        if (reason == OfflineReason.otherAccount) {
+          // Each can belong to somebody else.
+          return (reason, [first]);
+        }
         return (
           reason,
           copies
@@ -243,6 +249,13 @@ class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
         : await CloudStorageAuthentication.signIn(context, provider);
     if (hasAccess && mounted) {
       await loadOfflineCopies(context, regained: provider);
+    }
+  }
+
+  /// Explains why the account doesn't have [source].
+  Future<void> _explainAccount(FileSourceCloudStorage source) async {
+    if (await CloudOtherAccountScreen.signIn(context, source) && mounted) {
+      await loadOfflineCopies(context, regained: source.provider);
     }
   }
 
@@ -308,6 +321,11 @@ class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
         loc.offlineTriesAgain,
         loc.offlineRetry,
       ),
+      OfflineReason.otherAccount => (
+        loc.offlineOtherAccount(storage),
+        loc.offlineOtherAccountSaving,
+        loc.offlineOtherAccountButton,
+      ),
       OfflineReason.noAccess when chooses => (
         loc.offlineNotLoaded,
         loc.offlineChooseToSave(storage),
@@ -338,9 +356,11 @@ class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
           onPressed: _isLoading
               ? null
               : () => _run(
-                  () => reason == OfflineReason.noAccess
-                      ? _regain(source)
-                      : loadOfflineCopies(context),
+                  () => switch (reason) {
+                    OfflineReason.noAccess => _regain(source),
+                    OfflineReason.otherAccount => _explainAccount(source),
+                    _ => loadOfflineCopies(context),
+                  },
                 ),
           child: Text(button),
         ),

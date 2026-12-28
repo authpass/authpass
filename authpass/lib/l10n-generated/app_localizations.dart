@@ -6597,6 +6597,96 @@ abstract class AppLocalizations {
   /// **'The problem is still there.'**
   String get offlineServerStill;
 
+  /// Title of the page if somebody opens a vault which is in another account at AuthPass Cloud than the one which is signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault is in another account'**
+  String get cloudOtherAccountTitle;
+
+  /// Below cloudOtherAccountTitle. The address of an account can change.
+  ///
+  /// In en, this message translates to:
+  /// **'It belongs to the account last known as {owner}.'**
+  String cloudOtherAccountOwner(String owner);
+
+  /// Title of the page if the account at AuthPass Cloud doesn’t have a vault, and AuthPass doesn’t know whose it is.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault is not in your account'**
+  String get cloudOtherAccountUnknownTitle;
+
+  /// Below cloudOtherAccountUnknownTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Another account can have it, or somebody deleted it.'**
+  String get cloudOtherAccountUnknown;
+
+  /// Title of the page if the account had the vault before.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault is no longer in {storage}'**
+  String cloudOtherAccountGoneTitle(String storage);
+
+  /// Below cloudOtherAccountGoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'It was in your account, so somebody probably deleted it there.'**
+  String get cloudOtherAccountGone;
+
+  /// Sentence after cloudOtherAccountOwner, cloudOtherAccountUnknown or cloudOtherAccountGone.
+  ///
+  /// In en, this message translates to:
+  /// **'You are signed in as {account}.'**
+  String cloudOtherAccountSignedInAs(String account);
+
+  /// Last sentence on the page if somebody just tried to save the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Your change is not saved yet.'**
+  String get cloudOtherAccountNotSaved;
+
+  /// Button on the page if AuthPass doesn’t know whose vault it is.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to another account'**
+  String get cloudOtherAccountSignIn;
+
+  /// Button which leads to signing in to the account of the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in as {owner}'**
+  String cloudOtherAccountSignInAs(String owner);
+
+  /// Button which opens the vault as it was when AuthPass loaded it last.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the copy on this device'**
+  String get cloudOtherAccountOpenCopy;
+
+  /// Button which closes the page, because the copy on this device is open already.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep using the copy'**
+  String get cloudOtherAccountKeepCopy;
+
+  /// First sentence of a notice above the logins. The other ones say how old the copy is.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account at {storage} doesn’t have this vault.'**
+  String offlineOtherAccount(String storage);
+
+  /// Last sentence of the notice with offlineOtherAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes can’t be saved there now.'**
+  String get offlineOtherAccountSaving;
+
+  /// Button of the notice with offlineOtherAccount. It opens a page which explains it.
+  ///
+  /// In en, this message translates to:
+  /// **'What to do'**
+  String get offlineOtherAccountButton;
+
   /// Above the list of logins instead of offlineNotLoaded, if somebody signed out of the cloud storage, or the sign-in ended. offlineCopyToday or similar follows in the same paragraph.
   ///
   /// In en, this message translates to:

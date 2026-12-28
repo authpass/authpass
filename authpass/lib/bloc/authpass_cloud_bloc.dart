@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:authpass/bloc/cloud_vault_accounts.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/mail_content.dart';
@@ -102,8 +103,13 @@ class AuthPassCloudBloc with ChangeNotifier {
   /// Personal data, must never be logged.
   String? _pendingEmail;
 
-  /// Email address of the user [_storedToken] belongs to, once loaded.
-  String? _accountEmail;
+  /// The one [_storedToken] belongs to, once loaded.
+  CloudAccount? _account;
+
+  /// To which accounts the vaults on this device belong.
+  late final vaultAccounts = CloudVaultAccounts(
+    () => _getStorageFile('AuthPassCloudVaults'), // NON-NLS
+  );
 
   /// See [loadLastEmail]. Only counts once [_knowsLastEmail].
   String? _lastEmail;
@@ -245,7 +251,7 @@ class AuthPassCloudBloc with ChangeNotifier {
       final before = _storedToken;
       _storedToken = null;
       _forgetPending();
-      _accountEmail = null;
+      _account = null;
       _client = null;
       _forgetMail();
       notifyListeners();
@@ -390,7 +396,7 @@ class AuthPassCloudBloc with ChangeNotifier {
       final email = _pendingEmail;
       _storedToken = token;
       _forgetPending();
-      _accountEmail = null;
+      _account = null;
       if (_client case final client?) {
         _useToken(client, token);
       }
@@ -606,25 +612,36 @@ class AuthPassCloudBloc with ChangeNotifier {
 
   /// Email address of the signed in user, or null if nobody is signed in.
   /// Personal data, must never be logged.
-  Future<String?> loadAccountEmail() async {
+  Future<String?> loadAccountEmail() async => (await loadAccount())?.email;
+
+  /// The account of the signed in user, or null if nobody is signed in.
+  Future<CloudAccount?> loadAccount() async {
     final token = await _loadToken();
     if (token == null) {
       return null;
     }
-    if (_accountEmail case final email?) {
-      return email;
+    if (_account case final account?) {
+      return account;
     }
     final client = await _getClient();
     final user = await client.userGet().requireSuccess();
     if (user.emails.isEmpty || !identical(token, _storedToken)) {
       return null;
     }
-    final email = user.emails.map((e) => e.address).join(', '); // NON-NLS
-    _accountEmail = email;
-    unawaited(_rememberEmail(user.emails.first.address));
+    final account = _account = CloudAccount(
+      id: user.id?.encodeToString(),
+      addresses: [
+        for (final email in user.emails) ...[email.address],
+      ],
+    );
+    final email = account.addresses.first;
+    unawaited(_rememberEmail(email));
+    if (account.id case final id?) {
+      unawaited(vaultAccounts.updateEmail(id, email));
+    }
     // Whoever asked without a connection can show it now.
     notifyListeners();
-    return email;
+    return account;
   }
 
   /// The address which somebody signed in with last, also after signing out.
@@ -654,8 +671,12 @@ class AuthPassCloudBloc with ChangeNotifier {
       });
 
   /// For an account which was probably deleted.
-  Future<void> forgetLastEmail() =>
-      _lastEmailLock.synchronized(() => _writeLastEmail(null));
+  Future<void> forgetLastEmail() => _lastEmailLock.synchronized(() async {
+    if (await _readLastEmail() case final email?) {
+      await vaultAccounts.forgetEmail(email);
+    }
+    await _writeLastEmail(null);
+  });
 
   /// Only with [_lastEmailLock].
   Future<void> _writeLastEmail(String? email) async {

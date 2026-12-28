@@ -23,6 +23,7 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
+import 'package:authpass/ui/screens/cloud/cloud_other_account.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/screens/practise_screen.dart';
@@ -490,6 +491,26 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
     }
   }
 
+  Future<void> _openFromOtherAccount(FileSourceCloudStorage source) async {
+    final choice = await Navigator.of(context).push(
+      CloudOtherAccountScreen.route(
+        source,
+        hasCopy: source.lastContent != null,
+      ),
+    );
+    if (!mounted) {
+      return;
+    }
+    switch (choice) {
+      case OtherAccountChoice.signedIn:
+        _loadAndGoToCredentials(source);
+      case OtherAccountChoice.copy:
+        await _openCopy(source, OfflineReason.otherAccount);
+      case null:
+        break;
+    }
+  }
+
   /// Opens the copy on this device. `OfflineCopyNotice` tells the reason then.
   Future<void> _openCopy(FileSource source, OfflineReason reason) async {
     final accessible = await Navigator.of(
@@ -514,6 +535,9 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
       _logger.fine('Error while trying to load file source $source');
       if (!mounted) {
         return;
+      }
+      if (error is StorageOtherAccountException) {
+        return await _openFromOtherAccount(error.source);
       }
       final reason = OfflineReason.of(error);
       if (reason != null && source.lastContent != null) {
@@ -889,7 +913,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     _lock = context.read<AndroidCredentialLock?>();
     _lock?.addListener(_resetCredentials);
     _copyReason = widget.copyReason;
-    if (widget.verifyDraft != null || _copyReason == OfflineReason.noAccess) {
+    if (widget.verifyDraft != null || (_copyReason?.needsSignIn ?? false)) {
       // The storage has just refused.
       return;
     }
