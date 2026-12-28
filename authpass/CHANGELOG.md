@@ -4,7 +4,8 @@ The release tooling (`cux_ship`) reads `## <version>` sections, newest first.
 In those sections, entries tagged with a platform go to that platform's
 release notes. Untagged entries go everywhere.
 
-Google Play allows 500 characters, so keep the notes for Android short:
+Google Play allows 500 characters and the Microsoft Store 1500, so keep the
+notes for Android and Windows short:
 `_tools/check_release_notes.py` shows how long they are.
 
 ## 2.0.0
@@ -21,41 +22,48 @@ Google Play allows 500 characters, so keep the notes for Android short:
 * Help with your first vault.
 * CSV import and export. Thanks to 01000001x01001110x01010011x01001000.
 * Fix some one-time codes and freezes.
-* [ios, linux, macos, windows] Says if a vault needs too much memory.
+* [ios, linux, macos] Says if a vault needs too much memory.
 * [android] AutoFill can save logins and always allow one.
 * [linux] Usage statistics include the name of your Linux distribution and desktop. You can turn them off in the settings.
 * [linux] Fix the Snap, which didn't start. It is only for Intel and AMD processors.
 * [linux] Fix opening attachments in the Snap.
-* [linux, macos, windows] New shortcuts for adding an entry, generating a password and copying. The start page lists the most useful ones.
-* [linux, windows] Google Drive works again. You sign in with your browser.
+* [linux, macos] New shortcuts for adding an entry, generating a password and copying. The start page lists the most useful ones.
+* [windows] New shortcuts, for example for adding or editing an entry and generating a password.
+* [linux] Google Drive works again. You sign in with your browser.
 * [android] Google Drive: choose your vaults again.
-* [ios, linux, macos, windows] Google Drive: AuthPass only gets access to the vaults you choose. On an iPhone, iPad or Mac, choose the vaults you already use once more.
-* [ios, linux, macos, windows] Google Drive: a new vault shows its name, no longer a long ID.
+* [ios, linux, macos] Google Drive: AuthPass only gets access to the vaults you choose. On an iPhone, iPad or Mac, choose the vaults you already use once more.
+* [ios, linux, macos] Google Drive: a new vault shows its name, no longer a long ID.
+* [windows] Google Drive works again. You sign in with your browser, and AuthPass only gets access to the vaults you choose.
 * [ios, linux, macos, windows] If somebody changes your vault on another device, AuthPass shows the new version by itself.
-* [ios, linux, macos, windows] Without a connection, AuthPass says how old the copy of your vault is, and loads the current one later.
-* [ios, linux, macos, windows] The copy also opens if you are signed out or your storage has a problem.
-* [ios, linux, macos, windows] OneDrive, Dropbox, WebDAV: AuthPass asks you to sign in again when your sign-in has expired.
-* [ios, linux, macos, windows] Signing in to AuthPass Cloud notices typos in your email address, and says when you can ask for another email.
-* [ios, linux, macos, web, windows] Your AuthPass Cloud account is in the settings: your address, your vaults, your mail, signing out and deleting the account.
-* [ios, linux, macos, web, windows] Sign in to AuthPass Cloud with a code from an email. On a phone or a Mac, a tap on its link does the same.
-* [ios, linux, macos, web, windows] See which devices are signed in to your AuthPass Cloud account, and sign them out. One you lost then asks for the master password again.
+* [ios, linux, macos] Without a connection, AuthPass says how old the copy of your vault is, and loads the current one later.
+* [windows] Without a connection, AuthPass says how old the copy of your vault is.
+* [ios, linux, macos] The copy also opens if you are signed out or your storage has a problem.
+* [ios, macos] OneDrive, Dropbox, WebDAV: AuthPass asks you to sign in again when your sign-in has expired.
+* [linux, windows] Dropbox, WebDAV: AuthPass asks you to sign in again when your sign-in has expired.
+* [ios, linux, macos] Signing in to AuthPass Cloud notices typos in your email address, and says when you can ask for another email.
+* [ios, linux, macos, web] Your AuthPass Cloud account is in the settings: your address, your vaults, your mail, signing out and deleting the account.
+* [ios, linux, macos, web] Sign in to AuthPass Cloud with a code from an email. On a phone or a Mac, a tap on its link does the same.
+* [windows] Sign in to AuthPass Cloud with a code from an email.
+* [ios, linux, macos, web] See which devices are signed in to your AuthPass Cloud account, and sign them out. One you lost then asks for the master password again.
+* [windows] Your AuthPass Cloud account is in the settings, with your vaults, mail, attachments and devices. You can sign out a device you lost.
 * [ios, linux, macos, web, windows] Change the email address of your AuthPass Cloud account, also if you can't open the old mailbox any more.
-* [ios, linux, macos, web, windows] A vault which is in another AuthPass Cloud account says whose it is, and leads to signing in there. Its copy on your device still opens.
-* [ios, linux, macos, web, windows] AuthPass remembers the email address of your AuthPass Cloud account, so you don't type it again after signing out.
-* [ios, linux, macos, web, windows] Before your first mail address, AuthPass says how mail differs from your vault.
-* [ios, linux, macos, web, windows] Your vault in AuthPass Cloud opens right after you sign in. If you have several, you choose from a short list.
-* [ios, linux, macos, web, windows] If AuthPass Cloud already has a vault, AuthPass asks before it saves a second one there.
-* [ios, linux, macos, windows] Signing out of Dropbox, OneDrive or WebDAV also deletes the saved sign-in.
-* [ios, linux, macos, web, windows] Attachments in AuthPass Cloud open on every device, also if the setting for them is off there.
-* [ios, linux, macos, web, windows] AuthPass Cloud no longer gets the names of new attachments.
-* [ios, linux, macos, web, windows] See your attachments in AuthPass Cloud, and delete those you no longer need.
+* [ios, linux, macos, web] A vault which is in another AuthPass Cloud account says whose it is, and leads to signing in there. Its copy on your device still opens.
+* [ios, linux, macos, web] AuthPass remembers the email address of your AuthPass Cloud account, so you don't type it again after signing out.
+* [ios, linux, macos, web] Before your first mail address, AuthPass says how mail differs from your vault.
+* [ios, linux, macos, web] Your vault in AuthPass Cloud opens right after you sign in. If you have several, you choose from a short list.
+* [ios, linux, macos, web] If AuthPass Cloud already has a vault, AuthPass asks before it saves a second one there.
+* [ios, macos] Signing out of Dropbox, OneDrive or WebDAV also deletes the saved sign-in.
+* [linux] Signing out of Dropbox or WebDAV also deletes the saved sign-in.
+* [ios, linux, macos, web] Attachments in AuthPass Cloud open on every device, also if the setting for them is off there.
+* [ios, linux, macos, web] AuthPass Cloud no longer gets the names of new attachments.
+* [ios, linux, macos, web] See your attachments in AuthPass Cloud, and delete those you no longer need.
 * [ios, linux, macos, windows] Attachments you open don't stay on the device unencrypted. AuthPass deletes them after an hour, or at its next start.
 * [linux] Fill logins and one-time codes in Chrome with the AuthPass extension. Needs Chrome from google.com. Not in the Snap or Flatpak.
 * [ios] Create passkeys and sign in with them, in Safari and apps. Needs iOS 17. A new passkey is added to your vault when you open AuthPass next.
 * [ios] AutoFill no longer says at times that it could not read your vaults.
 * [macos] AutoFill no longer offers a passkey as a password too.
 * [macos] The window opens larger, and remembers its size and position.
-* [macos, windows] Chrome: AuthPass can remember another address of the same website, but no longer a different website. You can still add one to the entry.
+* [macos] Chrome: AuthPass can remember another address of the same website, but no longer a different website. You can still add one to the entry.
 * [web] Fix opening and saving vaults in the KDBX 3 format that have attachments.
 * [web] Keep vaults saved in one browser tab when another tab is open.
 * [web] The start page lists every vault stored in the browser, and can delete one after offering to download it.

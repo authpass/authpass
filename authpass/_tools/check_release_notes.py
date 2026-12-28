@@ -9,7 +9,7 @@ import re
 import sys
 from pathlib import Path
 
-LIMITS = {"android": 500, "ios": 4000, "macos": 4000}
+LIMITS = {"android": 500, "ios": 4000, "macos": 4000, "windows": 1500}
 
 
 def notes(changelog, version, platform):
