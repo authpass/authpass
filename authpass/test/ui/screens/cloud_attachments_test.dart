@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:authpass/bloc/app_data.dart';
@@ -6,12 +7,16 @@ import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/screens/entry_view.dart';
 import 'package:authpass/ui/screens/preferences.dart';
+import 'package:authpass/ui/screens/settings/cloud_account_settings.dart';
+import 'package:authpass/ui/screens/settings/cloud_attachments_settings.dart';
+import 'package:authpass/utils/constants.dart';
 import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../util/attachment_cloud_util.dart';
+import '../../util/cloud_account_util.dart';
 import '../../util/main_app_util.dart';
 
 void main() {
@@ -256,6 +261,83 @@ void main() {
     expect(find.byType(EntryView), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 3));
+  });
+
+  /// The whole app with a vault and an account.
+  Future<void> showApp(WidgetTester tester, Size size) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = size;
+    addTearDown(tester.view.reset);
+    final harness = (await tester.runAsync(AttachmentHarness.open))!;
+    await pumpMainApp(
+      tester,
+      harness.bloc,
+      cloud: harness.cloud,
+      storages: {FakeCloudVaults(harness.cloud)},
+    );
+  }
+
+  for (final wide in [false, true]) {
+    testWidgets('leads to the attachments and back, wide: $wide', (
+      tester,
+    ) async {
+      await showApp(
+        tester,
+        wide ? const Size(1200, 900) : const Size(400, 900),
+      );
+      final navigation = AppNavigation.current!
+        ..showSection(AppSection.settings);
+      for (final (from, name, row) in [
+        (
+          SettingsPage.cloudAccount,
+          AppConstants.authPassCloud,
+          loc.cloudAccountAttachments,
+        ),
+        (SettingsPage.vaults, loc.placesVaults, loc.cloudAttachmentsTitle),
+        (
+          SettingsPage.cloudAccount,
+          AppConstants.authPassCloud,
+          loc.cloudAccountAttachments,
+        ),
+      ]) {
+        navigation.showSettingsPage(from);
+        await tester.pumpAndSettle();
+        await tap(tester, find.text(row));
+        expect(find.byType(CloudAttachmentsSettings), findsOneWidget);
+        if (wide) {
+          final selected = find.byWidgetPredicate(
+            (widget) => widget is ListTile && widget.selected,
+          );
+          expect(
+            find.descendant(of: selected, matching: find.text(name)),
+            findsOneWidget,
+          );
+        }
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(CloudAttachmentsSettings), findsNothing);
+        expect(navigation.settingsPage, from);
+      }
+    });
+  }
+
+  testWidgets('leads to the attachments and back above the main screen', (
+    tester,
+  ) async {
+    await showApp(tester, const Size(400, 900));
+    unawaited(
+      Navigator.of(
+        tester.element(find.byType(NavigationBar)),
+      ).push(PreferencesScreen.route(page: SettingsPage.cloudAccount)),
+    );
+    await tester.pumpAndSettle();
+    await tap(tester, find.text(loc.cloudAccountAttachments));
+    expect(find.byType(CloudAttachmentsSettings), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(CloudAttachmentsSettings), findsNothing);
+    expect(find.byType(CloudAccountSettings), findsOneWidget);
   });
 
   testWidgets('is only there for somebody who is signed in', (tester) async {

@@ -9417,6 +9417,12 @@ abstract class AppLocalizations {
   /// **'Your vaults didn’t load'**
   String get cloudAccountVaultsFailed;
 
+  /// On the page “AuthPass Cloud” of the settings: leads to the page cloudAttachmentsPageTitle, which lists the files attached to entries that AuthPass Cloud stores.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments'**
+  String get cloudAccountAttachments;
+
   /// On the page “AuthPass Cloud” of the settings: how many email addresses somebody has for websites. Leads to the mail.
   ///
   /// In en, this message translates to:
