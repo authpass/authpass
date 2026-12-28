@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:authpass/utils/mail_content.dart';
@@ -12,18 +13,71 @@ final _logger = Logger('opened_files');
 
 /// Makes a [name] from a vault or a mail safe to use for a new file. Whoever
 /// made that vault or sent that mail could have put a folder there, or
-/// characters which make one kind of file look like another.
+/// characters which make one kind of file look like another. The result is the
+/// same on every platform, so that it also works after copying the file.
 @NonNls
 String safeFileName(String name) {
-  final safe = path.windows
+  final base = path.windows
       .basename(path.posix.basename(withoutDirections(name)))
       .replaceAll(_notInFileNames, '_');
-  return _noFileName.hasMatch(safe) ? 'attachment' : safe;
+  final safe = _shortened(_withoutEnd(base));
+  if (_noFileName.hasMatch(safe)) {
+    return 'attachment';
+  }
+  return _devices.hasMatch(safe) ? '_$safe' : safe;
 }
 
 /// Windows allows none of these. A colon would even lead to another file.
 final _notInFileNames = RegExp(r'[\x00-\x1f<>:"/\\|?*]'); // NON-NLS
 final _noFileName = RegExp(r'^[.\s]*$'); // NON-NLS
+
+/// Windows takes these for a device instead of a file, whatever comes after
+/// the first dot.
+final _devices = RegExp(
+  r'^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[0-9¹²³])\s*(\.|$)', // NON-NLS
+  caseSensitive: false,
+);
+
+/// Windows ignores dots and spaces at the end.
+@NonNls
+String _withoutEnd(String name) {
+  var end = name.length;
+  while (end > 0 && '. '.contains(name[end - 1])) {
+    end--;
+  }
+  return name.substring(0, end);
+}
+
+const _maxLength = 100;
+
+/// Linux and Android count bytes, and allow 255.
+const _maxBytes = 240;
+const _maxExtensionLength = 20;
+
+/// Cuts a long [name], but keeps its extension.
+@NonNls
+String _shortened(String name) {
+  bool fits(String name) =>
+      name.length <= _maxLength && utf8.encode(name).length <= _maxBytes;
+
+  if (fits(name)) {
+    return name;
+  }
+  var extension = path.extension(name);
+  if (extension.length > _maxExtensionLength) {
+    extension = '';
+  }
+  // Whole characters, as half of one is no valid name.
+  final runes = name
+      .substring(0, name.length - extension.length)
+      .runes
+      .take(_maxLength)
+      .toList();
+  while (!fits('${String.fromCharCodes(runes)}$extension')) {
+    runes.removeLast();
+  }
+  return '${_withoutEnd(String.fromCharCodes(runes))}$extension';
+}
 
 /// Files AuthPass hands to another program, for example an attachment. They
 /// are not encrypted. Nobody says when the other program is done with a file,

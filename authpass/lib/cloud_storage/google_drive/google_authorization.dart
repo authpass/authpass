@@ -58,7 +58,8 @@ class GoogleAuthorization {
   }
 
   /// A token for what the user allowed before. Never shows anything. Throws
-  /// [StorageSignInRequiredException] if that is no longer enough.
+  /// [StorageSignInRequiredException] if that is no longer enough, but also
+  /// without a connection once the last token expired.
   @NonNls
   Future<String> token(String? account) async {
     final token = await _guard<String?>(

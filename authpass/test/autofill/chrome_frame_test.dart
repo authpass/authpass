@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:authpass/browser/frame.dart';
@@ -31,5 +32,10 @@ void main() {
         throwsFormatException,
       );
     });
+  });
+
+  test('the helper for Macs has the same limit', () {
+    final header = File('_tools/chrome_fill/Channel.h').readAsStringSync();
+    expect(header, contains('kFrameLimit = ${Frame.limit},'));
   });
 }

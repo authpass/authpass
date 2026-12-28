@@ -1393,7 +1393,11 @@ class AttachmentBottomSheet extends StatelessWidget {
                   ),
                 );
               } finally {
-                unawaited(f.parent.delete(recursive: true));
+                // On a computer, the other program can still have to read it.
+                // It is deleted later, like a file which was opened.
+                if (AuthPassPlatform.isAndroid || AuthPassPlatform.isIOS) {
+                  unawaited(f.parent.delete(recursive: true));
+                }
               }
 
               // Share.file('Attachment', attachment.key.key,
