@@ -1,0 +1,12 @@
+// For the whole project, so that Runner and the AuthPassAutofill extension
+// always agree.
+//
+// The app group has the vaults for AutoFill and the new passkeys, and is also
+// the keychain access group of their keys. Development builds have one of their
+// own, so they do not touch those of an installed AuthPass.
+//
+// Never change the first one. Users would lose their AutoFill vaults, and new
+// passkeys which are not in a vault yet.
+
+AUTHPASS_APP_GROUP = group.design.codeux.authpass
+AUTHPASS_APP_GROUP[config=Debug] = group.design.codeux.authpass.debug
