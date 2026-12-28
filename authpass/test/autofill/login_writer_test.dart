@@ -550,9 +550,221 @@ void main() {
 
     test('asks again after the handles are gone', () async {
       final handle = handleOf(writer.check(typed()));
-      writer.forget();
+      writer = LoginWriter(harness.bloc);
       expect(await writer.update(typed(), handle: handle), isA<LoginIsKnown>());
       expect(harness.source.written, isEmpty);
+    });
+  });
+
+  group('undo', () {
+    KdbxEntry entry() => harness.entry('shop.example.net');
+
+    Future<void> update() async {
+      await save(typed(password: 'old'));
+      final handle = handleOf(writer.check(typed()));
+      expect(
+        await writer.update(typed(), handle: handle),
+        isA<LoginIsSaved>(),
+      );
+      harness.source.written.clear();
+    }
+
+    Future<void> changeElsewhere(KdbxKey key, String value) => elsewhere(
+      (file) => file.body.rootGroup
+          .getAllEntries()
+          .singleWhere((e) => text(e, KdbxKeyCommon.URL) == site)
+          .setString(key, PlainValue(value)),
+    );
+
+    test('removes a new login', () async {
+      await save();
+      final uuid = entry().uuid;
+      expect(await writer.undo(), isNull);
+      expect(await stored(), isEmpty);
+      // Other devices delete it too.
+      expect(
+        (await harness.readStored()).ctx.findDeletedObject(uuid),
+        isNotNull,
+      );
+      expect(harness.file.hasChangesToSave, isFalse);
+      // There is nothing left to do.
+      harness.source.written.clear();
+      expect(await writer.undo(), isNull);
+      expect(harness.source.written, isEmpty);
+      expect(writer.check(typed()), isA<LoginIsNew>());
+    });
+
+    test('keeps a new login if it fails', () async {
+      await save();
+      final before = harness.source.stored;
+      harness.source.failWrite = true;
+      expect(await writer.undo(), SavedEntryProblem.failed);
+      expect(harness.source.stored, before);
+      expect(writer.check(typed()), isA<LoginIsSame>());
+      expect(writer.savedEntry, same(entry()));
+      expect(harness.file.hasChangesToSave, isFalse);
+      harness.source.failWrite = false;
+      // The next save must not delete it, here or elsewhere.
+      harness.file.body.rootGroup.getAllEntries().first.setString(
+        KdbxKeyCommon.TITLE,
+        PlainValue('edited'),
+      );
+      await harness.bloc.saveFile(harness.file);
+      expect(await stored(), hasLength(1));
+      expect(
+        (await harness.readStored()).ctx.findDeletedObject(entry().uuid),
+        isNull,
+      );
+      expect(await writer.undo(), isNull);
+      expect(await stored(), isEmpty);
+    });
+
+    test('is not stored by a save which waited for a failed one', () async {
+      await save();
+      final saving = Completer<void>();
+      final fail = Completer<void>();
+      harness.source.beforeWrite = () async {
+        harness.source.beforeWrite = null;
+        saving.complete();
+        await fail.future;
+        throw StateError('offline');
+      };
+      final undoing = writer.undo();
+      await saving.future;
+      final waiting = harness.bloc.saveFile(harness.file);
+      await pumpEventQueue();
+      fail.complete();
+      expect(await undoing, SavedEntryProblem.failed);
+      await waiting;
+      expect(await stored(), hasLength(1));
+    });
+
+    test('is done once although the answer got lost', () async {
+      await save();
+      harness.source.written.clear();
+      harness.source.loseResponse = true;
+      expect(await writer.undo(), SavedEntryProblem.failed);
+      harness.source.loseResponse = false;
+      expect(await writer.undo(), isNull);
+      expect(harness.source.written, hasLength(1));
+      expect(await stored(), isEmpty);
+    });
+
+    test('keeps what another device changed right before', () async {
+      await save();
+      harness.source.beforeWrite = () async {
+        harness.source.beforeWrite = null;
+        await elsewhere(
+          (file) => file.body.rootGroup
+              .getAllEntries()
+              .firstWhere((e) => text(e, KdbxKeyCommon.URL) != site)
+              .setString(KdbxKeyCommon.TITLE, PlainValue('elsewhere')),
+        );
+      };
+      expect(await writer.undo(), isNull);
+      expect(await stored(), isEmpty);
+      final titles = (await harness.readStored()).body.rootGroup
+          .getAllEntries()
+          .map((e) => text(e, KdbxKeyCommon.TITLE));
+      expect(titles, contains('elsewhere'));
+    });
+
+    test('gives up after the second conflict', () async {
+      await save();
+      harness.source.conflictOnWrite = true;
+      expect(await writer.undo(), SavedEntryProblem.failed);
+      expect(writer.check(typed()), isA<LoginIsSame>());
+      expect(harness.file.hasChangesToSave, isFalse);
+    });
+
+    for (final key in [KdbxKeyCommon.PASSWORD, KdbxKey('Notes')]) {
+      test('leaves a login with other ${key.key} alone', () async {
+        await save();
+        await changeElsewhere(key, 'elsewhere');
+        final before = harness.source.stored;
+        expect(await writer.undo(), SavedEntryProblem.changed);
+        expect(harness.source.stored, before);
+        expect(await stored(), hasLength(1));
+      });
+    }
+
+    test('leaves a login alone that was changed and changed back', () async {
+      await save();
+      final last = await stored();
+      await changeElsewhere(KdbxKeyCommon.TITLE, 'elsewhere');
+      await changeElsewhere(
+        KdbxKeyCommon.TITLE,
+        text(last.single, KdbxKeyCommon.TITLE)!,
+      );
+      expect(await writer.undo(), SavedEntryProblem.changed);
+    });
+
+    test('has nothing to do if somebody deleted the login', () async {
+      await save();
+      harness.file.deleteEntry(entry());
+      await harness.bloc.saveFile(harness.file);
+      harness.source.written.clear();
+      expect(await writer.undo(), isNull);
+      expect(harness.source.written, isEmpty);
+    });
+
+    for (final limit in [null, 0]) {
+      test('puts an old password back (history: $limit)', () async {
+        if (limit != null) {
+          harness.file.body.meta.historyMaxItems.set(limit);
+          await harness.bloc.saveFile(harness.file);
+        }
+        await update();
+        expect(await writer.undo(), isNull);
+        final saved = (await stored()).single;
+        expect(text(saved, KdbxKeyCommon.PASSWORD), 'old');
+        expect(saved.getString(KdbxKeyCommon.PASSWORD), isA<ProtectedValue>());
+        // In case the website took the new one after all.
+        expect(
+          saved.history.map((e) => text(e, KdbxKeyCommon.PASSWORD)),
+          limit == 0 ? isEmpty : ['old', 'typed'],
+        );
+        expect(await writer.undo(), isNull);
+        expect(harness.source.written, hasLength(1));
+      });
+    }
+
+    test('removes a password where there was none', () async {
+      await save(typed(password: 'old'));
+      entry().setString(KdbxKeyCommon.PASSWORD, null);
+      await harness.bloc.saveFile(harness.file);
+      await writer.update(typed(), handle: handleOf(writer.check(typed())));
+      expect(await writer.undo(), isNull);
+      expect((await stored()).single.getString(KdbxKeyCommon.PASSWORD), isNull);
+    });
+
+    test('keeps the new password if it fails', () async {
+      await update();
+      final before = harness.source.stored;
+      harness.source.failWrite = true;
+      expect(await writer.undo(), SavedEntryProblem.failed);
+      expect(harness.source.stored, before);
+      expect(text(entry(), KdbxKeyCommon.PASSWORD), 'typed');
+      expect(harness.file.hasChangesToSave, isFalse);
+    });
+
+    test('leaves an updated login alone that changed again', () async {
+      await update();
+      await changeElsewhere(KdbxKeyCommon.PASSWORD, 'elsewhere');
+      expect(await writer.undo(), SavedEntryProblem.changed);
+      expect(
+        text((await stored()).single, KdbxKeyCommon.PASSWORD),
+        'elsewhere',
+      );
+    });
+
+    test('needs a save and its vault', () async {
+      expect(await writer.undo(), SavedEntryProblem.failed);
+      await save();
+      await harness.bloc.closeAllFiles(clearQuickUnlock: false);
+      expect(await writer.undo(), SavedEntryProblem.failed);
+      expect(writer.savedEntry, isNull);
+      expect(await stored(), hasLength(1));
     });
   });
 

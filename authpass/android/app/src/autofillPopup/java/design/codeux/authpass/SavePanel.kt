@@ -20,6 +20,7 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 
 private const val SAVED_MS = 5_000
+private const val UNDO_MS = 8_000
 
 /** A small window with a [SavePanel], which nobody can photograph or read. */
 internal fun Window.holdSavePanel() {
@@ -67,7 +68,7 @@ internal class SavePanel(
         // Other logins that were lost need more time.
         if (!step.saved || lost.isNotEmpty()) return
         val delay = activity.getSystemService(AccessibilityManager::class.java).getRecommendedTimeoutMillis(
-            SAVED_MS, AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS)
+            if (step.login == null) SAVED_MS else UNDO_MS, AccessibilityManager.FLAG_CONTENT_TEXT or AccessibilityManager.FLAG_CONTENT_CONTROLS)
         app.handler.postDelayed(closeSaved, delay.toLong())
     }
 
@@ -83,7 +84,7 @@ internal class SavePanel(
                 val failed = step is SaveStep.Failed || step == null && lost.any { !it.saved }
                 val title = if (failed) "failed" else "title"
                 // Nobody can take back what is being written.
-                val stop = if (save?.writing == true) null else text(if (step is SaveStep.Done) "close" else "cancel")
+                val stop = if (save?.writing == true) null else text(if (step is SaveStep.Done || step is SaveStep.UndoFailed) "close" else "cancel")
                 heading(text(title), stop) { close() }
                 save?.let { target(it) }
                 when (step) {
@@ -92,7 +93,8 @@ internal class SavePanel(
                     SaveStep.AskUsername -> askUsername()
                     is SaveStep.AskVault -> askVault(step.vaults)
                     is SaveStep.AskUpdate -> askUpdate(step.accounts)
-                    is SaveStep.Done -> message(step.message)
+                    is SaveStep.Done -> done(step)
+                    is SaveStep.UndoFailed -> undoFailed(step)
                     is SaveStep.Failed -> failed(step)
                     null -> Unit
                 }
@@ -101,7 +103,7 @@ internal class SavePanel(
                         DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL)
                     message(text(if (login.saved) "late" else "lost").replace("{time}", time))
                 }
-                if (step == null || step is SaveStep.Done) buttons { main(text("close")) { close() } }
+                if (step == null || step is SaveStep.Done && step.login == null) buttons { main(text("close")) { close() } }
             })
         }
     }
@@ -177,19 +179,41 @@ internal class SavePanel(
     private fun LinearLayout.askUpdate(accounts: List<KnownAccount>) {
         message(text(if (accounts.size > 1) "several" else "known"))
         accounts.forEach { account ->
-            val details = listOf("entry" to account.title, "username" to account.username,
-                "place" to account.vault.name).filter { it.second.isNotBlank() }
-            details.forEach { (name, value) -> fact(text(name), value) }
+            val details = facts(account)
             buttons {
                 if (accounts.size == 1) plain(text("cancel")) { close() }
                 main(text("update")) { save?.answerUpdate(account) }.apply {
                     // Whoever only hears the buttons can't tell them apart otherwise.
                     if (accounts.size > 1) contentDescription =
-                        (listOf(text("update")) + details.map { it.second }).joinToString()
+                        (listOf(text("update")) + details).joinToString()
                 }
             }
         }
         if (accounts.size > 1) buttons { plain(text("cancel")) { close() } }
+    }
+
+    private fun LinearLayout.facts(account: KnownAccount): List<String> {
+        val facts = listOf("entry" to account.title, "username" to account.username,
+            "place" to account.vault.name).filter { it.second.isNotBlank() }
+        facts.forEach { (name, value) -> fact(text(name), value) }
+        return facts.map { it.second }
+    }
+
+    private fun LinearLayout.done(step: SaveStep.Done) {
+        message(step.message)
+        if (step.login != null) buttons {
+            plain(text("undo")) { save?.undo() }
+            if (step.editable) plain(text("edit")) { save?.edit() }
+        }
+    }
+
+    private fun LinearLayout.undoFailed(step: SaveStep.UndoFailed) {
+        message(step.message)
+        step.login?.let { facts(it) }
+        buttons {
+            if (step.retry) plain(text("close")) { close() } else main(text("close")) { close() }
+            if (step.retry) main(text("retry")) { save?.undo() }
+        }
     }
 
     private fun LinearLayout.fact(name: String, value: String) {

@@ -71,16 +71,18 @@ import 'package:tuple/tuple.dart';
 final _logger = Logger('entry_details');
 
 class EntryDetailsScreen extends StatefulWidget {
-  const EntryDetailsScreen({super.key, required this.entry});
+  const EntryDetailsScreen({super.key, required this.entry, this.edit = false});
 
   static Route<void> route({
     required KdbxEntry entry,
     Key? key,
+    bool edit = false,
   }) => MaterialPageRoute(
     settings: const RouteSettings(name: '/entry'),
     builder: (context) => EntryDetailsScreen(
       key: key,
       entry: entry,
+      edit: edit,
     ),
   );
 
@@ -102,7 +104,18 @@ class EntryDetailsScreen extends StatefulWidget {
     return state is _EntryDetailsScreenState && state.isFormDirty;
   }
 
+  /// Shows the form of the screen with [key].
+  static void startEditing(GlobalKey? key) {
+    final state = key?.currentState;
+    if (state is _EntryDetailsScreenState) {
+      state._startEditing();
+    }
+  }
+
   final KdbxEntry entry;
+
+  /// Whether it starts with the form.
+  final bool edit;
 
   @override
   _EntryDetailsScreenState createState() => _EntryDetailsScreenState();
@@ -225,7 +238,7 @@ class _EntryDetailsScreenState extends State<EntryDetailsScreen>
     super.didChangeDependencies();
     if (_kdbxBloc == null) {
       _isNew = context.read<KdbxBloc>().isNewEntry(widget.entry);
-      _editing = _isNew;
+      _editing = _isNew || widget.edit;
     }
     _kdbxBloc = context.watch<KdbxBloc>();
     // Reload publishes the accepted file through KdbxBloc even when the

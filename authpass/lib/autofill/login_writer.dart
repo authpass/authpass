@@ -63,11 +63,11 @@ class LoginIsKnown extends LoginAnswer {
       : entries.first.problem;
 }
 
-/// The vault has the login now.
+/// The vault has the login now. [LoginWriter.undo] can take that back.
 class LoginIsSaved extends LoginAnswer {
-  const LoginIsSaved(this.handle);
+  const LoginIsSaved(this.entry);
 
-  final String handle;
+  final KnownLogin entry;
 }
 
 class LoginFailed extends LoginAnswer {
@@ -109,6 +109,8 @@ class LoginWriter {
   // An entry is only named by its ids, so that nothing here keeps a closed vault
   // in memory.
   final _handles = <String, _KnownEntry>{};
+
+  _SavedLogin? _saved;
 
   /// Vaults of which maybe only an older copy is open, and why.
   final _old = <String, SavedEntryProblem>{};
@@ -180,12 +182,10 @@ class LoginWriter {
         ? const LoginIsNew()
         : LoginIsKnown([
             for (final entry in known) ...[
-              KnownLogin(
-                handle: _handle(id(entry.file), entry),
-                title: _shown(entry, KdbxKeyCommon.TITLE),
-                username: _shown(entry, KdbxKeyCommon.USER_NAME),
-                vaultId: id(entry.file),
-                vault: _bloc.fileForKdbxFile(entry.file).fileSource.displayName,
+              _known(
+                entry,
+                id(entry.file),
+                _name(entry.file),
                 problem: switch (_bloc.savedEntryProblem(entry.file)) {
                   SavedEntryProblem.busy => null,
                   final problem => problem,
@@ -211,6 +211,8 @@ class LoginWriter {
     if (file == null || login.password.isEmpty) {
       return const LoginFailed(SavedEntryProblem.failed);
     }
+    // The vault can be closed once it is written.
+    final name = _name(file);
     for (var attempt = 0; attempt < 2; attempt++) {
       if (await _prepare(file) case final problem?) {
         return LoginFailed(problem);
@@ -231,7 +233,8 @@ class LoginWriter {
           );
       });
       if (problem == null) {
-        return LoginIsSaved(_handle(vault, created));
+        _saved = _SavedLogin(vault, created);
+        return LoginIsSaved(_known(created, vault, name));
       }
       if (problem != SavedEntryProblem.changed) {
         return LoginFailed(problem);
@@ -266,18 +269,78 @@ class LoginWriter {
     if (entry == null || now is LoginIsSame) {
       return now;
     }
+    final name = _name(file);
+    final password = entry.getString(KdbxKeyCommon.PASSWORD);
     final problem = await _bloc.updateSavedPassword(
       entry,
       login.password,
       loadLimit: OpenPasskeys.refreshLimit,
     );
-    return switch (problem) {
-      // The vault can be closed by now.
-      null => LoginIsSaved(_handle(chosen.vault, entry)),
-      SavedEntryProblem.changed => check(login),
-      _ => LoginFailed(problem),
-    };
+    if (problem == null) {
+      _saved = _SavedLogin(
+        chosen.vault,
+        entry,
+        before: chosen,
+        password: password,
+      );
+      return LoginIsSaved(_known(entry, chosen.vault, name));
+    }
+    return problem == SavedEntryProblem.changed
+        ? check(login)
+        : LoginFailed(problem);
   }
+
+  /// Takes back what [save] or [update] did, with a second save. Null once
+  /// storage has acknowledged that, or if it is done already.
+  ///
+  /// [SavedEntryProblem.changed] if somebody has changed the entry since. It
+  /// stays as it is then, and trying again doesn't help.
+  Future<SavedEntryProblem?> undo() async {
+    final saved = _saved;
+    final file = saved == null ? null : _vault(saved.vault);
+    if (saved == null || file == null) {
+      return SavedEntryProblem.failed;
+    }
+    for (var attempt = 0; attempt < 2; attempt++) {
+      if (await _prepare(file) case final problem?) {
+        return problem;
+      }
+      final entry = _entry(saved);
+      if (saved.isUndone(entry)) {
+        return null;
+      }
+      if (entry == null || !saved.isUnchanged(entry)) {
+        return SavedEntryProblem.changed;
+      }
+      final problem = saved.before == null
+          ? await _bloc.removeSavedEntry(entry)
+          : await _bloc.replaceSavedPassword(
+              entry,
+              saved.password,
+              loadLimit: OpenPasskeys.refreshLimit,
+            );
+      if (problem != SavedEntryProblem.changed) {
+        return problem;
+      }
+    }
+    return SavedEntryProblem.failed;
+  }
+
+  /// The entry which was saved, if its vault is still open.
+  KdbxEntry? get savedEntry => switch (_saved) {
+    final saved? => _entry(saved),
+    null => null,
+  };
+
+  /// Null if it was deleted.
+  KdbxEntry? _entry(_SavedLogin saved) => _vault(saved.vault)?.body.rootGroup
+      .getAllEntries()
+      .where(
+        (entry) =>
+            !entry.isInRecycleBin() &&
+            entry.uuidOrNull?.uuid == saved.after.entry,
+      )
+      .firstOrNull;
 
   /// Why what is in the open [file] may not be stored, or null. While a save
   /// runs, the entry can still go away again if that fails. And somebody can
@@ -299,9 +362,6 @@ class LoginWriter {
   bool get hasOthers => AndroidAutofillRequest.eligibleVaults(
     _bloc,
   ).any((file) => _onlyForNow.contains(_bloc.savedEntryProblem(file)));
-
-  /// Once a save is over, nobody may use its entries any more.
-  void forget() => _handles.clear();
 
   /// Only this part has a time limit, see [OpenPasskeys.refreshLimit].
   Future<SavedEntryProblem?> _prepare(KdbxFile file) => _bloc
@@ -329,6 +389,23 @@ class LoginWriter {
                     login.username,
           );
 
+  String _name(KdbxFile file) =>
+      _bloc.fileForKdbxFile(file).fileSource.displayName;
+
+  KnownLogin _known(
+    KdbxEntry entry,
+    String vault,
+    String name, {
+    SavedEntryProblem? problem,
+  }) => KnownLogin(
+    handle: _handle(vault, entry),
+    title: _shown(entry, KdbxKeyCommon.TITLE),
+    username: _shown(entry, KdbxKeyCommon.USER_NAME),
+    vaultId: vault,
+    vault: name,
+    problem: problem,
+  );
+
   String _handle(String vault, KdbxEntry entry) {
     final handle = AppDataBloc.createUuid();
     _handles[handle] = _KnownEntry(vault, entry);
@@ -341,6 +418,40 @@ class LoginWriter {
       entry.getString(key) is ProtectedValue
       ? ''
       : OpenPasskeys.clean(OpenPasskeys.plain(entry, key));
+}
+
+/// What is needed to take a save back. [before] is null for a new login.
+class _SavedLogin {
+  _SavedLogin(this.vault, KdbxEntry entry, {this.before, this.password})
+    : after = _KnownEntry(vault, entry),
+      _modified = _seconds(entry);
+
+  final String vault;
+  final _KnownEntry after;
+  final _KnownEntry? before;
+
+  /// The old one. A vault can be set to keep no history.
+  final StringValue? password;
+  final int? _modified;
+
+  bool isUndone(KdbxEntry? entry) => switch (before) {
+    null => entry == null,
+    final before => entry != null && _KnownEntry(vault, entry) == before,
+  };
+
+  /// A new login gets deleted with everything in it, so nothing at all may have
+  /// changed there.
+  bool isUnchanged(KdbxEntry entry) =>
+      _KnownEntry(vault, entry) == after &&
+      (before != null || entry.history.isEmpty && _seconds(entry) == _modified);
+
+  /// Files have no fractions.
+  static int? _seconds(KdbxEntry entry) {
+    final time = entry.times.lastModificationTime.get();
+    return time == null
+        ? null
+        : time.millisecondsSinceEpoch ~/ Duration.millisecondsPerSecond;
+  }
 }
 
 /// An entry with the fields which the user has seen.

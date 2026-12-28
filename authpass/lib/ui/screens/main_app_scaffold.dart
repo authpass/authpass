@@ -48,6 +48,16 @@ class MainAppScaffold extends StatefulWidget {
         ),
       };
 
+  /// Leads to the form of [entry]. Leaves an unsaved edit of another one alone.
+  static void editEntry(NavigatorState? navigator, KdbxEntry entry) {
+    final navigation = AppNavigation.current;
+    if (navigation == null || navigation.hasUnsavedEdit?.call() == true) {
+      return;
+    }
+    navigator?.popUntil((route) => route.isFirst);
+    navigation.showEntry(entry, edit: true);
+  }
+
   @override
   State<MainAppScaffold> createState() => _MainAppScaffoldState();
 }
@@ -71,7 +81,19 @@ class OpenEntry extends ValueNotifier<KdbxEntry?> {
   /// Creates a route with a new editor for [entry].
   Route<void> open(KdbxEntry entry) {
     _editorKey = GlobalKey();
-    return _show(entry);
+    return _show(
+      entry,
+      edit: AppNavigation.current?.takeEditing(entry) == true,
+    );
+  }
+
+  /// Shows the form if [entry] is open already and somebody asked for that.
+  bool editIfOpen(KdbxEntry entry) {
+    if (value != entry || AppNavigation.current?.takeEditing(entry) != true) {
+      return false;
+    }
+    EntryDetailsScreen.startEditing(_editorKey);
+    return true;
   }
 
   /// Creates a route which takes over the editor from another navigator.
@@ -80,8 +102,12 @@ class OpenEntry extends ValueNotifier<KdbxEntry?> {
     return entry == null ? null : _show(entry);
   }
 
-  Route<void> _show(KdbxEntry entry) {
-    final route = EntryDetailsScreen.route(entry: entry, key: _editorKey);
+  Route<void> _show(KdbxEntry entry, {bool edit = false}) {
+    final route = EntryDetailsScreen.route(
+      entry: entry,
+      key: _editorKey,
+      edit: edit,
+    );
     _route = route;
     value = entry;
     // Does not complete for a route which goes away with its navigator.
@@ -172,7 +198,8 @@ class _MainAppScaffoldState extends State<MainAppScaffold> {
               list: PasswordList(
                 key: _listKey,
                 onEntrySelected: (entry, type) {
-                  if (type == EntrySelectionType.activeOpen) {
+                  if (type == EntrySelectionType.activeOpen &&
+                      !_openEntry.editIfOpen(entry)) {
                     // Otherwise the keyboard comes back with the list, and
                     // covers the results.
                     FocusManager.instance.primaryFocus?.unfocus();
@@ -482,6 +509,7 @@ class _MainAppTabletScaffoldState extends State<MainAppTabletScaffold> {
   Future<void> _selectEntry(KdbxEntry entry, EntrySelectionType type) async {
     final openEntry = widget.openEntry;
     if (openEntry.value == entry) {
+      openEntry.editIfOpen(entry);
       return;
     }
     if (_confirmingDiscard) {

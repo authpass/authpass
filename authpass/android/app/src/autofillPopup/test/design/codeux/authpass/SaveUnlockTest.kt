@@ -54,6 +54,9 @@ class SaveUnlockTest {
         class Call(val method: String, val arguments: Map<*, *>?, val reply: BinaryMessenger.BinaryReply)
 
         val calls = mutableListOf<Call>()
+
+        /** What it is told without an answer, and for which save. */
+        val told = mutableListOf<Pair<String, Any?>>()
         var lock: Any? = null
         private var handler: BinaryMessenger.BinaryMessageHandler? = null
         val engine: FlutterEngine = mock(FlutterEngine::class.java).also {
@@ -67,6 +70,10 @@ class SaveUnlockTest {
             message!!.rewind()
             val call = StandardMethodCodec.INSTANCE.decodeMethodCall(message)
             if (call.method == "autoLock") lock = call.arguments
+            if (call.method in listOf("editLogin", "forgetLogin")) {
+                assertNull(callback)
+                told += call.method to (call.arguments as Map<*, *>)["save"]
+            }
             if (call.method.startsWith("login")) {
                 calls += Call(call.method, call.arguments as? Map<*, *>, callback!!)
             }
@@ -344,6 +351,86 @@ class SaveUnlockTest {
         click(R.string.save_update)
         assertEquals("b", dart.answer("loginUpdate", "saved")!!["handle"])
         assertTrue(shows("Saved to Personal"))
+    }
+
+    private val account get() = mapOf("handle" to "a", "title" to "Shop", "username" to "someone", "vault" to personal)
+
+    private fun saved(above: ActivityController<TestedWindow>) {
+        above.get().unlock()
+        dart.isNew(personal)
+        dart.answer("loginSave", "saved", "account" to account)
+        assertTrue(shows(R.string.save_undo))
+        // The vault isn't open in AuthPass.
+        assertFalse(shows(R.string.save_edit))
+    }
+
+    @Test
+    fun undoesInTheUnlockedVault() {
+        val save = request()
+        val above = above(open(save))
+        saved(above)
+        click(R.string.save_undo)
+        assertFalse(above.get().back)
+        assertEquals(save.token, dart.answer("loginUndo", "failed")!!["save"])
+        assertTrue(above.get().back)
+        assertTrue(shows("Shop"))
+        click(R.string.save_retry)
+        dart.answer("loginUndo", "undone")
+        assertTrue(shows(R.string.save_undone))
+        idle(6)
+        assertTrue(above.get().isFinishing)
+        assertEquals(listOf("forgetLogin" to save.token), dart.told)
+    }
+
+    @Test
+    fun undoStaysWhileSomebodyTouchesTheUnlockedVault() {
+        val above = above(open(request()))
+        saved(above)
+        idle(7)
+        above.get().onUserInteraction()
+        idle(7)
+        assertFalse(above.get().isFinishing)
+        idle(2)
+        assertTrue(above.get().isFinishing)
+    }
+
+    @Test
+    fun undoGoesAwayWithTheUnlockedVault() {
+        val below = open(request())
+        val above = above(below)
+        saved(above)
+        app.saves.lock()
+        leave(above, below)
+        assertTrue(views(below).any { it.text.toString() == "Saved to Personal" })
+        assertFalse(shows(below, R.string.save_undo))
+        assertEquals(0, dart.calls.size)
+    }
+
+    /** AuthPass can have an old copy, which has the login. */
+    @Test
+    fun saysSoIfAuthPassOpenedDuringAnUndo() {
+        val below = open(request())
+        val above = above(below)
+        saved(above)
+        click(R.string.save_undo)
+        startAuthPass(visible = true)
+        authPass.tell("open", true)
+        dart.answer("loginUndo", "undone")
+        assertTrue(shows(R.string.save_undo_failed))
+        assertFalse(shows(R.string.save_retry))
+    }
+
+    @Test
+    fun neverUndoesWhatAuthPassHasOpenNow() {
+        val above = above(open(request()))
+        saved(above)
+        startAuthPass(visible = true)
+        authPass.tell("open", true)
+        authPass.calls.clear()
+        click(R.string.save_undo)
+        assertEquals(0, dart.calls.size + authPass.calls.size)
+        assertTrue(above.get().isFinishing)
+        assertEquals(emptyList<Boolean>(), reports())
     }
 
     @Test
