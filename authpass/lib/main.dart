@@ -464,6 +464,10 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         unawaited(_windowsPasskeys?.refresh());
         unawaited(_waitingPasskeys.resume());
         unawaited(_deps.analytics.collectAutofillOutcomes());
+        if (!AndroidPopupSession.isAutofill) {
+          // Its timer stands still while the app or the device sleeps.
+          unawaited(PathUtils().deleteOldTempFiles());
+        }
       },
     );
     _appData = _deps.appDataBloc.store.cachedValue;

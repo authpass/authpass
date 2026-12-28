@@ -2,7 +2,7 @@
 
 Status: 2026-12-24. Creating passkeys and signing in on Android are built and
 work in Chrome, Firefox, Brave, Edge and Samsung Internet on a Samsung phone.
-Both are also built for the Mac and work in Safari with a development build, see
+Both are also built for the Mac and work in Safari and Chrome, see
 [macos.md](macos.md#creating-passkeys-as-built). Everything else is a proposal. This is the separate passkey plan that [plan.md](plan.md) asks for.
 Background is in [research.md](research.md). The rules for Chrome on the desktop stay in
 [autofill-and-save.md](../agent-access/autofill-and-save.md) (*Passkeys in
@@ -18,6 +18,7 @@ how a request reaches AuthPass.
 |---|---|---|
 | Android 14+ | System API, `CredentialProviderService` | Yes. Covers apps and browsers that use Credential Manager |
 | macOS 14+, creating from 15 | System AutoFill extension | Yes. Signing in and creating are written, not released |
+| Chrome on macOS | The system AutoFill extension above | Works, see [the test](macos.md#7-chrome-on-macos-s15). Needs nothing from the Chrome extension |
 | Chrome on Windows | AuthPass extension | Yes, see [Chrome extension](#chrome-extension). Another password manager can be in the way |
 | Windows 11 | System API, passkey plugin | Yes for the Store build. Signing in and creating are written, not released. The installer and portable ZIP lack the package identity it needs |
 | Chrome on Linux | AuthPass extension | Yes, with the same code as on Windows. Not for Snap and Flatpak |
@@ -28,10 +29,10 @@ Order:
 
 1. Shared core
 2. Android sign-in, then creating passkeys on Android
-3. macOS system provider, for Safari, native apps and probably Chrome
+3. macOS system provider, for Safari, native apps and Chrome
 4. iOS passkeys, in the AutoFill extension that already fills passwords
-5. Chrome extension on Windows, then on Linux. On macOS only if a test shows
-   Chrome does not reach the system provider
+5. Chrome extension on Windows, then on Linux. Not needed on macOS, where
+   Chrome reaches the system provider
 6. Windows: system provider in the Store build
 7. Linux: adopt the system interface once it exists
 
@@ -331,9 +332,9 @@ macOS 14 or later can ask a password manager's AutoFill extension for passkeys.
 Safari and native apps use this. [macos.md](macos.md) has the design, and
 [what is built](macos.md#phase-4-signing-in-with-passkeys-as-built).
 
-**Chrome probably uses it too.** Chrome's source and Apple's documentation say
-so ([details and a hands-on test](macos.md#7-chrome-on-macos-s15)). If the test
-confirms it, the Chrome extension does not need passkeys on macOS.
+**Chrome uses it too**, tested on 28 December 2026
+([details](macos.md#7-chrome-on-macos-s15)). The Chrome extension does not need
+passkeys on macOS.
 
 **Design**
 
@@ -504,7 +505,7 @@ Chrome*). Where this section differs, it is newer and wins.
 
 | Computer | Who answers in Chrome |
 |---|---|
-| Mac | Chrome and macOS. The extension does nothing, unless S15 fails |
+| Mac | Chrome and macOS. The extension does nothing, because Chrome reaches the system provider (S15) |
 | Windows, with a future system provider of AuthPass turned on | Windows. The extension does nothing |
 | Windows otherwise | The extension asks AuthPass |
 | Linux | The extension asks AuthPass |
@@ -740,10 +741,10 @@ ones: 3–4 for the core, 5–8 for Android.
 | 1 | Shared core | M | Signs with keys made by KeePassXC and KeePassDX, and both can use ours |
 | 2 | Android sign-in | L | Works with open and locked vaults, in Chrome and in a native app |
 | 3 | Android creation | M | New passkeys survive sync conflicts and a stopped app |
-| 4 | Chrome tests on macOS (S15, then S14 and S16) | S | S14 is done. S15 needs a person at a Mac. S16 comes with step 10 |
+| 4 | Chrome tests on macOS (S15, then S14 and S16) | S | S14 and S15 are done. S16 comes with step 10 |
 | 5 | macOS prototype and password AutoFill ([macos.md](macos.md), phases 0–3) | L | The extension fills passwords and can reach the app |
 | 6 | macOS passkeys (phase 4 in macos.md) | L | Sign-in and creation work in Safari and a native app |
-| 7 | Chrome extension passkeys on macOS, if S15 shows they are needed | L | Passes the checklist in autofill-and-save.md |
+| 7 | Not needed, see S15: Chrome extension passkeys on macOS | L | Passes the checklist in autofill-and-save.md |
 | 8 | iOS passkeys | M | Sign-in and creation work in Safari and an app, and a staged passkey reaches the vault |
 | 9 | Windows prototype | S | The Store package registers and signs in from Chrome, Edge and Firefox |
 | 10 | The extension on Windows first, then the Windows provider | L | Sign-in and creation work with Windows Hello |

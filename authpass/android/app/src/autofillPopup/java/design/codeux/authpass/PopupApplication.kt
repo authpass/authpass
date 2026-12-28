@@ -160,7 +160,11 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         if (!supported) return
         revoke()
         val messenger = engine.popupChannel()
-        val guard = LauncherLock(activity, messenger, handler, { policy }, ::revoke)
+        val guard = LauncherLock(activity, messenger, handler, { policy }) {
+            revoke()
+            // AuthPass keeps a vault with unsaved edits open behind its lock.
+            saves.vaultClosed()
+        }
         launchers[engine] = guard
         if (launchers.size == 1) {
             owner = WeakReference(engine)
