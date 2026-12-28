@@ -1732,6 +1732,14 @@ class AppLocalizationsNl extends AppLocalizations {
   String get saveLoginCopy => 'Copy password';
 
   @override
+  String get saveLoginCopyUnavailable =>
+      'Keep this window open. Unlock your vault in AuthPass or set up a screen lock, then try again.';
+
+  @override
+  String get saveLoginConfirmDiscard =>
+      'Discard this login? You may lose the only copy of the password.';
+
+  @override
   String get saveLoginDiscard => 'Discard';
 
   @override

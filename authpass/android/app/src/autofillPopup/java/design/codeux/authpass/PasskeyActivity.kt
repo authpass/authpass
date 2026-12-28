@@ -7,7 +7,6 @@ import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
 import android.os.Bundle
 import android.os.CancellationSignal
-import android.util.Log
 import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.ProgressBar
@@ -26,12 +25,12 @@ import io.flutter.plugin.common.MethodChannel
 internal enum class UserCheck { VERIFIED, CANCELLED, UNAVAILABLE }
 
 /** Asks for a fingerprint, face or the screen lock, for this request only. */
-@RequiresApi(34)
-internal fun Activity.verifyUser(site: String, account: String?, signal: CancellationSignal, done: (UserCheck) -> Unit) {
+@RequiresApi(30)
+internal fun Activity.verifyUser(title: String, account: String?, signal: CancellationSignal, done: (UserCheck) -> Unit) {
     var retried = false
-    fun ask() {
+    fun ask(): Unit = try {
         BiometricPrompt.Builder(this)
-            .setTitle(site)
+            .setTitle(title)
             .apply { if (account != null) setSubtitle(account) }
             .setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL)
             .build()
@@ -40,7 +39,6 @@ internal fun Activity.verifyUser(site: String, account: String?, signal: Cancell
                     done(UserCheck.VERIFIED)
 
                 override fun onAuthenticationError(code: Int, text: CharSequence) {
-                    Log.i(TAG, "passkey user check ended: $code")
                     when (code) {
                         BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL,
                         BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS,
@@ -52,13 +50,17 @@ internal fun Activity.verifyUser(site: String, account: String?, signal: Cancell
                             if (!retried && !signal.isCanceled && !isFinishing) {
                                 retried = true
                                 window.decorView.postDelayed({
-                                    if (!isFinishing && hasWindowFocus()) ask() else done(UserCheck.CANCELLED)
+                                    if (!signal.isCanceled && !isFinishing && !isDestroyed && hasWindowFocus()) {
+                                        ask()
+                                    } else done(UserCheck.CANCELLED)
                                 }, 300)
                             } else done(UserCheck.CANCELLED)
                         else -> done(UserCheck.CANCELLED)
                     }
                 }
             })
+    } catch (_: RuntimeException) {
+        done(UserCheck.UNAVAILABLE)
     }
     ask()
 }

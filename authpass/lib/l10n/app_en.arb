@@ -1787,6 +1787,14 @@
   "@saveLoginCopy": {
     "description": "Button in the Android window after a login could not be saved, so that the password is not lost."
   },
+  "saveLoginCopyUnavailable": "Keep this window open. Unlock your vault in AuthPass or set up a screen lock, then try again.",
+  "@saveLoginCopyUnavailable": {
+    "description": "Shown when Android cannot verify the user to copy a pending password. Leaving the window open preserves the login."
+  },
+  "saveLoginConfirmDiscard": "Discard this login? You may lose the only copy of the password.",
+  "@saveLoginConfirmDiscard": {
+    "description": "Confirmation before closing a locked or failed Android save request that still holds a password."
+  },
   "saveLoginDiscard": "Discard",
   "@saveLoginDiscard": {
     "description": "Button in the Android window that gives up a login which could not be saved."

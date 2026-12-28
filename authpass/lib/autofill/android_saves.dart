@@ -252,6 +252,8 @@ class AndroidLoginSaves {
     'retry': loc.saveLoginRetry,
     'other_vault': loc.saveLoginOtherVault,
     'copy': loc.saveLoginCopy,
+    'copy_unavailable': loc.saveLoginCopyUnavailable,
+    'confirm_discard': loc.saveLoginConfirmDiscard,
     'discard': loc.saveLoginDiscard,
     'unreadable': loc.saveLoginUnreadable,
     'different': loc.saveLoginDifferent,
