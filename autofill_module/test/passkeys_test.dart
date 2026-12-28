@@ -225,6 +225,83 @@ void main() {
     expect(filled, {'username': 'hidden', 'password': 'made up'});
   });
 
+  test(
+    'a protected title falls back to a public label in the picker',
+    () async {
+      const url = 'https://example.com';
+      add('Shop', passkey(1))
+        ..setString(KdbxKeyCommon.TITLE, ProtectedValue.fromString('Private'))
+        ..setString(KdbxKeyCommon.URL, PlainValue(url))
+        ..setString(
+          KdbxKeyCommon.PASSWORD,
+          ProtectedValue.fromString('made up'),
+        );
+      await open();
+
+      for (final rows in [
+        await match('example.com'),
+        await call('matchEntries', {
+          'identifiers': ['example.com'],
+        }),
+        await call('searchEntries', {'query': 'example'}),
+        await call('matchPasskeys', {
+          'rpId': 'example.com',
+          'allowed': <Object?>[],
+          'query': 'example',
+        }),
+      ]) {
+        final row = (rows! as List<Object?>).single! as Map<Object?, Object?>;
+        expect(row['label'], url);
+      }
+      expect(await call('searchEntries', {'query': 'ProtectedValue'}), isEmpty);
+    },
+  );
+
+  test('a protected URL cannot replace a protected title', () async {
+    add('Shop', passkey(1))
+      ..setString(KdbxKeyCommon.TITLE, ProtectedValue.fromString('Private'))
+      ..setString(
+        KdbxKeyCommon.URL,
+        ProtectedValue.fromString('https://example.com'),
+      );
+    await open();
+    expect((await match('example.com')).single['label'], 'example.com');
+    final rows = await call('searchEntries', {'query': ''}) as List<Object?>;
+    expect(rows.single, containsPair('label', isNull));
+
+    final credentials = vault.transformedKeyCredentials!;
+    await call('openVault', {
+      'path': '${tmp.path}/vault.kdbx',
+      'transformedKey': Uint8List.fromList(credentials.transformedKey),
+      'kdfFingerprint': credentials.kdfFingerprint,
+    });
+    final list = await call('listEntries', {}) as List<Object?>;
+    expect(list.single, containsPair('label', isNull));
+    expect(list.single, containsPair('url', isNull));
+  });
+
+  test(
+    'passkey search matches equivalent Unicode in both directions',
+    () async {
+      add('Café', passkey(1)).setString(
+        KdbxPasskey.username,
+        ProtectedValue.fromString('Jose\u0301'),
+      );
+      await open();
+      final rows =
+          await call('matchPasskeys', {
+                'rpId': 'example.com',
+                'allowed': <Object?>[],
+                'query': 'JOSÉ Cafe\u0301',
+              })
+              as List<Object?>;
+      final row = rows.single! as Map<Object?, Object?>;
+      expect(row['label'], 'Café');
+      expect(row['username'], isNull);
+      expect(row['usernameHidden'], isTrue);
+    },
+  );
+
   test('search finds protected passkey names without returning them', () async {
     add('Shop', passkey(1))
       ..setString(KdbxPasskey.username, ProtectedValue.fromString('private'))

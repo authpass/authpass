@@ -21,6 +21,7 @@ dependencies:
   # post-kdf transformed key by the app, which is the whole reason it fits in
   # the memory budget.
   kdbx: ^2.12.0
+  unorm_dart: ^0.3.4
 
   # The same matcher the app uses, so the extension and Android autofill
   # agree on what counts as a match.
