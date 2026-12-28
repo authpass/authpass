@@ -252,12 +252,17 @@ class AuthPassCloudProvider extends CloudStorageProvider
               DummyUserAuthenticationPromptResult,
               AuthPassCloudAuthPromptData
             >;
+    if (isAuthenticated && !await _isSignInValid()) {
+      // The screen for signing in would only close.
+      await logout();
+    }
     final completer = Completer<bool>();
     await p(
       UserAuthenticationPrompt(AuthPassCloudAuthPromptData(), (
         DummyUserAuthenticationPromptResult? data,
       ) {
-        completer.complete(true);
+        // Also called if somebody only closed the screen.
+        completer.complete(isAuthenticated);
       }),
     );
     return completer.future;

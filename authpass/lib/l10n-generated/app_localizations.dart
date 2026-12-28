@@ -5727,6 +5727,42 @@ abstract class AppLocalizations {
   /// **'Still no connection.'**
   String get offlineStill;
 
+  /// Above the list of logins instead of offlineNotLoaded, if the server of the cloud storage answered with an error. offlineCopyToday or similar follows in the same paragraph.
+  ///
+  /// In en, this message translates to:
+  /// **'{storage} has a problem right now.'**
+  String offlineServerTrouble(String storage);
+
+  /// Last sentence of the paragraph which starts with offlineServerTrouble.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass tries again by itself.'**
+  String get offlineTriesAgain;
+
+  /// Short message after the button offlineRetry, if the paragraph above starts with offlineServerTrouble.
+  ///
+  /// In en, this message translates to:
+  /// **'The problem is still there.'**
+  String get offlineServerStill;
+
+  /// Above the list of logins instead of offlineNotLoaded, if somebody signed out of the cloud storage, or the sign-in ended. offlineCopyToday or similar follows in the same paragraph.
+  ///
+  /// In en, this message translates to:
+  /// **'You are not signed in to {storage}.'**
+  String offlineSignedOut(String storage);
+
+  /// Last sentence of the paragraph which starts with offlineSignedOut. The button below it is saveSignInButton.
+  ///
+  /// In en, this message translates to:
+  /// **'To save changes, sign in.'**
+  String get offlineSignInToSave;
+
+  /// Last sentence of the paragraph which starts with offlineNotLoaded, for a storage where AuthPass only gets access to the vaults somebody chose. The button below it is cloudStorageChooseVault.
+  ///
+  /// In en, this message translates to:
+  /// **'To save changes, choose the vault in {storage} again.'**
+  String offlineChooseToSave(String storage);
+
   ///
   ///
   /// In en, this message translates to:
@@ -5745,7 +5781,7 @@ abstract class AppLocalizations {
   /// **'Your changes are not saved yet, because you are not signed in to AuthPass Cloud. Keep the vault open until they are saved, or they are lost.'**
   String get saveSignInBody;
 
-  /// Button below saveSignInBody. Opens the screen for signing in to AuthPass Cloud, and then saves the vault.
+  /// Button below saveSignInBody, which opens the screen for signing in to AuthPass Cloud and then saves the vault. Also below offlineSignInToSave, for any cloud storage.
   ///
   /// In en, this message translates to:
   /// **'Sign in'**

@@ -11,6 +11,7 @@ import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/dropbox/dropbox_models.dart';
 import 'package:authpass/cloud_storage/oauth_client.dart';
 import 'package:authpass/env/_base.dart';
+import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:logging/logging.dart';
 import 'package:oauth2/oauth2.dart' as oauth2;
@@ -230,6 +231,9 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient> {
     _logger.finer(
       'downloaded file. status:${response.statusCode} byte length: ${response.bodyBytes.lengthInBytes} --- headers: ${response.headers}',
     );
+    if (isServerErrorStatus(response.statusCode)) {
+      throw StorageServerException(response.statusCode);
+    }
     if (response.statusCode ~/ 100 != 2) {
       _logger.warning('Got error code ${response.statusCode}');
       final contentType = ContentType.parse(

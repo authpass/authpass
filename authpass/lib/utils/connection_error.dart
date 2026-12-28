@@ -4,8 +4,10 @@ import 'dart:io';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:googleapis/drive/v3.dart' show DetailedApiRequestError;
 import 'package:http/http.dart' as http;
 import 'package:meta/meta.dart';
+import 'package:openapi_base/openapi_base.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 /// For what has its own way to tell that there is no connection, like Google
@@ -36,6 +38,17 @@ bool isConnectionError(Object error, {@visibleForTesting bool? isWeb}) =>
             !_otherErrors.any(message.startsWith),
       _ => false,
     };
+
+/// Whether [error] means that a storage answered, but has a problem itself. The
+/// user can only wait then.
+bool isServerTrouble(Object error) => switch (error) {
+  StorageServerException() => true,
+  UnexpectedResponseException(:final status) ||
+  DetailedApiRequestError(:final int status) => isServerErrorStatus(status),
+  _ => false,
+};
+
+bool isServerErrorStatus(int status) => status >= 500 && status < 600;
 
 /// How the messages start which `dart:io` and the http package have for
 /// everything but the connection.

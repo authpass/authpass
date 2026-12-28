@@ -1115,40 +1115,38 @@ void main() {
         final open = StreamIterator(bloc.openFile(source, _credentials));
         expect(await open.moveNext(), isTrue);
         final opened = open.current.kdbxOpenedFile!.kdbxFile;
-        final asked = expectLater(bloc.accessRequiredChanged, emits(null));
         await bloc.continueLoadInBackground(
           open,
           debugName: 'test',
           fileSource: source,
         );
-        await asked;
+        expect(bloc.offlineCopies.value.keys, [source]);
         return opened;
       }
 
       final opened = await openOffline();
       expect(titles(opened), ['cached']);
-      expect(bloc.takeAccessRequired(), same(source));
-      expect(bloc.takeAccessRequired(), isNull);
 
       // What happens once the user signed in.
       provider.signedOut = false;
       await bloc.reload(bloc.fileForFileSource(source)!).drain<void>();
       expect(titles(opened), unorderedEquals(['cached', 'other device']));
+      expect(bloc.offlineCopies.value, isEmpty);
 
       // Nobody wants to know about a closed vault.
       await bloc.close(opened);
-      provider.signedOut = true;
-      await bloc.close(await openOffline());
-      expect(bloc.takeAccessRequired(), isNull);
       for (final close in [
         bloc.close,
         (KdbxFile _) => bloc.closeAllFiles(clearQuickUnlock: false),
       ]) {
         provider.signedOut = true;
-        await close(await openOffline());
+        final copy = await openOffline();
+        bloc.requireAccess(source);
+        await close(copy);
         // Opened again after access came back in another way.
         provider.signedOut = false;
         final again = await bloc.openFile(source, _credentials).last;
+        expect(bloc.offlineCopies.value, isEmpty);
         expect(bloc.takeAccessRequired(), isNull);
         await bloc.close(again.kdbxOpenedFile!.kdbxFile);
       }

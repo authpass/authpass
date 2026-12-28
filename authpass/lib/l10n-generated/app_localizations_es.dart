@@ -3550,6 +3550,30 @@ class AppLocalizationsEs extends AppLocalizations {
   String get offlineStill => 'Still no connection.';
 
   @override
+  String offlineServerTrouble(String storage) {
+    return '$storage has a problem right now.';
+  }
+
+  @override
+  String get offlineTriesAgain => 'AuthPass tries again by itself.';
+
+  @override
+  String get offlineServerStill => 'The problem is still there.';
+
+  @override
+  String offlineSignedOut(String storage) {
+    return 'You are not signed in to $storage.';
+  }
+
+  @override
+  String get offlineSignInToSave => 'To save changes, sign in.';
+
+  @override
+  String offlineChooseToSave(String storage) {
+    return 'To save changes, choose the vault in $storage again.';
+  }
+
+  @override
   String errorWhileSavingBody(Object errorMessage) {
     return 'No es posible guardar el archivo: $errorMessage';
   }

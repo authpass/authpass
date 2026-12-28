@@ -486,17 +486,17 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
           })
           .catchError((Object error, StackTrace stackTrace) {
             _logger.fine('Error while trying to load file source $source');
+            if (OfflineReason.of(error) != null && source.lastContent != null) {
+              // The copy on this device. OfflineCopyNotice tells the reason.
+              return Navigator.of(
+                context,
+              ).push(CredentialsScreen.route(source));
+            }
             if (error is StorageAccessRequiredException) {
               unawaited(_regainAccessAndRetry(error.source));
               return null;
             }
             if (error is StorageUnreachableException) {
-              if (source.lastContent != null) {
-                // The copy on this device.
-                return Navigator.of(
-                  context,
-                ).push(CredentialsScreen.route(source));
-              }
               return DialogUtils.showNoConnection(
                 context,
                 loc.noConnectionNoCopy(error.storageName, source.displayName),
@@ -835,9 +835,13 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
         _logger.finest('Precaching...');
         try {
           await widget.kdbxFilePath.contentPreCache();
-        } on StorageUnreachableException catch (e) {
+        } catch (e) {
+          final reason = OfflineReason.of(e);
+          if (reason == null) {
+            rethrow;
+          }
           // Unlocking uses the copy on this device, or tells about it.
-          _logger.info('Unable to precache. ${e.details}');
+          _logger.info('Unable to precache. ($reason)');
         }
       })(),
     );

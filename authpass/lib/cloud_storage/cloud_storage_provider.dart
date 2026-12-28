@@ -42,6 +42,13 @@ class StorageSignInRequiredException extends LoadFileException {
   StorageSignInRequiredException(super.message);
 }
 
+/// The storage answered that it has a problem itself. See `isServerTrouble` for
+/// those which have their own exception for this.
+class StorageServerException extends LoadFileException {
+  StorageServerException(int statusCode)
+    : super('The server has a problem ($statusCode).'); // NON-NLS
+}
+
 class LoadFileNotFoundException extends LoadFileException {
   LoadFileNotFoundException(super.message);
 
