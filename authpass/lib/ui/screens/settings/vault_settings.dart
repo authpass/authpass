@@ -10,7 +10,7 @@ import 'package:authpass/ui/navigation/vault_actions.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-/// Leads to the details of the open vaults and to AuthPass Cloud.
+/// Leads to the details of the open vaults.
 class VaultSettings extends StatelessWidget {
   const VaultSettings({
     super.key,
@@ -28,7 +28,6 @@ class VaultSettings extends StatelessWidget {
     final loc = AppLocalizations.of(context);
     final appData = context.watch<AppData>();
     final vaults = context.watch<OpenedKdbxFiles>().values;
-    final cloudSignIn = cloudSignInAction(context);
     return Column(
       children: [
         if (vaults.isNotEmpty) ...[
@@ -45,13 +44,6 @@ class VaultSettings extends StatelessWidget {
             title: Text(loc.menuItemOpenAnotherFile),
             onTap: () => openAnotherVault(context),
           ),
-          if (cloudSignIn != null) ...[
-            ListTile(
-              leading: Icon(cloudSignIn.icon),
-              title: Text(cloudSignIn.title),
-              onTap: cloudSignIn.onSelected,
-            ),
-          ],
         ],
         SwitchListTile(
           secondary: const Icon(AppIcons.attachment),

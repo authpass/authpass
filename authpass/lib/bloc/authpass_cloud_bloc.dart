@@ -467,10 +467,16 @@ class AuthPassCloudBloc with ChangeNotifier {
     if (user.emails.isEmpty || !identical(token, _storedToken)) {
       return null;
     }
-    return _accountEmail = user.emails
-        .map((e) => e.address)
-        .join(', '); // NON-NLS
+    final email = user.emails.map((e) => e.address).join(', '); // NON-NLS
+    _accountEmail = email;
+    // Whoever asked without a connection can show it now.
+    notifyListeners();
+    return email;
   }
+
+  /// Loads the mail addresses and how much mail is new. If that fails, the ones
+  /// from before stay.
+  Future<void> refreshAccount() => _reload(mailboxes: true, status: true);
 
   /// Whether the link of an email was opened. Then this is signed in with its
   /// address.
@@ -711,7 +717,7 @@ class AuthPassCloudBloc with ChangeNotifier {
     _changedMail.clear();
     _loadedMail.clear();
     _messageListReload();
-    _mailboxList.reset(const MailboxList(mailboxes: []));
+    _mailboxList.reset(MailboxList.empty);
     _cloudStatus.reset(null);
   }
 

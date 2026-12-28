@@ -4,7 +4,6 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
-import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
@@ -12,25 +11,20 @@ import 'package:authpass/cloud_storage/cloud_storage_ui.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_authpass_cloud.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
-import 'package:authpass/ui/day_and_time.dart';
 import 'package:authpass/ui/screens/cloud/cloud_sign_in.dart';
+import 'package:authpass/ui/screens/cloud/cloud_vault.dart';
 import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
-import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
-import 'package:authpass/utils/uuid_util.dart';
 import 'package:authpass_cloud_shared/authpass_cloud_shared.dart' show FileInfo;
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
 
 final _logger = Logger('cloud_vaults_screen');
 
 enum _Page { signIn, loading, failed, vaults }
-
-typedef _Vault = ({FileSourceCloudStorage source, DateTime changedAt});
 
 /// Opens a vault from AuthPass Cloud, after signing in if nobody is.
 ///
@@ -55,7 +49,7 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
   late final _bloc = context.read<AuthPassCloudBloc>();
   late _Page _page;
 
-  List<_Vault> _vaults = const [];
+  List<CloudVault> _vaults = const [];
 
   /// Of the account. Null if the server doesn't tell.
   String? _email;
@@ -102,12 +96,13 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
     if (!mounted || load != _loads) {
       return;
     }
+    final appData = context.read<AppData>();
     setState(() {
       _page = _Page.vaults;
       _email = email;
       _vaults = [
         for (final vault in vaults) ...[
-          (source: _sourceOf(vault), changedAt: vault.updatedAt),
+          CloudVault(widget.provider, vault, appData),
         ],
       ];
     });
@@ -123,30 +118,6 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
       _open(_vaults.single);
     }
   }
-
-  /// With the id from the last time, so that the copy on this device is
-  /// replaced and not joined by another one.
-  FileSourceCloudStorage _sourceOf(FileInfo vault) {
-    FileSourceCloudStorage withId(String uuid) => FileSourceCloudStorage(
-      provider: widget.provider,
-      fileInfo: vault.toCloudStorageEntity().toSimpleFileInfo(),
-      databaseName: _nameOf(vault.name),
-      uuid: uuid,
-    );
-    final source = withId(
-      UuidUtil.uuidFor('${widget.provider.id}/${vault.fileToken}'), // NON-NLS
-    );
-    return switch (context.read<AppData>().recentFileLike(source)) {
-      final recent? => withId(recent.uuid),
-      null => source,
-    };
-  }
-
-  /// Without the ending, which is in the name of the file.
-  static String _nameOf(String fileName) =>
-      path.extension(fileName).toLowerCase() == AppConstants.kdbxExtension
-      ? path.basenameWithoutExtension(fileName)
-      : fileName;
 
   static const _emailTimeout = Duration(seconds: 5);
 
@@ -189,7 +160,7 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
     _show(_Page.failed);
   }
 
-  void _open(_Vault vault) => unawaited(
+  void _open(CloudVault vault) => unawaited(
     Navigator.of(context).push(CredentialsScreen.route(vault.source)),
   );
 
@@ -329,7 +300,7 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
         SetupChoice(
           icon: const Icon(AppIcons.file),
           title: vault.source.displayName,
-          subtitle: _changed(loc, vault.changedAt),
+          subtitle: vault.changed(context),
           onTap: () => _open(vault),
         ),
       ],
@@ -368,14 +339,4 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
       ],
     ],
   );
-
-  String _changed(AppLocalizations loc, DateTime date) =>
-      switch (daysAgo(date)) {
-        // The clocks of the server and this device can differ.
-        <= 0 => loc.cloudVaultChangedToday(formatTime(context, date)),
-        1 => loc.cloudVaultChangedYesterday,
-        _ => loc.cloudVaultChangedOn(
-          MaterialLocalizations.of(context).formatShortDate(date.toLocal()),
-        ),
-      };
 }

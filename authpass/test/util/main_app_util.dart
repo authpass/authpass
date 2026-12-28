@@ -71,7 +71,11 @@ class FakeMailCloud extends Fake
     with ChangeNotifier
     implements AuthPassCloudBloc {
   FakeMailCloud({bool available = false, bool signedIn = false})
-    : featureFlags = FeatureFlags((b) => b.authpassCloud = available),
+    : featureFlags = FeatureFlags(
+        (b) => b
+          ..authpassCloud = available
+          ..authpassCloudUri = 'https://cloud.example.com/',
+      ),
       _signedIn = signedIn;
 
   @override
@@ -93,6 +97,9 @@ class FakeMailCloud extends Fake
     }
     signedIn = false;
   }
+
+  @override
+  Future<String?> loadAccountEmail() async => 'alex@example.com';
 
   @override
   TokenStatus get tokenStatus =>
@@ -118,7 +125,11 @@ class FakeMailCloud extends Fake
   /// What the server was told to do.
   final List<String> told = [];
 
+  /// Set to let the addresses wait.
+  Completer<void>? slowAddresses;
+
   late final _mailboxList = LazyBehaviorSubject(() async {
+    await slowAddresses?.future;
     _checkOnline();
     return MailboxList(mailboxes: mailboxes.toList());
   });
@@ -126,6 +137,23 @@ class FakeMailCloud extends Fake
   @override
   ReloadableValueStream<MailboxList> get mailboxList =>
       _mailboxList.streamReloadable();
+
+  /// How much mail the server says is new.
+  int unread = 0;
+
+  @override
+  Future<void> refreshAccount() async {
+    if (!offline) {
+      cloudStatus.add(
+        CloudStatus(lastFetched: DateTime(2026), messagesUnread: unread),
+      );
+    }
+    try {
+      await _mailboxList.reload();
+    } catch (_) {
+      // The stream has it.
+    }
+  }
 
   bool offline = false;
   int loads = 0;

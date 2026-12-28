@@ -1,17 +1,25 @@
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
+import 'package:authpass/ui/screens/mail/first_address_screen.dart';
 import 'package:authpass/ui/screens/mail/mail_actions.dart';
 import 'package:authpass/ui/widgets/copy_button.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// Makes an address which belongs to no entry, and shows it.
-Future<void> showNewAddress(BuildContext context) => showDialog<void>(
-  context: context,
-  routeSettings: const RouteSettings(name: '/dialog/mail/new_address'),
-  builder: (context) => const _NewAddressDialog(),
-);
+Future<void> showNewAddress(BuildContext context) async {
+  // What was tapped can be gone by then, for example in a wider window.
+  final app = Navigator.of(context, rootNavigator: true).context;
+  if (!await mayCreateAddress(context) || !app.mounted) {
+    return;
+  }
+  await showDialog<void>(
+    context: app,
+    routeSettings: const RouteSettings(name: '/dialog/mail/new_address'),
+    builder: (context) => const _NewAddressDialog(),
+  );
+}
 
 class _NewAddressDialog extends StatefulWidget {
   const _NewAddressDialog();
