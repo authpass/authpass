@@ -6,10 +6,8 @@ import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/onedrive/onedrive_provider.dart';
 import 'package:authpass/env/_base.dart';
-import 'package:authpass/utils/path_util.dart';
+import 'package:authpass/utils/connection_error.dart';
 import 'package:clock/clock.dart';
-import 'package:file/file.dart';
-import 'package:file/memory.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -17,38 +15,11 @@ import 'package:logging/logging.dart';
 import 'package:logging_appenders/logging_appenders.dart';
 import 'package:oauth2/oauth2.dart' as oauth2;
 
+import '../util/memory_cloud_helper.dart';
 import '../util/test_util.dart';
 
 /// In the id of the file and in every answer, so nobody should see it.
 const _marker = '§';
-
-class _MemoryPathUtil extends Fake implements PathUtil {
-  final _files = MemoryFileSystem();
-
-  @override
-  Future<Directory> getPersistentDirectory({
-    required String subNamespace,
-  }) async => _files.directory('/data').create();
-
-  @override
-  Future<Directory> getTemporaryDirectory({String? subNamespace}) async =>
-      _files.directory('/cache').create();
-}
-
-class _Helper extends Fake implements CloudStorageHelperBase {
-  String? credentials;
-
-  @override
-  final PathUtil pathUtil = _MemoryPathUtil();
-
-  @override
-  Future<String?> loadCredentials(String cloudStorageId) async => credentials;
-
-  @override
-  Future<void> saveCredentials(String cloudStorageId, String data) async {
-    credentials = data;
-  }
-}
 
 class _Env extends TestEnv {
   _Env()
@@ -62,7 +33,7 @@ class _Env extends TestEnv {
 
 void main() {
   const fileInfo = {'id': 'file$_marker', 'name': 'vault.kdbx'};
-  late _Helper helper;
+  late MemoryCloudHelper helper;
   late OneDriveProvider provider;
   late FileSourceCloudStorage source;
   late http.Response Function(http.Request request) answer;
@@ -78,7 +49,7 @@ void main() {
   }
 
   setUp(() {
-    helper = _Helper();
+    helper = MemoryCloudHelper();
     provider = OneDriveProvider(env: _Env(), helper: helper);
     source = FileSourceCloudStorage(
       provider: provider,
@@ -143,6 +114,7 @@ void main() {
 
       final error = await errorOf(load);
 
+      expect(isServerTrouble(error), status >= 500);
       expect(error, isA<LoadFileException>());
       expect(error, isNot(isA<StorageSignInRequiredException>()));
       expect('$error', contains('$status'));

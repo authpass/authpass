@@ -204,6 +204,15 @@ class FileSourceCloudStorage extends FileSource {
     } on StorageUnreachableException catch (e) {
       _logger.info('Unable to load ${toString()}. ${e.details}');
       rethrow;
+    } on CloudSignInRequiredException catch (e, stackTrace) {
+      _logger.info('Unable to load ${toString()}. ${e.details}');
+      Error.throwWithStackTrace(
+        StorageAccessRequiredException(this),
+        stackTrace,
+      );
+    } on StorageServerException catch (e) {
+      _logger.info('Unable to load ${toString()}. ${e.message}');
+      rethrow;
     } on LoadFileException catch (e, stackTrace) {
       _logger.severe(
         'Error while loading file from provider ${toString()}',

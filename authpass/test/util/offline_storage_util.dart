@@ -67,6 +67,12 @@ class OfflineStorage extends Fake implements CloudStorageProvider {
   /// An answer of the server which isn't about the connection.
   Exception? refusal;
 
+  /// Whether signing in works.
+  bool acceptsSignIn = true;
+
+  /// How often somebody started to sign in.
+  int signIns = 0;
+
   /// The connection is lost right after something was saved.
   bool loseResponse = false;
 
@@ -86,6 +92,9 @@ class OfflineStorage extends Fake implements CloudStorageProvider {
     if (offline) {
       failed++;
       throw _LookupFailed();
+    }
+    if (!isAuthenticated) {
+      throw StorageSignInRequiredException('synthetic');
     }
     if (refusal case final refusal?) {
       throw refusal;
@@ -112,7 +121,19 @@ class OfflineStorage extends Fake implements CloudStorageProvider {
   final PathUtil pathUtil = _Paths();
 
   @override
-  bool get isAuthenticated => true;
+  bool isAuthenticated = true;
+
+  @override
+  bool isSupported() => true;
+
+  @override
+  Future<bool> startAuth<
+    RESULT extends UserAuthenticationPromptResult,
+    DATA extends UserAuthenticationPromptData<RESULT>
+  >(PromptUserForCode<RESULT, DATA> prompt) async {
+    signIns++;
+    return isAuthenticated = acceptsSignIn;
+  }
 
   @override
   Future<String?> loadAccountName() async => null;
@@ -189,6 +210,36 @@ class OfflineStorage extends Fake implements CloudStorageProvider {
       );
 }
 
+/// Like Google Drive, where the user chooses each vault.
+class ChoosingStorage extends OfflineStorage
+    implements CloudStorageFileChooser {
+  ChoosingStorage({super.displayName});
+
+  /// The ids of the files AuthPass has no access to.
+  final missing = <String>{};
+
+  @override
+  Future<FileContent> loadFile(Map<String, String?> fileInfo) async {
+    if (missing.contains(fileInfo['id'])) {
+      loads++;
+      throw StorageFileChoiceRequiredException('synthetic');
+    }
+    return super.loadFile(fileInfo);
+  }
+
+  @override
+  Future<CloudStorageEntity?> chooseFile<
+    RESULT extends UserAuthenticationPromptResult,
+    DATA extends UserAuthenticationPromptData<RESULT>
+  >(
+    PromptUserForCode<RESULT, DATA> prompt, {
+    CloudStorageEntity? again,
+  }) async {
+    missing.remove(again!.id);
+    return again;
+  }
+}
+
 /// The master password is `synthetic`.
 Credentials offlineCredentials() =>
     Credentials(ProtectedValue.fromString('synthetic'));
@@ -200,8 +251,9 @@ class OfflineHarness {
 
   static Future<OfflineHarness> create([
     List<String> ids = const ['Vault'],
+    OfflineStorage? otherStorage,
   ]) async {
-    final storage = OfflineStorage();
+    final storage = otherStorage ?? OfflineStorage();
     for (final id in ids) {
       final file = KdbxFormat().create(offlineCredentials(), id);
       file.body.rootGroup.addEntry(

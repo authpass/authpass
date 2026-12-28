@@ -71,6 +71,10 @@ class _Bloc extends Fake implements KdbxBloc {
       pending.isEmpty ? null : pending.removeAt(0);
 
   @override
+  Future<void> addOfflineCopy(FileSource source, OfflineReason reason) async =>
+      expect(reason, OfflineReason.noAccess);
+
+  @override
   KdbxOpenedFile? fileForFileSource(FileSource fileSource) => opened;
 
   @override
@@ -159,17 +163,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(question, findsNothing);
     expect(bloc.reloads, 3);
-  });
-
-  testWidgets('and takes one refusal for all of them', (tester) async {
-    bloc.pending.addAll([source('1'), source('2')]);
-    await pumpMain(tester);
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(question, findsNothing);
-    expect(bloc.pending, isEmpty);
-    expect(provider.signIns, 0);
-    expect(bloc.reloads, 0);
   });
 
   testWidgets('asks for each vault which has to be chosen', (tester) async {

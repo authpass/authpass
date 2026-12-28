@@ -31,10 +31,12 @@ void main() {
     harness.storage.offline = true;
     await harness.open();
     expect(harness.entry().label, 'Entry Vault');
-    final MapEntry(key: source, value: savedAt) =
+    final MapEntry(key: source, value: copy) =
         harness.bloc.offlineCopies.value.entries.single;
     expect(source, harness.sources.single);
-    expect(savedAt!.isAfter(before), isTrue);
+    expect(copy.reason, OfflineReason.noConnection);
+    final savedAt = copy.savedAt!;
+    expect(savedAt.isAfter(before), isTrue);
     expect(savedAt.isAfter(DateTime.now()), isFalse);
   });
 
@@ -97,7 +99,10 @@ void main() {
       harness.bloc.reload(opened).drain<void>(),
       throwsA(isA<StorageUnreachableException>()),
     );
-    await harness.bloc.addOfflineCopy(opened.fileSource);
+    await harness.bloc.addOfflineCopy(
+      opened.fileSource,
+      OfflineReason.noConnection,
+    );
     harness.storage.offline = false;
     expect(await harness.bloc.loadOfflineCopies(), OfflineLoadResult.done);
     expect(titlesOf(harness.file()), ['Elsewhere', 'Entry Vault']);
@@ -219,6 +224,160 @@ void main() {
     await harness.open();
     expect(harness.bloc.offlineCopies.value, hasLength(1));
     await harness.bloc.close(harness.file());
+    expect(harness.bloc.offlineCopies.value, isEmpty);
+  });
+
+  group('without access', () {
+    OfflineReason reason([int index = 0]) =>
+        harness.bloc.offlineCopies.value[harness.sources[index]]!.reason;
+
+    test('the copy opens, and nobody has to answer a question', () async {
+      harness.storage.isAuthenticated = false;
+      await harness.open();
+      expect(harness.entry().label, 'Entry Vault');
+      expect(reason(), OfflineReason.noAccess);
+      expect(harness.bloc.takeAccessRequired(), isNull);
+    });
+
+    test('trying again leaves the storage alone', () async {
+      harness.storage.isAuthenticated = false;
+      await harness.open();
+      final loads = harness.storage.loads;
+      expect(await harness.bloc.loadOfflineCopies(), OfflineLoadResult.done);
+      expect(harness.storage.loads, loads);
+      expect(reason(), OfflineReason.noAccess);
+    });
+
+    test('signing in loads the current version, also after a sign-in '
+        'elsewhere', () async {
+      for (final regained in [harness.storage, null]) {
+        harness.storage.isAuthenticated = false;
+        await harness.open();
+        edit();
+        await harness.addElsewhere('Elsewhere $regained');
+        harness.storage.isAuthenticated = true;
+        await harness.bloc.loadOfflineCopies(regained: regained);
+        expect(harness.bloc.offlineCopies.value, isEmpty);
+        expect(titlesOf(harness.file()), contains('Elsewhere $regained'));
+        await harness.bloc.closeAllFiles(clearQuickUnlock: false);
+      }
+    });
+
+    test('a sign-in the storage refuses keeps the copy', () async {
+      harness.storage.refusal = StorageSignInRequiredException('synthetic');
+      await harness.open();
+      await harness.bloc.loadOfflineCopies(regained: harness.storage);
+      expect(reason(), OfflineReason.noAccess);
+    });
+
+    test('AuthPass leaves a sign-in alone which was refused', () async {
+      harness.storage.refusal = StorageSignInRequiredException('synthetic');
+      await harness.open();
+      expect(harness.storage.isAuthenticated, isTrue);
+      final loads = harness.storage.loads;
+      for (var i = 0; i < 2; i++) {
+        expect(await harness.bloc.loadOfflineCopies(), OfflineLoadResult.done);
+      }
+      expect(harness.storage.loads, loads);
+
+      // Signing out and in again is a new sign-in.
+      harness.storage
+        ..refusal = null
+        ..isAuthenticated = false;
+      await harness.bloc.addOfflineCopy(
+        harness.sources.single,
+        OfflineReason.noAccess,
+      );
+      harness.storage.isAuthenticated = true;
+      await harness.bloc.loadOfflineCopies();
+      expect(harness.bloc.offlineCopies.value, isEmpty);
+    });
+
+    test(
+      'after signing in, another master password is another problem',
+      () async {
+        harness.storage.isAuthenticated = false;
+        await harness.open();
+        final stored = await harness.readStored();
+        stored.credentials = Credentials(ProtectedValue.fromString('new'));
+        harness.storage
+          ..changeElsewhere('Vault', await stored.save())
+          ..isAuthenticated = true;
+        await expectLater(
+          harness.bloc.loadOfflineCopies(regained: harness.storage),
+          throwsA(isA<KdbxInvalidKeyException>()),
+        );
+        expect(reason(), OfflineReason.notLoaded);
+      },
+    );
+
+    test('signing in waits for an attempt which has just started', () async {
+      harness = await OfflineHarness.create(['Home', 'Work']);
+      harness.storage.offline = true;
+      await harness.open();
+      harness.storage
+        ..offline = false
+        ..isAuthenticated = false;
+      await harness.bloc.loadOfflineCopies();
+      expect([reason(0), reason(1)], everyElement(OfflineReason.noAccess));
+
+      harness.storage.isAuthenticated = true;
+      final gate = harness.storage.loadGate = Completer<void>();
+      final running = harness.bloc.loadOfflineCopies();
+      final regained = harness.bloc.loadOfflineCopies(
+        regained: harness.storage,
+      );
+      gate.complete();
+      await Future.wait([running, regained]);
+      expect(harness.bloc.offlineCopies.value, isEmpty);
+    });
+
+    test('a vault which has to be chosen asks for that', () async {
+      final storage = ChoosingStorage();
+      harness = await OfflineHarness.create(['Vault'], storage);
+      storage.missing.add('Vault');
+      await harness.open();
+      expect(reason(), OfflineReason.noAccess);
+      expect(harness.bloc.takeAccessRequired(), harness.sources.single);
+
+      // Being signed in is not enough, and once is enough to ask.
+      final loads = storage.loads;
+      await harness.bloc.loadOfflineCopies();
+      expect(storage.loads, loads);
+      await harness.bloc.loadOfflineCopies(regained: storage);
+      expect(storage.loads, loads + 1);
+      expect(harness.bloc.takeAccessRequired(), isNull);
+
+      storage.missing.clear();
+      await harness.bloc.loadOfflineCopies(regained: storage);
+      expect(harness.bloc.offlineCopies.value, isEmpty);
+    });
+  });
+
+  test('a storage with a problem is no error', () async {
+    harness.storage.refusal = StorageServerException(503);
+    await harness.open();
+    expect(harness.entry().label, 'Entry Vault');
+    OfflineReason reason() =>
+        harness.bloc.offlineCopies.value.values.single.reason;
+    expect(reason(), OfflineReason.serverTrouble);
+    expect(
+      await harness.bloc.loadOfflineCopies(),
+      OfflineLoadResult.serverTrouble,
+    );
+
+    // The reason can change.
+    harness.storage.offline = true;
+    expect(
+      await harness.bloc.loadOfflineCopies(),
+      OfflineLoadResult.offline,
+    );
+    expect(reason(), OfflineReason.noConnection);
+
+    harness.storage
+      ..offline = false
+      ..refusal = null;
+    expect(await harness.bloc.loadOfflineCopies(), OfflineLoadResult.done);
     expect(harness.bloc.offlineCopies.value, isEmpty);
   });
 
