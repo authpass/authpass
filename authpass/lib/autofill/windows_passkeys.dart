@@ -192,11 +192,18 @@ class WindowsPasskeys extends ChangeNotifier {
       notifyListeners();
       _files = _bloc.openedFilesChanged.listen((files) {
         unawaited(_quietly('setOpen', {'open': files.length > 0}));
+        final open = {
+          for (final vault in files.values) ...{vault.openedFile.uuid},
+        };
         // The list stays while the vaults are locked, also if only some of
         // them are open again.
-        if (files.length > 0) {
+        if (open.isNotEmpty) {
+          // Locking closes all of them at once. One which goes alone was closed
+          // or moved to another place, where it has a new id.
+          _openVaults.difference(open).forEach(_lists.remove);
           unawaited(publish(keepOthers: true));
         }
+        _openVaults = open;
       });
       await refresh();
     } on Exception catch (e) {
@@ -278,6 +285,9 @@ class WindowsPasskeys extends ChangeNotifier {
 
   /// What Windows got from each vault since AuthPass started.
   final _lists = <String, List<Map<String, Object>>>{};
+
+  /// The ids of the vaults which were open after the last change.
+  Set<String> _openVaults = const {};
 
   /// Gives Windows the list it shows when a website asks, from the open vaults
   /// that may be used for AutoFill. Don't call this when the vaults are only

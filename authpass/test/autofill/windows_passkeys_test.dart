@@ -124,7 +124,10 @@ void main() {
   }
 
   /// Opens [kdbxFile], beside the vault of the test.
-  (FileSource, KdbxOpenedFile) another(KdbxFile kdbxFile) {
+  (FileSource, KdbxOpenedFile) another(
+    KdbxFile kdbxFile, {
+    bool autofill = true,
+  }) {
     final uuid = AppDataBloc.createUuid();
     final source = FileSourceUrl(
       Uri.parse('https://other.example/'),
@@ -138,6 +141,7 @@ void main() {
           ..uuid = uuid
           ..sourceType = OpenedFilesSourceType.Url
           ..sourcePath = 'other'
+          ..autofillEnabled = autofill
           ..name = 'Work',
       ),
       kdbxFile: kdbxFile,
@@ -517,6 +521,42 @@ void main() {
     // Closed or forgotten.
     await passkeys.publish();
     expect(names(), unorderedEquals(['anna', 'carla']));
+  });
+
+  testWidgets('forgets the old place of a vault which was moved', (
+    tester,
+  ) async {
+    add('anna');
+    await start(tester);
+    await settle(tester);
+    final (source, moved) = another(file);
+    files.add(OpenedKdbxFiles({source: moved}));
+    await settle(tester);
+    expect(windows.published!.map((it) => it['username']), ['anna']);
+    // Deleted after moving.
+    file.body.rootGroup.entries.single.removeString(KdbxPasskey.privateKey);
+    files.add(OpenedKdbxFiles({source: moved}));
+    await settle(tester);
+    expect(windows.published, isEmpty);
+  });
+
+  testWidgets('leaves out a vault without AutoFill', (tester) async {
+    add('anna');
+    final other = TestUtil().createFile();
+    final personal = file;
+    file = other;
+    add('bob', handle: 2);
+    file = personal;
+    final (source, work) = another(other, autofill: false);
+    files.add(
+      OpenedKdbxFiles({
+        for (final vault in opened.values) ...{vault.fileSource: vault},
+        source: work,
+      }),
+    );
+    await start(tester);
+    await settle(tester);
+    expect(windows.published!.map((it) => it['username']), ['anna']);
   });
 
   testWidgets('lists a passkey once, and none without a key', (tester) async {
