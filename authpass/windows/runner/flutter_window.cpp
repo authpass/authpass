@@ -3,6 +3,7 @@
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "window_placement.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project,
                              passkeys::Server* passkeys)
@@ -46,6 +47,12 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
   if (passkey_channel_ && passkey_channel_->HandleMessage(message)) {
+    return 0;
+  }
+
+  // Before the plugins, as window_manager keeps this message to itself.
+  if (message == WM_GETMINMAXINFO) {
+    window_placement::LimitSize(hwnd, reinterpret_cast<MINMAXINFO*>(lparam));
     return 0;
   }
 
