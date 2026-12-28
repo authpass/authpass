@@ -101,6 +101,45 @@ void main() {
     );
   });
 
+  group('on iOS', () {
+    String? appGroup;
+    late AutofillMirror mirror;
+
+    setUp(() {
+      keys.items.clear();
+      keys.groups.clear();
+      mirror = _TestMirror(container, keys, appGroup: () async => appGroup);
+    });
+
+    Future<bool> publish() async {
+      final revision = await saveRevision('iOS');
+      return await mirror.syncFile(
+        fileUuid: 'two',
+        name: 'Vault',
+        credentials: revision.credentials,
+        bytes: revision.bytes,
+      );
+    }
+
+    test('the keys are in the group of the build', () async {
+      appGroup = 'group.test.debug';
+      expect(await publish(), isTrue);
+      expect(keys.items, hasLength(1));
+      expect(keys.groups, {'group.test.debug'});
+    });
+
+    for (final missing in [null, '']) {
+      test('nothing is shared if the group is "$missing"', () async {
+        appGroup = missing;
+        expect(await publish(), isFalse);
+        expect(keys.items, isEmpty);
+        expect(keys.groups, isEmpty);
+        final manifest = await mirror.readManifest();
+        expect(manifest.byFileUuid('two'), isNull);
+      });
+    }
+  });
+
   test('tells the extension which vaults can take a passkey', () async {
     expect(
       (await mirror.readManifest()).entries.single.canTakePasskeys,
@@ -425,8 +464,13 @@ void main() {
 }
 
 class _TestMirror extends AutofillMirror {
-  _TestMirror(this.directory, BiometricStorage storage)
-    : super(appGroupIdentifier: 'group.test', biometricStorage: storage);
+  _TestMirror(
+    this.directory,
+    BiometricStorage storage, {
+    super.appGroup = _testGroup,
+  }) : super(biometricStorage: storage);
+
+  static Future<String?> _testGroup() async => 'group.test';
 
   final Directory directory;
   bool failResolution = false;
@@ -442,6 +486,7 @@ class _TestMirror extends AutofillMirror {
 
 class _TestKeychain extends Fake implements BiometricStorage {
   final items = <String, String>{};
+  final groups = <String?>{};
   Completer<void>? writeStarted;
   Completer<void>? releaseWrite;
 
@@ -451,7 +496,10 @@ class _TestKeychain extends Fake implements BiometricStorage {
     StorageFileInitOptions? options,
     bool forceInit = false,
     PromptInfo promptInfo = PromptInfo.defaultValues,
-  }) async => BiometricStorageFile(this, name, promptInfo);
+  }) async {
+    groups.add(options?.darwinKeychainAccessGroup);
+    return BiometricStorageFile(this, name, promptInfo);
+  }
 
   @override
   Future<void> write(String name, String content, PromptInfo promptInfo) async {

@@ -45,6 +45,9 @@ enum AutofillIdentityChannel {
       case "macAutofill":
         result(macAutofill())
       #else
+      case "appGroup":
+        // The one this build was signed for, see Flutter/Autofill.xcconfig.
+        result(Bundle.main.object(forInfoDictionaryKey: "AuthPassAppGroup"))
       case "collectOutcomes":
         result(AutofillOutcomes.shared?.collect(enabled: call.arguments as? Bool == true) ?? [:])
       #endif

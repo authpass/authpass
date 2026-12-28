@@ -226,9 +226,13 @@ enum SettingsPage {
   search,
   vaults,
 
-  /// Belongs to [vaults], which leads there.
+  /// Belongs to [vaults] and [cloudAccount], which both lead there.
   cloudAttachments,
-  help,
+  help;
+
+  /// Where Back leads from [cloudAttachments], if this page was open before.
+  static SettingsPage backFromAttachments(SettingsPage? before) =>
+      before == cloudAccount ? cloudAccount : vaults;
 }
 
 /// Where in the app somebody is. All layouts share it, so that turning the
@@ -257,8 +261,15 @@ class AppNavigation extends ChangeNotifier {
   SettingsPage? get settingsPage => _settingsPage;
   SettingsPage? _settingsPage;
 
+  /// The page which led to [SettingsPage.cloudAttachments].
+  SettingsPage get beforeAttachments => _beforeAttachments;
+  SettingsPage _beforeAttachments = SettingsPage.vaults;
+
   void showSettingsPage(SettingsPage? page) {
     if (_settingsPage != page || _settingsVault != null) {
+      if (page == SettingsPage.cloudAttachments) {
+        _beforeAttachments = SettingsPage.backFromAttachments(_settingsPage);
+      }
       _settingsPage = page;
       _settingsVault = null;
       _vaultPage = VaultPage.overview;

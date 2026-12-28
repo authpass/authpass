@@ -46,7 +46,7 @@ class FakeCloudAccount extends FakeMailCloud {
 
 /// The vaults which AuthPass Cloud has for a [FakeCloudAccount].
 class FakeCloudVaults extends AuthPassCloudProvider {
-  FakeCloudVaults(FakeCloudAccount account)
+  FakeCloudVaults(FakeMailCloud account)
     : super(helper: CloudStorageHelperMock()) {
     authPassCloudBloc = account;
   }

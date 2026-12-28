@@ -258,21 +258,26 @@ void main() {
     expect(find.textContaining(loc.cloudSignOutMailUnknown), findsOneWidget);
   });
 
-  testAt('the mail opens from the settings above the main screen', (
-    tester,
-  ) async {
-    account.addMailbox('Shop');
-    await show(tester);
-    unawaited(
-      Navigator.of(
-        tester.element(find.byType(NavigationBar)),
-      ).push(PreferencesScreen.route(page: SettingsPage.cloudAccount)),
-    );
-    await tester.pumpAndSettle();
-    await tap(tester, find.text('1 mail address'));
-    expect(page, findsNothing);
-    expect(find.byType(MailScreen), findsOneWidget);
-  });
+  for (final first in [null, SettingsPage.cloudAccount]) {
+    testAt('the mail opens from settings above the main screen, first $first', (
+      tester,
+    ) async {
+      account.addMailbox('Shop');
+      await show(tester);
+      final route = PreferencesScreen.route(page: first);
+      unawaited(
+        Navigator.of(tester.element(find.byType(NavigationBar))).push(route),
+      );
+      await tester.pumpAndSettle();
+      if (first == null) {
+        await tap(tester, find.text(cloudName));
+      }
+      await tap(tester, find.text('1 mail address'));
+      expect(route.isActive, isFalse);
+      expect(page, findsNothing);
+      expect(find.byType(MailScreen), findsOneWidget);
+    });
+  }
 
   testAt('says it if the server signed the device out', (tester) async {
     account.lastEmail = fakeCloudEmail;

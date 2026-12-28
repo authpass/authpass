@@ -11,9 +11,20 @@ import os
 /// has not already mirrored and cached a key for. The one exception are new
 /// passkeys, see `storeNewPasskey`.
 enum AutofillVaultStore {
+  /// The group this build was signed for, see Flutter/Autofill.xcconfig.
+  /// Development builds have their own. Without one this throws, and must never
+  /// use the group of another build instead.
+  ///
   /// Doubles as the keychain access group — an app group identifier is a valid
   /// `kSecAttrAccessGroup` and needs no team prefix.
-  static let appGroupIdentifier = "group.design.codeux.authpass"
+  private static func appGroup() throws -> String {
+    guard let group = Bundle.main.object(forInfoDictionaryKey: "AuthPassAppGroup") as? String,
+      !group.isEmpty
+    else {
+      throw StoreError.noContainer
+    }
+    return group
+  }
 
   static let manifestFileName = "autofill_manifest.json"
 
@@ -99,7 +110,7 @@ enum AutofillVaultStore {
   static func containerUrl() throws -> URL {
     guard
       let url = FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: appGroupIdentifier)
+        forSecurityApplicationGroupIdentifier: try appGroup())
     else {
       throw StoreError.noContainer
     }
@@ -122,7 +133,7 @@ enum AutofillVaultStore {
     for _ in 0..<3 {
       let data = try manifestData(in: container)
       let manifest = try decoder.decode(Manifest.self, from: data)
-      let vaults = vaults(in: container, manifest: manifest, keys: cachedKeys(context))
+      let vaults = vaults(in: container, manifest: manifest, keys: try cachedKeys(context))
       if !vaults.isEmpty {
         try await open(vaults)
       }
@@ -172,11 +183,11 @@ enum AutofillVaultStore {
   static func statuses() throws -> [VaultStatus] {
     let data = try manifestData(in: containerUrl())
     let manifest = try JSONDecoder().decode(Manifest.self, from: data)
-    return manifest.entries.map {
+    return try manifest.entries.map {
       VaultStatus(
         fileUuid: $0.fileUuid,
         name: $0.name,
-        hasKey: hasKey($0.keyId),
+        hasKey: try hasKey($0.keyId),
         canTakePasskeys: $0.canTakePasskeys ?? false
       )
     }
@@ -213,7 +224,8 @@ enum AutofillVaultStore {
     let folder = newPasskeysUrl(in: try containerUrl(), fileUuid: fileUuid)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     // The key first. A file without one would be lost.
-    var item = newPasskeyQuery(id)
+    let query = try newPasskeyQuery(id)
+    var item = query
     item[kSecValueData as String] = Data(secret.base64EncodedString().utf8)
     // No biometrics on the item itself: they would tie it to this device and
     // to the enrolled faces, and the app reads it while the vault is open.
@@ -229,7 +241,7 @@ enum AutofillVaultStore {
         to: folder.appendingPathComponent("\(id).kdbx"),
         options: [.atomic, .completeFileProtection])
     } catch {
-      SecItemDelete(newPasskeyQuery(id) as CFDictionary)
+      SecItemDelete(query as CFDictionary)
       throw StoreError.notStored
     }
   }
@@ -240,7 +252,8 @@ enum AutofillVaultStore {
       (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil))
       ?? []
     return files.filter { $0.pathExtension == "kdbx" }.compactMap { file in
-      var query = newPasskeyQuery(file.deletingPathExtension().lastPathComponent)
+      guard var query = try? newPasskeyQuery(file.deletingPathExtension().lastPathComponent)
+      else { return nil }
       query[kSecReturnData as String] = true
       query[kSecMatchLimit as String] = kSecMatchLimitOne
       var item: CFTypeRef?
@@ -261,11 +274,11 @@ enum AutofillVaultStore {
     return container.appendingPathComponent(newPasskeysFolder).appendingPathComponent(name)
   }
 
-  private static func newPasskeyQuery(_ id: String) -> [String: Any] {
+  private static func newPasskeyQuery(_ id: String) throws -> [String: Any] {
     [
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: keychainService,
-      kSecAttrAccessGroup as String: appGroupIdentifier,
+      kSecAttrAccessGroup as String: try appGroup(),
       kSecAttrAccount as String: newPasskeyAccountPrefix + id,
     ]
   }
@@ -342,11 +355,11 @@ enum AutofillVaultStore {
     return context
   }
 
-  private static func cachedKeys(_ context: LAContext) -> [String: CachedKey] {
+  private static func cachedKeys(_ context: LAContext) throws -> [String: CachedKey] {
     let query: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: keychainService,
-      kSecAttrAccessGroup as String: appGroupIdentifier,
+      kSecAttrAccessGroup as String: try appGroup(),
       kSecReturnData as String: true,
       kSecReturnAttributes as String: true,
       kSecMatchLimit as String: kSecMatchLimitAll,
@@ -406,13 +419,13 @@ enum AutofillVaultStore {
   /// Asks for one item at a time. A search for all of them leaves out those
   /// which need Face ID, so it would never find any. For a single one, iOS
   /// answers that it may not ask the user, which also means the item exists.
-  private static func hasKey(_ keyId: String) -> Bool {
+  private static func hasKey(_ keyId: String) throws -> Bool {
     let context = LAContext()
     context.interactionNotAllowed = true
     let query: [String: Any] = [
       kSecClass as String: kSecClassGenericPassword,
       kSecAttrService as String: keychainService,
-      kSecAttrAccessGroup as String: appGroupIdentifier,
+      kSecAttrAccessGroup as String: try appGroup(),
       kSecAttrAccount as String: keychainAccountPrefix + keyId,
       kSecMatchLimit as String: kSecMatchLimitOne,
       kSecUseAuthenticationContext as String: context,

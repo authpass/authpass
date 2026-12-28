@@ -348,6 +348,46 @@ class AppLocalizationsFr extends AppLocalizations {
       'The new login is saved, but not filled in, because Chrome access was locked meanwhile. Click AuthPass in Chrome again to fill it in.';
 
   @override
+  String get chromeSavedNotFilled =>
+      'The new login is saved, but the website didn’t get it. You can find it in AuthPass and copy its password.';
+
+  @override
+  String get chromeNewLoginFor => 'Save a new login';
+
+  @override
+  String get chromeNewLoginFromPage => 'Taken from the page';
+
+  @override
+  String chromeNewLoginTooShort(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'This website needs at least $count characters.',
+      one: 'This website needs at least 1 character.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chromeNewLoginTooLong(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'This website takes at most $count characters.',
+      one: 'This website takes only 1 character.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chromeNewLoginExists =>
+      'AuthPass already has a login with this username for this website, so it doesn’t save another one. You can find it in AuthPass, to copy or change its password.';
+
+  @override
+  String get chromeNewLoginNoVault =>
+      'AuthPass can’t save a login in any vault that Chrome can use. A vault may have unsaved changes or be read-only.';
+
+  @override
   String chromeElsewhere(String username) {
     return '$username isn’t saved for this website. Compare the addresses and only continue if you trust this one.';
   }
@@ -485,6 +525,16 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String chromeFillReason(String origin) {
     return 'fill a login on $origin';
+  }
+
+  @override
+  String chromeRememberReason(String origin) {
+    return 'fill in and remember $origin';
+  }
+
+  @override
+  String chromeSaveReason(String origin) {
+    return 'save a new login for $origin';
   }
 
   @override
@@ -6614,6 +6664,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get cloudAccountVaultsFailed => 'Your vaults didn’t load';
+
+  @override
+  String get cloudAccountAttachments => 'Attachments';
 
   @override
   String cloudAccountAddresses(int count) {

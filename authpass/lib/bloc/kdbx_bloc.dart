@@ -549,7 +549,7 @@ class KdbxBloc {
   /// provider extension. Inert on platforms without an app group container.
   late final autofillMirror =
       _autofillMirrorOverride ??
-      AutofillMirror(appGroupIdentifier: env.autofillAppGroupIdentifier);
+      AutofillMirror(appGroup: autofillIdentities.appGroup);
   final AutofillMirror? _autofillMirrorOverride;
   late final autofillIdentities = AutofillIdentities();
   // Keep the derived key with the exact bytes it opens. The in-memory KDBX
@@ -3650,14 +3650,19 @@ class KdbxBloc {
 
   /// Creates and saves a login for [origin]. Returns null, and leaves no
   /// entry behind, if storage did not accept it.
+  ///
+  /// Asks [isNew] before each attempt. A newer version of the file, which this
+  /// loads if it has to, can have the same login already.
   @NonNls
   Future<KdbxEntry?> createAutofillLogin(
     KdbxFile file, {
     required String origin,
     required String username,
     required String password,
+    bool Function()? isNew,
   }) async {
-    if (!canAddAutofillLink(file)) {
+    bool canCreate() => canAddAutofillLink(file) && (isNew?.call() ?? true);
+    if (!canCreate()) {
       return null;
     }
     KdbxEntry? saved;
@@ -3685,7 +3690,7 @@ class KdbxBloc {
         if (parentUntouched) ...[parent],
       ]);
       return result;
-    }, canRetry: () => canAddAutofillLink(file));
+    }, canRetry: canCreate);
     return saved;
   }
 

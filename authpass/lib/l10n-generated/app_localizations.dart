@@ -706,6 +706,48 @@ abstract class AppLocalizations {
   /// **'The new login is saved, but not filled in, because Chrome access was locked meanwhile. Click AuthPass in Chrome again to fill it in.'**
   String get chromeSavedOnly;
 
+  /// Browser settings: like chromeSavedOnly, but for a login that was created for a sign-up form. The website was closed meanwhile, or Chrome access was locked.
+  ///
+  /// In en, this message translates to:
+  /// **'The new login is saved, but the website didn’t get it. You can find it in AuthPass and copy its password.'**
+  String get chromeSavedNotFilled;
+
+  /// Title above the address of a website with a sign-up form in Chrome. Below it are the fields for the new login.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a new login'**
+  String get chromeNewLoginFor;
+
+  /// Below the username of a new login, if it comes from the website in Chrome and can’t be changed here. The person entered it there, or the website already knows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken from the page'**
+  String get chromeNewLoginFromPage;
+
+  /// Error below the password of a new login
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This website needs at least 1 character.} other{This website needs at least {count} characters.}}'**
+  String chromeNewLoginTooShort(int count);
+
+  /// Error below the password of a new login
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This website takes only 1 character.} other{This website takes at most {count} characters.}}'**
+  String chromeNewLoginTooLong(int count);
+
+  /// Below the username of a new login for a website in Chrome. Above the title of the login that is already saved, and the name of its vault.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass already has a login with this username for this website, so it doesn’t save another one. You can find it in AuthPass, to copy or change its password.'**
+  String get chromeNewLoginExists;
+
+  /// Instead of the fields for a new login for a sign-up form in Chrome
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t save a login in any vault that Chrome can use. A vault may have unsaved changes or be read-only.'**
+  String get chromeNewLoginNoVault;
+
   /// Chrome account chooser: warning before filling a login that is saved for a different website or for none
   ///
   /// In en, this message translates to:
@@ -897,6 +939,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'fill a login on {origin}'**
   String chromeFillReason(String origin);
+
+  /// Device verification before a login is filled in Chrome and the website is added to that login. Like chromeFillReason.
+  ///
+  /// In en, this message translates to:
+  /// **'fill in and remember {origin}'**
+  String chromeRememberReason(String origin);
+
+  /// Device verification before a new login for a website in Chrome is saved. Like chromeFillReason.
+  ///
+  /// In en, this message translates to:
+  /// **'save a new login for {origin}'**
+  String chromeSaveReason(String origin);
 
   /// Device verification before filling a one-time code in Chrome, like chromeFillReason
   ///
@@ -9908,6 +9962,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your vaults didn’t load'**
   String get cloudAccountVaultsFailed;
+
+  /// On the page “AuthPass Cloud” of the settings: leads to the page cloudAttachmentsPageTitle, which lists the files attached to entries that AuthPass Cloud stores.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments'**
+  String get cloudAccountAttachments;
 
   /// On the page “AuthPass Cloud” of the settings: how many email addresses somebody has for websites. Leads to the mail.
   ///

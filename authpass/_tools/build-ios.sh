@@ -82,6 +82,20 @@ xcodebuild -workspace ios/Runner.xcworkspace -scheme Runner \
   OTHER_CODE_SIGN_FLAGS="--keychain $APPLE_KEYCHAIN" \
   archive
 
+# Users keep their AutoFill vaults and keys in this group. With another one, or
+# none, AutoFill would be empty and nothing else would tell.
+echo "==> app group"
+app=$(echo "$ARCHIVE"/Products/Applications/*.app)
+for bundle in "$app" "$app/PlugIns/AuthPassAutofill.appex"; do
+  group=$(plutil -extract AuthPassAppGroup raw -o - "$bundle/Info.plist")
+  signed=$(codesign -d --entitlements - --xml "$bundle" 2>/dev/null |
+    plutil -extract 'com\.apple\.security\.application-groups.0' raw -o - -)
+  if [ "$group" != group.design.codeux.authpass ] || [ "$signed" != "$group" ]; then
+    echo "unexpected app group in $bundle: '$group', signed for '$signed'" >&2
+    exit 1
+  fi
+done
+
 echo "==> xcodebuild -exportArchive"
 xcodebuild -exportArchive -archivePath "$ARCHIVE" -exportPath "$OUTPUT" \
   -exportOptionsPlist ios/ExportOptions.plist
