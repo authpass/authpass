@@ -7,6 +7,11 @@ const DEMO_PATTERN = 'https://login.example.com/*';
 // Optional. Chrome asks for it only when the user wants the button everywhere.
 const ALL_SITES = 'https://*/*';
 const FIELD_SCRIPTS = ['site.js', 'fields.js', 'button.js'];
+const PASSKEY_SCRIPTS = [
+  // In the page's own world, because websites call its functions.
+  { js: ['webauthn.js'], world: 'MAIN' },
+  { js: ['passkeys.js'], world: 'ISOLATED' },
+];
 
 function sampleKit() {
   return Boolean(chrome.runtime.getManifest().host_permissions?.includes(DEMO_PATTERN));

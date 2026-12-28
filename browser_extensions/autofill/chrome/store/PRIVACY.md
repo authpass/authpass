@@ -53,6 +53,19 @@ there, it sends AuthPass the origin of the embedded page and the origins of the
 pages around it. AuthPass uses them to check that they all belong to the same
 website, and shows you the page in the address bar.
 
+From version 0.8.0, the extension can also sign you in with a passkey from
+AuthPass, and create new ones there, on computers where AuthPass handles passkeys. This works only on
+websites where you allowed the button in login fields. When such a website asks
+for a passkey just after you clicked something or pressed a key, the extension
+sends its origin and its request to AuthPass on the same computer. The request
+has a random number from the website and can name the passkeys it accepts. For a
+new passkey, it also has the name and number of your account on that website.
+AuthPass then asks you whether to use one of yours, and checks each time that it
+is you. The private key of a passkey never leaves the app. The website only gets the
+proof that signs you in, or the public key of a new passkey. You can always choose a passkey from somewhere else, or let Chrome
+handle passkeys on a website. The extension keeps the names of those websites in
+your Chrome profile, and you can remove them in its options.
+
 If a website already filled in your username, the extension fills only the
 password. It doesn't tell AuthPass that username.
 
@@ -79,8 +92,8 @@ servers, use analytics, or share or sell your information to third parties.
 The use of information received from Google APIs will adhere to the
 [Chrome Web Store User Data Policy](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq),
 including the Limited Use requirements. The extension uses page and login
-information only to fill the login or one-time code you choose, or to save a
-login in your own database when you ask for that. Nobody at AuthPass can read it.
+information only to fill the login or one-time code you choose, to sign you in
+with the passkey you choose, or to save a login in your own database when you ask for that. Nobody at AuthPass can read it.
 
 ## Disconnect and remove
 

@@ -147,9 +147,10 @@ async function restore() {
     const profile = await profileStore();
     if (profile) {
       try {
-        const { locked } = await pairingStatus(profile, run);
+        const status = await pairingStatus(profile, run);
+        void learned(status);
         await sitesShown;
-        connected(locked);
+        connected(status.locked);
         return await explain();
       } catch {
         // A stored key can outlive a disconnected or reset pairing.
@@ -182,6 +183,8 @@ button.onclick = async () => {
   retry.disabled = button.disabled = true;
   try {
     await compare();
+    // AuthPass is still finishing the last request.
+    setTimeout(() => profileStore().then(profile => pairingStatus(profile)).then(learned).catch(() => {}), 1000);
     if ((await fieldMatches()).includes(ALL_SITES)) connected();
     else askEverywhere();
   } catch (error) {
@@ -228,16 +231,36 @@ async function showSites() {
   const sites = await fieldSites();
   // Single sites change nothing while the button appears everywhere.
   allSites.checked = singleSites.hidden = (await fieldMatches()).includes(ALL_SITES);
-  siteList.replaceChildren(...sites.map(pattern => {
-    const item = document.createElement('li');
-    const host = new URL(pattern).hostname;
-    const remove = document.createElement('button');
-    remove.textContent = 'Remove';
-    remove.setAttribute('aria-label', 'Remove ' + host);
-    remove.onclick = () => changeSite(pattern, false);
-    item.append(host, remove);
-    return item;
-  }));
+  siteList.replaceChildren(...sites.map(pattern =>
+    siteRow(new URL(pattern).hostname, 'Remove', 'Remove ', () => changeSite(pattern, false))));
+}
+
+function siteRow(host, text, label, action) {
+  const item = document.createElement('li');
+  const button = document.createElement('button');
+  button.textContent = text;
+  button.setAttribute('aria-label', label + host);
+  button.onclick = action;
+  item.append(host, button);
+  return item;
+}
+
+async function showPasskeys() {
+  const { available, chrome: hosts } = await passkeySettings();
+  document.querySelector('#passkeys').hidden = !available;
+  const list = document.querySelector('#chrome-passkeys');
+  list.hidden = !hosts.length;
+  document.querySelector('#chrome-passkeys ul').replaceChildren(...hosts.map(host =>
+    siteRow(host, 'Ask again', 'Ask again on ', async () => {
+      await chrome.runtime.sendMessage({ askAgain: host }).catch(() => {});
+      await showPasskeys();
+    })));
+}
+
+// The worker adds or removes what passkeys need on websites.
+async function learned(status) {
+  await chrome.runtime.sendMessage({ status }).catch(() => {});
+  await showPasskeys().catch(() => {});
 }
 
 // Takes one pattern or several. Returns whether the change took effect.

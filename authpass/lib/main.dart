@@ -464,6 +464,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
             }
             await lock.lock(token, forFilePicker: forFilePicker);
           },
+          onSave: _deps.analytics.events.trackAutofillSave,
           onEdit: (entry) => MainAppScaffold.editEntry(
             _navigatorKey?.currentState,
             entry,

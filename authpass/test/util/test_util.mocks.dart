@@ -873,6 +873,22 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i15.Future<_i6.SavedEntryProblem?>);
 
   @override
+  _i15.Future<_i6.SavedEntryProblem?> replaceSavedPassword(
+    _i9.KdbxEntry? entry,
+    _i9.StringValue? password, {
+    required Duration? loadLimit,
+  }) =>
+      (super.noSuchMethod(
+            Invocation.method(
+              #replaceSavedPassword,
+              [entry, password],
+              {#loadLimit: loadLimit},
+            ),
+            returnValue: _i15.Future<_i6.SavedEntryProblem?>.value(),
+          )
+          as _i15.Future<_i6.SavedEntryProblem?>);
+
+  @override
   _i15.Future<bool> addSavedEntry(
     _i9.KdbxFile? file,
     void Function(_i9.KdbxEntry)? fill,
@@ -890,6 +906,14 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
   ) =>
       (super.noSuchMethod(
             Invocation.method(#addSavedLogin, [file, fill]),
+            returnValue: _i15.Future<_i6.SavedEntryProblem?>.value(),
+          )
+          as _i15.Future<_i6.SavedEntryProblem?>);
+
+  @override
+  _i15.Future<_i6.SavedEntryProblem?> removeSavedEntry(_i9.KdbxEntry? entry) =>
+      (super.noSuchMethod(
+            Invocation.method(#removeSavedEntry, [entry]),
             returnValue: _i15.Future<_i6.SavedEntryProblem?>.value(),
           )
           as _i15.Future<_i6.SavedEntryProblem?>);

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { withChrome } from '../s11/chrome.mjs';
 import { check, until } from './check.mjs';
+import { checkPasskeys } from './check_passkey_flow.mjs';
 import { checkDirectLaunch } from './check_bridge.mjs';
 import { visitSample, withSample } from './sample.mjs';
 import { extensionId, storeId } from '../../../browser_extensions/autofill/chrome/extension_key.mjs';
@@ -98,6 +99,9 @@ async function launchRunner(reset) {
     },
     stdio: ['pipe', 'pipe', 'ignore'],
   });
+  app.once('exit', (code, signal) => {
+    if (signal === null) console.log('AuthPass ended with ' + code);
+  });
   const lines = createInterface({ input: app.stdout });
   const ready = Promise.withResolvers();
   lines.on('line', line => {
@@ -122,6 +126,15 @@ async function restart(whileClosed) {
   await launchRunner(false);
 }
 
+// The test saves a new passkey. The next one needs the original vaults.
+const vaults = [];
+if (smoke && !mac) {
+  for (const name of await readdir(join(contents, 'Resources'))) {
+    if (!name.endsWith('.kdbx')) continue;
+    const path = join(contents, 'Resources', name);
+    vaults.push([path, await readFile(path)]);
+  }
+}
 try {
   if (smoke) {
     await withSample(build, true, automate);
@@ -130,6 +143,7 @@ try {
   }
 } finally {
   if (app && app.exitCode === null && app.pid && app.kill()) await once(app, 'exit');
+  for (const [path, content] of vaults) await writeFile(path, content);
   await rm(dir, { recursive: true, force: true, maxRetries: 5 });
 }
 
@@ -190,7 +204,11 @@ async function checkBrowser(root, origin, args, stage) {
       const navigation = await page('Page.navigate', { url: 'chrome-extension://' + id + '/pair.html' });
       assert(!navigation.errorText, 'Pairing page unavailable');
     }
-    await check(api, page, id, origin, app.stdin, () => screen, mode === '--reject-parent', stage, restart);
+    // On a Mac, the system asks AuthPass itself.
+    const passkeys = mac || mode !== '--smoke-headed' ? undefined : (async tools => checkPasskeys({
+      ...tools, sample: JSON.parse(await readFile(join(contents, 'Resources/passkey.json'), 'utf8')),
+    }));
+    await check(api, page, id, origin, app.stdin, () => screen, mode === '--reject-parent', stage, restart, passkeys);
   }, {
     headed, keepProfile: true,
     // A fully occluded Flutter window can stop producing frames while
