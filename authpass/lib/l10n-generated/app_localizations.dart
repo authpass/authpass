@@ -4667,6 +4667,12 @@ abstract class AppLocalizations {
   /// **'The vault doesn’t know in which group this was, so it stays where it is: {what}'**
   String rollbackUnplaced(String what);
 
+  /// Below what changes if the vault goes back. Only about groups.
+  ///
+  /// In en, this message translates to:
+  /// **'This was added later, but stays because something older is in it: {what}'**
+  String rollbackKept(String what);
+
   /// Below what changes if the vault goes back. Going back never puts older entries and groups in the trash.
   ///
   /// In en, this message translates to:
@@ -10154,6 +10160,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You can leave this page. Saving goes on.'**
   String get placeSavingLead;
+
+  /// Title of a page after signing in to AuthPass Cloud to save a new vault there, if the account already has one. The placeholder is how many are shown below.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{There is already a vault here} other{There are already vaults here}}'**
+  String placeExistsTitle(int count);
+
+  /// Below the title placeExistsTitle. After it come the names of the vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{email} has a vault in AuthPass Cloud.} other{{email} has these vaults in AuthPass Cloud.}}'**
+  String placeExistsLead(int count, String email);
+
+  /// Like placeExistsLead, if AuthPass could not find out the email address.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Your account has a vault in AuthPass Cloud.} other{Your account has these vaults in AuthPass Cloud.}}'**
+  String placeExistsLeadUnknown(int count);
+
+  /// Button on the page placeExistsTitle, below the name of the only vault. Opens it instead of saving the new one.
+  ///
+  /// In en, this message translates to:
+  /// **'Open that vault'**
+  String get placeExistsOpen;
+
+  /// Button on the page placeExistsTitle. Saves the new vault next to those which are there.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Keep both} other{Save the new one, too}}'**
+  String placeExistsKeep(int count);
+
+  /// At the end of the page placeExistsTitle. The placeholder device is "phone" or "other", which is a computer.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{If you open a vault from there, the new one stays only on this phone.} other{If you open a vault from there, the new one stays only on this computer.}}'**
+  String placeExistsStays(String device);
+
+  /// At the end of the page placeExistsTitle, if there is a vault with the same name. It is about the button placeExistsKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{If you keep both, the new one is called “{name}”.} other{If you save the new one, too, it is called “{name}”.}}'**
+  String placeExistsNewName(int count, String name);
+
+  /// Appears at the bottom if somebody left the page placeSaving, and there is a question before the vault can be saved. Next to it is the button placeShow, which opens the page placeExistsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'There is already a vault in AuthPass Cloud. Your new one isn’t saved there yet.'**
+  String get placeExistsMessage;
 
   /// Appears at the bottom if saving failed after somebody left the page placeSaving. Next to it is the button placeShow.
   ///

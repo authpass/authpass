@@ -1,3 +1,4 @@
+import 'package:authpass/bloc/kdbx/earlier_moves.dart';
 import 'package:authpass/bloc/kdbx/entry_versions.dart';
 import 'package:authpass/bloc/kdbx/vault_rollback.dart';
 import 'package:collection/collection.dart';
@@ -59,7 +60,7 @@ class EntriesAdded extends VaultEvent {
 }
 
 /// Entries or groups have another place. A vault only knows the last move of
-/// each, and those which the versions of an entry still have.
+/// each, and those which AuthPass kept.
 class ObjectsMoved extends VaultEvent {
   ObjectsMoved(
     this.objects, {
@@ -271,31 +272,35 @@ class VaultHistory {
   }
 
   /// The moves of [object] which are still known, the last one at the end.
-  static List<({DateTime time, KdbxUuid? from})> movesOf(KdbxObject object) {
-    final moves = {
-      for (final version in [
-        if (object is KdbxEntry) ...[...object.history],
-        object,
-      ]) ...{
-        ?_moveTime(version): version.previousParentGroup.get(),
-      },
-    };
-    return [
-      for (final MapEntry(key: time, value: from) in moves.entries) ...[
-        (time: time, from: from),
-      ],
-    ].sortedBy((move) => move.time);
+  static List<EarlierMove> movesOf(KdbxObject object) {
+    final moves = <DateTime, EarlierMove>{};
+    void add(DateTime time, KdbxUuid? from) {
+      if (_isMove(object, time)) {
+        // Notes are less precise than what wasn't saved yet.
+        moves[EarlierMoves.inSeconds(time)] = (time: time, from: from);
+      }
+    }
+
+    for (final (:time, :from) in EarlierMoves.of(object)) {
+      add(time, from);
+    }
+    for (final version in [
+      if (object is KdbxEntry) ...[...object.history],
+      object,
+    ]) {
+      if (version.times.locationChanged.get() case final time?) {
+        add(time, version.previousParentGroup.get());
+      }
+    }
+    return moves.values.sortedBy((move) => move.time);
   }
 
-  /// Null if [object] is where it was created.
-  static DateTime? _moveTime(KdbxObject object) {
-    final moved = object.times.locationChanged.get();
-    final created = object.times.creationTime.get();
-    return moved != null &&
-            (created == null || moved.difference(created) > _pause)
-        ? moved
-        : null;
-  }
+  /// Whether [time] is later than when [object] was created.
+  static bool _isMove(KdbxObject object, DateTime time) =>
+      switch (object.times.creationTime.get()) {
+        final created? => time.difference(created) > _pause,
+        null => true,
+      };
 
   /// What happened without a pause, and has the same [key].
   static List<List<({DateTime time, T item})>> _together<T>(

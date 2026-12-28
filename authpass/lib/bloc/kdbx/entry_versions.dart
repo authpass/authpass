@@ -378,17 +378,18 @@ extension EntryVersions on KdbxEntry {
   static const _maxMoves = 5;
 
   /// Keeps where this was before its last move, which another move is about to
-  /// replace. Not if there is no room for it now.
-  void keepLastMove() {
+  /// replace. False if there is no room for it in the [history].
+  bool keepLastMove() {
     final max = file.body.meta.historyMaxItems.get();
     final moved = times.locationChanged.get();
-    if (moved == null ||
-        moved == times.creationTime.get() ||
-        (max != null && max >= 0 && history.length >= max) ||
-        history.any(
-          (version) => version.times.locationChanged.get() == moved,
-        )) {
-      return;
+    if (max != null && max >= 0 && history.length >= max) {
+      // One of them may know it, but has to make room for the next change.
+      return false;
+    }
+    if (history.any(
+      (version) => version.times.locationChanged.get() == moved,
+    )) {
+      return true;
     }
     final kept = history
         .where(
@@ -405,6 +406,7 @@ extension EntryVersions on KdbxEntry {
       history.remove(kept[1]);
     }
     history.add(copyAsVersion());
+    return true;
   }
 
   bool _hasVersion(KdbxEntry version) => history.any(
