@@ -104,7 +104,7 @@ git push origin v1.2.3-beta.4
 ```
 
 * The version is the one in `pubspec.yaml`, and `CHANGELOG.md` needs a section
-  for it. The testers see those notes.
+  for it. The testers see those notes, except in the Microsoft Store.
 * The tag doesn't change the version in the app. Builds differ by their build
   number, which belongs to the commit. An internal build becomes a beta if its
   commit also gets a beta tag.
