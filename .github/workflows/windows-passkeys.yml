@@ -42,7 +42,9 @@ jobs:
           # check.ps1 packs them again to sign the package.
           cp -r build/windows/x64/runner/Release build/unpacked
           $FLT pub run msix:pack --version 1.0.0.0
-          unzip -p build/windows/x64/runner/Release/authpass.msix \
+          # The tar of Windows reads zip files, the one of Git doesn't.
+          /c/Windows/System32/tar.exe -xOf \
+            build/windows/x64/runner/Release/authpass.msix \
             AppxManifest.xml > build/packed.xml
           grep PasskeyProvider build/packed.xml
       - uses: actions/upload-artifact@v4
