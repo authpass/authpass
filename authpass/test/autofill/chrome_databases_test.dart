@@ -697,6 +697,35 @@ void main() {
       expect(demo.locked, isTrue);
     });
 
+    test('go on while others open during the approval', () async {
+      bloc.shut(second);
+      final other = await vault('Other');
+      final waiting = demo.requestUnlock('https://shop.example');
+      authenticate = () async {
+        bloc.open(second, local('2', 'second.kdbx'));
+        bloc.open(other, local('3', 'other.kdbx'));
+        await settle();
+        return true;
+      };
+      expect(await demo.unlock(), isTrue);
+      expect(await waiting, isTrue);
+      expect(prompts, hasLength(1));
+      // The approval was not for this one.
+      expect(logins(), ['in First']);
+    });
+
+    test('stop when one of them closes during the approval', () async {
+      final waiting = demo.requestUnlock('https://shop.example');
+      authenticate = () async {
+        bloc.shut(second);
+        await settle();
+        return true;
+      };
+      expect(await demo.unlock(), isFalse);
+      expect(await waiting, isFalse);
+      expect(demo.locked, isTrue);
+    });
+
     test('do not add one that is saved during the approval', () async {
       second.body.rootGroup.name.set('Edited');
       await settle();

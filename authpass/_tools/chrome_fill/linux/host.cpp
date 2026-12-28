@@ -84,9 +84,13 @@ bool startApp(const std::string& folder, const std::string& socket) {
   // the first copy is already there to be found.
   const int lock = open((socket + ".start").c_str(),
                         O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
-  if (lock < 0 || flock(lock, LOCK_EX) != 0) return false;
+  if (lock < 0) return false;
+  for (int i = 0; flock(lock, LOCK_EX | LOCK_NB) != 0; i++) {
+    if (i == 50) return false;
+    usleep(100000);
+  }
   if (running(app)) return true;
-  // Chrome puts its own graphics libraries there.
+  // Chrome's start script puts its own folders there.
   unsetenv("LD_LIBRARY_PATH");
   const char* home = getenv("HOME");
   if (home && chdir(home) != 0) return false;

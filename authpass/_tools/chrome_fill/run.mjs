@@ -87,6 +87,9 @@ async function installPrevious() {
 }
 
 const configuration = join(phase ? process.env.DEMO_ROOT : dir, 'configuration');
+// Never touch the registration of a real Chrome. Also for the copy that Chrome
+// starts.
+if (smoke && process.platform === 'linux') process.env.CHROME_CONFIG_HOME = configuration;
 let app;
 let screen = 'idle';
 
@@ -110,8 +113,6 @@ async function launchRunner(reset) {
   app = spawn(program, [], {
     cwd: dir, env: {
       ...process.env, DEMO_RESET: reset ? '1' : '0', DEMO_HEADED: headed ? '1' : '0',
-      // Never touch the registration of a real Chrome.
-      ...(process.platform === 'linux' ? { CHROME_CONFIG_HOME: configuration } : {}),
     },
     stdio: ['pipe', 'pipe', 'ignore'],
   });

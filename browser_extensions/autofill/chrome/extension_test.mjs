@@ -349,10 +349,11 @@ async function testWorker(manifest = readManifest()) {
       if (profile.closed) throw Error();
       return 'run';
     },
-    startApp: wanted => {
+    startApp: async () => {
       profile.starts = (profile.starts ?? 0) + 1;
-      return profile.start?.(wanted) ?? Promise.reject(Error());
+      if (!profile.start) throw Error();
     },
+    startedRun: wanted => profile.start(wanted),
     signedRequest: async (_, step, origin, nonce, run, above, options) => {
       assert.equal(run, 'run');
       signed.push({ step, origin, above: above && [...above], ...options && { options } });
@@ -619,6 +620,9 @@ test('a click starts AuthPass if it is closed, and nothing else does', async () 
   old.started.reject(Error());
   await old.asks(0);
   assert.deepEqual([old.profile.starts, old.signed.length, old.profile.opened, old.active()], [1, 0, 1, undefined]);
+  // The next click doesn't wait again.
+  assert.deepEqual((await old.passkey()).got, [{ browser: true }]);
+  assert.deepEqual([old.profile.starts, old.signed.length], [1, 0]);
 
   // The same for passkeys, but there Chrome goes on instead.
   const passkey = await closed();
@@ -628,6 +632,15 @@ test('a click starts AuthPass if it is closed, and nothing else does', async () 
   passkey.started.resolve('run');
   await new Promise(resolve => setTimeout(resolve, 5));
   assert.deepEqual(await page.answer({ response: '{}' }), [{ response: '{}' }]);
+  // A page that takes its request back can't start it again at once.
+  const again = await closed();
+  Object.assign(again.profile, { stored: {}, passkeys: { available: true, chrome: [] } });
+  const first = await again.passkey();
+  await first.leave();
+  assert.equal(again.active(), undefined);
+  again.started.resolve('run');
+  assert((await again.passkey()).closed());
+  assert.deepEqual([again.profile.starts, again.signed.length, first.got], [1, 0, []]);
   const chrome = await closed();
   chrome.profile.stored = {};
   chrome.started.reject(Error());
@@ -1056,6 +1069,46 @@ test('accept v1 discovery and fail closed on incompatible or malformed hosts', a
   await assert.rejects(probe({ run: 'invalid' }));
 });
 
+test('wait for an AuthPass that starts only as long as somebody wants it', async () => {
+  const run = '01234567-89ab-4567-89ab-0123456789ab';
+  const source = await readFile(join(import.meta.dirname, '../src/profile.js'), 'utf8');
+  function page(answer) {
+    let now = 0, asked = 0;
+    const context = runInNewContext(source + '\n({ startApp, startedRun, IncompatibleBridge })', {
+      TextEncoder, Date: { now: () => now },
+      setTimeout: call => {
+        now += 500;
+        setImmediate(call);
+      },
+      chrome: { runtime: { sendNativeMessage: async message => {
+        asked++;
+        const reply = answer(asked);
+        if (!reply) throw Error('Native host has exited.');
+        return reply;
+      } } },
+    });
+    return { ...context, asked: () => asked };
+  }
+  await page(() => ({ started: true })).startApp();
+  // Anything else is no answer from the helper.
+  for (const reply of [undefined, {}, { run }, { started: 'true' }]) {
+    await assert.rejects(page(() => reply).startApp());
+  }
+  const later = page(asked => asked === 4 && { run });
+  assert.equal(await later.startedRun(() => true), run);
+  assert.equal(later.asked(), 4);
+  const never = page(() => {});
+  await assert.rejects(never.startedRun(() => true));
+  assert.equal(never.asked(), 60);
+  const left = page(() => {});
+  let looks = 0;
+  await assert.rejects(left.startedRun(() => ++looks < 3));
+  assert.equal(left.asked(), 2);
+  const newer = page(() => ({ run, protocol: 2 }));
+  await assert.rejects(newer.startedRun(() => true), newer.IncompatibleBridge);
+  assert.equal(newer.asked(), 1);
+});
+
 test('pair only with a key that AuthPass fixed before seeing ours', async () => {
   const run = '01234567-89ab-4567-89ab-0123456789ab';
   const app = Buffer.alloc(32, 7).toString('base64');
@@ -1319,6 +1372,21 @@ test('the pairing page opens AuthPass and waits for somebody to start pairing th
     assert.deepEqual([it.title(), it.sent.at(-1)], ['Choose Pair Chrome in AuthPass', 'open']);
     assert.equal(it.page.location.href, undefined);
   }
+
+  // A check that is still waiting must not cover the code.
+  waiting = false;
+  let answer;
+  const slow = await open('win', message => message.discover && !message.pairing && answer !== false
+    ? new Promise(resolve => { answer = resolve; }) : app(message));
+  const late = answer;
+  answer = false;
+  waiting = true;
+  await slow.click('#pair');
+  assert.equal(slow.title(), 'Try pairing again');
+  late({ run });
+  await slow.second();
+  assert.equal(slow.title(), 'Try pairing again');
+  waiting = false;
 
   // Older helpers can't, so the button would do nothing the next time.
   const helper = await open('win', closed);

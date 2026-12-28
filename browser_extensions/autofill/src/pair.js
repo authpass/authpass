@@ -181,23 +181,24 @@ async function startHere() {
   openApp.disabled = retry.disabled = true;
   get.hidden = true;
   show('checking', 'Connection', 'Starting AuthPass…', '');
+  let started = false;
   try {
-    await startApp(() => mine === turn);
+    await startApp();
+    started = true;
+    await startedRun(() => mine === turn);
     return reachable = mine === turn;
   } catch {
     if (mine !== turn) return false;
-    if (await mac) {
-      await restore();
-      // Chrome asks first. The page itself stays open.
-      location.href = 'authpass://open/autofill';
-      void waitForPairing();
-    } else {
-      failed = true;
-      await restore();
-    }
+    const useLink = !started && await mac;
+    // Chrome asks first. The page itself stays open.
+    if (useLink) location.href = 'authpass://open/autofill';
+    failed = true;
+    await restore();
+    if (useLink && !reachable && mine === turn) void waitForPairing();
     return false;
   } finally {
-    openApp.disabled = retry.disabled = false;
+    openApp.disabled = false;
+    if (!pairing) retry.disabled = false;
   }
 }
 

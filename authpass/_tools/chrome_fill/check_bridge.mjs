@@ -36,10 +36,15 @@ export async function checkStart(site, copies, until) {
     assert.equal(await site(start), true, 'The helper did not find AuthPass');
     assert.deepEqual(copies(), started, 'Started another copy of AuthPass');
   } finally {
-    for (const pid of copies()) process.kill(pid);
+    await endCopies(copies, until);
   }
-  await until('end of AuthPass', () => !copies().length);
   console.log('Started AuthPass once from Chrome');
+}
+
+// The driver only knows the copy that it started itself.
+export async function endCopies(copies, until) {
+  for (const pid of copies()) process.kill(pid);
+  await until('end of AuthPass', () => !copies().length);
 }
 
 // Exercise the same pinned ID and a valid pairing offer from Chrome for Testing.

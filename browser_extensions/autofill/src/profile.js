@@ -58,13 +58,17 @@ async function discoverRun() {
   return reply.run;
 }
 
-// Starts AuthPass and waits until it answers, as long as wanted() says so. Only
-// call this right after a click, never because a page loads. The helpers of
-// older versions can't do it, and leave it closed.
-async function startApp(wanted) {
+// Starts AuthPass. Only call this right after a click, never because a page
+// loads. The helpers of older versions can't do it, and leave it closed.
+async function startApp() {
   const { started } = await chrome.runtime.sendNativeMessage('app.authpass.demo', { start: true });
   if (started !== true) throw Error('AuthPass unavailable');
-  for (let i = 0; i < 60; i++) {
+}
+
+// Waits until the AuthPass that just started answers, as long as wanted() says
+// so. It can also run without answering, so don't wait forever.
+async function startedRun(wanted) {
+  for (const end = Date.now() + 30000; Date.now() < end;) {
     await new Promise(resolve => setTimeout(resolve, 500));
     if (!wanted()) break;
     try {

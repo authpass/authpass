@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readManifest } from '../../../browser_extensions/autofill/chrome/extension_key.mjs';
-import { checkBridge, checkPairing, checkStart, checkUntrustedBrowser } from './check_bridge.mjs';
+import { checkBridge, checkPairing, checkStart, checkUntrustedBrowser, endCopies } from './check_bridge.mjs';
 import { embedding } from './sample.mjs';
 
 export async function until(label, probe) {
@@ -105,6 +105,24 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     assert(await site('inputs === 2 && form.elements[0].value === "personal@example.com"' +
       ' && form.elements[1].value === "demo-personal"'));
     console.log('Restarted Chrome alone and filled after unlock with the same registration');
+    await restart(async copies => {
+      try {
+        await visit('/');
+        assert.deepEqual(copies(), [], 'A page started AuthPass');
+        await begin('/');
+        await until('request to the started AuthPass', () => worker('Boolean(pending?.host)'));
+        assert.equal(copies().length, 1, 'Expected one copy of AuthPass');
+        // Somebody has to unlock it first, and nobody is there.
+        await delay(1500);
+        assert(await worker('Boolean(pending?.host && !pending.answered)'), 'The request ended by itself');
+        await visit('/');
+        await until('end of request', () => worker('!pending'));
+        await untouched();
+      } finally {
+        await endCopies(copies, until);
+      }
+    });
+    console.log('A click started AuthPass, which then got the request');
     return;
   }
   if (phase === 'blocked') {

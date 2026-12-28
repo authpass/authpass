@@ -11,7 +11,7 @@ function finish(request, text, title = chrome.runtime.getManifest().action.defau
   pending = undefined;
   // Without an answer. Otherwise, a page could take the window away just before
   // a click, for example with a download, and open the next one with it.
-  if (request.passkey && request.host && text === undefined) pausePasskeys(request.origin);
+  if (request.passkey && (request.host || request.starting) && text === undefined) pausePasskeys(request.origin);
   clearTimeout(request.timer);
   request.page?.disconnect();
   request.host?.disconnect();
@@ -40,13 +40,27 @@ async function unanswered(request) {
 }
 
 // Every request begins with a click, so it may start AuthPass. That takes a
-// while, and ends once the request does.
+// while, and ends once the request does. If it doesn't work, the next clicks
+// don't wait for it again for a while.
+let nextStart = 0;
 async function runFor(request) {
   try {
     return await discoverRun();
   } catch (error) {
-    if (error instanceof IncompatibleBridge) throw error;
-    return startApp(() => pending === request);
+    if (error instanceof IncompatibleBridge || Date.now() < nextStart) throw error;
+  }
+  request.starting = true;
+  try {
+    await startApp();
+    const run = await startedRun(() => pending === request);
+    // AuthPass gets the whole time to answer.
+    if (pending === request) limit(request);
+    return run;
+  } catch (error) {
+    if (pending === request) nextStart = Date.now() + 5 * 60000;
+    throw error;
+  } finally {
+    request.starting = false;
   }
 }
 
@@ -195,10 +209,15 @@ function eligible(tab) {
   return Boolean(siteFor(tab));
 }
 
+function limit(request) {
+  clearTimeout(request.timer);
+  request.timer = setTimeout(() => finish(request), 5 * 60000);
+}
+
 function reserve(tab) {
   const request = { tab };
   pending = request;
-  request.timer = setTimeout(() => finish(request), 5 * 60000);
+  limit(request);
   chrome.action.setBadgeText({ text: '…', tabId: tab.id }).catch(() => {});
   return request;
 }

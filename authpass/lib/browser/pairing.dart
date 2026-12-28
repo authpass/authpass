@@ -640,8 +640,17 @@ class Demo extends ChangeNotifier {
     }
   }
 
+  /// What [unlock] asks about right now, until the vaults are open.
+  Set<Database>? _approving;
+
+  /// Whether the question of [unlock] can go on after a change. Others can open
+  /// meanwhile, as Quick Unlock opens one after the other. They don't count.
+  bool get _stillApproving =>
+      _approving != null && _usable.containsAll(_approving!);
+
   void filesChanged() {
-    if (profile != null && (profile!.scope.isEmpty || opening)) {
+    if (profile != null &&
+        (profile!.scope.isEmpty || (opening && !_stillApproving))) {
       lock();
       return;
     }
@@ -655,11 +664,11 @@ class Demo extends ChangeNotifier {
     _endIfMoreReady();
     // A request can wait until the person has opened a paired database,
     // whatever else changes meanwhile. Closing the last one ends it, and once
-    // approval starts, any change does.
+    // approval starts, closing any of those it is about.
     final ready = this.ready;
     if (locked &&
         ((requestedUnlock && _wasReady && !ready) ||
-            (profile?.presence.checking ?? false))) {
+            ((profile?.presence.checking ?? false) && !_stillApproving))) {
       lock();
       return;
     }
@@ -686,7 +695,7 @@ class Demo extends ChangeNotifier {
       fileError = false;
     }
     notifyListeners();
-    // With only some of them, opening the next one would end the question.
+    // With only some of them, the next one would need another question.
     final request = _askWhenOpen;
     if (request != null && ready && _usable.length == states.length) {
       _askWhenOpen = null;
@@ -816,6 +825,22 @@ class Demo extends ChangeNotifier {
     if (approved.isEmpty) {
       return false;
     }
+    _approving = approved;
+    try {
+      return await _unlockAll(approved, current, before);
+    } finally {
+      // Another question can have replaced a cancelled one.
+      if (identical(_approving, approved)) {
+        _approving = null;
+      }
+    }
+  }
+
+  Future<bool> _unlockAll(
+    Set<Database> approved,
+    Profile current,
+    int before,
+  ) async {
     final waiting = _pending;
     final site = requestedUnlock ? unlockSite : null;
     final reason =
