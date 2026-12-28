@@ -596,8 +596,13 @@ therefore answers yes to `isUserVerifyingPlatformAuthenticatorAvailable`, and to
 two entries of `getClientCapabilities` about the same (`passkeyPlatformAuthenticator`
 and `userVerifyingPlatformAuthenticator`). All other answers stay those of Chrome, also
 an error. It says yes even if AuthPass isn't open, because the website asks before any
-click. Chrome then answers the request itself, and offers a phone or a security key.
-If another extension has locked `navigator.credentials`, the script changes nothing.
+click. If another extension has locked `navigator.credentials`, the script changes nothing.
+
+This has a price. If AuthPass is closed or busy, the request goes to Chrome, which
+offers a phone or a security key. If the website insists on a passkey of this computer
+(`platform`), Chrome probably has nothing to offer and the request fails. And a website
+that asks without a click once it hears yes gets Chrome's window right away. Try both
+by hand on Linux.
 
 **What a website can notice.** Every approved website can tell that AuthPass is there,
 from the replaced functions, their answers and the focus moving away. The older rule kept them off
