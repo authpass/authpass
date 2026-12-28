@@ -8620,5 +8620,79 @@
   "lockedTitle": "AuthPass is locked",
   "@lockedTitle": {
     "description": "Title of the screen which is shown while the app is locked."
+  },
+  "windowsPasskeySignIn": "Sign in to {site}",
+  "@windowsPasskeySignIn": {
+    "description": "In the window of Windows Hello, below the name of the account, before AuthPass signs in with a passkey.",
+    "placeholders": {
+      "site": {
+        "type": "String",
+        "example": "example.com"
+      }
+    }
+  },
+  "windowsPasskeyCreate": "Create a passkey for {site}",
+  "@windowsPasskeyCreate": {
+    "description": "In the window of Windows Hello, below the name of the account, before AuthPass creates a passkey.",
+    "placeholders": {
+      "site": {
+        "type": "String",
+        "example": "example.com"
+      }
+    }
+  },
+  "windowsPasskeyOpen": "{site} asks for a passkey. Open your vault to continue.",
+  "@windowsPasskeyOpen": {
+    "description": "In a bar above AuthPass, when a website or app asks for a passkey through Windows but no vault is open. A cancel button follows.",
+    "placeholders": {
+      "site": {
+        "type": "String",
+        "example": "example.com"
+      }
+    }
+  },
+  "windowsPasskeyWait": "Waiting for Windows Hello …",
+  "@windowsPasskeyWait": {
+    "description": "While Windows Hello asks for the PIN, the face or the fingerprint."
+  },
+  "windowsPasskeyCheckFailed": "Windows Hello couldn’t check who you are. Try again.",
+  "@windowsPasskeyCheckFailed": {
+    "description": "Above the list of passkeys or vaults, after Windows Hello failed."
+  },
+  "windowsPasskeysAbout": "Use the passkeys from your vaults in browsers and apps, and save new ones in AuthPass.",
+  "@windowsPasskeysAbout": {
+    "description": "At the top of the page about passkeys on Windows."
+  },
+  "windowsPasskeysOff": "Windows doesn’t use passkeys from AuthPass.",
+  "@windowsPasskeysOff": {
+    "description": "Status on the page about passkeys on Windows. A button to turn it on follows."
+  },
+  "windowsPasskeysWaiting": "One step is left: turn on AuthPass in the settings of Windows.",
+  "@windowsPasskeysWaiting": {
+    "description": "Status on the page about passkeys on Windows, after AuthPass has registered. A button which opens the settings of Windows follows."
+  },
+  "windowsPasskeysOn": "Windows can sign in with passkeys from your vaults and save new ones.",
+  "@windowsPasskeysOn": {
+    "description": "Status on the page about passkeys on Windows."
+  },
+  "windowsPasskeysUnknown": "Windows doesn’t say whether it uses passkeys from AuthPass.",
+  "@windowsPasskeysUnknown": {
+    "description": "Status on the page about passkeys on Windows, if it couldn’t be read."
+  },
+  "windowsPasskeysList": "Windows keeps a list of the websites and account names of your passkeys, so it can offer them while your vaults are locked. Other programs on this computer can read it. It never contains the passkeys themselves. You can leave out a vault on its page.",
+  "@windowsPasskeysList": {
+    "description": "On the page about passkeys on Windows. The page of a vault has a switch for AutoFill."
+  },
+  "windowsPasskeysRefused": "Windows didn’t accept AuthPass for passkeys. Install the latest updates of Windows and try again.",
+  "@windowsPasskeysRefused": {
+    "description": "Message after turning on passkeys on Windows failed."
+  },
+  "windowsPasskeysSettings": "Open Windows settings",
+  "@windowsPasskeysSettings": {
+    "description": "Button which opens the page about passkeys in the settings of Windows."
+  },
+  "windowsPasskeysVault": "Windows can offer the passkeys of this vault and save new ones in it.",
+  "@windowsPasskeysVault": {
+    "description": "Below the switch for AutoFill on the page of a vault, on Windows."
   }
 }
