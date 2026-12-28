@@ -8575,6 +8575,26 @@
   "@cloudDeviceSignOutTitle": {
     "description": "On the page cloudDevicesTitle: title of the question after a tap on another device. What is known about the device comes first below it."
   },
+  "cloudDeviceLost": "It was lost or stolen. Make it ask for the master password.",
+  "@cloudDeviceLost": {
+    "description": "Checkbox in the question cloudDeviceSignOutTitle. The device then forgets Quick Unlock."
+  },
+  "cloudDeviceLostText": "This works as soon as it is online, with AuthPass 2.0 or later.",
+  "@cloudDeviceLostText": {
+    "description": "Below the checkbox cloudDeviceLost."
+  },
+  "cloudDeviceLostDone": "Signed out. Once it is online, it asks for the master password.",
+  "@cloudDeviceLostDone": {
+    "description": "Message after signing out a device with the checkbox cloudDeviceLost."
+  },
+  "cloudLostTitle": "This device was reported as lost",
+  "@cloudLostTitle": {
+    "description": "Title of a message on a device which somebody signed out elsewhere with the checkbox cloudDeviceLost."
+  },
+  "cloudLostText": "Somebody who is signed in to your AuthPass Cloud account did that on another device. This one is signed out now. Your vaults are still here. Open them with the master password.",
+  "@cloudLostText": {
+    "description": "Text of the message cloudLostTitle."
+  },
   "cloudDeviceSignOutText": "The vaults and the mail in AuthPass Cloud can’t be reached from there any more. A copy of a vault can stay there, encrypted.",
   "@cloudDeviceSignOutText": {
     "description": "On the page cloudDevicesTitle: at the end of each question before signing out other devices."

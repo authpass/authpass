@@ -10377,6 +10377,36 @@ abstract class AppLocalizations {
   /// **'Sign out this device?'**
   String get cloudDeviceSignOutTitle;
 
+  /// Checkbox in the question cloudDeviceSignOutTitle. The device then forgets Quick Unlock.
+  ///
+  /// In en, this message translates to:
+  /// **'It was lost or stolen. Make it ask for the master password.'**
+  String get cloudDeviceLost;
+
+  /// Below the checkbox cloudDeviceLost.
+  ///
+  /// In en, this message translates to:
+  /// **'This works as soon as it is online, with AuthPass 2.0 or later.'**
+  String get cloudDeviceLostText;
+
+  /// Message after signing out a device with the checkbox cloudDeviceLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out. Once it is online, it asks for the master password.'**
+  String get cloudDeviceLostDone;
+
+  /// Title of a message on a device which somebody signed out elsewhere with the checkbox cloudDeviceLost.
+  ///
+  /// In en, this message translates to:
+  /// **'This device was reported as lost'**
+  String get cloudLostTitle;
+
+  /// Text of the message cloudLostTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Somebody who is signed in to your AuthPass Cloud account did that on another device. This one is signed out now. Your vaults are still here. Open them with the master password.'**
+  String get cloudLostText;
+
   /// On the page cloudDevicesTitle: at the end of each question before signing out other devices.
   ///
   /// In en, this message translates to:

@@ -302,12 +302,22 @@ class AuthPassCloudProvider extends CloudStorageProvider
     return list.devices;
   });
 
-  /// Signs out the devices with these [ids], which must not have this one.
-  Future<void> signOutDevices(Iterable<ApiUuid> ids) => reach(() async {
+  /// Signs out the devices with these [ids], which must not have this one. If
+  /// [isLost], they forget Quick Unlock as soon as they are online. That only
+  /// works if this device signed in with a code, see [UserDevice.withCode].
+  Future<void> signOutDevices(
+    Iterable<ApiUuid> ids, {
+    bool isLost = false,
+  }) => reach(() async {
     final client = await getClient();
     await _requireSignIn(
       () => client
-          .userDeviceSignoutPost(DeviceSignOutRequest(deviceIds: ids.toList()))
+          .userDeviceSignoutPost(
+            DeviceSignOutRequest(
+              deviceIds: ids.toList(),
+              isLost: isLost ? true : null,
+            ),
+          )
           .requireSuccess(),
     ).timeout(listTimeout);
   });

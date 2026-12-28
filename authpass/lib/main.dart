@@ -505,6 +505,11 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         unawaited(_waitingPasskeys.resume());
         unawaited(_showAutofillSettings());
         unawaited(_deps.analytics.collectAutofillOutcomes());
+        unawaited(
+          _navigatorKey?.currentContext
+              ?.read<AuthPassCloudBloc>()
+              .checkSignIn(),
+        );
         if (!AndroidPopupSession.isAutofill) {
           // Its timer stands still while the app or the device sleeps.
           unawaited(PathUtils().deleteOldTempFiles());
@@ -565,19 +570,51 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
     return link != null;
   }
 
-  /// The link can also be what starts AuthPass.
-  Future<void> _openCloudLink(CloudSignInLink link) async {
+  /// Somebody said on another device that this one was lost. From now on, only
+  /// the master password opens the vaults.
+  Future<void> _lockLostDevice() async {
+    await _deps.kdbxBloc.closeAllFiles(clearQuickUnlock: true);
+    // This can happen before there is anything on the screen.
+    unawaited(_tellAboutLostDevice());
+  }
+
+  Future<void> _tellAboutLostDevice() async {
+    final context = await _firstContext();
+    if (context == null || !context.mounted) {
+      return;
+    }
+    unawaited(SelectFileScreen.navigate(context));
+    final loc = AppLocalizations.of(context);
+    await DialogUtils.showUntilClosed(
+      Navigator.of(context),
+      title: loc.cloudLostTitle,
+      text: loc.cloudLostText,
+      routeAppend: 'cloudLost',
+    );
+  }
+
+  /// Waits a moment for the navigator, as AuthPass can have just started.
+  Future<BuildContext?> _firstContext() async {
     for (var i = 0; i < 100; i++) {
       final context = _navigatorKey?.currentContext;
       if (context != null && context.mounted) {
-        if (!context.read<AuthPassCloudBloc>().handOver(link)) {
-          await Navigator.of(context).push(CloudLinkScreen.route(link));
-        }
-        return;
+        return context;
       }
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
-    _logger.warning('Giving up on a link.');
+    return null;
+  }
+
+  /// The link can also be what starts AuthPass.
+  Future<void> _openCloudLink(CloudSignInLink link) async {
+    final context = await _firstContext();
+    if (context == null || !context.mounted) {
+      _logger.warning('Giving up on a link.');
+      return;
+    }
+    if (!context.read<AuthPassCloudBloc>().handOver(link)) {
+      await Navigator.of(context).push(CloudLinkScreen.route(link));
+    }
   }
 
   FilePickerState _initFilePickerState() {
@@ -681,6 +718,8 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
               env: _deps.env,
               featureFlags: featureFlags,
               language: () => _languageTag,
+              // What AutoFill opens can't change what AuthPass has stored.
+              onLost: AndroidPopupSession.isAutofill ? null : _lockLostDevice,
             );
 
             _deps.cloudStorageBloc.availableCloudStorage

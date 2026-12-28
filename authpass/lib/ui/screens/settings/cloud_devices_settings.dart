@@ -9,7 +9,6 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/day_and_time.dart';
 import 'package:authpass/ui/screens/mail/mail_actions.dart';
 import 'package:authpass/utils/constants.dart';
-import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
 import 'package:collection/collection.dart';
 import 'package:logging/logging.dart';
@@ -167,27 +166,31 @@ class _CloudDevicesSettingsState extends State<CloudDevicesSettings> {
     ].join(CharConstants.newLine);
   }
 
-  /// Asks before it signs out the [chosen] devices, or all others.
+  /// Asks before it signs out the [chosen] devices, or all others. If
+  /// [canBeLost], it also asks for that.
   Future<void> _signOut({
     List<UserDevice>? chosen,
     required String title,
     required String about,
+    bool canBeLost = false,
   }) async {
     final loc = AppLocalizations.of(context);
-    final confirmed = await DialogUtils.showConfirmDialog(
+    final answer = await showDialog<({bool isLost})>(
       context: context,
-      params: ConfirmDialogParams(
+      routeSettings: const RouteSettings(name: '/dialog/cloudDeviceSignOut'),
+      builder: (context) => _SignOutDialog(
         title: title,
-        content: [
+        text: [
           about,
           loc.cloudDeviceSignOutText,
         ].join(CharConstants.newLine * 2),
-        positiveButtonText: loc.mailSignOut,
+        canBeLost: canBeLost,
       ),
     );
-    if (!confirmed || !mounted) {
+    if (answer == null || !mounted) {
       return;
     }
+    final isLost = answer.isLost;
     setState(() => _isSigningOut = true);
     final messenger = ScaffoldMessenger.of(context);
     String? message;
@@ -205,8 +208,10 @@ class _CloudDevicesSettingsState extends State<CloudDevicesSettings> {
       final ids = {
         for (final device in devices) ...[device.id],
       };
-      await cloud.signOutDevices(ids);
-      message = loc.cloudDevicesSignedOut(devices.length);
+      await cloud.signOutDevices(ids, isLost: isLost);
+      message = isLost
+          ? loc.cloudDeviceLostDone
+          : loc.cloudDevicesSignedOut(devices.length);
       // Loading the list again can fail.
       _devices = CloudDevices([
         for (final device in all) ...[
@@ -284,6 +289,11 @@ class _CloudDevicesSettingsState extends State<CloudDevicesSettings> {
                     chosen: [device],
                     title: loc.cloudDeviceSignOutTitle,
                     about: _about(device),
+                    // The server only takes that from a device with a code. A
+                    // browser has no Quick Unlock.
+                    canBeLost:
+                        (current?.withCode ?? false) &&
+                        device.system != UserDeviceSystem.web,
                   ),
           ),
         ],
@@ -327,4 +337,63 @@ class _CloudDevicesSettingsState extends State<CloudDevicesSettings> {
     UserDeviceSystem.web => AppIcons.website,
     UserDeviceSystem.unknown => AppIcons.devices,
   };
+}
+
+/// Closes with null if somebody doesn't want to sign out the device.
+class _SignOutDialog extends StatefulWidget {
+  const _SignOutDialog({
+    required this.title,
+    required this.text,
+    required this.canBeLost,
+  });
+
+  final String title;
+  final String text;
+
+  /// Whether to offer that the device forgets Quick Unlock.
+  final bool canBeLost;
+
+  @override
+  State<_SignOutDialog> createState() => _SignOutDialogState();
+}
+
+class _SignOutDialogState extends State<_SignOutDialog> {
+  bool _isLost = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(widget.title),
+      scrollable: true,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(widget.text),
+          if (widget.canBeLost) ...[
+            const SizedBox(height: 12),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _isLost,
+              onChanged: (value) => setState(() => _isLost = value ?? false),
+              title: Text(loc.cloudDeviceLost),
+              subtitle: Text(loc.cloudDeviceLostText),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop((isLost: _isLost)),
+          child: Text(loc.mailSignOut),
+        ),
+      ],
+    );
+  }
 }
