@@ -42,6 +42,7 @@ import 'package:authpass/ui/widgets/shortcut/shortcuts.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
+import 'package:authpass/utils/opened_files.dart';
 import 'package:authpass/utils/otp_migration.dart';
 import 'package:authpass/utils/password_strength.dart';
 import 'package:authpass/utils/path_utils.dart';
@@ -1331,58 +1332,63 @@ class AttachmentBottomSheet extends StatelessWidget {
               dirPrefix: 'openbinary',
               fileName: attachment.key.key,
             );
-            _logger.fine('Opening ${f.path}');
+            // Neither the path nor the message, which can have the name.
             final result = await OpenFile.open(f.path);
-            _logger.fine('finished opening ${result.type}: ${result.message}');
+            _logger.fine('finished opening ${result.type}');
           },
         ),
-        ListTile(
-          leading: const Icon(AppIcons.share),
-          title: Text(loc.entryAttachmentShareActionLabel),
-          onTap: () async {
-            analytics.events.trackAttachmentAction('share');
-            final kdbxBloc = context.read<KdbxBloc>();
-            final provider = await kdbxBloc.attachmentProviderForFileSource(
-              entry.file,
-            );
-            final bytes = await provider.readAttachmentBytes(
-              entry.file,
-              attachment.value,
-            );
-            final mimeType = lookupMimeType(
-              attachment.key.key,
-              headerBytes: bytes.length > defaultMagicNumbersMaxLength
-                  ? Uint8List.sublistView(
-                      bytes,
-                      0,
-                      defaultMagicNumbersMaxLength,
-                    )
-                  : null,
-            )!;
-            _logger.fine('Opening attachment with mimeType $mimeType');
-
-            final tempDir = await PathUtils().getTemporaryDirectory();
-            final f = await tempDir.childFile(attachment.key.key).create();
-            await f.writeAsBytes(bytes);
-
-            try {
-              await SharePlus.instance.share(
-                ShareParams(
-                  files: [
-                    XFile(f.path, mimeType: mimeType),
-                  ],
-                  subject: loc.entryAttachmentShareSubject,
-                ),
+        // Linux has nothing to share files with.
+        if (!AuthPassPlatform.isLinux) ...[
+          ListTile(
+            leading: const Icon(AppIcons.share),
+            title: Text(loc.entryAttachmentShareActionLabel),
+            onTap: () async {
+              analytics.events.trackAttachmentAction('share');
+              final kdbxBloc = context.read<KdbxBloc>();
+              final provider = await kdbxBloc.attachmentProviderForFileSource(
+                entry.file,
               );
-            } finally {
-              unawaited(f.delete());
-            }
+              final bytes = await provider.readAttachmentBytes(
+                entry.file,
+                attachment.value,
+              );
+              final mimeType = lookupMimeType(
+                attachment.key.key,
+                headerBytes: bytes.length > defaultMagicNumbersMaxLength
+                    ? Uint8List.sublistView(
+                        bytes,
+                        0,
+                        defaultMagicNumbersMaxLength,
+                      )
+                    : null,
+              )!;
+              _logger.fine('Opening attachment with mimeType $mimeType');
 
-            // Share.file('Attachment', attachment.key.key,
-            //     attachment.value.value, mimeType);
-            Navigator.of(context).pop();
-          },
-        ),
+              final f = await PathUtils().saveToTempDirectory(
+                bytes,
+                dirPrefix: 'sharebinary',
+                fileName: attachment.key.key,
+              );
+
+              try {
+                await SharePlus.instance.share(
+                  ShareParams(
+                    files: [
+                      XFile(f.path, mimeType: mimeType),
+                    ],
+                    subject: loc.entryAttachmentShareSubject,
+                  ),
+                );
+              } finally {
+                unawaited(f.parent.delete(recursive: true));
+              }
+
+              // Share.file('Attachment', attachment.key.key,
+              //     attachment.value.value, mimeType);
+              Navigator.of(context).pop();
+            },
+          ),
+        ],
         if (!AuthPassPlatform.isWeb)
           ListTile(
             leading: const Icon(AppIcons.save),
@@ -1400,15 +1406,14 @@ class AttachmentBottomSheet extends StatelessWidget {
               );
               if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
                 await FilePickerWritable().openFileForCreate(
-                  fileName: attachment.key.key,
+                  fileName: safeFileName(attachment.key.key),
                   writer: (file) async {
-                    _logger.fine('Opening ${file.path}');
                     await file.writeAsBytes(bytes);
                   },
                 );
               } else {
                 final saveLocation = await getSaveLocation(
-                  suggestedName: attachment.key.key,
+                  suggestedName: safeFileName(attachment.key.key),
                   confirmButtonText: loc.saveButtonLabel,
                 );
                 if (saveLocation != null) {

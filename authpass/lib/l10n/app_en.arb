@@ -4530,6 +4530,20 @@
   "@logoutTooltip": {
     "description": "Tooltip for logging out of a cloud storage provider."
   },
+  "signOutFailedTitle": "You are not signed out",
+  "@signOutFailedTitle": {
+    "description": "Title of the message shown if signing out of a cloud storage didn't work."
+  },
+  "signOutFailedBody": "AuthPass could not delete your sign-in to {storage} from this device. Please try again.",
+  "@signOutFailedBody": {
+    "description": "Message shown if signing out of a cloud storage didn't work, for example because the password store of the computer is locked.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "example": "Dropbox"
+      }
+    }
+  },
   "successfullyDeletedFileCloudStorage": "Successfully deleted file.",
   "@successfullyDeletedFileCloudStorage": {
     "description": "deleted file from cloud storage."

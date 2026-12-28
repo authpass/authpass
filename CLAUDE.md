@@ -165,6 +165,8 @@ Show the picture of an entry with `EntryAvatar` (`lib/ui/widgets/entry_avatar.da
 
 Copy a password, a code or a protected value with `copySecret` (`lib/utils/secret_clipboard.dart`), never with `Clipboard.setData`, as Android shows a preview of what was copied. `CommonFields.isSecret` knows which fields are secret. A text field with a secret goes into a `SecretTextField`. From Kotlin use `SecretClipboard`.
 
+Hand a file to another program with `PathUtils().saveToTempDirectory`. It makes the name safe, and `OpenedFiles` (`lib/utils/opened_files.dart`) deletes the file an hour after its last change. Any other file name which comes from a vault, a mail or a server goes through `safeFileName`.
+
 Take icons from `AppIcons` (`lib/ui/app_icons.dart`), one per meaning, never from `Icons`. Passwords and codes use `AuthPassTheme.monoFontFamily`, everything else the font of the theme. In texts for users, a kdbx file is a "vault". Say "file" only where the file itself is meant, for example its path or a key file.
 
 ## Conventions

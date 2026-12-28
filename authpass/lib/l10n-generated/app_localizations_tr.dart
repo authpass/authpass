@@ -3819,6 +3819,14 @@ class AppLocalizationsTr extends AppLocalizations {
   String get logoutTooltip => 'Logout';
 
   @override
+  String get signOutFailedTitle => 'You are not signed out';
+
+  @override
+  String signOutFailedBody(String storage) {
+    return 'AuthPass could not delete your sign-in to $storage from this device. Please try again.';
+  }
+
+  @override
   String get successfullyDeletedFileCloudStorage =>
       'Successfully deleted file.';
 
