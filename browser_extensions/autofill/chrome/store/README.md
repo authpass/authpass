@@ -4,8 +4,7 @@ Copy each field below into the [dashboard](https://chrome.google.com/webstore/de
 item `ihihmaghjcnhlgihikkiopeikigoicli`. The title and short description
 come from [the manifest](../manifest.json) when you upload the ZIP.
 These fields are for version 0.7.0, which adds one-time codes and embedded
-sign-in forms. It was submitted for review on 2026-12-27. The store has 0.6.0
-since 2026-12-25.
+sign-in forms. The store has it since 2026-12-28 at the latest.
 
 ## Store listing tab
 
@@ -179,12 +178,11 @@ Not submitted. The fields above belong to 0.7.0. Change these with the upload:
   has 1.9.13. The help page says so. Keep that note there until a newer version
   is out.
 - Choose not to publish automatically after the review. Then you decide when
-  0.7.0 goes out. After 30 days, an approved version needs a new review.
+  the new version goes out. After 30 days, an approved version needs a new review.
 - If an older version is still in review, choose **Cancel review** in the
   dashboard first. Only then can you upload the new package.
-- Publish 0.7.0 before or together with the first AuthPass release after
-  1.10.0. That AuthPass asks people with an older extension installed by
-  hand to update it.
+- The first AuthPass release after 1.10.0 asks people with an extension older
+  than 0.7.0 installed by hand to update it.
 - Test with real device authentication on every platform before publishing: a
   fresh installation, pairing, Chrome and app restarts, disconnection and
   removal with the actual distribution builds.
