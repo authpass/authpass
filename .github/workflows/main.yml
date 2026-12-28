@@ -42,11 +42,18 @@ jobs:
         flavor: ['playstore', 'playstoredev', 'samsungapps', 'sideload', 'huawei', 'amazon']
         shouldRelease:
           - ${{ github.ref == 'refs/heads/stable' }}
-        # Version tags also upload the regular app to Play: v1.2.3-beta.4 to the
-        # beta track, any other to internal testing. See authpass/README.md.
-        # Keep the other store APKs exclusive to the stable branch.
-        isPlayTag:
-          - ${{ startsWith(github.ref, 'refs/tags/v') }}
+        # Builds for testers also upload the regular app to Play: v1.2.3-beta.4
+        # to the beta track, v1.2.3-internal.4 to internal testing. See
+        # authpass/README.md.
+        #
+        # `playstore` runs for nothing else. A release's Play bundle is built
+        # and uploaded by the laptop, as `tool/train.sh internal`'s `play` step,
+        # and neither a `stable` push nor the version tag v1.2.3 uploads the
+        # same build number a second time. `playstoredev` stays: it is a
+        # different app, and its upload is the one that writes the release's
+        # `uploaded/` tag.
+        isTesterTag:
+          - ${{ startsWith(github.ref, 'refs/tags/v') && (contains(github.ref, '-beta.') || contains(github.ref, '-internal.')) }}
         isMain:
           - ${{ contains(github.ref, 'main') }}
         isPullRequest:
@@ -62,8 +69,7 @@ jobs:
             flavor: huawei
           - shouldRelease: false
             flavor: samsungapps
-          - shouldRelease: false
-            isPlayTag: false
+          - isTesterTag: false
             flavor: playstore
 
 
