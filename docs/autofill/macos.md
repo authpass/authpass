@@ -336,8 +336,22 @@ iOS and macOS. Only creating passkeys differs.
   (formerly "iCloud Keychain"). Users have to pick that to reach another
   provider, so AuthPass needs to explain it.
 
-So the macOS extension should cover passkeys in Chrome, and step 7 in
-[passkeys.md](passkeys.md) is probably unnecessary. The agent rules in
+**Tested with AuthPass** on 28 December 2026: Chrome 159, macOS 27.0.1, the
+TestFlight build 2793 of AuthPass 2.0.0 and a test page on `localhost`, which
+checked the answers.
+
+- Creating works. Chrome opened the system's window, with "Save in AuthPass"
+  already selected and the right icon.
+- Signing in works, with and without a list of allowed passkeys. The window names
+  the account and AuthPass. The page verified the signature.
+- A passkey the page already knew was refused with `InvalidStateError`.
+
+Not tested: a Mac on which Chrome never got access to passkeys, a second Chrome
+profile, Google Password Manager as the preferred place in Chrome, a locked vault,
+and other browsers.
+
+So the macOS extension covers passkeys in Chrome, and step 7 in
+[passkeys.md](passkeys.md) is unnecessary. The agent rules in
 [autofill-and-save.md](../agent-access/autofill-and-save.md) then apply: an
 agent's Chrome profile can reach AuthPass passkeys through the system.
 
@@ -345,28 +359,6 @@ agent's Chrome profile can reach AuthPass passkeys through the system.
 fields give macOS no
 [input context](https://github.com/chromium/chromium/blob/aeab66a5ae52180fed801f26fb2fd15d7b092373/content/app_shim_remote_cocoa/render_widget_host_view_cocoa.mm#L3211-L3254)
 (**confirmed**). The Chrome extension stays necessary for passwords.
-
-**Open: a hands-on test, about 15 minutes.** Please run it in a separate macOS
-test account, with a new, empty vault in a manager that already supports this.
-Use 1Password, Bitwarden or Strongbox. Do not sign in to iCloud.
-
-1. Install current Chrome and the password manager. Do not install its browser
-   extension.
-2. Turn the manager on in **System Settings → General → AutoFill & Passwords**,
-   and turn **Passwords** off there.
-3. In Chrome, open `https://webauthn.io`, enter a made-up name and choose
-   **Register**. If Chrome offers several places, choose **Apple Passwords**.
-   *Note whether the manager is offered and whether it saves the passkey.*
-4. Choose **Authenticate**. If Chrome asks for access to passkeys, allow it.
-   *Note whether the passkey is listed with the manager's name, and whether
-   choosing it goes straight to the manager.*
-5. Repeat step 4 in a second Chrome profile. *Note whether anything in the
-   prompt tells the profiles apart.*
-6. Quit the password manager and repeat step 4.
-7. If step 3 offered nothing, sign in to iCloud with a test Apple Account and
-   repeat it. This shows whether Chrome depends on iCloud.
-
-Passes if steps 3 and 4 work. Step 5 decides the rule for agents.
 
 ## Phases
 
@@ -585,7 +577,8 @@ found that a passkey was saved but not handed to the site if saving took longer 
 five seconds. That and four low findings are fixed. A code review of the whole pull
 request, on commit `52a4d2aa`, found nothing serious. Its five small findings are fixed.
 
-Still needed before a release: a signed release, and a native app.
+The signed TestFlight build 2793 also creates passkeys and signs in, tested in Chrome
+on 28 December 2026. Still untested: a native app.
 
 ## First prototype
 
