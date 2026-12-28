@@ -55,6 +55,7 @@ const _maxBytes = 240;
 const _maxExtensionLength = 20;
 
 /// Cuts a long [name], but keeps its extension.
+@NonNls
 String _shortened(String name) {
   bool fits(String name) =>
       name.length <= _maxLength && utf8.encode(name).length <= _maxBytes;
