@@ -1,8 +1,9 @@
 #include "win32_window.h"
 
-#include <flutter_windows.h>
+#include <optional>
 
 #include "resource.h"
+#include "window_placement.h"
 
 namespace {
 
@@ -12,12 +13,6 @@ constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
 static int g_active_window_count = 0;
 
 using EnableNonClientDpiScaling = BOOL __stdcall(HWND hwnd);
-
-// Scale helper to convert logical scaler values to physical using passed in
-// scale factor
-int Scale(int source, double scale_factor) {
-  return static_cast<int>(source * scale_factor);
-}
 
 // Dynamically loads the |EnableNonClientDpiScaling| from the User32 module.
 // This API is only needed for PerMonitor V1 awareness mode.
@@ -103,28 +98,35 @@ Win32Window::~Win32Window() {
 }
 
 bool Win32Window::CreateAndShow(const std::wstring& title,
-                                const Point& origin,
                                 const Size& size) {
   Destroy();
 
   const wchar_t* window_class =
       WindowClassRegistrar::GetInstance()->GetWindowClass();
 
-  const POINT target_point = {static_cast<LONG>(origin.x),
-                              static_cast<LONG>(origin.y)};
-  HMONITOR monitor = MonitorFromPoint(target_point, MONITOR_DEFAULTTONEAREST);
-  UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
-  double scale_factor = dpi / 96.0;
+  const std::optional<WINDOWPLACEMENT> saved = window_placement::Load();
+  int left = CW_USEDEFAULT;
+  int top = CW_USEDEFAULT;
+  int width = CW_USEDEFAULT;
+  int height = CW_USEDEFAULT;
+  if (saved) {
+    const RECT& rect = saved->rcNormalPosition;
+    left = rect.left;
+    top = rect.top;
+    width = rect.right - rect.left;
+    height = rect.bottom - rect.top;
+  }
 
-  HWND window = CreateWindow(
-      window_class, title.c_str(), WS_OVERLAPPEDWINDOW | WS_VISIBLE,
-      Scale(origin.x, scale_factor), Scale(origin.y, scale_factor),
-      Scale(size.width, scale_factor), Scale(size.height, scale_factor),
-      nullptr, nullptr, GetModuleHandle(nullptr), this);
+  HWND window = CreateWindow(window_class, title.c_str(), WS_OVERLAPPEDWINDOW,
+                             left, top, width, height, nullptr, nullptr,
+                             GetModuleHandle(nullptr), this);
 
   if (!window) {
     return false;
   }
+
+  window_placement::Show(window, saved, static_cast<int>(size.width),
+                         static_cast<int>(size.height));
 
   return OnCreate();
 }
@@ -155,7 +157,15 @@ Win32Window::MessageHandler(HWND hwnd,
                             WPARAM const wparam,
                             LPARAM const lparam) noexcept {
   switch (message) {
+    case WM_ENDSESSION:
+      // Windows shuts down, and doesn't close the window before.
+      if (wparam) {
+        window_placement::Save(hwnd);
+      }
+      return 0;
+
     case WM_DESTROY:
+      window_placement::Save(hwnd);
       window_handle_ = nullptr;
       Destroy();
       if (quit_on_close_) {

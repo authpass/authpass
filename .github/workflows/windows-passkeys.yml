@@ -8,6 +8,7 @@ on:
       - authpass/windows/runner/**
       - authpass/_tools/windows/passkeys/**
       - authpass/_tools/windows/package-version.sh
+      - authpass/_tools/windows/check-window.ps1
       - .github/workflows/windows-passkeys.yml
 
 permissions:
@@ -72,6 +73,10 @@ jobs:
       - shell: powershell
         timeout-minutes: 8
         run: ./authpass/_tools/windows/passkeys/check.ps1 -App app -Work "$env:RUNNER_TEMP\passkeys"
+      # The size and position of the window.
+      - shell: powershell
+        timeout-minutes: 4
+        run: ./authpass/_tools/windows/check-window.ps1 -App app -Work "$env:RUNNER_TEMP\passkeys"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
