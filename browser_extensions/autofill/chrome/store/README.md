@@ -158,8 +158,9 @@ Not submitted. The fields above belong to 0.7.0. Change these with the upload:
 - **scripting**, add: `If the desktop app can handle passkeys on this computer, the
   extension also registers two scripts on the allowed sites. One runs in the page’s own
   world, because websites ask for passkeys through navigator.credentials. It only
-  passes a request on to the other one, and gives it to Chrome if the user doesn’t want
-  to use AuthPass.` Replace `sends nothing until the user clicks the button` with
+  passes a request on to the other one, gives it to Chrome if the user doesn’t want
+  to use AuthPass, and answers the website’s question whether this computer can use
+  passkeys.` Replace `sends nothing until the user clicks the button` with
   `sends nothing until the user clicks the button or the website asks for a passkey
   right after a click`.
 - **Data usage**: *Authentication information* also covers the answer to a request

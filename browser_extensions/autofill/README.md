@@ -130,7 +130,8 @@ explicit `autocomplete="username"` marker.
 ## Passkeys
 
 [webauthn.js](src/webauthn.js) runs in the page's own world and only passes
-messages on. [passkeys.js](src/passkeys.js) and the worker check them. To try the
+messages on. It also tells the website that this computer can use passkeys, as
+Chrome says no without Windows Hello and on Linux. [passkeys.js](src/passkeys.js) and the worker check them. To try the
 real extension in headless Chrome, with stand-ins for AuthPass and for Chrome's
 own passkeys, run
 `node authpass/_tools/chrome_fill/check_passkeys.mjs "$chrome" "$out"`.

@@ -1,6 +1,7 @@
 // Runs in the page's own world, so the page can see, change and imitate all of
-// this. It only translates and passes messages on. passkeys.js, the worker and
-// AuthPass decide, and never believe anything that comes from here.
+// this. It only translates and passes messages on, and says that there can be
+// passkeys. passkeys.js, the worker and AuthPass decide, and never believe
+// anything that comes from here.
 (() => {
   const own = navigator.credentials;
   if (typeof own?.get !== 'function' || typeof PublicKeyCredential !== 'function') return;
@@ -167,5 +168,29 @@
     // Another extension can have locked them. That one answers then.
     own.get = get;
     if (typeof nativeCreate === 'function') own.create = create;
+  } catch {}
+  if (own.get !== get) return;
+
+  // Many websites ask first whether this computer can use passkeys, and don't
+  // offer them otherwise. Without Windows Hello, and on Linux, Chrome says no.
+  const {
+    isUserVerifyingPlatformAuthenticatorAvailable: nativeAvailable,
+    getClientCapabilities: nativeCapabilities,
+  } = PublicKeyCredential;
+  const { isUserVerifyingPlatformAuthenticatorAvailable, getClientCapabilities } = {
+    async isUserVerifyingPlatformAuthenticatorAvailable() {
+      await Reflect.apply(nativeAvailable, this, arguments);
+      return true;
+    },
+    async getClientCapabilities() {
+      return {
+        ...await Reflect.apply(nativeCapabilities, this, arguments),
+        passkeyPlatformAuthenticator: true,
+        userVerifyingPlatformAuthenticator: true,
+      };
+    },
+  };
+  try {
+    Object.assign(PublicKeyCredential, { isUserVerifyingPlatformAuthenticatorAvailable, getClientCapabilities });
   } catch {}
 })();

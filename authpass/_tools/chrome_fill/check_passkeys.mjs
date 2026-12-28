@@ -146,17 +146,27 @@ async function run(directory, product, api) {
     await click();
   }
 
+  // From here on, Chrome only has the passkeys of this test, and none at first.
+  await tab('WebAuthn.enable');
+  // What the page gets to hear about this computer.
+  const abilities = () => page(`Promise.all([
+    PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(), PublicKeyCredential.getClientCapabilities()])`);
+
   // Before AuthPass says that it does passkeys, pages stay as they are.
   await until('field button', () => worker('chrome.scripting.getRegisteredContentScripts().then(it => it.length)'));
   await visit();
   assert.match(await page('navigator.credentials.get.toString()'), /native code/);
+  const [available, capabilities] = await abilities();
+  assert.deepEqual([available, capabilities.userVerifyingPlatformAuthenticator], [false, false]);
   await worker(standIn);
   await worker('learnPasskeys(status)');
   await visit();
   assert.doesNotMatch(await page('navigator.credentials.get.toString()'), /native code/);
+  assert.deepEqual(await abilities(), [true,
+    { ...capabilities, passkeyPlatformAuthenticator: true, userVerifyingPlatformAuthenticator: true }]);
+  console.log('Told the website that it can offer passkeys');
 
   // Chrome's own passkey for the site.
-  await tab('WebAuthn.enable');
   const { authenticatorId } = await tab('WebAuthn.addVirtualAuthenticator', { options: {
     protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true,
   } });
@@ -304,6 +314,7 @@ async function run(directory, product, api) {
   assert.deepEqual(await asked(), []);
   await visit();
   assert.match(await page('navigator.credentials.get.toString()'), /native code/);
+  assert.match(await page('PublicKeyCredential.getClientCapabilities.toString()'), /native code/);
   await worker(`useChrome('accounts.example.com', false)`);
   await visit();
   assert.doesNotMatch(await page('navigator.credentials.get.toString()'), /native code/);
