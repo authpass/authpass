@@ -6,6 +6,7 @@
 #endif
 
 #include "flutter/generated_plugin_registrant.h"
+#include "window_state.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
@@ -47,13 +48,15 @@ static void my_application_activate(GApplication* application) {
     gtk_window_set_title(window, "AuthPass");
   }
 
-  gtk_window_set_default_size(window, 1280, 720);
+  window_state_remember(window, 1280, 720);
   gtk_widget_show(GTK_WIDGET(window));
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(project, self->dart_entrypoint_arguments);
 
   FlView* view = fl_view_new(project);
+  // The window can't get smaller than this.
+  gtk_widget_set_size_request(GTK_WIDGET(view), 400, 500);
   gtk_widget_show(GTK_WIDGET(view));
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
 
