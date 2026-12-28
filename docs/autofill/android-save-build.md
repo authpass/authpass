@@ -20,9 +20,9 @@ number 9, apart from number 8, so 2.0.0 can be released at any time in between.
 | 4 | [Save a new login](#4-save-a-new-login) with an open vault | 1, 2, 3 | L | [#720](https://github.com/authpass/authpass/pull/720), merged |
 | 5 | [Closed and several vaults](#5-closed-and-several-vaults) | 4 | L | [#728](https://github.com/authpass/authpass/pull/728), merged |
 | 6 | [Update a password](#6-update-a-password) | 5 | M | [#733](https://github.com/authpass/authpass/pull/733), merged |
-| 7 | [Undo and Edit](#7-undo-and-edit) | 6 | M | [#737](https://github.com/authpass/authpass/pull/737) |
-| 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S | |
-| 9 | [Turn it on](#9-turn-it-on) | all | S | [#739](https://github.com/authpass/authpass/pull/739) |
+| 7 | [Undo and Edit](#7-undo-and-edit) | 6 | M | [#737](https://github.com/authpass/authpass/pull/737), merged |
+| 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S | [#738](https://github.com/authpass/authpass/pull/738), merged |
+| 9 | [Turn it on](#9-turn-it-on) | all | S | [#739](https://github.com/authpass/authpass/pull/739), merged |
 
 The list for all platforms is [issue #716](https://github.com/authpass/authpass/issues/716).
 
@@ -577,6 +577,30 @@ so this gets more common.
 Add a second letter if that makes them different, and otherwise a number. This changes
 the suggestions of people who never turn saving on, so it is a pull request of its
 own. The plan lists it under part 4, but wants it before anything is saved.
+
+**As built:**
+
+- Until now one such pair left the menu without any suggestion, only with the search.
+- Rows with the same text get a second letter if that tells at least two of them apart:
+  "Shop · an•••" and "Shop · al•••". Those that still look the same get a number, for
+  example "Shop · a••• (1)". Other rows stay as they were.
+- A row never shows more than half of a username, and no second letter that nobody can
+  see. A title that already looks like a number was added keeps its text for itself.
+- The numbers count all fitting logins, also those which only the search shows. There,
+  rows with different addresses need nothing, because each shows its address.
+- The search shows ten results and asks to refine it only if there are more. Its numbers
+  count only the results, so a login can have another number there than in the menu.
+- In the keyboard the number has a text of its own if there is no username, because a long
+  title could push it out.
+
+**Limits:** the numbers follow the order in the vault, and say nothing about which login
+is which. The same login in two vaults now shows up twice. After a tap on a suggestion
+from before a lock, the window shows the row without the letter or number.
+
+**Tested:** Dart tests, and a Kotlin test for the keyboard. Each rule was removed once,
+and a test failed. On the Galaxy A54 with Android 17 (2026-12-28) with seven logins of one
+app: letters and numbers in the menu and the search, and "an••• (2)" filled the login it
+stands for. **Not tested there:** the texts in the keyboard.
 
 ## 9. Turn it on
 

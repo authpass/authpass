@@ -21,13 +21,18 @@ internal fun inlineRows(count: Int, max: Int): List<Int> = when {
     else -> (0 until max - 1).toList() + (count - 1)
 }
 
+private val numbered = Regex("""(.+) (\(\d+\))""")
+
 /**
  * A chip is narrow. Give the masked username its own text, so that a long title
- * can't push it out and make two accounts look the same.
+ * can't push it out and make two accounts look the same. Without a username, the
+ * number that Dart adds to equal rows gets it.
  */
 internal fun chipText(label: String): Pair<String, String?> {
     val split = label.lastIndexOf(" · ")
-    return if (split <= 0) label to null else label.take(split) to label.substring(split + 3)
+    if (split > 0) return label.take(split) to label.substring(split + 3)
+    val (title, number) = numbered.matchEntire(label)?.destructured ?: return label to null
+    return title to number
 }
 
 /**

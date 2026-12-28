@@ -25,5 +25,8 @@ class InlineChipsTest {
         assertEquals("Trail · Club" to "w•••", chipText("Trail · Club · w•••"))
         assertEquals("Search AuthPass" to null, chipText("Search AuthPass"))
         assertEquals(" · w•••" to null, chipText(" · w•••"))
+        assertEquals("Trail" to "w••• (2)", chipText("Trail · w••• (2)"))
+        assertEquals("Trail" to "(2)", chipText("Trail (2)"))
+        assertEquals("Trail (old)" to null, chipText("Trail (old)"))
     }
 }
