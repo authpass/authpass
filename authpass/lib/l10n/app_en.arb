@@ -2909,6 +2909,582 @@
   "@entryVault": {
     "description": "Label before the name of the vault which an entry is in."
   },
+  "earlierPassword": "{count, plural, =1{Earlier password} other{{count} earlier passwords}}",
+  "@earlierPassword": {
+    "description": "Below the password of an entry. A tap shows the passwords which it had before.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "earlierUserName": "{count, plural, =1{Earlier user name} other{{count} earlier user names}}",
+  "@earlierUserName": {
+    "description": "Below the password of an entry. A tap shows the user names which it had before.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "earlierCode": "{count, plural, =1{Earlier one-time code (TOTP)} other{{count} earlier one-time codes (TOTP)}}",
+  "@earlierCode": {
+    "description": "In an entry whose one-time code was set up again or removed. A tap shows when that was, but not the old code.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "earlierPasskey": "{count, plural, =1{Earlier passkey} other{{count} earlier passkeys}}",
+  "@earlierPasskey": {
+    "description": "In an entry whose passkey was replaced or removed. A tap shows the passkeys which it had before.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "earlierValue": "{count, plural, =1{Earlier value} other{{count} earlier values}}",
+  "@earlierValue": {
+    "description": "Right below a field of an entry, for example the notes. A tap shows what was in there before.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "earlierRemoved": "{field}, removed",
+  "@earlierRemoved": {
+    "description": "In place of a field which an entry has no more. A tap shows what was in there before.",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "example": "Support PIN"
+      }
+    }
+  },
+  "earlierMore": "{count} more",
+  "@earlierMore": {
+    "description": "Below the last password which an entry had before. A tap shows the ones before that.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "earlierLess": "Show less",
+  "@earlierLess": {
+    "description": "Hides the passwords again which earlierMore showed."
+  },
+  "earlierUntil": "Until {time}",
+  "@earlierUntil": {
+    "description": "Above a value which an entry had before.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "timeToday, timeYesterday or a date",
+        "example": "today, 08:47"
+      }
+    }
+  },
+  "earlierPasswordUntil": "Password until {time}",
+  "@earlierPasswordUntil": {
+    "description": "Above the last password of an entry, right below the current one, if it was changed in the last few days.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "timeToday, timeYesterday or a date",
+        "example": "today, 08:47"
+      }
+    }
+  },
+  "entryCodeTotp": "One-time code (TOTP)",
+  "@entryCodeTotp": {
+    "description": "Full name of the one-time code of an entry, in its history."
+  },
+  "entryPartNone": "None",
+  "@entryPartNone": {
+    "description": "In place of a value which an entry didn’t have at that time, for example below “Password” and “Before”."
+  },
+  "entryVersions": "{count, plural, =1{1 earlier version} other{{count} earlier versions}}",
+  "@entryVersions": {
+    "description": "At the end of an entry, below when it was changed. A tap shows its history.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "entryChangedAt": "Changed {time}",
+  "@entryChangedAt": {
+    "description": "At the end of an entry. A tap shows its history.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "timeToday, timeYesterday or a date with the time",
+        "example": "today, 08:47"
+      }
+    }
+  },
+  "historyTitle": "History",
+  "@historyTitle": {
+    "description": "Leads to what happened in a vault: which entries were changed, added, moved or deleted, and when."
+  },
+  "historyHint": "See what changed, and use old passwords again",
+  "@historyHint": {
+    "description": "Below historyTitle on the page about a vault."
+  },
+  "historySearch": "Find in the history",
+  "@historySearch": {
+    "description": "In the empty search field above the history of a vault."
+  },
+  "historyEmpty": "What you change from now on shows up here.",
+  "@historyEmpty": {
+    "description": "In the history of a vault or of an entry in which nothing happened yet."
+  },
+  "historyNothingFound": "Nothing in the history fits your search.",
+  "@historyNothingFound": {
+    "description": "In place of the history, if the search finds nothing."
+  },
+  "historyChoose": "Choose a change",
+  "@historyChoose": {
+    "description": "Beside the history of a vault, until somebody opens a change in it."
+  },
+  "historyEndVersions": "Each entry keeps its last {count, plural, =1{version} other{{count} versions}}. Older changes and some moves are missing here.",
+  "@historyEndVersions": {
+    "description": "Below the history of a vault or of an entry.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historyEnd": "Some earlier moves are missing here.",
+  "@historyEnd": {
+    "description": "Below the history of a vault which keeps all versions of its entries."
+  },
+  "historyPartsChanged": "{names} changed",
+  "@historyPartsChanged": {
+    "description": "What happened to an entry. The names are what the app or the user calls the values, so they can stand anywhere in a sentence, but can’t be declined.",
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Password, User"
+      }
+    }
+  },
+  "historyPartsAdded": "{names} added",
+  "@historyPartsAdded": {
+    "description": "Like historyPartsChanged, if the entry had none of these values before.",
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Passkey"
+      }
+    }
+  },
+  "historyPartsRemoved": "{names} removed",
+  "@historyPartsRemoved": {
+    "description": "Like historyPartsChanged, if the entry has none of these values any more.",
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Passkey"
+      }
+    }
+  },
+  "historyPartsMore": "{names} and {count} more",
+  "@historyPartsMore": {
+    "description": "The names in historyPartsChanged, if there are many.",
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Password, User"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historyNewEntry": "New entry",
+  "@historyNewEntry": {
+    "description": "In the history, below the title of an entry: when it was added."
+  },
+  "historyAdded": "Added",
+  "@historyAdded": {
+    "description": "In the history, below how many entries were added at the same time, for example by an import."
+  },
+  "historyTrashed": "Put in the trash",
+  "@historyTrashed": {
+    "description": "In the history, below the name of an entry or group: what happened to it."
+  },
+  "historyRestored": "Taken out of the trash",
+  "@historyRestored": {
+    "description": "In the history, below the name of an entry or group: what happened to it."
+  },
+  "historyMoved": "Moved from {from} to {to}",
+  "@historyMoved": {
+    "description": "In the history, below the name of an entry or group. Both are the names of groups.",
+    "placeholders": {
+      "from": {
+        "type": "String",
+        "example": "Work"
+      },
+      "to": {
+        "type": "String",
+        "example": "Family"
+      }
+    }
+  },
+  "historyMovedTo": "Moved to {to}",
+  "@historyMovedTo": {
+    "description": "Like historyMoved, if nobody knows from where.",
+    "placeholders": {
+      "to": {
+        "type": "String",
+        "example": "Family"
+      }
+    }
+  },
+  "historyDeletedCount": "{count, plural, =1{1 entry or group} other{{count} entries or groups}}",
+  "@historyDeletedCount": {
+    "description": "In the history, above historyDeleted. The vault doesn’t say which.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historyDeleted": "Deleted for good",
+  "@historyDeleted": {
+    "description": "In the history, below how many entries and groups were deleted from the trash."
+  },
+  "historyDeletedHint": "Nothing is left of them in this vault. It only says when it happened.",
+  "@historyDeletedHint": {
+    "description": "Explains what was deleted from the trash."
+  },
+  "historyMasterPassword": "Master password",
+  "@historyMasterPassword": {
+    "description": "In the history, above historyMasterPasswordChanged."
+  },
+  "historyMasterPasswordChanged": "Changed",
+  "@historyMasterPasswordChanged": {
+    "description": "In the history, below “Master password”. A key file or the encryption can have changed instead."
+  },
+  "historyMasterPasswordHint": "Older copies of this vault still open only with the master password from before.",
+  "@historyMasterPasswordHint": {
+    "description": "Explains what it means that the master password was changed."
+  },
+  "historyBefore": "Before",
+  "@historyBefore": {
+    "description": "Above the value which an entry had before a change."
+  },
+  "historyAfter": "After",
+  "@historyAfter": {
+    "description": "Above the value which an entry got with a change."
+  },
+  "historyAfterCurrent": "After, still in use",
+  "@historyAfterCurrent": {
+    "description": "Like historyAfter, if the entry still has this value."
+  },
+  "historyUseOldPassword": "Use the old password again",
+  "@historyUseOldPassword": {
+    "description": "Button below an earlier password of an entry. Replaces the current one with it."
+  },
+  "historyUseOldCode": "Use the old setup again",
+  "@historyUseOldCode": {
+    "description": "Button below an earlier one-time code of an entry. Replaces the current one with it."
+  },
+  "historyUseOldPasskey": "Bring the passkey back",
+  "@historyUseOldPasskey": {
+    "description": "Button below an earlier passkey of an entry. Replaces the current one with it."
+  },
+  "historyUseOldValue": "Use the old value again",
+  "@historyUseOldValue": {
+    "description": "Button below an earlier value of an entry, for example its notes. Replaces the current one with it."
+  },
+  "historyOldKeyHint": "Works as long as the website still knows it.",
+  "@historyOldKeyHint": {
+    "description": "Below historyUseOldCode and historyUseOldPasskey."
+  },
+  "rollbackAction": "Take the whole vault back to before this",
+  "@rollbackAction": {
+    "description": "Button below something which happened in the vault. Leads to rollbackTitle."
+  },
+  "rollbackActionHint": "You see first what that changes.",
+  "@rollbackActionHint": {
+    "description": "Below rollbackAction."
+  },
+  "rollbackTitle": "Go back to before {time}?",
+  "@rollbackTitle": {
+    "description": "Above a list of what changes if the whole vault becomes as it was at that time.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "timeToday, timeYesterday or a date with the time",
+        "example": "yesterday, 18:30"
+      }
+    }
+  },
+  "rollbackConfirm": "Go back",
+  "@rollbackConfirm": {
+    "description": "Button below rollbackTitle. Makes the whole vault as it was then."
+  },
+  "rollbackDone": "The vault is as it was before {time}",
+  "@rollbackDone": {
+    "description": "Message after rollbackConfirm, with a button to undo it.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "timeToday, timeYesterday or a date with the time",
+        "example": "yesterday, 18:30"
+      }
+    }
+  },
+  "rollbackDonePartly": "The vault went back to before {time}, but it doesn’t know everything from then",
+  "@rollbackDonePartly": {
+    "description": "Message after rollbackConfirm in place of rollbackDone, if something had to stay as it is. With a button to undo it.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "timeToday, timeYesterday or a date with the time",
+        "example": "yesterday, 18:30"
+      }
+    }
+  },
+  "rollbackUnplaced": "The vault doesn’t know in which group this was, so it stays where it is: {what}",
+  "@rollbackUnplaced": {
+    "description": "Below what changes if the vault goes back.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "A number of entries and groups",
+        "example": "2 entries"
+      }
+    }
+  },
+  "rollbackRestored": "Out of the trash: {what}",
+  "@rollbackRestored": {
+    "description": "Heading above what comes out of the trash if the vault goes back.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "contentsEntries, contentsGroups or contentsBoth",
+        "example": "3 entries"
+      }
+    }
+  },
+  "rollbackValues": "Older values: {what}",
+  "@rollbackValues": {
+    "description": "Heading above the entries which get older values, for example a password, if the vault goes back.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "contentsEntries",
+        "example": "3 entries"
+      }
+    }
+  },
+  "rollbackMoved": "Move back: {what}",
+  "@rollbackMoved": {
+    "description": "Heading above what goes back to another group if the vault goes back.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "contentsEntries, contentsGroups or contentsBoth",
+        "example": "3 entries"
+      }
+    }
+  },
+  "rollbackTrashed": "Into the trash: {what}",
+  "@rollbackTrashed": {
+    "description": "Heading above what goes to the trash if the vault goes back, because it was added later or was in there.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "contentsEntries, contentsGroups or contentsBoth",
+        "example": "3 entries"
+      }
+    }
+  },
+  "rollbackLosesPasskey": "{name} loses its passkey. The history keeps it.",
+  "@rollbackLosesPasskey": {
+    "description": "Warning before the vault goes back.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Title of an entry",
+        "example": "Shop"
+      }
+    }
+  },
+  "rollbackOlderPasskey": "{name} gets an older passkey. It may not work any more.",
+  "@rollbackOlderPasskey": {
+    "description": "Warning before the vault goes back.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Title of an entry",
+        "example": "Shop"
+      }
+    }
+  },
+  "rollbackLosesCode": "{name} loses its one-time code (TOTP). The history keeps it.",
+  "@rollbackLosesCode": {
+    "description": "Warning before the vault goes back.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Title of an entry",
+        "example": "Shop"
+      }
+    }
+  },
+  "rollbackOlderCode": "{name} gets an older one-time code (TOTP). It may not work any more.",
+  "@rollbackOlderCode": {
+    "description": "Warning before the vault goes back.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Title of an entry",
+        "example": "Shop"
+      }
+    }
+  },
+  "rollbackUnknown": "{count, plural, =1{1 entry stays as it is, because its version from then is gone.} other{{count} entries stay as they are, because their versions from then are gone.}}",
+  "@rollbackUnknown": {
+    "description": "Below what changes if the vault goes back.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rollbackDeletedForGood": "{count, plural, =1{1 entry or group which was deleted for good since then stays deleted.} other{{count} entries or groups which were deleted for good since then stay deleted.}}",
+  "@rollbackDeletedForGood": {
+    "description": "Below what changes if the vault goes back.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rollbackMasterPassword": "The master password stays the current one.",
+  "@rollbackMasterPassword": {
+    "description": "Below what changes if the vault goes back, if the master password was changed since then."
+  },
+  "rollbackLosesPasskeyForGood": "{name} loses its passkey for good.",
+  "@rollbackLosesPasskeyForGood": {
+    "description": "Warning before the vault goes back, if it keeps no older versions of entries.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Title of an entry",
+        "example": "Shop"
+      }
+    }
+  },
+  "rollbackLosesCodeForGood": "{name} loses its one-time code (TOTP) for good.",
+  "@rollbackLosesCodeForGood": {
+    "description": "Warning before the vault goes back, if it keeps no older versions of entries.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Title of an entry",
+        "example": "Shop"
+      }
+    }
+  },
+  "rollbackNoVersions": "This vault keeps no older versions. You can undo this only until you lock it.",
+  "@rollbackNoVersions": {
+    "description": "Below what changes if the vault goes back, in place of rollbackNothingLost."
+  },
+  "rollbackNothingLost": "What you have today stays in the history or in the trash, and you can undo this.",
+  "@rollbackNothingLost": {
+    "description": "Below what changes if the vault goes back."
+  },
+  "historyMoveBack": "Move back to {group}",
+  "@historyMoveBack": {
+    "description": "Button in the history. Moves an entry or group back to where it was.",
+    "placeholders": {
+      "group": {
+        "type": "String",
+        "example": "Work"
+      }
+    }
+  },
+  "timeToday": "today, {time}",
+  "@timeToday": {
+    "description": "Within a sentence, for example “Until today, 08:47”.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "08:47"
+      }
+    }
+  },
+  "timeYesterday": "yesterday, {time}",
+  "@timeYesterday": {
+    "description": "Within a sentence, for example “Until yesterday, 21:05”.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "21:05"
+      }
+    }
+  },
+  "earlierCodeSince": "Set up {time}",
+  "@earlierCodeSince": {
+    "description": "In place of an earlier one-time code of an entry, as the code itself changes all the time.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "timeToday, timeYesterday or a date",
+        "example": "11 May 2026"
+      }
+    }
+  },
+  "earlierCodeSetup": "An earlier setup",
+  "@earlierCodeSetup": {
+    "description": "In place of an earlier one-time code of an entry, if nobody knows when it was set up."
+  },
+  "earlierUseAgain": "Use again",
+  "@earlierUseAgain": {
+    "description": "Button beside a value which an entry had before. Replaces the current value with it."
+  },
+  "earlierPasswordBack": "The old password is back",
+  "@earlierPasswordBack": {
+    "description": "Message after an earlier password of an entry replaced the current one."
+  },
+  "earlierCodeBack": "The old one-time code (TOTP) is back",
+  "@earlierCodeBack": {
+    "description": "Message after an earlier setup of the one-time code of an entry replaced the current one."
+  },
+  "earlierPasskeyBack": "The passkey is back",
+  "@earlierPasskeyBack": {
+    "description": "Message after an entry got a passkey again which it had before."
+  },
+  "earlierValueBack": "“{field}” has its old value again",
+  "@earlierValueBack": {
+    "description": "Message after an earlier value of a field of an entry replaced the current one.",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "example": "Support PIN"
+      }
+    }
+  },
+  "earlierAttachmentBack": "“{name}” is attached again",
+  "@earlierAttachmentBack": {
+    "description": "Message after an entry got a file again which was attached to it before.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "ticket.pdf"
+      }
+    }
+  },
   "entryChanged": "Changed",
   "@entryChanged": {
     "description": "Label before the date and time of the last change of an entry."
