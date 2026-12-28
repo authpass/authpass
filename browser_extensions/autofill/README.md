@@ -196,10 +196,10 @@ bridge protocol together. The build never uploads or publishes anything.
   doesn't add its scripts to any website. It asks for the status again before each
   request, as older versions refuse the longer message. The rules are in the
   [plan for passkeys](../../docs/autofill/passkeys.md#chrome-extension).
-- **New logins on sign-up forms** (after extension 0.8.0, the version isn't decided)
-  use the new request step `new-login`. Its `options` have the `username`, which is
-  empty if AuthPass should fill it and missing if the form has no field for it, and
-  the `maxLength` of the password. The reply has the username only if it was empty.
+- **New logins on sign-up forms** (extension 0.8.0) use the new request step
+  `new-login`. Its `options` have the `username`, which is empty if AuthPass should
+  fill it and missing if the form has no field for it, and the `maxLength` of the
+  password. The reply has the username only if it was empty.
   AuthPass adds `newLogin: true` to the status reply. The extension asks for the
   status before each such request. Without that key it asks for an update of the
   app, and the app doesn't get the request.

@@ -93,11 +93,6 @@ Used to identify the document that asked for a login and to cancel the request i
 | Web history | The origin of the page goes to the local app when the user requests a login, and for a form in an embedded page also the origins of the pages around it. The extension does not store it. AuthPass saves it in the user's own database only when they create a login or remember the website. |
 | Website content | The extension looks for sign-in and one-time code fields on the current page, and on every page the user allows for the button in login fields. |
 
-With new logins on sign-up forms, which come after 0.8.0, the categories stay the
-same. Mention sign-up forms in the justifications for native messaging,
-`activeTab` and scripting. Say under the first category that the username already
-in such a form goes to the local app when the user asks for a new login.
-
 The extension sends all of it only to AuthPass on the same computer. A login
 or website the user saves there goes wherever they keep that database, which
 can be cloud storage. Compare these answers with the
@@ -146,17 +141,23 @@ There is no public Mac download with Chrome support yet. The Mac App Store has
 Chrome's `NativeMessagingHosts` folder in step 3 and uses Touch ID, Apple
 Watch or, on a Mac with neither, the Mac password.
 
-## Changes for 0.8.0, which adds passkeys
+## Changes for 0.8.0, which adds passkeys and new logins on sign-up forms
 
 Not submitted. The fields above belong to 0.7.0. Change these with the upload:
 
 - **Description**, a new point under *Good to know*: `Sign in with
   passkeys from AuthPass and save new ones there, on Windows and Linux with AuthPass <version> or later. You can always use
-  another place instead.` Fill in the first release that has them.
-- **Single purpose**: `Sign in to the website in the current tab with what the user
-  chooses in the AuthPass desktop app: a username and password, the current one-time
-  code, or a passkey.`
-- **nativeMessaging**, add: `It also passes on a website’s request for a passkey and
+  another place instead.` Fill in the first release that has them. Another point:
+  `Signing up somewhere? Click AuthPass to create a password, save the login and
+  fill it in. This needs AuthPass <version> or later.`
+- **Single purpose**: `Sign in to or sign up for the website in the current tab with
+  what the user chooses in the AuthPass desktop app: a username and password, saved
+  or new, the current one-time code, or a passkey.`
+- **activeTab**, replace `to find its sign-in form or one-time code field` with
+  `to find its sign-in form, sign-up form or one-time code field`.
+- **nativeMessaging**, add: `On a sign-up form, it sends the username that is already
+  in the form and the longest password the form takes, so that the app can save a new
+  login when the user asks for one. It also passes on a website’s request for a passkey and
   returns the answer that AuthPass made after asking the user: a signature, or the
   public key of a new passkey. The private key never leaves the app.`
 - **scripting**, add: `If the desktop app can handle passkeys on this computer, the
@@ -166,8 +167,11 @@ Not submitted. The fields above belong to 0.7.0. Change these with the upload:
   to use AuthPass, and answers the website’s question whether this computer can use
   passkeys.` Replace `sends nothing until the user clicks the button` with
   `sends nothing until the user clicks the button or the website asks for a passkey
-  right after a click`.
-- **Data usage**: *Authentication information* also covers the answer to a request
+  right after a click`, and `looks for empty sign-in and one-time code fields` with
+  `looks for sign-in forms, sign-up forms and one-time code fields`.
+- **Data usage**: *Personally identifiable information* also covers the username that
+  is already in a sign-up form. It goes to the local app when the user asks for a new
+  login. *Website content* also covers sign-up forms. *Authentication information* also covers the answer to a request
   for a passkey. *Web history* also covers the origin of a website that asks for one,
   and the list of websites where the user prefers Chrome.
 - **Test instructions**: how to try a passkey on Windows or Linux, with a public test page.

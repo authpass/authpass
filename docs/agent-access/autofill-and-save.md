@@ -438,7 +438,7 @@ login form and remembering a website. One check covers the save and the fill tha
 belongs to it. If access is locked, unlocking it is a check of its own. The
 master password as a way out for a computer without any of these isn't built.
 
-**Step 1. New login on sign-up forms.** Built 2026-12-28, not released yet.
+**Step 1. New login on sign-up forms.** Built 2026-12-28 for extension 0.8.0.
 "New login" in the chooser of the app generates a password, saves the entry and
 fills it in. The extension used to skip every form with a `new-password` field,
 so many sign-ups didn't get it.
