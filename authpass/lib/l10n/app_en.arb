@@ -3276,6 +3276,17 @@
       }
     }
   },
+  "rollbackKept": "This was added later, but stays because something older is in it: {what}",
+  "@rollbackKept": {
+    "description": "Below what changes if the vault goes back. Only about groups.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "contentsGroups",
+        "example": "1 group"
+      }
+    }
+  },
   "rollbackOutside": "This may have been in the trash then, but stays where it is: {what}",
   "@rollbackOutside": {
     "description": "Below what changes if the vault goes back. Going back never puts older entries and groups in the trash.",

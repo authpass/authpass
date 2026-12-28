@@ -4613,6 +4613,12 @@ abstract class AppLocalizations {
   /// **'The vault doesn’t know in which group this was, so it stays where it is: {what}'**
   String rollbackUnplaced(String what);
 
+  /// Below what changes if the vault goes back. Only about groups.
+  ///
+  /// In en, this message translates to:
+  /// **'This was added later, but stays because something older is in it: {what}'**
+  String rollbackKept(String what);
+
   /// Below what changes if the vault goes back. Going back never puts older entries and groups in the trash.
   ///
   /// In en, this message translates to:

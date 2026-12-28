@@ -2846,6 +2846,11 @@ class AppLocalizationsFi extends AppLocalizations {
   }
 
   @override
+  String rollbackKept(String what) {
+    return 'This was added later, but stays because something older is in it: $what';
+  }
+
+  @override
   String rollbackOutside(String what) {
     return 'This may have been in the trash then, but stays where it is: $what';
   }
