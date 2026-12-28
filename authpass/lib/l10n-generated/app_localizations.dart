@@ -1636,7 +1636,25 @@ abstract class AppLocalizations {
   /// **'Create a passkey for {site}'**
   String macAutofillWindowNewPasskeyFor(String site);
 
-  /// macOS AutoFill window, shown over Safari and other apps. Label in front of a menu with the open databases. The user chooses the one that should store the new passkey.
+  /// macOS AutoFill window, shown over Safari and other apps. Title above the website, the account and the vaults to choose from.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a passkey'**
+  String get macAutofillWindowNewPasskey;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Label in front of the address of the website or app that wants to create a passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'Website or app'**
+  String get macAutofillWindowSite;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Label in front of the user name which the website suggests for the new passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get macAutofillWindowAccount;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Label in front of the open databases. The user chooses the one that should store the new passkey.
   ///
   /// In en, this message translates to:
   /// **'Save in'**
@@ -1749,6 +1767,294 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Something went wrong. Try again, or copy the password from AuthPass.'**
   String get macAutofillWindowFailed;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Above the address of the website or app that wants to create a passkey, which is on a line of its own, such as example.com.
+  ///
+  /// In en, this message translates to:
+  /// **'New passkey for'**
+  String get iosAutofillWindowNewPasskeyFor;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Label above the user name which the website suggests for the new passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get iosAutofillWindowAccount;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Title above the vaults. A tap on one creates the new passkey there.
+  ///
+  /// In en, this message translates to:
+  /// **'Which vault should it go into?'**
+  String get iosAutofillWindowWhichVault;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Read aloud by VoiceOver after the name of a vault, below iosAutofillWindowWhichVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Creates the passkey in this vault'**
+  String get iosAutofillWindowVaultHint;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Button which creates the passkey, if there is only one vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Create in {vault}'**
+  String iosAutofillWindowCreateInVault(String vault);
+
+  /// iOS AutoFill window, shown over Safari and other apps. Shown before a passkey is created. AutoFill can’t change a vault itself, so the app adds the new passkey when it is opened next.
+  ///
+  /// In en, this message translates to:
+  /// **'Open AuthPass afterwards to add it to your vault. Until then it only works on this device.'**
+  String get iosAutofillWindowOpenAfterwards;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Shown by iOS while it asks for Face ID or Touch ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a passkey for {site}'**
+  String iosAutofillWindowFaceIdCreateReason(String site);
+
+  /// iOS AutoFill window, shown over Safari and other apps. Error when a website wants to create a passkey. The only button is iosAutofillWindowClose.
+  ///
+  /// In en, this message translates to:
+  /// **'This website or app doesn’t accept the kind of passkey AuthPass creates.'**
+  String get iosAutofillWindowPasskeyNotAccepted;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Error when a website wants to create a passkey, but AutoFill is off for every vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Open AuthPass and turn on AutoFill for a vault. Then try again.'**
+  String get iosAutofillWindowNoVaultsForPasskey;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Error when a website wants to create a passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t save a passkey in your vaults right now. Open your vault in AuthPass once, then try again.'**
+  String get iosAutofillWindowCannotStorePasskey;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Error below the name of a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass could not open this vault. Open it in AuthPass once, then try again.'**
+  String get iosAutofillWindowVaultNotOpened;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Error when a website wants to create a passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vault has a passkey for this account. To replace it, delete the old one in AuthPass first, then try again.'**
+  String get iosAutofillWindowPasskeyExists;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Error when a website wants to create a passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass could not create the passkey. Nothing was saved.'**
+  String get iosAutofillWindowPasskeyFailed;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Button below an error which can’t be solved here. Closes the window.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get iosAutofillWindowClose;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Above the address of the website or app, which is on a line of its own, such as example.com. Logins to choose from are below.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to'**
+  String get iosAutofillWindowSignInTo;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Above the title of the window. AutoFill is the name iOS has for this feature.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass AutoFill'**
+  String get iosAutofillWindowAutoFill;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Title above the logins if iOS does not say which website or app asks.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a login'**
+  String get iosAutofillWindowChooseLogin;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Title above the passkeys to choose from.
+  ///
+  /// In en, this message translates to:
+  /// **'Passkeys'**
+  String get iosAutofillWindowPasskeys;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Title above the passwords to choose from.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords'**
+  String get iosAutofillWindowPasswords;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Instead of the title of an entry which has none.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled'**
+  String get iosAutofillWindowUntitled;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Below the logins, after a passkey was created. See iosAutofillWindowOpenAfterwards.
+  ///
+  /// In en, this message translates to:
+  /// **'A new passkey is not in your vault yet. Open AuthPass to add it.'**
+  String get iosAutofillWindowOneWaiting;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Like iosAutofillWindowOneWaiting, for two or more passkeys.
+  ///
+  /// In en, this message translates to:
+  /// **'New passkeys which are not in your vaults yet: {count}. Open AuthPass to add them.'**
+  String iosAutofillWindowSeveralWaiting(String count);
+
+  /// iOS AutoFill window, shown over Safari and other apps. Shown instead of the logins to choose from.
+  ///
+  /// In en, this message translates to:
+  /// **'You have no login for this website or app.'**
+  String get iosAutofillWindowNoMatch;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Shown by iOS while it asks for Face ID or Touch ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to {site}'**
+  String iosAutofillWindowFaceIdSignInReason(String site);
+
+  /// iOS AutoFill window, shown over Safari and other apps. Shown by iOS while it asks for Face ID or Touch ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock AuthPass to fill a password'**
+  String get iosAutofillWindowFaceIdFillReason;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Shown instead of the logins if AutoFill is off for every vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Open AuthPass and turn on AutoFill for a vault.'**
+  String get iosAutofillWindowNoVaults;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Shown after the user cancelled Face ID, above the button iosAutofillWindowUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock AuthPass to see your logins.'**
+  String get iosAutofillWindowLockedEntries;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Shown after the user cancelled Face ID, above the button iosAutofillWindowUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock AuthPass to use your passkey.'**
+  String get iosAutofillWindowLockedPasskey;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Button which asks for Face ID or Touch ID again.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get iosAutofillWindowUnlock;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Button below an error.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get iosAutofillWindowTryAgain;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Error. biometry is Face ID or Touch ID.
+  ///
+  /// In en, this message translates to:
+  /// **'{biometry} did not recognize you. Try again.'**
+  String iosAutofillWindowNotRecognized(String biometry);
+
+  /// iOS AutoFill window, shown over Safari and other apps. Error. biometry is Face ID or Touch ID.
+  ///
+  /// In en, this message translates to:
+  /// **'{biometry} is locked. Lock your device, unlock it with your passcode, then try again.'**
+  String iosAutofillWindowBiometryLocked(String biometry);
+
+  /// iOS AutoFill window, shown over Safari and other apps. Error.
+  ///
+  /// In en, this message translates to:
+  /// **'AutoFill needs Face ID or Touch ID, which is not set up on this device.'**
+  String get iosAutofillWindowBiometryNotSetUp;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Error.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass is updating your vaults. Try again.'**
+  String get iosAutofillWindowVaultsChanging;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Error above the button iosAutofillWindowTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass could not read your vaults.'**
+  String get iosAutofillWindowVaultsNotRead;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Error after choosing a login.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass could not read that entry.'**
+  String get iosAutofillWindowEntryNotRead;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Error after choosing a passkey which iOS suggested.
+  ///
+  /// In en, this message translates to:
+  /// **'This passkey is not in your vaults any more. Open AuthPass to update the suggestions.'**
+  String get iosAutofillWindowPasskeyNotFound;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Title of the page of AuthPass in the iOS settings for AutoFill. The names of the vaults are below.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vaults are ready'**
+  String get iosAutofillWindowSetupReadyTitle;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Explains iosAutofillWindowSetupReadyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass offers the logins of these vaults when an app or website asks.'**
+  String get iosAutofillWindowSetupReady;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Below the names of the vaults which AutoFill can use.
+  ///
+  /// In en, this message translates to:
+  /// **'You can change this for each vault in AuthPass.'**
+  String get iosAutofillWindowSetupChange;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Title of the page of AuthPass in the iOS settings for AutoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'No vaults yet'**
+  String get iosAutofillWindowSetupEmptyTitle;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Explains iosAutofillWindowSetupEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open AuthPass, choose a vault, and turn on AutoFill for it.\n\nEach vault is turned on separately, because AuthPass keeps a copy of it for AutoFill until you turn it off again.'**
+  String get iosAutofillWindowSetupEmpty;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Title of the page of AuthPass in the iOS settings for AutoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Open AuthPass to finish'**
+  String get iosAutofillWindowSetupNoKeyTitle;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Explains iosAutofillWindowSetupNoKeyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AutoFill is turned on, but it can’t open your vault yet, or the vault was changed on another device. Open AuthPass and unlock it once.'**
+  String get iosAutofillWindowSetupNoKey;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Title of the page of AuthPass in the iOS settings for AutoFill, for an error.
+  ///
+  /// In en, this message translates to:
+  /// **'AutoFill is not ready'**
+  String get iosAutofillWindowSetupBrokenTitle;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Explains iosAutofillWindowSetupBrokenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AutoFill can’t reach the files of AuthPass. Installing AuthPass again may help.'**
+  String get iosAutofillWindowSetupNoContainer;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Explains iosAutofillWindowSetupBrokenTitle. A technical message follows.
+  ///
+  /// In en, this message translates to:
+  /// **'The list of vaults could not be read.'**
+  String get iosAutofillWindowSetupUnreadable;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Button which closes the page of AuthPass in the iOS settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get iosAutofillWindowDone;
 
   /// Android could not update a vault timeout preference.
   ///
@@ -2425,10 +2731,22 @@ abstract class AppLocalizations {
   /// **'Set a screen lock on this device to use passkeys.'**
   String get passkeyScreenLock;
 
-  /// Title of an Android dialog that lists the open databases when a website or app wants to create a passkey. The user taps the database that should store it.
+  /// At the top of an Android window. The address of the website or app that wants to create a passkey is below, on a line of its own, such as example.com.
   ///
   /// In en, this message translates to:
-  /// **'Save passkey in'**
+  /// **'New passkey for'**
+  String get passkeyNewFor;
+
+  /// Label above the user name which the website suggests for the new passkey. Below passkeyNewFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get passkeyAccount;
+
+  /// Title above the open vaults in an Android window, when a website or app wants to create a passkey. The user taps the vault that should store it.
+  ///
+  /// In en, this message translates to:
+  /// **'Which vault should it go into?'**
   String get passkeyChooseDatabase;
 
   /// Android message when a website or app wants to create a passkey, but no open database can store it.

@@ -13,7 +13,7 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    view.backgroundColor = .systemBackground
+    view.backgroundColor = AutofillColors.surface
   }
 
   /// Set when the system opened us from Settings rather than for a fill.
@@ -99,7 +99,7 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
     // Hosted in a navigation controller for the title and cancel button; the
     // system presents this controller, so the picker has to live inside it
     // rather than being presented on top.
-    install(UINavigationController(rootViewController: list))
+    install(UINavigationController(autofillScreen: list))
   }
 
   /// Reached from Settings > General > AutoFill & Passwords > AuthPass.
@@ -109,7 +109,7 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
     let configuration = ConfigurationViewController(onDone: { [weak self] in
       self?.extensionContext.completeExtensionConfigurationRequest()
     })
-    install(UINavigationController(rootViewController: configuration))
+    install(UINavigationController(autofillScreen: configuration))
   }
 
   /// The fast path arrives in phase 2. Until then always ask for UI, which is
@@ -147,7 +147,7 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
         self.cancel(.userCanceled)
       }
     }
-    install(UINavigationController(rootViewController: screen))
+    install(UINavigationController(autofillScreen: screen))
   }
 
   private func install(_ child: UIViewController) {
