@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/onedrive/onedrive_provider.dart';
 import 'package:authpass/env/_base.dart';
@@ -217,8 +218,57 @@ void main() {
           isA<StorageAccessRequiredException>(),
         );
       });
+
+      test('listing files asks to sign in again', () async {
+        expect(
+          await errorOf(provider.list),
+          isA<StorageSignInRequiredException>(),
+        );
+      });
     });
   }
+
+  test('saves a vault without telling the log about it', () async {
+    final requests = <String>[];
+    answer = (request) {
+      requests.add(request.method);
+      return http.Response.bytes(
+        utf8.encode(
+          request.method == 'POST'
+              ? '{"uploadUrl": "https://upload.example/$_marker"}'
+              : json.encode({
+                  'id': 'file$_marker',
+                  'name': 'vault$_marker.kdbx',
+                  'eTag': 'e2',
+                  'cTag': 'c2',
+                  'parentReference': {'path': '/$_marker'},
+                }),
+        ),
+        200,
+      );
+    };
+
+    final metadata = await withServer(
+      () => provider.saveFile(fileInfo, Uint8List(3), const {'ctag': 'c1'}),
+    );
+
+    expect(requests, ['POST', 'PUT']);
+    expect(metadata, {'etag': 'e2', 'ctag': 'c2'});
+    expect('$logs', isNot(contains(_marker)));
+    expect('$logs', isNot(contains(Uri.encodeComponent(_marker))));
+  });
+
+  test('a conflict while saving does not contain the answer', () async {
+    answer = (_) => refusal(412);
+
+    final error = await errorOf(
+      () => provider.saveFile(fileInfo, Uint8List(3), const {'ctag': 'c1'}),
+    );
+
+    expect(error, isA<StorageConflictException>());
+    expect('$error', isNot(contains(_marker)));
+    expect('$logs', isNot(contains(_marker)));
+  });
 
   test('a login server with a problem does not need a new sign-in', () async {
     signIn(expiration: DateTime.utc(2020));

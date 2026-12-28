@@ -110,9 +110,8 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient> {
   }
 
   void _assertSuccessResponse(Response response) {
-    _logger.fine(
-      'response (${response.statusCode}) for request: ${response.request}',
-    );
+    // Not the request, its address has the file id or gives access to the file.
+    _logger.fine('response (${response.statusCode})');
     if (response.statusCode >= 300 || response.statusCode < 200) {
       _logger.severe(
         'Error during call to onedrive endpoint. '
@@ -130,10 +129,11 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient> {
     'invalid_grant',
     'invalid_token',
     'interaction_required',
+    'consent_required',
   };
 
-  /// Runs a [request] for a vault. Throws [StorageSignInRequiredException] if
-  /// Microsoft no longer accepts the sign-in.
+  /// Runs a [request]. Throws [StorageSignInRequiredException] if Microsoft no
+  /// longer accepts the sign-in.
   Future<Response> _signedIn(
     Future<Response> Function(Client client) request,
   ) async {
@@ -159,15 +159,10 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient> {
     final listUri = _uri(
       parent == null ? ['root', 'children'] : ['items', parent.id, 'children'],
     );
-    final client = await requireAuthenticatedClient();
-    final response = await client.get(
-      listUri,
-    );
+    final response = await _signedIn((client) => client.get(listUri));
     _assertSuccessResponse(response);
     final jsonData = json.decode(response.body) as Map<String, dynamic>;
-    _logger.finest('response: $jsonData');
     final jsonResponse = ListChildrenResponse.fromJson(jsonData);
-    _logger.finest('Got response: $jsonResponse');
     return SearchResponse(
       (srb) => srb
         ..results.addAll(
@@ -259,7 +254,6 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient> {
       if (createResponse.statusCode == 412) {
         throw StorageException.conflict(
           'Conflict while uploading to One Drive.',
-          errorBody: createResponse.body,
         );
       }
       rethrow;
@@ -273,7 +267,6 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient> {
     final driveItem = OneDriveItem.fromJson(
       json.decode(uploadResponse.body) as Map<String, dynamic>,
     );
-    _logger.finer('upload: ${driveItem.toJson()}');
     return driveItem;
   }
 
