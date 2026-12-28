@@ -21,6 +21,7 @@ import android.view.autofill.AutofillId
 import android.view.autofill.AutofillValue
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -276,6 +277,29 @@ class SavePlanTest : PopupWindow() {
         }
         assertNull(app.popupPlan(webForm(input("text", "username"), input("password", "current-password", "onetimepasscode"))))
         assertRefused(webForm(input("email", "email"), input("password", "new-password", "passcode")))
+    }
+
+    @Test
+    fun aPasscodeThatIsSentIsNoLogin() {
+        for (name in listOf("smsPasscode", "smspasscode", "email_passcode", "passcode-email", "security-passcode",
+            "verificationPasscode", "otpPasscode", "oneTimePasscode")) {
+            for (hint in listOf("", "password", "current-password", "one-time-code")) {
+                val form = webForm(input("password", hint, name))
+                assertNull("$name $hint", app.popupPlan(form))
+                assertRefused(form)
+            }
+        }
+    }
+
+    @Test
+    fun aPasscodeNextToACardNumberHasToBeALogin() {
+        fun offers(vararg fields: Field) = app.popupPlan(webForm(*fields)) != null
+        val passcode = input("password", name = "passcode")
+        assertFalse(offers(input("text", name = "cardnumber"), passcode))
+        assertFalse(offers(input("text", name = "cvv"), passcode))
+        assertTrue(offers(input("text", "username", "cardnumber"), passcode))
+        assertTrue(offers(input("text", name = "cardnumber"), input("password", "current-password", "passcode")))
+        assertTrue(offers(input("text", name = "customer"), passcode))
     }
 
     @Test
