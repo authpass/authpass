@@ -392,9 +392,18 @@ class AuthPassCloudBloc with ChangeNotifier {
     final client = await _getClient();
     final RegisterResponse response;
     try {
-      response = await client
-          .userRegisterPost(RegisterRequest(email: email))
-          .requireSuccess();
+      response = switch (await client.userRegisterPost(
+        RegisterRequest(email: email),
+      )) {
+        UserRegisterPostResponse200(:final body) => body,
+        UserRegisterPostResponse400() => throw const EmailRefusedException(
+          EmailRefusal.invalid,
+        ),
+        UserRegisterPostResponse429(:final body) => throw EmailRefusedException(
+          EmailRefusal.tooMany,
+          nextAt: body.nextAt,
+        ),
+      };
     } on UnexpectedResponseException catch (error) {
       if (await _refusalOf(error.response) case final refusal?) {
         throw refusal;
@@ -441,13 +450,7 @@ class AuthPassCloudBloc with ChangeNotifier {
       return null;
     }
     return switch ((response.status, body)) {
-      (400, _) => const EmailRefusedException(EmailRefusal.invalid),
       (403, Map()) => const EmailRefusedException(EmailRefusal.notWanted),
-      (429, {'nextAt': final String nextAt}) => EmailRefusedException(
-        EmailRefusal.tooMany,
-        nextAt: DateTime.tryParse(nextAt),
-      ),
-      (429, _) => const EmailRefusedException(EmailRefusal.tooMany),
       _ => null,
     };
   }
