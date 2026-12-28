@@ -1427,6 +1427,132 @@
   "@autofillLinkFailed": {
     "description": "Android notification after a login was filled with 'Always allow', but the app or website could not be saved in the vault, or the storage provider did not confirm it."
   },
+  "saveLoginTitle": "Save login",
+  "@saveLoginTitle": {
+    "description": "Title of the Android window that saves a login somebody just typed into another app or a website."
+  },
+  "saveLoginSaving": "Saving…",
+  "@saveLoginSaving": {
+    "description": "Android window while a typed login is being checked or saved."
+  },
+  "saveLoginSaved": "Saved to {vault}",
+  "@saveLoginSaved": {
+    "description": "Android window after a typed login was saved. The vault can be the name of its file.",
+    "placeholders": {
+      "vault": {
+        "type": "String",
+        "example": "Personal"
+      }
+    }
+  },
+  "saveLoginSame": "This login is already saved.",
+  "@saveLoginSame": {
+    "description": "Android window when somebody wants to save a login which is in the vault with the same username and password."
+  },
+  "saveLoginKnown": "This account is already saved with another password.",
+  "@saveLoginKnown": {
+    "description": "Android window when somebody wants to save a login, and the vault has the same account with a different password."
+  },
+  "saveLoginNoUsername": "AuthPass found no username. Without one, it can’t suggest this login in forms that ask for one.",
+  "@saveLoginNoUsername": {
+    "description": "Android window above a field for the username. The login is saved without it if the user chooses saveLoginWithout."
+  },
+  "saveLoginUsername": "Username",
+  "@saveLoginUsername": {
+    "description": "Hint in the field for the username, in the Android window that saves a login."
+  },
+  "saveLoginStore": "Save",
+  "@saveLoginStore": {
+    "description": "Button in the Android window that saves the login with the username that was just typed."
+  },
+  "saveLoginWithout": "Save without username",
+  "@saveLoginWithout": {
+    "description": "Button in the Android window that saves a login although its username is missing."
+  },
+  "saveLoginVault": "Save to",
+  "@saveLoginVault": {
+    "description": "Heading above a list of vaults in the Android window that saves a typed login."
+  },
+  "saveLoginFailed": "Login not saved",
+  "@saveLoginFailed": {
+    "description": "Title of the Android window when a typed login could not be saved. The reason follows below."
+  },
+  "saveLoginRetry": "Try again",
+  "@saveLoginRetry": {
+    "description": "Button in the Android window after a login could not be saved."
+  },
+  "saveLoginOtherVault": "Another vault",
+  "@saveLoginOtherVault": {
+    "description": "Button in the Android window after a login could not be saved. It shows the list of vaults again."
+  },
+  "saveLoginCopy": "Copy password",
+  "@saveLoginCopy": {
+    "description": "Button in the Android window after a login could not be saved, so that the password is not lost."
+  },
+  "saveLoginDiscard": "Discard",
+  "@saveLoginDiscard": {
+    "description": "Button in the Android window that gives up a login which could not be saved."
+  },
+  "saveLoginUnreadable": "AuthPass couldn’t read the password in this form.",
+  "@saveLoginUnreadable": {
+    "description": "Reason in the Android window why a typed login was not saved."
+  },
+  "saveLoginDifferent": "The two passwords in this form aren’t the same.",
+  "@saveLoginDifferent": {
+    "description": "Reason in the Android window why a login from a sign-up form was not saved."
+  },
+  "saveLoginRefused": "AuthPass can’t tell which app or website this login is for.",
+  "@saveLoginRefused": {
+    "description": "Reason in the Android window why a typed login was not saved."
+  },
+  "saveLoginClosed": "Open AuthPass and unlock your vault. This window then comes back.",
+  "@saveLoginClosed": {
+    "description": "Reason in the Android window why a typed login was not saved: no vault is open. Once the vault is open in AuthPass, this window appears again by itself and continues."
+  },
+  "saveLoginExcluded": "This vault is excluded from AutoFill.",
+  "@saveLoginExcluded": {
+    "description": "Reason in the Android window why a typed login was not saved."
+  },
+  "saveLoginReadOnly": "This vault can’t be changed.",
+  "@saveLoginReadOnly": {
+    "description": "Reason in the Android window why a typed login was not saved. The vault is read-only."
+  },
+  "saveLoginUnsavedEdits": "The vault has changes that aren’t saved yet. Save them in AuthPass, then try again.",
+  "@saveLoginUnsavedEdits": {
+    "description": "Reason in the Android window why a typed login was not saved."
+  },
+  "saveLoginUnreachable": "AuthPass couldn’t load the current version of this vault. Check your connection, then try again.",
+  "@saveLoginUnreachable": {
+    "description": "Reason in the Android window why a typed login was not saved. The vault is in a cloud storage."
+  },
+  "saveLoginBusy": "AuthPass is still saving something else. Try again in a moment.",
+  "@saveLoginBusy": {
+    "description": "Reason in the Android window why a typed login was not saved."
+  },
+  "saveLoginError": "Something went wrong while saving. Trying again is safe, AuthPass looks for the login first.",
+  "@saveLoginError": {
+    "description": "Reason in the Android window why a typed login was not saved, if AuthPass doesn’t know more. The login can be stored although an error was reported."
+  },
+  "saveLoginLost": "An earlier login from {time} wasn’t saved.",
+  "@saveLoginLost": {
+    "description": "Shown the next time AuthPass or its save window is open, after a login which somebody wanted to save was lost. The time is a short date and time.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "Dec 27, 9:41 PM"
+      }
+    }
+  },
+  "saveLoginLate": "An earlier login from {time} was saved.",
+  "@saveLoginLate": {
+    "description": "Shown the next time AuthPass or its save window is open, after a login was saved while no window could say so. The time is a short date and time.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "Dec 27, 9:41 PM"
+      }
+    }
+  },
   "autofillAllowedApps": "Always allowed apps",
   "@autofillAllowedApps": {
     "description": "Heading in the Android autofill settings, above the apps in which AuthPass fills a login without asking."

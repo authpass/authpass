@@ -676,12 +676,15 @@ void main() {
 
     harness.source.readOnly = true;
     expect(writer.vaults(), isEmpty);
+    // It never takes a login, so there is nothing to ask.
+    expect(writer.hasOthers, isFalse);
     expect(writer.problem, SavedEntryProblem.readOnly);
     await expectProblem(SavedEntryProblem.readOnly);
     harness.source.readOnly = false;
 
     final release = harness.bloc.holdBackgroundRefresh(harness.file);
     expect(writer.problem, SavedEntryProblem.unsavedEdits);
+    expect(writer.hasOthers, isTrue);
     await expectProblem(SavedEntryProblem.unsavedEdits);
     release();
 
@@ -696,16 +699,31 @@ void main() {
     final first = save();
     await pumpEventQueue();
     expect(writer.problem, SavedEntryProblem.busy);
+    expect(writer.hasOthers, isTrue);
+    // This save can still fail, and then the login goes away again.
+    expect(writer.check(typed()), failed(SavedEntryProblem.busy));
     expect(
       await save(typed(username: 'ben')),
       failed(SavedEntryProblem.busy),
     );
     hold.complete();
     expect(await first, isA<LoginIsSaved>());
+    expect(writer.check(typed()), isA<LoginIsSame>());
+    expect(writer.hasOthers, isFalse);
 
     await harness.bloc.closeAllFiles(clearQuickUnlock: false);
     expect(writer.vaults(), isEmpty);
     expect(writer.problem, isNull);
+  });
+
+  test('what somebody only typed into a vault is not saved yet', () async {
+    await save(typed(password: 'old'));
+    final entry = harness.file.body.rootGroup.getAllEntries().singleWhere(
+      (entry) => entry.getString(KdbxKeyCommon.PASSWORD)?.getText() == 'old',
+    )..setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString('typed'));
+    expect(writer.check(typed()), failed(SavedEntryProblem.unsavedEdits));
+    await harness.bloc.saveFile(entry.file);
+    expect(writer.check(typed()), isA<LoginIsSame>());
   });
 
   test('never uses an excluded vault', () async {
