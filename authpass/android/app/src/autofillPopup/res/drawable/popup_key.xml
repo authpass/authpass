@@ -1,0 +1,12 @@
+<!-- The key of the logo in its colors for the brand color, like KeyLogo in
+     lib/ui/widgets/setup_scaffold.dart. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="89.6dp" android:height="64dp"
+    android:viewportWidth="896" android:viewportHeight="640">
+    <path android:fillColor="#8790F0"
+        android:pathData="M116.5,0L320,0L430.3,220.6C441,242 463,256 487.5,256L12.8,256L53.7,51.4C59.7,21.5 86,0 116.5,0Z" />
+    <path android:fillColor="#6871DA"
+        android:pathData="M116.5,640L320,640L430.3,419.4C441,398 463,384 487.5,384L12.8,384L53.7,588.6C59.7,618.5 86,640 116.5,640ZM640,384L832,384L832,512L768,512L768,448L704,448L704,576L640,576Z" />
+    <path android:fillColor="#CDD2FF"
+        android:pathData="M12.8,256L864,256A32,32 0,0 1,896 288L896,352A32,32 0,0 1,864 384L12.8,384L0,320Z" />
+</vector>

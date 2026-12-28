@@ -996,8 +996,14 @@
     "description": "macOS AutoFill window, shown over Safari and other apps. Title when a website or app wants to create a passkey. site is an address such as example.com.",
     "placeholders": {"site": {"type": "String"}}
   },
+  "macAutofillWindowNewPasskey": "Create a passkey",
+  "@macAutofillWindowNewPasskey": {"description": "macOS AutoFill window, shown over Safari and other apps. Title above the website, the account and the vaults to choose from."},
+  "macAutofillWindowSite": "Website or app",
+  "@macAutofillWindowSite": {"description": "macOS AutoFill window, shown over Safari and other apps. Label in front of the address of the website or app that wants to create a passkey."},
+  "macAutofillWindowAccount": "Account",
+  "@macAutofillWindowAccount": {"description": "macOS AutoFill window, shown over Safari and other apps. Label in front of the user name which the website suggests for the new passkey."},
   "macAutofillWindowSavePasskeyIn": "Save in",
-  "@macAutofillWindowSavePasskeyIn": {"description": "macOS AutoFill window, shown over Safari and other apps. Label in front of a menu with the open databases. The user chooses the one that should store the new passkey."},
+  "@macAutofillWindowSavePasskeyIn": {"description": "macOS AutoFill window, shown over Safari and other apps. Label in front of the open databases. The user chooses the one that should store the new passkey."},
   "macAutofillWindowCreatePasskey": "Create",
   "@macAutofillWindowCreatePasskey": {"description": "macOS AutoFill window, shown over Safari and other apps. Button which asks for Touch ID and then creates the passkey, see macAutofillWindowNewPasskeyFor."},
   "macAutofillWindowTryAgain": "Try Again",
@@ -1034,6 +1040,120 @@
   "@macAutofillWindowFailedTitle": {"description": "macOS AutoFill window, shown over Safari and other apps. Title of a message in the AutoFill window. Explained by macAutofillWindowFailed."},
   "macAutofillWindowFailed": "Something went wrong. Try again, or copy the password from AuthPass.",
   "@macAutofillWindowFailed": {"description": "macOS AutoFill window, shown over Safari and other apps. Explains macAutofillWindowFailedTitle."},
+  "iosAutofillWindowNewPasskeyFor": "New passkey for",
+  "@iosAutofillWindowNewPasskeyFor": {"description": "iOS AutoFill window, shown over Safari and other apps. Above the address of the website or app that wants to create a passkey, which is on a line of its own, such as example.com."},
+  "iosAutofillWindowAccount": "Account",
+  "@iosAutofillWindowAccount": {"description": "iOS AutoFill window, shown over Safari and other apps. Label above the user name which the website suggests for the new passkey."},
+  "iosAutofillWindowWhichVault": "Which vault should it go into?",
+  "@iosAutofillWindowWhichVault": {"description": "iOS AutoFill window, shown over Safari and other apps. Title above the vaults. A tap on one creates the new passkey there."},
+  "iosAutofillWindowVaultHint": "Creates the passkey in this vault",
+  "@iosAutofillWindowVaultHint": {"description": "iOS AutoFill window, shown over Safari and other apps. Read aloud by VoiceOver after the name of a vault, below iosAutofillWindowWhichVault."},
+  "iosAutofillWindowCreateInVault": "Create in {vault}",
+  "@iosAutofillWindowCreateInVault": {
+    "description": "iOS AutoFill window, shown over Safari and other apps. Button which creates the passkey, if there is only one vault.",
+    "placeholders": {"vault": {"type": "String"}}
+  },
+  "iosAutofillWindowOpenAfterwards": "Open AuthPass afterwards to add it to your vault. Until then it only works on this device.",
+  "@iosAutofillWindowOpenAfterwards": {"description": "iOS AutoFill window, shown over Safari and other apps. Shown before a passkey is created. AutoFill can’t change a vault itself, so the app adds the new passkey when it is opened next."},
+  "iosAutofillWindowFaceIdCreateReason": "Create a passkey for {site}",
+  "@iosAutofillWindowFaceIdCreateReason": {
+    "description": "iOS AutoFill window, shown over Safari and other apps. Shown by iOS while it asks for Face ID or Touch ID.",
+    "placeholders": {"site": {"type": "String"}}
+  },
+  "iosAutofillWindowPasskeyNotAccepted": "This website or app doesn’t accept the kind of passkey AuthPass creates.",
+  "@iosAutofillWindowPasskeyNotAccepted": {"description": "iOS AutoFill window, shown over Safari and other apps. Error when a website wants to create a passkey. The only button is iosAutofillWindowClose."},
+  "iosAutofillWindowNoVaultsForPasskey": "Open AuthPass and turn on AutoFill for a vault. Then try again.",
+  "@iosAutofillWindowNoVaultsForPasskey": {"description": "iOS AutoFill window, shown over Safari and other apps. Error when a website wants to create a passkey, but AutoFill is off for every vault."},
+  "iosAutofillWindowCannotStorePasskey": "AuthPass can’t save a passkey in your vaults right now. Open your vault in AuthPass once, then try again.",
+  "@iosAutofillWindowCannotStorePasskey": {"description": "iOS AutoFill window, shown over Safari and other apps. Error when a website wants to create a passkey."},
+  "iosAutofillWindowVaultNotOpened": "AuthPass could not open this vault. Open it in AuthPass once, then try again.",
+  "@iosAutofillWindowVaultNotOpened": {"description": "iOS AutoFill window, shown over Safari and other apps. Error below the name of a vault."},
+  "iosAutofillWindowPasskeyExists": "Your vault has a passkey for this account. To replace it, delete the old one in AuthPass first, then try again.",
+  "@iosAutofillWindowPasskeyExists": {"description": "iOS AutoFill window, shown over Safari and other apps. Error when a website wants to create a passkey."},
+  "iosAutofillWindowPasskeyFailed": "AuthPass could not create the passkey. Nothing was saved.",
+  "@iosAutofillWindowPasskeyFailed": {"description": "iOS AutoFill window, shown over Safari and other apps. Error when a website wants to create a passkey."},
+  "iosAutofillWindowClose": "Close",
+  "@iosAutofillWindowClose": {"description": "iOS AutoFill window, shown over Safari and other apps. Button below an error which can’t be solved here. Closes the window."},
+  "iosAutofillWindowSignInTo": "Sign in to",
+  "@iosAutofillWindowSignInTo": {"description": "iOS AutoFill window, shown over Safari and other apps. Above the address of the website or app, which is on a line of its own, such as example.com. Logins to choose from are below."},
+  "iosAutofillWindowAutoFill": "AuthPass AutoFill",
+  "@iosAutofillWindowAutoFill": {"description": "iOS AutoFill window, shown over Safari and other apps. Above the title of the window. AutoFill is the name iOS has for this feature."},
+  "iosAutofillWindowChooseLogin": "Choose a login",
+  "@iosAutofillWindowChooseLogin": {"description": "iOS AutoFill window, shown over Safari and other apps. Title above the logins if iOS does not say which website or app asks."},
+  "iosAutofillWindowPasskeys": "Passkeys",
+  "@iosAutofillWindowPasskeys": {"description": "iOS AutoFill window, shown over Safari and other apps. Title above the passkeys to choose from."},
+  "iosAutofillWindowPasswords": "Passwords",
+  "@iosAutofillWindowPasswords": {"description": "iOS AutoFill window, shown over Safari and other apps. Title above the passwords to choose from."},
+  "iosAutofillWindowUntitled": "Untitled",
+  "@iosAutofillWindowUntitled": {"description": "iOS AutoFill window, shown over Safari and other apps. Instead of the title of an entry which has none."},
+  "iosAutofillWindowOneWaiting": "A new passkey is not in your vault yet. Open AuthPass to add it.",
+  "@iosAutofillWindowOneWaiting": {"description": "iOS AutoFill window, shown over Safari and other apps. Below the logins, after a passkey was created. See iosAutofillWindowOpenAfterwards."},
+  "iosAutofillWindowSeveralWaiting": "New passkeys which are not in your vaults yet: {count}. Open AuthPass to add them.",
+  "@iosAutofillWindowSeveralWaiting": {
+    "description": "iOS AutoFill window, shown over Safari and other apps. Like iosAutofillWindowOneWaiting, for two or more passkeys.",
+    "placeholders": {"count": {"type": "String"}}
+  },
+  "iosAutofillWindowNoMatch": "You have no login for this website or app.",
+  "@iosAutofillWindowNoMatch": {"description": "iOS AutoFill window, shown over Safari and other apps. Shown instead of the logins to choose from."},
+  "iosAutofillWindowFaceIdSignInReason": "Sign in to {site}",
+  "@iosAutofillWindowFaceIdSignInReason": {
+    "description": "iOS AutoFill window, shown over Safari and other apps. Shown by iOS while it asks for Face ID or Touch ID.",
+    "placeholders": {"site": {"type": "String"}}
+  },
+  "iosAutofillWindowFaceIdFillReason": "Unlock AuthPass to fill a password",
+  "@iosAutofillWindowFaceIdFillReason": {"description": "iOS AutoFill window, shown over Safari and other apps. Shown by iOS while it asks for Face ID or Touch ID."},
+  "iosAutofillWindowNoVaults": "Open AuthPass and turn on AutoFill for a vault.",
+  "@iosAutofillWindowNoVaults": {"description": "iOS AutoFill window, shown over Safari and other apps. Shown instead of the logins if AutoFill is off for every vault."},
+  "iosAutofillWindowLockedEntries": "Unlock AuthPass to see your logins.",
+  "@iosAutofillWindowLockedEntries": {"description": "iOS AutoFill window, shown over Safari and other apps. Shown after the user cancelled Face ID, above the button iosAutofillWindowUnlock."},
+  "iosAutofillWindowLockedPasskey": "Unlock AuthPass to use your passkey.",
+  "@iosAutofillWindowLockedPasskey": {"description": "iOS AutoFill window, shown over Safari and other apps. Shown after the user cancelled Face ID, above the button iosAutofillWindowUnlock."},
+  "iosAutofillWindowUnlock": "Unlock",
+  "@iosAutofillWindowUnlock": {"description": "iOS AutoFill window, shown over Safari and other apps. Button which asks for Face ID or Touch ID again."},
+  "iosAutofillWindowTryAgain": "Try again",
+  "@iosAutofillWindowTryAgain": {"description": "iOS AutoFill window, shown over Safari and other apps. Button below an error."},
+  "iosAutofillWindowNotRecognized": "{biometry} did not recognize you. Try again.",
+  "@iosAutofillWindowNotRecognized": {
+    "description": "iOS AutoFill window, shown over Safari and other apps. Error. biometry is Face ID or Touch ID.",
+    "placeholders": {"biometry": {"type": "String"}}
+  },
+  "iosAutofillWindowBiometryLocked": "{biometry} is locked. Lock your device, unlock it with your passcode, then try again.",
+  "@iosAutofillWindowBiometryLocked": {
+    "description": "iOS AutoFill window, shown over Safari and other apps. Error. biometry is Face ID or Touch ID.",
+    "placeholders": {"biometry": {"type": "String"}}
+  },
+  "iosAutofillWindowBiometryNotSetUp": "AutoFill needs Face ID or Touch ID, which is not set up on this device.",
+  "@iosAutofillWindowBiometryNotSetUp": {"description": "iOS AutoFill window, shown over Safari and other apps. Error."},
+  "iosAutofillWindowVaultsChanging": "AuthPass is updating your vaults. Try again.",
+  "@iosAutofillWindowVaultsChanging": {"description": "iOS AutoFill window, shown over Safari and other apps. Error."},
+  "iosAutofillWindowVaultsNotRead": "AuthPass could not read your vaults.",
+  "@iosAutofillWindowVaultsNotRead": {"description": "iOS AutoFill window, shown over Safari and other apps. Error above the button iosAutofillWindowTryAgain."},
+  "iosAutofillWindowEntryNotRead": "AuthPass could not read that entry.",
+  "@iosAutofillWindowEntryNotRead": {"description": "iOS AutoFill window, shown over Safari and other apps. Error after choosing a login."},
+  "iosAutofillWindowPasskeyNotFound": "This passkey is not in your vaults any more. Open AuthPass to update the suggestions.",
+  "@iosAutofillWindowPasskeyNotFound": {"description": "iOS AutoFill window, shown over Safari and other apps. Error after choosing a passkey which iOS suggested."},
+  "iosAutofillWindowSetupReadyTitle": "Your vaults are ready",
+  "@iosAutofillWindowSetupReadyTitle": {"description": "iOS AutoFill window, shown over Safari and other apps. Title of the page of AuthPass in the iOS settings for AutoFill. The names of the vaults are below."},
+  "iosAutofillWindowSetupReady": "AuthPass offers the logins of these vaults when an app or website asks.",
+  "@iosAutofillWindowSetupReady": {"description": "iOS AutoFill window, shown over Safari and other apps. Explains iosAutofillWindowSetupReadyTitle."},
+  "iosAutofillWindowSetupChange": "You can change this for each vault in AuthPass.",
+  "@iosAutofillWindowSetupChange": {"description": "iOS AutoFill window, shown over Safari and other apps. Below the names of the vaults which AutoFill can use."},
+  "iosAutofillWindowSetupEmptyTitle": "No vaults yet",
+  "@iosAutofillWindowSetupEmptyTitle": {"description": "iOS AutoFill window, shown over Safari and other apps. Title of the page of AuthPass in the iOS settings for AutoFill."},
+  "iosAutofillWindowSetupEmpty": "Open AuthPass, choose a vault, and turn on AutoFill for it.\n\nEach vault is turned on separately, because AuthPass keeps a copy of it for AutoFill until you turn it off again.",
+  "@iosAutofillWindowSetupEmpty": {"description": "iOS AutoFill window, shown over Safari and other apps. Explains iosAutofillWindowSetupEmptyTitle."},
+  "iosAutofillWindowSetupNoKeyTitle": "Open AuthPass to finish",
+  "@iosAutofillWindowSetupNoKeyTitle": {"description": "iOS AutoFill window, shown over Safari and other apps. Title of the page of AuthPass in the iOS settings for AutoFill."},
+  "iosAutofillWindowSetupNoKey": "AutoFill is turned on, but it can’t open your vault yet, or the vault was changed on another device. Open AuthPass and unlock it once.",
+  "@iosAutofillWindowSetupNoKey": {"description": "iOS AutoFill window, shown over Safari and other apps. Explains iosAutofillWindowSetupNoKeyTitle."},
+  "iosAutofillWindowSetupBrokenTitle": "AutoFill is not ready",
+  "@iosAutofillWindowSetupBrokenTitle": {"description": "iOS AutoFill window, shown over Safari and other apps. Title of the page of AuthPass in the iOS settings for AutoFill, for an error."},
+  "iosAutofillWindowSetupNoContainer": "AutoFill can’t reach the files of AuthPass. Installing AuthPass again may help.",
+  "@iosAutofillWindowSetupNoContainer": {"description": "iOS AutoFill window, shown over Safari and other apps. Explains iosAutofillWindowSetupBrokenTitle."},
+  "iosAutofillWindowSetupUnreadable": "The list of vaults could not be read.",
+  "@iosAutofillWindowSetupUnreadable": {"description": "iOS AutoFill window, shown over Safari and other apps. Explains iosAutofillWindowSetupBrokenTitle. A technical message follows."},
+  "iosAutofillWindowDone": "Done",
+  "@iosAutofillWindowDone": {"description": "iOS AutoFill window, shown over Safari and other apps. Button which closes the page of AuthPass in the iOS settings."},
   "timeoutUpdateFailed": "Couldn’t change the lock settings.",
   "@timeoutUpdateFailed": {"description": "Android could not update a vault timeout preference."},
   "unlockDrafts": "Your changes are still open. Unlock each vault to continue.",
@@ -1427,6 +1547,144 @@
   "@autofillLinkFailed": {
     "description": "Android notification after a login was filled with 'Always allow', but the app or website could not be saved in the vault, or the storage provider did not confirm it."
   },
+  "saveLoginTitle": "Save login",
+  "@saveLoginTitle": {
+    "description": "Title of the Android window that saves a login somebody just typed into another app or a website."
+  },
+  "saveLoginSaving": "Saving…",
+  "@saveLoginSaving": {
+    "description": "Android window while a typed login is being checked or saved."
+  },
+  "saveLoginSaved": "Saved to {vault}",
+  "@saveLoginSaved": {
+    "description": "Android window after a typed login was saved. The vault can be the name of its file.",
+    "placeholders": {
+      "vault": {
+        "type": "String",
+        "example": "Personal"
+      }
+    }
+  },
+  "saveLoginSame": "This login is already saved.",
+  "@saveLoginSame": {
+    "description": "Android window when somebody wants to save a login which is in the vault with the same username and password."
+  },
+  "saveLoginKnown": "This account is already saved with another password.",
+  "@saveLoginKnown": {
+    "description": "Android window when somebody wants to save a login, and the vault has the same account with a different password."
+  },
+  "saveLoginNoUsername": "AuthPass found no username. Without one, it can’t suggest this login in forms that ask for one.",
+  "@saveLoginNoUsername": {
+    "description": "Android window above a field for the username. The login is saved without it if the user chooses saveLoginWithout."
+  },
+  "saveLoginUsername": "Username",
+  "@saveLoginUsername": {
+    "description": "Hint in the field for the username, in the Android window that saves a login."
+  },
+  "saveLoginStore": "Save",
+  "@saveLoginStore": {
+    "description": "Button in the Android window that saves the login with the username that was just typed."
+  },
+  "saveLoginWithout": "Save without username",
+  "@saveLoginWithout": {
+    "description": "Button in the Android window that saves a login although its username is missing."
+  },
+  "saveLoginVault": "Save to",
+  "@saveLoginVault": {
+    "description": "Heading above a list of vaults in the Android window that saves a typed login."
+  },
+  "saveLoginFailed": "Login not saved",
+  "@saveLoginFailed": {
+    "description": "Title of the Android window when a typed login could not be saved. The reason follows below."
+  },
+  "saveLoginRetry": "Try again",
+  "@saveLoginRetry": {
+    "description": "Button in the Android window after a login could not be saved."
+  },
+  "saveLoginOtherVault": "Another vault",
+  "@saveLoginOtherVault": {
+    "description": "Button in the Android window after a login could not be saved. It shows the list of vaults again."
+  },
+  "saveLoginCopy": "Copy password",
+  "@saveLoginCopy": {
+    "description": "Button in the Android window after a login could not be saved, so that the password is not lost."
+  },
+  "saveLoginDiscard": "Discard",
+  "@saveLoginDiscard": {
+    "description": "Button in the Android window that gives up a login which could not be saved."
+  },
+  "saveLoginUnreadable": "AuthPass couldn’t read the password in this form.",
+  "@saveLoginUnreadable": {
+    "description": "Reason in the Android window why a typed login was not saved."
+  },
+  "saveLoginDifferent": "The two passwords in this form aren’t the same.",
+  "@saveLoginDifferent": {
+    "description": "Reason in the Android window why a login from a sign-up form was not saved."
+  },
+  "saveLoginRefused": "AuthPass can’t tell which app or website this login is for.",
+  "@saveLoginRefused": {
+    "description": "Reason in the Android window why a typed login was not saved."
+  },
+  "saveLoginClosed": "Open AuthPass and unlock your vault. This window then comes back.",
+  "@saveLoginClosed": {
+    "description": "Reason in the Android window why a typed login was not saved: no vault is open. Once the vault is open in AuthPass, this window appears again by itself and continues."
+  },
+  "saveLoginLocked": "Unlock your vault to save this login.",
+  "@saveLoginLocked": {
+    "description": "Android window that saves a typed login, while no vault is open. Below is the button saveLoginUnlock."
+  },
+  "saveLoginUnlock": "Unlock",
+  "@saveLoginUnlock": {
+    "description": "Button in the Android window that saves a typed login. It opens AuthPass to unlock a vault."
+  },
+  "saveLoginNoVault": "Open the vault in which you want to save this login.",
+  "@saveLoginNoVault": {
+    "description": "Shown while saving a typed login on Android, after somebody chose saveLoginOtherVault. Below is a button that shows the list of vaults."
+  },
+  "saveLoginExcluded": "This vault is excluded from AutoFill.",
+  "@saveLoginExcluded": {
+    "description": "Reason in the Android window why a typed login was not saved."
+  },
+  "saveLoginReadOnly": "This vault can’t be changed.",
+  "@saveLoginReadOnly": {
+    "description": "Reason in the Android window why a typed login was not saved. The vault is read-only."
+  },
+  "saveLoginUnsavedEdits": "The vault has changes that aren’t saved yet. Save them in AuthPass, then try again.",
+  "@saveLoginUnsavedEdits": {
+    "description": "Reason in the Android window why a typed login was not saved."
+  },
+  "saveLoginUnreachable": "AuthPass couldn’t load the current version of this vault. Check your connection, then try again.",
+  "@saveLoginUnreachable": {
+    "description": "Reason in the Android window why a typed login was not saved. The vault is in a cloud storage."
+  },
+  "saveLoginBusy": "AuthPass is still saving something else. Try again in a moment.",
+  "@saveLoginBusy": {
+    "description": "Reason in the Android window why a typed login was not saved."
+  },
+  "saveLoginError": "Something went wrong while saving. Trying again is safe, AuthPass looks for the login first.",
+  "@saveLoginError": {
+    "description": "Reason in the Android window why a typed login was not saved, if AuthPass doesn’t know more. The login can be stored although an error was reported."
+  },
+  "saveLoginLost": "An earlier login from {time} wasn’t saved.",
+  "@saveLoginLost": {
+    "description": "Shown the next time AuthPass or its save window is open, after a login which somebody wanted to save was lost. The time is a short date and time.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "Dec 27, 9:41 PM"
+      }
+    }
+  },
+  "saveLoginLate": "An earlier login from {time} was saved.",
+  "@saveLoginLate": {
+    "description": "Shown the next time AuthPass or its save window is open, after a login was saved while no window could say so. The time is a short date and time.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "Dec 27, 9:41 PM"
+      }
+    }
+  },
   "autofillAllowedApps": "Always allowed apps",
   "@autofillAllowedApps": {
     "description": "Heading in the Android autofill settings, above the apps in which AuthPass fills a login without asking."
@@ -1475,9 +1733,17 @@
   "@passkeyScreenLock": {
     "description": "Android message when a database was opened with only a key file and the device has no screen lock, so AuthPass cannot confirm who is using it."
   },
-  "passkeyChooseDatabase": "Save passkey in",
+  "passkeyNewFor": "New passkey for",
+  "@passkeyNewFor": {
+    "description": "At the top of an Android window. The address of the website or app that wants to create a passkey is below, on a line of its own, such as example.com."
+  },
+  "passkeyAccount": "Account",
+  "@passkeyAccount": {
+    "description": "Label above the user name which the website suggests for the new passkey. Below passkeyNewFor."
+  },
+  "passkeyChooseDatabase": "Which vault should it go into?",
   "@passkeyChooseDatabase": {
-    "description": "Title of an Android dialog that lists the open databases when a website or app wants to create a passkey. The user taps the database that should store it."
+    "description": "Title above the open vaults in an Android window, when a website or app wants to create a passkey. The user taps the vault that should store it."
   },
   "passkeyNoDatabase": "None of the open vaults can store a new passkey. A vault can’t if it is read-only, is excluded from autofill or has unsaved changes.",
   "@passkeyNoDatabase": {
@@ -4402,6 +4668,20 @@
   "@logoutTooltip": {
     "description": "Tooltip for logging out of a cloud storage provider."
   },
+  "signOutFailedTitle": "You are not signed out",
+  "@signOutFailedTitle": {
+    "description": "Title of the message shown if signing out of a cloud storage didn't work."
+  },
+  "signOutFailedBody": "AuthPass could not delete your sign-in to {storage} from this device. Please try again.",
+  "@signOutFailedBody": {
+    "description": "Message shown if signing out of a cloud storage didn't work, for example because the password store of the computer is locked.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "example": "Dropbox"
+      }
+    }
+  },
   "successfullyDeletedFileCloudStorage": "Successfully deleted file.",
   "@successfullyDeletedFileCloudStorage": {
     "description": "deleted file from cloud storage."
@@ -6249,6 +6529,59 @@
   "setupPaperAction": "Write it down",
   "@setupPaperAction": {
     "description": "Button below setupPaperText. Shows what to write on paper, which can also be printed."
+  },
+  "newVaultPlaceTitle": "Where do you want to keep your vault?",
+  "@newVaultPlaceTitle": {
+    "description": "Title of the page after creating a vault. It offers newVaultPlaceCloud, newVaultPlaceHere and newVaultPlaceOther."
+  },
+  "newVaultPlaceLead": "It is encrypted, so only you can open it, wherever it is.",
+  "@newVaultPlaceLead": {
+    "description": "Below newVaultPlaceTitle. \"It\" is the vault."
+  },
+  "newVaultPlaceCloud": "{device, select, phone{This phone and AuthPass Cloud} browser{AuthPass Cloud} other{This computer and AuthPass Cloud}}",
+  "@newVaultPlaceCloud": {
+    "description": "First choice on the page newVaultPlaceTitle. The placeholder device is \"phone\", \"browser\" or \"other\", which is a computer.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "newVaultPlaceCloudHint": "{device, select, phone{Best for most people. If you lose the phone, sign in on a new one and your logins are there.} browser{Best for most people. Sign in on any device and your logins are there.} other{Best for most people. If the computer breaks, sign in on a new one and your logins are there.}}",
+  "@newVaultPlaceCloudHint": {
+    "description": "Below newVaultPlaceCloud. The placeholder device is \"phone\", \"browser\" or \"other\", which is a computer.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "newVaultPlaceHere": "{device, select, phone{Only this phone} browser{Only this browser} other{Only this computer}}",
+  "@newVaultPlaceHere": {
+    "description": "Second choice on the page newVaultPlaceTitle. The placeholder device is \"phone\", \"browser\" or \"other\", which is a computer.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "newVaultPlaceHereHint": "{device, select, phone{No email address needed. If you lose the phone, your logins are gone.} browser{No email address needed. If the data of the browser is deleted, your logins are gone.} other{No email address needed. If the computer breaks, your logins are gone.}}",
+  "@newVaultPlaceHereHint": {
+    "description": "Below newVaultPlaceHere. The placeholder device is \"phone\", \"browser\" or \"other\", which is a computer.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "newVaultPlaceOther": "{device, select, phone{This phone and another cloud} browser{Another cloud} other{This computer and another cloud}}",
+  "@newVaultPlaceOther": {
+    "description": "Third choice on the page newVaultPlaceTitle. The names of the clouds are below it, for example Dropbox. The placeholder device is \"phone\", \"browser\" or \"other\", which is a computer.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
   },
   "placeTitle": "{device, select, phone{If you lose this phone} other{If you lose this computer}}",
   "@placeTitle": {

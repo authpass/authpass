@@ -359,13 +359,18 @@ abstract class CloudStorageProviderClientBase<CLIENT>
   @override
   bool get isAuthenticated => _client != null;
 
+  /// Forgets the sign-in on this device. Doesn't tell the storage, as that could
+  /// also sign out AuthPass on the user's other devices.
   @override
   Future<void> logout() async {
+    // First, so that nothing can load the sign-in in between.
+    final deleted = helper.deleteCredentials(id);
     final c = _client;
     if (c is http.Client) {
       c.close();
     }
     _client = null;
+    await deleted;
   }
 
   /// Signs in with [client].

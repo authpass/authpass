@@ -88,8 +88,12 @@ class SetupProgress {
 
   /// The [tasks] in the order in which to suggest them. The sheet names the
   /// second place, so it comes after that. But who has nothing except the
-  /// master password needs it at once.
+  /// master password needs it at once. Who asked for the link to AuthPass Cloud
+  /// is in the middle of that.
   Iterable<SetupTask> get _suggestions => [
+    if (setup.cloudLinkSentAt != null) ...[
+      SetupTask.place,
+    ],
     if (setup.paperFirst ?? false) ...[
       SetupTask.paper,
     ],
