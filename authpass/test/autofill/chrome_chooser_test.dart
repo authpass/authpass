@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:authpass/autofill/open_passkeys.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -20,6 +21,8 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
+import 'package:authpass_passkey/new_passkey_request.dart';
+import 'package:authpass_passkey/passkey.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -130,6 +133,19 @@ class _Files implements ChromeFiles {
     file.markClean([entry, file.body.rootGroup]);
     return null;
   }
+
+  @override
+  bool canAddPasskey(KdbxFile file) => false;
+
+  @override
+  Future<(T?, NewPasskeyProblem?)> createPasskey<T extends Object>(
+    KdbxFile file,
+    NewPasskeyRequest request, {
+    required Iterable<KdbxFile> within,
+    required String createdAt,
+    required bool Function() proceed,
+    required Future<T> Function(Passkey passkey) respond,
+  }) => throw UnimplementedError();
 }
 
 KdbxEntry add(

@@ -7,8 +7,8 @@
   <vendor>AuthPass</vendor>
   <vendor_url>https://authpass.app</vendor_url>
   <action id="app.authpass.chrome">
-    <description>Fill a login from AuthPass in Chrome</description>
-    <message>Enter your password to fill in Chrome with AuthPass</message>
+    <description>Use logins and passkeys from AuthPass in Chrome</description>
+    <message>Enter your password to use AuthPass in Chrome</message>
     <defaults>
       <allow_any>no</allow_any>
       <allow_inactive>no</allow_inactive>

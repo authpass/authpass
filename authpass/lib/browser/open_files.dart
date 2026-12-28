@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:authpass/autofill/open_passkeys.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass_passkey/new_passkey_request.dart';
+import 'package:authpass_passkey/passkey.dart';
 import 'package:kdbx/kdbx.dart';
 
 import 'database.dart';
@@ -47,7 +50,7 @@ class OpenFiles implements ChromeFiles {
             .where((db) => db.name == source.uuid)
             .singleOrNull;
         if (sample == null ||
-            fingerprint(item.kdbxFileContent.content) != pinned.pins[sample]) {
+            !pinned.known(sample, item.kdbxFileContent.content)) {
           continue;
         }
         label = sample.label;
@@ -364,6 +367,40 @@ class OpenFiles implements ChromeFiles {
     username: username,
     password: password,
   );
+
+  @override
+  bool canAddPasskey(KdbxFile file) => bloc.canAddSavedEntry(file);
+
+  @override
+  Future<(T?, NewPasskeyProblem?)> createPasskey<T extends Object>(
+    KdbxFile file,
+    NewPasskeyRequest request, {
+    required Iterable<KdbxFile> within,
+    required String createdAt,
+    required bool Function() proceed,
+    required Future<T> Function(Passkey passkey) respond,
+  }) async {
+    if (!canAddPasskey(file)) {
+      return (null, NewPasskeyProblem.failed);
+    }
+    final passkeys = OpenPasskeys(bloc);
+    final result = await passkeys.create(
+      request,
+      vault: passkeys.id(file),
+      within: within,
+      createdAt: createdAt,
+      proceed: proceed,
+      respond: respond,
+    );
+    if (samples case final pinned?) {
+      for (final item in bloc.openedFiles.values) {
+        if (item.kdbxFile == file) {
+          pinned.saved.add(fingerprint(item.kdbxFileContent.content));
+        }
+      }
+    }
+    return result;
+  }
 
   @override
   void release(KdbxFile file) {
