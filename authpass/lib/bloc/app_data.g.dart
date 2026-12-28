@@ -613,6 +613,22 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
           serializers.serialize(value, specifiedType: const FullType(bool)),
         );
     }
+    value = object.accountChangeSeenAt;
+    if (value != null) {
+      result
+        ..add('accountChangeSeenAt')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(DateTime)),
+        );
+    }
+    value = object.dismissedOwnMailAddress;
+    if (value != null) {
+      result
+        ..add('dismissedOwnMailAddress')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(bool)),
+        );
+    }
     value = object.themeVisualDensity;
     if (value != null) {
       result
@@ -809,6 +825,22 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
           break;
         case 'dismissedSaveLogins':
           result.dismissedSaveLogins =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(bool),
+                  )
+                  as bool?;
+          break;
+        case 'accountChangeSeenAt':
+          result.accountChangeSeenAt =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(DateTime),
+                  )
+                  as DateTime?;
+          break;
+        case 'dismissedOwnMailAddress':
+          result.dismissedOwnMailAddress =
               serializers.deserialize(
                     value,
                     specifiedType: const FullType(bool),
@@ -1461,6 +1493,10 @@ class _$AppData extends AppData {
   @override
   final bool? dismissedSaveLogins;
   @override
+  final DateTime? accountChangeSeenAt;
+  @override
+  final bool? dismissedOwnMailAddress;
+  @override
   final double? themeVisualDensity;
   @override
   final double? themeFontSizeFactor;
@@ -1500,6 +1536,8 @@ class _$AppData extends AppData {
     this.dismissedAutofillSuggestion,
     this.dismissedPasskeySuggestion,
     this.dismissedSaveLogins,
+    this.accountChangeSeenAt,
+    this.dismissedOwnMailAddress,
     this.themeVisualDensity,
     this.themeFontSizeFactor,
     this.diacOptIn,
@@ -1536,6 +1574,8 @@ class _$AppData extends AppData {
         dismissedAutofillSuggestion == other.dismissedAutofillSuggestion &&
         dismissedPasskeySuggestion == other.dismissedPasskeySuggestion &&
         dismissedSaveLogins == other.dismissedSaveLogins &&
+        accountChangeSeenAt == other.accountChangeSeenAt &&
+        dismissedOwnMailAddress == other.dismissedOwnMailAddress &&
         themeVisualDensity == other.themeVisualDensity &&
         themeFontSizeFactor == other.themeFontSizeFactor &&
         diacOptIn == other.diacOptIn &&
@@ -1564,6 +1604,8 @@ class _$AppData extends AppData {
     _$hash = $jc(_$hash, dismissedAutofillSuggestion.hashCode);
     _$hash = $jc(_$hash, dismissedPasskeySuggestion.hashCode);
     _$hash = $jc(_$hash, dismissedSaveLogins.hashCode);
+    _$hash = $jc(_$hash, accountChangeSeenAt.hashCode);
+    _$hash = $jc(_$hash, dismissedOwnMailAddress.hashCode);
     _$hash = $jc(_$hash, themeVisualDensity.hashCode);
     _$hash = $jc(_$hash, themeFontSizeFactor.hashCode);
     _$hash = $jc(_$hash, diacOptIn.hashCode);
@@ -1597,6 +1639,8 @@ class _$AppData extends AppData {
           ..add('dismissedAutofillSuggestion', dismissedAutofillSuggestion)
           ..add('dismissedPasskeySuggestion', dismissedPasskeySuggestion)
           ..add('dismissedSaveLogins', dismissedSaveLogins)
+          ..add('accountChangeSeenAt', accountChangeSeenAt)
+          ..add('dismissedOwnMailAddress', dismissedOwnMailAddress)
           ..add('themeVisualDensity', themeVisualDensity)
           ..add('themeFontSizeFactor', themeFontSizeFactor)
           ..add('diacOptIn', diacOptIn)
@@ -1675,6 +1719,16 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
   set dismissedSaveLogins(bool? dismissedSaveLogins) =>
       _$this._dismissedSaveLogins = dismissedSaveLogins;
 
+  DateTime? _accountChangeSeenAt;
+  DateTime? get accountChangeSeenAt => _$this._accountChangeSeenAt;
+  set accountChangeSeenAt(DateTime? accountChangeSeenAt) =>
+      _$this._accountChangeSeenAt = accountChangeSeenAt;
+
+  bool? _dismissedOwnMailAddress;
+  bool? get dismissedOwnMailAddress => _$this._dismissedOwnMailAddress;
+  set dismissedOwnMailAddress(bool? dismissedOwnMailAddress) =>
+      _$this._dismissedOwnMailAddress = dismissedOwnMailAddress;
+
   double? _themeVisualDensity;
   double? get themeVisualDensity => _$this._themeVisualDensity;
   set themeVisualDensity(double? themeVisualDensity) =>
@@ -1751,6 +1805,8 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
       _dismissedAutofillSuggestion = $v.dismissedAutofillSuggestion;
       _dismissedPasskeySuggestion = $v.dismissedPasskeySuggestion;
       _dismissedSaveLogins = $v.dismissedSaveLogins;
+      _accountChangeSeenAt = $v.accountChangeSeenAt;
+      _dismissedOwnMailAddress = $v.dismissedOwnMailAddress;
       _themeVisualDensity = $v.themeVisualDensity;
       _themeFontSizeFactor = $v.themeFontSizeFactor;
       _diacOptIn = $v.diacOptIn;
@@ -1799,6 +1855,8 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
             dismissedAutofillSuggestion: dismissedAutofillSuggestion,
             dismissedPasskeySuggestion: dismissedPasskeySuggestion,
             dismissedSaveLogins: dismissedSaveLogins,
+            accountChangeSeenAt: accountChangeSeenAt,
+            dismissedOwnMailAddress: dismissedOwnMailAddress,
             themeVisualDensity: themeVisualDensity,
             themeFontSizeFactor: themeFontSizeFactor,
             diacOptIn: diacOptIn,

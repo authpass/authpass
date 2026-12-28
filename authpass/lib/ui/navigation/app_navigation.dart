@@ -231,6 +231,9 @@ enum SettingsPage {
 
   /// Belongs to [cloudAccount].
   cloudDevices,
+
+  /// Belongs to [cloudAccount].
+  cloudAddress,
   help;
 
   /// Where Back leads from [cloudAttachments], if this page was open before.

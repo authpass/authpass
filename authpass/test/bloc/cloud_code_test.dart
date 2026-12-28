@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/cloud_account_code.dart';
 import 'package:authpass/bloc/cloud_code.dart';
 import 'package:authpass/env/_base.dart';
+import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,6 +52,20 @@ class _Server {
 
   /// It can't say why a key doesn't work any more.
   bool isInTrouble = false;
+
+  /// What the account has instead of the one of its key.
+  String? address;
+  Map<String, Object?>? change;
+
+  /// The next answers about the account wait for this.
+  Future<void>? userDelay;
+
+  http.Response _user(String? key) => _json({
+    'emails': [
+      {'address': address ?? key, 'confirmedAt': '2026-01-01T00:00:00.000Z'},
+    ],
+    'emailChange': ?change,
+  });
 
   static http.Response _json(Object data, [int status = 200]) => http.Response(
     json.encode(data),
@@ -131,9 +147,57 @@ class _Server {
         waiting.remove(body['secret']);
         return _json({'authToken': signIn.email, 'isNewAccount': false});
       case '/user':
+        final body = _user(key);
+        await userDelay;
+        return body;
+      case '/user/code' || '/user/email/change':
+        final body = json.decode(request.body) as Map<String, dynamic>;
+        return switch (body['email']) {
+          'full@example.com' => _json({
+            'nextAt': '2026-05-04T18:00:00.000Z',
+          }, 429),
+          'inside@mail.example' => _json({'reason': 'ownAddress'}, 403),
+          'alex' => http.Response('', 400),
+          _ => _json({
+            'secret': 'secret-$path',
+            'codeLength': 6,
+            'expiresInSeconds': 600,
+          }),
+        };
+      case '/user/email/change/confirm':
+        final body = json.decode(request.body) as Map<String, dynamic>;
+        if (body['code'] != '482911') {
+          return _json({
+            'reason': 'wrongCode',
+            'isCurrentAddress': false,
+            'triesLeft': 3,
+          }, 403);
+        }
+        if (body['currentCode'] == null) {
+          change = {
+            'address': _sam,
+            'requestedAt': '2026-05-04T15:00:00.000Z',
+            'changesAt': '2026-05-07T15:00:00.000Z',
+            'system': 'macos',
+            'isCurrentDevice': true,
+          };
+        } else {
+          address = _sam;
+        }
+        return _user(key);
+      case '/user/email/change/cancel':
+        change = null;
+      case '/mailbox':
         return _json({
-          'emails': [
-            {'address': key, 'confirmedAt': '2026-01-01T00:00:00.000Z'},
+          'data': [
+            {
+              'id': '00000000-0000-4000-8000-000000000002',
+              'address': 'x@mail.example',
+              'label': '',
+              'entryUuid': '',
+              'createdAt': '2026-01-01T00:00:00.000Z',
+              'isDisabled': false,
+            },
           ],
         });
     }
@@ -449,6 +513,142 @@ void main() {
     });
   }
 
+  group('the address', () {
+    Future<void> runSignedIn(
+      Future<void> Function(AuthPassCloudBloc bloc) body,
+    ) => run((bloc) async {
+      await bloc.authenticate(_alex);
+      await bloc.signInWithCode('482911');
+      await pumpEventQueue();
+      await body(bloc);
+    });
+
+    Future<({TypedCloudCode newAddress, TypedCloudCode current})> codes(
+      AuthPassCloudBloc bloc,
+    ) async => (
+      newAddress: (
+        sent: await bloc.sendNewAddressCode(_sam),
+        code: '482911',
+      ),
+      current: (
+        sent: await bloc.sendAccountCode(AccountCodeRequestPurpose.changeEmail),
+        code: '482911',
+      ),
+    );
+
+    test('changes with both codes, here and for the vaults', () async {
+      await runSignedIn((bloc) async {
+        final typed = await codes(bloc);
+        expect(typed.current.sent.hasRunOut, isFalse);
+        final account = await bloc.changeAddress(
+          newAddress: typed.newAddress,
+          current: typed.current,
+        );
+        expect(account!.email, _sam);
+        expect(bloc.account!.email, _sam);
+        await pumpEventQueue();
+        expect(await bloc.loadLastEmail(), _sam);
+        now = now.add(const Duration(minutes: 10));
+        expect(typed.current.sent.hasRunOut, isTrue);
+      });
+    });
+
+    test('waits without the code of the current one, and stays', () async {
+      await runSignedIn((bloc) async {
+        final typed = await codes(bloc);
+        final account = await bloc.changeAddress(newAddress: typed.newAddress);
+        expect(account!.email, _alex);
+        expect(account.addressChange!.address, _sam);
+        expect((await bloc.keepAddress())!.addressChange, isNull);
+        expect(bloc.account!.addressChange, isNull);
+      });
+    });
+
+    test('says why it does not change', () async {
+      await runSignedIn((bloc) async {
+        for (final (email, reason) in [
+          ('full@example.com', EmailRefusal.tooMany),
+          ('inside@mail.example', EmailRefusal.ownAddress),
+          ('alex', EmailRefusal.invalid),
+        ]) {
+          await expectLater(
+            bloc.sendNewAddressCode(email),
+            throwsA(
+              isA<EmailRefusedException>().having(
+                (error) => error.reason,
+                'reason',
+                reason,
+              ),
+            ),
+          );
+        }
+        final typed = await codes(bloc);
+        await expectLater(
+          bloc.changeAddress(
+            newAddress: (sent: typed.newAddress.sent, code: '123456'),
+          ),
+          throwsA(
+            isA<CloudAccountRefusedException>()
+                .having(
+                  (error) => error.reason,
+                  'reason',
+                  CloudAccountRefusal.wrongCode,
+                )
+                .having((error) => error.triesLeft, 'triesLeft', 3),
+          ),
+        );
+        expect((await bloc.loadAccount())!.email, _alex);
+      });
+    });
+
+    test('an answer from before the change does not count', () async {
+      await runSignedIn((bloc) async {
+        final typed = await codes(bloc);
+        final delay = Completer<void>();
+        server.userDelay = delay.future;
+        final earlier = bloc.reloadAccount();
+        await pumpEventQueue();
+        await bloc.changeAddress(
+          newAddress: typed.newAddress,
+          current: typed.current,
+        );
+        delay.complete();
+        expect((await earlier)!.email, _sam);
+        expect(bloc.account!.email, _sam);
+      });
+    });
+
+    test('another device finds out when somebody comes back', () async {
+      await runSignedIn((bloc) async {});
+      await run((bloc) async {
+        await pumpEventQueue();
+        expect(bloc.account!.addressChange, isNull);
+        expect(bloc.hasOwnMailAddress, isFalse);
+        server.change = {
+          'address': 's…@example.com',
+          'requestedAt': '2026-05-04T15:00:00.000Z',
+          'changesAt': '2026-05-07T15:00:00.000Z',
+          'system': 'android',
+          'isCurrentDevice': false,
+        };
+        await bloc.checkSignIn();
+        expect(bloc.account!.addressChange, isNull);
+        now = now.add(const Duration(minutes: 5));
+        await bloc.checkSignIn();
+        expect(bloc.account!.addressChange, isNotNull);
+      }, onLost: () async {});
+    });
+
+    test('knows if its mail arrives in AuthPass Cloud itself', () async {
+      server.address = 'me@mail.example';
+      await runSignedIn((bloc) async {});
+      await run((bloc) async {
+        await pumpEventQueue();
+        expect(bloc.hasOwnMailAddress, isTrue);
+      }, onLost: () async {});
+    });
+  });
+
   group('reported as lost', () {
     late int locked;
     Future<void> lock() async => locked++;
@@ -514,7 +714,7 @@ void main() {
       await run((bloc) async {
         await pumpEventQueue();
         server.ended[_alex] = true;
-        await expectLater(bloc.loadAccountEmail(), throwsA(anything));
+        await expectLater(bloc.reloadAccount(), throwsA(anything));
         await pumpEventQueue();
         expect(locked, 1);
       }, onLost: lock);
@@ -544,7 +744,7 @@ void main() {
         expect(bloc.tokenStatus, TokenStatus.confirmed);
         expect(locked, 0);
         server.isInTrouble = false;
-        await expectLater(bloc.loadAccountEmail(), throwsA(anything));
+        await expectLater(bloc.reloadAccount(), throwsA(anything));
         await pumpEventQueue();
         expect(locked, 1);
       }, onLost: lock);

@@ -4,6 +4,7 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/cloud_code.dart';
+import 'package:authpass/bloc/cloud_vault_accounts.dart';
 import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
@@ -101,6 +102,15 @@ class FakeMailCloud extends Fake
 
   @override
   Future<String?> loadAccountEmail() async => 'alex@example.com';
+
+  @override
+  CloudAccount? get account => null;
+
+  @override
+  Future<CloudAccount?> reloadAccount() async => account;
+
+  @override
+  bool hasOwnMailAddress = false;
 
   /// What somebody signed in with before.
   String? lastEmail;
