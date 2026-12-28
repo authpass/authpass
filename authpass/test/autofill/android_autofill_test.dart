@@ -793,6 +793,7 @@ void main() {
       var autofill = true;
       var passkeys = false;
       var chooses = false;
+      var choosesPasskeys = true;
       addTearDown(() async {
         messenger.setMockMethodCallHandler(channel, null);
         messenger.setMockMethodCallHandler(service, null);
@@ -805,7 +806,8 @@ void main() {
             autofill = false;
           case 'requestSetAutofillService':
             calls.add('request');
-            autofill = passkeys = chooses;
+            autofill = chooses;
+            passkeys = chooses && choosesPasskeys;
             return chooses;
           case 'getBrowserAutofillStatus':
             return <Object>[];
@@ -866,8 +868,18 @@ void main() {
       await tapRow();
       expect(calls, ['settings']);
 
+      // Not every Android may turn on both.
       calls.clear();
       autofill = chooses = true;
+      choosesPasskeys = false;
+      await tapRow();
+      await tester.tap(find.text(loc.androidPasskeysChooseContinue));
+      await tester.pumpAndSettle();
+      expect(find.text(loc.androidPasskeysStillOff), findsOneWidget);
+      expect(shown(), isFalse);
+
+      calls.clear();
+      choosesPasskeys = true;
       await tapRow();
       await tester.tap(find.text(loc.androidPasskeysChooseContinue));
       await tester.pumpAndSettle();

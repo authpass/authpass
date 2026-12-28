@@ -372,16 +372,16 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
 
   GlobalKey<NavigatorState>? get _navigatorKey => widget.navigatorKey;
 
-  Route<void>? _autofillPage;
-
   /// Shows the page about AutoFill, if Android opened AuthPass for that.
   Future<void> _showAutofillSettings() async {
-    if (!AndroidPopupSession.isLauncher ||
+    if (!AuthPassPlatform.isAndroid ||
+        AndroidPopupSession.isAutofill ||
         !await AndroidPopupSession.takeAutofillSettings()) {
       return;
     }
     final navigator = _navigatorKey?.currentState;
-    if (navigator == null || (_autofillPage?.isCurrent ?? false)) {
+    if (navigator == null ||
+        (PreferencesScreen.fromSystem?.isCurrent ?? false)) {
       return;
     }
     final navigation = AppNavigation.current;
@@ -390,9 +390,8 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
       navigation.showSettingsPage(SettingsPage.autofill);
       return;
     }
-    final page = _autofillPage = PreferencesScreen.route(
-      page: SettingsPage.autofill,
-    );
+    final page = PreferencesScreen.route(page: SettingsPage.autofill);
+    PreferencesScreen.fromSystem = page;
     await navigator.push(page);
   }
 

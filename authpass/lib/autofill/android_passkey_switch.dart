@@ -49,8 +49,13 @@ class AndroidPasskeySwitch {
     } on PlatformException {
       // Whether AutoFill is still on is all that matters.
     }
-    if (!await _isPreferred(service) && context.mounted) {
-      _tell(context, loc.androidPasskeysNotChosen);
+    if (!await _isPreferred(service)) {
+      if (context.mounted) {
+        _tell(context, loc.androidPasskeysNotChosen);
+      }
+    } else if (await AndroidPopupSession.passkeyStatus() == false &&
+        context.mounted) {
+      _tell(context, loc.androidPasskeysStillOff);
     }
   }
 
@@ -63,5 +68,7 @@ class AndroidPasskeySwitch {
   }
 
   static void _tell(BuildContext context, String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+      ScaffoldMessenger.of(context)
+        ..removeCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(text)));
 }

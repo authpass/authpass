@@ -3208,8 +3208,14 @@ abstract class AppLocalizations {
   /// Message after somebody came back from the settings of Android without choosing AuthPass.
   ///
   /// In en, this message translates to:
-  /// **'AutoFill is off now, because AuthPass wasn’t chosen. You can turn it on again in the AutoFill settings.'**
+  /// **'AuthPass wasn’t chosen, so Android doesn’t use it for AutoFill now. You can turn it on again in the AutoFill settings.'**
   String get androidPasskeysNotChosen;
+
+  /// Message after somebody chose AuthPass in the settings of Android, but only AutoFill is on. Some versions of Android may turn on passkeys separately.
+  ///
+  /// In en, this message translates to:
+  /// **'Android uses AuthPass for passwords, but still not for passkeys. Look for AuthPass in Android’s settings for passwords and passkeys.'**
+  String get androidPasskeysStillOff;
 
   /// Notice above the list of entries on Android.
   ///

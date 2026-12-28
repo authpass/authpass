@@ -1963,9 +1963,13 @@
   "@androidPasskeysChooseContinue": {
     "description": "Button which opens the list of AutoFill services in the settings of Android."
   },
-  "androidPasskeysNotChosen": "AutoFill is off now, because AuthPass wasn’t chosen. You can turn it on again in the AutoFill settings.",
+  "androidPasskeysNotChosen": "AuthPass wasn’t chosen, so Android doesn’t use it for AutoFill now. You can turn it on again in the AutoFill settings.",
   "@androidPasskeysNotChosen": {
     "description": "Message after somebody came back from the settings of Android without choosing AuthPass."
+  },
+  "androidPasskeysStillOff": "Android uses AuthPass for passwords, but still not for passkeys. Look for AuthPass in Android’s settings for passwords and passkeys.",
+  "@androidPasskeysStillOff": {
+    "description": "Message after somebody chose AuthPass in the settings of Android, but only AutoFill is on. Some versions of Android may turn on passkeys separately."
   },
   "passkeySuggestion": "Your vault has passkeys, but Android doesn’t ask AuthPass for them yet.",
   "@passkeySuggestion": {

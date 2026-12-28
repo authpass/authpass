@@ -1512,7 +1512,10 @@ class _PasswordListContentState extends State<PasswordListContent>
         action: TextButton(
           onPressed: () async {
             await AndroidPasskeySwitch.change(context, enable: true);
-            await _updateAutofillPrefs();
+            // The vault can lock while the settings of Android are open.
+            if (mounted) {
+              await _updateAutofillPrefs();
+            }
           },
           child: Text(loc.passkeySuggestionAction),
         ),

@@ -1876,7 +1876,11 @@ class AppLocalizationsSk extends AppLocalizations {
 
   @override
   String get androidPasskeysNotChosen =>
-      'AutoFill is off now, because AuthPass wasn’t chosen. You can turn it on again in the AutoFill settings.';
+      'AuthPass wasn’t chosen, so Android doesn’t use it for AutoFill now. You can turn it on again in the AutoFill settings.';
+
+  @override
+  String get androidPasskeysStillOff =>
+      'Android uses AuthPass for passwords, but still not for passkeys. Look for AuthPass in Android’s settings for passwords and passkeys.';
 
   @override
   String get passkeySuggestion =>
