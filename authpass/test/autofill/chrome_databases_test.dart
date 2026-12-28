@@ -714,6 +714,30 @@ void main() {
       expect(logins(), ['in First']);
     });
 
+    test('go on when AuthPass would ask by itself meanwhile', () async {
+      bloc
+        ..shut(first)
+        ..shut(second);
+      final other = await vault('Other');
+      final waiting = demo.requestUnlock('https://shop.example');
+      await demo.unlockFor(waiting);
+      // The person doesn't wait for the second one.
+      bloc.open(first, local('1', 'first.kdbx'));
+      expect(prompts, isEmpty);
+      authenticate = () async {
+        bloc.open(second, local('2', 'second.kdbx'));
+        await settle();
+        expect(await demo.unlock(), isFalse);
+        bloc.open(other, local('3', 'other.kdbx'));
+        await settle();
+        return true;
+      };
+      expect(await demo.unlock(), isTrue);
+      expect(await waiting, isTrue);
+      expect(prompts, hasLength(1));
+      expect(logins(), ['in First']);
+    });
+
     test('stop when one of them closes during the approval', () async {
       final waiting = demo.requestUnlock('https://shop.example');
       authenticate = () async {

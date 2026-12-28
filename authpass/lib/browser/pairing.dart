@@ -718,6 +718,7 @@ class Demo extends ChangeNotifier {
   void _close() {
     generation++;
     opening = false;
+    _approving = null;
     _monitor?.cancel();
     for (final watcher in _watchers) {
       unawaited(watcher.cancel());
@@ -816,7 +817,9 @@ class Demo extends ChangeNotifier {
         opening ||
         saving ||
         storageError ||
-        !configured) {
+        !configured ||
+        // A second attempt must not touch what the first one asks about.
+        current.presence.checking) {
       return false;
     }
     // Another one can open while the person approves. That needs a new

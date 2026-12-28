@@ -299,6 +299,8 @@ async function testWorker(manifest = readManifest()) {
   const frames = [{ frameId: 0, parentFrameId: -1, documentId: 'original', documentLifecycle: 'active',
     frameType: 'outermost_frame', url }];
   const signed = [];
+  // How long a request may take, until it ends.
+  const limits = new Set();
   const host = { onDisconnect: event, postMessage() {}, disconnect() {} };
   const settled = () => new Promise(resolve => setTimeout(resolve, 5));
   const chrome = {
@@ -360,13 +362,20 @@ async function testWorker(manifest = readManifest()) {
       return { body: 'a'.repeat(profile.size ?? 0) };
     }, openReply: async () => profile.answer, bytes: text => new TextEncoder().encode(text),
     // An open request must not keep the test process waiting for its timeout.
-    chrome, URL, importScripts() {}, setTimeout: (...args) => setTimeout(...args).unref(), clearTimeout, profileStore: async () => profile.stored,
+    chrome, URL, importScripts() {}, setTimeout: (call, delay) => {
+      const timer = setTimeout(call, delay).unref();
+      if (delay === 5 * 60000) limits.add(timer);
+      return timer;
+    }, clearTimeout: timer => {
+      limits.delete(timer);
+      clearTimeout(timer);
+    }, profileStore: async () => profile.stored,
     pairingStatus: async () => {
       if (!profile.status) throw Error();
       return profile.status;
     },
   });
-  return {
+  return { limits,
     ...worker, profile, scripts, injections, messages, tab, url, frames, signed,
     install: reason => installed({ reason }),
     navigate: frameId => navigating({ tabId: tab.id, frameId }),
@@ -629,8 +638,12 @@ test('a click starts AuthPass if it is closed, and nothing else does', async () 
   Object.assign(passkey.profile, { stored: {}, passkeys: { available: true, chrome: [] } });
   const page = await passkey.passkey();
   assert.deepEqual([passkey.profile.starts, page.got, passkey.signed.length], [1, [], 0]);
+  const [limit] = passkey.limits;
   passkey.started.resolve('run');
   await new Promise(resolve => setTimeout(resolve, 5));
+  // AuthPass gets the whole time, however long it took to start.
+  assert.equal(passkey.limits.size, 1);
+  assert(!passkey.limits.has(limit));
   assert.deepEqual(await page.answer({ response: '{}' }), [{ response: '{}' }]);
   // A page that takes its request back can't start it again at once.
   const again = await closed();
@@ -1074,20 +1087,31 @@ test('wait for an AuthPass that starts only as long as somebody wants it', async
   const source = await readFile(join(import.meta.dirname, '../src/profile.js'), 'utf8');
   function page(answer) {
     let now = 0, asked = 0;
+    const timers = new Set();
     const context = runInNewContext(source + '\n({ startApp, startedRun, IncompatibleBridge })', {
       TextEncoder, Date: { now: () => now },
-      setTimeout: call => {
-        now += 500;
-        setImmediate(call);
+      setTimeout: (call, delay) => {
+        const timer = { call, at: now + delay };
+        timers.add(timer);
+        // The next one is due once nothing else happens.
+        setImmediate(() => {
+          const [next] = [...timers].sort((a, b) => a.at - b.at);
+          if (!next) return;
+          timers.delete(next);
+          now = Math.max(now, next.at);
+          next.call();
+        });
+        return timer;
       },
+      clearTimeout: timer => timers.delete(timer),
       chrome: { runtime: { sendNativeMessage: async message => {
         asked++;
-        const reply = answer(asked);
+        const reply = await answer(asked);
         if (!reply) throw Error('Native host has exited.');
         return reply;
       } } },
     });
-    return { ...context, asked: () => asked };
+    return { ...context, asked: () => asked, now: () => now };
   }
   await page(() => ({ started: true })).startApp();
   // Anything else is no answer from the helper.
@@ -1100,6 +1124,10 @@ test('wait for an AuthPass that starts only as long as somebody wants it', async
   const never = page(() => {});
   await assert.rejects(never.startedRun(() => true));
   assert.equal(never.asked(), 60);
+  // It takes the message, but never replies.
+  const silent = page(() => new Promise(() => {}));
+  await assert.rejects(silent.startedRun(() => true));
+  assert.deepEqual([silent.asked(), silent.now()], [1, 30000]);
   const left = page(() => {});
   let looks = 0;
   await assert.rejects(left.startedRun(() => ++looks < 3));
@@ -1226,7 +1254,14 @@ test('the pairing page opens AuthPass and waits for somebody to start pairing th
       TextEncoder, TextDecoder, URL, btoa, atob, location: {},
       crypto: { subtle, randomUUID: () => crypto.randomUUID() },
       addEventListener: (name, call) => { listeners[name] = call; },
-      setTimeout: call => timers.push(call),
+      setTimeout: (call, delay) => {
+        const timer = { call, delay };
+        timers.push(timer);
+        return timer;
+      },
+      clearTimeout: timer => {
+        if (timers.includes(timer)) timers.splice(timers.indexOf(timer), 1);
+      },
       document: { querySelector: name => elements[name] ??= element(), createElement: element },
       indexedDB: { open: () => {
         // An empty store.
@@ -1260,7 +1295,11 @@ test('the pairing page opens AuthPass and waits for somebody to start pairing th
         await settle();
       },
       async second() {
-        for (const call of timers.splice(0)) call();
+        const due = timers.filter(it => it.delay <= 1000);
+        for (const timer of due) {
+          page.clearTimeout(timer);
+          timer.call();
+        }
         await settle();
       },
       async focus() {

@@ -66,15 +66,21 @@ async function startApp() {
 }
 
 // Waits until the AuthPass that just started answers, as long as wanted() says
-// so. It can also run without answering, so don't wait forever.
+// so. It can also run without answering, so don't wait forever, also not for a
+// single reply.
 async function startedRun(wanted) {
   for (const end = Date.now() + 30000; Date.now() < end;) {
     await new Promise(resolve => setTimeout(resolve, 500));
     if (!wanted()) break;
+    let timer;
     try {
-      return await discoverRun();
+      return await Promise.race([discoverRun(), new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Error('AuthPass unavailable')), end - Date.now());
+      })]);
     } catch (error) {
       if (error instanceof IncompatibleBridge) throw error;
+    } finally {
+      clearTimeout(timer);
     }
   }
   throw Error('AuthPass unavailable');
