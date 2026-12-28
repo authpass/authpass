@@ -46,42 +46,50 @@ class OpenPasskeys {
   Iterable<(KdbxEntry, Passkey)> find(String rpId) =>
       findIn(AndroidAutofillRequest.eligibleVaults(_bloc), rpId);
 
+  /// Every passkey of [file], to tell the system which ones exist. Reads no
+  /// private key.
+  static Iterable<(KdbxEntry, PasskeyAccount)> accounts(KdbxFile file) =>
+      _read(_entries(file), KdbxPasskey.readAccount);
+
   /// Only in [files]. Chrome may not use every open vault.
   static Iterable<(KdbxEntry, Passkey)> findIn(
     Iterable<KdbxFile> files,
     String rpId,
+  ) => _read(
+    // Read the private key only for the requesting site.
+    files
+        .expand(_entries)
+        .where((entry) => plain(entry, KdbxPasskey.relyingParty) == rpId),
+    KdbxPasskey.read,
+  );
+
+  static Iterable<KdbxEntry> _entries(KdbxFile file) => file.body.rootGroup
+      .getAllEntries()
+      .where((entry) => !entry.isRemovedByMerge && !entry.isInRecycleBin());
+
+  static Iterable<(KdbxEntry, T)> _read<T extends Object>(
+    Iterable<KdbxEntry> entries,
+    T? Function(KdbxEntry entry) read,
   ) sync* {
-    for (final file in files) {
-      for (final entry in file.body.rootGroup.getAllEntries()) {
-        if (entry.isRemovedByMerge || entry.isInRecycleBin()) {
-          continue;
-        }
-        // Read the private key only for the requesting site.
-        if (plain(entry, KdbxPasskey.relyingParty) != rpId) {
-          continue;
-        }
-        final Passkey? passkey;
-        try {
-          passkey = KdbxPasskey.read(entry);
-        } catch (_) {
-          // One damaged passkey must not hide the others.
-          continue;
-        }
-        if (passkey != null) {
-          yield (entry, passkey);
-        }
+    for (final entry in entries) {
+      final T? passkey;
+      try {
+        passkey = read(entry);
+      } catch (_) {
+        // One damaged passkey must not hide the others.
+        continue;
+      }
+      if (passkey != null) {
+        yield (entry, passkey);
       }
     }
   }
 
   /// Whether any of the [files] has a passkey. Reads no private key.
   static bool isAnyIn(Iterable<KdbxFile> files) => files
-      .expand((file) => file.body.rootGroup.getAllEntries())
+      .expand(_entries)
       .any(
-        (entry) =>
-            !entry.isRemovedByMerge &&
-            !entry.isInRecycleBin() &&
-            (plain(entry, KdbxPasskey.relyingParty)?.isNotEmpty ?? false),
+        (entry) => plain(entry, KdbxPasskey.relyingParty)?.isNotEmpty ?? false,
       );
 
   /// Creates a passkey in a new entry of [vault] and saves it. The user must

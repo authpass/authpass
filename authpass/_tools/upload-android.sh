@@ -58,10 +58,12 @@ esac
 VERSION=$(grep '^version:' pubspec.yaml | head -1 | sed 's/version: *//' | cut -d+ -f1)
 
 # Refuse a versionCode Play already has, before spending the upload on it. Play
-# rejects a duplicate anyway, but only after the whole bundle has gone up — and
-# on the playstoredev lane that failure is deliberately tolerated, so it would
-# otherwise pass by unnoticed. Only checked when a build number was given;
-# without -b there is nothing to compare yet.
+# rejects a duplicate anyway, but only after the whole bundle has gone up. Only
+# checked when a build number was given; without -b there is nothing to compare
+# yet.
+#
+# This has an exit code of its own, because release.sh tolerates it on the
+# playstoredev lane. cux_ship uses the codes up to 6.
 #
 # This checks the number passed in, not the one inside the bundle — reading a
 # versionCode out of an .aab needs bundletool. cux_ship checks the bundle
@@ -69,16 +71,17 @@ VERSION=$(grep '^version:' pubspec.yaml | head -1 | sed 's/version: *//' | cut -
 # and macOS uploaders read theirs out of the built artifact directly.
 #
 # Set AUTHPASS_ALLOW_REUSED_BUILD_NUMBER=1 to skip.
+ALREADY_ON_PLAY=10
 if [ -n "$BUILD_NUMBER" ]; then
   echo "==> checking versionCode $BUILD_NUMBER is newer than what Play holds"
   NEWEST=$(cd _tools/cux_ship && dart run cux_ship play version-code \
-    --package "$PACKAGE" --track "$TRACK" 2>/dev/null | tail -1 | tr -dc '0-9')
+    --package "$PACKAGE" --track "$TRACK" | tail -1 | tr -dc '0-9')
   if [ -n "$NEWEST" ] && [ "$BUILD_NUMBER" -le "$NEWEST" ] \
      && [ "${AUTHPASS_ALLOW_REUSED_BUILD_NUMBER:-}" != "1" ]; then
     echo "    newest on \"$TRACK\" is $NEWEST" >&2
     echo "versionCode $BUILD_NUMBER is not newer than $NEWEST — Play would reject it" >&2
     echo "  Rebuild with a higher -b, or set AUTHPASS_ALLOW_REUSED_BUILD_NUMBER=1" >&2
-    exit 1
+    exit "$ALREADY_ON_PLAY"
   fi
   echo "    newest is ${NEWEST:-unknown}, ours is $BUILD_NUMBER"
 fi
@@ -113,6 +116,14 @@ MANIFEST=()
 if [ -f "../../$AAB.manifest.json" ]; then
   MANIFEST=(--manifest "../../$AAB.manifest.json")
 fi
+
+# Play saves only so many changes a day, which a busy day on main uses up. It
+# has an exit code of its own for release.sh too. cux_ship only says it in the
+# message.
+DAILY_LIMIT=11
+LOG=$(mktemp)
+trap 'rm -f "$LOG"' EXIT
+exitCode=0
 dart run cux_ship --yes play upload \
   --aab "../../$AAB" \
   ${MANIFEST+"${MANIFEST[@]}"} \
@@ -120,4 +131,9 @@ dart run cux_ship --yes play upload \
   --track "$TRACK" \
   --version-name "$VERSION" \
   ${BUILD_NUMBER:+--build-number "$BUILD_NUMBER"} \
-  ${EXTRA+"${EXTRA[@]}"}
+  ${EXTRA+"${EXTRA[@]}"} 2>&1 | tee "$LOG" || exitCode=$?
+
+if [ "$exitCode" -ne 0 ] && grep -q 'Daily save quota exceeded' "$LOG"; then
+  exit "$DAILY_LIMIT"
+fi
+exit "$exitCode"

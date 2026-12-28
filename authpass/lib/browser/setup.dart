@@ -302,6 +302,9 @@ class _SetupState extends State<Setup> {
       if (demo.savedOnly) ...[
         Notice(loc.chromeSavedOnly),
       ],
+      if (demo.savedForForm) ...[
+        Notice(loc.chromeSavedNotFilled),
+      ],
       if (demo.passkeyNotice case final notice?) ...[
         switch (notice) {
           PasskeyNotice.savedOnly => Notice(loc.chromePasskeySavedOnly),

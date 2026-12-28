@@ -403,6 +403,44 @@
   "@chromeSavedOnly": {
     "description": "Chrome autofill setup in AuthPass preferences: shown if a new login was saved, but the database also changed on another device. Chrome access is locked then and needs another approval."
   },
+  "chromeSavedNotFilled": "The new login is saved, but the website didn’t get it. You can find it in AuthPass and copy its password.",
+  "@chromeSavedNotFilled": {
+    "description": "Browser settings: like chromeSavedOnly, but for a login that was created for a sign-up form. The website was closed meanwhile, or Chrome access was locked."
+  },
+  "chromeNewLoginFor": "Save a new login",
+  "@chromeNewLoginFor": {
+    "description": "Title above the address of a website with a sign-up form in Chrome. Below it are the fields for the new login."
+  },
+  "chromeNewLoginFromPage": "Taken from the page",
+  "@chromeNewLoginFromPage": {
+    "description": "Below the username of a new login, if it comes from the website in Chrome and can’t be changed here. The person entered it there, or the website already knows it."
+  },
+  "chromeNewLoginTooShort": "{count, plural, =1{This website needs at least 1 character.} other{This website needs at least {count} characters.}}",
+  "@chromeNewLoginTooShort": {
+    "description": "Error below the password of a new login",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chromeNewLoginTooLong": "{count, plural, =1{This website takes only 1 character.} other{This website takes at most {count} characters.}}",
+  "@chromeNewLoginTooLong": {
+    "description": "Error below the password of a new login",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chromeNewLoginExists": "AuthPass already has a login with this username for this website, so it doesn’t save another one. You can find it in AuthPass, to copy or change its password.",
+  "@chromeNewLoginExists": {
+    "description": "Below the username of a new login for a website in Chrome. Above the title of the login that is already saved, and the name of its vault."
+  },
+  "chromeNewLoginNoVault": "AuthPass can’t save a login in any vault that Chrome can use. A vault may have unsaved changes or be read-only.",
+  "@chromeNewLoginNoVault": {
+    "description": "Instead of the fields for a new login for a sign-up form in Chrome"
+  },
   "chromeElsewhere": "{username} isn’t saved for this website. Compare the addresses and only continue if you trust this one.",
   "@chromeElsewhere": {
     "description": "Chrome account chooser: warning before filling a login that is saved for a different website or for none",
@@ -618,6 +656,24 @@
   "chromeFillReason": "fill a login on {origin}",
   "@chromeFillReason": {
     "description": "Device verification for a Chrome fill for fill reason",
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeRememberReason": "fill in and remember {origin}",
+  "@chromeRememberReason": {
+    "description": "Device verification before a login is filled in Chrome and the website is added to that login. Like chromeFillReason.",
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      }
+    }
+  },
+  "chromeSaveReason": "save a new login for {origin}",
+  "@chromeSaveReason": {
+    "description": "Device verification before a new login for a website in Chrome is saved. Like chromeFillReason.",
     "placeholders": {
       "origin": {
         "type": "String"
@@ -2921,6 +2977,608 @@
   "@entryVault": {
     "description": "Label before the name of the vault which an entry is in."
   },
+  "earlierPassword": "{count, plural, =1{Earlier password} other{{count} earlier passwords}}",
+  "@earlierPassword": {
+    "description": "Below the password of an entry. A tap shows the passwords which it had before.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "earlierUserName": "{count, plural, =1{Earlier user name} other{{count} earlier user names}}",
+  "@earlierUserName": {
+    "description": "Below the password of an entry. A tap shows the user names which it had before.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "earlierCode": "{count, plural, =1{Earlier one-time code (TOTP)} other{{count} earlier one-time codes (TOTP)}}",
+  "@earlierCode": {
+    "description": "In an entry whose one-time code was set up again or removed. A tap shows when that was, but not the old code.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "earlierPasskey": "{count, plural, =1{Earlier passkey} other{{count} earlier passkeys}}",
+  "@earlierPasskey": {
+    "description": "In an entry whose passkey was replaced or removed. A tap shows the passkeys which it had before.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "earlierValue": "{count, plural, =1{Earlier value} other{{count} earlier values}}",
+  "@earlierValue": {
+    "description": "Right below a field of an entry, for example the notes. A tap shows what was in there before.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "earlierRemoved": "{field}, removed",
+  "@earlierRemoved": {
+    "description": "In place of a field which an entry has no more. A tap shows what was in there before.",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "example": "Support PIN"
+      }
+    }
+  },
+  "earlierMore": "{count} more",
+  "@earlierMore": {
+    "description": "Below the last password which an entry had before. A tap shows the ones before that.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "earlierLess": "Show less",
+  "@earlierLess": {
+    "description": "Hides the passwords again which earlierMore showed."
+  },
+  "earlierUntil": "Until {time}",
+  "@earlierUntil": {
+    "description": "Above a value which an entry had before.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "timeToday, timeYesterday or a date",
+        "example": "today, 08:47"
+      }
+    }
+  },
+  "earlierPasswordUntil": "Password until {time}",
+  "@earlierPasswordUntil": {
+    "description": "Above the last password of an entry, right below the current one, if it was changed in the last few days.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "timeToday, timeYesterday or a date",
+        "example": "today, 08:47"
+      }
+    }
+  },
+  "entryCodeTotp": "One-time code (TOTP)",
+  "@entryCodeTotp": {
+    "description": "Full name of the one-time code of an entry, in its history."
+  },
+  "entryPartNone": "None",
+  "@entryPartNone": {
+    "description": "In place of a value which an entry didn’t have at that time, for example below “Password” and “Before”."
+  },
+  "entryVersions": "{count, plural, =1{1 earlier version} other{{count} earlier versions}}",
+  "@entryVersions": {
+    "description": "At the end of an entry, below when it was changed. A tap shows its history.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "entryChangedAt": "Changed {time}",
+  "@entryChangedAt": {
+    "description": "At the end of an entry. A tap shows its history.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "timeToday, timeYesterday or a date with the time",
+        "example": "today, 08:47"
+      }
+    }
+  },
+  "historyTitle": "History",
+  "@historyTitle": {
+    "description": "Leads to what happened in a vault: which entries were changed, added, moved or deleted, and when."
+  },
+  "historyHint": "See what changed, and use old passwords again",
+  "@historyHint": {
+    "description": "Below historyTitle on the page about a vault."
+  },
+  "historySearch": "Find in the history",
+  "@historySearch": {
+    "description": "In the empty search field above the history of a vault."
+  },
+  "historyEmpty": "What you change from now on shows up here.",
+  "@historyEmpty": {
+    "description": "In the history of a vault or of an entry in which nothing happened yet."
+  },
+  "historyNothingFound": "Nothing in the history fits your search.",
+  "@historyNothingFound": {
+    "description": "In place of the history, if the search finds nothing."
+  },
+  "historyChoose": "Choose a change",
+  "@historyChoose": {
+    "description": "Beside the history of a vault, until somebody opens a change in it."
+  },
+  "historyEndVersions": "Each entry keeps its last {count, plural, =1{version} other{{count} versions}}. Older changes and some moves are missing here.",
+  "@historyEndVersions": {
+    "description": "Below the history of a vault or of an entry.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historyEnd": "Some earlier moves are missing here.",
+  "@historyEnd": {
+    "description": "Below the history of a vault which keeps all versions of its entries."
+  },
+  "historyPartsChanged": "{names} changed",
+  "@historyPartsChanged": {
+    "description": "What happened to an entry. The names are what the app or the user calls the values, so they can stand anywhere in a sentence, but can’t be declined.",
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Password, User"
+      }
+    }
+  },
+  "historyPartsAdded": "{names} added",
+  "@historyPartsAdded": {
+    "description": "Like historyPartsChanged, if the entry had none of these values before.",
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Passkey"
+      }
+    }
+  },
+  "historyPartsRemoved": "{names} removed",
+  "@historyPartsRemoved": {
+    "description": "Like historyPartsChanged, if the entry has none of these values any more.",
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Passkey"
+      }
+    }
+  },
+  "historyPartsMore": "{names} and {count} more",
+  "@historyPartsMore": {
+    "description": "The names in historyPartsChanged, if there are many.",
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Password, User"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historyNewEntry": "New entry",
+  "@historyNewEntry": {
+    "description": "In the history, below the title of an entry: when it was added."
+  },
+  "historyAdded": "Added",
+  "@historyAdded": {
+    "description": "In the history, below how many entries were added at the same time, for example by an import."
+  },
+  "historyTrashed": "Put in the trash",
+  "@historyTrashed": {
+    "description": "In the history, below the name of an entry or group: what happened to it."
+  },
+  "historyRestored": "Taken out of the trash",
+  "@historyRestored": {
+    "description": "In the history, below the name of an entry or group: what happened to it."
+  },
+  "historyMoved": "Moved from {from} to {to}",
+  "@historyMoved": {
+    "description": "In the history, below the name of an entry or group. Both are the names of groups.",
+    "placeholders": {
+      "from": {
+        "type": "String",
+        "example": "Work"
+      },
+      "to": {
+        "type": "String",
+        "example": "Family"
+      }
+    }
+  },
+  "historyMovedTo": "Moved to {to}",
+  "@historyMovedTo": {
+    "description": "Like historyMoved, if nobody knows from where.",
+    "placeholders": {
+      "to": {
+        "type": "String",
+        "example": "Family"
+      }
+    }
+  },
+  "historyDeletedCount": "{count, plural, =1{1 entry or group} other{{count} entries or groups}}",
+  "@historyDeletedCount": {
+    "description": "In the history, above historyDeleted. The vault doesn’t say which.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "historyDeleted": "Deleted for good",
+  "@historyDeleted": {
+    "description": "In the history, below how many entries and groups were deleted from the trash."
+  },
+  "historyDeletedHint": "Nothing is left of them in this vault. It only says when it happened.",
+  "@historyDeletedHint": {
+    "description": "Explains what was deleted from the trash."
+  },
+  "historyMasterPassword": "Master password",
+  "@historyMasterPassword": {
+    "description": "In the history, above historyMasterPasswordChanged."
+  },
+  "historyMasterPasswordChanged": "Changed",
+  "@historyMasterPasswordChanged": {
+    "description": "In the history, below “Master password”. A key file or the encryption can have changed instead."
+  },
+  "historyMasterPasswordHint": "Older copies of this vault still open only with the master password from before.",
+  "@historyMasterPasswordHint": {
+    "description": "Explains what it means that the master password was changed."
+  },
+  "historyBefore": "Before",
+  "@historyBefore": {
+    "description": "Above the value which an entry had before a change."
+  },
+  "historyAfter": "After",
+  "@historyAfter": {
+    "description": "Above the value which an entry got with a change."
+  },
+  "historyAfterCurrent": "After, still in use",
+  "@historyAfterCurrent": {
+    "description": "Like historyAfter, if the entry still has this value."
+  },
+  "historyUseOldPassword": "Use the old password again",
+  "@historyUseOldPassword": {
+    "description": "Button below an earlier password of an entry. Replaces the current one with it."
+  },
+  "historyUseOldCode": "Use the old setup again",
+  "@historyUseOldCode": {
+    "description": "Button below an earlier one-time code of an entry. Replaces the current one with it."
+  },
+  "historyUseOldPasskey": "Bring the passkey back",
+  "@historyUseOldPasskey": {
+    "description": "Button below an earlier passkey of an entry. Replaces the current one with it."
+  },
+  "historyUseOldValue": "Use the old value again",
+  "@historyUseOldValue": {
+    "description": "Button below an earlier value of an entry, for example its notes. Replaces the current one with it."
+  },
+  "historyOldKeyHint": "Works as long as the website still knows it.",
+  "@historyOldKeyHint": {
+    "description": "Below historyUseOldCode and historyUseOldPasskey."
+  },
+  "rollbackAction": "Take the whole vault back to before this",
+  "@rollbackAction": {
+    "description": "Button below something which happened in the vault. Leads to rollbackTitle."
+  },
+  "rollbackActionHint": "You see first what that changes.",
+  "@rollbackActionHint": {
+    "description": "Below rollbackAction."
+  },
+  "rollbackTitle": "Go back to before {time}?",
+  "@rollbackTitle": {
+    "description": "Above a list of what changes if the whole vault becomes as it was at that time.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "timeToday, timeYesterday or a date with the time",
+        "example": "yesterday, 18:30"
+      }
+    }
+  },
+  "rollbackConfirm": "Go back",
+  "@rollbackConfirm": {
+    "description": "Button below rollbackTitle. Makes the whole vault as it was then."
+  },
+  "rollbackDone": "The vault went back to before {time}",
+  "@rollbackDone": {
+    "description": "Message after rollbackConfirm, with a button to undo it.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "timeToday, timeYesterday or a date with the time",
+        "example": "yesterday, 18:30"
+      }
+    }
+  },
+  "rollbackDonePartly": "The vault went back to before {time}, but some things stay as they are now",
+  "@rollbackDonePartly": {
+    "description": "Message after rollbackConfirm in place of rollbackDone, if something had to stay as it is. With a button to undo it.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "timeToday, timeYesterday or a date with the time",
+        "example": "yesterday, 18:30"
+      }
+    }
+  },
+  "rollbackUnplaced": "The vault doesn’t know in which group this was, so it stays where it is: {what}",
+  "@rollbackUnplaced": {
+    "description": "Below what changes if the vault goes back.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "A number of entries and groups",
+        "example": "2 entries"
+      }
+    }
+  },
+  "rollbackKept": "This was added later, but stays because something older is in it: {what}",
+  "@rollbackKept": {
+    "description": "Below what changes if the vault goes back. Only about groups.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "contentsGroups",
+        "example": "1 group"
+      }
+    }
+  },
+  "rollbackOutside": "This may have been in the trash then, but stays where it is: {what}",
+  "@rollbackOutside": {
+    "description": "Below what changes if the vault goes back. Going back never puts older entries and groups in the trash.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "A number of entries and groups",
+        "example": "2 entries"
+      }
+    }
+  },
+  "rollbackChanged": "The vault has changed in the meantime. This is what goes back now.",
+  "@rollbackChanged": {
+    "description": "Above what changes if the vault goes back. The user already agreed, but for example another device changed something just then, so AuthPass asks again."
+  },
+  "rollbackRestored": "Out of the trash: {what}",
+  "@rollbackRestored": {
+    "description": "Heading above what comes out of the trash if the vault goes back.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "contentsEntries, contentsGroups or contentsBoth",
+        "example": "3 entries"
+      }
+    }
+  },
+  "rollbackValues": "Older values: {what}",
+  "@rollbackValues": {
+    "description": "Heading above the entries which get older values, for example a password, if the vault goes back.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "contentsEntries",
+        "example": "3 entries"
+      }
+    }
+  },
+  "rollbackMoved": "Move back: {what}",
+  "@rollbackMoved": {
+    "description": "Heading above what goes back to another group if the vault goes back.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "contentsEntries, contentsGroups or contentsBoth",
+        "example": "3 entries"
+      }
+    }
+  },
+  "rollbackTrashed": "Into the trash: {what}",
+  "@rollbackTrashed": {
+    "description": "Heading above what goes to the trash if the vault goes back, because it was added later.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "contentsEntries, contentsGroups or contentsBoth",
+        "example": "3 entries"
+      }
+    }
+  },
+  "rollbackLosesPasskey": "{name} loses its passkey. The history keeps it.",
+  "@rollbackLosesPasskey": {
+    "description": "Warning before the vault goes back.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Title of an entry",
+        "example": "Shop"
+      }
+    }
+  },
+  "rollbackOlderPasskey": "{name} gets an older passkey. It may not work any more.",
+  "@rollbackOlderPasskey": {
+    "description": "Warning before the vault goes back.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Title of an entry",
+        "example": "Shop"
+      }
+    }
+  },
+  "rollbackLosesCode": "{name} loses its one-time code (TOTP). The history keeps it.",
+  "@rollbackLosesCode": {
+    "description": "Warning before the vault goes back.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Title of an entry",
+        "example": "Shop"
+      }
+    }
+  },
+  "rollbackOlderCode": "{name} gets an older one-time code (TOTP). It may not work any more.",
+  "@rollbackOlderCode": {
+    "description": "Warning before the vault goes back.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Title of an entry",
+        "example": "Shop"
+      }
+    }
+  },
+  "rollbackUnknown": "{count, plural, =1{1 entry stays as it is, because its version from then is gone.} other{{count} entries stay as they are, because their versions from then are gone.}}",
+  "@rollbackUnknown": {
+    "description": "Below what changes if the vault goes back.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rollbackDeletedForGood": "{count, plural, =1{1 entry or group which was deleted for good since then stays deleted.} other{{count} entries or groups which were deleted for good since then stay deleted.}}",
+  "@rollbackDeletedForGood": {
+    "description": "Below what changes if the vault goes back.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rollbackMasterPassword": "The master password stays the current one.",
+  "@rollbackMasterPassword": {
+    "description": "Below what changes if the vault goes back, if the master password was changed since then."
+  },
+  "rollbackLosesPasskeyForGood": "{name} loses its passkey for good.",
+  "@rollbackLosesPasskeyForGood": {
+    "description": "Warning before the vault goes back, if it keeps no older versions of entries.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Title of an entry",
+        "example": "Shop"
+      }
+    }
+  },
+  "rollbackLosesCodeForGood": "{name} loses its one-time code (TOTP) for good.",
+  "@rollbackLosesCodeForGood": {
+    "description": "Warning before the vault goes back, if it keeps no older versions of entries.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Title of an entry",
+        "example": "Shop"
+      }
+    }
+  },
+  "rollbackNoVersions": "This vault keeps no older versions. You can undo this only until you lock it.",
+  "@rollbackNoVersions": {
+    "description": "Below what changes if the vault goes back, in place of rollbackNothingLost."
+  },
+  "rollbackNothingLost": "What you have today stays in the history or in the trash, and you can undo this.",
+  "@rollbackNothingLost": {
+    "description": "Below what changes if the vault goes back."
+  },
+  "historyMoveBack": "Move back to {group}",
+  "@historyMoveBack": {
+    "description": "Button in the history. Moves an entry or group back to where it was.",
+    "placeholders": {
+      "group": {
+        "type": "String",
+        "example": "Work"
+      }
+    }
+  },
+  "timeToday": "today, {time}",
+  "@timeToday": {
+    "description": "Within a sentence, for example “Until today, 08:47”.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "08:47"
+      }
+    }
+  },
+  "timeYesterday": "yesterday, {time}",
+  "@timeYesterday": {
+    "description": "Within a sentence, for example “Until yesterday, 21:05”.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "21:05"
+      }
+    }
+  },
+  "earlierCodeSince": "Set up {time}",
+  "@earlierCodeSince": {
+    "description": "In place of an earlier one-time code of an entry, as the code itself changes all the time.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "timeToday, timeYesterday or a date",
+        "example": "11 May 2026"
+      }
+    }
+  },
+  "earlierCodeSetup": "An earlier setup",
+  "@earlierCodeSetup": {
+    "description": "In place of an earlier one-time code of an entry, if nobody knows when it was set up."
+  },
+  "earlierUseAgain": "Use again",
+  "@earlierUseAgain": {
+    "description": "Button beside a value which an entry had before. Replaces the current value with it."
+  },
+  "earlierPasswordBack": "The old password is back",
+  "@earlierPasswordBack": {
+    "description": "Message after an earlier password of an entry replaced the current one."
+  },
+  "earlierCodeBack": "The old one-time code (TOTP) is back",
+  "@earlierCodeBack": {
+    "description": "Message after an earlier setup of the one-time code of an entry replaced the current one."
+  },
+  "earlierPasskeyBack": "The passkey is back",
+  "@earlierPasskeyBack": {
+    "description": "Message after an entry got a passkey again which it had before."
+  },
+  "earlierValueBack": "“{field}” has its old value again",
+  "@earlierValueBack": {
+    "description": "Message after an earlier value of a field of an entry replaced the current one.",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "example": "Support PIN"
+      }
+    }
+  },
+  "earlierAttachmentBack": "“{name}” is attached again",
+  "@earlierAttachmentBack": {
+    "description": "Message after an entry got a file again which was attached to it before.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "ticket.pdf"
+      }
+    }
+  },
   "entryChanged": "Changed",
   "@entryChanged": {
     "description": "Label before the date and time of the last change of an entry."
@@ -4414,6 +5072,26 @@
   "@offlineEditing": {
     "description": "Short message after the button offlineRetry. The current version would replace what somebody is typing."
   },
+  "vaultChangedElsewhere": "“{name}” was changed elsewhere and is up to date now.",
+  "@vaultChangedElsewhere": {
+    "description": "Short message while a vault is open. Another device, person or app saved it, and AuthPass has just loaded the new version by itself.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Family"
+      }
+    }
+  },
+  "vaultChangedElsewhereUnsaved": "“{name}” was changed elsewhere and is up to date now. Your own changes are still there, but not saved yet.",
+  "@vaultChangedElsewhereUnsaved": {
+    "description": "Like vaultChangedElsewhere, if the user has changes in this vault which are not saved yet. AuthPass keeps them together with the new version.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Family"
+      }
+    }
+  },
   "offlineStill": "Still no connection.",
   "@offlineStill": {
     "description": "Short message after the button offlineRetry."
@@ -4445,6 +5123,96 @@
   "offlineServerStill": "The problem is still there.",
   "@offlineServerStill": {
     "description": "Short message after the button offlineRetry, if the paragraph above starts with offlineServerTrouble."
+  },
+  "cloudOtherAccountTitle": "This vault is in another account",
+  "@cloudOtherAccountTitle": {
+    "description": "Title of the page if somebody opens a vault which is in another account at AuthPass Cloud than the one which is signed in."
+  },
+  "cloudOtherAccountOwner": "It belongs to the account last known as {owner}.",
+  "@cloudOtherAccountOwner": {
+    "description": "Below cloudOtherAccountTitle. The address of an account can change.",
+    "placeholders": {
+      "owner": {
+        "type": "String",
+        "example": "sam@example.org"
+      }
+    }
+  },
+  "cloudOtherAccountUnknownTitle": "This vault is not in your account",
+  "@cloudOtherAccountUnknownTitle": {
+    "description": "Title of the page if the account at AuthPass Cloud doesn’t have a vault, and AuthPass doesn’t know whose it is."
+  },
+  "cloudOtherAccountUnknown": "Another account can have it, or somebody deleted it.",
+  "@cloudOtherAccountUnknown": {
+    "description": "Below cloudOtherAccountUnknownTitle."
+  },
+  "cloudOtherAccountGoneTitle": "This vault is no longer in {storage}",
+  "@cloudOtherAccountGoneTitle": {
+    "description": "Title of the page if the account had the vault before.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "example": "AuthPass Cloud"
+      }
+    }
+  },
+  "cloudOtherAccountGone": "It was in your account, so somebody probably deleted it there.",
+  "@cloudOtherAccountGone": {
+    "description": "Below cloudOtherAccountGoneTitle."
+  },
+  "cloudOtherAccountSignedInAs": "You are signed in as {account}.",
+  "@cloudOtherAccountSignedInAs": {
+    "description": "Sentence after cloudOtherAccountOwner, cloudOtherAccountUnknown or cloudOtherAccountGone.",
+    "placeholders": {
+      "account": {
+        "type": "String",
+        "example": "alex@example.com"
+      }
+    }
+  },
+  "cloudOtherAccountNotSaved": "Your change was not saved.",
+  "@cloudOtherAccountNotSaved": {
+    "description": "Last sentence on the page if somebody just tried to save the vault. Depending on the change, it stays in the open vault or was undone."
+  },
+  "cloudOtherAccountSignIn": "Sign in to another account",
+  "@cloudOtherAccountSignIn": {
+    "description": "Button on the page if AuthPass doesn’t know whose vault it is."
+  },
+  "cloudOtherAccountSignInAs": "Sign in as {owner}",
+  "@cloudOtherAccountSignInAs": {
+    "description": "Button which leads to signing in to the account of the vault.",
+    "placeholders": {
+      "owner": {
+        "type": "String",
+        "example": "sam@example.org"
+      }
+    }
+  },
+  "cloudOtherAccountOpenCopy": "Open the copy on this device",
+  "@cloudOtherAccountOpenCopy": {
+    "description": "Button which opens the vault as it was when AuthPass loaded it last."
+  },
+  "cloudOtherAccountKeepCopy": "Keep using the copy",
+  "@cloudOtherAccountKeepCopy": {
+    "description": "Button which closes the page, because the copy on this device is open already."
+  },
+  "offlineOtherAccount": "Your account at {storage} doesn’t have this vault.",
+  "@offlineOtherAccount": {
+    "description": "First sentence of a notice above the logins. The other ones say how old the copy is.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "example": "AuthPass Cloud"
+      }
+    }
+  },
+  "offlineOtherAccountSaving": "Changes can’t be saved there now.",
+  "@offlineOtherAccountSaving": {
+    "description": "Last sentence of the notice with offlineOtherAccount."
+  },
+  "offlineOtherAccountButton": "What to do",
+  "@offlineOtherAccountButton": {
+    "description": "Button of the notice with offlineOtherAccount. It opens a page which explains it."
   },
   "offlineSignedOut": "You are not signed in to {storage}.",
   "@offlineSignedOut": {
@@ -5098,6 +5866,339 @@
   "preferenceAuthPassCloudAttachmentSubtitle": "Encrypted and separate from the vault, so it stays small. Only for vaults in AuthPass Cloud. Attachments you already have stay where they are.",
   "@preferenceAuthPassCloudAttachmentSubtitle": {
     "description": "Below preferenceAuthPassCloudAttachmentTitle."
+  },
+  "cloudAttachmentsTitle": "Attachments in AuthPass Cloud",
+  "@cloudAttachmentsTitle": {
+    "description": "Leads to a page in the settings, which has the title cloudAttachmentsPageTitle. It lists the files which somebody has attached to entries and which AuthPass Cloud stores, and lets them delete those they no longer need."
+  },
+  "cloudAttachmentsPageTitle": "Cloud attachments",
+  "@cloudAttachmentsPageTitle": {
+    "description": "Title above the page to which cloudAttachmentsTitle leads. Has to be short, or else it is cut off on a phone."
+  },
+  "cloudAttachmentsSubtitle": "See what is there, and delete what you no longer need",
+  "@cloudAttachmentsSubtitle": {
+    "description": "Below cloudAttachmentsTitle, where the settings lead to the page."
+  },
+  "cloudAttachmentsSum": "{count, plural, =1{1 file} other{{count} files}}, {size}",
+  "@cloudAttachmentsSum": {
+    "description": "On the page cloudAttachmentsTitle. How many files there are and how large they are together.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      },
+      "size": {
+        "type": "String",
+        "example": "31.2 MB"
+      }
+    }
+  },
+  "cloudAttachmentsEncrypted": "Encrypted: AuthPass Cloud knows neither their names nor what is in them.",
+  "@cloudAttachmentsEncrypted": {
+    "description": "On the page cloudAttachmentsTitle. Below cloudAttachmentsSum. “Their” are the files."
+  },
+  "cloudAttachmentsOldNames": "Encrypted: AuthPass Cloud can’t see what is in them. It still has {count, plural, =1{the name of 1 older file} other{the names of {count} older files}}, and forgets each one once it is saved in its vault.",
+  "@cloudAttachmentsOldNames": {
+    "description": "In place of cloudAttachmentsEncrypted, as long as AuthPass Cloud has names which older versions of AuthPass have sent. AuthPass moves them into the vaults.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudAttachmentsEmpty": "There are no attachments in AuthPass Cloud. When you add one to an entry, it shows up here.",
+  "@cloudAttachmentsEmpty": {
+    "description": "On the page cloudAttachmentsTitle. Shown if there is nothing to list."
+  },
+  "cloudAttachmentsOffline": "There is no connection to AuthPass Cloud. These are the attachments your open vaults know. You can delete files once you are connected again.",
+  "@cloudAttachmentsOffline": {
+    "description": "On the page cloudAttachmentsTitle. Above the list, which then only has what the vaults know."
+  },
+  "cloudAttachmentsSignedOut": "Sign in to AuthPass Cloud to see your attachments there.",
+  "@cloudAttachmentsSignedOut": {
+    "description": "On the page cloudAttachmentsTitle. Shown instead of the list, with the button saveSignInButton."
+  },
+  "cloudAttachmentsFailed": "The list couldn’t be loaded.",
+  "@cloudAttachmentsFailed": {
+    "description": "On the page cloudAttachmentsTitle. Shown instead of the list after an unexpected problem, with the button cloudAttachmentsRetry."
+  },
+  "cloudAttachmentsRetry": "Try again",
+  "@cloudAttachmentsRetry": {
+    "description": "On the page cloudAttachmentsTitle. Button which loads the list again."
+  },
+  "cloudAttachmentsUnused": "Not used any more",
+  "@cloudAttachmentsUnused": {
+    "description": "On the page cloudAttachmentsTitle. Heading above files which can be deleted. cloudAttachmentsUnusedText explains it."
+  },
+  "cloudAttachmentsUnusedText": "No open vault has them any more, and AuthPass Cloud knows no other vault which does.",
+  "@cloudAttachmentsUnusedText": {
+    "description": "On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsUnused."
+  },
+  "cloudAttachmentsDeleteAll": "{count, plural, =1{Delete it} =2{Delete both} other{Delete all {count}}}",
+  "@cloudAttachmentsDeleteAll": {
+    "description": "On the page cloudAttachmentsTitle. Button beside the heading cloudAttachmentsUnused. Leads to the dialog cloudAttachmentsDeleteTitle.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "cloudAttachmentsEarlier": "Only in earlier versions",
+  "@cloudAttachmentsEarlier": {
+    "description": "On the page cloudAttachmentsTitle. Heading above files which are only in the history of an entry. cloudAttachmentsEarlierText explains it."
+  },
+  "cloudAttachmentsEarlierText": "They were removed from the entry, but its history can still bring them back.",
+  "@cloudAttachmentsEarlierText": {
+    "description": "On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsEarlier."
+  },
+  "cloudAttachmentsChoose": "Choose",
+  "@cloudAttachmentsChoose": {
+    "description": "On the page cloudAttachmentsTitle. Button beside the heading cloudAttachmentsEarlier. Leads to a dialog to choose what to delete."
+  },
+  "cloudAttachmentsInUse": "In use",
+  "@cloudAttachmentsInUse": {
+    "description": "On the page cloudAttachmentsTitle. Heading above files which an entry has."
+  },
+  "cloudAttachmentsClosed": "From vaults which are not open",
+  "@cloudAttachmentsClosed": {
+    "description": "On the page cloudAttachmentsTitle. Heading above a list of vaults, with the number of files in each."
+  },
+  "cloudAttachmentsClosedText": "Open the vault to see their names, and which of them it still uses.",
+  "@cloudAttachmentsClosedText": {
+    "description": "On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsClosed. “Their” are the files."
+  },
+  "cloudAttachmentsOtherVault": "A vault which this device doesn’t know",
+  "@cloudAttachmentsOtherVault": {
+    "description": "On the page cloudAttachmentsTitle. Instead of the name of a vault, below the heading cloudAttachmentsClosed. For example, somebody else has shared the vault, and this device doesn’t know it any more."
+  },
+  "cloudAttachmentsOpenVault": "Open vault",
+  "@cloudAttachmentsOpenVault": {
+    "description": "On the page cloudAttachmentsTitle. Button beside a vault below the heading cloudAttachmentsClosed."
+  },
+  "cloudAttachmentsUnknown": "Not in your open vaults",
+  "@cloudAttachmentsUnknown": {
+    "description": "On the page cloudAttachmentsTitle. Heading above files which none of the open vaults knows. cloudAttachmentsUnknownText explains it."
+  },
+  "cloudAttachmentsUnknownText": "Maybe a vault outside of AuthPass Cloud still uses them, for example one on a computer.",
+  "@cloudAttachmentsUnknownText": {
+    "description": "On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsUnknown, and in the dialog about such a file."
+  },
+  "cloudAttachmentsUnknownFile": "Unknown file",
+  "@cloudAttachmentsUnknownFile": {
+    "description": "On the page cloudAttachmentsTitle. Instead of the name of a file."
+  },
+  "cloudAttachmentsDeletedTitle": "Deleted",
+  "@cloudAttachmentsDeletedTitle": {
+    "description": "On the page cloudAttachmentsTitle. Leads to the files which were deleted and can still be brought back."
+  },
+  "cloudAttachmentsDeletedText": "{count, plural, =1{1 file} other{{count} files}}, kept for 30 days",
+  "@cloudAttachmentsDeletedText": {
+    "description": "On the page cloudAttachmentsTitle. Below cloudAttachmentsDeletedTitle.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "cloudAttachmentsGoneOn": "Gone on {date}",
+  "@cloudAttachmentsGoneOn": {
+    "description": "On the page cloudAttachmentsTitle. Below a deleted file. From this day on, nobody can bring it back.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "Jan 27, 2027"
+      }
+    }
+  },
+  "cloudAttachmentsRestore": "Bring back",
+  "@cloudAttachmentsRestore": {
+    "description": "On the page cloudAttachmentsTitle. Button beside a deleted file."
+  },
+  "cloudAttachmentsRestored": "{count, plural, =1{The file is back} other{{count} files are back}}",
+  "@cloudAttachmentsRestored": {
+    "description": "On the page cloudAttachmentsTitle. Short message after bringing back deleted files.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "cloudAttachmentsDeleted": "{count, plural, =1{1 file deleted} other{{count} files deleted}}",
+  "@cloudAttachmentsDeleted": {
+    "description": "On the page cloudAttachmentsTitle. Short message after deleting files, with the button undoButtonLabel.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "cloudAttachmentsStillNeeded": "{count, plural, =1{1 file wasn’t deleted} other{{count} files weren’t deleted}}, because a vault might still need it",
+  "@cloudAttachmentsStillNeeded": {
+    "description": "On the page cloudAttachmentsTitle. Short message after deleting files.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "cloudAttachmentsEarlierOf": "Earlier version of {entry}",
+  "@cloudAttachmentsEarlierOf": {
+    "description": "On the page cloudAttachmentsTitle. Below the name of a file which only the history of an entry has.",
+    "placeholders": {
+      "entry": {
+        "type": "String",
+        "example": "Passport"
+      }
+    }
+  },
+  "cloudAttachmentsWasIn": "Was in {entry}",
+  "@cloudAttachmentsWasIn": {
+    "description": "On the page cloudAttachmentsTitle. Below the name of a file which no entry has any more.",
+    "placeholders": {
+      "entry": {
+        "type": "String",
+        "example": "Passport"
+      }
+    }
+  },
+  "cloudAttachmentsInfoInUse": "The entry “{entry}” has this file. To delete it, remove it from the entry first.",
+  "@cloudAttachmentsInfoInUse": {
+    "description": "On the page cloudAttachmentsTitle. In the dialog about a file.",
+    "placeholders": {
+      "entry": {
+        "type": "String",
+        "example": "Passport"
+      }
+    }
+  },
+  "cloudAttachmentsInfoNotSaved": "It was removed from the entry “{entry}”, but the vault isn’t saved yet.",
+  "@cloudAttachmentsInfoNotSaved": {
+    "description": "About a file in AuthPass Cloud, in place of cloudAttachmentsInfoInUse: the vault as it is stored still has it in the entry, so it can't be deleted yet.",
+    "placeholders": {
+      "entry": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAttachmentsInfoEarlier": "It was removed from the entry “{entry}”. An earlier version of the entry still has it.",
+  "@cloudAttachmentsInfoEarlier": {
+    "description": "On the page cloudAttachmentsTitle. In the dialog about a file.",
+    "placeholders": {
+      "entry": {
+        "type": "String",
+        "example": "Passport"
+      }
+    }
+  },
+  "cloudAttachmentsInfoUnused": "It was in the entry “{entry}”. No open vault has it any more.",
+  "@cloudAttachmentsInfoUnused": {
+    "description": "On the page cloudAttachmentsTitle. In the dialog about a file.",
+    "placeholders": {
+      "entry": {
+        "type": "String",
+        "example": "Passport"
+      }
+    }
+  },
+  "cloudAttachmentsInfoNoEntry": "No open vault has it any more. Nothing tells in which entry it was.",
+  "@cloudAttachmentsInfoNoEntry": {
+    "description": "About a file in AuthPass Cloud, in place of cloudAttachmentsInfoUnused, if the vault only knows its name."
+  },
+  "cloudAttachmentsInfoUnknown": "None of your open vaults knows this file. Maybe a vault outside of AuthPass Cloud still uses it, for example one on a computer.",
+  "@cloudAttachmentsInfoUnknown": {
+    "description": "About a file in AuthPass Cloud from the section cloudAttachmentsUnknown."
+  },
+  "cloudAttachmentsInfoSavedState": "AuthPass Cloud keeps an earlier state of the vault which still has this file.",
+  "@cloudAttachmentsInfoSavedState": {
+    "description": "On the page cloudAttachmentsTitle. In the dialog about a file. AuthPass Cloud keeps some of the versions of a vault which were saved before."
+  },
+  "cloudAttachmentsInfoNotYet": "It can’t be deleted yet. Either it was added less than a day ago, or AuthPass Cloud doesn’t know yet whether a vault still needs it. It knows once you have saved your vaults with the current version of AuthPass.",
+  "@cloudAttachmentsInfoNotYet": {
+    "description": "On the page cloudAttachmentsTitle. In the dialog about a file, instead of a button to delete it."
+  },
+  "cloudAttachmentsSize": "Size",
+  "@cloudAttachmentsSize": {
+    "description": "On the page cloudAttachmentsTitle. Label above the size of a file in AuthPass Cloud."
+  },
+  "cloudAttachmentsAdded": "Added",
+  "@cloudAttachmentsAdded": {
+    "description": "On the page cloudAttachmentsTitle. Label above the day on which the file was added."
+  },
+  "cloudAttachmentsSeen": "Last seen in a vault",
+  "@cloudAttachmentsSeen": {
+    "description": "On the page cloudAttachmentsTitle. Label above the day on which AuthPass last found the file in a vault."
+  },
+  "cloudAttachmentsShowEntry": "Show entry",
+  "@cloudAttachmentsShowEntry": {
+    "description": "On the page cloudAttachmentsTitle. Button in the dialog about a file. Leads to the entry which has it."
+  },
+  "cloudAttachmentsDeleteTitle": "{count, plural, =1{Delete the attachment?} other{Delete attachments?}}",
+  "@cloudAttachmentsDeleteTitle": {
+    "description": "On the page cloudAttachmentsTitle. Title of the dialog before files are deleted. With several files, somebody can choose some of them.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "cloudAttachmentsDeleteEarlier": "Earlier versions of “{entry}” still show its name, but can no longer open it.",
+  "@cloudAttachmentsDeleteEarlier": {
+    "description": "On the page cloudAttachmentsTitle. In the dialog cloudAttachmentsDeleteTitle.",
+    "placeholders": {
+      "entry": {
+        "type": "String",
+        "example": "Passport"
+      }
+    }
+  },
+  "cloudAttachmentsDeleteUnused": "If another vault or an older copy of yours still has it, it can no longer open the file.",
+  "@cloudAttachmentsDeleteUnused": {
+    "description": "On the page cloudAttachmentsTitle. In the dialog cloudAttachmentsDeleteTitle."
+  },
+  "cloudAttachmentsDeleteUnknown": "If a vault somewhere else still has it, that vault can no longer open the file.",
+  "@cloudAttachmentsDeleteUnknown": {
+    "description": "On the page cloudAttachmentsTitle. In the dialog cloudAttachmentsDeleteTitle, for a file which no open vault knows."
+  },
+  "cloudAttachmentsDeleteUntil": "You can bring back what you delete until {date}. If another vault still uses a file, open that vault before then, and AuthPass brings the file back.",
+  "@cloudAttachmentsDeleteUntil": {
+    "description": "On the page cloudAttachmentsTitle. In the dialog cloudAttachmentsDeleteTitle.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "Jan 27, 2027"
+      }
+    }
+  },
+  "sizeKilobytes": "{size} KB",
+  "@sizeKilobytes": {
+    "description": "The size of a file in kilobytes.",
+    "placeholders": {
+      "size": {
+        "type": "int",
+        "format": "decimalPattern",
+        "example": "340"
+      }
+    }
+  },
+  "sizeMegabytes": "{size} MB",
+  "@sizeMegabytes": {
+    "description": "The size of a file in megabytes.",
+    "placeholders": {
+      "size": {
+        "type": "double",
+        "format": "decimalPatternDigits",
+        "optionalParameters": {
+          "decimalDigits": 1
+        },
+        "example": "2.4"
+      }
+    }
   },
   "shareCodeInputDialogTitle": "Input Secret Share Code",
   "@shareCodeInputDialogTitle": {
@@ -6985,7 +8086,7 @@
   "@cloudEmailTitle": {
     "description": "Title of the page for signing in to AuthPass Cloud."
   },
-  "cloudEmailLead": "AuthPass sends you a link. There is no new password to remember.",
+  "cloudEmailLead": "AuthPass sends you a link and a code. There is no new password to remember.",
   "@cloudEmailLead": {
     "description": "Below the title cloudEmailTitle."
   },
@@ -6993,11 +8094,11 @@
   "@cloudEmailLabel": {
     "description": "Label of the field on the page cloudEmailTitle."
   },
-  "cloudEmailSend": "Send the link",
+  "cloudEmailSend": "Send the email",
   "@cloudEmailSend": {
     "description": "Button on the page cloudEmailTitle."
   },
-  "cloudEmailFailed": "The link wasn’t sent. Check your connection and try again.",
+  "cloudEmailFailed": "The email wasn’t sent. Check your connection and try again.",
   "@cloudEmailFailed": {
     "description": "Error below the field on the page cloudEmailTitle."
   },
@@ -7041,6 +8142,180 @@
   "cloudLinkOther": "Another address",
   "@cloudLinkOther": {
     "description": "Button on the pages cloudLinkTitle and cloudTooManyTitle. Goes back to enter another email address."
+  },
+  "cloudCodeTitle": "Look into your email",
+  "@cloudCodeTitle": {
+    "description": "Title of the page after AuthPass Cloud sent an email with a code and a link for signing in."
+  },
+  "cloudCodeLead": "We wrote to {email}.",
+  "@cloudCodeLead": {
+    "description": "Below the title cloudCodeTitle. cloudCodeHow comes after it.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "example": "alex@example.com"
+      }
+    }
+  },
+  "cloudCodeLeadUnknown": "We sent you an email.",
+  "@cloudCodeLeadUnknown": {
+    "description": "On the page cloudCodeTitle instead of cloudCodeLead, if AuthPass doesn't know the address any more."
+  },
+  "cloudCodeHow": "{device, select, phone{Open the link on this phone, or type the code here:} mac{Open the link on this Mac, or type the code here:} other{Type the code from there here:}}",
+  "@cloudCodeHow": {
+    "description": "Below the title cloudCodeTitle, above the field for the code. The placeholder device is \"phone\", \"mac\" or \"other\". On the others, links can’t open AuthPass.",
+    "placeholders": {
+      "device": {
+        "type": "String",
+        "example": "phone"
+      }
+    }
+  },
+  "cloudCodeLabel": "Code from the email",
+  "@cloudCodeLabel": {
+    "description": "For screen readers: the field for the code on the page cloudCodeTitle."
+  },
+  "cloudCodeWrong": "That is not the code. {count, plural, =1{You can try once more.} other{You can try {count} more times.}}",
+  "@cloudCodeWrong": {
+    "description": "Error below the field for the code on the page cloudCodeTitle.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "cloudCodeRanOut": "The code has run out. Get a new one to carry on.",
+  "@cloudCodeRanOut": {
+    "description": "On the page cloudCodeTitle instead of the field for the code. Below it is the button cloudLinkNewEmail."
+  },
+  "cloudCodeEnded": "This code doesn’t count any more. Get a new one to carry on.",
+  "@cloudCodeEnded": {
+    "description": "On the page cloudCodeTitle instead of the field for the code, for example after typing five wrong ones. Below it is the button cloudLinkNewEmail."
+  },
+  "cloudCodeFailed": "AuthPass couldn’t check the code. Check your connection and try again.",
+  "@cloudCodeFailed": {
+    "description": "Error below the field for the code on the page cloudCodeTitle."
+  },
+  "cloudCodeNothing": "Nothing there? Have a look into the spam folder, too. And is the address right, letter by letter?",
+  "@cloudCodeNothing": {
+    "description": "On the page cloudCodeTitle, after a while. The address is in cloudCodeLead."
+  },
+  "cloudCodeSentAgain": "Sent again, with the same code. It can take a few minutes to arrive.",
+  "@cloudCodeSentAgain": {
+    "description": "On the page cloudCodeTitle, after the button cloudLinkAgain."
+  },
+  "cloudCodeSentNew": "Sent, with a new code. The one before doesn’t count any more.",
+  "@cloudCodeSentNew": {
+    "description": "On the page cloudCodeTitle, after the button cloudLinkNewEmail."
+  },
+  "cloudCodeNoEmail": "I can’t open my email",
+  "@cloudCodeNoEmail": {
+    "description": "Button on the page cloudCodeTitle. Leads to the page cloudNoEmailTitle."
+  },
+  "cloudNoEmailTitle": "You can’t open your email?",
+  "@cloudNoEmailTitle": {
+    "description": "Title of a page for somebody who wants to sign in to AuthPass Cloud, but can’t read the email with the code."
+  },
+  "cloudNoEmailLead": "AuthPass has no other way to tell that it is you. But maybe one of these helps:",
+  "@cloudNoEmailLead": {
+    "description": "Below the title cloudNoEmailTitle. Below it are cloudNoEmailPaperTitle, cloudNoEmailDeviceTitle and cloudNoEmailProviderTitle."
+  },
+  "cloudNoEmailPaperTitle": "Did you write something down?",
+  "@cloudNoEmailPaperTitle": {
+    "description": "On the page cloudNoEmailTitle. cloudNoEmailPaper comes after it."
+  },
+  "cloudNoEmailPaper": "Maybe the way into your email is on paper at home.",
+  "@cloudNoEmailPaper": {
+    "description": "On the page cloudNoEmailTitle, after cloudNoEmailPaperTitle."
+  },
+  "cloudNoEmailDeviceTitle": "Is AuthPass still on another device?",
+  "@cloudNoEmailDeviceTitle": {
+    "description": "On the page cloudNoEmailTitle. cloudNoEmailDevice comes after it."
+  },
+  "cloudNoEmailDevice": "Your vault still opens there. Save it somewhere else. Maybe you can also change the address of your account there, in the settings.",
+  "@cloudNoEmailDevice": {
+    "description": "On the page cloudNoEmailTitle, after cloudNoEmailDeviceTitle."
+  },
+  "cloudNoEmailProviderTitle": "Can you get your email back?",
+  "@cloudNoEmailProviderTitle": {
+    "description": "On the page cloudNoEmailTitle. cloudNoEmailProvider comes after it."
+  },
+  "cloudNoEmailProvider": "Ask whoever runs it. Then come back here.",
+  "@cloudNoEmailProvider": {
+    "description": "On the page cloudNoEmailTitle, after cloudNoEmailProviderTitle. \"It\" is the email."
+  },
+  "cloudLinkWorking": "Signing in…",
+  "@cloudLinkWorking": {
+    "description": "Title of a page while the link from an email signs in to AuthPass Cloud."
+  },
+  "cloudLinkSignedIn": "You are signed in",
+  "@cloudLinkSignedIn": {
+    "description": "Title of the page after the link from an email signed in to AuthPass Cloud."
+  },
+  "cloudLinkSignedInAs": "To AuthPass Cloud as {email}.",
+  "@cloudLinkSignedInAs": {
+    "description": "Below the titles cloudLinkSignedIn and cloudLinkUsed.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "example": "alex@example.com"
+      }
+    }
+  },
+  "cloudLinkOpenVault": "Open your vault",
+  "@cloudLinkOpenVault": {
+    "description": "Button on the page cloudLinkSignedIn. Shows the vaults in AuthPass Cloud."
+  },
+  "cloudLinkUsed": "You are signed in already",
+  "@cloudLinkUsed": {
+    "description": "Title of the page if somebody opens the link from an email again."
+  },
+  "cloudLinkOlderTitle": "This is an older email",
+  "@cloudLinkOlderTitle": {
+    "description": "Title of the page if somebody opens the link from an email, but there was a newer one."
+  },
+  "cloudLinkOlder": "Use the newest one.",
+  "@cloudLinkOlder": {
+    "description": "Below the title cloudLinkOlderTitle."
+  },
+  "cloudLinkEndedTitle": "This link doesn’t count any more",
+  "@cloudLinkEndedTitle": {
+    "description": "Title of the page if the link from an email has run out or was used."
+  },
+  "cloudLinkEnded": "Links and codes work once, and only for 10 minutes.",
+  "@cloudLinkEnded": {
+    "description": "Below the title cloudLinkEndedTitle."
+  },
+  "cloudLinkNewEmail": "Get a new email",
+  "@cloudLinkNewEmail": {
+    "description": "Button on the pages cloudCodeTitle and cloudLinkEndedTitle."
+  },
+  "cloudLinkFailedTitle": "That didn’t work",
+  "@cloudLinkFailedTitle": {
+    "description": "Title of the page if AuthPass Cloud can’t be reached after opening the link from an email."
+  },
+  "cloudLinkFailed": "Check your connection and try again.",
+  "@cloudLinkFailed": {
+    "description": "Below the title cloudLinkFailedTitle."
+  },
+  "cloudLinkUnknownTitle": "{device, select, phone{Nobody asked to sign in on this phone} other{Nobody asked to sign in on this computer}}",
+  "@cloudLinkUnknownTitle": {
+    "description": "Title of the page if somebody opens the link from an email on another device than the one where they want to sign in.",
+    "placeholders": {
+      "device": {
+        "type": "String",
+        "example": "phone"
+      }
+    }
+  },
+  "cloudLinkUnknown": "If you asked on another device, type this code there:",
+  "@cloudLinkUnknown": {
+    "description": "Below the title cloudLinkUnknownTitle, above the code."
+  },
+  "cloudLinkUnknownWarning": "You didn’t ask at all? Then close this. Never pass the code on, also not to somebody who says they are from AuthPass.",
+  "@cloudLinkUnknownWarning": {
+    "description": "On the page cloudLinkUnknownTitle, below the code."
   },
   "cloudEmailSuggest": "Did you mean {email}?",
   "@cloudEmailSuggest": {
@@ -7196,6 +8471,10 @@
   "@cloudAccountVaultsFailed": {
     "description": "On the page “AuthPass Cloud” of the settings, in place of the vaults, if AuthPass couldn’t get their list. placeTryAgain follows, and a tap does that."
   },
+  "cloudAccountAttachments": "Attachments",
+  "@cloudAccountAttachments": {
+    "description": "On the page “AuthPass Cloud” of the settings: leads to the page cloudAttachmentsPageTitle, which lists the files attached to entries that AuthPass Cloud stores."
+  },
   "cloudAccountAddresses": "{count, plural, =0{No mail address yet} =1{1 mail address} other{{count} mail addresses}}",
   "@cloudAccountAddresses": {
     "description": "On the page “AuthPass Cloud” of the settings: how many email addresses somebody has for websites. Leads to the mail.",
@@ -7214,13 +8493,645 @@
       }
     }
   },
+  "cloudDevicesTitle": "Devices",
+  "@cloudDevicesTitle": {
+    "description": "On the page “AuthPass Cloud” of the settings, and the title of the page it leads to: the devices which are signed in to the account."
+  },
+  "cloudDevicesOnlyThis": "Only this one",
+  "@cloudDevicesOnlyThis": {
+    "description": "Below cloudDevicesTitle, if no other device is signed in to the account."
+  },
+  "cloudDevicesOthers": "{count, plural, =1{This one and 1 other} other{This one and {count} others}}",
+  "@cloudDevicesOthers": {
+    "description": "Below cloudDevicesTitle: how many other devices are signed in to the account.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudDevicesThisAndOlder": "This one and older sign-ins",
+  "@cloudDevicesThisAndOlder": {
+    "description": "Below cloudDevicesTitle, if there are only older sign-ins besides this device, see cloudDevicesOlder."
+  },
+  "cloudDevicesOthersAndOlder": "{count, plural, =1{This one, 1 other and older sign-ins} other{This one, {count} others and older sign-ins}}",
+  "@cloudDevicesOthersAndOlder": {
+    "description": "Below cloudDevicesTitle: how many other devices are signed in, if there are older sign-ins as well, see cloudDevicesOlder.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudDevicesAbout": "They are signed in to your account. Choose one to sign it out.",
+  "@cloudDevicesAbout": {
+    "description": "On the page cloudDevicesTitle, above the list of the devices."
+  },
+  "cloudDeviceName": "{system, select, android{Android device} ios{iPhone or iPad} macos{Mac} windows{Windows computer} linux{Linux computer} web{Web browser} other{Unknown device}}",
+  "@cloudDeviceName": {
+    "description": "On the page cloudDevicesTitle: what kind of device is signed in. Don’t translate the words before the braces.",
+    "placeholders": {
+      "system": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeviceThis": "{device}, this one",
+  "@cloudDeviceThis": {
+    "description": "On the page cloudDevicesTitle: the device somebody is looking at. Device is one of cloudDeviceName, for example “Mac”.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeviceSince": "Signed in on {date}",
+  "@cloudDeviceSince": {
+    "description": "On the page cloudDevicesTitle, below the name of a device: since when it is signed in.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeviceUsedToday": "Used today",
+  "@cloudDeviceUsedToday": {
+    "description": "On the page cloudDevicesTitle, below the name of a device."
+  },
+  "cloudDeviceUsedYesterday": "Used yesterday",
+  "@cloudDeviceUsedYesterday": {
+    "description": "On the page cloudDevicesTitle, below the name of a device."
+  },
+  "cloudDeviceUsedOn": "Last used on {date}",
+  "@cloudDeviceUsedOn": {
+    "description": "On the page cloudDevicesTitle, below the name of a device.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeviceSignOutTitle": "Sign out this device?",
+  "@cloudDeviceSignOutTitle": {
+    "description": "On the page cloudDevicesTitle: title of the question after a tap on another device. What is known about the device comes first below it."
+  },
+  "cloudDeviceLost": "It was lost or stolen. Make it ask for the master password.",
+  "@cloudDeviceLost": {
+    "description": "Checkbox in the question cloudDeviceSignOutTitle. The device then forgets Quick Unlock."
+  },
+  "cloudDeviceLostText": "This works as soon as it is online, with AuthPass 2.0 or later.",
+  "@cloudDeviceLostText": {
+    "description": "Below the checkbox cloudDeviceLost."
+  },
+  "cloudDeviceLostDone": "Signed out. Once it is online, it asks for the master password.",
+  "@cloudDeviceLostDone": {
+    "description": "Message after signing out a device with the checkbox cloudDeviceLost."
+  },
+  "cloudLostTitle": "This device was reported as lost",
+  "@cloudLostTitle": {
+    "description": "Title of a message on a device which somebody signed out elsewhere with the checkbox cloudDeviceLost."
+  },
+  "cloudLostText": "Somebody who is signed in to your AuthPass Cloud account did that on another device. This one is signed out now. Your vaults are still here. Open them with the master password.",
+  "@cloudLostText": {
+    "description": "Text of the message cloudLostTitle."
+  },
+  "cloudDeviceSignOutText": "The vaults and the mail in AuthPass Cloud can’t be reached from there any more. A copy of a vault can stay there, encrypted.",
+  "@cloudDeviceSignOutText": {
+    "description": "On the page cloudDevicesTitle: at the end of each question before signing out other devices."
+  },
+  "cloudDevicesUnused": "A device you don’t use for 180 days is signed out by itself. A copy of a vault can stay there, encrypted.",
+  "@cloudDevicesUnused": {
+    "description": "On the page cloudDevicesTitle: small text below everything else."
+  },
+  "cloudDevicesSignedOut": "{count, plural, =1{Signed out} other{{count} signed out}}",
+  "@cloudDevicesSignedOut": {
+    "description": "On the page cloudDevicesTitle: message after signing out other devices.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudDevicesSignOutFailed": "Signing out didn’t work. Please try again.",
+  "@cloudDevicesSignOutFailed": {
+    "description": "On the page cloudDevicesTitle: message after an unexpected problem."
+  },
+  "cloudDevicesFailed": "Your devices could not be loaded",
+  "@cloudDevicesFailed": {
+    "description": "On the page cloudDevicesTitle: shown instead of the list after an unexpected problem. A tap tries again."
+  },
+  "cloudDevicesOlder": "{count, plural, =1{1 older sign-in} other{{count} older sign-ins}}",
+  "@cloudDevicesOlder": {
+    "description": "On the page cloudDevicesTitle: one entry for all sign-ins which nobody used since AuthPass Cloud lists devices.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudDevicesOlderText": "Not used since AuthPass Cloud lists devices",
+  "@cloudDevicesOlderText": {
+    "description": "Below cloudDevicesOlder."
+  },
+  "cloudDevicesOlderSignOutTitle": "Sign out older sign-ins?",
+  "@cloudDevicesOlderSignOutTitle": {
+    "description": "On the page cloudDevicesTitle: title of the question after a tap on cloudDevicesOlder."
+  },
+  "cloudDevicesOlderSignOutText": "They are from before AuthPass Cloud listed devices. If you still have a device you haven’t used lately, it can be one of them. Then sign in there again.",
+  "@cloudDevicesOlderSignOutText": {
+    "description": "On the page cloudDevicesTitle: first part of the question cloudDevicesOlderSignOutTitle."
+  },
+  "cloudDevicesSignOutOthers": "Sign out all others",
+  "@cloudDevicesSignOutOthers": {
+    "description": "On the page cloudDevicesTitle: button which signs out all devices but this one."
+  },
+  "cloudDevicesSignOutOthersTitle": "Sign out all others?",
+  "@cloudDevicesSignOutOthersTitle": {
+    "description": "On the page cloudDevicesTitle: title of the question after cloudDevicesSignOutOthers."
+  },
+  "cloudDevicesSignOutOthersText": "Only this device stays signed in. On the others, you sign in again with an email.",
+  "@cloudDevicesSignOutOthersText": {
+    "description": "On the page cloudDevicesTitle: first part of the question cloudDevicesSignOutOthersTitle."
+  },
+  "cloudAddressTitle": "Change the address",
+  "@cloudAddressTitle": {
+    "description": "Title of a page of the settings, below “AuthPass Cloud”, where the account gets another email address. Also the entry which leads there, and its main button."
+  },
+  "cloudAddressNow": "Now it is {address}. Your vaults and mail addresses stay.",
+  "@cloudAddressNow": {
+    "description": "First text on the page cloudAddressTitle. “It” is the email address of the account.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAddressNew": "New address",
+  "@cloudAddressNew": {
+    "description": "On the page cloudAddressTitle: label of the field for the new email address."
+  },
+  "cloudAddressSendText": "Both addresses get an email with a code.",
+  "@cloudAddressSendText": {
+    "description": "On the page cloudAddressTitle: below the field cloudAddressNew, above the button cloudAddressSend."
+  },
+  "cloudAddressSend": "Send the codes",
+  "@cloudAddressSend": {
+    "description": "On the page cloudAddressTitle: button which sends an email to each address."
+  },
+  "cloudAddressCodesSent": "Look into both mailboxes, and type the codes here.",
+  "@cloudAddressCodesSent": {
+    "description": "On the page cloudAddressTitle: above the fields for the codes, after cloudAddressSend."
+  },
+  "cloudAccountCodeFrom": "Code from {address}",
+  "@cloudAccountCodeFrom": {
+    "description": "Above a field for a code which was sent to this email address. Also for screen readers.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAccountCodeSentAgain": "Sent. It can take a few minutes to arrive.",
+  "@cloudAccountCodeSentAgain": {
+    "description": "Below the field for a code, after somebody asked for the email again."
+  },
+  "cloudAddressLost": "I can’t open the old one",
+  "@cloudAddressLost": {
+    "description": "On the page cloudAddressTitle: button below the field for the code from the old address. Somebody can’t open that mailbox."
+  },
+  "cloudAddressCanOpen": "I can open the old one",
+  "@cloudAddressCanOpen": {
+    "description": "On the page cloudAddressTitle: button which takes back cloudAddressLost."
+  },
+  "cloudAddressWithout": "Then AuthPass waits for 3 days. We write to {address}, and until then it can be stopped from there and from each of your devices.",
+  "@cloudAddressWithout": {
+    "description": "On the page cloudAddressTitle: after the button cloudAddressLost. The address is the old one.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAddressWithoutCode": "This device can’t do that, as it signed in with an old link. Save the vault somewhere else and start a new account.",
+  "@cloudAddressWithoutCode": {
+    "description": "On the page cloudAddressTitle: in place of cloudAddressWithout, on a device which signed in with an old version of AuthPass."
+  },
+  "cloudAddressChangeLater": "Change it in 3 days",
+  "@cloudAddressChangeLater": {
+    "description": "On the page cloudAddressTitle: main button after cloudAddressLost."
+  },
+  "cloudAddressInUse": "{address} has an account of its own already. Take another address.",
+  "@cloudAddressInUse": {
+    "description": "On the page cloudAddressTitle: error after the main button. The address is the new one.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAddressFailed": "That didn’t work. Check your connection and try again.",
+  "@cloudAddressFailed": {
+    "description": "On the page cloudAddressTitle: error after the main button."
+  },
+  "cloudAddressOwn": "This address is from AuthPass Cloud itself. To read its mail you would have to be signed in already. Take another one.",
+  "@cloudAddressOwn": {
+    "description": "Error below a field for an email address."
+  },
+  "cloudAddressSame": "This is the address you have now.",
+  "@cloudAddressSame": {
+    "description": "On the page cloudAddressTitle: error below the field cloudAddressNew."
+  },
+  "cloudAddressOwnNow": "The address of your account is from AuthPass Cloud itself. To read the code for signing in, you would have to be signed in already. Take another address, before you lose this device.",
+  "@cloudAddressOwnNow": {
+    "description": "On the page cloudAddressTitle, and as a note above the logins with the button cloudAddressTitle."
+  },
+  "cloudAddressChanged": "Your address is now {address}. If you wrote down the old one, change it there, too.",
+  "@cloudAddressChanged": {
+    "description": "Message after changing the address of the account.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAddressWaits": "The address changes on {date}",
+  "@cloudAddressWaits": {
+    "description": "Title on the page cloudAddressTitle, and below the entry which leads there, while the change waits. The date is for example “Wed, Dec 30”.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAddressWaitsWhy": "You couldn’t open the old one, so AuthPass waits for 3 days. We wrote to {address}.",
+  "@cloudAddressWaitsWhy": {
+    "description": "Below cloudAddressWaits, on the device where somebody asked for it. The address is the old one.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAccountWaitsStop": "Until then it can be stopped from there, and from each of your devices.",
+  "@cloudAccountWaitsStop": {
+    "description": "After cloudAddressWaitsWhy or cloudAccountAskedOn, about changing the address. “There” is the mailbox of the address."
+  },
+  "cloudAddressNewIs": "New address: {address}",
+  "@cloudAddressNewIs": {
+    "description": "Below cloudAddressWaits. On other devices only a part of the address is known, for example “a…@example.org”.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAddressKeep": "Don’t change it",
+  "@cloudAddressKeep": {
+    "description": "Button below cloudAddressWaits. The account keeps its address."
+  },
+  "cloudAddressKept": "The address stays {address}.",
+  "@cloudAddressKept": {
+    "description": "Message after the button cloudAddressKeep or cloudAccountStop.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAddressTooLate": "It was too late. The address of your account is {address} now.",
+  "@cloudAddressTooLate": {
+    "description": "Message after the button cloudAddressKeep or cloudAccountStop, if the address changed just before that.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAddressKeepFailed": "That didn’t work, so the address still changes. Check your connection and try again.",
+  "@cloudAddressKeepFailed": {
+    "description": "Message after the button cloudAddressKeep or cloudAccountStop, if it failed."
+  },
+  "cloudAddressNotice": "The address of your AuthPass Cloud account changes on {date}, to {address}.",
+  "@cloudAddressNotice": {
+    "description": "Note above the logins, at the start of the page with all entries. cloudAccountAskedOn or cloudAccountAskedHere comes after it.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAccountAskedHere": "Asked for on this device.",
+  "@cloudAccountAskedHere": {
+    "description": "After cloudAddressNotice."
+  },
+  "cloudAccountAskedOn": "{system, select, android{Asked for on an Android device.} ios{Asked for on an iPhone or iPad.} macos{Asked for on a Mac.} windows{Asked for on a Windows computer.} linux{Asked for on a Linux computer.} web{Asked for in a web browser.} other{Asked for on another device.}}",
+  "@cloudAccountAskedOn": {
+    "description": "After cloudAddressNotice or below cloudAddressWaits: where somebody asked for the change. Don’t translate the words before the braces.",
+    "placeholders": {
+      "system": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudAccountWasIt": "Wasn’t that you?",
+  "@cloudAccountWasIt": {
+    "description": "After cloudAccountAskedOn or cloudAccountAskedHere, above the buttons cloudAccountStop and cloudAccountWasMe."
+  },
+  "cloudAccountStop": "Stop it",
+  "@cloudAccountStop": {
+    "description": "Button below cloudAccountWasIt."
+  },
+  "cloudAccountWasMe": "That was me",
+  "@cloudAccountWasMe": {
+    "description": "Button below cloudAccountWasIt. Hides the note."
+  },
+  "cloudAccountLookAtDevices": "Look at your devices, too, and sign out any you don’t know.",
+  "@cloudAccountLookAtDevices": {
+    "description": "Message after cloudAddressKept, if somebody else asked for the change. A button leads to cloudDevicesTitle."
+  },
+  "cloudAccountFailed": "Your account could not be loaded",
+  "@cloudAccountFailed": {
+    "description": "On a page about the account, in place of everything else. A tap tries again."
+  },
   "cloudAccountDelete": "Delete the account",
   "@cloudAccountDelete": {
     "description": "Last entry on the page “AuthPass Cloud” of the settings. It is the account at AuthPass Cloud."
   },
   "cloudAccountDeleteHow": "On a page in your browser",
   "@cloudAccountDeleteHow": {
-    "description": "Below cloudAccountDelete: a tap opens the page where the account can be deleted."
+    "description": "On the page cloudAccountDelete, button below cloudDeleteWithoutCode: opens a web page where the account can be deleted."
+  },
+  "cloudDeleteGoes": "This goes away",
+  "@cloudDeleteGoes": {
+    "description": "On the page cloudAccountDelete of the settings: above a list, for example of cloudDeleteVaults and cloudDeleteMail."
+  },
+  "cloudDeleteStays": "This stays",
+  "@cloudDeleteStays": {
+    "description": "On the page cloudAccountDelete of the settings: above a list of cloudDeleteCopy."
+  },
+  "cloudDeleteAccount": "Your account at AuthPass Cloud",
+  "@cloudDeleteAccount": {
+    "description": "On the page cloudAccountDelete of the settings: below cloudDeleteGoes, if there is nothing in the account."
+  },
+  "cloudDeleteVaults": "{count, plural, =1{1 vault in AuthPass Cloud, also for the people you share it with} other{{count} vaults in AuthPass Cloud, also for the people you share them with}}",
+  "@cloudDeleteVaults": {
+    "description": "On the page cloudAccountDelete of the settings: below cloudDeleteGoes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudDeleteAttachments": "{count, plural, =1{1 attachment in AuthPass Cloud. Save it somewhere else if you need it.} other{{count} attachments in AuthPass Cloud. Save those you need somewhere else.}}",
+  "@cloudDeleteAttachments": {
+    "description": "On the page cloudAccountDelete of the settings: below cloudDeleteGoes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudDeleteMail": "{count, plural, =1{1 mail address and its mail} other{{count} mail addresses and their mail}}",
+  "@cloudDeleteMail": {
+    "description": "On the page cloudAccountDelete of the settings: below cloudDeleteGoes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudDeleteLogins": "{count, plural, =1{1 of your logins uses a mail address which goes away. Change it first.} other{{count} of your logins use a mail address which goes away. Change those first.}}",
+  "@cloudDeleteLogins": {
+    "description": "On the page cloudAccountDelete of the settings: below cloudDeleteMail.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudDeleteCopy": "The copy of “{name}” on this {device, select, phone{phone} other{computer}}. It still opens.",
+  "@cloudDeleteCopy": {
+    "description": "On the page cloudAccountDelete of the settings: below cloudDeleteStays. The name is the one of a vault.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleteOnlyThere": "“{name}” isn’t on this {device, select, phone{phone} other{computer}}",
+  "@cloudDeleteOnlyThere": {
+    "description": "On the page cloudAccountDelete of the settings: entry for a vault without a copy on this device. A tap opens the vault.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleteOlder": "The copy of “{name}” on this {device, select, phone{phone} other{computer}} is older",
+  "@cloudDeleteOlder": {
+    "description": "On the page cloudAccountDelete of the settings: entry for a vault which was changed since its copy on this device was made. A tap opens the vault.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleteOlderWhy": "The vault was changed since. To keep the changes, open it first.",
+  "@cloudDeleteOlderWhy": {
+    "description": "On the page cloudAccountDelete of the settings: below cloudDeleteOlder."
+  },
+  "cloudDeleteOpenIt": "To keep it, open it first.",
+  "@cloudDeleteOpenIt": {
+    "description": "On the page cloudAccountDelete of the settings: below cloudDeleteOnlyThere."
+  },
+  "cloudDeleteSave": "Save “{name}” somewhere else",
+  "@cloudDeleteSave": {
+    "description": "On the page cloudAccountDelete of the settings: entry for a vault which is open. A tap leads to choosing a place.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleteSaveWhy": "Otherwise you can’t save changes to it any more.",
+  "@cloudDeleteSaveWhy": {
+    "description": "On the page cloudAccountDelete of the settings: below cloudDeleteSave."
+  },
+  "cloudDeleteSendText": "AuthPass sends a code to {address}, to be sure that it is you.",
+  "@cloudDeleteSendText": {
+    "description": "On the page cloudAccountDelete of the settings: above the button cloudDeleteSend.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleteSend": "Send the code",
+  "@cloudDeleteSend": {
+    "description": "On the page cloudAccountDelete of the settings: button which sends the email."
+  },
+  "cloudDeleteAgain": "For 7 days after that you can sign in and take the account back. All your devices are signed out.",
+  "@cloudDeleteAgain": {
+    "description": "On the page cloudAccountDelete of the settings: last text, below the main button cloudAccountDelete."
+  },
+  "cloudDeleteCanOpen": "I can open my email",
+  "@cloudDeleteCanOpen": {
+    "description": "On the page cloudAccountDelete of the settings: button which takes back cloudCodeNoEmail."
+  },
+  "cloudDeleteWithout": "Then AuthPass waits for 3 days, and writes to {address}. Until then it can be stopped from that email and from each of your devices. After that you can’t take it back without that email.",
+  "@cloudDeleteWithout": {
+    "description": "On the page cloudAccountDelete of the settings: after the button cloudCodeNoEmail.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleteWithoutCode": "This device can’t do that without the code from the email, as it signed in with an old link.",
+  "@cloudDeleteWithoutCode": {
+    "description": "On the page cloudAccountDelete of the settings: in place of cloudDeleteWithout, on a device which signed in with an old version of AuthPass."
+  },
+  "cloudDeleteLater": "Delete it in 3 days",
+  "@cloudDeleteLater": {
+    "description": "On the page cloudAccountDelete of the settings: main button after cloudCodeNoEmail."
+  },
+  "cloudDeletedTitle": "Your account is deleted",
+  "@cloudDeletedTitle": {
+    "description": "Title in place of the page cloudAccountDelete, after that worked."
+  },
+  "cloudDeletedText": "On {date} it is erased. Before that day you can sign in and take it back.",
+  "@cloudDeletedText": {
+    "description": "Below cloudDeletedTitle. The date is for example “Sun, Jan 3”.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleteWaits": "The account closes on {date}",
+  "@cloudDeleteWaits": {
+    "description": "Title on the page cloudAccountDelete, and below the entry which leads there, while the deletion waits. The date is for example “Wed, Dec 30”.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleteWaitsWhy": "You couldn’t open your email, so AuthPass waits for 3 days. We wrote to {address}.",
+  "@cloudDeleteWaitsWhy": {
+    "description": "Below cloudDeleteWaits, on the device where somebody asked for it.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleteWaitsStop": "Until then it can be stopped from your email, and from each of your devices.",
+  "@cloudDeleteWaitsStop": {
+    "description": "Below cloudDeleteWaits, after cloudDeleteWaitsWhy or cloudAccountAskedOn."
+  },
+  "cloudDeleteWaitsAfter": "After that you can’t take it back without that email.",
+  "@cloudDeleteWaitsAfter": {
+    "description": "After cloudDeleteWaitsStop, below cloudDeleteWaits."
+  },
+  "cloudDeleteKeep": "Keep the account",
+  "@cloudDeleteKeep": {
+    "description": "Button below cloudDeleteWaits."
+  },
+  "cloudDeleteKept": "Your account stays.",
+  "@cloudDeleteKept": {
+    "description": "Message after the button cloudDeleteKeep or cloudAccountStop."
+  },
+  "cloudDeleteKeepFailed": "That didn’t work, so the account still closes. Check your connection and try again.",
+  "@cloudDeleteKeepFailed": {
+    "description": "Message after the button cloudDeleteKeep or cloudAccountStop, if it failed."
+  },
+  "cloudDeleteKeepLate": "It was probably too late. Sign in again to take the account back.",
+  "@cloudDeleteKeepLate": {
+    "description": "Message after the button cloudDeleteKeep or cloudAccountStop, if this device is signed out already."
+  },
+  "cloudDeleteNotice": "Your AuthPass Cloud account closes on {date}, with its vaults and mail addresses.",
+  "@cloudDeleteNotice": {
+    "description": "Note above the logins, at the start of the page with all entries. cloudAccountAskedOn or cloudAccountAskedHere comes after it.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudBackTitle": "This account is deleted",
+  "@cloudBackTitle": {
+    "description": "Page after signing in to an account which was deleted: title."
+  },
+  "cloudBackGoneTitle": "Something changed meanwhile",
+  "@cloudBackGoneTitle": {
+    "description": "Page after signing in to an account which was deleted: title, above cloudBackGone."
+  },
+  "cloudBackText": "On {date} it is erased. Before that day you can have it back.",
+  "@cloudBackText": {
+    "description": "Page after signing in to an account which was deleted: below the title. The date is for example “Sun, Jan 3”.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudBackVaults": "{count, plural, =1{1 vault} other{{count} vaults}}",
+  "@cloudBackVaults": {
+    "description": "Page after signing in to an account which was deleted: what is still in the account.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudBackTake": "Take it back",
+  "@cloudBackTake": {
+    "description": "Page after signing in to an account which was deleted: main button."
+  },
+  "cloudBackLeave": "Leave it deleted",
+  "@cloudBackLeave": {
+    "description": "Page after signing in to an account which was deleted: button which closes the page."
+  },
+  "cloudBackErase": "Erase it now",
+  "@cloudBackErase": {
+    "description": "Page after signing in to an account which was deleted: button for somebody who doesn’t want to wait. Asks with cloudBackEraseTitle."
+  },
+  "cloudBackEraseTitle": "Erase the account for good?",
+  "@cloudBackEraseTitle": {
+    "description": "Title of a question after the button cloudBackErase."
+  },
+  "cloudBackEraseText": "Nobody can bring back its vaults and mail addresses then.",
+  "@cloudBackEraseText": {
+    "description": "Below cloudBackEraseTitle."
+  },
+  "cloudBackErased": "The account is erased",
+  "@cloudBackErased": {
+    "description": "Title of the page after cloudBackErase."
+  },
+  "cloudBackErasedText": "You can start again with the same address.",
+  "@cloudBackErasedText": {
+    "description": "Below cloudBackErased."
+  },
+  "cloudBackStart": "Start again",
+  "@cloudBackStart": {
+    "description": "Button below cloudBackErasedText and cloudBackGone. Leads to signing in."
+  },
+  "cloudBackGone": "This account isn’t deleted any more, or it was erased already. Sign in again to see which.",
+  "@cloudBackGone": {
+    "description": "Page after signing in to an account which was deleted: text in place of cloudBackText, if a button didn’t work because something changed meanwhile."
   },
   "placeSaving": "Your vault is on its way",
   "@placeSaving": {
@@ -7229,6 +9140,76 @@
   "placeSavingLead": "You can leave this page. Saving goes on.",
   "@placeSavingLead": {
     "description": "Below the title placeSaving. It goes on in AuthPass, not if AuthPass is closed."
+  },
+  "placeExistsTitle": "{count, plural, =1{There is already a vault here} other{There are already vaults here}}",
+  "@placeExistsTitle": {
+    "description": "Title of a page after signing in to AuthPass Cloud to save a new vault there, if the account already has one. The placeholder is how many are shown below.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "placeExistsLead": "{count, plural, =1{{email} has a vault in AuthPass Cloud.} other{{email} has these vaults in AuthPass Cloud.}}",
+  "@placeExistsLead": {
+    "description": "Below the title placeExistsTitle. After it come the names of the vaults.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "email": {
+        "type": "String",
+        "example": "alex@example.com"
+      }
+    }
+  },
+  "placeExistsLeadUnknown": "{count, plural, =1{Your account has a vault in AuthPass Cloud.} other{Your account has these vaults in AuthPass Cloud.}}",
+  "@placeExistsLeadUnknown": {
+    "description": "Like placeExistsLead, if AuthPass could not find out the email address.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "placeExistsOpen": "Open that vault",
+  "@placeExistsOpen": {
+    "description": "Button on the page placeExistsTitle, below the name of the only vault. Opens it instead of saving the new one."
+  },
+  "placeExistsKeep": "{count, plural, =1{Keep both} other{Save the new one, too}}",
+  "@placeExistsKeep": {
+    "description": "Button on the page placeExistsTitle. Saves the new vault next to those which are there.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "placeExistsStays": "{device, select, phone{If you open a vault from there, the new one stays only on this phone.} other{If you open a vault from there, the new one stays only on this computer.}}",
+  "@placeExistsStays": {
+    "description": "At the end of the page placeExistsTitle. The placeholder device is \"phone\" or \"other\", which is a computer.",
+    "placeholders": {
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "placeExistsNewName": "{count, plural, =1{If you keep both, the new one is called “{name}”.} other{If you save the new one, too, it is called “{name}”.}}",
+  "@placeExistsNewName": {
+    "description": "At the end of the page placeExistsTitle, if there is a vault with the same name. It is about the button placeExistsKeep.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String",
+        "example": "Personal 2"
+      }
+    }
+  },
+  "placeExistsMessage": "There is already a vault in AuthPass Cloud. Your new one isn’t saved there yet.",
+  "@placeExistsMessage": {
+    "description": "Appears at the bottom if somebody left the page placeSaving, and there is a question before the vault can be saved. Next to it is the button placeShow, which opens the page placeExistsTitle."
   },
   "placeFailedMessage": "Your vault couldn’t be saved in a second place. It is still here, and nothing is lost.",
   "@placeFailedMessage": {
@@ -7616,5 +9597,79 @@
   "lockedTitle": "AuthPass is locked",
   "@lockedTitle": {
     "description": "Title of the screen which is shown while the app is locked."
+  },
+  "windowsPasskeySignIn": "Sign in to {site}",
+  "@windowsPasskeySignIn": {
+    "description": "In the window of Windows Hello, below the name of the account, before AuthPass signs in with a passkey.",
+    "placeholders": {
+      "site": {
+        "type": "String",
+        "example": "example.com"
+      }
+    }
+  },
+  "windowsPasskeyCreate": "Create a passkey for {site}",
+  "@windowsPasskeyCreate": {
+    "description": "In the window of Windows Hello, below the name of the account, before AuthPass creates a passkey.",
+    "placeholders": {
+      "site": {
+        "type": "String",
+        "example": "example.com"
+      }
+    }
+  },
+  "windowsPasskeyOpen": "{site} asks for a passkey. Open your vault to continue.",
+  "@windowsPasskeyOpen": {
+    "description": "In a bar above AuthPass, when a website or app asks for a passkey through Windows but no vault is open. A cancel button follows.",
+    "placeholders": {
+      "site": {
+        "type": "String",
+        "example": "example.com"
+      }
+    }
+  },
+  "windowsPasskeyWait": "Waiting for Windows Hello …",
+  "@windowsPasskeyWait": {
+    "description": "While Windows Hello asks for the PIN, the face or the fingerprint."
+  },
+  "windowsPasskeyCheckFailed": "Windows Hello couldn’t check who you are. Try again.",
+  "@windowsPasskeyCheckFailed": {
+    "description": "Above the list of passkeys or vaults, after Windows Hello failed."
+  },
+  "windowsPasskeysAbout": "Use the passkeys from your vaults in browsers and apps, and save new ones in AuthPass.",
+  "@windowsPasskeysAbout": {
+    "description": "At the top of the page about passkeys on Windows."
+  },
+  "windowsPasskeysOff": "Windows doesn’t use passkeys from AuthPass.",
+  "@windowsPasskeysOff": {
+    "description": "Status on the page about passkeys on Windows. A button to turn it on follows."
+  },
+  "windowsPasskeysWaiting": "One step is left: turn on AuthPass in the settings of Windows.",
+  "@windowsPasskeysWaiting": {
+    "description": "Status on the page about passkeys on Windows, after AuthPass has registered. A button which opens the settings of Windows follows."
+  },
+  "windowsPasskeysOn": "Windows can sign in with passkeys from your vaults and save new ones.",
+  "@windowsPasskeysOn": {
+    "description": "Status on the page about passkeys on Windows."
+  },
+  "windowsPasskeysUnknown": "Windows doesn’t say whether it uses passkeys from AuthPass.",
+  "@windowsPasskeysUnknown": {
+    "description": "Status on the page about passkeys on Windows, if it couldn’t be read."
+  },
+  "windowsPasskeysList": "Windows keeps a list of the websites and account names of your passkeys, so it can offer them while your vaults are locked. Other programs on this computer can read it. It never contains the passkeys themselves. You can leave out a vault on its page.",
+  "@windowsPasskeysList": {
+    "description": "On the page about passkeys on Windows. The page of a vault has a switch for AutoFill."
+  },
+  "windowsPasskeysRefused": "Windows didn’t accept AuthPass for passkeys. Install the latest updates of Windows and try again.",
+  "@windowsPasskeysRefused": {
+    "description": "Message after turning on passkeys on Windows failed."
+  },
+  "windowsPasskeysSettings": "Open Windows settings",
+  "@windowsPasskeysSettings": {
+    "description": "Button which opens the page about passkeys in the settings of Windows."
+  },
+  "windowsPasskeysVault": "Windows can offer the passkeys of this vault and save new ones in it.",
+  "@windowsPasskeysVault": {
+    "description": "Below the switch for AutoFill on the page of a vault, on Windows."
   }
 }

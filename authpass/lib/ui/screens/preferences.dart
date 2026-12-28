@@ -12,11 +12,16 @@ import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
 import 'package:authpass/ui/screens/manage_file.dart';
 import 'package:authpass/ui/screens/settings/appearance_settings.dart';
 import 'package:authpass/ui/screens/settings/cloud_account_settings.dart';
+import 'package:authpass/ui/screens/settings/cloud_address_settings.dart';
+import 'package:authpass/ui/screens/settings/cloud_attachments_settings.dart';
+import 'package:authpass/ui/screens/settings/cloud_delete_settings.dart';
+import 'package:authpass/ui/screens/settings/cloud_devices_settings.dart';
 import 'package:authpass/ui/screens/settings/help_settings.dart';
 import 'package:authpass/ui/screens/settings/search_settings.dart';
 import 'package:authpass/ui/screens/settings/security_settings.dart';
 import 'package:authpass/ui/screens/settings/setup_settings.dart';
 import 'package:authpass/ui/screens/settings/vault_settings.dart';
+import 'package:authpass/ui/screens/settings/windows_passkey_settings.dart';
 import 'package:authpass/ui/widgets/android_autofill_settings.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/ui/widgets/cloud_address.dart';
@@ -62,6 +67,9 @@ class PreferencesScreen extends HookWidget {
     final navigation = useListenable(this.navigation);
     final ownPage = useState(initialPage);
     final page = navigation == null ? ownPage.value : navigation.settingsPage;
+    final ownBeforeAttachments = useRef(SettingsPage.vaults);
+    final beforeAttachments =
+        navigation?.beforeAttachments ?? ownBeforeAttachments.value;
 
     final ownVault = useState<FileSource?>(null);
     final chosenVault = navigation == null
@@ -89,6 +97,11 @@ class PreferencesScreen extends HookWidget {
 
     void show(SettingsPage? page) {
       if (navigation == null) {
+        if (page == SettingsPage.cloudAttachments) {
+          ownBeforeAttachments.value = SettingsPage.backFromAttachments(
+            ownPage.value,
+          );
+        }
         ownVault.value = null;
         ownPage.value = page;
       } else {
@@ -108,14 +121,24 @@ class PreferencesScreen extends HookWidget {
     }
 
     final mainNavigation = navigation ?? AppNavigation.current;
+    void leaveForMainScreen() {
+      if (navigation == null) {
+        // It is below. Pop would only undo the last step in here.
+        Navigator.of(context).removeRoute(ModalRoute.of(context)!);
+      }
+    }
+
     final showMail = mainNavigation == null
         ? null
         : () {
-            if (navigation == null) {
-              // The mail is in the main screen below.
-              Navigator.of(context).pop();
-            }
+            leaveForMainScreen();
             mainNavigation.showMail();
+          };
+    final showEntry = mainNavigation == null
+        ? null
+        : (KdbxEntry entry) {
+            leaveForMainScreen();
+            mainNavigation.showEntry(entry);
           };
 
     final vaultScreen = vault == null
@@ -132,8 +155,22 @@ class PreferencesScreen extends HookWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= _besideOverview;
+        // The page which another one belongs to. Back leads there.
+        final parent = switch (page) {
+          SettingsPage.cloudAttachments => beforeAttachments,
+          SettingsPage.cloudDevices ||
+          SettingsPage.cloudAddress ||
+          SettingsPage.cloudDelete => SettingsPage.cloudAccount,
+          _ => null,
+        };
+        final toParent = parent != null && vault == null;
         final toOverview =
-            !wide && page != null && page != initialPage && vault == null;
+            !wide &&
+            page != null &&
+            page != initialPage &&
+            vault == null &&
+            !toParent;
+        void showParent() => show(parent);
         final Widget child;
         if (wide) {
           final shown = page ?? SettingsPage.security;
@@ -151,7 +188,7 @@ class PreferencesScreen extends HookWidget {
                     child: _Pane(
                       title: loc.preferenceTitle,
                       child: _Overview(
-                        selected: shown,
+                        selected: parent ?? shown,
                         onSelected: show,
                         showSetup: navigation != null,
                       ),
@@ -171,7 +208,14 @@ class PreferencesScreen extends HookWidget {
                           key: ValueKey(shown),
                           title: _title(loc, shown),
                           canLeave: false,
-                          child: _page(shown, showVault, showMail),
+                          onBack: toParent ? showParent : null,
+                          child: _page(
+                            shown,
+                            showVault,
+                            showMail,
+                            showEntry,
+                            show,
+                          ),
                         ),
                   ),
                 ),
@@ -192,13 +236,17 @@ class PreferencesScreen extends HookWidget {
           child = _Pane(
             key: ValueKey(page),
             title: _title(loc, page),
-            onBack: toOverview ? () => show(null) : null,
-            child: _page(page, showVault, showMail),
+            onBack: toParent
+                ? showParent
+                : toOverview
+                ? () => show(null)
+                : null,
+            child: _page(page, showVault, showMail, showEntry, show),
           );
         }
         return BackStep(
-          enabled: toOverview,
-          onBack: () => show(null),
+          enabled: toOverview || toParent,
+          onBack: toParent ? showParent : () => show(null),
           child: child,
         );
       },
@@ -214,6 +262,10 @@ class PreferencesScreen extends HookWidget {
         SettingsPage.appearance => loc.settingsAppearance,
         SettingsPage.search => loc.settingsSearch,
         SettingsPage.vaults => loc.placesVaults,
+        SettingsPage.cloudAttachments => loc.cloudAttachmentsPageTitle,
+        SettingsPage.cloudDevices => loc.cloudDevicesTitle,
+        SettingsPage.cloudAddress => loc.cloudAddressTitle,
+        SettingsPage.cloudDelete => loc.cloudAccountDelete,
         SettingsPage.help => loc.settingsHelp,
       };
 
@@ -221,9 +273,15 @@ class PreferencesScreen extends HookWidget {
     SettingsPage page,
     ValueChanged<FileSource> showVault,
     VoidCallback? showMail,
+    ValueChanged<KdbxEntry>? showEntry,
+    ValueChanged<SettingsPage> show,
   ) => switch (page) {
     SettingsPage.cloudAccount => CloudAccountSettings(
       onVaultSelected: showVault,
+      onAttachments: () => show(SettingsPage.cloudAttachments),
+      onDevices: () => show(SettingsPage.cloudDevices),
+      onAddress: () => show(SettingsPage.cloudAddress),
+      onDelete: () => show(SettingsPage.cloudDelete),
       onMail: showMail,
     ),
     SettingsPage.setup => const SetupSettings(),
@@ -231,7 +289,22 @@ class PreferencesScreen extends HookWidget {
     SettingsPage.autofill => const AndroidAutofillSettings(),
     SettingsPage.appearance => const AppearanceSettings(),
     SettingsPage.search => const SearchSettings(),
-    SettingsPage.vaults => VaultSettings(onVaultSelected: showVault),
+    SettingsPage.vaults => VaultSettings(
+      onVaultSelected: showVault,
+      onCloudAttachments: () => show(SettingsPage.cloudAttachments),
+    ),
+    SettingsPage.cloudAttachments => CloudAttachmentsSettings(
+      onEntrySelected: showEntry,
+    ),
+    SettingsPage.cloudDevices => CloudDevicesSettings(
+      onSignedOut: () => show(SettingsPage.cloudAccount),
+    ),
+    SettingsPage.cloudAddress => CloudAddressSettings(
+      onDone: () => show(SettingsPage.cloudAccount),
+    ),
+    SettingsPage.cloudDelete => CloudDeleteSettings(
+      onDone: () => show(SettingsPage.cloudAccount),
+    ),
     SettingsPage.help => const HelpSettings(),
   };
 }
@@ -395,6 +468,7 @@ class _Overview extends StatelessWidget {
               ),
             ] else ...[
               const AutofillSettingsTile(),
+              const WindowsPasskeysTile(),
             ],
             tile(
               SettingsPage.appearance,

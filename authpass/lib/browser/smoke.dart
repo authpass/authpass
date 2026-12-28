@@ -68,6 +68,7 @@ Future<RenderBox> _rendered(String name) async {
 Future<void> startDriver(
   Demo demo, {
   required void Function() showSettings,
+  Future<void> Function()? comeBack,
   Future<void> Function()? closeSample,
   Future<void> Function()? reopenSample,
 }) async {
@@ -177,6 +178,10 @@ Future<void> startDriver(
       await _rendered('once');
       stdout.writeln('confirm');
       continue;
+    }
+    if (demo.pending == null) {
+      // Nothing has brought AuthPass to the front, so a person has to.
+      await comeBack?.call();
     }
     if (command == 'lock' || command == 'disconnect') {
       showSettings();

@@ -36,6 +36,12 @@ class AutofillIdentities {
   Future<Map<String, Object?>?> collectOutcomes(bool enabled) =>
       _channel.invokeMapMethod<String, Object?>('collectOutcomes', enabled);
 
+  /// The app group which this iOS build shares with its extension, or null if it
+  /// has none. It comes from the build and not from the `Env`, because
+  /// development builds have their own, whichever `Env` they use.
+  @NonNls
+  Future<String?> appGroup() => _channel.invokeMethod<String>('appGroup');
+
   /// Record id the extension gets back when the user picks a suggestion.
   ///
   /// Carries the file as well as the entry: the extension holds several vaults
@@ -99,7 +105,7 @@ class AutofillIdentities {
         // AutoFill rule: protected-names (docs/autofill/rules.md)
         final user = entry.hasHiddenUsername
             ? entry.shownTitle
-            : entry.shownUsername ?? '';
+            : entry.shownUsername ?? ''; // NON-NLS
         if (!KdbxPasskey.isWithoutPassword(entry)) {
           for (final host in _hostsOf(entry)) {
             identities.add({
@@ -159,9 +165,10 @@ class AutofillIdentities {
     }
     return {
       'relyingParty': passkey.relyingParty,
-      'user': KdbxPasskey.hasHiddenUsername(entry)
-          ? entry.shownTitle ?? passkey.relyingParty
-          : KdbxPasskey.shownUsername(entry) ?? '',
+      'user': KdbxPasskey.suggestionName(
+        entry,
+        fallback: entry.shownTitle ?? passkey.relyingParty,
+      ),
       'credentialId': passkey.credentialId,
       'userHandle': passkey.userHandle,
       'recordIdentifier': recordIdentifier(fileUuid, entry.uuid.uuid),

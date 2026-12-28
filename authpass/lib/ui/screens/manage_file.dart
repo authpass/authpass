@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:authpass/autofill/android_popup.dart';
+import 'package:authpass/autofill/windows_passkeys.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
@@ -18,6 +19,7 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/navigation/places_list.dart';
 import 'package:authpass/ui/navigation/vault_actions.dart';
+import 'package:authpass/ui/screens/cloud/cloud_other_account.dart';
 import 'package:authpass/ui/screens/import_comparison_screen.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/master_password_change.dart';
@@ -174,6 +176,7 @@ class _ManageFileScreenState extends State<ManageFileScreen>
         VaultPage.overview => ManageFile(
           fileSource: fileSource,
           onShow: _show,
+          onHistory: widget.navigation?.showHistory,
           onClosed: _closed,
           onFileSourceChanged: (fileSource) {
             // The user can leave while the database is being saved.
@@ -250,11 +253,15 @@ class ManageFile extends StatefulWidget {
     required this.fileSource,
     required this.onFileSourceChanged,
     this.onShow,
+    this.onHistory,
     this.onClosed,
   });
 
   final FileSource fileSource;
   final void Function(FileSource newFileSource) onFileSourceChanged;
+
+  /// Leads to what happened in the vault, if that is possible from here.
+  final ValueChanged<FileSource>? onHistory;
 
   /// Leads to another part of the page.
   final ValueChanged<VaultPage>? onShow;
@@ -302,6 +309,7 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
         _kdbxBloc.macAutofill != null ||
         AndroidPopupSession.isLauncher;
     final chrome = BrowserSettings.available(context);
+    final windows = context.watch<WindowsPasskeys?>()?.isAvailable ?? false;
     final file = _file!.kdbxFile;
     return ProgressOverlay(
       task: task,
@@ -337,6 +345,14 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                   title: loc.vaultSectionLoss,
                   note: loc.vaultCopyNote,
                   children: [
+                    if (widget.onHistory case final onHistory?) ...[
+                      ListTile(
+                        leading: const Icon(AppIcons.history),
+                        title: Text(loc.historyTitle),
+                        subtitle: Text(loc.historyHint),
+                        onTap: () => onHistory(_file!.fileSource),
+                      ),
+                    ],
                     ListTile(
                       leading: const Icon(AppIcons.download),
                       title: Text(loc.vaultCopy),
@@ -391,12 +407,15 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                       trailing: VaultMark(vault: _file!),
                       onTap: task == null ? _changeNameAndColor : null,
                     ),
-                    if (system || chrome) ...[
+                    if (system || chrome || windows) ...[
                       // The AutoFill page has the same switch.
                       StreamBuilder<void>(
                         stream: _kdbxBloc.openedFilesChanged,
-                        builder: (context, _) =>
-                            _autofillSwitch(system: system, chrome: chrome),
+                        builder: (context, _) => _autofillSwitch(
+                          system: system,
+                          chrome: chrome,
+                          windows: windows,
+                        ),
                       ),
                     ],
                     ListTile(
@@ -709,6 +728,10 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
         if (hasAccess && mounted) {
           await loadOfflineCopies(context, regained: provider);
         }
+      case OfflineReason.otherAccount:
+        if (await CloudOtherAccountScreen.signIn(context, source) && mounted) {
+          await loadOfflineCopies(context, regained: source.provider);
+        }
       case OfflineReason.notLoaded:
         throw StateError('$problem comes from no error.');
     }
@@ -722,7 +745,11 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
         asyncRunTask((progress) => task(), label: label),
   );
 
-  Widget _autofillSwitch({required bool system, required bool chrome}) {
+  Widget _autofillSwitch({
+    required bool system,
+    required bool chrome,
+    required bool windows,
+  }) {
     final loc = AppLocalizations.of(context);
     final file = _kdbxBloc.fileForFileSource(widget.fileSource) ?? _file!;
     final enabled = file.openedFile.autofillEnabledOrDefault;
@@ -740,6 +767,8 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
       subtitle: Text(
         android
             ? loc.androidAutofillVault
+            : windows && !chrome
+            ? loc.windowsPasskeysVault
             : !system
             ? loc.databaseAutofillChrome
             : outdated

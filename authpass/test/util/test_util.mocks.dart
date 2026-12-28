@@ -684,6 +684,24 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i17.Future<_i6.OfflineLoadResult>);
 
   @override
+  _i20.VoidCallback holdChangesWhile(bool Function()? isBusy) =>
+      (super.noSuchMethod(
+            Invocation.method(#holdChangesWhile, [isBusy]),
+            returnValue: () {},
+          )
+          as _i20.VoidCallback);
+
+  @override
+  _i17.Future<_i6.LoadedChange> loadChange(_i13.FileSource? source) =>
+      (super.noSuchMethod(
+            Invocation.method(#loadChange, [source]),
+            returnValue: _i17.Future<_i6.LoadedChange>.value(
+              _i6.LoadedChange.none,
+            ),
+          )
+          as _i17.Future<_i6.LoadedChange>);
+
+  @override
   _i17.Future<void> continueLoadInBackground(
     _i17.StreamIterator<_i6.OpenFileResult>? openIt, {
     required String? debugName,
@@ -840,12 +858,18 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
     required String? origin,
     required String? username,
     required String? password,
+    bool Function()? isNew,
   }) =>
       (super.noSuchMethod(
             Invocation.method(
               #createAutofillLogin,
               [file],
-              {#origin: origin, #username: username, #password: password},
+              {
+                #origin: origin,
+                #username: username,
+                #password: password,
+                #isNew: isNew,
+              },
             ),
             returnValue: _i17.Future<_i9.KdbxEntry?>.value(),
           )
@@ -1027,6 +1051,17 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i17.Future<_i6.KdbxOpenedFile>);
 
   @override
+  _i17.Future<_i6.KdbxOpenedFile?> joinIfSame(
+    _i6.KdbxOpenedFile? opened,
+    _i13.FileSource? stored,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#joinIfSame, [opened, stored]),
+            returnValue: _i17.Future<_i6.KdbxOpenedFile?>.value(),
+          )
+          as _i17.Future<_i6.KdbxOpenedFile?>);
+
+  @override
   _i17.Future<_i6.KdbxOpenedFile> saveAsNewFile(
     _i6.KdbxOpenedFile? oldFile,
     _i22.CloudStorageSelectorSaveResult? createFileInfo,
@@ -1111,9 +1146,12 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
   );
 
   @override
-  _i17.Stream<_i6.ReloadStatus> reload(_i6.KdbxOpenedFile? file) =>
+  _i17.Stream<_i6.ReloadStatus> reload(
+    _i6.KdbxOpenedFile? file, {
+    ({_i14.FileContent accepted, _i14.FileContent origin})? downloaded,
+  }) =>
       (super.noSuchMethod(
-            Invocation.method(#reload, [file]),
+            Invocation.method(#reload, [file], {#downloaded: downloaded}),
             returnValue: _i17.Stream<_i6.ReloadStatus>.empty(),
           )
           as _i17.Stream<_i6.ReloadStatus>);
@@ -1142,15 +1180,17 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i17.Future<_i19.Uint8List>);
 
   @override
+  _i17.Future<_i19.Uint8List> readCloudAttachment(
+    _i27.AuthPassExternalAttachment? info,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#readCloudAttachment, [info]),
+            returnValue: _i17.Future<_i19.Uint8List>.value(_i19.Uint8List(0)),
+          )
+          as _i17.Future<_i19.Uint8List>);
+
+  @override
   _i27.AuthPassExternalAttachment? attachmentInfo(_i9.KdbxBinary? binary) =>
       (super.noSuchMethod(Invocation.method(#attachmentInfo, [binary]))
           as _i27.AuthPassExternalAttachment?);
-
-  @override
-  bool attachmentIsFromCloud(_i9.KdbxBinary? binary) =>
-      (super.noSuchMethod(
-            Invocation.method(#attachmentIsFromCloud, [binary]),
-            returnValue: false,
-          )
-          as bool);
 }

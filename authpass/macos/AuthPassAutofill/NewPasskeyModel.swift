@@ -30,10 +30,26 @@ struct OpenVaults: Equatable {
   /// Whether any database is open, also one which cannot take a passkey.
   let isOpen: Bool
   let vaults: [OpenVault]
-  /// Several are open, even if only one can take a passkey right now.
+  /// Several may be open, even if only one can take a passkey right now.
   var hasToAsk = false
 
   static let none = OpenVaults(isOpen: false, vaults: [])
+
+  static func decode(_ answer: [String: Any]) throws -> OpenVaults {
+    guard let isOpen = answer["isOpen"] as? Bool, let rows = answer["vaults"] as? [[String: Any]]
+    else { throw AutofillProblem.failed }
+    let vaults = try rows.map { row in
+      guard let id = row["id"] as? String, let name = row["name"] as? String else {
+        throw AutofillProblem.failed
+      }
+      return OpenVault(id: id, name: name)
+    }
+    // Older apps only listed writable vaults. Ask unless the app explicitly
+    // says there is no other choice, even among vaults with pending edits.
+    let choose = answer["choose"] as? NSNumber
+    let canSkip = choose.map { CFGetTypeID($0) == CFBooleanGetTypeID() && !$0.boolValue } ?? false
+    return OpenVaults(isOpen: isOpen, vaults: vaults, hasToAsk: !canSkip)
+  }
 }
 
 struct CreatedPasskey: Equatable {

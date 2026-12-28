@@ -1,8 +1,18 @@
+import 'dart:typed_data';
+
 import 'package:kdbx/kdbx.dart';
 
 import 'passkey.dart';
 import 'passkey_key.dart';
 import 'src/encoding.dart';
+
+/// What a system may show about a passkey. It has no private key.
+typedef PasskeyAccount = ({
+  String relyingParty,
+  String username,
+  Uint8List credentialId,
+  Uint8List userHandle,
+});
 
 /// The `KPEX_PASSKEY_*` fields KeePassXC and other KeePass applications share.
 abstract final class KdbxPasskey {
@@ -67,16 +77,19 @@ abstract final class KdbxPasskey {
     }
     return Passkey(
       relyingParty: _required(entry, relyingParty),
-      username: _text(entry, legacyUsername) ?? _text(entry, username) ?? '',
-      credentialId: decodeBase64Url(
-        _text(entry, legacyCredentialId) ?? _required(entry, credentialId),
-      ),
+      username: _username(entry),
+      credentialId: _credentialId(entry),
       userHandle: decodeBase64Url(_required(entry, userHandle)),
       key: PasskeyKey.fromPem(_required(entry, privateKey)),
       backupEligible: _flag(entry, backupEligible),
       backedUp: _flag(entry, backedUp),
     );
   }
+
+  /// The name for a system suggestion, with a public title or site in place
+  /// of a protected account. A missing username stays empty.
+  static String suggestionName(KdbxEntry entry, {required String fallback}) =>
+      hasHiddenUsername(entry) ? fallback : shownUsername(entry) ?? '';
 
   /// The account of a passkey for a list or suggestion, or null if it is empty or
   /// protected, see [hasHiddenUsername].
@@ -100,6 +113,23 @@ abstract final class KdbxPasskey {
   static bool _isEmpty(StringValue? value) => value is ProtectedValue
       ? value.valueLength == 0
       : (value?.getText() ?? '').isEmpty;
+
+  /// Like [read], but never looks at the private key. So it can't tell whether
+  /// that is damaged.
+  static PasskeyAccount? readAccount(KdbxEntry entry) {
+    if (!isPresent(entry)) {
+      return null;
+    }
+    if (entry.getString(privateKey) == null) {
+      throw const FormatException('Incomplete passkey');
+    }
+    return (
+      relyingParty: _required(entry, relyingParty),
+      username: _username(entry),
+      credentialId: _credentialId(entry),
+      userHandle: decodeBase64Url(_required(entry, userHandle)),
+    );
+  }
 
   /// Stores [passkey] in an entry that has none.
   ///
@@ -166,6 +196,13 @@ abstract final class KdbxPasskey {
       return false;
     }
   }
+
+  static String _username(KdbxEntry entry) =>
+      _text(entry, legacyUsername) ?? _text(entry, username) ?? '';
+
+  static Uint8List _credentialId(KdbxEntry entry) => decodeBase64Url(
+    _text(entry, legacyCredentialId) ?? _required(entry, credentialId),
+  );
 
   static String _required(KdbxEntry entry, KdbxKey key) {
     final text = _text(entry, key);

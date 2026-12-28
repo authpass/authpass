@@ -209,6 +209,7 @@ void main() {
       await match('example.com'),
       await call('matchEntries', requests),
       await call('searchEntries', {...requests, 'query': 'shop'}),
+      await call('searchEntries', {...requests, 'query': 'hidden'}),
       await call('searchEntries', {'query': ''}),
     ]) {
       final row = (rows! as List<Object?>).single! as Map<Object?, Object?>;
@@ -222,6 +223,34 @@ void main() {
       'uuid': entry.uuid.uuid,
     });
     expect(filled, {'username': 'hidden', 'password': 'made up'});
+  });
+
+  test('search finds protected passkey names without returning them', () async {
+    add('Shop', passkey(1))
+      ..setString(KdbxPasskey.username, ProtectedValue.fromString('private'))
+      ..setString(KdbxPasskey.legacyUsername, ProtectedValue.fromString('old'));
+    add(
+      'Shop',
+      passkey(2, name: ''),
+    ).setString(KdbxKeyCommon.USER_NAME, ProtectedValue.fromString('fallback'));
+    add('Shop', passkey(3, site: 'other.example', name: 'old'));
+    await open();
+
+    Future<Object?> search(String query) => call('matchPasskeys', {
+      'rpId': 'example.com',
+      'allowed': <Object?>[],
+      'query': query,
+    });
+
+    for (final (query, id) in [('OLD shop', 1), ('fallback', 2)]) {
+      final rows = await search(query) as List<Object?>;
+      final row = rows.single! as Map<Object?, Object?>;
+      expect(row['credentialId'], passkey(id).credentialId);
+      expect(row['username'], isNull);
+      expect(row['usernameHidden'], isTrue);
+    }
+    expect(await search('private'), isEmpty);
+    expect(await search('old missing'), isEmpty);
   });
 
   test('a list of the site limits what is offered and signed', () async {
@@ -353,6 +382,31 @@ void main() {
     expect(again['sealed'], isNull);
     // Another account gets its own.
     expect((await create(userHandle: [8]))['sealed'], isNotNull);
+  });
+
+  test('a retry keeps a protected name out of iOS suggestions', () async {
+    await open();
+    final first = await create();
+    final sealed = await WaitingPasskey.open(
+      first['sealed']! as Uint8List,
+      secret: secret,
+    );
+    final entry = add('Shop');
+    WaitingPasskey.copy(sealed, entry);
+    final hidden = ProtectedValue.fromString('hidden');
+    entry
+      ..setString(KdbxPasskey.username, hidden)
+      ..setString(KdbxKeyCommon.USER_NAME, hidden)
+      ..setString(KdbxKeyCommon.TITLE, PlainValue('Shop'));
+    await open();
+    final retry = await create();
+    expect(retry['sealed'], isNull);
+    expect(retry['credentialId'], first['credentialId']);
+    expect(retry['username'], 'Shop');
+
+    entry.setString(KdbxKeyCommon.TITLE, hidden);
+    await open();
+    expect((await create())['username'], 'example.com');
   });
 
   test('trying again in another vault says that it exists', () async {

@@ -110,6 +110,7 @@ class _AutofillPageState extends State<AutofillPage> {
             demo.storageError ||
             demo.saveFailed ||
             demo.savedOnly ||
+            demo.savedForForm ||
             demo.passkeyNotice != null ||
             demo.expired);
     // Comparing the codes needs all the attention.

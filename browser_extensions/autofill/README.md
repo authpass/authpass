@@ -70,9 +70,9 @@ this check, such as build 2508, ignore requests from a manual installation.
 ## Registered identity
 
 Use the existing [Chrome Web Store dashboard](https://chrome.google.com/webstore/devconsole)
-item `ihihmaghjcnhlgihikkiopeikigoicli` for all updates. The store has
-0.6.0 since 2026-12-25. The [manifest](chrome/manifest.json)
-contains its [public key](https://developer.chrome.com/docs/extensions/reference/manifest/key).
+item `ihihmaghjcnhlgihikkiopeikigoicli` for all updates. The
+[store notes](chrome/store/README.md) say which version it has. The
+[manifest](chrome/manifest.json) contains its [public key](https://developer.chrome.com/docs/extensions/reference/manifest/key).
 The [build](chrome/extension_key.mjs) verifies that the key yields the
 registered ID before emitting the origin compiled into the native launcher
 and Dart bridge. The signed companion uses the same key to register exactly
@@ -110,7 +110,7 @@ like a search, a code, a card number or a company are left out.
 If the username is already there and the password is empty, only the password
 is filled. The extension never changes that username and never overwrites a
 password. The request ends if the username changes. AuthPass isn't told the
-username, so choose the login that belongs to it.
+username of a login form, so choose the login that belongs to it.
 
 A form can also be in a page embedded in others, if all of them belong to the
 same site and use https. See the
@@ -124,6 +124,16 @@ A one-time code goes only into a field with `autocomplete="one-time-code"`
 that is the only field to type into in its form. A login form on the same page
 comes first. The extension declines a separate box for each digit and doesn't
 guess at fields without the marker.
+
+On a form for a new account AuthPass creates a login and fills it in, but never a
+saved one. The form needs one field with `autocomplete="new-password"`, or two if
+the password has to be repeated, and at most one field for the username. The
+extension declines it if any password field is hidden or lacks the marker, or if
+there is a `current-password` or `one-time-code` field, even a hidden one. A
+login or code form comes first, also one in another frame. If the page has the
+username already, AuthPass gets it, also from a hidden field. If a hidden
+username contradicts the one on display, the extension declines the form. See the
+[plan for saving](../../docs/agent-access/autofill-and-save.md#order-for-people).
 
 The [desktop smoke suite](../../authpass/_tools/chrome_fill/README.md#repeat-the-checks)
 uses synthetic KDBX files. It exercises separate approvals for consecutive
@@ -187,6 +197,13 @@ bridge protocol together. The build never uploads or publishes anything.
   doesn't add its scripts to any website. It asks for the status again before each
   request, as older versions refuse the longer message. The rules are in the
   [plan for passkeys](../../docs/autofill/passkeys.md#chrome-extension).
+- **New logins on sign-up forms** (extension 0.8.0) use the new request step
+  `new-login`. Its `options` have the `username`, which is empty if AuthPass should
+  fill it and missing if the form has no field for it, and the `minLength` and
+  `maxLength` of the password. The reply has the username only if it was empty.
+  AuthPass adds `newLogin: true` to the status reply. The extension asks for the
+  status before each such request, and both are for the same `run`. Without that
+  key it asks for an update of the app, and the app doesn't get the request.
 - **Starting AuthPass** (extension 0.8.0) is a message for the helper alone:
   `{"start":true}`, answered with `{"started":true}`. The helper of AuthPass
   1.10.0 closes the connection if AuthPass is closed, so everything stays as it
@@ -197,42 +214,63 @@ bridge protocol together. The build never uploads or publishes anything.
   code. Recheck permissions, privacy disclosures and screenshots for each
   release. Keep the same origin and database checks on rollback.
 
-## Upload or publish a new version
+## Upload and submit a new version
 
 Use the [release script](chrome/release.mjs) on macOS or Linux with the
 same tools and checkout used to build the ZIP. CI tests the API calls with
 fake responses. No app build or tag publishes the extension to the store.
 
 1. Follow [Google’s setup guide](https://developer.chrome.com/docs/webstore/using-api).
-   Enable the Chrome Web Store API and configure a publisher identity.
-   Supply the dashboard publisher ID as `CWS_PUBLISHER_ID` and a short-lived
-   OAuth token with the `https://www.googleapis.com/auth/chromewebstore` scope
-   as `CWS_ACCESS_TOKEN` through the release environment. Keep tokens out
-   of command arguments, logs, the source tree and pull request jobs.
+   Google Cloud needs the Chrome Web Store API and a service account without
+   roles or a key. The dashboard has it under **Publisher > Settings**. Your own
+   Google account needs the role "Service Account Token Creator" on it. Supply
+   the dashboard publisher ID as `CWS_PUBLISHER_ID` and a short-lived token as
+   `CWS_ACCESS_TOKEN` through the release environment. Keep tokens out of
+   command arguments, logs, the source tree and pull request jobs.
+
+   ```sh
+   export CWS_PUBLISHER_ID="$publisher"
+   export CWS_ACCESS_TOKEN="$(gcloud auth print-access-token \
+     --impersonate-service-account="$service_account" \
+     --scopes=https://www.googleapis.com/auth/chromewebstore)"
+   ```
+
 2. Verify the listing, privacy answers, tester access and distribution
    settings in the dashboard. Coordinate a single release at a time.
-   Google’s publish action targets the current item draft, including edits
-   made by other people. The script leaves these settings alone.
+   Google reviews the current draft, including edits made by other people. The
+   API can’t read or change these settings.
 3. Build the ZIP above and set `zipfile` to its absolute path. Run the
    offline check, then read the current Store status.
 
-```sh
-node browser_extensions/autofill/chrome/release.mjs check "$zipfile"
-node browser_extensions/autofill/chrome/release.mjs status
-```
+   ```sh
+   node browser_extensions/autofill/chrome/release.mjs check "$zipfile"
+   node browser_extensions/autofill/chrome/release.mjs status
+   ```
 
-Choose **one** upload mode per new version.
+4. Upload the ZIP as a draft. The script rebuilds and compares it first. This
+   doesn't request a review.
 
-- **Draft** uploads the checked ZIP without requesting review.
-  Run `node browser_extensions/autofill/chrome/release.mjs draft "$zipfile"`.
-  Finish an already uploaded draft in the dashboard.
-- **Publish** uploads a fresh version and submits it for normal review
-  with automatic publication upon approval to the configured audience.
-  Set `version` to the exact version you intend to release and run
-  `node browser_extensions/autofill/chrome/release.mjs publish "$zipfile" --confirm-publish "$version"`.
+   ```sh
+   node browser_extensions/autofill/chrome/release.mjs draft "$zipfile"
+   ```
 
-Both modes rebuild and compare the ZIP before sending it. If an upload is
-asynchronous, times out or returns an unexpected version, publication stops.
+5. Enter the [store texts](chrome/store/README.md) of this version in the
+   dashboard and save them. They can't be changed during a review.
+6. Submit the draft. Set `version` to the exact version you intend to release.
+
+   ```sh
+   node browser_extensions/autofill/chrome/release.mjs submit --confirm-submit "$version"
+   ```
+
+   If Google has warnings, the request fails and nothing is submitted. The script
+   only shows the HTTP status, so look for the reason in the dashboard. After a
+   submission, the script checks which version is in review. If it's another one,
+   cancel the review in the dashboard.
+7. After the approval, publish the version in the dashboard within 30 days. It
+   never goes out by itself.
+
+To change something during a review, cancel it in the dashboard and submit
+again. The draft stays there. If a request times out, the script stops.
 Use `status` and inspect the dashboard before retrying. The
 [status API](https://developer.chrome.com/docs/webstore/api/reference/rest/v2/publishers.items/fetchStatus)
 does not identify the version of an unsubmitted draft.

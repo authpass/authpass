@@ -91,6 +91,10 @@ async function explain() {
     show('connected', 'Connected to AuthPass', 'Update AuthPass to fill this page',
       'The sign-in form is embedded from another address of the same website. Your version of the AuthPass app can’t fill it yet. After the update, click AuthPass on the page again.');
     get.hidden = false;
+  } else if (notice === 'old-app-new-login') {
+    show('connected', 'Connected to AuthPass', 'Update AuthPass to save new logins',
+      'This page asks for a new password. Your version of the AuthPass app can’t create a login for it yet. After the update, click AuthPass on the page again.');
+    get.hidden = false;
   } else if (notice?.hosts) {
     const hosts = notice.hosts.join(', ');
     show('connected', 'Connected to AuthPass', 'Look for the sign-in form in an embedded page?',

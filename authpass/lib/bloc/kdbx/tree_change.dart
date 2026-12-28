@@ -1,3 +1,5 @@
+import 'package:authpass/bloc/kdbx/earlier_moves.dart';
+import 'package:authpass/bloc/kdbx/entry_versions.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:kdbx/kdbx.dart';
 
@@ -43,8 +45,8 @@ extension InTree on KdbxObject {
   }
 }
 
-/// A change to where entries and groups are, or to how a group looks, which
-/// can be undone.
+/// A change to where entries and groups are, to how a group looks, or back to
+/// an older version of an entry, which can be undone.
 ///
 /// Every change of the tree goes through this, so that it either happens
 /// completely or not at all.
@@ -57,7 +59,17 @@ class TreeChange {
   KdbxGroup? _created;
   ({KdbxGroup group, GroupLook before, GroupLook after})? _edit;
 
-  bool get isEmpty => _moves.isEmpty && _created == null && _edit == null;
+  /// Parts of entries which were taken from an older version.
+  final List<
+    ({KdbxEntry entry, EntryPart part, KdbxEntry before, KdbxEntry after})
+  >
+  _values = [];
+
+  /// The older versions of each of these entries before anything changed.
+  final List<({KdbxEntry entry, List<KdbxEntry> versions})> _versions = [];
+
+  bool get isEmpty =>
+      _moves.isEmpty && _created == null && _edit == null && _values.isEmpty;
 
   /// What this moved, without what is in it.
   List<KdbxObject> get moved => [
@@ -68,12 +80,14 @@ class TreeChange {
   /// nothing to undo.
   bool get isObsolete =>
       !_moves.any((move) => move.object.isInTree) &&
+      !_values.any((value) => value.entry.isInTree) &&
       _created?.isInTree != true &&
       _edit?.group.isInTree != true;
 
   /// The vaults which this changed.
   Set<KdbxFile> get files => {
     for (final move in _moves) ...{move.object.file},
+    for (final value in _values) ...{value.entry.file},
     ?_created?.file,
     ?_edit?.group.file,
   };
@@ -204,6 +218,79 @@ class TreeChange {
     }
   });
 
+  /// Does all of this in one step.
+  static TreeChange several({
+    Iterable<({KdbxObject object, KdbxGroup to})> moves = const [],
+    Iterable<KdbxObject> trash = const [],
+    Iterable<({KdbxEntry entry, KdbxEntry version, List<EntryPart> parts})>
+        values =
+        const [],
+  }) => _apply((change) {
+    // The version which this keeps also says where the entry was.
+    for (final (:entry, :version, :parts) in values) {
+      change._useAgain(entry, version, parts);
+    }
+    // A group can be in the way of another one which goes the other way.
+    var waiting = moves.toList();
+    while (waiting.isNotEmpty) {
+      final later = <({KdbxObject object, KdbxGroup to})>[];
+      for (final move in waiting) {
+        if (canMove(move.object, move.to)) {
+          change._move(move.object, move.to);
+        } else {
+          later.add(move);
+        }
+      }
+      if (later.length == waiting.length) {
+        break;
+      }
+      waiting = later;
+    }
+    for (final object in trash) {
+      if (object.isInTree && !containsTrash(object)) {
+        final bin = object.file.getRecycleBinOrCreate();
+        if (object.parent != bin) {
+          change._move(object, bin);
+        }
+      }
+    }
+  });
+
+  /// Makes [parts] of [entry] what they were in [version], which is one of its
+  /// older ones. What they are now becomes an older version itself.
+  static TreeChange useAgain(
+    KdbxEntry entry,
+    KdbxEntry version,
+    Iterable<EntryPart> parts,
+  ) {
+    if (!entry.isInTree) {
+      throw KdbxObjectRemovedException(entry);
+    }
+    return _apply((change) => change._useAgain(entry, version, parts));
+  }
+
+  void _useAgain(
+    KdbxEntry entry,
+    KdbxEntry version,
+    Iterable<EntryPart> parts,
+  ) {
+    final different = [
+      for (final part in parts) ...[
+        if (!part.isSame(entry, version)) ...[part],
+      ],
+    ];
+    if (different.isEmpty) {
+      return;
+    }
+    final before = entry.copyAsVersion();
+    _versions.add((entry: entry, versions: entry.history.toList()));
+    for (final part in different) {
+      _values.add((entry: entry, part: part, before: before, after: version));
+      part.copy(version, entry);
+    }
+    entry.keepVersion(before);
+  }
+
   /// Where [object] goes if it is taken out of the recycle bin. That is the
   /// top of the vault if its former group is gone or in there as well.
   static KdbxGroup formerGroup(KdbxObject object) {
@@ -242,8 +329,13 @@ class TreeChange {
   void _move(KdbxObject object, KdbxGroup to) {
     final from = object.parent!;
     final wasTrash = _isTrash(from);
-    object.file.move(object, to);
+    _moveInFile(object, to);
     _moves.add((object: object, from: from, to: to, wasTrash: wasTrash));
+  }
+
+  static void _moveInFile(KdbxObject object, KdbxGroup to) {
+    EarlierMoves.keepLast(object);
+    object.file.move(object, to);
   }
 
   /// Whether what is in [group] is deleted.
@@ -261,6 +353,20 @@ class TreeChange {
         complete = false;
       }
     }
+    final undone = <KdbxEntry>{};
+    for (final (:entry, :part, :before, :after) in _values.reversed) {
+      if (entry.isInTree && part.isSame(entry, after)) {
+        part.copy(before, entry);
+        undone.add(entry);
+      } else {
+        complete = false;
+      }
+    }
+    for (final (:entry, :versions) in _versions) {
+      if (undone.contains(entry)) {
+        entry.restoreVersions(versions);
+      }
+    }
     for (final (:object, :from, :to, :wasTrash) in _moves.reversed) {
       // Another device can have put the former group in the trash. Nothing must
       // follow it there while this says that it is back.
@@ -268,7 +374,7 @@ class TreeChange {
           canMove(object, from) &&
           (wasTrash || !_isTrash(from))) {
         try {
-          object.file.move(object, from);
+          _moveInFile(object, from);
           continue;
         } on KdbxDuplicateUuidException {
           // Its twin came back meanwhile.

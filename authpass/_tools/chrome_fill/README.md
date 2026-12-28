@@ -437,14 +437,18 @@ It is offered only for a login without a website, or with one on the same
 registrable domain. A login of another website can be filled once, so that one
 wrong choice on a fake page doesn't give it the login for good.
 
-**New login** saves an entry for the requesting origin before filling it.
+**New login** saves an entry for the requesting origin before filling it. On a
+form that asks for a new password it is all that the chooser shows, and no saved
+password can be filled there. If the vaults have a login for this website and
+username already, the chooser names it and doesn't save another one.
 Both saves refuse a database with unsaved edits, an open editor or no write
 access, and never merge. While AuthPass saves, status requests are answered
 and fills wait. A failed save removes the change again. **New login** then
 stays open for another try. The next request shows that a website could not
 be remembered.
 If Chrome disconnects or the request times out during a save, the login can
-still end up saved without being filled. The smoke build pins its databases,
+still end up saved without being filled. For a form with a new password AuthPass
+then says so, because nobody could fill it there later. The smoke build pins its databases,
 so it tests search but not saving.
 
 ## Mac presence (P24)
@@ -470,8 +474,12 @@ AuthPass window. Tightening takes effect immediately.
 - **Before every fill** asks after choosing the login, including after a
   **Fill once** confirmation for a related host.
 - **Never** skips fill authentication. Anyone controlling this profile and
-  the desktop could request and approve fills. Pairing and unlocking
-  Chrome access still require device authentication.
+  the desktop could request and approve fills. Pairing, unlocking
+  Chrome access and saving still require device authentication.
+
+Saving a new login and remembering a website ask every time, whatever this is set
+to. That check also covers the fill that belongs to it. If access is locked,
+unlocking it comes first and asks separately.
 
 To check the real prompt, pair and choose **Before every fill**. Cancel a
 fill and verify both fields remain empty. Try changing to **Never**, cancel,
@@ -493,10 +501,10 @@ node _tools/chrome_fill/check_frames.mjs "$chrome" "$out"
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke
 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-headed
 AUTHPASS_TEST_UPGRADE=1 node _tools/chrome_fill/run.mjs "$chrome" "$out/smoke" --smoke-restart
-flutter test test/autofill/autofill_page_test.dart test/autofill/chrome_frame_test.dart test/autofill/chrome_chooser_test.dart test/autofill/chrome_codes_test.dart test/autofill/chrome_pairing_test.dart test/autofill/chrome_presence_test.dart test/autofill/chrome_open_files_test.dart test/autofill/chrome_databases_test.dart test/autofill/chrome_windows_test.dart
+flutter test test/autofill/autofill_page_test.dart test/autofill/chrome_frame_test.dart test/autofill/chrome_chooser_test.dart test/autofill/chrome_codes_test.dart test/autofill/chrome_new_login_test.dart test/autofill/chrome_pairing_test.dart test/autofill/chrome_presence_test.dart test/autofill/chrome_open_files_test.dart test/autofill/chrome_databases_test.dart test/autofill/chrome_windows_test.dart
 ```
 
-Keep `out` off `/tmp`. The folder and peer checks compare real paths and
+Keep `out` off `/tmp` and `/private/tmp`. The folder and peer checks compare real paths and
 reject its symbolic link. The app waits for drawn frames, so leave the Mac
 alone while a test runs.
 

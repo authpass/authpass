@@ -1,8 +1,8 @@
 # Rules that apply on every platform
 
-AutoFill has separate code for Android, iPhone, Mac and Chrome. These rules
-should lead to the same result everywhere. The plans say how each platform
-works.
+AutoFill has separate code for Android, iPhone, Mac, Windows and Chrome. These
+rules should lead to the same result everywhere. The plans say how each platform
+works. Windows only asks for passkeys, never for passwords.
 
 Each rule has a name. A comment `AutoFill rule: <name>` marks the code that
 follows it:
@@ -41,7 +41,8 @@ there is no username.
 | Platform | State |
 | --- | --- |
 | Android | Follows it for logins, passkeys and saving. |
-| iPhone, Mac | Follows it, in the suggestions of the system and in the list of the extension. Searching the list still finds an entry by its protected username. |
+| iPhone, Mac | Follows it for suggestions, including retries, and in the extension's list. On Mac, searching by a protected username still finds the login or passkey. |
+| Windows | Follows it, in `WindowsPasskeys.nameOf`. |
 | Chrome | Doesn't offer logins with a protected username. **Gap:** `PasskeyMatch` shows a protected title or username of a passkey. |
 
 ## passkey-vault
@@ -54,7 +55,8 @@ one, for example a shared vault.
 | --- | --- |
 | Android | Follows it. It asks, even if only one vault is left. |
 | iPhone | Follows it. A tap on the name of the vault is always needed. |
-| Mac | Follows it. A form names the vault, even if only one is left. With several, one is chosen in advance, but visible. |
+| Mac | Follows it. A form names the vault even if only one is writable or the app didn't say whether to ask. With several, one is chosen in advance, but visible. |
+| Windows | Follows it. A tap on the name of the vault is always needed. |
 | Chrome | **Gap:** with one vault left, it saves there without naming it. |
 
 ## passkey-retry
@@ -65,5 +67,5 @@ answer. If the passkey is in another vault, say that it exists.
 
 | Platform | State |
 | --- | --- |
-| Android, Mac, Chrome | Follow it, in `OpenPasskeys.create`. |
+| Android, Mac, Windows, Chrome | Follow it, in `OpenPasskeys.create`. |
 | iPhone | Follows it, in `_createPasskey` of `autofill_module`. |

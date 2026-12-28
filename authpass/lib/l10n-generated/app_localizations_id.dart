@@ -348,6 +348,46 @@ class AppLocalizationsId extends AppLocalizations {
       'The new login is saved, but not filled in, because Chrome access was locked meanwhile. Click AuthPass in Chrome again to fill it in.';
 
   @override
+  String get chromeSavedNotFilled =>
+      'The new login is saved, but the website didn’t get it. You can find it in AuthPass and copy its password.';
+
+  @override
+  String get chromeNewLoginFor => 'Save a new login';
+
+  @override
+  String get chromeNewLoginFromPage => 'Taken from the page';
+
+  @override
+  String chromeNewLoginTooShort(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'This website needs at least $count characters.',
+      one: 'This website needs at least 1 character.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String chromeNewLoginTooLong(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'This website takes at most $count characters.',
+      one: 'This website takes only 1 character.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get chromeNewLoginExists =>
+      'AuthPass already has a login with this username for this website, so it doesn’t save another one. You can find it in AuthPass, to copy or change its password.';
+
+  @override
+  String get chromeNewLoginNoVault =>
+      'AuthPass can’t save a login in any vault that Chrome can use. A vault may have unsaved changes or be read-only.';
+
+  @override
   String chromeElsewhere(String username) {
     return '$username isn’t saved for this website. Compare the addresses and only continue if you trust this one.';
   }
@@ -485,6 +525,16 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String chromeFillReason(String origin) {
     return 'fill a login on $origin';
+  }
+
+  @override
+  String chromeRememberReason(String origin) {
+    return 'fill in and remember $origin';
+  }
+
+  @override
+  String chromeSaveReason(String origin) {
+    return 'save a new login for $origin';
   }
 
   @override
@@ -2588,6 +2638,408 @@ class AppLocalizationsId extends AppLocalizations {
   String get entryVault => 'Vault';
 
   @override
+  String earlierPassword(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count earlier passwords',
+      one: 'Earlier password',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String earlierUserName(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count earlier user names',
+      one: 'Earlier user name',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String earlierCode(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count earlier one-time codes (TOTP)',
+      one: 'Earlier one-time code (TOTP)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String earlierPasskey(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count earlier passkeys',
+      one: 'Earlier passkey',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String earlierValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count earlier values',
+      one: 'Earlier value',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String earlierRemoved(String field) {
+    return '$field, removed';
+  }
+
+  @override
+  String earlierMore(int count) {
+    return '$count more';
+  }
+
+  @override
+  String get earlierLess => 'Show less';
+
+  @override
+  String earlierUntil(String time) {
+    return 'Until $time';
+  }
+
+  @override
+  String earlierPasswordUntil(String time) {
+    return 'Password until $time';
+  }
+
+  @override
+  String get entryCodeTotp => 'One-time code (TOTP)';
+
+  @override
+  String get entryPartNone => 'None';
+
+  @override
+  String entryVersions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count earlier versions',
+      one: '1 earlier version',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String entryChangedAt(String time) {
+    return 'Changed $time';
+  }
+
+  @override
+  String get historyTitle => 'History';
+
+  @override
+  String get historyHint => 'See what changed, and use old passwords again';
+
+  @override
+  String get historySearch => 'Find in the history';
+
+  @override
+  String get historyEmpty => 'What you change from now on shows up here.';
+
+  @override
+  String get historyNothingFound => 'Nothing in the history fits your search.';
+
+  @override
+  String get historyChoose => 'Choose a change';
+
+  @override
+  String historyEndVersions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count versions',
+      one: 'version',
+    );
+    return 'Each entry keeps its last $_temp0. Older changes and some moves are missing here.';
+  }
+
+  @override
+  String get historyEnd => 'Some earlier moves are missing here.';
+
+  @override
+  String historyPartsChanged(String names) {
+    return '$names changed';
+  }
+
+  @override
+  String historyPartsAdded(String names) {
+    return '$names added';
+  }
+
+  @override
+  String historyPartsRemoved(String names) {
+    return '$names removed';
+  }
+
+  @override
+  String historyPartsMore(String names, int count) {
+    return '$names and $count more';
+  }
+
+  @override
+  String get historyNewEntry => 'New entry';
+
+  @override
+  String get historyAdded => 'Added';
+
+  @override
+  String get historyTrashed => 'Put in the trash';
+
+  @override
+  String get historyRestored => 'Taken out of the trash';
+
+  @override
+  String historyMoved(String from, String to) {
+    return 'Moved from $from to $to';
+  }
+
+  @override
+  String historyMovedTo(String to) {
+    return 'Moved to $to';
+  }
+
+  @override
+  String historyDeletedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entries or groups',
+      one: '1 entry or group',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historyDeleted => 'Deleted for good';
+
+  @override
+  String get historyDeletedHint =>
+      'Nothing is left of them in this vault. It only says when it happened.';
+
+  @override
+  String get historyMasterPassword => 'Master password';
+
+  @override
+  String get historyMasterPasswordChanged => 'Changed';
+
+  @override
+  String get historyMasterPasswordHint =>
+      'Older copies of this vault still open only with the master password from before.';
+
+  @override
+  String get historyBefore => 'Before';
+
+  @override
+  String get historyAfter => 'After';
+
+  @override
+  String get historyAfterCurrent => 'After, still in use';
+
+  @override
+  String get historyUseOldPassword => 'Use the old password again';
+
+  @override
+  String get historyUseOldCode => 'Use the old setup again';
+
+  @override
+  String get historyUseOldPasskey => 'Bring the passkey back';
+
+  @override
+  String get historyUseOldValue => 'Use the old value again';
+
+  @override
+  String get historyOldKeyHint =>
+      'Works as long as the website still knows it.';
+
+  @override
+  String get rollbackAction => 'Take the whole vault back to before this';
+
+  @override
+  String get rollbackActionHint => 'You see first what that changes.';
+
+  @override
+  String rollbackTitle(String time) {
+    return 'Go back to before $time?';
+  }
+
+  @override
+  String get rollbackConfirm => 'Go back';
+
+  @override
+  String rollbackDone(String time) {
+    return 'The vault went back to before $time';
+  }
+
+  @override
+  String rollbackDonePartly(String time) {
+    return 'The vault went back to before $time, but some things stay as they are now';
+  }
+
+  @override
+  String rollbackUnplaced(String what) {
+    return 'The vault doesn’t know in which group this was, so it stays where it is: $what';
+  }
+
+  @override
+  String rollbackKept(String what) {
+    return 'This was added later, but stays because something older is in it: $what';
+  }
+
+  @override
+  String rollbackOutside(String what) {
+    return 'This may have been in the trash then, but stays where it is: $what';
+  }
+
+  @override
+  String get rollbackChanged =>
+      'The vault has changed in the meantime. This is what goes back now.';
+
+  @override
+  String rollbackRestored(String what) {
+    return 'Out of the trash: $what';
+  }
+
+  @override
+  String rollbackValues(String what) {
+    return 'Older values: $what';
+  }
+
+  @override
+  String rollbackMoved(String what) {
+    return 'Move back: $what';
+  }
+
+  @override
+  String rollbackTrashed(String what) {
+    return 'Into the trash: $what';
+  }
+
+  @override
+  String rollbackLosesPasskey(String name) {
+    return '$name loses its passkey. The history keeps it.';
+  }
+
+  @override
+  String rollbackOlderPasskey(String name) {
+    return '$name gets an older passkey. It may not work any more.';
+  }
+
+  @override
+  String rollbackLosesCode(String name) {
+    return '$name loses its one-time code (TOTP). The history keeps it.';
+  }
+
+  @override
+  String rollbackOlderCode(String name) {
+    return '$name gets an older one-time code (TOTP). It may not work any more.';
+  }
+
+  @override
+  String rollbackUnknown(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count entries stay as they are, because their versions from then are gone.',
+      one: '1 entry stays as it is, because its version from then is gone.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String rollbackDeletedForGood(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count entries or groups which were deleted for good since then stay deleted.',
+      one:
+          '1 entry or group which was deleted for good since then stays deleted.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get rollbackMasterPassword =>
+      'The master password stays the current one.';
+
+  @override
+  String rollbackLosesPasskeyForGood(String name) {
+    return '$name loses its passkey for good.';
+  }
+
+  @override
+  String rollbackLosesCodeForGood(String name) {
+    return '$name loses its one-time code (TOTP) for good.';
+  }
+
+  @override
+  String get rollbackNoVersions =>
+      'This vault keeps no older versions. You can undo this only until you lock it.';
+
+  @override
+  String get rollbackNothingLost =>
+      'What you have today stays in the history or in the trash, and you can undo this.';
+
+  @override
+  String historyMoveBack(String group) {
+    return 'Move back to $group';
+  }
+
+  @override
+  String timeToday(String time) {
+    return 'today, $time';
+  }
+
+  @override
+  String timeYesterday(String time) {
+    return 'yesterday, $time';
+  }
+
+  @override
+  String earlierCodeSince(String time) {
+    return 'Set up $time';
+  }
+
+  @override
+  String get earlierCodeSetup => 'An earlier setup';
+
+  @override
+  String get earlierUseAgain => 'Use again';
+
+  @override
+  String get earlierPasswordBack => 'The old password is back';
+
+  @override
+  String get earlierCodeBack => 'The old one-time code (TOTP) is back';
+
+  @override
+  String get earlierPasskeyBack => 'The passkey is back';
+
+  @override
+  String earlierValueBack(String field) {
+    return '“$field” has its old value again';
+  }
+
+  @override
+  String earlierAttachmentBack(String name) {
+    return '“$name” is attached again';
+  }
+
+  @override
   String get entryChanged => 'Changed';
 
   @override
@@ -3729,6 +4181,16 @@ class AppLocalizationsId extends AppLocalizations {
   String get offlineEditing => 'Save or discard what you are editing first.';
 
   @override
+  String vaultChangedElsewhere(String name) {
+    return '“$name” was changed elsewhere and is up to date now.';
+  }
+
+  @override
+  String vaultChangedElsewhereUnsaved(String name) {
+    return '“$name” was changed elsewhere and is up to date now. Your own changes are still there, but not saved yet.';
+  }
+
+  @override
   String get offlineStill => 'Still no connection.';
 
   @override
@@ -3746,6 +4208,64 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get offlineServerStill => 'The problem is still there.';
+
+  @override
+  String get cloudOtherAccountTitle => 'This vault is in another account';
+
+  @override
+  String cloudOtherAccountOwner(String owner) {
+    return 'It belongs to the account last known as $owner.';
+  }
+
+  @override
+  String get cloudOtherAccountUnknownTitle =>
+      'This vault is not in your account';
+
+  @override
+  String get cloudOtherAccountUnknown =>
+      'Another account can have it, or somebody deleted it.';
+
+  @override
+  String cloudOtherAccountGoneTitle(String storage) {
+    return 'This vault is no longer in $storage';
+  }
+
+  @override
+  String get cloudOtherAccountGone =>
+      'It was in your account, so somebody probably deleted it there.';
+
+  @override
+  String cloudOtherAccountSignedInAs(String account) {
+    return 'You are signed in as $account.';
+  }
+
+  @override
+  String get cloudOtherAccountNotSaved => 'Your change was not saved.';
+
+  @override
+  String get cloudOtherAccountSignIn => 'Sign in to another account';
+
+  @override
+  String cloudOtherAccountSignInAs(String owner) {
+    return 'Sign in as $owner';
+  }
+
+  @override
+  String get cloudOtherAccountOpenCopy => 'Open the copy on this device';
+
+  @override
+  String get cloudOtherAccountKeepCopy => 'Keep using the copy';
+
+  @override
+  String offlineOtherAccount(String storage) {
+    return 'Your account at $storage doesn’t have this vault.';
+  }
+
+  @override
+  String get offlineOtherAccountSaving => 'Changes can’t be saved there now.';
+
+  @override
+  String get offlineOtherAccountButton => 'What to do';
 
   @override
   String offlineSignedOut(String storage) {
@@ -4260,6 +4780,280 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get preferenceAuthPassCloudAttachmentSubtitle =>
       'Encrypted and separate from the vault, so it stays small. Only for vaults in AuthPass Cloud. Attachments you already have stay where they are.';
+
+  @override
+  String get cloudAttachmentsTitle => 'Attachments in AuthPass Cloud';
+
+  @override
+  String get cloudAttachmentsPageTitle => 'Cloud attachments';
+
+  @override
+  String get cloudAttachmentsSubtitle =>
+      'See what is there, and delete what you no longer need';
+
+  @override
+  String cloudAttachmentsSum(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0, $size';
+  }
+
+  @override
+  String get cloudAttachmentsEncrypted =>
+      'Encrypted: AuthPass Cloud knows neither their names nor what is in them.';
+
+  @override
+  String cloudAttachmentsOldNames(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'the names of $count older files',
+      one: 'the name of 1 older file',
+    );
+    return 'Encrypted: AuthPass Cloud can’t see what is in them. It still has $_temp0, and forgets each one once it is saved in its vault.';
+  }
+
+  @override
+  String get cloudAttachmentsEmpty =>
+      'There are no attachments in AuthPass Cloud. When you add one to an entry, it shows up here.';
+
+  @override
+  String get cloudAttachmentsOffline =>
+      'There is no connection to AuthPass Cloud. These are the attachments your open vaults know. You can delete files once you are connected again.';
+
+  @override
+  String get cloudAttachmentsSignedOut =>
+      'Sign in to AuthPass Cloud to see your attachments there.';
+
+  @override
+  String get cloudAttachmentsFailed => 'The list couldn’t be loaded.';
+
+  @override
+  String get cloudAttachmentsRetry => 'Try again';
+
+  @override
+  String get cloudAttachmentsUnused => 'Not used any more';
+
+  @override
+  String get cloudAttachmentsUnusedText =>
+      'No open vault has them any more, and AuthPass Cloud knows no other vault which does.';
+
+  @override
+  String cloudAttachmentsDeleteAll(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete all $count',
+      two: 'Delete both',
+      one: 'Delete it',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudAttachmentsEarlier => 'Only in earlier versions';
+
+  @override
+  String get cloudAttachmentsEarlierText =>
+      'They were removed from the entry, but its history can still bring them back.';
+
+  @override
+  String get cloudAttachmentsChoose => 'Choose';
+
+  @override
+  String get cloudAttachmentsInUse => 'In use';
+
+  @override
+  String get cloudAttachmentsClosed => 'From vaults which are not open';
+
+  @override
+  String get cloudAttachmentsClosedText =>
+      'Open the vault to see their names, and which of them it still uses.';
+
+  @override
+  String get cloudAttachmentsOtherVault =>
+      'A vault which this device doesn’t know';
+
+  @override
+  String get cloudAttachmentsOpenVault => 'Open vault';
+
+  @override
+  String get cloudAttachmentsUnknown => 'Not in your open vaults';
+
+  @override
+  String get cloudAttachmentsUnknownText =>
+      'Maybe a vault outside of AuthPass Cloud still uses them, for example one on a computer.';
+
+  @override
+  String get cloudAttachmentsUnknownFile => 'Unknown file';
+
+  @override
+  String get cloudAttachmentsDeletedTitle => 'Deleted';
+
+  @override
+  String cloudAttachmentsDeletedText(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0, kept for 30 days';
+  }
+
+  @override
+  String cloudAttachmentsGoneOn(String date) {
+    return 'Gone on $date';
+  }
+
+  @override
+  String get cloudAttachmentsRestore => 'Bring back';
+
+  @override
+  String cloudAttachmentsRestored(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files are back',
+      one: 'The file is back',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudAttachmentsDeleted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files deleted',
+      one: '1 file deleted',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudAttachmentsStillNeeded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files weren’t deleted',
+      one: '1 file wasn’t deleted',
+    );
+    return '$_temp0, because a vault might still need it';
+  }
+
+  @override
+  String cloudAttachmentsEarlierOf(String entry) {
+    return 'Earlier version of $entry';
+  }
+
+  @override
+  String cloudAttachmentsWasIn(String entry) {
+    return 'Was in $entry';
+  }
+
+  @override
+  String cloudAttachmentsInfoInUse(String entry) {
+    return 'The entry “$entry” has this file. To delete it, remove it from the entry first.';
+  }
+
+  @override
+  String cloudAttachmentsInfoNotSaved(String entry) {
+    return 'It was removed from the entry “$entry”, but the vault isn’t saved yet.';
+  }
+
+  @override
+  String cloudAttachmentsInfoEarlier(String entry) {
+    return 'It was removed from the entry “$entry”. An earlier version of the entry still has it.';
+  }
+
+  @override
+  String cloudAttachmentsInfoUnused(String entry) {
+    return 'It was in the entry “$entry”. No open vault has it any more.';
+  }
+
+  @override
+  String get cloudAttachmentsInfoNoEntry =>
+      'No open vault has it any more. Nothing tells in which entry it was.';
+
+  @override
+  String get cloudAttachmentsInfoUnknown =>
+      'None of your open vaults knows this file. Maybe a vault outside of AuthPass Cloud still uses it, for example one on a computer.';
+
+  @override
+  String get cloudAttachmentsInfoSavedState =>
+      'AuthPass Cloud keeps an earlier state of the vault which still has this file.';
+
+  @override
+  String get cloudAttachmentsInfoNotYet =>
+      'It can’t be deleted yet. Either it was added less than a day ago, or AuthPass Cloud doesn’t know yet whether a vault still needs it. It knows once you have saved your vaults with the current version of AuthPass.';
+
+  @override
+  String get cloudAttachmentsSize => 'Size';
+
+  @override
+  String get cloudAttachmentsAdded => 'Added';
+
+  @override
+  String get cloudAttachmentsSeen => 'Last seen in a vault';
+
+  @override
+  String get cloudAttachmentsShowEntry => 'Show entry';
+
+  @override
+  String cloudAttachmentsDeleteTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Delete attachments?',
+      one: 'Delete the attachment?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudAttachmentsDeleteEarlier(String entry) {
+    return 'Earlier versions of “$entry” still show its name, but can no longer open it.';
+  }
+
+  @override
+  String get cloudAttachmentsDeleteUnused =>
+      'If another vault or an older copy of yours still has it, it can no longer open the file.';
+
+  @override
+  String get cloudAttachmentsDeleteUnknown =>
+      'If a vault somewhere else still has it, that vault can no longer open the file.';
+
+  @override
+  String cloudAttachmentsDeleteUntil(String date) {
+    return 'You can bring back what you delete until $date. If another vault still uses a file, open that vault before then, and AuthPass brings the file back.';
+  }
+
+  @override
+  String sizeKilobytes(int size) {
+    final intl.NumberFormat sizeNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String sizeString = sizeNumberFormat.format(size);
+
+    return '$sizeString KB';
+  }
+
+  @override
+  String sizeMegabytes(double size) {
+    final intl.NumberFormat sizeNumberFormat =
+        intl.NumberFormat.decimalPatternDigits(
+          locale: localeName,
+          decimalDigits: 1,
+        );
+    final String sizeString = sizeNumberFormat.format(size);
+
+    return '$sizeString MB';
+  }
 
   @override
   String get shareCodeInputDialogTitle => 'Masukkan share code rahasia';
@@ -5744,17 +6538,17 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get cloudEmailLead =>
-      'AuthPass sends you a link. There is no new password to remember.';
+      'AuthPass sends you a link and a code. There is no new password to remember.';
 
   @override
   String get cloudEmailLabel => 'Email address';
 
   @override
-  String get cloudEmailSend => 'Send the link';
+  String get cloudEmailSend => 'Send the email';
 
   @override
   String get cloudEmailFailed =>
-      'The link wasn’t sent. Check your connection and try again.';
+      'The email wasn’t sent. Check your connection and try again.';
 
   @override
   String get cloudLinkTitle => 'Open the link in the email';
@@ -5788,6 +6582,158 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get cloudLinkOther => 'Another address';
+
+  @override
+  String get cloudCodeTitle => 'Look into your email';
+
+  @override
+  String cloudCodeLead(String email) {
+    return 'We wrote to $email.';
+  }
+
+  @override
+  String get cloudCodeLeadUnknown => 'We sent you an email.';
+
+  @override
+  String cloudCodeHow(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'Open the link on this phone, or type the code here:',
+        'mac': 'Open the link on this Mac, or type the code here:',
+        'other': 'Type the code from there here:',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudCodeLabel => 'Code from the email';
+
+  @override
+  String cloudCodeWrong(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You can try $count more times.',
+      one: 'You can try once more.',
+    );
+    return 'That is not the code. $_temp0';
+  }
+
+  @override
+  String get cloudCodeRanOut =>
+      'The code has run out. Get a new one to carry on.';
+
+  @override
+  String get cloudCodeEnded =>
+      'This code doesn’t count any more. Get a new one to carry on.';
+
+  @override
+  String get cloudCodeFailed =>
+      'AuthPass couldn’t check the code. Check your connection and try again.';
+
+  @override
+  String get cloudCodeNothing =>
+      'Nothing there? Have a look into the spam folder, too. And is the address right, letter by letter?';
+
+  @override
+  String get cloudCodeSentAgain =>
+      'Sent again, with the same code. It can take a few minutes to arrive.';
+
+  @override
+  String get cloudCodeSentNew =>
+      'Sent, with a new code. The one before doesn’t count any more.';
+
+  @override
+  String get cloudCodeNoEmail => 'I can’t open my email';
+
+  @override
+  String get cloudNoEmailTitle => 'You can’t open your email?';
+
+  @override
+  String get cloudNoEmailLead =>
+      'AuthPass has no other way to tell that it is you. But maybe one of these helps:';
+
+  @override
+  String get cloudNoEmailPaperTitle => 'Did you write something down?';
+
+  @override
+  String get cloudNoEmailPaper =>
+      'Maybe the way into your email is on paper at home.';
+
+  @override
+  String get cloudNoEmailDeviceTitle => 'Is AuthPass still on another device?';
+
+  @override
+  String get cloudNoEmailDevice =>
+      'Your vault still opens there. Save it somewhere else. Maybe you can also change the address of your account there, in the settings.';
+
+  @override
+  String get cloudNoEmailProviderTitle => 'Can you get your email back?';
+
+  @override
+  String get cloudNoEmailProvider =>
+      'Ask whoever runs it. Then come back here.';
+
+  @override
+  String get cloudLinkWorking => 'Signing in…';
+
+  @override
+  String get cloudLinkSignedIn => 'You are signed in';
+
+  @override
+  String cloudLinkSignedInAs(String email) {
+    return 'To AuthPass Cloud as $email.';
+  }
+
+  @override
+  String get cloudLinkOpenVault => 'Open your vault';
+
+  @override
+  String get cloudLinkUsed => 'You are signed in already';
+
+  @override
+  String get cloudLinkOlderTitle => 'This is an older email';
+
+  @override
+  String get cloudLinkOlder => 'Use the newest one.';
+
+  @override
+  String get cloudLinkEndedTitle => 'This link doesn’t count any more';
+
+  @override
+  String get cloudLinkEnded =>
+      'Links and codes work once, and only for 10 minutes.';
+
+  @override
+  String get cloudLinkNewEmail => 'Get a new email';
+
+  @override
+  String get cloudLinkFailedTitle => 'That didn’t work';
+
+  @override
+  String get cloudLinkFailed => 'Check your connection and try again.';
+
+  @override
+  String cloudLinkUnknownTitle(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'Nobody asked to sign in on this phone',
+        'other': 'Nobody asked to sign in on this computer',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudLinkUnknown =>
+      'If you asked on another device, type this code there:';
+
+  @override
+  String get cloudLinkUnknownWarning =>
+      'You didn’t ask at all? Then close this. Never pass the code on, also not to somebody who says they are from AuthPass.';
 
   @override
   String cloudEmailSuggest(String email) {
@@ -5917,6 +6863,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get cloudAccountVaultsFailed => 'Your vaults didn’t load';
 
   @override
+  String get cloudAccountAttachments => 'Attachments';
+
+  @override
   String cloudAccountAddresses(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -5940,16 +6889,629 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get cloudDevicesTitle => 'Devices';
+
+  @override
+  String get cloudDevicesOnlyThis => 'Only this one';
+
+  @override
+  String cloudDevicesOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'This one and $count others',
+      one: 'This one and 1 other',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudDevicesThisAndOlder => 'This one and older sign-ins';
+
+  @override
+  String cloudDevicesOthersAndOlder(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'This one, $count others and older sign-ins',
+      one: 'This one, 1 other and older sign-ins',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudDevicesAbout =>
+      'They are signed in to your account. Choose one to sign it out.';
+
+  @override
+  String cloudDeviceName(String system) {
+    String _temp0 = intl.Intl.selectLogic(
+      system,
+      {
+        'android': 'Android device',
+        'ios': 'iPhone or iPad',
+        'macos': 'Mac',
+        'windows': 'Windows computer',
+        'linux': 'Linux computer',
+        'web': 'Web browser',
+        'other': 'Unknown device',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudDeviceThis(String device) {
+    return '$device, this one';
+  }
+
+  @override
+  String cloudDeviceSince(String date) {
+    return 'Signed in on $date';
+  }
+
+  @override
+  String get cloudDeviceUsedToday => 'Used today';
+
+  @override
+  String get cloudDeviceUsedYesterday => 'Used yesterday';
+
+  @override
+  String cloudDeviceUsedOn(String date) {
+    return 'Last used on $date';
+  }
+
+  @override
+  String get cloudDeviceSignOutTitle => 'Sign out this device?';
+
+  @override
+  String get cloudDeviceLost =>
+      'It was lost or stolen. Make it ask for the master password.';
+
+  @override
+  String get cloudDeviceLostText =>
+      'This works as soon as it is online, with AuthPass 2.0 or later.';
+
+  @override
+  String get cloudDeviceLostDone =>
+      'Signed out. Once it is online, it asks for the master password.';
+
+  @override
+  String get cloudLostTitle => 'This device was reported as lost';
+
+  @override
+  String get cloudLostText =>
+      'Somebody who is signed in to your AuthPass Cloud account did that on another device. This one is signed out now. Your vaults are still here. Open them with the master password.';
+
+  @override
+  String get cloudDeviceSignOutText =>
+      'The vaults and the mail in AuthPass Cloud can’t be reached from there any more. A copy of a vault can stay there, encrypted.';
+
+  @override
+  String get cloudDevicesUnused =>
+      'A device you don’t use for 180 days is signed out by itself. A copy of a vault can stay there, encrypted.';
+
+  @override
+  String cloudDevicesSignedOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count signed out',
+      one: 'Signed out',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudDevicesSignOutFailed =>
+      'Signing out didn’t work. Please try again.';
+
+  @override
+  String get cloudDevicesFailed => 'Your devices could not be loaded';
+
+  @override
+  String cloudDevicesOlder(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count older sign-ins',
+      one: '1 older sign-in',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudDevicesOlderText =>
+      'Not used since AuthPass Cloud lists devices';
+
+  @override
+  String get cloudDevicesOlderSignOutTitle => 'Sign out older sign-ins?';
+
+  @override
+  String get cloudDevicesOlderSignOutText =>
+      'They are from before AuthPass Cloud listed devices. If you still have a device you haven’t used lately, it can be one of them. Then sign in there again.';
+
+  @override
+  String get cloudDevicesSignOutOthers => 'Sign out all others';
+
+  @override
+  String get cloudDevicesSignOutOthersTitle => 'Sign out all others?';
+
+  @override
+  String get cloudDevicesSignOutOthersText =>
+      'Only this device stays signed in. On the others, you sign in again with an email.';
+
+  @override
+  String get cloudAddressTitle => 'Change the address';
+
+  @override
+  String cloudAddressNow(String address) {
+    return 'Now it is $address. Your vaults and mail addresses stay.';
+  }
+
+  @override
+  String get cloudAddressNew => 'New address';
+
+  @override
+  String get cloudAddressSendText => 'Both addresses get an email with a code.';
+
+  @override
+  String get cloudAddressSend => 'Send the codes';
+
+  @override
+  String get cloudAddressCodesSent =>
+      'Look into both mailboxes, and type the codes here.';
+
+  @override
+  String cloudAccountCodeFrom(String address) {
+    return 'Code from $address';
+  }
+
+  @override
+  String get cloudAccountCodeSentAgain =>
+      'Sent. It can take a few minutes to arrive.';
+
+  @override
+  String get cloudAddressLost => 'I can’t open the old one';
+
+  @override
+  String get cloudAddressCanOpen => 'I can open the old one';
+
+  @override
+  String cloudAddressWithout(String address) {
+    return 'Then AuthPass waits for 3 days. We write to $address, and until then it can be stopped from there and from each of your devices.';
+  }
+
+  @override
+  String get cloudAddressWithoutCode =>
+      'This device can’t do that, as it signed in with an old link. Save the vault somewhere else and start a new account.';
+
+  @override
+  String get cloudAddressChangeLater => 'Change it in 3 days';
+
+  @override
+  String cloudAddressInUse(String address) {
+    return '$address has an account of its own already. Take another address.';
+  }
+
+  @override
+  String get cloudAddressFailed =>
+      'That didn’t work. Check your connection and try again.';
+
+  @override
+  String get cloudAddressOwn =>
+      'This address is from AuthPass Cloud itself. To read its mail you would have to be signed in already. Take another one.';
+
+  @override
+  String get cloudAddressSame => 'This is the address you have now.';
+
+  @override
+  String get cloudAddressOwnNow =>
+      'The address of your account is from AuthPass Cloud itself. To read the code for signing in, you would have to be signed in already. Take another address, before you lose this device.';
+
+  @override
+  String cloudAddressChanged(String address) {
+    return 'Your address is now $address. If you wrote down the old one, change it there, too.';
+  }
+
+  @override
+  String cloudAddressWaits(String date) {
+    return 'The address changes on $date';
+  }
+
+  @override
+  String cloudAddressWaitsWhy(String address) {
+    return 'You couldn’t open the old one, so AuthPass waits for 3 days. We wrote to $address.';
+  }
+
+  @override
+  String get cloudAccountWaitsStop =>
+      'Until then it can be stopped from there, and from each of your devices.';
+
+  @override
+  String cloudAddressNewIs(String address) {
+    return 'New address: $address';
+  }
+
+  @override
+  String get cloudAddressKeep => 'Don’t change it';
+
+  @override
+  String cloudAddressKept(String address) {
+    return 'The address stays $address.';
+  }
+
+  @override
+  String cloudAddressTooLate(String address) {
+    return 'It was too late. The address of your account is $address now.';
+  }
+
+  @override
+  String get cloudAddressKeepFailed =>
+      'That didn’t work, so the address still changes. Check your connection and try again.';
+
+  @override
+  String cloudAddressNotice(String date, String address) {
+    return 'The address of your AuthPass Cloud account changes on $date, to $address.';
+  }
+
+  @override
+  String get cloudAccountAskedHere => 'Asked for on this device.';
+
+  @override
+  String cloudAccountAskedOn(String system) {
+    String _temp0 = intl.Intl.selectLogic(
+      system,
+      {
+        'android': 'Asked for on an Android device.',
+        'ios': 'Asked for on an iPhone or iPad.',
+        'macos': 'Asked for on a Mac.',
+        'windows': 'Asked for on a Windows computer.',
+        'linux': 'Asked for on a Linux computer.',
+        'web': 'Asked for in a web browser.',
+        'other': 'Asked for on another device.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudAccountWasIt => 'Wasn’t that you?';
+
+  @override
+  String get cloudAccountStop => 'Stop it';
+
+  @override
+  String get cloudAccountWasMe => 'That was me';
+
+  @override
+  String get cloudAccountLookAtDevices =>
+      'Look at your devices, too, and sign out any you don’t know.';
+
+  @override
+  String get cloudAccountFailed => 'Your account could not be loaded';
+
+  @override
   String get cloudAccountDelete => 'Delete the account';
 
   @override
   String get cloudAccountDeleteHow => 'On a page in your browser';
 
   @override
+  String get cloudDeleteGoes => 'This goes away';
+
+  @override
+  String get cloudDeleteStays => 'This stays';
+
+  @override
+  String get cloudDeleteAccount => 'Your account at AuthPass Cloud';
+
+  @override
+  String cloudDeleteVaults(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count vaults in AuthPass Cloud, also for the people you share them with',
+      one: '1 vault in AuthPass Cloud, also for the people you share it with',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudDeleteAttachments(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count attachments in AuthPass Cloud. Save those you need somewhere else.',
+      one:
+          '1 attachment in AuthPass Cloud. Save it somewhere else if you need it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudDeleteMail(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mail addresses and their mail',
+      one: '1 mail address and its mail',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudDeleteLogins(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count of your logins use a mail address which goes away. Change those first.',
+      one:
+          '1 of your logins uses a mail address which goes away. Change it first.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudDeleteCopy(String name, String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'phone',
+        'other': 'computer',
+      },
+    );
+    return 'The copy of “$name” on this $_temp0. It still opens.';
+  }
+
+  @override
+  String cloudDeleteOnlyThere(String device, String name) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'phone',
+        'other': 'computer',
+      },
+    );
+    return '“$name” isn’t on this $_temp0';
+  }
+
+  @override
+  String cloudDeleteOlder(String name, String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'phone',
+        'other': 'computer',
+      },
+    );
+    return 'The copy of “$name” on this $_temp0 is older';
+  }
+
+  @override
+  String get cloudDeleteOlderWhy =>
+      'The vault was changed since. To keep the changes, open it first.';
+
+  @override
+  String get cloudDeleteOpenIt => 'To keep it, open it first.';
+
+  @override
+  String cloudDeleteSave(String name) {
+    return 'Save “$name” somewhere else';
+  }
+
+  @override
+  String get cloudDeleteSaveWhy =>
+      'Otherwise you can’t save changes to it any more.';
+
+  @override
+  String cloudDeleteSendText(String address) {
+    return 'AuthPass sends a code to $address, to be sure that it is you.';
+  }
+
+  @override
+  String get cloudDeleteSend => 'Send the code';
+
+  @override
+  String get cloudDeleteAgain =>
+      'For 7 days after that you can sign in and take the account back. All your devices are signed out.';
+
+  @override
+  String get cloudDeleteCanOpen => 'I can open my email';
+
+  @override
+  String cloudDeleteWithout(String address) {
+    return 'Then AuthPass waits for 3 days, and writes to $address. Until then it can be stopped from that email and from each of your devices. After that you can’t take it back without that email.';
+  }
+
+  @override
+  String get cloudDeleteWithoutCode =>
+      'This device can’t do that without the code from the email, as it signed in with an old link.';
+
+  @override
+  String get cloudDeleteLater => 'Delete it in 3 days';
+
+  @override
+  String get cloudDeletedTitle => 'Your account is deleted';
+
+  @override
+  String cloudDeletedText(String date) {
+    return 'On $date it is erased. Before that day you can sign in and take it back.';
+  }
+
+  @override
+  String cloudDeleteWaits(String date) {
+    return 'The account closes on $date';
+  }
+
+  @override
+  String cloudDeleteWaitsWhy(String address) {
+    return 'You couldn’t open your email, so AuthPass waits for 3 days. We wrote to $address.';
+  }
+
+  @override
+  String get cloudDeleteWaitsStop =>
+      'Until then it can be stopped from your email, and from each of your devices.';
+
+  @override
+  String get cloudDeleteWaitsAfter =>
+      'After that you can’t take it back without that email.';
+
+  @override
+  String get cloudDeleteKeep => 'Keep the account';
+
+  @override
+  String get cloudDeleteKept => 'Your account stays.';
+
+  @override
+  String get cloudDeleteKeepFailed =>
+      'That didn’t work, so the account still closes. Check your connection and try again.';
+
+  @override
+  String get cloudDeleteKeepLate =>
+      'It was probably too late. Sign in again to take the account back.';
+
+  @override
+  String cloudDeleteNotice(String date) {
+    return 'Your AuthPass Cloud account closes on $date, with its vaults and mail addresses.';
+  }
+
+  @override
+  String get cloudBackTitle => 'This account is deleted';
+
+  @override
+  String get cloudBackGoneTitle => 'Something changed meanwhile';
+
+  @override
+  String cloudBackText(String date) {
+    return 'On $date it is erased. Before that day you can have it back.';
+  }
+
+  @override
+  String cloudBackVaults(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vaults',
+      one: '1 vault',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudBackTake => 'Take it back';
+
+  @override
+  String get cloudBackLeave => 'Leave it deleted';
+
+  @override
+  String get cloudBackErase => 'Erase it now';
+
+  @override
+  String get cloudBackEraseTitle => 'Erase the account for good?';
+
+  @override
+  String get cloudBackEraseText =>
+      'Nobody can bring back its vaults and mail addresses then.';
+
+  @override
+  String get cloudBackErased => 'The account is erased';
+
+  @override
+  String get cloudBackErasedText =>
+      'You can start again with the same address.';
+
+  @override
+  String get cloudBackStart => 'Start again';
+
+  @override
+  String get cloudBackGone =>
+      'This account isn’t deleted any more, or it was erased already. Sign in again to see which.';
+
+  @override
   String get placeSaving => 'Your vault is on its way';
 
   @override
   String get placeSavingLead => 'You can leave this page. Saving goes on.';
+
+  @override
+  String placeExistsTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'There are already vaults here',
+      one: 'There is already a vault here',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String placeExistsLead(int count, String email) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$email has these vaults in AuthPass Cloud.',
+      one: '$email has a vault in AuthPass Cloud.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String placeExistsLeadUnknown(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Your account has these vaults in AuthPass Cloud.',
+      one: 'Your account has a vault in AuthPass Cloud.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get placeExistsOpen => 'Open that vault';
+
+  @override
+  String placeExistsKeep(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Save the new one, too',
+      one: 'Keep both',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String placeExistsStays(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone':
+            'If you open a vault from there, the new one stays only on this phone.',
+        'other':
+            'If you open a vault from there, the new one stays only on this computer.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String placeExistsNewName(int count, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'If you save the new one, too, it is called “$name”.',
+      one: 'If you keep both, the new one is called “$name”.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get placeExistsMessage =>
+      'There is already a vault in AuthPass Cloud. Your new one isn’t saved there yet.';
 
   @override
   String get placeFailedMessage =>
@@ -6253,4 +7815,61 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get lockedTitle => 'AuthPass is locked';
+
+  @override
+  String windowsPasskeySignIn(String site) {
+    return 'Sign in to $site';
+  }
+
+  @override
+  String windowsPasskeyCreate(String site) {
+    return 'Create a passkey for $site';
+  }
+
+  @override
+  String windowsPasskeyOpen(String site) {
+    return '$site asks for a passkey. Open your vault to continue.';
+  }
+
+  @override
+  String get windowsPasskeyWait => 'Waiting for Windows Hello …';
+
+  @override
+  String get windowsPasskeyCheckFailed =>
+      'Windows Hello couldn’t check who you are. Try again.';
+
+  @override
+  String get windowsPasskeysAbout =>
+      'Use the passkeys from your vaults in browsers and apps, and save new ones in AuthPass.';
+
+  @override
+  String get windowsPasskeysOff =>
+      'Windows doesn’t use passkeys from AuthPass.';
+
+  @override
+  String get windowsPasskeysWaiting =>
+      'One step is left: turn on AuthPass in the settings of Windows.';
+
+  @override
+  String get windowsPasskeysOn =>
+      'Windows can sign in with passkeys from your vaults and save new ones.';
+
+  @override
+  String get windowsPasskeysUnknown =>
+      'Windows doesn’t say whether it uses passkeys from AuthPass.';
+
+  @override
+  String get windowsPasskeysList =>
+      'Windows keeps a list of the websites and account names of your passkeys, so it can offer them while your vaults are locked. Other programs on this computer can read it. It never contains the passkeys themselves. You can leave out a vault on its page.';
+
+  @override
+  String get windowsPasskeysRefused =>
+      'Windows didn’t accept AuthPass for passkeys. Install the latest updates of Windows and try again.';
+
+  @override
+  String get windowsPasskeysSettings => 'Open Windows settings';
+
+  @override
+  String get windowsPasskeysVault =>
+      'Windows can offer the passkeys of this vault and save new ones in it.';
 }

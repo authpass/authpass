@@ -54,6 +54,11 @@
             android:theme="@style/LaunchTheme"
             android:windowSoftInputMode="adjustResize"
             android:exported="true">
+            <!-- AuthPass handles links itself. Flutter would open them as a
+                 page. -->
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="false" />
             <!-- This keeps the window background of the activity showing
                  until Flutter renders its first frame. It can be removed if
                  there is no splash screen (such as the default splash screen
@@ -111,6 +116,16 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data
                         android:host="links.authpass.app"
+                        android:scheme="https"/>
+            </intent-filter>
+            <!-- The links in emails for signing in to AuthPass Cloud. -->
+            <intent-filter android:label="@string/app_name" android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data
+                        android:host="in.authpass.app"
+                        android:path="/signin"
                         android:scheme="https"/>
             </intent-filter>
         </activity>

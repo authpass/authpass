@@ -23,6 +23,8 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/app_bar_menu.dart';
+import 'package:authpass/ui/screens/cloud/cloud_link_screen.dart';
+import 'package:authpass/ui/screens/cloud/cloud_other_account.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/screens/practise_screen.dart';
@@ -53,13 +55,15 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 
 final _logger = Logger('authpass.select_file_screen');
 
-/// Shows [list] instead of the chooser of [context]. A page which Android asked
-/// for meanwhile stays on top.
+/// Shows [list] instead of the chooser of [context]. A page which Android or a
+/// link asked for meanwhile stays on top.
 @visibleForTesting
 void showInsteadOfChooser(BuildContext context, Route<void> list) {
   final navigator = Navigator.of(context);
   final chooser = ModalRoute.of(context);
-  if (chooser != null && (PreferencesScreen.fromSystem?.isActive ?? false)) {
+  if (chooser != null &&
+      ((PreferencesScreen.fromSystem?.isActive ?? false) ||
+          (CloudLinkScreen.last?.isActive ?? false))) {
     navigator.replace<void>(oldRoute: chooser, newRoute: list);
     return;
   }
@@ -490,6 +494,26 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
     }
   }
 
+  Future<void> _openFromOtherAccount(FileSourceCloudStorage source) async {
+    final choice = await Navigator.of(context).push(
+      CloudOtherAccountScreen.route(
+        source,
+        hasCopy: source.lastContent != null,
+      ),
+    );
+    if (!mounted) {
+      return;
+    }
+    switch (choice) {
+      case OtherAccountChoice.signedIn:
+        _loadAndGoToCredentials(source);
+      case OtherAccountChoice.copy:
+        await _openCopy(source, OfflineReason.otherAccount);
+      case null:
+        break;
+    }
+  }
+
   /// Opens the copy on this device. `OfflineCopyNotice` tells the reason then.
   Future<void> _openCopy(FileSource source, OfflineReason reason) async {
     final accessible = await Navigator.of(
@@ -514,6 +538,9 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
       _logger.fine('Error while trying to load file source $source');
       if (!mounted) {
         return;
+      }
+      if (error is StorageOtherAccountException) {
+        return await _openFromOtherAccount(error.source);
       }
       final reason = OfflineReason.of(error);
       if (reason != null && source.lastContent != null) {
@@ -655,7 +682,10 @@ class _RecentVaultTile extends StatelessWidget {
               ] else ...[
                 TextButton(
                   onPressed: () async {
-                    await _forget(context.read<AppDataBloc>());
+                    await _forget(
+                      context.read<AppDataBloc>(),
+                      context.read<KdbxBloc>(),
+                    );
                     if (dialogContext.mounted) {
                       Navigator.of(dialogContext).pop();
                     }
@@ -674,11 +704,12 @@ class _RecentVaultTile extends StatelessWidget {
         },
       );
 
-  Future<void> _forget(AppDataBloc appDataBloc) async {
+  Future<void> _forget(AppDataBloc appDataBloc, KdbxBloc kdbxBloc) async {
     await appDataBloc.update((builder, data) {
       // Another tab can have changed its name.
       builder.previousFiles.removeWhere((other) => other.uuid == file.uuid);
     });
+    await kdbxBloc.onAutofillChanged?.call();
     if (source case final FileSourceCloudStorage source) {
       try {
         await source.deleteCache();
@@ -696,6 +727,7 @@ class _RecentVaultTile extends StatelessWidget {
   /// Deletes the copy in the browser, after offering to download it.
   Future<void> _delete(BuildContext context) async {
     final appDataBloc = context.read<AppDataBloc>();
+    final kdbxBloc = context.read<KdbxBloc>();
     // Never ask with an old name, or without one that another tab knows.
     final stored = await appDataBloc.refresh();
     if (!context.mounted) {
@@ -736,7 +768,7 @@ class _RecentVaultTile extends StatelessWidget {
     FileSourceWeb.deleteStored(file.uuid);
     // The list leaves out a record whose copy is gone, so it need not wait.
     onDeleted();
-    await _forget(appDataBloc);
+    await _forget(appDataBloc, kdbxBloc);
   }
 
   Future<void> _download(BuildContext context) async {
@@ -889,7 +921,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     _lock = context.read<AndroidCredentialLock?>();
     _lock?.addListener(_resetCredentials);
     _copyReason = widget.copyReason;
-    if (widget.verifyDraft != null || _copyReason == OfflineReason.noAccess) {
+    if (widget.verifyDraft != null || (_copyReason?.needsSignIn ?? false)) {
       // The storage has just refused.
       return;
     }

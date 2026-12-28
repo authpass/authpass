@@ -6,11 +6,12 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart' as archive;
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/cloud_vault_accounts.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
-import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/bloc/kdbx/vault_attachments.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/constants.dart';
@@ -107,6 +108,107 @@ class AuthPassCloudProvider extends CloudStorageProvider
     }
   }
 
+  /// Like [_requireSignIn], for a request which needs the vault [fileId].
+  /// Throws a [FileNotInAccountException] if the account doesn't have it.
+  Future<T> _requireVault<T>(
+    String fileId,
+    Future<T> Function() request,
+  ) async {
+    try {
+      return await _requireSignIn(request);
+    } on UnexpectedResponseException catch (e, stackTrace) {
+      if (e.status != OpenApiHttpStatus.notFound) {
+        rethrow;
+      }
+      final owner = await _authPassCloudBloc.vaultAccounts.find(fileId);
+      if (owner != null && owner.isShared) {
+        // No other account would help.
+        rethrow;
+      }
+      Error.throwWithStackTrace(FileNotInAccountException(), stackTrace);
+    }
+  }
+
+  /// Remembers whose vault this is, for when somebody else is signed in. Never
+  /// throws, as it only helps later.
+  ///
+  /// [signIn] is the [signInMarker] from before the request for the vault, as
+  /// somebody can sign in to another account until it is answered.
+  Future<void> _rememberAccount(
+    String fileId, {
+    required Object? signIn,
+    bool isOwn = false,
+  }) async {
+    if (signIn == null || !identical(signIn, signInMarker)) {
+      return;
+    }
+    try {
+      final accounts = _authPassCloudBloc.vaultAccounts;
+      final owner = await accounts.find(fileId);
+      if (owner != null && owner.isShared) {
+        return;
+      }
+      final account = await _authPassCloudBloc.loadAccount();
+      final accountId = account?.id;
+      if (account == null ||
+          accountId == null ||
+          accountId == owner?.accountId) {
+        return;
+      }
+      // The server also gives a vault to whoever has its share code.
+      final isInAccount = isOwn || await _isInAccount(fileId);
+      if (!identical(signIn, signInMarker)) {
+        return;
+      }
+      if (isInAccount) {
+        await accounts.remember(fileId, accountId, account.addresses.first);
+      } else if (owner == null) {
+        await accounts.rememberShared(fileId);
+      }
+    } catch (e) {
+      // Only log the type, the message can contain the response.
+      _logger.info('Unable to remember an account. (${e.runtimeType})');
+    }
+  }
+
+  Future<bool> _isInAccount(String fileId) async {
+    final client = await getClient();
+    final list = await client.filecloudFileGet().requireSuccess();
+    return list.files.any((file) => file.fileToken == fileId);
+  }
+
+  @override
+  Future<FileAccount> loadFileAccount(Map<String, String?> fileInfo) async {
+    final fileId = CloudStorageEntity.fromSimpleFileInfo(fileInfo).id;
+    final owner = await _authPassCloudBloc.vaultAccounts.find(fileId);
+    CloudAccount? account;
+    try {
+      account = await _authPassCloudBloc.loadAccount().timeout(listTimeout);
+    } catch (e) {
+      // Only log the type, the message can contain the response.
+      _logger.info('Unable to load the account. (${e.runtimeType})');
+    }
+    final ownerId = owner?.accountId;
+    final accountId = account?.id;
+    // Without both it can also be a deleted vault. The same address can be a new
+    // account, and signing in to it again wouldn't help.
+    final isOther =
+        ownerId != null &&
+        accountId != null &&
+        ownerId != accountId &&
+        !account!.addresses.contains(owner!.email);
+    return FileAccount(
+      owner: isOther ? owner.email : null,
+      current: account?.email,
+      isGone: ownerId != null && ownerId == accountId,
+    );
+  }
+
+  @override
+  Future<void> forgetFile(Map<String, String?> fileInfo) => _authPassCloudBloc
+      .vaultAccounts
+      .forget(CloudStorageEntity.fromSimpleFileInfo(fileInfo).id);
+
   /// Asks the server too, as it can stop accepting the stored sign in. If it
   /// cannot be asked, the sign in counts as valid.
   Future<bool> _isSignInValid() async {
@@ -131,6 +233,7 @@ class AuthPassCloudProvider extends CloudStorageProvider
     CloudStorageSelectorSaveResult saveAs,
     Uint8List bytes,
   ) async {
+    final signIn = signInMarker;
     final c = await getClient();
     final saved = await _requireSignIn(
       () => c
@@ -142,6 +245,7 @@ class AuthPassCloudProvider extends CloudStorageProvider
       fileToken: saved.fileToken,
       versionToken: saved.versionToken,
     );
+    unawaited(_rememberAccount(saved.fileToken, signIn: signIn, isOwn: true));
     final metadataJson = metadata.toJsonSimple();
     //c.checkStatusPost()
     return toFileSource(
@@ -189,6 +293,35 @@ class AuthPassCloudProvider extends CloudStorageProvider
   @visibleForTesting
   Duration listTimeout = const Duration(seconds: 20);
 
+  /// The devices which are signed in to the account, the one used last first.
+  Future<List<UserDevice>> listDevices() => reach(() async {
+    final client = await getClient();
+    final list = await _requireSignIn(
+      () => client.userDeviceGet().requireSuccess(),
+    ).timeout(listTimeout);
+    return list.devices;
+  });
+
+  /// Signs out the devices with these [ids], which must not have this one. If
+  /// [isLost], they forget Quick Unlock as soon as they are online. That only
+  /// works if this device signed in with a code, see [UserDevice.withCode].
+  Future<void> signOutDevices(
+    Iterable<ApiUuid> ids, {
+    bool isLost = false,
+  }) => reach(() async {
+    final client = await getClient();
+    await _requireSignIn(
+      () => client
+          .userDeviceSignoutPost(
+            DeviceSignOutRequest(
+              deviceIds: ids.toList(),
+              isLost: isLost ? true : null,
+            ),
+          )
+          .requireSuccess(),
+    ).timeout(listTimeout);
+  });
+
   /// The vaults of this account. The one which was changed last comes first.
   Future<List<FileInfo>> listVaults() => reach(() async {
     final c = await getClient();
@@ -200,8 +333,10 @@ class AuthPassCloudProvider extends CloudStorageProvider
 
   @override
   Future<FileContent> loadEntity(CloudStorageEntity file) async {
+    final signIn = signInMarker;
     final c = await getClient();
-    final response = await _requireSignIn(
+    final response = await _requireVault(
+      file.id,
       () => c.filecloudFileRetrievePost(FileId(fileToken: file.id)),
     );
     final fileContent = response.requireSuccess();
@@ -219,8 +354,30 @@ class AuthPassCloudProvider extends CloudStorageProvider
       fileToken: file.id,
       versionToken: versionToken,
     );
+    unawaited(_rememberAccount(file.id, signIn: signIn));
     return FileContent(fileContent, metadata.toJsonSimple());
   }
+
+  @override
+  Future<String?> loadVersion(Map<String, String?> fileInfo) async {
+    final entity = CloudStorageEntity.fromSimpleFileInfo(fileInfo);
+    final c = await getClient();
+    final info = await _requireVault(
+      entity.id,
+      () => c
+          .filecloudFileMetadataPost(FileId(fileToken: entity.id))
+          .requireSuccess(),
+    );
+    return info.versionToken;
+  }
+
+  @override
+  String? versionOf(FileContent content) => switch (content.metadata) {
+    final metadata? when metadata.isNotEmpty => _FileMetadata.fromJson(
+      metadata,
+    ).versionToken,
+    _ => null,
+  };
 
   @override
   Future<bool> loadSavedAuth() async {
@@ -243,7 +400,8 @@ class AuthPassCloudProvider extends CloudStorageProvider
     }
     final c = await getClient();
     final metadata = _FileMetadata.fromJson(previousMetadata);
-    final response = await _requireSignIn(
+    final response = await _requireVault(
+      file.id,
       () => c.filecloudFilePut(
         bytes,
         fileToken: file.id,
@@ -330,6 +488,7 @@ class AuthPassCloudProvider extends CloudStorageProvider
         .filecloudFileMetadataPost(FileId(fileToken: token))
         .requireSuccess();
     final entity = result.toCloudStorageEntity();
+    await _authPassCloudBloc.vaultAccounts.rememberShared(entity.id);
     return LoadedShareToken(
       fileInfo: result,
       fileSource: toFileSource(
@@ -363,7 +522,12 @@ class AuthPassCloudProvider extends CloudStorageProvider
 
     final response = await _requireSignIn(
       () => client
-          .filecloudAttachmentPost(encrypted, fileToken: fileToken)
+          .filecloudAttachmentPost(
+            encrypted,
+            fileToken: fileToken,
+            // Until [tellAttachments] knows of a saved version with it.
+            unsaved: true,
+          )
           .requireSuccess(),
     );
     _logger.fine('Successfully uploaded file.');
@@ -432,42 +596,83 @@ class AuthPassCloudProvider extends CloudStorageProvider
     return _gzipDecode(compressed);
   }
 
-  Future<void> openedFile(KdbxBloc bloc, KdbxOpenedFile openedFile) async {
-    final fileSource = openedFile.fileSource;
-    if (fileSource is! FileSourceCloudStorage) {
-      return;
-    }
-    final entity = CloudStorageEntity.fromSimpleFileInfo(fileSource.fileInfo);
-
-    final attachments = openedFile.kdbxFile.ctx.binariesIterable
-        .map((e) {
-          final info = bloc.attachmentInfo(e);
-          if (info == null) {
-            return null;
-          }
-          return info.attachmentId;
-        })
-        .nonNulls
-        .toList();
-    if (attachments.isNotEmpty) {
-      final client = await _client;
-      try {
-        await client
-            .filecloudAttachmentTouchPost(
-              AttachmentTouch(
-                file: FileId(fileToken: entity.id),
-                attachmentTokens: attachments,
-              ),
-            )
-            .requireSuccess();
-        _logger.info('Touched ${attachments.length} attachments.');
-      } catch (e, stackTrace) {
-        _logger.severe('Unable to touch attachments.', e, stackTrace);
-      }
-    } else {
-      _logger.info('No attachments.');
-    }
+  /// Tells which attachments [content] has, the version of a vault which was
+  /// just loaded or saved. Returns the ids of those which no longer exist, and
+  /// the names of others the vault once had, by their id. The server only has
+  /// these from older versions of AuthPass, and removes them once the stored
+  /// vault remembers them.
+  Future<({List<String> gone, Map<String, String> names})> tellAttachments(
+    FileSourceCloudStorage vault,
+    FileContent content,
+    VaultAttachments attachments,
+  ) async {
+    final client = await _client;
+    final result = await client
+        .filecloudAttachmentUsagePost(
+          AttachmentUsage(
+            file: FileId(fileToken: fileTokenOf(vault)),
+            versionToken: _FileMetadata.fromJson(
+              content.metadata!,
+            ).versionToken,
+            inUse: attachments.inUse.keys.toList(),
+            earlierVersions: attachments.earlier.keys.toList(),
+            remembered: attachments.remembered.keys.toList(),
+          ),
+        )
+        .requireSuccess();
+    return (
+      gone: result.missingTokens,
+      names: {
+        for (final stored in result.storedNames) ...{
+          stored.attachmentToken: stored.name,
+        },
+      },
+    );
   }
+
+  /// All attachments of the user. The names of vaults which others have shared
+  /// are only known for [fileTokens].
+  Future<List<AttachmentInfo>> listAttachments(
+    List<String> fileTokens,
+  ) async {
+    final client = await _client;
+    final result = await _requireSignIn(
+      () => client
+          .filecloudAttachmentListPost(
+            FilecloudAttachmentListPostSchema(fileTokens: fileTokens),
+          )
+          .requireSuccess(),
+    );
+    return result.attachments;
+  }
+
+  /// Returns those which are deleted. A vault can still need the others.
+  Future<Set<String>> deleteAttachments(Iterable<String> ids) async {
+    final client = await _client;
+    final result = await _requireSignIn(
+      () => client
+          .filecloudAttachmentDeletePost(
+            AttachmentTokens(attachmentTokens: ids.toList()),
+          )
+          .requireSuccess(),
+    );
+    return result.attachmentTokens.toSet();
+  }
+
+  /// Brings back what [deleteAttachments] has deleted.
+  Future<void> restoreAttachments(Iterable<String> ids) async {
+    final client = await _client;
+    await _requireSignIn(
+      () => client
+          .filecloudAttachmentRestorePost(
+            AttachmentTokens(attachmentTokens: ids.toList()),
+          )
+          .requireSuccess(),
+    );
+  }
+
+  static String fileTokenOf(FileSourceCloudStorage vault) =>
+      CloudStorageEntity.fromSimpleFileInfo(vault.fileInfo).id;
 
   Future<AuthPassCloudClient> get _client => _authPassCloudBloc.client;
 }
@@ -503,6 +708,26 @@ class AuthPassExternalAttachment {
   factory AuthPassExternalAttachment.fromJson(Map<String, dynamic> json) =>
       _$AuthPassExternalAttachmentFromJson(json);
   Map<String, dynamic> toJson() => _$AuthPassExternalAttachmentToJson(this);
+
+  /// Returns null if the content of the attachment is in the vault.
+  static AuthPassExternalAttachment? of(KdbxBinary binary) {
+    final bytes = binary.value;
+    final start = prefixIdentifierBytes.length;
+    if (bytes.length < start ||
+        !ByteUtils.eq(bytes.sublist(0, start), prefixIdentifierBytes)) {
+      return null;
+    }
+    try {
+      return AuthPassExternalAttachment.fromJson(
+        json.decode(utf8.decode(bytes.sublist(start))) as Map<String, dynamic>,
+      );
+    } catch (e) {
+      // Another file which only starts the same. Without the message, as it can
+      // quote the key.
+      _logger.warning('Not a valid cloud attachment. (${e.runtimeType})');
+      return null;
+    }
+  }
 
   @JsonKey(name: 'id')
   final String attachmentId;

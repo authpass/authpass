@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - stable
-      - beta
       - web-beta
 
 jobs:

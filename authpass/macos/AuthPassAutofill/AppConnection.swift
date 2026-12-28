@@ -35,14 +35,7 @@ final class AppConnection: PasskeySaver {
     } catch LocalSocket.Failure.notAuthentic, is ConnectionKey.Failure {
       throw AppNotVerified()
     }
-    guard let isOpen = answer["isOpen"] as? Bool, let rows = answer["vaults"] as? [[String: Any]]
-    else { throw AutofillProblem.failed }
-    return OpenVaults(
-      isOpen: isOpen,
-      vaults: rows.compactMap { row in
-        guard let id = row["id"] as? String, let name = row["name"] as? String else { return nil }
-        return OpenVault(id: id, name: name)
-      }, hasToAsk: answer["choose"] as? Bool ?? false)
+    return try OpenVaults.decode(answer)
   }
 
   func create(_ passkey: NewPasskey, in vault: OpenVault) async throws -> NewPasskeyAnswer {

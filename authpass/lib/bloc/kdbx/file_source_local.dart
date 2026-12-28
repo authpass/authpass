@@ -431,6 +431,26 @@ class FileSourceLocal extends FileSource {
     }
   }
 
+  /// The file picker of a phone has no date for a file. It only makes a
+  /// temporary copy.
+  @override
+  ChangeCheck get changeCheck =>
+      filePickerIdentifier != null &&
+          (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid)
+      ? ChangeCheck.reading
+      : ChangeCheck.version;
+
+  /// The date and the size. Without the file, there is no version.
+  @override
+  Future<String?> loadVersion() => _accessFile((f) async {
+    // A network drive can take a while to answer.
+    // ignore: avoid_slow_async_io
+    final stat = await f.stat();
+    return stat.type == FileSystemEntityType.notFound
+        ? null
+        : '${stat.modified.microsecondsSinceEpoch}:${stat.size}'; // NON-NLS
+  });
+
   @override
   Future<RecoveryCopy?> findRecoveryCopy(Uint8List stored) async {
     if (!_isOverwrittenInPlace) {

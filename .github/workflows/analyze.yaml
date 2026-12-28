@@ -30,6 +30,8 @@ jobs:
           submodules: true
       - name: Check that all packages use the same kdbx version
         run: authpass/_tools/check_kdbx_versions.sh
+      - name: Check the length of the release notes
+        run: authpass/_tools/check_release_notes.py
       - name: Check the texts of the AutoFill extensions
         run: authpass/_tools/check-autofill-texts.sh
       - name: ci-install-deps

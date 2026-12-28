@@ -35,6 +35,7 @@ import 'package:authpass/ui/screens/groups/selection_bar.dart';
 import 'package:authpass/ui/screens/groups/tree_drag.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
+import 'package:authpass/ui/widgets/cloud_account_notice.dart';
 import 'package:authpass/ui/widgets/entry_avatar.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/long_press_menu.dart';
@@ -1623,10 +1624,27 @@ class _PasswordListContentState extends State<PasswordListContent>
     final setupCard = showSuggestions && widget.layout == MainLayout.phone
         ? setup
         : null;
+    final cloud = showSuggestions && !widget.isAutofillSelector
+        ? context.watch<AuthPassCloudBloc>()
+        : null;
+    final accountNotice = cloud == null
+        ? null
+        : CloudAccountNotice.waiting(cloud, widget.appData, widget.navigation);
+    final addressNotice = cloud == null
+        ? null
+        : CloudAccountNotice.ownAddress(
+            cloud,
+            widget.appData,
+            widget.navigation,
+          );
     final listPrefix = [
       // One thing at a time, and most of the others need a connection.
-      if (offlineCopies.isNotEmpty) ...[
+      if (accountNotice != null) ...[
+        accountNotice,
+      ] else if (offlineCopies.isNotEmpty) ...[
         OfflineCopyNotice(copies: offlineCopies),
+      ] else if (addressNotice != null) ...[
+        addressNotice,
       ] else if (setupCard != null) ...[
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),

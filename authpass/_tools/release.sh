@@ -206,33 +206,53 @@ case "${flavor}" in
     playstoredev)
         $FLT build -v appbundle -t lib/env/production.dart --release "${analytics_flags[@]}" --build-number $buildnumber --flavor playstoredev
         write_manifest build/app/outputs/bundle/playstoredevRelease/app-playstoredev-release.aab android aab playstoredev
-        echo "Check if we are in a beta branch ${GITHUB_REF}"
+        echo "Check if we are in the stable branch ${GITHUB_REF}"
         track=internal
-        if [[ "${GITHUB_REF:-}" == *"beta"* || "${GITHUB_REF:-}" == *"stable"* ]] ; then
+        if [[ "${GITHUB_REF:-}" == *"stable"* ]] ; then
           track=beta
         fi
         echo "Pushing to ${track}"
-        # Deliberately not fatal — with one exception. Re-running a release for
-        # a buildnumber Play already holds fails, and that is a no-op rather
-        # than a broken build. But exit 3 is cux_ship's uploadCollisionExit:
-        # one build number has been used for two commits, and tolerating that
-        # would leave the provenance record naming the wrong one. The two used
-        # to be indistinguishable here, which is why the distinct code exists.
-        exitCode=success
+        # Re-running a release for a buildnumber Play already holds is a no-op
+        # rather than a broken build, and upload-android.sh says so with exit
+        # 10. Exit 11 is the daily limit of Play: nothing to fix, and a later
+        # build brings the changes to testers. Every other failure is fatal.
+        # They used to be tolerated too, so nobody noticed when no upload got
+        # through any more.
+        exitCode=0
         ./_tools/upload-android.sh -f playstoredev -t "${track}" -b $buildnumber || exitCode=$?
 
-        if [[ "${exitCode}" == "3" ]] ; then
-          echo "upload refused: build number ${buildnumber} already names a different commit" >&2
-          exit 3
-        fi
-        if [[ "${exitCode}" != "success" ]] ; then
-          echo "upload failed. maybe this buildnumber was uploaded before? exitCode:$exitCode"
-        fi
+        case "${exitCode}" in
+          0) ;;
+          10) echo "Google Play already has build ${buildnumber} or a newer one, nothing to upload" ;;
+          11) echo "::warning::Not uploaded, because Google Play's daily limit is reached. A later build brings these changes to testers." ;;
+          3)
+            # cux_ship's uploadCollisionExit: one build number, two commits.
+            echo "upload refused: build number ${buildnumber} already names a different commit" >&2
+            exit 3
+          ;;
+          *)
+            echo "::error::The upload to Google Play failed, see the log above. exitCode:${exitCode}" >&2
+            exit "${exitCode}"
+          ;;
+        esac
     ;;
     android | playstore)
+        track=internal
+        if [[ "${GITHUB_REF:-}" == refs/tags/v*-beta.* ]] ; then
+          track=beta
+          # If the internal testers already have this build, the beta testers get
+          # the same one, without building it again.
+          newest=$(./_tools/ship.sh play version-code --package design.codeux.authpass --track internal | tail -1 | tr -dc '0-9')
+          if test "$newest" = "$buildnumber" ; then
+            ./_tools/ship.sh --yes play promote --package design.codeux.authpass \
+              --from internal --track beta --version-code "$buildnumber" \
+              --version-name "$manifest_version" --changelog "$PWD/CHANGELOG.md"
+            exit 0
+          fi
+        fi
         $FLT build -v appbundle -t lib/env/production.dart --release "${analytics_flags[@]}" --build-number $buildnumber --flavor playstore
         write_manifest build/app/outputs/bundle/playstoreRelease/app-playstore-release.aab android aab playstore
-        ./_tools/upload-android.sh -f playstore -t internal -b $buildnumber
+        ./_tools/upload-android.sh -f playstore -t "${track}" -b $buildnumber
     ;;
     linux)
         version=$(cat pubspec.yaml | grep version | cut -d' ' -f2 | cut -d'+' -f1)
@@ -299,9 +319,14 @@ case "${flavor}" in
             --dart-define=AUTHPASS_PACKAGE_NAME=design.codeux.authpass.${flavor} \
             --dart-define=AUTHPASS_WIN_AUTOUPDATE=false
         git checkout -- pubspec.lock
-        $FLT pub run msix:create --version "${version}.0"
-
         outputdir="build/windows/x64/runner/Release"
+
+        package_version=$(_tools/windows/package-version.sh "${version}" "${buildnumber}")
+        # msix:create does both at once, but can't declare the passkey provider.
+        $FLT pub run msix:build --version "${package_version}"
+        $FLT pub run _tools/windows/passkeys/manifest.dart \
+          "${outputdir}/AppxManifest.xml"
+        $FLT pub run msix:pack --version "${package_version}"
 
         outputfilename="authpass-${version}_${buildnumber}.msix"
         outputpath="${outputdir}/${outputfilename}"

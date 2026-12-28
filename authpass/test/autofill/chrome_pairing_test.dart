@@ -865,6 +865,41 @@ void main() {
     expect(demo.locked, isTrue);
   });
 
+  test('only a new password and passkeys come with a description', () async {
+    final profile = await pair(Database.personal);
+    var serial = 0;
+    Future<String?> authorize(String step, Map<String, Object?> more) =>
+        profile.authorize(
+          jsonEncode({
+            ...request,
+            'step': step,
+            'nonce': '${++serial}'.padLeft(36, '0'),
+            ...more,
+          }),
+          'valid',
+          allowSite: demo.allowsSite,
+        );
+    const step = 'new-login';
+    expect(await authorize(step, {'options': '{}'}), step);
+    expect(
+      await authorize(step, {
+        'options': '{}',
+        'above': [origin],
+      }),
+      step,
+    );
+    for (final more in [
+      <String, Object?>{},
+      {'options': null},
+      {'options': <String, Object?>{}},
+    ]) {
+      expect(await authorize(step, more), isNull, reason: '$more');
+    }
+    for (final step in ['both', 'username', 'password', 'code', 'status']) {
+      expect(await authorize(step, {'options': '{}'}), isNull, reason: step);
+    }
+  });
+
   test('accepts only signed, scoped requests once per nonce', () async {
     final profile = await pair(Database.personal);
     final body = jsonEncode(request);

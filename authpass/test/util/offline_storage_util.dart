@@ -18,7 +18,8 @@ import 'package:kdbx/kdbx.dart';
 import 'kdbx4_upgrade_util.dart';
 import 'setup_util.dart';
 
-class _Paths extends Fake implements PathUtil {
+/// Without files of the system, which never answer in a widget test.
+class MemoryPaths extends Fake implements PathUtil {
   final _files = MemoryFileSystem();
 
   @override
@@ -94,6 +95,12 @@ class OfflineStorage extends Fake implements CloudStorageProvider {
   /// How often somebody tried to load a file.
   int loads = 0;
 
+  /// How often somebody only asked for the version of a file.
+  int versionChecks = 0;
+
+  /// False for a storage which doesn't tell the version.
+  bool knowsVersions = true;
+
   void _connect() {
     if (offline) {
       failed++;
@@ -124,7 +131,7 @@ class OfflineStorage extends Fake implements CloudStorageProvider {
   FileSourceIcon get displayIcon => FileSourceIcon.webDav;
 
   @override
-  final PathUtil pathUtil = _Paths();
+  final PathUtil pathUtil = MemoryPaths();
 
   @override
   Object? signInMarker = Object();
@@ -152,6 +159,16 @@ class OfflineStorage extends Fake implements CloudStorageProvider {
 
   @override
   Future<String?> loadAccountName() async => null;
+
+  /// Whose vaults these are, if the account doesn't have them.
+  FileAccount fileAccount = const FileAccount();
+
+  @override
+  Future<FileAccount> loadFileAccount(Map<String, String?> fileInfo) async =>
+      fileAccount;
+
+  @override
+  Future<void> forgetFile(Map<String, String?> fileInfo) async {}
 
   @override
   String displayPath(Map<String, String?> fileInfo) => '/${fileInfo['id']}';
@@ -185,6 +202,17 @@ class OfflineStorage extends Fake implements CloudStorageProvider {
     final id = fileInfo['id']!;
     return FileContent(files[id]!, _metadata(id));
   }
+
+  @override
+  Future<String?> loadVersion(Map<String, String?> fileInfo) async {
+    versionChecks++;
+    _connect();
+    return knowsVersions ? '${_revisions[fileInfo['id']]}' : null;
+  }
+
+  @override
+  String? versionOf(FileContent content) =>
+      content.metadata?['revision']?.toString();
 
   @override
   Future<Map<String, dynamic>> saveFile(
@@ -240,6 +268,15 @@ class ChoosingStorage extends OfflineStorage
       throw StorageFileChoiceRequiredException('synthetic');
     }
     return super.loadFile(fileInfo);
+  }
+
+  @override
+  Future<String?> loadVersion(Map<String, String?> fileInfo) async {
+    if (missing.contains(fileInfo['id'])) {
+      versionChecks++;
+      throw StorageFileChoiceRequiredException('synthetic');
+    }
+    return super.loadVersion(fileInfo);
   }
 
   @override

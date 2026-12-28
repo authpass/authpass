@@ -59,6 +59,28 @@ class LoadFileNotFoundException extends LoadFileException {
   }
 }
 
+/// The account which is signed in doesn't have the file. It can be in another
+/// one, or gone. See [CloudStorageProvider.loadFileAccount].
+class FileNotInAccountException extends LoadFileException {
+  FileNotInAccountException()
+    : super('The account does not have the file.'); // NON-NLS
+}
+
+/// Where a file is which the account doesn't have. The addresses are personal
+/// data, and must never be logged.
+class FileAccount {
+  const FileAccount({this.owner, this.current, this.isGone = false});
+
+  /// The last known address of the account with the file, if that is known.
+  final String? owner;
+
+  /// Who is signed in, if that could be loaded.
+  final String? current;
+
+  /// Whether it was in the account which is signed in.
+  final bool isGone;
+}
+
 /// The storage only gives access to files the user chose there, and this one
 /// isn't one of them. It can also be gone, the storage doesn't tell. See
 /// [CloudStorageFileChooser].
@@ -238,6 +260,13 @@ abstract class CloudStorageProvider {
   /// in now. Returns null if that isn't known. Must never be logged.
   Future<String?> loadLastAccountName() async => null;
 
+  /// After a [FileNotInAccountException].
+  Future<FileAccount> loadFileAccount(Map<String, String?> fileInfo) async =>
+      const FileAccount();
+
+  /// Nobody wants the file on this device any more.
+  Future<void> forgetFile(Map<String, String?> fileInfo) async {}
+
   /// Identifies the file for as long as it exists, whatever its name. Two
   /// files have the same identity only if they are the same one. Providers
   /// whose IDs also depend on the server or account have to include that.
@@ -305,6 +334,15 @@ abstract class CloudStorageProvider {
 
   Future<FileContent> loadFile(Map<String, String?> fileInfo) =>
       loadEntity(CloudStorageEntity.fromSimpleFileInfo(fileInfo));
+
+  /// The version of the stored file, without downloading it. Another one means
+  /// that the file was changed, or at least can be. Returns null if the storage
+  /// doesn't tell. Throws the same as [loadFile].
+  Future<String?> loadVersion(Map<String, String?> fileInfo) async => null;
+
+  /// The version of what [loadFile] or [saveFile] had, in the words of
+  /// [loadVersion]. Returns null if it isn't known.
+  String? versionOf(FileContent content) => null;
 
   /// Whether [saveFile] with [previousMetadata] fails with a conflict if the
   /// file was changed in the meantime. Otherwise it would replace that file.

@@ -17,6 +17,14 @@ need.
 | app (debug) | `design.codeux.authpass.ios.debug` |
 | extension (debug) | `design.codeux.authpass.ios.debug.autofill` |
 | app group | `group.design.codeux.authpass` |
+| app group (debug) | `group.design.codeux.authpass.debug` |
+
+`ios/Flutter/Autofill.xcconfig` says which group a build uses. Release and
+Profile have the id of the store and its group. Debug has its own, so that a
+development app does not touch the AutoFill vaults of an installed AuthPass. The
+entitlements and the `Info.plist` of both targets take it from there, and the
+Swift and Dart code read it from the `Info.plist`. Without a group AutoFill shares
+nothing.
 
 Team `64ZPC769JY`. An extension's bundle id **must** be prefixed by its host
 app's — that is a hard Apple rule, not a convention.
@@ -30,11 +38,12 @@ no Keychain Sharing capability to add.
 > a stale `…debug.AuthPassAutofill`). Registering an existing id is a no-op;
 > delete the stale CamelCase one if you see it.
 
-## 1. App group — already done
+## 1. App groups — already done
 
 `group.design.codeux.authpass` is registered (confirmed in the portal
 2026-08-09, under Identifiers → App Groups). Nothing to do; kept here so the
-checklist reads completely.
+checklist reads completely. `group.design.codeux.authpass.debug` was registered
+for the Mac on 2026-12-24 ([macos.md](macos.md)), and iOS uses the same one.
 
 The `group.` prefix is mandatory on iOS — Apple rejects anything else and adds
 the team id itself. **macOS works differently**: a sandboxed app needs the
@@ -47,8 +56,8 @@ team id do not work for sharing the cached keys ([macos.md](macos.md)).
 
 > These are **App IDs**, not app groups, even though the portal lists both
 > under "Identifiers" — they are two values of the filter dropdown at the top
-> right. Only one app group is ever needed (step 1) and it is the only
-> identifier that starts with `group.`. An extension's App ID must instead be
+> right. The app groups (step 1) are the only
+> identifiers that start with `group.`. An extension's App ID must instead be
 > prefixed by its host app's App ID, which is why these read
 > `design.codeux.authpass.ios` + `.autofill`.
 
@@ -78,7 +87,8 @@ For each of the four App IDs (the two apps **and** the two extensions):
 
 1. Identifiers → click the App ID.
 2. **App Groups** row → **Configure** (or **Edit**).
-3. Tick `group.design.codeux.authpass` → Continue → Save.
+3. Tick `group.design.codeux.authpass`, or for the two debug App IDs
+   `group.design.codeux.authpass.debug` → Continue → Save.
 
 While you are in the two *app* App IDs, also confirm **AutoFill Credential
 Provider** is ticked there. The containing app needs it too, not just the
@@ -92,9 +102,16 @@ step 4 regenerates them.
 Building to a device with automatic signing registers the App ID *and* enables
 the capabilities for you. After the first dev build, the portal already had
 `design.codeux.authpass.ios.debug.autofill` with both
-`autofill-credential-provider` and `group.design.codeux.authpass` — which is
+`autofill-credential-provider` and the app group — which is
 why trying to register it by hand answers "An App ID with Identifier … is not
 available".
+
+Until 2026-12-28 the debug App IDs only had `group.design.codeux.authpass`, which
+development builds used as well. Since then both also have
+`group.design.codeux.authpass.debug`. A Mac with older profiles needs new ones:
+`flutter run`, Xcode and `xcodebuild -allowProvisioningUpdates` get them.
+`xcodebuild` alone doesn't, and says that the profile "doesn't support the
+group.design.codeux.authpass.debug App Group". The simulator needs no profile.
 
 So steps 2 and 3 in practice only concern the two **production** identifiers,
 `design.codeux.authpass.ios` and `design.codeux.authpass.ios.autofill`. Check
@@ -163,7 +180,8 @@ codesign -d --entitlements - --xml build/ios/iphoneos/Runner.app/PlugIns/AuthPas
 
 Each should show
 `com.apple.developer.authentication-services.autofill-credential-provider` and
-`group.design.codeux.authpass`.
+`group.design.codeux.authpass`. The script checks the group itself and stops at any
+other one.
 
 ## Known failure modes
 

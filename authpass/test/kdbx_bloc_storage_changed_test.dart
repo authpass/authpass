@@ -434,6 +434,30 @@ void main() {
         expect(delegate.merged, 0);
       });
 
+      test('is not saved twice if the newer version has it already', () async {
+        final file = await open(source);
+        final bytes = await changeOther(
+          (_, entry) => entry.setString(KdbxKeyCommon.URL, PlainValue(site)),
+        );
+        await vault.writeAsBytes(bytes);
+        var asked = 0;
+        final created = await bloc.createAutofillLogin(
+          file,
+          origin: site,
+          username: 'new@example.net',
+          password: 'secret',
+          isNew: () {
+            asked++;
+            return other(file).getString(KdbxKeyCommon.URL)?.getText() != site;
+          },
+        );
+        expect(created, isNull);
+        expect(asked, 2);
+        expect(await vault.readAsBytes(), bytes);
+        expect(file.body.rootGroup.getAllEntries(), hasLength(2));
+        expect(file.isDirty, isFalse);
+      });
+
       for (final url in [site, 'androidapp://app.fixture.login']) {
         Future<bool> add(KdbxEntry entry) => url == site
             ? bloc.addAutofillWebsite(entry, url)

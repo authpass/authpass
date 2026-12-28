@@ -706,6 +706,48 @@ abstract class AppLocalizations {
   /// **'The new login is saved, but not filled in, because Chrome access was locked meanwhile. Click AuthPass in Chrome again to fill it in.'**
   String get chromeSavedOnly;
 
+  /// Browser settings: like chromeSavedOnly, but for a login that was created for a sign-up form. The website was closed meanwhile, or Chrome access was locked.
+  ///
+  /// In en, this message translates to:
+  /// **'The new login is saved, but the website didn’t get it. You can find it in AuthPass and copy its password.'**
+  String get chromeSavedNotFilled;
+
+  /// Title above the address of a website with a sign-up form in Chrome. Below it are the fields for the new login.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a new login'**
+  String get chromeNewLoginFor;
+
+  /// Below the username of a new login, if it comes from the website in Chrome and can’t be changed here. The person entered it there, or the website already knows it.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken from the page'**
+  String get chromeNewLoginFromPage;
+
+  /// Error below the password of a new login
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This website needs at least 1 character.} other{This website needs at least {count} characters.}}'**
+  String chromeNewLoginTooShort(int count);
+
+  /// Error below the password of a new login
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This website takes only 1 character.} other{This website takes at most {count} characters.}}'**
+  String chromeNewLoginTooLong(int count);
+
+  /// Below the username of a new login for a website in Chrome. Above the title of the login that is already saved, and the name of its vault.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass already has a login with this username for this website, so it doesn’t save another one. You can find it in AuthPass, to copy or change its password.'**
+  String get chromeNewLoginExists;
+
+  /// Instead of the fields for a new login for a sign-up form in Chrome
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t save a login in any vault that Chrome can use. A vault may have unsaved changes or be read-only.'**
+  String get chromeNewLoginNoVault;
+
   /// Chrome account chooser: warning before filling a login that is saved for a different website or for none
   ///
   /// In en, this message translates to:
@@ -897,6 +939,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'fill a login on {origin}'**
   String chromeFillReason(String origin);
+
+  /// Device verification before a login is filled in Chrome and the website is added to that login. Like chromeFillReason.
+  ///
+  /// In en, this message translates to:
+  /// **'fill in and remember {origin}'**
+  String chromeRememberReason(String origin);
+
+  /// Device verification before a new login for a website in Chrome is saved. Like chromeFillReason.
+  ///
+  /// In en, this message translates to:
+  /// **'save a new login for {origin}'**
+  String chromeSaveReason(String origin);
 
   /// Device verification before filling a one-time code in Chrome, like chromeFillReason
   ///
@@ -4295,6 +4349,498 @@ abstract class AppLocalizations {
   /// **'Vault'**
   String get entryVault;
 
+  /// Below the password of an entry. A tap shows the passwords which it had before.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Earlier password} other{{count} earlier passwords}}'**
+  String earlierPassword(int count);
+
+  /// Below the password of an entry. A tap shows the user names which it had before.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Earlier user name} other{{count} earlier user names}}'**
+  String earlierUserName(int count);
+
+  /// In an entry whose one-time code was set up again or removed. A tap shows when that was, but not the old code.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Earlier one-time code (TOTP)} other{{count} earlier one-time codes (TOTP)}}'**
+  String earlierCode(int count);
+
+  /// In an entry whose passkey was replaced or removed. A tap shows the passkeys which it had before.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Earlier passkey} other{{count} earlier passkeys}}'**
+  String earlierPasskey(int count);
+
+  /// Right below a field of an entry, for example the notes. A tap shows what was in there before.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Earlier value} other{{count} earlier values}}'**
+  String earlierValue(int count);
+
+  /// In place of a field which an entry has no more. A tap shows what was in there before.
+  ///
+  /// In en, this message translates to:
+  /// **'{field}, removed'**
+  String earlierRemoved(String field);
+
+  /// Below the last password which an entry had before. A tap shows the ones before that.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more'**
+  String earlierMore(int count);
+
+  /// Hides the passwords again which earlierMore showed.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get earlierLess;
+
+  /// Above a value which an entry had before.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {time}'**
+  String earlierUntil(String time);
+
+  /// Above the last password of an entry, right below the current one, if it was changed in the last few days.
+  ///
+  /// In en, this message translates to:
+  /// **'Password until {time}'**
+  String earlierPasswordUntil(String time);
+
+  /// Full name of the one-time code of an entry, in its history.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time code (TOTP)'**
+  String get entryCodeTotp;
+
+  /// In place of a value which an entry didn’t have at that time, for example below “Password” and “Before”.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get entryPartNone;
+
+  /// At the end of an entry, below when it was changed. A tap shows its history.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 earlier version} other{{count} earlier versions}}'**
+  String entryVersions(int count);
+
+  /// At the end of an entry. A tap shows its history.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed {time}'**
+  String entryChangedAt(String time);
+
+  /// Leads to what happened in a vault: which entries were changed, added, moved or deleted, and when.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get historyTitle;
+
+  /// Below historyTitle on the page about a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'See what changed, and use old passwords again'**
+  String get historyHint;
+
+  /// In the empty search field above the history of a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in the history'**
+  String get historySearch;
+
+  /// In the history of a vault or of an entry in which nothing happened yet.
+  ///
+  /// In en, this message translates to:
+  /// **'What you change from now on shows up here.'**
+  String get historyEmpty;
+
+  /// In place of the history, if the search finds nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in the history fits your search.'**
+  String get historyNothingFound;
+
+  /// Beside the history of a vault, until somebody opens a change in it.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a change'**
+  String get historyChoose;
+
+  /// Below the history of a vault or of an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Each entry keeps its last {count, plural, =1{version} other{{count} versions}}. Older changes and some moves are missing here.'**
+  String historyEndVersions(int count);
+
+  /// Below the history of a vault which keeps all versions of its entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Some earlier moves are missing here.'**
+  String get historyEnd;
+
+  /// What happened to an entry. The names are what the app or the user calls the values, so they can stand anywhere in a sentence, but can’t be declined.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} changed'**
+  String historyPartsChanged(String names);
+
+  /// Like historyPartsChanged, if the entry had none of these values before.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} added'**
+  String historyPartsAdded(String names);
+
+  /// Like historyPartsChanged, if the entry has none of these values any more.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} removed'**
+  String historyPartsRemoved(String names);
+
+  /// The names in historyPartsChanged, if there are many.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} and {count} more'**
+  String historyPartsMore(String names, int count);
+
+  /// In the history, below the title of an entry: when it was added.
+  ///
+  /// In en, this message translates to:
+  /// **'New entry'**
+  String get historyNewEntry;
+
+  /// In the history, below how many entries were added at the same time, for example by an import.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get historyAdded;
+
+  /// In the history, below the name of an entry or group: what happened to it.
+  ///
+  /// In en, this message translates to:
+  /// **'Put in the trash'**
+  String get historyTrashed;
+
+  /// In the history, below the name of an entry or group: what happened to it.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken out of the trash'**
+  String get historyRestored;
+
+  /// In the history, below the name of an entry or group. Both are the names of groups.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved from {from} to {to}'**
+  String historyMoved(String from, String to);
+
+  /// Like historyMoved, if nobody knows from where.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to {to}'**
+  String historyMovedTo(String to);
+
+  /// In the history, above historyDeleted. The vault doesn’t say which.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry or group} other{{count} entries or groups}}'**
+  String historyDeletedCount(int count);
+
+  /// In the history, below how many entries and groups were deleted from the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted for good'**
+  String get historyDeleted;
+
+  /// Explains what was deleted from the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is left of them in this vault. It only says when it happened.'**
+  String get historyDeletedHint;
+
+  /// In the history, above historyMasterPasswordChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password'**
+  String get historyMasterPassword;
+
+  /// In the history, below “Master password”. A key file or the encryption can have changed instead.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed'**
+  String get historyMasterPasswordChanged;
+
+  /// Explains what it means that the master password was changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Older copies of this vault still open only with the master password from before.'**
+  String get historyMasterPasswordHint;
+
+  /// Above the value which an entry had before a change.
+  ///
+  /// In en, this message translates to:
+  /// **'Before'**
+  String get historyBefore;
+
+  /// Above the value which an entry got with a change.
+  ///
+  /// In en, this message translates to:
+  /// **'After'**
+  String get historyAfter;
+
+  /// Like historyAfter, if the entry still has this value.
+  ///
+  /// In en, this message translates to:
+  /// **'After, still in use'**
+  String get historyAfterCurrent;
+
+  /// Button below an earlier password of an entry. Replaces the current one with it.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the old password again'**
+  String get historyUseOldPassword;
+
+  /// Button below an earlier one-time code of an entry. Replaces the current one with it.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the old setup again'**
+  String get historyUseOldCode;
+
+  /// Button below an earlier passkey of an entry. Replaces the current one with it.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring the passkey back'**
+  String get historyUseOldPasskey;
+
+  /// Button below an earlier value of an entry, for example its notes. Replaces the current one with it.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the old value again'**
+  String get historyUseOldValue;
+
+  /// Below historyUseOldCode and historyUseOldPasskey.
+  ///
+  /// In en, this message translates to:
+  /// **'Works as long as the website still knows it.'**
+  String get historyOldKeyHint;
+
+  /// Button below something which happened in the vault. Leads to rollbackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Take the whole vault back to before this'**
+  String get rollbackAction;
+
+  /// Below rollbackAction.
+  ///
+  /// In en, this message translates to:
+  /// **'You see first what that changes.'**
+  String get rollbackActionHint;
+
+  /// Above a list of what changes if the whole vault becomes as it was at that time.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back to before {time}?'**
+  String rollbackTitle(String time);
+
+  /// Button below rollbackTitle. Makes the whole vault as it was then.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back'**
+  String get rollbackConfirm;
+
+  /// Message after rollbackConfirm, with a button to undo it.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault went back to before {time}'**
+  String rollbackDone(String time);
+
+  /// Message after rollbackConfirm in place of rollbackDone, if something had to stay as it is. With a button to undo it.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault went back to before {time}, but some things stay as they are now'**
+  String rollbackDonePartly(String time);
+
+  /// Below what changes if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault doesn’t know in which group this was, so it stays where it is: {what}'**
+  String rollbackUnplaced(String what);
+
+  /// Below what changes if the vault goes back. Only about groups.
+  ///
+  /// In en, this message translates to:
+  /// **'This was added later, but stays because something older is in it: {what}'**
+  String rollbackKept(String what);
+
+  /// Below what changes if the vault goes back. Going back never puts older entries and groups in the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'This may have been in the trash then, but stays where it is: {what}'**
+  String rollbackOutside(String what);
+
+  /// Above what changes if the vault goes back. The user already agreed, but for example another device changed something just then, so AuthPass asks again.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault has changed in the meantime. This is what goes back now.'**
+  String get rollbackChanged;
+
+  /// Heading above what comes out of the trash if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'Out of the trash: {what}'**
+  String rollbackRestored(String what);
+
+  /// Heading above the entries which get older values, for example a password, if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'Older values: {what}'**
+  String rollbackValues(String what);
+
+  /// Heading above what goes back to another group if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'Move back: {what}'**
+  String rollbackMoved(String what);
+
+  /// Heading above what goes to the trash if the vault goes back, because it was added later.
+  ///
+  /// In en, this message translates to:
+  /// **'Into the trash: {what}'**
+  String rollbackTrashed(String what);
+
+  /// Warning before the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} loses its passkey. The history keeps it.'**
+  String rollbackLosesPasskey(String name);
+
+  /// Warning before the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} gets an older passkey. It may not work any more.'**
+  String rollbackOlderPasskey(String name);
+
+  /// Warning before the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} loses its one-time code (TOTP). The history keeps it.'**
+  String rollbackLosesCode(String name);
+
+  /// Warning before the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} gets an older one-time code (TOTP). It may not work any more.'**
+  String rollbackOlderCode(String name);
+
+  /// Below what changes if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry stays as it is, because its version from then is gone.} other{{count} entries stay as they are, because their versions from then are gone.}}'**
+  String rollbackUnknown(int count);
+
+  /// Below what changes if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry or group which was deleted for good since then stays deleted.} other{{count} entries or groups which were deleted for good since then stay deleted.}}'**
+  String rollbackDeletedForGood(int count);
+
+  /// Below what changes if the vault goes back, if the master password was changed since then.
+  ///
+  /// In en, this message translates to:
+  /// **'The master password stays the current one.'**
+  String get rollbackMasterPassword;
+
+  /// Warning before the vault goes back, if it keeps no older versions of entries.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} loses its passkey for good.'**
+  String rollbackLosesPasskeyForGood(String name);
+
+  /// Warning before the vault goes back, if it keeps no older versions of entries.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} loses its one-time code (TOTP) for good.'**
+  String rollbackLosesCodeForGood(String name);
+
+  /// Below what changes if the vault goes back, in place of rollbackNothingLost.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault keeps no older versions. You can undo this only until you lock it.'**
+  String get rollbackNoVersions;
+
+  /// Below what changes if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'What you have today stays in the history or in the trash, and you can undo this.'**
+  String get rollbackNothingLost;
+
+  /// Button in the history. Moves an entry or group back to where it was.
+  ///
+  /// In en, this message translates to:
+  /// **'Move back to {group}'**
+  String historyMoveBack(String group);
+
+  /// Within a sentence, for example “Until today, 08:47”.
+  ///
+  /// In en, this message translates to:
+  /// **'today, {time}'**
+  String timeToday(String time);
+
+  /// Within a sentence, for example “Until yesterday, 21:05”.
+  ///
+  /// In en, this message translates to:
+  /// **'yesterday, {time}'**
+  String timeYesterday(String time);
+
+  /// In place of an earlier one-time code of an entry, as the code itself changes all the time.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up {time}'**
+  String earlierCodeSince(String time);
+
+  /// In place of an earlier one-time code of an entry, if nobody knows when it was set up.
+  ///
+  /// In en, this message translates to:
+  /// **'An earlier setup'**
+  String get earlierCodeSetup;
+
+  /// Button beside a value which an entry had before. Replaces the current value with it.
+  ///
+  /// In en, this message translates to:
+  /// **'Use again'**
+  String get earlierUseAgain;
+
+  /// Message after an earlier password of an entry replaced the current one.
+  ///
+  /// In en, this message translates to:
+  /// **'The old password is back'**
+  String get earlierPasswordBack;
+
+  /// Message after an earlier setup of the one-time code of an entry replaced the current one.
+  ///
+  /// In en, this message translates to:
+  /// **'The old one-time code (TOTP) is back'**
+  String get earlierCodeBack;
+
+  /// Message after an entry got a passkey again which it had before.
+  ///
+  /// In en, this message translates to:
+  /// **'The passkey is back'**
+  String get earlierPasskeyBack;
+
+  /// Message after an earlier value of a field of an entry replaced the current one.
+  ///
+  /// In en, this message translates to:
+  /// **'“{field}” has its old value again'**
+  String earlierValueBack(String field);
+
+  /// Message after an entry got a file again which was attached to it before.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” is attached again'**
+  String earlierAttachmentBack(String name);
+
   /// Label before the date and time of the last change of an entry.
   ///
   /// In en, this message translates to:
@@ -6015,6 +6561,18 @@ abstract class AppLocalizations {
   /// **'Save or discard what you are editing first.'**
   String get offlineEditing;
 
+  /// Short message while a vault is open. Another device, person or app saved it, and AuthPass has just loaded the new version by itself.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” was changed elsewhere and is up to date now.'**
+  String vaultChangedElsewhere(String name);
+
+  /// Like vaultChangedElsewhere, if the user has changes in this vault which are not saved yet. AuthPass keeps them together with the new version.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” was changed elsewhere and is up to date now. Your own changes are still there, but not saved yet.'**
+  String vaultChangedElsewhereUnsaved(String name);
+
   /// Short message after the button offlineRetry.
   ///
   /// In en, this message translates to:
@@ -6044,6 +6602,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The problem is still there.'**
   String get offlineServerStill;
+
+  /// Title of the page if somebody opens a vault which is in another account at AuthPass Cloud than the one which is signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault is in another account'**
+  String get cloudOtherAccountTitle;
+
+  /// Below cloudOtherAccountTitle. The address of an account can change.
+  ///
+  /// In en, this message translates to:
+  /// **'It belongs to the account last known as {owner}.'**
+  String cloudOtherAccountOwner(String owner);
+
+  /// Title of the page if the account at AuthPass Cloud doesn’t have a vault, and AuthPass doesn’t know whose it is.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault is not in your account'**
+  String get cloudOtherAccountUnknownTitle;
+
+  /// Below cloudOtherAccountUnknownTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Another account can have it, or somebody deleted it.'**
+  String get cloudOtherAccountUnknown;
+
+  /// Title of the page if the account had the vault before.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault is no longer in {storage}'**
+  String cloudOtherAccountGoneTitle(String storage);
+
+  /// Below cloudOtherAccountGoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'It was in your account, so somebody probably deleted it there.'**
+  String get cloudOtherAccountGone;
+
+  /// Sentence after cloudOtherAccountOwner, cloudOtherAccountUnknown or cloudOtherAccountGone.
+  ///
+  /// In en, this message translates to:
+  /// **'You are signed in as {account}.'**
+  String cloudOtherAccountSignedInAs(String account);
+
+  /// Last sentence on the page if somebody just tried to save the vault. Depending on the change, it stays in the open vault or was undone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your change was not saved.'**
+  String get cloudOtherAccountNotSaved;
+
+  /// Button on the page if AuthPass doesn’t know whose vault it is.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to another account'**
+  String get cloudOtherAccountSignIn;
+
+  /// Button which leads to signing in to the account of the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in as {owner}'**
+  String cloudOtherAccountSignInAs(String owner);
+
+  /// Button which opens the vault as it was when AuthPass loaded it last.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the copy on this device'**
+  String get cloudOtherAccountOpenCopy;
+
+  /// Button which closes the page, because the copy on this device is open already.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep using the copy'**
+  String get cloudOtherAccountKeepCopy;
+
+  /// First sentence of a notice above the logins. The other ones say how old the copy is.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account at {storage} doesn’t have this vault.'**
+  String offlineOtherAccount(String storage);
+
+  /// Last sentence of the notice with offlineOtherAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes can’t be saved there now.'**
+  String get offlineOtherAccountSaving;
+
+  /// Button of the notice with offlineOtherAccount. It opens a page which explains it.
+  ///
+  /// In en, this message translates to:
+  /// **'What to do'**
+  String get offlineOtherAccountButton;
 
   /// Above the list of logins instead of offlineNotLoaded, if somebody signed out of the cloud storage, or the sign-in ended. offlineCopyToday or similar follows in the same paragraph.
   ///
@@ -6872,6 +7520,324 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Encrypted and separate from the vault, so it stays small. Only for vaults in AuthPass Cloud. Attachments you already have stay where they are.'**
   String get preferenceAuthPassCloudAttachmentSubtitle;
+
+  /// Leads to a page in the settings, which has the title cloudAttachmentsPageTitle. It lists the files which somebody has attached to entries and which AuthPass Cloud stores, and lets them delete those they no longer need.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments in AuthPass Cloud'**
+  String get cloudAttachmentsTitle;
+
+  /// Title above the page to which cloudAttachmentsTitle leads. Has to be short, or else it is cut off on a phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud attachments'**
+  String get cloudAttachmentsPageTitle;
+
+  /// Below cloudAttachmentsTitle, where the settings lead to the page.
+  ///
+  /// In en, this message translates to:
+  /// **'See what is there, and delete what you no longer need'**
+  String get cloudAttachmentsSubtitle;
+
+  /// On the page cloudAttachmentsTitle. How many files there are and how large they are together.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file} other{{count} files}}, {size}'**
+  String cloudAttachmentsSum(int count, String size);
+
+  /// On the page cloudAttachmentsTitle. Below cloudAttachmentsSum. “Their” are the files.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted: AuthPass Cloud knows neither their names nor what is in them.'**
+  String get cloudAttachmentsEncrypted;
+
+  /// In place of cloudAttachmentsEncrypted, as long as AuthPass Cloud has names which older versions of AuthPass have sent. AuthPass moves them into the vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Encrypted: AuthPass Cloud can’t see what is in them. It still has {count, plural, =1{the name of 1 older file} other{the names of {count} older files}}, and forgets each one once it is saved in its vault.'**
+  String cloudAttachmentsOldNames(int count);
+
+  /// On the page cloudAttachmentsTitle. Shown if there is nothing to list.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no attachments in AuthPass Cloud. When you add one to an entry, it shows up here.'**
+  String get cloudAttachmentsEmpty;
+
+  /// On the page cloudAttachmentsTitle. Above the list, which then only has what the vaults know.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no connection to AuthPass Cloud. These are the attachments your open vaults know. You can delete files once you are connected again.'**
+  String get cloudAttachmentsOffline;
+
+  /// On the page cloudAttachmentsTitle. Shown instead of the list, with the button saveSignInButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to AuthPass Cloud to see your attachments there.'**
+  String get cloudAttachmentsSignedOut;
+
+  /// On the page cloudAttachmentsTitle. Shown instead of the list after an unexpected problem, with the button cloudAttachmentsRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'The list couldn’t be loaded.'**
+  String get cloudAttachmentsFailed;
+
+  /// On the page cloudAttachmentsTitle. Button which loads the list again.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get cloudAttachmentsRetry;
+
+  /// On the page cloudAttachmentsTitle. Heading above files which can be deleted. cloudAttachmentsUnusedText explains it.
+  ///
+  /// In en, this message translates to:
+  /// **'Not used any more'**
+  String get cloudAttachmentsUnused;
+
+  /// On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsUnused.
+  ///
+  /// In en, this message translates to:
+  /// **'No open vault has them any more, and AuthPass Cloud knows no other vault which does.'**
+  String get cloudAttachmentsUnusedText;
+
+  /// On the page cloudAttachmentsTitle. Button beside the heading cloudAttachmentsUnused. Leads to the dialog cloudAttachmentsDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete it} =2{Delete both} other{Delete all {count}}}'**
+  String cloudAttachmentsDeleteAll(int count);
+
+  /// On the page cloudAttachmentsTitle. Heading above files which are only in the history of an entry. cloudAttachmentsEarlierText explains it.
+  ///
+  /// In en, this message translates to:
+  /// **'Only in earlier versions'**
+  String get cloudAttachmentsEarlier;
+
+  /// On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'They were removed from the entry, but its history can still bring them back.'**
+  String get cloudAttachmentsEarlierText;
+
+  /// On the page cloudAttachmentsTitle. Button beside the heading cloudAttachmentsEarlier. Leads to a dialog to choose what to delete.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get cloudAttachmentsChoose;
+
+  /// On the page cloudAttachmentsTitle. Heading above files which an entry has.
+  ///
+  /// In en, this message translates to:
+  /// **'In use'**
+  String get cloudAttachmentsInUse;
+
+  /// On the page cloudAttachmentsTitle. Heading above a list of vaults, with the number of files in each.
+  ///
+  /// In en, this message translates to:
+  /// **'From vaults which are not open'**
+  String get cloudAttachmentsClosed;
+
+  /// On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsClosed. “Their” are the files.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the vault to see their names, and which of them it still uses.'**
+  String get cloudAttachmentsClosedText;
+
+  /// On the page cloudAttachmentsTitle. Instead of the name of a vault, below the heading cloudAttachmentsClosed. For example, somebody else has shared the vault, and this device doesn’t know it any more.
+  ///
+  /// In en, this message translates to:
+  /// **'A vault which this device doesn’t know'**
+  String get cloudAttachmentsOtherVault;
+
+  /// On the page cloudAttachmentsTitle. Button beside a vault below the heading cloudAttachmentsClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Open vault'**
+  String get cloudAttachmentsOpenVault;
+
+  /// On the page cloudAttachmentsTitle. Heading above files which none of the open vaults knows. cloudAttachmentsUnknownText explains it.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in your open vaults'**
+  String get cloudAttachmentsUnknown;
+
+  /// On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsUnknown, and in the dialog about such a file.
+  ///
+  /// In en, this message translates to:
+  /// **'Maybe a vault outside of AuthPass Cloud still uses them, for example one on a computer.'**
+  String get cloudAttachmentsUnknownText;
+
+  /// On the page cloudAttachmentsTitle. Instead of the name of a file.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown file'**
+  String get cloudAttachmentsUnknownFile;
+
+  /// On the page cloudAttachmentsTitle. Leads to the files which were deleted and can still be brought back.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted'**
+  String get cloudAttachmentsDeletedTitle;
+
+  /// On the page cloudAttachmentsTitle. Below cloudAttachmentsDeletedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file} other{{count} files}}, kept for 30 days'**
+  String cloudAttachmentsDeletedText(int count);
+
+  /// On the page cloudAttachmentsTitle. Below a deleted file. From this day on, nobody can bring it back.
+  ///
+  /// In en, this message translates to:
+  /// **'Gone on {date}'**
+  String cloudAttachmentsGoneOn(String date);
+
+  /// On the page cloudAttachmentsTitle. Button beside a deleted file.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring back'**
+  String get cloudAttachmentsRestore;
+
+  /// On the page cloudAttachmentsTitle. Short message after bringing back deleted files.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The file is back} other{{count} files are back}}'**
+  String cloudAttachmentsRestored(int count);
+
+  /// On the page cloudAttachmentsTitle. Short message after deleting files, with the button undoButtonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file deleted} other{{count} files deleted}}'**
+  String cloudAttachmentsDeleted(int count);
+
+  /// On the page cloudAttachmentsTitle. Short message after deleting files.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file wasn’t deleted} other{{count} files weren’t deleted}}, because a vault might still need it'**
+  String cloudAttachmentsStillNeeded(int count);
+
+  /// On the page cloudAttachmentsTitle. Below the name of a file which only the history of an entry has.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier version of {entry}'**
+  String cloudAttachmentsEarlierOf(String entry);
+
+  /// On the page cloudAttachmentsTitle. Below the name of a file which no entry has any more.
+  ///
+  /// In en, this message translates to:
+  /// **'Was in {entry}'**
+  String cloudAttachmentsWasIn(String entry);
+
+  /// On the page cloudAttachmentsTitle. In the dialog about a file.
+  ///
+  /// In en, this message translates to:
+  /// **'The entry “{entry}” has this file. To delete it, remove it from the entry first.'**
+  String cloudAttachmentsInfoInUse(String entry);
+
+  /// About a file in AuthPass Cloud, in place of cloudAttachmentsInfoInUse: the vault as it is stored still has it in the entry, so it can't be deleted yet.
+  ///
+  /// In en, this message translates to:
+  /// **'It was removed from the entry “{entry}”, but the vault isn’t saved yet.'**
+  String cloudAttachmentsInfoNotSaved(String entry);
+
+  /// On the page cloudAttachmentsTitle. In the dialog about a file.
+  ///
+  /// In en, this message translates to:
+  /// **'It was removed from the entry “{entry}”. An earlier version of the entry still has it.'**
+  String cloudAttachmentsInfoEarlier(String entry);
+
+  /// On the page cloudAttachmentsTitle. In the dialog about a file.
+  ///
+  /// In en, this message translates to:
+  /// **'It was in the entry “{entry}”. No open vault has it any more.'**
+  String cloudAttachmentsInfoUnused(String entry);
+
+  /// About a file in AuthPass Cloud, in place of cloudAttachmentsInfoUnused, if the vault only knows its name.
+  ///
+  /// In en, this message translates to:
+  /// **'No open vault has it any more. Nothing tells in which entry it was.'**
+  String get cloudAttachmentsInfoNoEntry;
+
+  /// About a file in AuthPass Cloud from the section cloudAttachmentsUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'None of your open vaults knows this file. Maybe a vault outside of AuthPass Cloud still uses it, for example one on a computer.'**
+  String get cloudAttachmentsInfoUnknown;
+
+  /// On the page cloudAttachmentsTitle. In the dialog about a file. AuthPass Cloud keeps some of the versions of a vault which were saved before.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass Cloud keeps an earlier state of the vault which still has this file.'**
+  String get cloudAttachmentsInfoSavedState;
+
+  /// On the page cloudAttachmentsTitle. In the dialog about a file, instead of a button to delete it.
+  ///
+  /// In en, this message translates to:
+  /// **'It can’t be deleted yet. Either it was added less than a day ago, or AuthPass Cloud doesn’t know yet whether a vault still needs it. It knows once you have saved your vaults with the current version of AuthPass.'**
+  String get cloudAttachmentsInfoNotYet;
+
+  /// On the page cloudAttachmentsTitle. Label above the size of a file in AuthPass Cloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get cloudAttachmentsSize;
+
+  /// On the page cloudAttachmentsTitle. Label above the day on which the file was added.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get cloudAttachmentsAdded;
+
+  /// On the page cloudAttachmentsTitle. Label above the day on which AuthPass last found the file in a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Last seen in a vault'**
+  String get cloudAttachmentsSeen;
+
+  /// On the page cloudAttachmentsTitle. Button in the dialog about a file. Leads to the entry which has it.
+  ///
+  /// In en, this message translates to:
+  /// **'Show entry'**
+  String get cloudAttachmentsShowEntry;
+
+  /// On the page cloudAttachmentsTitle. Title of the dialog before files are deleted. With several files, somebody can choose some of them.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Delete the attachment?} other{Delete attachments?}}'**
+  String cloudAttachmentsDeleteTitle(int count);
+
+  /// On the page cloudAttachmentsTitle. In the dialog cloudAttachmentsDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier versions of “{entry}” still show its name, but can no longer open it.'**
+  String cloudAttachmentsDeleteEarlier(String entry);
+
+  /// On the page cloudAttachmentsTitle. In the dialog cloudAttachmentsDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'If another vault or an older copy of yours still has it, it can no longer open the file.'**
+  String get cloudAttachmentsDeleteUnused;
+
+  /// On the page cloudAttachmentsTitle. In the dialog cloudAttachmentsDeleteTitle, for a file which no open vault knows.
+  ///
+  /// In en, this message translates to:
+  /// **'If a vault somewhere else still has it, that vault can no longer open the file.'**
+  String get cloudAttachmentsDeleteUnknown;
+
+  /// On the page cloudAttachmentsTitle. In the dialog cloudAttachmentsDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You can bring back what you delete until {date}. If another vault still uses a file, open that vault before then, and AuthPass brings the file back.'**
+  String cloudAttachmentsDeleteUntil(String date);
+
+  /// The size of a file in kilobytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} KB'**
+  String sizeKilobytes(int size);
+
+  /// The size of a file in megabytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} MB'**
+  String sizeMegabytes(double size);
 
   /// input dialog for inputting secret share code to access password file in AuthPassCloud
   ///
@@ -8850,7 +9816,7 @@ abstract class AppLocalizations {
   /// Below the title cloudEmailTitle.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass sends you a link. There is no new password to remember.'**
+  /// **'AuthPass sends you a link and a code. There is no new password to remember.'**
   String get cloudEmailLead;
 
   /// Label of the field on the page cloudEmailTitle.
@@ -8862,13 +9828,13 @@ abstract class AppLocalizations {
   /// Button on the page cloudEmailTitle.
   ///
   /// In en, this message translates to:
-  /// **'Send the link'**
+  /// **'Send the email'**
   String get cloudEmailSend;
 
   /// Error below the field on the page cloudEmailTitle.
   ///
   /// In en, this message translates to:
-  /// **'The link wasn’t sent. Check your connection and try again.'**
+  /// **'The email wasn’t sent. Check your connection and try again.'**
   String get cloudEmailFailed;
 
   /// Title of the page after sending a link by email.
@@ -8924,6 +9890,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Another address'**
   String get cloudLinkOther;
+
+  /// Title of the page after AuthPass Cloud sent an email with a code and a link for signing in.
+  ///
+  /// In en, this message translates to:
+  /// **'Look into your email'**
+  String get cloudCodeTitle;
+
+  /// Below the title cloudCodeTitle. cloudCodeHow comes after it.
+  ///
+  /// In en, this message translates to:
+  /// **'We wrote to {email}.'**
+  String cloudCodeLead(String email);
+
+  /// On the page cloudCodeTitle instead of cloudCodeLead, if AuthPass doesn't know the address any more.
+  ///
+  /// In en, this message translates to:
+  /// **'We sent you an email.'**
+  String get cloudCodeLeadUnknown;
+
+  /// Below the title cloudCodeTitle, above the field for the code. The placeholder device is "phone", "mac" or "other". On the others, links can’t open AuthPass.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{Open the link on this phone, or type the code here:} mac{Open the link on this Mac, or type the code here:} other{Type the code from there here:}}'**
+  String cloudCodeHow(String device);
+
+  /// For screen readers: the field for the code on the page cloudCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Code from the email'**
+  String get cloudCodeLabel;
+
+  /// Error below the field for the code on the page cloudCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'That is not the code. {count, plural, =1{You can try once more.} other{You can try {count} more times.}}'**
+  String cloudCodeWrong(int count);
+
+  /// On the page cloudCodeTitle instead of the field for the code. Below it is the button cloudLinkNewEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'The code has run out. Get a new one to carry on.'**
+  String get cloudCodeRanOut;
+
+  /// On the page cloudCodeTitle instead of the field for the code, for example after typing five wrong ones. Below it is the button cloudLinkNewEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'This code doesn’t count any more. Get a new one to carry on.'**
+  String get cloudCodeEnded;
+
+  /// Error below the field for the code on the page cloudCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t check the code. Check your connection and try again.'**
+  String get cloudCodeFailed;
+
+  /// On the page cloudCodeTitle, after a while. The address is in cloudCodeLead.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing there? Have a look into the spam folder, too. And is the address right, letter by letter?'**
+  String get cloudCodeNothing;
+
+  /// On the page cloudCodeTitle, after the button cloudLinkAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent again, with the same code. It can take a few minutes to arrive.'**
+  String get cloudCodeSentAgain;
+
+  /// On the page cloudCodeTitle, after the button cloudLinkNewEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent, with a new code. The one before doesn’t count any more.'**
+  String get cloudCodeSentNew;
+
+  /// Button on the page cloudCodeTitle. Leads to the page cloudNoEmailTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'I can’t open my email'**
+  String get cloudCodeNoEmail;
+
+  /// Title of a page for somebody who wants to sign in to AuthPass Cloud, but can’t read the email with the code.
+  ///
+  /// In en, this message translates to:
+  /// **'You can’t open your email?'**
+  String get cloudNoEmailTitle;
+
+  /// Below the title cloudNoEmailTitle. Below it are cloudNoEmailPaperTitle, cloudNoEmailDeviceTitle and cloudNoEmailProviderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass has no other way to tell that it is you. But maybe one of these helps:'**
+  String get cloudNoEmailLead;
+
+  /// On the page cloudNoEmailTitle. cloudNoEmailPaper comes after it.
+  ///
+  /// In en, this message translates to:
+  /// **'Did you write something down?'**
+  String get cloudNoEmailPaperTitle;
+
+  /// On the page cloudNoEmailTitle, after cloudNoEmailPaperTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Maybe the way into your email is on paper at home.'**
+  String get cloudNoEmailPaper;
+
+  /// On the page cloudNoEmailTitle. cloudNoEmailDevice comes after it.
+  ///
+  /// In en, this message translates to:
+  /// **'Is AuthPass still on another device?'**
+  String get cloudNoEmailDeviceTitle;
+
+  /// On the page cloudNoEmailTitle, after cloudNoEmailDeviceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vault still opens there. Save it somewhere else. Maybe you can also change the address of your account there, in the settings.'**
+  String get cloudNoEmailDevice;
+
+  /// On the page cloudNoEmailTitle. cloudNoEmailProvider comes after it.
+  ///
+  /// In en, this message translates to:
+  /// **'Can you get your email back?'**
+  String get cloudNoEmailProviderTitle;
+
+  /// On the page cloudNoEmailTitle, after cloudNoEmailProviderTitle. "It" is the email.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask whoever runs it. Then come back here.'**
+  String get cloudNoEmailProvider;
+
+  /// Title of a page while the link from an email signs in to AuthPass Cloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing in…'**
+  String get cloudLinkWorking;
+
+  /// Title of the page after the link from an email signed in to AuthPass Cloud.
+  ///
+  /// In en, this message translates to:
+  /// **'You are signed in'**
+  String get cloudLinkSignedIn;
+
+  /// Below the titles cloudLinkSignedIn and cloudLinkUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'To AuthPass Cloud as {email}.'**
+  String cloudLinkSignedInAs(String email);
+
+  /// Button on the page cloudLinkSignedIn. Shows the vaults in AuthPass Cloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Open your vault'**
+  String get cloudLinkOpenVault;
+
+  /// Title of the page if somebody opens the link from an email again.
+  ///
+  /// In en, this message translates to:
+  /// **'You are signed in already'**
+  String get cloudLinkUsed;
+
+  /// Title of the page if somebody opens the link from an email, but there was a newer one.
+  ///
+  /// In en, this message translates to:
+  /// **'This is an older email'**
+  String get cloudLinkOlderTitle;
+
+  /// Below the title cloudLinkOlderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the newest one.'**
+  String get cloudLinkOlder;
+
+  /// Title of the page if the link from an email has run out or was used.
+  ///
+  /// In en, this message translates to:
+  /// **'This link doesn’t count any more'**
+  String get cloudLinkEndedTitle;
+
+  /// Below the title cloudLinkEndedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Links and codes work once, and only for 10 minutes.'**
+  String get cloudLinkEnded;
+
+  /// Button on the pages cloudCodeTitle and cloudLinkEndedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get a new email'**
+  String get cloudLinkNewEmail;
+
+  /// Title of the page if AuthPass Cloud can’t be reached after opening the link from an email.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn’t work'**
+  String get cloudLinkFailedTitle;
+
+  /// Below the title cloudLinkFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your connection and try again.'**
+  String get cloudLinkFailed;
+
+  /// Title of the page if somebody opens the link from an email on another device than the one where they want to sign in.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{Nobody asked to sign in on this phone} other{Nobody asked to sign in on this computer}}'**
+  String cloudLinkUnknownTitle(String device);
+
+  /// Below the title cloudLinkUnknownTitle, above the code.
+  ///
+  /// In en, this message translates to:
+  /// **'If you asked on another device, type this code there:'**
+  String get cloudLinkUnknown;
+
+  /// On the page cloudLinkUnknownTitle, below the code.
+  ///
+  /// In en, this message translates to:
+  /// **'You didn’t ask at all? Then close this. Never pass the code on, also not to somebody who says they are from AuthPass.'**
+  String get cloudLinkUnknownWarning;
 
   /// Below the field on the page cloudEmailTitle, if the email address probably has a typo. The placeholder is the corrected address.
   ///
@@ -9099,6 +10281,12 @@ abstract class AppLocalizations {
   /// **'Your vaults didn’t load'**
   String get cloudAccountVaultsFailed;
 
+  /// On the page “AuthPass Cloud” of the settings: leads to the page cloudAttachmentsPageTitle, which lists the files attached to entries that AuthPass Cloud stores.
+  ///
+  /// In en, this message translates to:
+  /// **'Attachments'**
+  String get cloudAccountAttachments;
+
   /// On the page “AuthPass Cloud” of the settings: how many email addresses somebody has for websites. Leads to the mail.
   ///
   /// In en, this message translates to:
@@ -9111,17 +10299,677 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 new mail} other{{count} new mails}}'**
   String cloudAccountNewMail(int count);
 
+  /// On the page “AuthPass Cloud” of the settings, and the title of the page it leads to: the devices which are signed in to the account.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get cloudDevicesTitle;
+
+  /// Below cloudDevicesTitle, if no other device is signed in to the account.
+  ///
+  /// In en, this message translates to:
+  /// **'Only this one'**
+  String get cloudDevicesOnlyThis;
+
+  /// Below cloudDevicesTitle: how many other devices are signed in to the account.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This one and 1 other} other{This one and {count} others}}'**
+  String cloudDevicesOthers(int count);
+
+  /// Below cloudDevicesTitle, if there are only older sign-ins besides this device, see cloudDevicesOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'This one and older sign-ins'**
+  String get cloudDevicesThisAndOlder;
+
+  /// Below cloudDevicesTitle: how many other devices are signed in, if there are older sign-ins as well, see cloudDevicesOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This one, 1 other and older sign-ins} other{This one, {count} others and older sign-ins}}'**
+  String cloudDevicesOthersAndOlder(int count);
+
+  /// On the page cloudDevicesTitle, above the list of the devices.
+  ///
+  /// In en, this message translates to:
+  /// **'They are signed in to your account. Choose one to sign it out.'**
+  String get cloudDevicesAbout;
+
+  /// On the page cloudDevicesTitle: what kind of device is signed in. Don’t translate the words before the braces.
+  ///
+  /// In en, this message translates to:
+  /// **'{system, select, android{Android device} ios{iPhone or iPad} macos{Mac} windows{Windows computer} linux{Linux computer} web{Web browser} other{Unknown device}}'**
+  String cloudDeviceName(String system);
+
+  /// On the page cloudDevicesTitle: the device somebody is looking at. Device is one of cloudDeviceName, for example “Mac”.
+  ///
+  /// In en, this message translates to:
+  /// **'{device}, this one'**
+  String cloudDeviceThis(String device);
+
+  /// On the page cloudDevicesTitle, below the name of a device: since when it is signed in.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in on {date}'**
+  String cloudDeviceSince(String date);
+
+  /// On the page cloudDevicesTitle, below the name of a device.
+  ///
+  /// In en, this message translates to:
+  /// **'Used today'**
+  String get cloudDeviceUsedToday;
+
+  /// On the page cloudDevicesTitle, below the name of a device.
+  ///
+  /// In en, this message translates to:
+  /// **'Used yesterday'**
+  String get cloudDeviceUsedYesterday;
+
+  /// On the page cloudDevicesTitle, below the name of a device.
+  ///
+  /// In en, this message translates to:
+  /// **'Last used on {date}'**
+  String cloudDeviceUsedOn(String date);
+
+  /// On the page cloudDevicesTitle: title of the question after a tap on another device. What is known about the device comes first below it.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out this device?'**
+  String get cloudDeviceSignOutTitle;
+
+  /// Checkbox in the question cloudDeviceSignOutTitle. The device then forgets Quick Unlock.
+  ///
+  /// In en, this message translates to:
+  /// **'It was lost or stolen. Make it ask for the master password.'**
+  String get cloudDeviceLost;
+
+  /// Below the checkbox cloudDeviceLost.
+  ///
+  /// In en, this message translates to:
+  /// **'This works as soon as it is online, with AuthPass 2.0 or later.'**
+  String get cloudDeviceLostText;
+
+  /// Message after signing out a device with the checkbox cloudDeviceLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out. Once it is online, it asks for the master password.'**
+  String get cloudDeviceLostDone;
+
+  /// Title of a message on a device which somebody signed out elsewhere with the checkbox cloudDeviceLost.
+  ///
+  /// In en, this message translates to:
+  /// **'This device was reported as lost'**
+  String get cloudLostTitle;
+
+  /// Text of the message cloudLostTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Somebody who is signed in to your AuthPass Cloud account did that on another device. This one is signed out now. Your vaults are still here. Open them with the master password.'**
+  String get cloudLostText;
+
+  /// On the page cloudDevicesTitle: at the end of each question before signing out other devices.
+  ///
+  /// In en, this message translates to:
+  /// **'The vaults and the mail in AuthPass Cloud can’t be reached from there any more. A copy of a vault can stay there, encrypted.'**
+  String get cloudDeviceSignOutText;
+
+  /// On the page cloudDevicesTitle: small text below everything else.
+  ///
+  /// In en, this message translates to:
+  /// **'A device you don’t use for 180 days is signed out by itself. A copy of a vault can stay there, encrypted.'**
+  String get cloudDevicesUnused;
+
+  /// On the page cloudDevicesTitle: message after signing out other devices.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Signed out} other{{count} signed out}}'**
+  String cloudDevicesSignedOut(int count);
+
+  /// On the page cloudDevicesTitle: message after an unexpected problem.
+  ///
+  /// In en, this message translates to:
+  /// **'Signing out didn’t work. Please try again.'**
+  String get cloudDevicesSignOutFailed;
+
+  /// On the page cloudDevicesTitle: shown instead of the list after an unexpected problem. A tap tries again.
+  ///
+  /// In en, this message translates to:
+  /// **'Your devices could not be loaded'**
+  String get cloudDevicesFailed;
+
+  /// On the page cloudDevicesTitle: one entry for all sign-ins which nobody used since AuthPass Cloud lists devices.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 older sign-in} other{{count} older sign-ins}}'**
+  String cloudDevicesOlder(int count);
+
+  /// Below cloudDevicesOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'Not used since AuthPass Cloud lists devices'**
+  String get cloudDevicesOlderText;
+
+  /// On the page cloudDevicesTitle: title of the question after a tap on cloudDevicesOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out older sign-ins?'**
+  String get cloudDevicesOlderSignOutTitle;
+
+  /// On the page cloudDevicesTitle: first part of the question cloudDevicesOlderSignOutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'They are from before AuthPass Cloud listed devices. If you still have a device you haven’t used lately, it can be one of them. Then sign in there again.'**
+  String get cloudDevicesOlderSignOutText;
+
+  /// On the page cloudDevicesTitle: button which signs out all devices but this one.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out all others'**
+  String get cloudDevicesSignOutOthers;
+
+  /// On the page cloudDevicesTitle: title of the question after cloudDevicesSignOutOthers.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out all others?'**
+  String get cloudDevicesSignOutOthersTitle;
+
+  /// On the page cloudDevicesTitle: first part of the question cloudDevicesSignOutOthersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Only this device stays signed in. On the others, you sign in again with an email.'**
+  String get cloudDevicesSignOutOthersText;
+
+  /// Title of a page of the settings, below “AuthPass Cloud”, where the account gets another email address. Also the entry which leads there, and its main button.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the address'**
+  String get cloudAddressTitle;
+
+  /// First text on the page cloudAddressTitle. “It” is the email address of the account.
+  ///
+  /// In en, this message translates to:
+  /// **'Now it is {address}. Your vaults and mail addresses stay.'**
+  String cloudAddressNow(String address);
+
+  /// On the page cloudAddressTitle: label of the field for the new email address.
+  ///
+  /// In en, this message translates to:
+  /// **'New address'**
+  String get cloudAddressNew;
+
+  /// On the page cloudAddressTitle: below the field cloudAddressNew, above the button cloudAddressSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Both addresses get an email with a code.'**
+  String get cloudAddressSendText;
+
+  /// On the page cloudAddressTitle: button which sends an email to each address.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the codes'**
+  String get cloudAddressSend;
+
+  /// On the page cloudAddressTitle: above the fields for the codes, after cloudAddressSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Look into both mailboxes, and type the codes here.'**
+  String get cloudAddressCodesSent;
+
+  /// Above a field for a code which was sent to this email address. Also for screen readers.
+  ///
+  /// In en, this message translates to:
+  /// **'Code from {address}'**
+  String cloudAccountCodeFrom(String address);
+
+  /// Below the field for a code, after somebody asked for the email again.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent. It can take a few minutes to arrive.'**
+  String get cloudAccountCodeSentAgain;
+
+  /// On the page cloudAddressTitle: button below the field for the code from the old address. Somebody can’t open that mailbox.
+  ///
+  /// In en, this message translates to:
+  /// **'I can’t open the old one'**
+  String get cloudAddressLost;
+
+  /// On the page cloudAddressTitle: button which takes back cloudAddressLost.
+  ///
+  /// In en, this message translates to:
+  /// **'I can open the old one'**
+  String get cloudAddressCanOpen;
+
+  /// On the page cloudAddressTitle: after the button cloudAddressLost. The address is the old one.
+  ///
+  /// In en, this message translates to:
+  /// **'Then AuthPass waits for 3 days. We write to {address}, and until then it can be stopped from there and from each of your devices.'**
+  String cloudAddressWithout(String address);
+
+  /// On the page cloudAddressTitle: in place of cloudAddressWithout, on a device which signed in with an old version of AuthPass.
+  ///
+  /// In en, this message translates to:
+  /// **'This device can’t do that, as it signed in with an old link. Save the vault somewhere else and start a new account.'**
+  String get cloudAddressWithoutCode;
+
+  /// On the page cloudAddressTitle: main button after cloudAddressLost.
+  ///
+  /// In en, this message translates to:
+  /// **'Change it in 3 days'**
+  String get cloudAddressChangeLater;
+
+  /// On the page cloudAddressTitle: error after the main button. The address is the new one.
+  ///
+  /// In en, this message translates to:
+  /// **'{address} has an account of its own already. Take another address.'**
+  String cloudAddressInUse(String address);
+
+  /// On the page cloudAddressTitle: error after the main button.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn’t work. Check your connection and try again.'**
+  String get cloudAddressFailed;
+
+  /// Error below a field for an email address.
+  ///
+  /// In en, this message translates to:
+  /// **'This address is from AuthPass Cloud itself. To read its mail you would have to be signed in already. Take another one.'**
+  String get cloudAddressOwn;
+
+  /// On the page cloudAddressTitle: error below the field cloudAddressNew.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the address you have now.'**
+  String get cloudAddressSame;
+
+  /// On the page cloudAddressTitle, and as a note above the logins with the button cloudAddressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The address of your account is from AuthPass Cloud itself. To read the code for signing in, you would have to be signed in already. Take another address, before you lose this device.'**
+  String get cloudAddressOwnNow;
+
+  /// Message after changing the address of the account.
+  ///
+  /// In en, this message translates to:
+  /// **'Your address is now {address}. If you wrote down the old one, change it there, too.'**
+  String cloudAddressChanged(String address);
+
+  /// Title on the page cloudAddressTitle, and below the entry which leads there, while the change waits. The date is for example “Wed, Dec 30”.
+  ///
+  /// In en, this message translates to:
+  /// **'The address changes on {date}'**
+  String cloudAddressWaits(String date);
+
+  /// Below cloudAddressWaits, on the device where somebody asked for it. The address is the old one.
+  ///
+  /// In en, this message translates to:
+  /// **'You couldn’t open the old one, so AuthPass waits for 3 days. We wrote to {address}.'**
+  String cloudAddressWaitsWhy(String address);
+
+  /// After cloudAddressWaitsWhy or cloudAccountAskedOn, about changing the address. “There” is the mailbox of the address.
+  ///
+  /// In en, this message translates to:
+  /// **'Until then it can be stopped from there, and from each of your devices.'**
+  String get cloudAccountWaitsStop;
+
+  /// Below cloudAddressWaits. On other devices only a part of the address is known, for example “a…@example.org”.
+  ///
+  /// In en, this message translates to:
+  /// **'New address: {address}'**
+  String cloudAddressNewIs(String address);
+
+  /// Button below cloudAddressWaits. The account keeps its address.
+  ///
+  /// In en, this message translates to:
+  /// **'Don’t change it'**
+  String get cloudAddressKeep;
+
+  /// Message after the button cloudAddressKeep or cloudAccountStop.
+  ///
+  /// In en, this message translates to:
+  /// **'The address stays {address}.'**
+  String cloudAddressKept(String address);
+
+  /// Message after the button cloudAddressKeep or cloudAccountStop, if the address changed just before that.
+  ///
+  /// In en, this message translates to:
+  /// **'It was too late. The address of your account is {address} now.'**
+  String cloudAddressTooLate(String address);
+
+  /// Message after the button cloudAddressKeep or cloudAccountStop, if it failed.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn’t work, so the address still changes. Check your connection and try again.'**
+  String get cloudAddressKeepFailed;
+
+  /// Note above the logins, at the start of the page with all entries. cloudAccountAskedOn or cloudAccountAskedHere comes after it.
+  ///
+  /// In en, this message translates to:
+  /// **'The address of your AuthPass Cloud account changes on {date}, to {address}.'**
+  String cloudAddressNotice(String date, String address);
+
+  /// After cloudAddressNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Asked for on this device.'**
+  String get cloudAccountAskedHere;
+
+  /// After cloudAddressNotice or below cloudAddressWaits: where somebody asked for the change. Don’t translate the words before the braces.
+  ///
+  /// In en, this message translates to:
+  /// **'{system, select, android{Asked for on an Android device.} ios{Asked for on an iPhone or iPad.} macos{Asked for on a Mac.} windows{Asked for on a Windows computer.} linux{Asked for on a Linux computer.} web{Asked for in a web browser.} other{Asked for on another device.}}'**
+  String cloudAccountAskedOn(String system);
+
+  /// After cloudAccountAskedOn or cloudAccountAskedHere, above the buttons cloudAccountStop and cloudAccountWasMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Wasn’t that you?'**
+  String get cloudAccountWasIt;
+
+  /// Button below cloudAccountWasIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop it'**
+  String get cloudAccountStop;
+
+  /// Button below cloudAccountWasIt. Hides the note.
+  ///
+  /// In en, this message translates to:
+  /// **'That was me'**
+  String get cloudAccountWasMe;
+
+  /// Message after cloudAddressKept, if somebody else asked for the change. A button leads to cloudDevicesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Look at your devices, too, and sign out any you don’t know.'**
+  String get cloudAccountLookAtDevices;
+
+  /// On a page about the account, in place of everything else. A tap tries again.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account could not be loaded'**
+  String get cloudAccountFailed;
+
   /// Last entry on the page “AuthPass Cloud” of the settings. It is the account at AuthPass Cloud.
   ///
   /// In en, this message translates to:
   /// **'Delete the account'**
   String get cloudAccountDelete;
 
-  /// Below cloudAccountDelete: a tap opens the page where the account can be deleted.
+  /// On the page cloudAccountDelete, button below cloudDeleteWithoutCode: opens a web page where the account can be deleted.
   ///
   /// In en, this message translates to:
   /// **'On a page in your browser'**
   String get cloudAccountDeleteHow;
+
+  /// On the page cloudAccountDelete of the settings: above a list, for example of cloudDeleteVaults and cloudDeleteMail.
+  ///
+  /// In en, this message translates to:
+  /// **'This goes away'**
+  String get cloudDeleteGoes;
+
+  /// On the page cloudAccountDelete of the settings: above a list of cloudDeleteCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'This stays'**
+  String get cloudDeleteStays;
+
+  /// On the page cloudAccountDelete of the settings: below cloudDeleteGoes, if there is nothing in the account.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account at AuthPass Cloud'**
+  String get cloudDeleteAccount;
+
+  /// On the page cloudAccountDelete of the settings: below cloudDeleteGoes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 vault in AuthPass Cloud, also for the people you share it with} other{{count} vaults in AuthPass Cloud, also for the people you share them with}}'**
+  String cloudDeleteVaults(int count);
+
+  /// On the page cloudAccountDelete of the settings: below cloudDeleteGoes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 attachment in AuthPass Cloud. Save it somewhere else if you need it.} other{{count} attachments in AuthPass Cloud. Save those you need somewhere else.}}'**
+  String cloudDeleteAttachments(int count);
+
+  /// On the page cloudAccountDelete of the settings: below cloudDeleteGoes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 mail address and its mail} other{{count} mail addresses and their mail}}'**
+  String cloudDeleteMail(int count);
+
+  /// On the page cloudAccountDelete of the settings: below cloudDeleteMail.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 of your logins uses a mail address which goes away. Change it first.} other{{count} of your logins use a mail address which goes away. Change those first.}}'**
+  String cloudDeleteLogins(int count);
+
+  /// On the page cloudAccountDelete of the settings: below cloudDeleteStays. The name is the one of a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'The copy of “{name}” on this {device, select, phone{phone} other{computer}}. It still opens.'**
+  String cloudDeleteCopy(String name, String device);
+
+  /// On the page cloudAccountDelete of the settings: entry for a vault without a copy on this device. A tap opens the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” isn’t on this {device, select, phone{phone} other{computer}}'**
+  String cloudDeleteOnlyThere(String device, String name);
+
+  /// On the page cloudAccountDelete of the settings: entry for a vault which was changed since its copy on this device was made. A tap opens the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'The copy of “{name}” on this {device, select, phone{phone} other{computer}} is older'**
+  String cloudDeleteOlder(String name, String device);
+
+  /// On the page cloudAccountDelete of the settings: below cloudDeleteOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault was changed since. To keep the changes, open it first.'**
+  String get cloudDeleteOlderWhy;
+
+  /// On the page cloudAccountDelete of the settings: below cloudDeleteOnlyThere.
+  ///
+  /// In en, this message translates to:
+  /// **'To keep it, open it first.'**
+  String get cloudDeleteOpenIt;
+
+  /// On the page cloudAccountDelete of the settings: entry for a vault which is open. A tap leads to choosing a place.
+  ///
+  /// In en, this message translates to:
+  /// **'Save “{name}” somewhere else'**
+  String cloudDeleteSave(String name);
+
+  /// On the page cloudAccountDelete of the settings: below cloudDeleteSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Otherwise you can’t save changes to it any more.'**
+  String get cloudDeleteSaveWhy;
+
+  /// On the page cloudAccountDelete of the settings: above the button cloudDeleteSend.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass sends a code to {address}, to be sure that it is you.'**
+  String cloudDeleteSendText(String address);
+
+  /// On the page cloudAccountDelete of the settings: button which sends the email.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the code'**
+  String get cloudDeleteSend;
+
+  /// On the page cloudAccountDelete of the settings: last text, below the main button cloudAccountDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'For 7 days after that you can sign in and take the account back. All your devices are signed out.'**
+  String get cloudDeleteAgain;
+
+  /// On the page cloudAccountDelete of the settings: button which takes back cloudCodeNoEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'I can open my email'**
+  String get cloudDeleteCanOpen;
+
+  /// On the page cloudAccountDelete of the settings: after the button cloudCodeNoEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Then AuthPass waits for 3 days, and writes to {address}. Until then it can be stopped from that email and from each of your devices. After that you can’t take it back without that email.'**
+  String cloudDeleteWithout(String address);
+
+  /// On the page cloudAccountDelete of the settings: in place of cloudDeleteWithout, on a device which signed in with an old version of AuthPass.
+  ///
+  /// In en, this message translates to:
+  /// **'This device can’t do that without the code from the email, as it signed in with an old link.'**
+  String get cloudDeleteWithoutCode;
+
+  /// On the page cloudAccountDelete of the settings: main button after cloudCodeNoEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete it in 3 days'**
+  String get cloudDeleteLater;
+
+  /// Title in place of the page cloudAccountDelete, after that worked.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is deleted'**
+  String get cloudDeletedTitle;
+
+  /// Below cloudDeletedTitle. The date is for example “Sun, Jan 3”.
+  ///
+  /// In en, this message translates to:
+  /// **'On {date} it is erased. Before that day you can sign in and take it back.'**
+  String cloudDeletedText(String date);
+
+  /// Title on the page cloudAccountDelete, and below the entry which leads there, while the deletion waits. The date is for example “Wed, Dec 30”.
+  ///
+  /// In en, this message translates to:
+  /// **'The account closes on {date}'**
+  String cloudDeleteWaits(String date);
+
+  /// Below cloudDeleteWaits, on the device where somebody asked for it.
+  ///
+  /// In en, this message translates to:
+  /// **'You couldn’t open your email, so AuthPass waits for 3 days. We wrote to {address}.'**
+  String cloudDeleteWaitsWhy(String address);
+
+  /// Below cloudDeleteWaits, after cloudDeleteWaitsWhy or cloudAccountAskedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Until then it can be stopped from your email, and from each of your devices.'**
+  String get cloudDeleteWaitsStop;
+
+  /// After cloudDeleteWaitsStop, below cloudDeleteWaits.
+  ///
+  /// In en, this message translates to:
+  /// **'After that you can’t take it back without that email.'**
+  String get cloudDeleteWaitsAfter;
+
+  /// Button below cloudDeleteWaits.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the account'**
+  String get cloudDeleteKeep;
+
+  /// Message after the button cloudDeleteKeep or cloudAccountStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account stays.'**
+  String get cloudDeleteKept;
+
+  /// Message after the button cloudDeleteKeep or cloudAccountStop, if it failed.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn’t work, so the account still closes. Check your connection and try again.'**
+  String get cloudDeleteKeepFailed;
+
+  /// Message after the button cloudDeleteKeep or cloudAccountStop, if this device is signed out already.
+  ///
+  /// In en, this message translates to:
+  /// **'It was probably too late. Sign in again to take the account back.'**
+  String get cloudDeleteKeepLate;
+
+  /// Note above the logins, at the start of the page with all entries. cloudAccountAskedOn or cloudAccountAskedHere comes after it.
+  ///
+  /// In en, this message translates to:
+  /// **'Your AuthPass Cloud account closes on {date}, with its vaults and mail addresses.'**
+  String cloudDeleteNotice(String date);
+
+  /// Page after signing in to an account which was deleted: title.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is deleted'**
+  String get cloudBackTitle;
+
+  /// Page after signing in to an account which was deleted: title, above cloudBackGone.
+  ///
+  /// In en, this message translates to:
+  /// **'Something changed meanwhile'**
+  String get cloudBackGoneTitle;
+
+  /// Page after signing in to an account which was deleted: below the title. The date is for example “Sun, Jan 3”.
+  ///
+  /// In en, this message translates to:
+  /// **'On {date} it is erased. Before that day you can have it back.'**
+  String cloudBackText(String date);
+
+  /// Page after signing in to an account which was deleted: what is still in the account.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 vault} other{{count} vaults}}'**
+  String cloudBackVaults(int count);
+
+  /// Page after signing in to an account which was deleted: main button.
+  ///
+  /// In en, this message translates to:
+  /// **'Take it back'**
+  String get cloudBackTake;
+
+  /// Page after signing in to an account which was deleted: button which closes the page.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave it deleted'**
+  String get cloudBackLeave;
+
+  /// Page after signing in to an account which was deleted: button for somebody who doesn’t want to wait. Asks with cloudBackEraseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase it now'**
+  String get cloudBackErase;
+
+  /// Title of a question after the button cloudBackErase.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase the account for good?'**
+  String get cloudBackEraseTitle;
+
+  /// Below cloudBackEraseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody can bring back its vaults and mail addresses then.'**
+  String get cloudBackEraseText;
+
+  /// Title of the page after cloudBackErase.
+  ///
+  /// In en, this message translates to:
+  /// **'The account is erased'**
+  String get cloudBackErased;
+
+  /// Below cloudBackErased.
+  ///
+  /// In en, this message translates to:
+  /// **'You can start again with the same address.'**
+  String get cloudBackErasedText;
+
+  /// Button below cloudBackErasedText and cloudBackGone. Leads to signing in.
+  ///
+  /// In en, this message translates to:
+  /// **'Start again'**
+  String get cloudBackStart;
+
+  /// Page after signing in to an account which was deleted: text in place of cloudBackText, if a button didn’t work because something changed meanwhile.
+  ///
+  /// In en, this message translates to:
+  /// **'This account isn’t deleted any more, or it was erased already. Sign in again to see which.'**
+  String get cloudBackGone;
 
   /// Title of a page while the vault is being saved in another place.
   ///
@@ -9134,6 +10982,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You can leave this page. Saving goes on.'**
   String get placeSavingLead;
+
+  /// Title of a page after signing in to AuthPass Cloud to save a new vault there, if the account already has one. The placeholder is how many are shown below.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{There is already a vault here} other{There are already vaults here}}'**
+  String placeExistsTitle(int count);
+
+  /// Below the title placeExistsTitle. After it come the names of the vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{email} has a vault in AuthPass Cloud.} other{{email} has these vaults in AuthPass Cloud.}}'**
+  String placeExistsLead(int count, String email);
+
+  /// Like placeExistsLead, if AuthPass could not find out the email address.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Your account has a vault in AuthPass Cloud.} other{Your account has these vaults in AuthPass Cloud.}}'**
+  String placeExistsLeadUnknown(int count);
+
+  /// Button on the page placeExistsTitle, below the name of the only vault. Opens it instead of saving the new one.
+  ///
+  /// In en, this message translates to:
+  /// **'Open that vault'**
+  String get placeExistsOpen;
+
+  /// Button on the page placeExistsTitle. Saves the new vault next to those which are there.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Keep both} other{Save the new one, too}}'**
+  String placeExistsKeep(int count);
+
+  /// At the end of the page placeExistsTitle. The placeholder device is "phone" or "other", which is a computer.
+  ///
+  /// In en, this message translates to:
+  /// **'{device, select, phone{If you open a vault from there, the new one stays only on this phone.} other{If you open a vault from there, the new one stays only on this computer.}}'**
+  String placeExistsStays(String device);
+
+  /// At the end of the page placeExistsTitle, if there is a vault with the same name. It is about the button placeExistsKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{If you keep both, the new one is called “{name}”.} other{If you save the new one, too, it is called “{name}”.}}'**
+  String placeExistsNewName(int count, String name);
+
+  /// Appears at the bottom if somebody left the page placeSaving, and there is a question before the vault can be saved. Next to it is the button placeShow, which opens the page placeExistsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'There is already a vault in AuthPass Cloud. Your new one isn’t saved there yet.'**
+  String get placeExistsMessage;
 
   /// Appears at the bottom if saving failed after somebody left the page placeSaving. Next to it is the button placeShow.
   ///
@@ -9638,6 +11534,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'AuthPass is locked'**
   String get lockedTitle;
+
+  /// In the window of Windows Hello, below the name of the account, before AuthPass signs in with a passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to {site}'**
+  String windowsPasskeySignIn(String site);
+
+  /// In the window of Windows Hello, below the name of the account, before AuthPass creates a passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a passkey for {site}'**
+  String windowsPasskeyCreate(String site);
+
+  /// In a bar above AuthPass, when a website or app asks for a passkey through Windows but no vault is open. A cancel button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'{site} asks for a passkey. Open your vault to continue.'**
+  String windowsPasskeyOpen(String site);
+
+  /// While Windows Hello asks for the PIN, the face or the fingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Windows Hello …'**
+  String get windowsPasskeyWait;
+
+  /// Above the list of passkeys or vaults, after Windows Hello failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows Hello couldn’t check who you are. Try again.'**
+  String get windowsPasskeyCheckFailed;
+
+  /// At the top of the page about passkeys on Windows.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the passkeys from your vaults in browsers and apps, and save new ones in AuthPass.'**
+  String get windowsPasskeysAbout;
+
+  /// Status on the page about passkeys on Windows. A button to turn it on follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows doesn’t use passkeys from AuthPass.'**
+  String get windowsPasskeysOff;
+
+  /// Status on the page about passkeys on Windows, after AuthPass has registered. A button which opens the settings of Windows follows.
+  ///
+  /// In en, this message translates to:
+  /// **'One step is left: turn on AuthPass in the settings of Windows.'**
+  String get windowsPasskeysWaiting;
+
+  /// Status on the page about passkeys on Windows.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows can sign in with passkeys from your vaults and save new ones.'**
+  String get windowsPasskeysOn;
+
+  /// Status on the page about passkeys on Windows, if it couldn’t be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows doesn’t say whether it uses passkeys from AuthPass.'**
+  String get windowsPasskeysUnknown;
+
+  /// On the page about passkeys on Windows. The page of a vault has a switch for AutoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows keeps a list of the websites and account names of your passkeys, so it can offer them while your vaults are locked. Other programs on this computer can read it. It never contains the passkeys themselves. You can leave out a vault on its page.'**
+  String get windowsPasskeysList;
+
+  /// Message after turning on passkeys on Windows failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows didn’t accept AuthPass for passkeys. Install the latest updates of Windows and try again.'**
+  String get windowsPasskeysRefused;
+
+  /// Button which opens the page about passkeys in the settings of Windows.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Windows settings'**
+  String get windowsPasskeysSettings;
+
+  /// Below the switch for AutoFill on the page of a vault, on Windows.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows can offer the passkeys of this vault and save new ones in it.'**
+  String get windowsPasskeysVault;
 }
 
 class _AppLocalizationsDelegate

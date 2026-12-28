@@ -8,6 +8,7 @@ import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/connection_error.dart';
+import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/safe_file_write.dart';
 import 'package:file/file.dart';
 import 'package:kdbx/kdbx.dart' show ByteUtils;
@@ -41,6 +42,12 @@ class StorageAccessRequiredException extends AuthenticationException {
   @NonNls
   @override
   String toString() => details;
+}
+
+/// Somebody is signed in, but their account doesn't have [source]. The
+/// `CloudOtherAccountScreen` explains it.
+class StorageOtherAccountException extends StorageAccessRequiredException {
+  StorageOtherAccountException(super.source);
 }
 
 class FileSourceCloudStorage extends FileSource {
@@ -171,6 +178,9 @@ class FileSourceCloudStorage extends FileSource {
 
   /// Nothing the user does helps if this build doesn't support the storage.
   void _throwIfAccessRequired(LoadFileException e, StackTrace stackTrace) {
+    if (e is FileNotInAccountException) {
+      Error.throwWithStackTrace(StorageOtherAccountException(this), stackTrace);
+    }
     if ((e is StorageSignInRequiredException ||
             e is StorageFileChoiceRequiredException) &&
         provider.isSupported()) {
@@ -213,6 +223,9 @@ class FileSourceCloudStorage extends FileSource {
     } on StorageServerException catch (e) {
       _logger.info('Unable to load ${toString()}. ${e.message}');
       rethrow;
+    } on FileNotInAccountException catch (e, stackTrace) {
+      _logger.info('Unable to load ${toString()}. ${e.message}');
+      _throwIfAccessRequired(e, stackTrace);
     } on LoadFileException catch (e, stackTrace) {
       _logger.severe(
         'Error while loading file from provider ${toString()}',
@@ -253,11 +266,24 @@ class FileSourceCloudStorage extends FileSource {
     return null;
   }
 
+  /// Which version of the stored file the copy for reading offline is. Never
+  /// throws. Returns null if there is no copy, or nobody knows.
+  Future<String?> loadCopyVersion() async {
+    try {
+      final copy = await _readCache();
+      return copy == null ? null : versionOf(copy);
+    } catch (e, stackTrace) {
+      _logger.warning('Unable to read the copy of $uuid', e, stackTrace);
+      return null;
+    }
+  }
+
   /// Removes the copy for reading offline, because nobody wants the vault here
   /// any more.
   Future<void> deleteCache() async {
     await _deleteCacheFrom(await _getCacheDir());
     await _deleteCacheFrom(await _getOldCacheDir());
+    await provider.forgetFile(fileInfo);
   }
 
   @NonNls
@@ -320,6 +346,12 @@ class FileSourceCloudStorage extends FileSource {
   }
 
   @override
+  void keepCopy(FileContent loaded) {
+    super.keepCopy(loaded);
+    unawaited(_writeCache(loaded));
+  }
+
+  @override
   bool get supportsWrite => true;
 
   @override
@@ -346,6 +378,38 @@ class FileSourceCloudStorage extends FileSource {
     await _writeCache(FileContent(bytes, metadata));
     return metadata;
   }
+
+  /// A connection can die while AuthPass is in the background, and then never
+  /// answers.
+  static const _versionTimeout = Duration(seconds: 20);
+
+  /// In a browser, a storage can only renew its sign-in with another window.
+  @override
+  ChangeCheck get changeCheck =>
+      AuthPassPlatform.isWeb ? ChangeCheck.none : ChangeCheck.version;
+
+  @override
+  Future<String?> loadVersion() async {
+    try {
+      return await provider.reach(
+        () => provider.loadVersion(fileInfo).timeout(_versionTimeout),
+      );
+    } on CloudSignInRequiredException catch (_, stackTrace) {
+      Error.throwWithStackTrace(
+        StorageAccessRequiredException(this),
+        stackTrace,
+      );
+    } on LoadFileException catch (e, stackTrace) {
+      _throwIfAccessRequired(e, stackTrace);
+      rethrow;
+    }
+  }
+
+  @override
+  String? versionOf(FileContent content) =>
+      identical(content.metadata, _unverifiedLegacyMetadata)
+      ? null
+      : provider.versionOf(content);
 
   @override
   Future<bool> wasReplaced(FileContent accepted) async {

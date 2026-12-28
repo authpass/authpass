@@ -522,8 +522,10 @@ final class AutofillRequest {
     complete(credential)
   }
 
-  func passkeys(for query: PasskeyQuery) async throws -> [EntryRow] {
-    try await rows("matchPasskeys", query.arguments, arePasskeys: true)
+  func passkeys(for query: PasskeyQuery, search: String) async throws -> [EntryRow] {
+    var arguments = query.arguments
+    arguments["query"] = search
+    return try await rows("matchPasskeys", arguments, arePasskeys: true)
   }
 
   /// Signs in, only after a Touch ID for this very request. Hands over the

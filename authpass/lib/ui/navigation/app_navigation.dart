@@ -1,6 +1,7 @@
 import 'package:authpass/bloc/kdbx/entry_favorite.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/tree_change.dart';
+import 'package:authpass/bloc/kdbx/vault_history.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
@@ -188,6 +189,9 @@ enum MainLayout {
 enum AppSection {
   entries,
 
+  /// What happened in a vault.
+  history,
+
   /// Only for somebody who is signed in to AuthPass Cloud.
   mail,
   generator,
@@ -221,7 +225,23 @@ enum SettingsPage {
   appearance,
   search,
   vaults,
-  help,
+
+  /// Belongs to [vaults] and [cloudAccount], which both lead there.
+  cloudAttachments,
+
+  /// Belongs to [cloudAccount].
+  cloudDevices,
+
+  /// Belongs to [cloudAccount].
+  cloudAddress,
+
+  /// Belongs to [cloudAccount].
+  cloudDelete,
+  help;
+
+  /// Where Back leads from [cloudAttachments], if this page was open before.
+  static SettingsPage backFromAttachments(SettingsPage? before) =>
+      before == cloudAccount ? cloudAccount : vaults;
 }
 
 /// Where in the app somebody is. All layouts share it, so that turning the
@@ -250,8 +270,15 @@ class AppNavigation extends ChangeNotifier {
   SettingsPage? get settingsPage => _settingsPage;
   SettingsPage? _settingsPage;
 
+  /// The page which led to [SettingsPage.cloudAttachments].
+  SettingsPage get beforeAttachments => _beforeAttachments;
+  SettingsPage _beforeAttachments = SettingsPage.vaults;
+
   void showSettingsPage(SettingsPage? page) {
     if (_settingsPage != page || _settingsVault != null) {
+      if (page == SettingsPage.cloudAttachments) {
+        _beforeAttachments = SettingsPage.backFromAttachments(_settingsPage);
+      }
       _settingsPage = page;
       _settingsVault = null;
       _vaultPage = VaultPage.overview;
@@ -348,6 +375,28 @@ class AppNavigation extends ChangeNotifier {
       _section = AppSection.entries;
     }
     notifyListeners();
+  }
+
+  /// The vault whose history is shown.
+  FileSource? get historyVault => _historyVault;
+  FileSource? _historyVault;
+
+  /// The [VaultEvent.id] of what is open there.
+  Object? get openEvent => _openEvent;
+  Object? _openEvent;
+
+  void showHistory(FileSource vault) {
+    _section = AppSection.history;
+    _historyVault = vault;
+    _openEvent = null;
+    notifyListeners();
+  }
+
+  void setOpenEvent(Object? id) {
+    if (_openEvent != id) {
+      _openEvent = id;
+      notifyListeners();
+    }
   }
 
   KdbxEntry? _entryToOpen;
@@ -552,13 +601,15 @@ class AppNavigation extends ChangeNotifier {
   }
 
   /// First from another section to the entries, then to the previous place.
-  /// The mail has places of its own, which come before that.
+  /// What is open in the mail or in the history comes before that.
   void back() {
     final inMail = _section == AppSection.mail;
     if (inMail && _openMail != null) {
       _openMail = null;
     } else if (inMail && _mailAddress != null) {
       _mailAddress = null;
+    } else if (_section == AppSection.history && _openEvent != null) {
+      _openEvent = null;
     } else if (_section != AppSection.entries) {
       _section = AppSection.entries;
     } else if (_history.isNotEmpty) {

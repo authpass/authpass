@@ -1,5 +1,6 @@
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/widgets/savefile/save_file.dart';
@@ -19,12 +20,13 @@ class SaveFileAsDialogButton extends StatelessWidget {
   final OnSave? onSave;
   final bool includeLocal;
 
-  /// Lets somebody choose where else to save [file].
+  /// Lets somebody choose where else to save [file], but not in [without].
   static void show(
     BuildContext context, {
     required KdbxOpenedFile file,
     OnSave? onSave,
     bool includeLocal = false,
+    CloudStorageProvider? without,
   }) {
     showModalBottomSheet<void>(
       context: context,
@@ -49,6 +51,7 @@ class SaveFileAsDialogButton extends StatelessWidget {
                     file: file,
                     onSave: onSave,
                     includeLocal: includeLocal,
+                    without: without,
                   ),
                 ),
               ),
@@ -64,6 +67,7 @@ class SaveFileAsDialogButton extends StatelessWidget {
     required KdbxOpenedFile file,
     required OnSave? onSave,
     required bool includeLocal,
+    required CloudStorageProvider? without,
   }) {
     final cloudStorageBloc = context.watch<CloudStorageBloc>();
     final loc = AppLocalizations.of(context);
@@ -83,17 +87,19 @@ class SaveFileAsDialogButton extends StatelessWidget {
           icon: const Icon(AppIcons.localFile),
           subtitle: loc.saveAsEntryLocalFile,
         ),
-      ...cloudStorageBloc.availableCloudStorage.map(
-        (cs) => SaveFileAs(
-          title: loc.saveAs,
-          file: file,
-          onSave: (saveFuture) {
-            Navigator.of(context).pop();
-            onSave?.call(saveFuture);
-          },
-          cs: cs,
-        ),
-      ),
+      ...cloudStorageBloc.availableCloudStorage
+          .where((cs) => cs != without)
+          .map(
+            (cs) => SaveFileAs(
+              title: loc.saveAs,
+              file: file,
+              onSave: (saveFuture) {
+                Navigator.of(context).pop();
+                onSave?.call(saveFuture);
+              },
+              cs: cs,
+            ),
+          ),
     ];
   }
 

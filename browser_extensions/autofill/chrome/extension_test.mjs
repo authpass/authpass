@@ -77,7 +77,7 @@ test('a different key stops the build before it can configure the native host', 
   assert.deepEqual((await readdir(root)).sort(), ['extension_key.mjs', 'manifest.json']);
 });
 
-test('release verifies the ZIP and only submits a confirmed upload of this version', async t => {
+test('release verifies the ZIP, submits only this version and leaves publishing to a person', async t => {
   const root = await mkdtemp(join(process.argv[2], 'release-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const { version } = readManifest();
@@ -106,37 +106,72 @@ test('release verifies the ZIP and only submits a confirmed upload of this versi
       return Response.json({ ...item, ...upload });
     }
     assert.equal(url, base + 'v2/' + item.name + ':publish');
-    assert.deepEqual(JSON.parse(options.body), { publishType: 'DEFAULT_PUBLISH' });
-    return Response.json({ ...item, state: 'PENDING_REVIEW' });
+    assert.deepEqual(JSON.parse(options.body),
+      { publishType: 'STAGED_PUBLISH', blockOnWarnings: true });
+    if (refused) return Response.json({ error: { message: 'synthetic' } }, { status: 400 });
+    status = {
+      submittedItemRevisionStatus: { state, distributionChannels: [{ crxVersion: drafted }] },
+    };
+    return Response.json({ ...item, state });
   }
+  let state = 'PENDING_REVIEW';
+  let drafted = version;
+  let refused = false;
   const run = (...args) => release(args, env, send);
-  const publish = () => run('publish', path, '--confirm-publish', version);
+  const submit = () => run('submit', '--confirm-submit', version);
   assert.equal((await run('check', path)).version, version);
+  await assert.rejects(run(), /Usage/);
+  await assert.rejects(run('draft'), /Usage/);
   await assert.rejects(run('draft', ''), /Usage/);
-  await assert.rejects(run('publish', '', '--confirm-publish', version), /Usage/);
-  await assert.rejects(run('publish', path), /Usage/);
-  await assert.rejects(run('publish', path, '--confirm-publish', 'wrong'), /Usage/);
+  await assert.rejects(run('submit'), /Usage/);
+  await assert.rejects(run('submit', version), /Usage/);
+  await assert.rejects(run('submit', '--confirm-submit', 'wrong'), /Usage/);
+  await assert.rejects(run('publish', path, '--confirm-publish', version), /Usage/);
   await assert.rejects(release(['status'], {}, send), /CWS_PUBLISHER_ID/);
   assert.equal(calls.length, 0);
   assert.equal((await run('status')).storeId, storeId);
   assert.equal((await run('draft', path)).draft, true);
   assert.equal(calls.length, 3);
-  assert.equal((await publish()).state, 'PENDING_REVIEW');
+  // Somebody can change the texts in the dashboard before this.
+  assert.equal((await submit()).state, 'PENDING_REVIEW');
   assert.equal(calls.length, 6);
-  calls.length = 0;
-  status = { submittedItemRevisionStatus: { state: 'STAGED' } };
-  await assert.rejects(publish(), /pending/);
-  assert.equal(calls.length, 1);
+  assert.equal(calls.filter(url => url.includes(':upload')).length, 1);
+  for (const pending of ['PENDING_REVIEW', 'STAGED']) {
+    calls.length = 0;
+    status = { submittedItemRevisionStatus: { state: pending } };
+    await assert.rejects(submit(), /pending/);
+    await assert.rejects(run('draft', path), /pending/);
+    assert.equal(calls.length, 2);
+  }
+  status = { submittedItemRevisionStatus: { state: 'CANCELLED' } };
+  drafted = '0.0.1';
+  await assert.rejects(submit(), /not confirmed as version/);
   status = {};
+  drafted = version;
+  state = 'PUBLISHED';
+  await assert.rejects(submit(), /Unexpected submission state/);
+  // Google refuses a draft with warnings. Nothing is in review then.
+  status = {};
+  state = 'PENDING_REVIEW';
+  refused = true;
+  calls.length = 0;
+  await assert.rejects(submit(), /^Error: publish failed with HTTP 400$/);
+  assert.equal(calls.length, 2);
+  refused = false;
+  // A failed request never shows what was sent.
+  await assert.rejects(release(['status'], env, () => Promise.reject(Error('Bearer synthetic'))),
+    /^Error: fetchStatus failed\. Check the dashboard before retrying\.$/);
+  status = {};
+  calls.length = 0;
   for (upload of [
     { uploadState: 'IN_PROGRESS' },
     { uploadState: 'SUCCEEDED', crxVersion: 'wrong' },
     { uploadState: 'SUCCEEDED', crxVersion: version, itemId: 'different' },
-  ]) await assert.rejects(publish(), /No submission|Unexpected Web Store item/);
+  ]) await assert.rejects(run('draft', path), /did not confirm|Unexpected Web Store item/);
   assert(!calls.some(url => url.endsWith(':publish')));
   const before = calls.length;
   await writeFile(path, 'modified');
-  await assert.rejects(publish(), /ZIP differs/);
+  await assert.rejects(run('draft', path), /ZIP differs/);
   assert.equal(calls.length, before);
 });
 
@@ -288,7 +323,7 @@ async function testWorker(manifest = readManifest()) {
     await readFile(join(import.meta.dirname, '../src/fields.js'), 'utf8');
   const injections = [];
   const event = { addListener() {} };
-  const profile = { stored: undefined, opened: 0 };
+  const profile = { stored: undefined, opened: 0, runs: 0 };
   const scripts = new Map();
   const origins = new Set();
   const messages = [];
@@ -335,7 +370,8 @@ async function testWorker(manifest = readManifest()) {
         injections.push(args);
         if (!args.files && !args.args) return [{ result: profile.unusable ?? [] }];
         const [id] = args.target.documentIds;
-        return [{ result: profile.form === true || Boolean(profile.form?.includes(id)) }];
+        return [{ result: profile.form === true || profile.form?.includes(id) ? 'both'
+          : profile.signUps?.includes(id) ? 'new-login' : null }];
       },
     },
   };
@@ -348,6 +384,7 @@ async function testWorker(manifest = readManifest()) {
     },
     IncompatibleBridge: class extends Error {},
     discoverRun: async () => {
+      profile.runs++;
       if (profile.closed) throw Error();
       return 'run';
     },
@@ -370,7 +407,8 @@ async function testWorker(manifest = readManifest()) {
       limits.delete(timer);
       clearTimeout(timer);
     }, profileStore: async () => profile.stored,
-    pairingStatus: async () => {
+    pairingStatus: async (_, run) => {
+      profile.askedFor = run;
       if (!profile.status) throw Error();
       return profile.status;
     },
@@ -381,16 +419,19 @@ async function testWorker(manifest = readManifest()) {
     navigate: frameId => navigating({ tabId: tab.id, frameId }),
     // A page of this frame asks, as Chrome describes it. Resolves to a
     // function that delivers the answer of AuthPass to the page.
-    async asks(frameId, name = 'field:both', change = {}) {
+    // The page sends options right after it connected.
+    async asks(frameId, name = 'field:both', change = {}, options) {
       const { documentId, documentLifecycle, url } = frames.find(it => it.frameId === frameId);
-      let deliver;
+      let deliver, send;
       const got = [];
       host.onMessage = { addListener(callback) { deliver = callback; } };
       profile.stored = {};
       profile.answer = { username: 'sam', password: 'demo' };
-      await connected({ name, disconnect() {}, postMessage: message => got.push(message),
-        onDisconnect: event, onMessage: event,
+      const asked = connected({ name, disconnect() {}, postMessage: message => got.push(message),
+        onDisconnect: event, onMessage: { addListener(callback) { send = callback; } },
         sender: { tab, frameId, documentId, documentLifecycle, url, origin: new URL(url).origin, ...change } });
+      if (options !== undefined) send?.(options);
+      await asked;
       return async () => {
         await deliver?.({});
         return got[0];
@@ -623,6 +664,16 @@ test('a click starts AuthPass if it is closed, and nothing else does', async () 
   await gone;
   assert.deepEqual([left.signed.length, left.profile.opened], [0, 0]);
 
+  // Only once for a new login, although that asks for the status first.
+  const signUp = await closed();
+  signUp.profile.status.newLogin = true;
+  const saving = signUp.asks(0, 'field:new-login', {}, '{}');
+  await new Promise(setImmediate);
+  assert.deepEqual([signUp.profile.starts, signUp.profile.askedFor, signUp.signed.length], [1, undefined, 0]);
+  signUp.started.resolve('run');
+  await saving;
+  assert.deepEqual([signUp.profile.starts, signUp.profile.askedFor, signUp.signed.length], [1, 'run', 1]);
+
   // Older versions stay closed. Then the setup page says what to do.
   const old = await closed();
   old.profile.status = undefined;
@@ -770,7 +821,7 @@ test('the toolbar fills the only embedded form, and asks for access to its host'
   const documents = injections.map(({ target }) => target.documentIds[0]);
   assert.deepEqual([...new Set(documents)].sort(), ['embedded1', 'embedded2', 'original']);
   // Only one of them gets to fill anything.
-  assert.deepEqual(injections.filter(({ args }) => args?.[1]).map(({ target }) => target.documentIds[0]),
+  assert.deepEqual(injections.filter(({ args }) => args?.[1].length).map(({ target }) => target.documentIds[0]),
     ['original', 'embedded1']);
   // The form hasn't connected yet when Chrome withdraws the access.
   await revoke('https://accounts.example.com/*');
@@ -784,6 +835,38 @@ test('the toolbar fills the only embedded form, and asks for access to its host'
     await other.clicked(other.tab);
     assert(!other.active());
     assert.equal(other.ask('notice'), 'no-form');
+  }
+});
+
+test('the toolbar prefers a login to a sign-up form, wherever they are on the page', async () => {
+  for (const [form, signUps, expected] of [
+    [['original'], ['embedded1'], 'original'],
+    [['embedded1'], ['original'], 'embedded1'],
+    [['embedded1'], ['embedded2'], 'embedded1'],
+    [['embedded1'], ['original', 'embedded2'], 'embedded1'],
+    [['embedded1', 'embedded2'], ['original']],
+    [[], ['original'], 'original'],
+    [[], ['original', 'embedded1'], 'original'],
+    [[], ['embedded1'], 'embedded1'],
+    [[], ['embedded1', 'embedded2']],
+  ]) {
+    const { clicked, active, ask, grant, frames, injections, profile, tab } = await testWorker();
+    Object.assign(profile, { stored: {}, form, signUps });
+    embed(frames, 'https://accounts.example.com/a', 'https://accounts.example.com/b');
+    frames[2].parentFrameId = 0;
+    await grant('https://accounts.example.com/*');
+    await clicked(tab);
+    const name = JSON.stringify({ form, signUps });
+    assert.equal(active()?.chain[0].documentId, expected, name);
+    if (!expected) {
+      assert.equal(ask('notice'), 'no-form', name);
+      continue;
+    }
+    // Only a form of the kind that was found may start.
+    const { target, args } = injections.at(-1);
+    assert.equal(target.documentIds[0], expected, name);
+    assert(args[1].includes(form.includes(expected) ? 'both' : 'new-login'), name);
+    assert(!args[1].includes(form.includes(expected) ? 'new-login' : 'both'), name);
   }
 });
 
@@ -865,6 +948,67 @@ test('an AuthPass that cannot fill embedded pages asks for an update, but only f
   assert.equal(await refuse(1, { frames: true }), null);
   assert.equal(profile.opened, 0);
   assert.equal(await refuse(1, {}), 'old-app-frame');
+  assert.equal(profile.opened, 1);
+});
+
+// A worker that may ask for a new login on the page in its tab.
+async function signUpWorker(status) {
+  const it = await testWorker({ ...readManifest(), host_permissions: ['https://login.example.com/*'] });
+  it.frames[0].url = it.tab.url = 'https://login.example.com:8443/';
+  it.profile.status = { paired: true, locked: false, ...status };
+  return it;
+}
+
+test('a new login goes to AuthPass with what the page says about it', async () => {
+  const login = { username: 'sam', password: 'demo' };
+  for (const [options, answer, wrong] of [
+    ['{"username":"","maxLength":20}', login, { password: 'demo' }],
+    ['{"username":"sam@example.com"}', { password: 'demo' }, login],
+    ['{}', { password: 'demo' }, login],
+  ]) {
+    for (const reply of [answer, wrong, {}, { username: 'sam' }]) {
+      const { asks, signed, profile } = await signUpWorker({ newLogin: true });
+      const deliver = await asks(0, 'field:new-login', {}, options);
+      assert.deepEqual(signed, [{ step: 'new-login', origin: 'https://login.example.com:8443', above: undefined, options }]);
+      // AuthPass can restart in between, and be another version then.
+      assert.equal(profile.askedFor, 'run');
+      assert.equal(profile.runs, 1);
+      profile.answer = reply;
+      assert.deepEqual(await deliver(), reply === answer ? answer : undefined, options);
+      assert.equal(profile.opened, 0);
+    }
+  }
+});
+
+test('an AuthPass that cannot save new logins is asked for nothing but an update', async () => {
+  for (const status of [{}, { newLogin: 'yes' }]) {
+    const { asks, ask, signed, active, profile } = await signUpWorker(status);
+    await asks(0, 'field:new-login', {}, '{"username":"sam@example.com"}');
+    assert.deepEqual(signed, []);
+    assert(!active());
+    assert.equal(ask('notice'), 'old-app-new-login');
+    assert.equal(profile.opened, 1);
+    assert.match(profile.title, /Update AuthPass/);
+  }
+  // It still fills every form that it did before.
+  const { asks, signed } = await signUpWorker({});
+  assert.deepEqual(await (await asks(0))(), { username: 'sam', password: 'demo' });
+  assert.deepEqual(signed, [{ step: 'both', origin: 'https://login.example.com:8443', above: undefined }]);
+});
+
+test('a new login needs a description and an AuthPass that answers', async () => {
+  for (const options of [true, false, null, { username: '' }]) {
+    const { asks, signed, active, profile } = await signUpWorker({ newLogin: true });
+    await asks(0, 'field:new-login', {}, options);
+    assert.deepEqual(signed, [], JSON.stringify(options));
+    assert(!active());
+    assert.equal(profile.opened, 0);
+  }
+  const { asks, signed, active, profile } = await signUpWorker();
+  profile.status = undefined;
+  await asks(0, 'field:new-login', {}, '{}');
+  assert.deepEqual(signed, []);
+  assert(!active());
   assert.equal(profile.opened, 1);
 });
 

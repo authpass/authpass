@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/cloud_code.dart';
+import 'package:authpass/bloc/cloud_vault_accounts.dart';
 import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
@@ -101,6 +103,15 @@ class FakeMailCloud extends Fake
   @override
   Future<String?> loadAccountEmail() async => 'alex@example.com';
 
+  @override
+  CloudAccount? get account => null;
+
+  @override
+  Future<CloudAccount?> reloadAccount() async => account;
+
+  @override
+  bool hasOwnMailAddress = false;
+
   /// What somebody signed in with before.
   String? lastEmail;
 
@@ -115,7 +126,28 @@ class FakeMailCloud extends Fake
       _signedIn ? TokenStatus.confirmed : TokenStatus.none;
 
   @override
+  Object? get signInMarker => _signedIn ? this : null;
+
+  @override
   DateTime? get tokenCreatedAt => null;
+
+  /// Null like a server which only sends links.
+  @override
+  WaitingCloudCode? waitingCode;
+
+  final _linkHandlers = <bool Function(CloudSignInLink link)>[];
+
+  @override
+  void addLinkHandler(bool Function(CloudSignInLink link) handler) =>
+      _linkHandlers.add(handler);
+
+  @override
+  void removeLinkHandler(bool Function(CloudSignInLink link) handler) =>
+      _linkHandlers.remove(handler);
+
+  @override
+  bool handOver(CloudSignInLink link) =>
+      _linkHandlers.reversed.toList().any((handler) => handler(link));
 
   @override
   final BehaviorSubject<EmailMessageList> messageList = BehaviorSubject.seeded(

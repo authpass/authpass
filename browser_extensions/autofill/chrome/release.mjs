@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readManifest, storeId } from './extension_key.mjs';
 
-const usage = 'Usage: node release.mjs check ZIP | status | draft ZIP | publish ZIP --confirm-publish VERSION';
+const usage = 'Usage: node release.mjs check ZIP | status | draft ZIP | submit --confirm-submit VERSION';
 
 // Check the exact bytes that will be sent, using the same keyless package
 // builder as CI. Keep upload credentials out of child processes.
@@ -26,18 +26,18 @@ function checkedPackage(path) {
 }
 
 export async function release(args, env = process.env, send = fetch) {
-  const [action, path, confirm, expected] = args;
+  const [action, path] = args;
   const { version } = readManifest();
-  if (action === 'publish') {
-    if (args.length !== 4 || confirm !== '--confirm-publish' || expected !== version) {
+  const packaged = ['check', 'draft'].includes(action);
+  if (action === 'submit') {
+    if (args.length !== 3 || args[1] !== '--confirm-submit' || args[2] !== version) {
       throw Error(usage);
     }
-  } else if (action === 'status' ? args.length !== 1 :
-      !['check', 'draft'].includes(action) || args.length !== 2) {
+  } else if (packaged ? args.length !== 2 || !path.trim() :
+      action !== 'status' || args.length !== 1) {
     throw Error(usage);
   }
-  if (action !== 'status' && !path?.trim()) throw Error(usage);
-  const zip = action === 'status' ? undefined : checkedPackage(path);
+  const zip = packaged ? checkedPackage(path) : undefined;
   if (action === 'check') {
     return { storeId, version, sha256: createHash('sha256').update(zip).digest('hex') };
   }
@@ -76,16 +76,24 @@ export async function release(args, env = process.env, send = fetch) {
   if (uploading || (submitted && !['REJECTED', 'CANCELLED'].includes(submitted))) {
     throw Error('Resolve the pending upload or submission in the dashboard first');
   }
-  const result = await request('upload', zip);
-  // fetchStatus exposes the last async result but cannot identify its draft
-  // version. Only publish after a synchronous acknowledgement of this ZIP.
-  if (result.uploadState !== 'SUCCEEDED' || result.crxVersion !== version) {
-    throw Error('Upload did not confirm this version. Check the dashboard. No submission attempted.');
+  if (action === 'draft') {
+    const result = await request('upload', zip);
+    if (result.uploadState !== 'SUCCEEDED' || result.crxVersion !== version) {
+      throw Error('Upload did not confirm this version. Check the dashboard.');
+    }
+    return { storeId, version, draft: true };
   }
-  if (action === 'draft') return { storeId, version, draft: true };
-  const { state } = await request('publish', JSON.stringify({ publishType: 'DEFAULT_PUBLISH' }));
-  if (!['PENDING_REVIEW', 'PUBLISHED', 'PUBLISHED_TO_TESTERS'].includes(state)) {
+  // Staged, so that an approved version waits until somebody publishes it.
+  const { state } = await request('publish',
+    JSON.stringify({ publishType: 'STAGED_PUBLISH', blockOnWarnings: true }));
+  if (!['PENDING_REVIEW', 'STAGED'].includes(state)) {
     throw Error('Unexpected submission state. Check the dashboard before retrying.');
+  }
+  // Only a submission tells which version the draft had.
+  const { submittedItemRevisionStatus: sent } = await request('fetchStatus');
+  if (!sent?.distributionChannels?.length ||
+      sent.distributionChannels.some(c => c.crxVersion !== version)) {
+    throw Error('Submitted, but not confirmed as version ' + version + '. Check the dashboard.');
   }
   return { storeId, version, state };
 }

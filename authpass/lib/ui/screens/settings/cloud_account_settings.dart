@@ -15,10 +15,11 @@ import 'package:authpass/ui/screens/cloud/cloud_vault.dart';
 import 'package:authpass/ui/screens/mail/mail_actions.dart';
 import 'package:authpass/ui/screens/mail/mail_overview.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/screens/settings/cloud_address_settings.dart';
+import 'package:authpass/ui/screens/settings/cloud_devices_settings.dart';
 import 'package:authpass/ui/widgets/cloud_address.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:authpass/utils/constants.dart';
-import 'package:authpass/utils/dialog_utils.dart';
 import 'package:collection/collection.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,17 +27,33 @@ import 'package:provider/provider.dart';
 
 final _logger = Logger('cloud_account_settings');
 
-/// The account at AuthPass Cloud: its address, vaults and mail, signing out and
-/// deleting it.
+/// The account at AuthPass Cloud: its address, vaults, attachments, mail and
+/// devices, signing out and deleting it.
 class CloudAccountSettings extends StatefulWidget {
   const CloudAccountSettings({
     super.key,
     required this.onVaultSelected,
+    required this.onAttachments,
+    required this.onDevices,
+    required this.onAddress,
+    required this.onDelete,
     this.onMail,
   });
 
   /// Leads to the page about a vault which is open.
   final ValueChanged<FileSource> onVaultSelected;
+
+  /// Leads to the attachments in AuthPass Cloud.
+  final VoidCallback onAttachments;
+
+  /// Leads to the devices which are signed in.
+  final VoidCallback onDevices;
+
+  /// Leads to changing the address.
+  final VoidCallback onAddress;
+
+  /// Leads to deleting the account.
+  final VoidCallback onDelete;
 
   /// Leads to the mail. Null if there is no way from here.
   final VoidCallback? onMail;
@@ -54,12 +71,12 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
   /// Whether the server doesn't accept the sign-in any more.
   bool _hasEnded = false;
 
-  /// Whether somebody opened the page for deleting the account.
-  bool _wasDeleting = false;
-
   /// Null until they are loaded once.
   List<CloudVault>? _vaults;
   Object? _error;
+
+  /// Null until they are loaded once. Without them there is still their page.
+  CloudDevices? _devices;
 
   /// Counts up, so that only the last answer counts, and none after signing
   /// out.
@@ -79,7 +96,7 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Perhaps back from deleting the account in the browser.
+    // Another device can have changed something meanwhile.
     if (state == AppLifecycleState.resumed && _isSignedIn) {
       _loadAgain();
     }
@@ -96,6 +113,7 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
     _isSignedIn = isSignedIn;
     _loads++;
     _vaults = null;
+    _devices = null;
     _error = null;
     _status = isSignedIn ? _bloc.cloudStatus : null;
     if (isSignedIn) {
@@ -103,6 +121,8 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
       unawaited(_load());
       // They can be from hours ago.
       unawaited(_bloc.refreshAccount());
+      // Whoever shows it hears about it.
+      _bloc.reloadAccount().ignore();
     }
   }
 
@@ -116,6 +136,7 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
     if (provider == null) {
       return;
     }
+    unawaited(_loadDevices(provider, load));
     try {
       final files = await provider.listVaults();
       if (mounted && load == _loads) {
@@ -142,13 +163,21 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
     }
   }
 
+  Future<void> _loadDevices(AuthPassCloudProvider provider, int load) async {
+    try {
+      final devices = CloudDevices(await provider.listDevices());
+      if (mounted && load == _loads) {
+        setState(() => _devices = devices);
+      }
+    } catch (error) {
+      _logger.info('Unable to list the devices. ${error.runtimeType}');
+    }
+  }
+
   /// The server doesn't accept it any more.
   Future<void> _forgetSignIn() async {
     setState(() => _hasEnded = true);
     try {
-      if (_wasDeleting) {
-        await _bloc.forgetLastEmail();
-      }
       await _bloc.clearToken();
     } catch (error) {
       _logger.warning('Unable to forget the sign-in. ${error.runtimeType}');
@@ -160,7 +189,7 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
     unawaited(_load());
     unawaited(_bloc.refreshAccount());
     // Whoever shows it hears about it.
-    _bloc.loadAccountEmail().ignore();
+    _bloc.reloadAccount().ignore();
   }
 
   Future<void> _open(CloudVault vault) async {
@@ -178,15 +207,6 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
       context,
       rootNavigator: true,
     ).push(CredentialsScreen.route(vault.source));
-  }
-
-  Future<void> _delete() async {
-    _wasDeleting = true;
-    await DialogUtils.openUri(
-      Uri.parse(
-        _bloc.featureFlags.authpassCloudUri!,
-      ).resolve('user/delete'), // NON-NLS
-    );
   }
 
   @override
@@ -207,6 +227,11 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
         ),
         const Divider(),
         ..._vaultTiles(loc),
+        ListTile(
+          leading: const Icon(AppIcons.attachment),
+          title: Text(loc.cloudAccountAttachments),
+          onTap: widget.onAttachments,
+        ),
         MailBuilder(
           builder: (context, overview) => StreamBuilder(
             stream: _status,
@@ -228,6 +253,26 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
             },
           ),
         ),
+        ListTile(
+          leading: const Icon(AppIcons.devices),
+          title: Text(loc.cloudDevicesTitle),
+          subtitle: switch (_devices) {
+            final devices? => Text(devices.summary(loc)),
+            null => null,
+          },
+          onTap: widget.onDevices,
+        ),
+        ListTile(
+          leading: const Icon(AppIcons.edit),
+          title: Text(loc.cloudAddressTitle),
+          subtitle: switch (_bloc.account?.addressChange) {
+            final change? => Text(
+              loc.cloudAddressWaits(accountDay(context, change.changesAt)),
+            ),
+            null => null,
+          },
+          onTap: widget.onAddress,
+        ),
         const Divider(),
         ListTile(
           leading: const Icon(AppIcons.signOut),
@@ -240,8 +285,13 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
           titleTextStyle: Theme.of(
             context,
           ).textTheme.bodyLarge?.copyWith(color: colors.error),
-          subtitle: Text(loc.cloudAccountDeleteHow),
-          onTap: _delete,
+          subtitle: switch (_bloc.account?.deletion) {
+            final deletion? => Text(
+              loc.cloudDeleteWaits(accountDay(context, deletion.closesAt)),
+            ),
+            null => null,
+          },
+          onTap: widget.onDelete,
         ),
       ],
     );

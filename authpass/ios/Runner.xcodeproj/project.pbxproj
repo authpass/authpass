@@ -28,6 +28,7 @@
 		E3A6860CF0FF4C488D54C0FE /* AutofillOutcomes.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC8B9DA1D8A5454A9F15F6EA /* AutofillOutcomes.swift */; };
 		3B575CE922614F4F812399DA /* AutofillOutcomes.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC8B9DA1D8A5454A9F15F6EA /* AutofillOutcomes.swift */; };
 		C41D7F20A95E4B6388E1F0D2 /* SignInWindowChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E6B02F7D3184CA5B7F1602E /* SignInWindowChannel.swift */; };
+		6A0E3B94D27F4C15B8A95D31 /* CloudLinkChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F81C6D05B9A4E7793C4E8A6 /* CloudLinkChannel.swift */; };
 		5E82F4A1C9B73D06E815A2C7 /* SecureWindowChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A3C91B2D5E64F08AC12B3D4 /* SecureWindowChannel.swift */; };
 		9740EEB41CF90195004384FC /* Debug.xcconfig in Resources */ = {isa = PBXBuildFile; fileRef = 9740EEB21CF90195004384FC /* Debug.xcconfig */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
@@ -114,6 +115,7 @@
 		67F19E1041A9BD3CFFA78CBC /* AutofillIdentityChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillIdentityChannel.swift; sourceTree = "<group>"; };
 		FC8B9DA1D8A5454A9F15F6EA /* AutofillOutcomes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillOutcomes.swift; sourceTree = "<group>"; };
 		9E6B02F7D3184CA5B7F1602E /* SignInWindowChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SignInWindowChannel.swift; sourceTree = "<group>"; };
+		2F81C6D05B9A4E7793C4E8A6 /* CloudLinkChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CloudLinkChannel.swift; sourceTree = "<group>"; };
 		7A3C91B2D5E64F08AC12B3D4 /* SecureWindowChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SecureWindowChannel.swift; sourceTree = "<group>"; };
 		6B7181CD3CCBF9BF9482CC5C /* AutofillVaultStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillVaultStore.swift; sourceTree = "<group>"; };
 		71058C3936FB52ADA9357DDE /* ConfigurationViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConfigurationViewController.swift; sourceTree = "<group>"; };
@@ -128,6 +130,7 @@
 		899F915C871F42AC3A7D3671 /* AuthPassAutofill.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = AuthPassAutofill.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		94CF69DB35C8631ECE665337 /* ConfigurationViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ConfigurationViewController.swift; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
+		5D1A0F6E2C7B4E93A8D0C1F4 /* Autofill.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Autofill.xcconfig; path = Flutter/Autofill.xcconfig; sourceTree = "<group>"; };
 		9740EEB31CF90195004384FC /* Generated.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Generated.xcconfig; path = Flutter/Generated.xcconfig; sourceTree = "<group>"; };
 		97C146EE1CF9000F007C117D /* Runner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Runner.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		97C146FB1CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
@@ -207,6 +210,7 @@
 				9740EEB21CF90195004384FC /* Debug.xcconfig */,
 				7AFA3C8E1D35360C0083082E /* Release.xcconfig */,
 				9740EEB31CF90195004384FC /* Generated.xcconfig */,
+				5D1A0F6E2C7B4E93A8D0C1F4 /* Autofill.xcconfig */,
 			);
 			name = Flutter;
 			sourceTree = "<group>";
@@ -250,6 +254,7 @@
 				FC8B9DA1D8A5454A9F15F6EA /* AutofillOutcomes.swift */,
 				7A3C91B2D5E64F08AC12B3D4 /* SecureWindowChannel.swift */,
 				9E6B02F7D3184CA5B7F1602E /* SignInWindowChannel.swift */,
+				2F81C6D05B9A4E7793C4E8A6 /* CloudLinkChannel.swift */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -539,6 +544,7 @@
 				E3A6860CF0FF4C488D54C0FE /* AutofillOutcomes.swift in Sources */,
 				5E82F4A1C9B73D06E815A2C7 /* SecureWindowChannel.swift in Sources */,
 				C41D7F20A95E4B6388E1F0D2 /* SignInWindowChannel.swift in Sources */,
+				6A0E3B94D27F4C15B8A95D31 /* CloudLinkChannel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -628,6 +634,7 @@
 		};
 		249021D3217E4FDB00AE95B9 /* Profile */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5D1A0F6E2C7B4E93A8D0C1F4 /* Autofill.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -744,6 +751,7 @@
 		};
 		97C147031CF9000F007C117D /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5D1A0F6E2C7B4E93A8D0C1F4 /* Autofill.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -799,6 +807,7 @@
 		};
 		97C147041CF9000F007C117D /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5D1A0F6E2C7B4E93A8D0C1F4 /* Autofill.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;

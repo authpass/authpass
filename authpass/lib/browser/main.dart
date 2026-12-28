@@ -21,6 +21,7 @@ import 'codes.dart';
 import 'frame.dart';
 import 'group.dart';
 import 'linux/main.dart' as linux;
+import 'new_login.dart';
 import 'open_files.dart';
 import 'pairing.dart';
 import 'panel.dart';
@@ -128,6 +129,11 @@ Future<void> _serve(
       startDriver(
         demo,
         showSettings: () => visible.value = true,
+        // On a Mac, AuthPass hides after each request, and draws nothing then.
+        comeBack: Platform.isMacOS && _headed
+            ? () =>
+                  demoChannel.invokeMethod<void>('activate') // NON-NLS
+            : null,
         closeSample: closeSample,
         reopenSample: reopenSample,
       ),
@@ -344,13 +350,15 @@ Future<void> handle(
       paired = true;
       reply = {'paired': true};
     } else if (step == 'status') {
-      // AuthPass 1.10.0 can't fill codes or embedded pages. The extension asks
-      // to update it if these are missing.
+      // AuthPass 1.10.0 can't fill codes or embedded pages, or save a login for
+      // a form with a new password. The extension asks to update it if these are
+      // missing.
       reply = {
         'paired': true,
         'locked': demo.locked,
         'codes': true,
         'frames': true,
+        'newLogin': true,
         // Without this, the extension leaves passkeys to Chrome.
         if (demo.passkeys) ...{
           'passkeys': ['get', 'create'],
@@ -409,6 +417,12 @@ Future<void> handle(
       final data = jsonDecode(body) as Map<String, dynamic>;
       final site = data['origin'] as String;
       final above = data['above'] as List<dynamic>?;
+      final form = step == NewLoginForm.step
+          ? NewLoginForm.parse(data['options'] as String)
+          : null;
+      if (step == NewLoginForm.step && form == null) {
+        return;
+      }
       if (demo.locked) {
         waiting = asked = true;
         final unlocked = demo.requestUnlock(site);
@@ -436,8 +450,11 @@ Future<void> handle(
       final request = Request(
         site,
         step,
-        profile.candidates(demo.databases, code: step == 'code'),
+        form == null
+            ? profile.candidates(demo.databases, code: step == 'code')
+            : const [],
         top: above?.last as String?,
+        form: form,
       );
       active = request;
       asked = true;
@@ -459,7 +476,7 @@ Future<void> handle(
       if (entry != null) {
         if (request.cancelled ||
             !demo.allows(profile, entry) ||
-            !await profile.presence.fill(request.origin, code: request.code) ||
+            !await demo.approve(profile, request, entry) ||
             closed ||
             request.cancelled ||
             demo.pending != request ||
@@ -489,7 +506,7 @@ Future<void> handle(
           return;
         }
         reply = {
-          if (entry != null && step != 'password') ...{
+          if (entry != null && (form?.fillsUsername ?? step != 'password')) ...{
             'username': entry.getString(KdbxKeyCommon.USER_NAME)!.getText()!,
           },
           if (password != null) ...{
@@ -570,6 +587,22 @@ Future<void> handle(
             .catchError((_) => const <String, Object>{}),
       );
     }
+    if (active?.form != null && (!delivered || active!.cancelled)) {
+      // Saving goes on after the website is gone. Nobody would look for a login
+      // they never got to use.
+      unawaited(
+        active!.creating?.then((created) {
+          if (created != null) {
+            demo.tellSavedForForm();
+          }
+          // A lock during the write withholds the entry. The save itself
+          // sets the notice then. Another request shows it once it ends.
+          if (demo.savedForForm && demo.pending == null) {
+            visible.tell();
+          }
+        }),
+      );
+    }
     if (ended) {
       if (smoke) {
         // Retire the last chooser's controls before the next request can
@@ -577,8 +610,10 @@ Future<void> handle(
         await WidgetsBinding.instance.endOfFrame;
         stdout.writeln('idle');
       }
-      // This can also be about an earlier passkey, saved during this request.
+      // This can also be about an earlier passkey or login, saved during this
+      // request.
       if (demo.passkeyNotice != null ||
+          demo.savedForForm ||
           shown &&
               active != null &&
               demo.locked &&

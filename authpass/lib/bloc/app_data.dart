@@ -6,6 +6,7 @@ import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/password_generator.dart';
@@ -167,6 +168,20 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
   /// iOS uses [AutofillMirror] to share an encrypted copy and cache its
   /// key. Android filters the open vaults and the unlock picker in memory.
   bool? get autofillEnabled;
+
+  /// The id of this file in the cloud storage with [storageId], or null if it
+  /// is somewhere else.
+  String? cloudFileId(String storageId) {
+    if (sourceType != OpenedFilesSourceType.CloudStorage) {
+      return null;
+    }
+    final source = json.decode(sourcePath) as Map<String, dynamic>;
+    return source[SOURCE_CLOUD_STORAGE_ID] == storageId
+        ? CloudStorageEntity.fromSimpleFileInfo(
+            (source[SOURCE_CLOUD_STORAGE_DATA] as Map).cast<String, String?>(),
+          ).id
+        : null;
+  }
 
   /// [autofillEnabled], with "never chosen" resolved. Read this, not the field.
   bool get autofillEnabledOrDefault => autofillEnabled ?? true;
@@ -434,6 +449,17 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
 
   /// Whether somebody has seen that Android can offer to save logins.
   bool? get dismissedSaveLogins;
+
+  /// When the change of the address at AuthPass Cloud was asked for which
+  /// somebody knows about. Any other one is still to be shown.
+  DateTime? get accountChangeSeenAt;
+
+  /// Like [accountChangeSeenAt], for deleting the account.
+  DateTime? get accountDeletionSeenAt;
+
+  /// Whether not to say again that the account at AuthPass Cloud has an address
+  /// whose mail arrives there.
+  bool? get dismissedOwnMailAddress;
 
   double? get themeVisualDensity;
 
