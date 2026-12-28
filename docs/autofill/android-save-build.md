@@ -1,8 +1,8 @@
 # Android: how saving logins gets built
 
-Status: done. All pull requests below were merged by 2026-12-28, and the switch is off
-until somebody turns it on. What still has to be tried is under
-[Tests on phones](#tests-on-phones). It covers part 3 of
+Status: done. All pull requests below were merged by 2026-12-28. AuthPass only offers
+to save logins after somebody turns on "Offer to save logins" in its settings. What still
+has to be tried is under [Tests on phones](#tests-on-phones). It covers part 3 of
 [android-save-plan.md](android-save-plan.md), which is step 5 in its order table.
 That plan has the decisions and wins if the two differ, except for
 [Edit](#7-undo-and-edit). This page says how the work is split into pull requests,
@@ -357,7 +357,7 @@ On 2026-12-28 also with "Don't keep activities": Android destroyed the windows a
 Home, and unlocking in AuthPass brought the save window back. Two saves at once had a
 task each, and closing one left the other alone.
 
-**Not tested on a phone:** a cloud vault, the other browsers, and whether TalkBack reads
+**Not tested on a phone:** the other browsers, and whether TalkBack reads
 "Saved to *vault*".
 
 Two reviews on 2026-12-27 found, among other things, a window that Android removed, the
@@ -458,8 +458,8 @@ If somebody turns on Quick Unlock while unlocking in AuthPass, Android's fingerp
 question appears on top of the save window that comes back. Nothing gets lost, but it is
 one question too many at once.
 
-**Not tested on a phone:** turning the screen off, a key file, a cloud vault, and AuthPass
-opened in the middle of a write.
+**Not tested on a phone:** turning the screen off, a key file, and AuthPass opened in the
+middle of a write.
 
 ## 6. Update a password
 
@@ -501,8 +501,8 @@ was removed once, and a test failed.
 **Tested on the Galaxy A54 with Android 17** (2026-12-28): updating with an open vault, a
 closed one and an ended process; two entries for one account; a username typed into the
 window that already exists; a folder that can't be written, where the file stayed as it
-was; closing the vault during the question, which hides the entry. **Not tested:** a cloud
-vault, and an entry that another device changes during the question.
+was; closing the vault during the question, which hides the entry. A cloud
+vault and a change on another device [came later](#tests-on-phones).
 
 ## 7. Undo and Edit
 
@@ -609,8 +609,8 @@ from before a lock, the window shows the row without the letter or number.
 and a test failed. On the Galaxy A54 with Android 17 (2026-12-28) with seven logins of one
 app: letters and numbers in the menu and the search, and "an••• (2)" filled the login it
 stands for. In Samsung's keyboard with a release build: two logins with the same long title
-and no username, which show their number. **Not tested on a phone:** other keyboards, a
-long title with a username, and two long titles that would look the same.
+and no username, which show their number. Two long titles that would look the same
+keep their full text there, with the username. **Not tested on a phone:** other keyboards.
 
 ## 9. Turn it on
 
@@ -657,6 +657,22 @@ parts above say:
 - In one of 13 saves Android never opened the window. The login was in the vault, and
   the next window said that an earlier login was saved. It didn't happen again, and the
   log shows no reason.
+
+**With a vault on a WebDAV server**, the same day and phone, with a release build of `main`
+at `f06ac5ae`. The server was Apache on the computer, connected by USB:
+
+- A new login, an update and Undo with an open vault, and a new login with a closed one.
+  AuthPass loads the current file first and only replaces the version it has read.
+- Another device adds a login in between: both are in the vault.
+- Another device changes the same password during the question: AuthPass doesn't replace it
+  but asks again. After the second tap, the other password is in the history. The question
+  looks the same as before, so it seems as if the first tap did nothing.
+- No connection, with an open and a closed vault: "AuthPass couldn’t load the current
+  version of this vault", and the server's file stays as it is. "Try again" saves it once
+  the connection is back.
+
+**Still to be tried:** what TalkBack says, a key file, turning the screen off, and the
+storages with a sign-in of their own, such as Google Drive and AuthPass Cloud.
 
 What was planned:
 
