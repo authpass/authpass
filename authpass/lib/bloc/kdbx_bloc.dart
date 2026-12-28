@@ -4678,6 +4678,8 @@ extension KdbxFileUnsavedChanges on KdbxFile {
   bool get hasChangesToSave => dirtyObjects.isNotEmpty || body.meta.isDirty;
 }
 
+/// Throws [StorageUnreachableException] if an attachment is in AuthPass Cloud
+/// and there is no connection.
 abstract class AttachmentProvider {
   Future<Uint8List> readAttachmentBytes(KdbxFile file, KdbxBinary binary);
   Future<void> attachFile({
@@ -4749,10 +4751,12 @@ class AttachmentProviderAuthPassCloud extends AttachmentProvider {
   }) async {
     _logger.info('Lets try AuthPass Cloud Attachments.');
     try {
-      final attachmentInfo = await provider.createAttachment(
-        fileSource: fs,
-        name: fileName,
-        bytes: bytes,
+      final attachmentInfo = await provider.reach(
+        () => provider.createAttachment(
+          fileSource: fs,
+          name: fileName,
+          bytes: bytes,
+        ),
       );
       final info = [
         attachmentInfo.identifier,
@@ -4764,6 +4768,9 @@ class AttachmentProviderAuthPassCloud extends AttachmentProvider {
         bytes: utf8.encode(info),
       );
       return true;
+    } on StorageUnreachableException catch (e) {
+      _logger.info('Unable to upload attachment. ${e.details}');
+      rethrow;
     } catch (e, stackTrace) {
       _logger.severe('Error while uploading attachment.', e, stackTrace);
       rethrow;
@@ -4780,7 +4787,7 @@ class AttachmentProviderAuthPassCloud extends AttachmentProvider {
       return binary.value;
     }
 
-    return await provider.loadAttachment(info);
+    return await provider.reach(() => provider.loadAttachment(info));
   }
 }
 
