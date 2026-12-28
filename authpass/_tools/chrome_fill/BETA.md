@@ -22,7 +22,9 @@ websites. Choose either. You can change it on the same page later.
 Other HTTPS sites are allowed by default, so open the
 [test page](https://web.authpass.app/autofill-test.html) and click AuthPass
 in the Chrome toolbar. Verify `https://web.authpass.app` before choosing
-the test login. Check both fields, then click **Clear fields**.
+the test login. Check both fields, then click **Clear fields**. In 2.0.0 or
+later, follow the link to the sign-up form, create a login there and use it on
+the first page.
 
 The links change with each build. Check the [installer version](https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe.txt)
 or [portable version](https://data.authpass.app/data/artifacts/AuthPass-portable-latest.zip.txt)

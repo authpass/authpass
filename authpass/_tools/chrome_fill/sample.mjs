@@ -35,14 +35,17 @@ export async function withSample(build, test, run) {
       type: 'spki', format: 'der',
     })).digest('base64');
     const html = await readFile(join(import.meta.dirname, 'fixture.html'));
-    const reviewer = test && await readFile(join(import.meta.dirname, '../../web/autofill-test.html'));
+    const reviewer = new Map();
+    for (const path of test ? ['/autofill-test.html', '/autofill-test-sign-up.html'] : []) {
+      reviewer.set(path, await readFile(join(import.meta.dirname, '../../web' + path)));
+    }
     server = createServer({ cert, key: await readFile(join(dir, 'key.pem')) }, (req, res) => {
       if (test && req.url.startsWith('/embed?')) return embed(req, res);
       res.writeHead(200, {
         'Content-Type': 'text/html', 'Cache-Control': 'no-store',
         'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'",
       });
-      res.end(reviewer && req.url === '/autofill-test.html' ? reviewer : html);
+      res.end(reviewer.get(req.url) ?? html);
     });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');

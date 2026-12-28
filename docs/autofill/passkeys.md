@@ -695,9 +695,9 @@ approves by itself, so these are still open: Windows Hello and the password prom
 Linux with a person, public websites, Wayland, and other password managers in the same
 Chrome.
 
-The texts in the Chrome Web Store and the privacy notice have to change with the version
-that has part 2. They say that the extension only fills logins and codes, and that it
-sends nothing before a click on its own button.
+The texts in the Chrome Web Store and the privacy notice changed with extension 0.8.0,
+which has these parts. See the
+[store notes](../../browser_extensions/autofill/chrome/store/README.md).
 
 Edge and Brave need their own registration of the desktop helper and their own tests.
 Firefox needs a separate extension build.

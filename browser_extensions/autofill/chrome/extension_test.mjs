@@ -77,7 +77,7 @@ test('a different key stops the build before it can configure the native host', 
   assert.deepEqual((await readdir(root)).sort(), ['extension_key.mjs', 'manifest.json']);
 });
 
-test('release verifies the ZIP and only submits a confirmed upload of this version', async t => {
+test('release verifies the ZIP, submits only this version and leaves publishing to a person', async t => {
   const root = await mkdtemp(join(process.argv[2], 'release-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const { version } = readManifest();
@@ -106,37 +106,72 @@ test('release verifies the ZIP and only submits a confirmed upload of this versi
       return Response.json({ ...item, ...upload });
     }
     assert.equal(url, base + 'v2/' + item.name + ':publish');
-    assert.deepEqual(JSON.parse(options.body), { publishType: 'DEFAULT_PUBLISH' });
-    return Response.json({ ...item, state: 'PENDING_REVIEW' });
+    assert.deepEqual(JSON.parse(options.body),
+      { publishType: 'STAGED_PUBLISH', blockOnWarnings: true });
+    if (refused) return Response.json({ error: { message: 'synthetic' } }, { status: 400 });
+    status = {
+      submittedItemRevisionStatus: { state, distributionChannels: [{ crxVersion: drafted }] },
+    };
+    return Response.json({ ...item, state });
   }
+  let state = 'PENDING_REVIEW';
+  let drafted = version;
+  let refused = false;
   const run = (...args) => release(args, env, send);
-  const publish = () => run('publish', path, '--confirm-publish', version);
+  const submit = () => run('submit', '--confirm-submit', version);
   assert.equal((await run('check', path)).version, version);
+  await assert.rejects(run(), /Usage/);
+  await assert.rejects(run('draft'), /Usage/);
   await assert.rejects(run('draft', ''), /Usage/);
-  await assert.rejects(run('publish', '', '--confirm-publish', version), /Usage/);
-  await assert.rejects(run('publish', path), /Usage/);
-  await assert.rejects(run('publish', path, '--confirm-publish', 'wrong'), /Usage/);
+  await assert.rejects(run('submit'), /Usage/);
+  await assert.rejects(run('submit', version), /Usage/);
+  await assert.rejects(run('submit', '--confirm-submit', 'wrong'), /Usage/);
+  await assert.rejects(run('publish', path, '--confirm-publish', version), /Usage/);
   await assert.rejects(release(['status'], {}, send), /CWS_PUBLISHER_ID/);
   assert.equal(calls.length, 0);
   assert.equal((await run('status')).storeId, storeId);
   assert.equal((await run('draft', path)).draft, true);
   assert.equal(calls.length, 3);
-  assert.equal((await publish()).state, 'PENDING_REVIEW');
+  // Somebody can change the texts in the dashboard before this.
+  assert.equal((await submit()).state, 'PENDING_REVIEW');
   assert.equal(calls.length, 6);
-  calls.length = 0;
-  status = { submittedItemRevisionStatus: { state: 'STAGED' } };
-  await assert.rejects(publish(), /pending/);
-  assert.equal(calls.length, 1);
+  assert.equal(calls.filter(url => url.includes(':upload')).length, 1);
+  for (const pending of ['PENDING_REVIEW', 'STAGED']) {
+    calls.length = 0;
+    status = { submittedItemRevisionStatus: { state: pending } };
+    await assert.rejects(submit(), /pending/);
+    await assert.rejects(run('draft', path), /pending/);
+    assert.equal(calls.length, 2);
+  }
+  status = { submittedItemRevisionStatus: { state: 'CANCELLED' } };
+  drafted = '0.0.1';
+  await assert.rejects(submit(), /not confirmed as version/);
   status = {};
+  drafted = version;
+  state = 'PUBLISHED';
+  await assert.rejects(submit(), /Unexpected submission state/);
+  // Google refuses a draft with warnings. Nothing is in review then.
+  status = {};
+  state = 'PENDING_REVIEW';
+  refused = true;
+  calls.length = 0;
+  await assert.rejects(submit(), /^Error: publish failed with HTTP 400$/);
+  assert.equal(calls.length, 2);
+  refused = false;
+  // A failed request never shows what was sent.
+  await assert.rejects(release(['status'], env, () => Promise.reject(Error('Bearer synthetic'))),
+    /^Error: fetchStatus failed\. Check the dashboard before retrying\.$/);
+  status = {};
+  calls.length = 0;
   for (upload of [
     { uploadState: 'IN_PROGRESS' },
     { uploadState: 'SUCCEEDED', crxVersion: 'wrong' },
     { uploadState: 'SUCCEEDED', crxVersion: version, itemId: 'different' },
-  ]) await assert.rejects(publish(), /No submission|Unexpected Web Store item/);
+  ]) await assert.rejects(run('draft', path), /did not confirm|Unexpected Web Store item/);
   assert(!calls.some(url => url.endsWith(':publish')));
   const before = calls.length;
   await writeFile(path, 'modified');
-  await assert.rejects(publish(), /ZIP differs/);
+  await assert.rejects(run('draft', path), /ZIP differs/);
   assert.equal(calls.length, before);
 });
 
