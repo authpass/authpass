@@ -6,6 +6,7 @@ import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
+import 'package:openapi_base/openapi_base.dart' show ApiUuid;
 
 import 'main_app_util.dart';
 import 'test_util.dart';
@@ -57,6 +58,46 @@ class FakeCloudVaults extends AuthPassCloudProvider {
   /// The next answers wait for this.
   Future<void>? delay;
   int loads = 0;
+
+  /// The devices which are signed in, this one first.
+  late List<UserDevice> devices = [
+    device(UserDeviceSystem.macos, isCurrent: true),
+  ];
+
+  static UserDevice device(
+    UserDeviceSystem system, {
+    DateTime? signedInAt,
+    DateTime? lastUsedAt,
+    bool isCurrent = false,
+  }) => UserDevice(
+    id: ApiUuid.secure(),
+    system: system,
+    appVersion: '2.0.0',
+    signedInAt: signedInAt ?? DateTime(2027, 1, 12),
+    lastUsedAt: lastUsedAt,
+    isCurrent: isCurrent,
+  );
+
+  Object? devicesError;
+
+  /// Signing out still works then.
+  Object? listDevicesError;
+
+  @override
+  Future<List<UserDevice>> listDevices() async {
+    if (devicesError ?? listDevicesError case final error?) {
+      throw error;
+    }
+    return devices.toList();
+  }
+
+  @override
+  Future<void> signOutDevices(Iterable<ApiUuid> ids) async {
+    if (devicesError case final error?) {
+      throw error;
+    }
+    devices.removeWhere((device) => ids.contains(device.id));
+  }
 
   void add(String name, DateTime changedAt) => vaults.add(
     FileInfo(

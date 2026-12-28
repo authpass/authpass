@@ -4206,6 +4206,64 @@ class AppLocalizationsFi extends AppLocalizations {
   String get offlineServerStill => 'The problem is still there.';
 
   @override
+  String get cloudOtherAccountTitle => 'This vault is in another account';
+
+  @override
+  String cloudOtherAccountOwner(String owner) {
+    return 'It belongs to the account last known as $owner.';
+  }
+
+  @override
+  String get cloudOtherAccountUnknownTitle =>
+      'This vault is not in your account';
+
+  @override
+  String get cloudOtherAccountUnknown =>
+      'Another account can have it, or somebody deleted it.';
+
+  @override
+  String cloudOtherAccountGoneTitle(String storage) {
+    return 'This vault is no longer in $storage';
+  }
+
+  @override
+  String get cloudOtherAccountGone =>
+      'It was in your account, so somebody probably deleted it there.';
+
+  @override
+  String cloudOtherAccountSignedInAs(String account) {
+    return 'You are signed in as $account.';
+  }
+
+  @override
+  String get cloudOtherAccountNotSaved => 'Your change is not saved yet.';
+
+  @override
+  String get cloudOtherAccountSignIn => 'Sign in to another account';
+
+  @override
+  String cloudOtherAccountSignInAs(String owner) {
+    return 'Sign in as $owner';
+  }
+
+  @override
+  String get cloudOtherAccountOpenCopy => 'Open the copy on this device';
+
+  @override
+  String get cloudOtherAccountKeepCopy => 'Keep using the copy';
+
+  @override
+  String offlineOtherAccount(String storage) {
+    return 'Your account at $storage doesn’t have this vault.';
+  }
+
+  @override
+  String get offlineOtherAccountSaving => 'Changes can’t be saved there now.';
+
+  @override
+  String get offlineOtherAccountButton => 'What to do';
+
+  @override
   String offlineSignedOut(String storage) {
     return 'You are not signed in to $storage.';
   }
@@ -6672,6 +6730,136 @@ class AppLocalizationsFi extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get cloudDevicesTitle => 'Devices';
+
+  @override
+  String get cloudDevicesOnlyThis => 'Only this one';
+
+  @override
+  String cloudDevicesOthers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'This one and $count others',
+      one: 'This one and 1 other',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudDevicesThisAndOlder => 'This one and older sign-ins';
+
+  @override
+  String cloudDevicesOthersAndOlder(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'This one, $count others and older sign-ins',
+      one: 'This one, 1 other and older sign-ins',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudDevicesAbout =>
+      'They are signed in to your account. Choose one to sign it out.';
+
+  @override
+  String cloudDeviceName(String system) {
+    String _temp0 = intl.Intl.selectLogic(
+      system,
+      {
+        'android': 'Android device',
+        'ios': 'iPhone or iPad',
+        'macos': 'Mac',
+        'windows': 'Windows computer',
+        'linux': 'Linux computer',
+        'web': 'Web browser',
+        'other': 'Unknown device',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudDeviceThis(String device) {
+    return '$device, this one';
+  }
+
+  @override
+  String cloudDeviceSince(String date) {
+    return 'Signed in on $date';
+  }
+
+  @override
+  String get cloudDeviceUsedToday => 'Used today';
+
+  @override
+  String get cloudDeviceUsedYesterday => 'Used yesterday';
+
+  @override
+  String cloudDeviceUsedOn(String date) {
+    return 'Last used on $date';
+  }
+
+  @override
+  String get cloudDeviceSignOutTitle => 'Sign out this device?';
+
+  @override
+  String get cloudDeviceSignOutText =>
+      'The vaults and the mail in AuthPass Cloud can’t be reached from there any more. A copy of a vault can stay there, encrypted.';
+
+  @override
+  String cloudDevicesSignedOut(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count signed out',
+      one: 'Signed out',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudDevicesSignOutFailed =>
+      'Signing out didn’t work. Please try again.';
+
+  @override
+  String get cloudDevicesFailed => 'Your devices could not be loaded';
+
+  @override
+  String cloudDevicesOlder(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count older sign-ins',
+      one: '1 older sign-in',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudDevicesOlderText =>
+      'Not used since AuthPass Cloud lists devices';
+
+  @override
+  String get cloudDevicesOlderSignOutTitle => 'Sign out older sign-ins?';
+
+  @override
+  String get cloudDevicesOlderSignOutText =>
+      'They are from before AuthPass Cloud listed devices. If you still have a device you haven’t used lately, it can be one of them. Then sign in there again.';
+
+  @override
+  String get cloudDevicesSignOutOthers => 'Sign out all others';
+
+  @override
+  String get cloudDevicesSignOutOthersTitle => 'Sign out all others?';
+
+  @override
+  String get cloudDevicesSignOutOthersText =>
+      'Only this device stays signed in. On the others, you sign in again with an email.';
 
   @override
   String get cloudAccountDelete => 'Delete the account';
