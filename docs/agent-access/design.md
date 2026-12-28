@@ -1021,7 +1021,7 @@ are those in *Phases* above.
 | S12 | Username-to-password chaining | open | design.md | one approval per login |
 | S13 | Approver phone | open | design.md | P22 |
 | S14 | Passkey interception | open | autofill-and-save.md | passkeys |
-| S15 | Chrome and system passkey providers | open | autofill-and-save.md | passkeys; the agent environment |
+| S15 | Chrome and system passkey providers | [Chrome reaches AuthPass](../autofill/macos.md#7-chrome-on-macos-s15), telling profiles apart open | autofill-and-save.md | passkeys; the agent environment |
 | S16 | Passkey site compatibility | open | autofill-and-save.md | passkeys |
 | S17 | Approval prompt prototype | open | design.md | phase 2 |
 
