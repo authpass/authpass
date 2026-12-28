@@ -179,7 +179,7 @@ internal class SavePanel(
     private fun LinearLayout.askUpdate(step: SaveStep.AskUpdate) {
         val accounts = step.accounts
         // It would look as if the button did nothing.
-        if (step.changed) message(text("changed"))
+        if (step.again) message(text("changed"))
         message(text(if (accounts.size > 1) "several" else "known"))
         accounts.forEach { account ->
             val details = facts(account)

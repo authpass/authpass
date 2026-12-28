@@ -496,6 +496,8 @@ class PendingSavesTest {
         // The entry can be another one by now.
         click(window, R.string.save_retry)
         assertEquals("2", isKnown(account("b", vault = work))!!["vault"])
+        // The failure had its own reason.
+        assertFalse(shows(window, R.string.save_changed))
         click(window, R.string.save_update)
         assertEquals("b", dart.answer("loginUpdate", null)!!["handle"])
         assertTrue(shows(window, R.string.save_error))
@@ -529,6 +531,40 @@ class PendingSavesTest {
         assertFalse(app.vaultSaving)
         click(window, R.string.save_update)
         assertEquals("b", dart.answer("loginUpdate", "saved")!!["handle"])
+    }
+
+    @Test
+    fun afterALockItAsksLikeTheFirstTime() {
+        openVault()
+        val window = open(request())
+        isKnown(account("a"))
+        click(window, R.string.save_update)
+        isKnown(account("b"), method = "loginUpdate")
+        assertTrue(shows(window, R.string.save_changed))
+        dart.tell("open", false)
+        assertFalse(shows(window, R.string.save_changed))
+        val back = leave(window)
+        dart.tell("open", true)
+        assertTrue(back())
+        window.start().resume()
+        isKnown(account("c"))
+        assertTrue(shows(window, "Shop"))
+        assertFalse(shows(window, R.string.save_changed))
+        // The same if the window itself can unlock the vault.
+        click(window, R.string.save_update)
+        isKnown(account("d"), method = "loginUpdate")
+        assertTrue(shows(window, R.string.save_changed))
+        app.foreground(engine, false)
+        dart.tell("open", false)
+        assertTrue(shows(window, R.string.save_locked))
+        val backAgain = leave(window)
+        app.foreground(engine, true)
+        dart.tell("open", true)
+        assertTrue(backAgain())
+        window.start().resume()
+        isKnown(account("e"))
+        assertTrue(shows(window, "Shop"))
+        assertFalse(shows(window, R.string.save_changed))
     }
 
     @Test
@@ -779,6 +815,7 @@ class PendingSavesTest {
         dart.answer("loginSave", "saved")
         isKnown(account("b"))
         assertTrue(shows(window, "Shop"))
+        assertTrue(shows(window, R.string.save_changed))
         click(window, R.string.save_update)
         assertEquals("b", dart.answer("loginUpdate", "saved")!!["handle"])
     }

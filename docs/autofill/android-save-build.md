@@ -1,6 +1,6 @@
 # Android: how saving logins gets built
 
-Status: done. All pull requests below were merged by 2026-12-28. AuthPass only offers
+Status: done. Everything up to number 9 was merged by 2026-12-28. AuthPass only offers
 to save logins after somebody turns on "Offer to save logins" in its settings. What still
 has to be tried is under [Tests on phones](#tests-on-phones). It covers part 3 of
 [android-save-plan.md](android-save-plan.md), which is step 5 in its order table.
@@ -21,7 +21,7 @@ number 9, apart from number 8.
 | 3 | [Recognize forms](#3-recognize-forms-and-ask) and ask to save | 0 | M | [#717](https://github.com/authpass/authpass/pull/717), merged |
 | 4 | [Save a new login](#4-save-a-new-login) with an open vault | 1, 2, 3 | L | [#720](https://github.com/authpass/authpass/pull/720), merged |
 | 5 | [Closed and several vaults](#5-closed-and-several-vaults) | 4 | L | [#728](https://github.com/authpass/authpass/pull/728), merged |
-| 6 | [Update a password](#6-update-a-password) | 5 | M | [#733](https://github.com/authpass/authpass/pull/733), merged |
+| 6 | [Update a password](#6-update-a-password) | 5 | M | [#733](https://github.com/authpass/authpass/pull/733), merged, and [#756](https://github.com/authpass/authpass/pull/756) |
 | 7 | [Undo and Edit](#7-undo-and-edit) | 6 | M | [#737](https://github.com/authpass/authpass/pull/737), merged |
 | 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S | [#738](https://github.com/authpass/authpass/pull/738) and [#748](https://github.com/authpass/authpass/pull/748), merged |
 | 9 | [Turn it on](#9-turn-it-on) | all | S | [#739](https://github.com/authpass/authpass/pull/739), merged |
@@ -67,9 +67,9 @@ write before **every** call, as `mayWrite` does for passkeys.
 | Call | Answer |
 | --- | --- |
 | `loginVaults` | The vaults that can take a login (id, name), or why there is none |
-| `loginCheck` (target, username, password) | `new`, `same`, `refused`, or `update` with the entry's title, username, vault and a handle |
-| `loginSave` (vault, target, username, password) | `saved` with a handle, `same`, `update`, or a problem |
-| `loginUpdate` (handle, password) | `saved`, `changed` (ask again), or a problem |
+| `loginCheck` (target, username, password) | `new`, `same`, `refused`, or `known` with the entry's title, username, vault and a handle |
+| `loginSave` (vault, target, username, password) | `saved` with a handle, `same`, `known`, or a problem |
+| `loginUpdate` (handle, password) | `saved`, `known` (ask again), or a problem |
 | `loginUndo` (handle) | `undone`, or a problem |
 
 - A handle is random, kept in memory by `LoginWriter`, and stands for a vault, an
@@ -358,7 +358,7 @@ Home, and unlocking in AuthPass brought the save window back. Two saves at once 
 task each, and closing one left the other alone.
 
 **Not tested on a phone:** the other browsers, and whether TalkBack reads
-"Saved to *vault*".
+"Saved to *vault*" by itself.
 
 Two reviews on 2026-12-27 found, among other things, a window that Android removed, the
 wrong vault after "Try again", saves that didn't wait, and a missing username that was
@@ -489,6 +489,9 @@ file's content), a conflict asks again.
   current version before it says whether the password is there.
 - If another save is writing at the moment of the answer, the window waits and asks
   again. That save can have changed the entry.
+- If it asks again after somebody agreed, a line says that the password isn't replaced yet
+  because something has changed. The line names no entry, as only the vault may have
+  changed. After a failure or a lock it isn't there, because these say why themselves.
 - Dart remembers which entry a question was about, by the random id of the save. Kotlin
   only gets a random handle for it, with title, username and vault.
 
@@ -666,8 +669,9 @@ at `f06ac5ae`. The server was Apache on the computer, connected by USB:
 - Another device adds a login in between: both are in the vault.
 - Another device changes the same password during the question: AuthPass doesn't replace it
   but asks again. After the second tap, the other password is in the history. The question
-  looked the same as before, as if the first tap did nothing. Now it says that the login
-  was changed in the meantime. That text hasn't been seen on a phone yet.
+  looked the same as before, as if the first tap did nothing. Now a line says that
+  something has changed. Tried the same way later that day: it is there after the first tap
+  and after turning the phone, and not after a failure and "Try again".
 - No connection, with an open and a closed vault: "AuthPass couldn’t load the current
   version of this vault", and the server's file stays as it is. "Try again" saves it once
   the connection is back.

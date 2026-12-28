@@ -637,8 +637,9 @@ untested.
 
 Steps 3 and 4 are built. See [what is untested](#built).
 Step 5 is built, too, and off until somebody turns it on. Its
-[pull requests](android-save-build.md) say what is tested. What TalkBack says still
-has to be checked.
+[pull requests](android-save-build.md) say what is tested. A vault on a WebDAV
+server is, storages with a sign-in of their own aren't. What TalkBack says still has to be
+checked.
 
 Of step 2, two cases are covered only by unit tests: a tap after ten minutes, and
 one after the screen was off.

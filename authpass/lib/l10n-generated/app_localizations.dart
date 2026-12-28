@@ -2899,10 +2899,10 @@ abstract class AppLocalizations {
   /// **'This account is saved more than once, with other passwords. Which one do you want to update?'**
   String get saveLoginKnownSeveral;
 
-  /// Android window after a tap on saveLoginUpdate, if the entry isn't the same any more. Shown above saveLoginKnown or saveLoginKnownSeveral, which ask the same question again.
+  /// Android window after a tap on saveLoginUpdate, if the entry or the vault may have changed since the question. Shown above saveLoginKnown or saveLoginKnownSeveral, which ask the same question again.
   ///
   /// In en, this message translates to:
-  /// **'This login was changed in the meantime, for example on another device. AuthPass hasn’t replaced the password yet.'**
+  /// **'AuthPass hasn’t replaced the password yet, because something has changed in the meantime, for example on another device.'**
   String get saveLoginChanged;
 
   /// Button in the Android window that saves a login. It replaces the password of the entry shown above.
