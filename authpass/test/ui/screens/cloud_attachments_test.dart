@@ -264,12 +264,23 @@ void main() {
   });
 
   /// The whole app with a vault and an account.
-  Future<void> showApp(WidgetTester tester, Size size) async {
+  Future<void> showApp(
+    WidgetTester tester,
+    Size size, {
+    bool filled = false,
+  }) async {
     tester.view
       ..devicePixelRatio = 1
       ..physicalSize = size;
     addTearDown(tester.view.reset);
-    final harness = (await tester.runAsync(AttachmentHarness.open))!;
+    final harness = (await tester.runAsync(() async {
+      final harness = await AttachmentHarness.open();
+      if (filled) {
+        fill(harness);
+        await harness.save();
+      }
+      return harness;
+    }))!;
     await pumpMainApp(
       tester,
       harness.bloc,
@@ -339,6 +350,30 @@ void main() {
     expect(find.byType(CloudAttachmentsSettings), findsNothing);
     expect(find.byType(CloudAccountSettings), findsOneWidget);
   });
+
+  for (final wide in [false, true]) {
+    testWidgets('settings above the main screen show an entry, wide: $wide', (
+      tester,
+    ) async {
+      await showApp(
+        tester,
+        wide ? const Size(1200, 900) : const Size(400, 900),
+        filled: true,
+      );
+      final route = PreferencesScreen.route(page: SettingsPage.cloudAccount);
+      unawaited(
+        tester.state<NavigatorState>(find.byType(Navigator).first).push(route),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, find.text(loc.cloudAccountAttachments));
+      await tap(tester, find.text('Passport scan.pdf'));
+      await tap(tester, find.text(loc.cloudAttachmentsShowEntry));
+      expect(route.isActive, isFalse);
+      expect(find.byType(EntryView), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 3));
+    });
+  }
 
   testWidgets('is only there for somebody who is signed in', (tester) async {
     final harness = (await tester.runAsync(AttachmentHarness.open))!;

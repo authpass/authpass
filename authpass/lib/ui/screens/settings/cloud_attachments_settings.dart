@@ -8,7 +8,6 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
-import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/navigation/vault_actions.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/utils/connection_error.dart';
@@ -17,6 +16,7 @@ import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
 import 'package:clock/clock.dart';
 import 'package:collection/collection.dart';
+import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -29,7 +29,10 @@ enum _Status { loading, loaded, offline, signedOut, failed }
 /// The attachments somebody has in AuthPass Cloud, to delete those which are no
 /// longer needed.
 class CloudAttachmentsSettings extends StatefulWidget {
-  const CloudAttachmentsSettings({super.key});
+  const CloudAttachmentsSettings({super.key, this.onEntrySelected});
+
+  /// Leads to an entry. Null if there is no way from here.
+  final ValueChanged<KdbxEntry>? onEntrySelected;
 
   @override
   State<CloudAttachmentsSettings> createState() =>
@@ -184,7 +187,10 @@ class _CloudAttachmentsSettingsState extends State<CloudAttachmentsSettings> {
       routeSettings: const RouteSettings(
         name: '/dialog/cloudAttachments/file', // NON-NLS
       ),
-      builder: (_) => _FileDialog(attachment: attachment),
+      builder: (_) => _FileDialog(
+        attachment: attachment,
+        leadsToEntry: widget.onEntrySelected != null,
+      ),
     );
     if (!mounted) {
       return;
@@ -202,7 +208,7 @@ class _CloudAttachmentsSettingsState extends State<CloudAttachmentsSettings> {
           () => bloc.readCloudAttachment(known.reference!),
         );
       case _FileAction.showEntry:
-        AppNavigation.current?.showEntry(attachment.known!.entry!);
+        widget.onEntrySelected?.call(attachment.known!.entry!);
       case _FileAction.delete:
         final loc = AppLocalizations.of(context);
         final confirmed = await DialogUtils.showConfirmDialog(
@@ -534,9 +540,10 @@ class _AttachmentTile extends StatelessWidget {
 enum _FileAction { open, showEntry, delete }
 
 class _FileDialog extends StatelessWidget {
-  const _FileDialog({required this.attachment});
+  const _FileDialog({required this.attachment, required this.leadsToEntry});
 
   final CloudAttachment attachment;
+  final bool leadsToEntry;
 
   @override
   Widget build(BuildContext context) {
@@ -615,7 +622,7 @@ class _FileDialog extends StatelessWidget {
         if (attachment.deletable) ...[
           action(_FileAction.delete, loc.deleteAction),
         ],
-        if (known?.entry != null && AppNavigation.current != null) ...[
+        if (known?.entry != null && leadsToEntry) ...[
           action(_FileAction.showEntry, loc.cloudAttachmentsShowEntry),
         ],
         if (known?.reference != null && !offline) ...[

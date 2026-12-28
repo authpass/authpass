@@ -117,14 +117,24 @@ class PreferencesScreen extends HookWidget {
     }
 
     final mainNavigation = navigation ?? AppNavigation.current;
+    void leaveForMainScreen() {
+      if (navigation == null) {
+        // It is below. Pop would only undo the last step in here.
+        Navigator.of(context).removeRoute(ModalRoute.of(context)!);
+      }
+    }
+
     final showMail = mainNavigation == null
         ? null
         : () {
-            if (navigation == null) {
-              // The mail is in the main screen below.
-              Navigator.of(context).pop();
-            }
+            leaveForMainScreen();
             mainNavigation.showMail();
+          };
+    final showEntry = mainNavigation == null
+        ? null
+        : (KdbxEntry entry) {
+            leaveForMainScreen();
+            mainNavigation.showEntry(entry);
           };
 
     final vaultScreen = vault == null
@@ -190,7 +200,13 @@ class PreferencesScreen extends HookWidget {
                           title: _title(loc, shown),
                           canLeave: false,
                           onBack: fromAttachments ? leaveAttachments : null,
-                          child: _page(shown, showVault, showMail, show),
+                          child: _page(
+                            shown,
+                            showVault,
+                            showMail,
+                            showEntry,
+                            show,
+                          ),
                         ),
                   ),
                 ),
@@ -216,7 +232,7 @@ class PreferencesScreen extends HookWidget {
                 : toOverview
                 ? () => show(null)
                 : null,
-            child: _page(page, showVault, showMail, show),
+            child: _page(page, showVault, showMail, showEntry, show),
           );
         }
         return BackStep(
@@ -245,6 +261,7 @@ class PreferencesScreen extends HookWidget {
     SettingsPage page,
     ValueChanged<FileSource> showVault,
     VoidCallback? showMail,
+    ValueChanged<KdbxEntry>? showEntry,
     ValueChanged<SettingsPage> show,
   ) => switch (page) {
     SettingsPage.cloudAccount => CloudAccountSettings(
@@ -261,7 +278,9 @@ class PreferencesScreen extends HookWidget {
       onVaultSelected: showVault,
       onCloudAttachments: () => show(SettingsPage.cloudAttachments),
     ),
-    SettingsPage.cloudAttachments => const CloudAttachmentsSettings(),
+    SettingsPage.cloudAttachments => CloudAttachmentsSettings(
+      onEntrySelected: showEntry,
+    ),
     SettingsPage.help => const HelpSettings(),
   };
 }
