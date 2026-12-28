@@ -18,6 +18,7 @@ class MainFlutterWindow: NSWindow {
       registerChromePreview(registry: flutterViewController)
     }
     #endif
+    LinkReceiver.register(with: flutterViewController.registrar(forPlugin: "LinkReceiver"))
 
     super.awakeFromNib()
   }

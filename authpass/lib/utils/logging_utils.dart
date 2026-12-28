@@ -36,7 +36,9 @@ class LoggingUtils {
 
   void setupLogging({bool fromMainIsolate = false}) {
     Logger.root.level = Level.ALL;
-    PrintAppender().attachToLogger(Logger.root);
+    PrintAppender(
+      formatter: ConsoleLogFormatter(PrintAppender().formatter),
+    ).attachToLogger(Logger.root);
     if (kIsWeb) {
       return;
     }
@@ -173,6 +175,32 @@ extension on MacOsDeviceInfo {
     'model': model,
     'osRelease': osRelease,
   };
+}
+
+/// The console shows everything except the links which open AuthPass.
+///
+/// `file_picker_writable` logs them, and at the end of a sign-in they contain
+/// a code.
+@visibleForTesting
+class ConsoleLogFormatter extends LogRecordFormatter {
+  const ConsoleLogFormatter(this._formatter);
+
+  final LogRecordFormatter _formatter;
+
+  @NonNls
+  @override
+  StringBuffer formatToStringBuffer(LogRecord rec, StringBuffer sb) {
+    if (rec.loggerName != 'file_picker_writable') {
+      return _formatter.formatToStringBuffer(rec, sb);
+    }
+    return sb..write(
+      _formatter.format(rec).replaceAll(_link, 'handleUri <private>'),
+    );
+  }
+
+  /// Not what resets the color at the end of the line.
+  @NonNls
+  static final _link = RegExp(r'handleUri[^\x1B\n]*');
 }
 
 class StringBufferWrapper with ChangeNotifier {

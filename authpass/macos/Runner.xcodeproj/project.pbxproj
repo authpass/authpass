@@ -33,6 +33,7 @@
 		33CC10F62044A3C60003C045 /* MainMenu.xib in Resources */ = {isa = PBXBuildFile; fileRef = 33CC10F42044A3C60003C045 /* MainMenu.xib */; };
 		33CC11132044BFA00003C045 /* MainFlutterWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CC11122044BFA00003C045 /* MainFlutterWindow.swift */; };
 		36D1F0A643E90B691280230D /* PeerCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD3F5A2F12AC4A0390D87991 /* PeerCheck.swift */; };
+		A1C7E04D5B2F4E6893D0F1A2 /* LinkReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2D8F15E6C3A4F7904E1A2B3 /* LinkReceiver.swift */; };
 		44B8D0721B5FE9DC8EA8DA21 /* PasskeyListener.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D9B44FB875BA02921BF6462 /* PasskeyListener.swift */; };
 		4DA5894252C09DD953317F6E /* NewPasskeyModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57A6C6AA735A90F011749139 /* NewPasskeyModel.swift */; };
 		56732DC8D6CAC1EFD47252AB /* SecureConversation.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF9D988535F10AAC48BE609E /* SecureConversation.swift */; };
@@ -133,6 +134,7 @@
 		632B85EDF1ACB1806E50B6CD /* embed_dart.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = embed_dart.sh; sourceTree = "<group>"; };
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+		B2D8F15E6C3A4F7904E1A2B3 /* LinkReceiver.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LinkReceiver.swift; sourceTree = "<group>"; };
 		7D9B44FB875BA02921BF6462 /* PasskeyListener.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PasskeyListener.swift; sourceTree = "<group>"; };
 		92E1D0DDDCB872E9DEB848AB /* TouchIDPresence.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TouchIDPresence.swift; sourceTree = "<group>"; };
 		940BCA0E9F07BB57F0E558CE /* AppConnection.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppConnection.swift; sourceTree = "<group>"; };
@@ -255,6 +257,7 @@
 				33CC11242044D66E0003C045 /* Resources */,
 				33BA886A226E78AF003329D5 /* Configs */,
 				17BEE38407157A66A3948B27 /* AutofillIdentityChannel.swift */,
+				B2D8F15E6C3A4F7904E1A2B3 /* LinkReceiver.swift */,
 				7D9B44FB875BA02921BF6462 /* PasskeyListener.swift */,
 				D7C34EB52E7705056FC69719 /* LocalSocket.swift */,
 				E31FEFB303FFF8E242C44C50 /* PeerCheck.swift */,
@@ -563,6 +566,7 @@
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 				191C86471980041E365823B2 /* AutofillIdentityChannel.swift in Sources */,
+				A1C7E04D5B2F4E6893D0F1A2 /* LinkReceiver.swift in Sources */,
 				44B8D0721B5FE9DC8EA8DA21 /* PasskeyListener.swift in Sources */,
 				7B4A013D0FB81D3EBECAC3A2 /* LocalSocket.swift in Sources */,
 				673071CCFB10C66179F0E156 /* PeerCheck.swift in Sources */,
