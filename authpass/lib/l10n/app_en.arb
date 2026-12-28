@@ -1581,6 +1581,18 @@
   "@saveLoginUpdate": {
     "description": "Button in the Android window that saves a login. It replaces the password of the entry shown above."
   },
+  "saveLoginUndone": "Undone",
+  "@saveLoginUndone": {
+    "description": "Android window after somebody saved a login or updated its password, and then took that back."
+  },
+  "saveLoginUndoFailed": "AuthPass couldn’t undo this. Check this login in your vault.",
+  "@saveLoginUndoFailed": {
+    "description": "Android window after a login was saved, when taking that back failed. It can have worked although an error was reported. Below are the title, username and vault of the login."
+  },
+  "saveLoginUndoChanged": "This login was changed meanwhile, so AuthPass left it as it is.",
+  "@saveLoginUndoChanged": {
+    "description": "Like saveLoginUndoFailed, if somebody changed the login after it was saved, for example on another device."
+  },
   "saveLoginNoUsername": "AuthPass found no username. Without one, it can’t suggest this login in forms that ask for one.",
   "@saveLoginNoUsername": {
     "description": "Android window above a field for the username. The login is saved without it if the user chooses saveLoginWithout."

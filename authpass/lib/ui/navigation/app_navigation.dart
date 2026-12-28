@@ -349,11 +349,14 @@ class AppNavigation extends ChangeNotifier {
   }
 
   KdbxEntry? _entryToOpen;
+  KdbxEntry? _entryToEdit;
 
-  /// Leads to the entries, where the list opens [entry].
-  void showEntry(KdbxEntry entry) {
+  /// Leads to the entries, where the list opens [entry], or its form to [edit]
+  /// it.
+  void showEntry(KdbxEntry entry, {bool edit = false}) {
     _section = AppSection.entries;
     _entryToOpen = entry;
+    _entryToEdit = edit ? entry : null;
     notifyListeners();
   }
 
@@ -362,6 +365,13 @@ class AppNavigation extends ChangeNotifier {
     final entry = _entryToOpen;
     _entryToOpen = null;
     return entry;
+  }
+
+  /// Whether [entry] should open with its form, once.
+  bool takeEditing(KdbxEntry entry) {
+    final edit = _entryToEdit == entry;
+    _entryToEdit = null;
+    return edit;
   }
 
   bool get canGoBack => _section != AppSection.entries || _history.isNotEmpty;

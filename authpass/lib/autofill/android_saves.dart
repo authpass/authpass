@@ -2,6 +2,7 @@ import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/autofill/login_writer.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:kdbx/kdbx.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 /// Answers the native window that saves a login which somebody typed into an app
@@ -21,8 +22,13 @@ class AndroidLoginSaves {
   final bool loadFirst;
 
   /// The last one for each login, by the random id of the save. It knows the
-  /// entries which the window shows. If it is gone, the user is asked again.
+  /// entries which the window shows, and what Undo needs. If it is gone, the user
+  /// is asked again, and nothing can be undone.
   final _writers = <String, LoginWriter>{};
+
+  /// Changes when all of them are forgotten. One which is still busy then must
+  /// not come back.
+  int _forgotten = 0;
 
   @NonNls
   Future<Map<String, Object>> handle(
@@ -32,8 +38,11 @@ class AndroidLoginSaves {
   ) async {
     try {
       final id = args['save'] as String?;
-      final asked = method == 'loginUpdate' ? _writers.remove(id) : null;
-      final writer = asked ?? LoginWriter(_bloc);
+      final forgotten = _forgotten;
+      final last = const {'loginUpdate', 'loginUndo'}.contains(method)
+          ? _writers.remove(id)
+          : null;
+      final writer = last ?? LoginWriter(_bloc);
       final answer = switch (method) {
         'loginCheck' => await _check(
           writer,
@@ -50,10 +59,16 @@ class AndroidLoginSaves {
           await writer.update(_typed(args), handle: args['handle'] as String),
           loc,
         ),
+        'loginUndo' => _undone(await writer.undo(), loc, writer),
         // Only the texts, when the native side already knows what is wrong.
         _ => const <String, Object>{},
       };
-      if (id != null && answer['outcome'] == 'known') {
+      final outcome = answer['outcome'];
+      if (id != null &&
+          forgotten == _forgotten &&
+          (outcome == 'known' ||
+              outcome == 'saved' ||
+              last != null && outcome == 'failed')) {
         _writers[id] = writer;
       }
       return {...answer, 'texts': texts(loc)};
@@ -62,6 +77,19 @@ class AndroidLoginSaves {
       return {..._failed(SavedEntryProblem.failed, loc), 'texts': texts(loc)};
     }
   }
+
+  /// The window for a save closed. Without an [id], all vaults did.
+  void forget([String? id]) {
+    if (id == null) {
+      _forgotten++;
+      _writers.clear();
+    } else {
+      _writers.remove(id);
+    }
+  }
+
+  /// What the save with this [id] has stored, if its vault is still open.
+  KdbxEntry? savedEntry(String? id) => _writers[id]?.savedEntry;
 
   @NonNls
   static TypedLogin _typed(Map<String, dynamic> args) => TypedLogin(
@@ -112,7 +140,10 @@ class AndroidLoginSaves {
     LoginAnswer answer,
     AppLocalizations loc,
   ) => switch (answer) {
-    LoginIsSaved() => {'outcome': 'saved'},
+    LoginIsSaved(:final entry) => {
+      'outcome': 'saved',
+      'account': _account(entry),
+    },
     LoginIsSame() => {'outcome': 'same', 'message': loc.saveLoginSame},
     // Without a username it can be another account, so this is still known.
     LoginIsKnown(:final problem?) => {
@@ -124,12 +155,7 @@ class AndroidLoginSaves {
       'accounts': [
         // The others can't be changed now.
         for (final entry in entries.where((e) => e.problem == null)) ...[
-          {
-            'handle': entry.handle,
-            'title': entry.title,
-            'username': entry.username,
-            'vault': {'id': entry.vaultId, 'name': entry.vault},
-          },
+          _account(entry),
         ],
       ],
     },
@@ -140,6 +166,38 @@ class AndroidLoginSaves {
     LoginFailed(:final problem) => _failed(problem, loc),
     // The entry to update was deleted. The window checks again, see [_check].
     LoginIsNew() => {'outcome': 'new'},
+  };
+
+  @NonNls
+  static Map<String, Object> _account(KnownLogin entry) => {
+    'handle': entry.handle,
+    'title': entry.title,
+    'username': entry.username,
+    'vault': {'id': entry.vaultId, 'name': entry.vault},
+  };
+
+  /// The window has its own text if there is no message.
+  @NonNls
+  static Map<String, Object> _undone(
+    SavedEntryProblem? problem,
+    AppLocalizations loc,
+    LoginWriter writer,
+  ) => switch (problem) {
+    null => {'outcome': 'undone'},
+    // Then the window may not show the entry any more, and can't try again.
+    _ when !writer.canUndo => {'outcome': 'closed'},
+    SavedEntryProblem.failed => {'outcome': 'failed'},
+    SavedEntryProblem.changed => {
+      'outcome': 'changed',
+      'message': loc.saveLoginUndoChanged,
+    },
+    // The reason alone would sound as if saving had failed.
+    _ => switch (_failed(problem, loc)) {
+      final failed => {
+        ...failed,
+        'message': '${loc.saveLoginUndoFailed}\n\n${failed['message']}',
+      },
+    },
   };
 
   @NonNls
@@ -187,6 +245,10 @@ class AndroidLoginSaves {
     'known': loc.saveLoginKnown,
     'several': loc.saveLoginKnownSeveral,
     'update': loc.saveLoginUpdate,
+    'undo': loc.undoButtonLabel,
+    'edit': loc.editAction,
+    'undone': loc.saveLoginUndone,
+    'undo_failed': loc.saveLoginUndoFailed,
     'entry': loc.fieldTitle,
     'place': loc.entryVault,
     'website': loc.fieldWebsite,
