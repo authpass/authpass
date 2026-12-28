@@ -182,6 +182,29 @@ void main() {
         expect(await provider.loadSavedAuth(), isTrue);
       });
 
+      test('deletes only its own credentials on logout', () async {
+        final provider = create(env, helper);
+        await helper.saveCredentials(provider.id, json.encode(valid));
+        await helper.saveCredentials('another-storage', 'kept');
+        expect(await provider.loadSavedAuth(), isTrue);
+
+        final done = provider.logout();
+        // The page rebuilds without waiting.
+        expect(provider.isAuthenticated, isFalse);
+        await done;
+
+        expect(json.decode(secureStorage[credentialsStore]!), {
+          'another-storage': 'kept',
+        });
+        expect(await provider.loadSavedAuth(), isFalse);
+        expect(await create(env, helper).loadSavedAuth(), isFalse);
+        // An open vault asks to sign in again.
+        expect(
+          await openFileErrorText(provider),
+          contains('No access to ${provider.displayName}'),
+        );
+      });
+
       test('ignores stored credentials which are not a string', () async {
         final provider = create(env, helper);
         secureStorage[credentialsStore] = json.encode({provider.id: valid});
