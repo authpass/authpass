@@ -6977,6 +6977,78 @@
       }
     }
   },
+  "cloudVaultsLoading": "Looking for your vaults",
+  "@cloudVaultsLoading": {
+    "description": "Title of a page with a turning circle, right after signing in to AuthPass Cloud to open a vault."
+  },
+  "cloudVaultsTitle": "{count, plural, =1{Your vault} other{Which vault?}}",
+  "@cloudVaultsTitle": {
+    "description": "Title of the page with the vaults in AuthPass Cloud. A tap on one opens it. Below it is the email address of the account.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudVaultChangedToday": "Changed today, {time}",
+  "@cloudVaultChangedToday": {
+    "description": "Below the name of a vault on the page cloudVaultsTitle. The placeholder time is for example \"18:00\".",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudVaultChangedYesterday": "Changed yesterday",
+  "@cloudVaultChangedYesterday": {
+    "description": "Like cloudVaultChangedToday."
+  },
+  "cloudVaultChangedOn": "Changed on {date}",
+  "@cloudVaultChangedOn": {
+    "description": "Like cloudVaultChangedToday, for older ones. The placeholder date is for example \"Mar 3, 2026\".",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudVaultsNoneTitle": "There is no vault here",
+  "@cloudVaultsNoneTitle": {
+    "description": "Title of the page after signing in to AuthPass Cloud to open a vault, if the account has none. Often somebody took the wrong one of their email addresses."
+  },
+  "cloudVaultsNone": "AuthPass Cloud has nothing for {email}. Is the address right?",
+  "@cloudVaultsNone": {
+    "description": "On the page cloudVaultsNoneTitle.",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudVaultsNoneUnknown": "AuthPass Cloud has nothing for your email address. Is it the right one?",
+  "@cloudVaultsNoneUnknown": {
+    "description": "Like cloudVaultsNone, if AuthPass doesn’t know the address."
+  },
+  "cloudVaultsOtherAddress": "Use another address",
+  "@cloudVaultsOtherAddress": {
+    "description": "Button on the pages cloudVaultsNoneTitle and cloudVaultsTitle. Signs out of AuthPass Cloud, to sign in with another email address."
+  },
+  "cloudVaultsCreate": "Create a vault here",
+  "@cloudVaultsCreate": {
+    "description": "Button on the page cloudVaultsNoneTitle. The new vault is saved in AuthPass Cloud."
+  },
+  "cloudVaultsShared": "Open a shared vault",
+  "@cloudVaultsShared": {
+    "description": "In the menu of the page cloudVaultsTitle. Asks for the code which somebody got from the owner of the vault."
+  },
+  "cloudVaultsManage": "Share or delete vaults",
+  "@cloudVaultsManage": {
+    "description": "In the menu of the page cloudVaultsTitle. Opens a list where each vault has a menu for that."
+  },
+  "cloudVaultsFailed": "AuthPass Cloud doesn’t answer the way it should. Try again in a few minutes.",
+  "@cloudVaultsFailed": {
+    "description": "Below placeFailedTitle, if AuthPass couldn’t get the list of vaults although there is a connection. Above the button placeTryAgain."
+  },
   "placeSaving": "Your vault is on its way",
   "@placeSaving": {
     "description": "Title of a page while the vault is being saved in another place."
