@@ -637,8 +637,8 @@ untested.
 
 Steps 3 and 4 are built. See [what is untested](#built).
 Step 5 is built, too, and off until somebody turns it on. Its
-[pull requests](android-save-build.md) say what is tested. A real cloud file, a release
-build and TalkBack still have to be tried.
+[pull requests](android-save-build.md) say what is tested. A real cloud file and what
+TalkBack says still have to be checked.
 
 Of step 2, two cases are covered only by unit tests: a tap after ten minutes, and
 one after the screen was off.
