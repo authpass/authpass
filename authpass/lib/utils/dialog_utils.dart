@@ -10,6 +10,7 @@ import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
+import 'package:authpass/ui/screens/cloud/cloud_other_account.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
@@ -147,6 +148,13 @@ class DialogUtils {
     }
     if (error is CloudSignInRequiredException) {
       return await _signInToSave(context);
+    }
+    if (error is StorageOtherAccountException) {
+      return await CloudOtherAccountScreen.signIn(
+        context,
+        error.source,
+        isSaving: true,
+      );
     }
     if (error is StorageAccessRequiredException) {
       return await CloudStorageAuthentication.regainAccessTo(

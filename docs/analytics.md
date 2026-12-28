@@ -97,7 +97,7 @@ that steps are counted, and has a button to turn it off.
 | secondPlace | Suggestion to keep the vault in the cloud, too |
 | placeChoice | The page which offers AuthPass Cloud for that |
 | cloudEmail | Entering the email address for AuthPass Cloud |
-| cloudLink | Waiting until the link in the email is opened |
+| cloudLink | Typing the code from the email, or opening its link. `failed` is a code which didn't sign in |
 | placeExists | AuthPass Cloud already has a vault. `done` opens that one, `cloud` keeps both |
 | placeSaved | Has no `seen`. The vault was saved in the second place |
 | paper | Suggestion to have the master password on paper |
@@ -117,7 +117,7 @@ that steps are counted, and has a button to turn it off.
 | cloud, other | Chose AuthPass Cloud or something else, or saved the vault there |
 | copy | Only saved a copy |
 | printed | Printed the sheet. `done` is when the password is on it |
-| failed | Sending the link, saving or printing didn't work, or the password typed from memory was wrong |
+| failed | Sending the email, the code from it, saving or printing didn't work, or the password typed from memory was wrong |
 | never | Does not want to practise any more |
 
 To see where people leave, compare `seen` with `done` for each step, and
@@ -133,7 +133,7 @@ password at least once when it was time, on that page or to unlock.
 For AuthPass Cloud, the way is `newVaultPlace` cloud, or later
 `placeChoice` cloud, then `cloudEmail` done,
 `cloudLink` done and `placeSaved` cloud. On `cloudEmail`, `done` means that the
-link was sent. On `cloudLink`, it means that it was opened, and `changed` that
+email was sent. On `cloudLink`, it means that somebody signed in, and `changed` that
 somebody went back for another address. The address is never part of an event.
 
 The profile keeps the name of the last step until the

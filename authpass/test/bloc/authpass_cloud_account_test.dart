@@ -40,6 +40,9 @@ void main() {
   late String? storedToken;
   late String? storedAddress;
   late bool addressFails;
+
+  /// The keys which the server still has to hear about.
+  late String? storedEnded;
   late bool deleteFails;
   late bool writeFails;
   late List<http.Request> requests;
@@ -50,6 +53,7 @@ void main() {
   setUp(() {
     requests = [];
     storedAddress = null;
+    storedEnded = null;
     addressFails = false;
     responses = {};
     server = null;
@@ -71,6 +75,20 @@ void main() {
             return null;
           case 'delete':
             storedAddress = null;
+            return true;
+        }
+      }
+      if (arguments is Map &&
+          call.method != 'init' &&
+          '${arguments['name']}'.endsWith('AuthPassCloudEnded')) {
+        switch (call.method) {
+          case 'read':
+            return storedEnded;
+          case 'write':
+            storedEnded = arguments['content'] as String;
+            return null;
+          case 'delete':
+            storedEnded = null;
             return true;
         }
       }
@@ -157,6 +175,108 @@ void main() {
       logs.map((record) => '${record.message} ${record.error}'),
       everyElement(isNot(contains(_email))),
     );
+  });
+
+  group('signing out', () {
+    const signOutPath = '/user/device/signout';
+    Iterable<http.Request> signOuts() =>
+        requests.where((request) => request.url.path == signOutPath);
+
+    test('counts at the server, too', () async {
+      storedToken = token(confirmed: true);
+      responses = {signOutPath: http.Response('', 200)};
+      await withBloc((bloc) async {
+        await bloc.client;
+        await bloc.clearToken();
+        await pumpEventQueue();
+        final request = signOuts().single;
+        expect(request.headers['authorization'], 'Bearer synthetic');
+        // Without ids it is this device.
+        expect(json.decode(request.body), isEmpty);
+        expect(storedEnded, isNull);
+      });
+    });
+
+    for (final (name, answer) in <(String, FutureOr<http.Response> Function())>[
+      ('without a connection', () => throw http.ClientException('synthetic')),
+      ('while the server has a problem', () => http.Response('', 500)),
+    ]) {
+      test('counts later $name', () async {
+        storedToken = token(confirmed: true);
+        server = (request) => request.url.path == signOutPath
+            ? answer() as http.Response
+            : http.Response('', 500);
+        await withBloc((bloc) async {
+          await bloc.client;
+          await bloc.clearToken();
+          await pumpEventQueue();
+          expect(bloc.tokenStatus, TokenStatus.none);
+          expect(storedToken, isNull);
+          expect(signOuts(), hasLength(1));
+          expect(json.decode(storedEnded!), ['synthetic']);
+        });
+        // The next start.
+        requests.clear();
+        server = (_) => http.Response('', 200);
+        await withBloc((bloc) async {
+          await pumpEventQueue();
+          expect(signOuts(), hasLength(1));
+          expect(storedEnded, isNull);
+          expect(bloc.tokenStatus, TokenStatus.none);
+        });
+      });
+    }
+
+    for (final status in [401, 404]) {
+      test('is over if the server answers with $status', () async {
+        storedToken = token(confirmed: true);
+        responses = {signOutPath: http.Response('', status)};
+        await withBloc((bloc) async {
+          await bloc.client;
+          await bloc.clearToken();
+          await pumpEventQueue();
+          expect(signOuts(), hasLength(1));
+          expect(storedEnded, isNull);
+        });
+      });
+    }
+
+    test('one which fails does not hold up the others', () async {
+      storedToken = null;
+      storedEnded = json.encode(['first', 'second']);
+      server = (request) => http.Response(
+        '',
+        request.headers['authorization'] == 'Bearer first' ? 500 : 200,
+      );
+      await withBloc((bloc) async {
+        await pumpEventQueue();
+        expect(signOuts(), hasLength(2));
+        expect(json.decode(storedEnded!), ['first']);
+      });
+    });
+
+    test('does not happen at the server if it fails here', () async {
+      storedToken = token(confirmed: true);
+      deleteFails = true;
+      await withBloc((bloc) async {
+        await bloc.loadAccountEmail();
+        await expectLater(bloc.clearToken(), throwsA(anything));
+        await pumpEventQueue();
+        expect(bloc.tokenStatus, TokenStatus.confirmed);
+        expect(signOuts(), isEmpty);
+        expect(storedEnded, isNull);
+      });
+    });
+
+    test('ignores what it can not read', () async {
+      storedToken = null;
+      storedEnded = 'broken';
+      await withBloc((bloc) async {
+        await pumpEventQueue();
+        expect(bloc.tokenStatus, TokenStatus.none);
+        expect(signOuts(), isEmpty);
+      });
+    });
   });
 
   test('remembers the address after signing out', () async {
@@ -620,6 +740,8 @@ void main() {
       confirmed = {'synthetic'};
       sent = 0;
       server = (request) => switch (request.url.path) {
+        // From before there were codes.
+        '/user/signin' => http.Response('', 404),
         '/user/register' => ok({
           'userUuid': '00000000-0000-4000-8000-000000000001',
           'authToken': 'new ${++sent}'.replaceAll(' ', '-'),
@@ -738,8 +860,35 @@ void main() {
       await withBloc((bloc) async {
         expect(await bloc.loadAccountEmail(), 'synthetic@example.com');
         confirmed.add('new-1');
+        requests.clear();
         expect(await bloc.checkConfirmed(), isTrue);
         expect(await bloc.loadAccountEmail(), 'new-1@example.com');
+        await pumpEventQueue();
+        // Or else this device would be there twice.
+        final ended = requests.where(
+          (request) => request.url.path == '/user/device/signout',
+        );
+        expect(ended.map(keyOf), ['synthetic']);
+      });
+    });
+
+    test('keeps the old key if the new one can not be stored', () async {
+      storedToken = token(confirmed: true);
+      await withBloc((bloc) async {
+        await bloc.loadAccountEmail();
+        await bloc.authenticate(_email);
+        confirmed.add('new-1');
+        writeFails = true;
+        requests.clear();
+        expect(await bloc.checkConfirmed(), isTrue);
+        await pumpEventQueue();
+        // The next start finds it again.
+        expect(
+          requests.where(
+            (request) => request.url.path == '/user/device/signout',
+          ),
+          isEmpty,
+        );
       });
     });
 

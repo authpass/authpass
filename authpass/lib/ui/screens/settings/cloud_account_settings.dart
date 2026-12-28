@@ -15,6 +15,7 @@ import 'package:authpass/ui/screens/cloud/cloud_vault.dart';
 import 'package:authpass/ui/screens/mail/mail_actions.dart';
 import 'package:authpass/ui/screens/mail/mail_overview.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/screens/settings/cloud_devices_settings.dart';
 import 'package:authpass/ui/widgets/cloud_address.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:authpass/utils/constants.dart';
@@ -26,13 +27,14 @@ import 'package:provider/provider.dart';
 
 final _logger = Logger('cloud_account_settings');
 
-/// The account at AuthPass Cloud: its address, vaults, attachments and mail,
-/// signing out and deleting it.
+/// The account at AuthPass Cloud: its address, vaults, attachments, mail and
+/// devices, signing out and deleting it.
 class CloudAccountSettings extends StatefulWidget {
   const CloudAccountSettings({
     super.key,
     required this.onVaultSelected,
     required this.onAttachments,
+    required this.onDevices,
     this.onMail,
   });
 
@@ -41,6 +43,9 @@ class CloudAccountSettings extends StatefulWidget {
 
   /// Leads to the attachments in AuthPass Cloud.
   final VoidCallback onAttachments;
+
+  /// Leads to the devices which are signed in.
+  final VoidCallback onDevices;
 
   /// Leads to the mail. Null if there is no way from here.
   final VoidCallback? onMail;
@@ -64,6 +69,9 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
   /// Null until they are loaded once.
   List<CloudVault>? _vaults;
   Object? _error;
+
+  /// Null until they are loaded once. Without them there is still their page.
+  CloudDevices? _devices;
 
   /// Counts up, so that only the last answer counts, and none after signing
   /// out.
@@ -100,6 +108,7 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
     _isSignedIn = isSignedIn;
     _loads++;
     _vaults = null;
+    _devices = null;
     _error = null;
     _status = isSignedIn ? _bloc.cloudStatus : null;
     if (isSignedIn) {
@@ -120,6 +129,7 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
     if (provider == null) {
       return;
     }
+    unawaited(_loadDevices(provider, load));
     try {
       final files = await provider.listVaults();
       if (mounted && load == _loads) {
@@ -143,6 +153,17 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
       if (error is CloudSignInRequiredException) {
         await _forgetSignIn();
       }
+    }
+  }
+
+  Future<void> _loadDevices(AuthPassCloudProvider provider, int load) async {
+    try {
+      final devices = CloudDevices(await provider.listDevices());
+      if (mounted && load == _loads) {
+        setState(() => _devices = devices);
+      }
+    } catch (error) {
+      _logger.info('Unable to list the devices. ${error.runtimeType}');
     }
   }
 
@@ -236,6 +257,15 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings>
               );
             },
           ),
+        ),
+        ListTile(
+          leading: const Icon(AppIcons.devices),
+          title: Text(loc.cloudDevicesTitle),
+          subtitle: switch (_devices) {
+            final devices? => Text(devices.summary(loc)),
+            null => null,
+          },
+          onTap: widget.onDevices,
         ),
         const Divider(),
         ListTile(

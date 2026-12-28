@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/cloud_code.dart';
 import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
@@ -119,6 +120,24 @@ class FakeMailCloud extends Fake
 
   @override
   DateTime? get tokenCreatedAt => null;
+
+  /// Null like a server which only sends links.
+  @override
+  WaitingCloudCode? waitingCode;
+
+  final _linkHandlers = <bool Function(CloudSignInLink link)>[];
+
+  @override
+  void addLinkHandler(bool Function(CloudSignInLink link) handler) =>
+      _linkHandlers.add(handler);
+
+  @override
+  void removeLinkHandler(bool Function(CloudSignInLink link) handler) =>
+      _linkHandlers.remove(handler);
+
+  @override
+  bool handOver(CloudSignInLink link) =>
+      _linkHandlers.reversed.toList().any((handler) => handler(link));
 
   @override
   final BehaviorSubject<EmailMessageList> messageList = BehaviorSubject.seeded(

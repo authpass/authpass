@@ -38,7 +38,10 @@ class _Account extends FakeMailCloud {
       throw error;
     }
     sentTo.add(email);
-    tokenStatus = TokenStatus.created;
+    // Whoever is signed in stays so.
+    if (tokenStatus != TokenStatus.confirmed) {
+      tokenStatus = TokenStatus.created;
+    }
     tokenCreatedAt = clock.now();
     notifyListeners();
   }
@@ -56,8 +59,12 @@ class _Account extends FakeMailCloud {
     return linkWasOpened;
   }
 
+  @override
+  Object? signInMarker;
+
   void confirm() {
     tokenStatus = TokenStatus.confirmed;
+    signInMarker = Object();
     notifyListeners();
   }
 
@@ -87,6 +94,8 @@ void main() {
   Future<void> show(
     WidgetTester tester, {
     Size size = const Size(400, 900),
+    bool replaces = false,
+    String? email,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -103,7 +112,9 @@ void main() {
           onPressed: () async => results.add(
             await Navigator.of(
               context,
-            ).push<bool?>(AuthPassCloudAuthScreen.route()),
+            ).push<bool?>(
+              AuthPassCloudAuthScreen.route(replaces: replaces, email: email),
+            ),
           ),
           child: const Text('Sign in'),
         ),
@@ -425,6 +436,25 @@ void main() {
   testAt('closes if somebody signed in elsewhere', (tester) async {
     await show(tester);
     account.confirm();
+    await tester.pumpAndSettle();
+    expect(results, [true]);
+  });
+
+  testAt('waits for another account if somebody is signed in', (tester) async {
+    account.confirm();
+    await show(tester, replaces: true, email: 'sam@example.org');
+    expect(find.widgetWithText(TextFormField, 'sam@example.org'), findsOne);
+    await tester.tap(find.text(loc.cloudEmailSend));
+    await pass(tester, const Duration(seconds: 4));
+    expect(account.sentTo, ['sam@example.org']);
+    expect(find.text(loc.cloudLinkTitle), findsOneWidget);
+    // Something else about the account from before.
+    account.notifyListeners();
+    await pass(tester, const Duration(seconds: 4));
+    expect(results, isEmpty);
+
+    account.linkWasOpened = true;
+    await pass(tester, const Duration(seconds: 4));
     await tester.pumpAndSettle();
     expect(results, [true]);
   });

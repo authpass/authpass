@@ -2,8 +2,11 @@ import 'dart:async';
 
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/cloud_code.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/day_and_time.dart';
+import 'package:authpass/ui/screens/cloud/cloud_no_email.dart';
+import 'package:authpass/ui/widgets/code_field.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
@@ -21,8 +24,9 @@ final _logger = Logger('cloud_sign_in');
 
 enum _Page { email, link, tooMany }
 
-/// The pages for signing in to AuthPass Cloud: the address, and waiting for the
-/// link in the email to be opened. Fills the whole page.
+/// The pages for signing in to AuthPass Cloud: the address, and the code from
+/// the email, whose link does the same. A server which doesn't know codes only
+/// sends a link, and the page waits until it was opened. Fills the whole page.
 class CloudSignIn extends StatefulWidget {
   const CloudSignIn({
     super.key,
@@ -33,6 +37,8 @@ class CloudSignIn extends StatefulWidget {
     this.onStep,
     this.resumes = true,
     this.fillsIn = true,
+    this.email,
+    this.replaces = false,
     this.keyParts = KeyLogo.allParts,
   });
 
@@ -45,19 +51,26 @@ class CloudSignIn extends StatefulWidget {
   /// Somebody gives up for now.
   final VoidCallback onClose;
 
-  /// Called each time a link was sent.
+  /// Called each time an email was sent.
   final Future<void> Function()? onSent;
 
   /// For counting the steps of the onboarding. Whoever is around this counts
   /// going back, from the last step with [OnboardingOutcome.seen].
   final void Function(OnboardingStep step, OnboardingOutcome outcome)? onStep;
 
-  /// Whether it goes on with a link which was sent before. Otherwise that one
+  /// Whether it goes on with an email which was sent before. Otherwise that one
   /// can be for something else.
   final bool resumes;
 
   /// Whether it starts with the address from the last time.
   final bool fillsIn;
+
+  /// What it starts with instead of the address from the last time.
+  final String? email;
+
+  /// Whether somebody is signed in, but wants to use another account. They stay
+  /// signed in until the code or the link of the new one was used.
+  final bool replaces;
 
   /// See [SetupScaffold.keyParts].
   final Set<KeyPart> keyParts;
@@ -79,10 +92,13 @@ class _CloudSignInState extends State<CloudSignIn>
   /// A connection can die while AuthPass is in the background, and then never
   /// answers.
   static const _checkTimeout = Duration(seconds: 10);
+  static const _codeTimeout = Duration(seconds: 30);
 
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _emailFocus = FocusNode();
+  final _codeText = TextEditingController();
+  final _codeFocus = FocusNode();
 
   late final Analytics _analytics;
   late final AuthPassCloudBloc _bloc;
@@ -92,11 +108,26 @@ class _CloudSignInState extends State<CloudSignIn>
   bool _isChecking = false;
   bool _isSignedIn = false;
 
+  /// The sign-in which is there already, with [CloudSignIn.replaces].
+  Object? _replaced;
+
   /// When the last link was sent, and where to. The address is not known any
   /// more after a restart.
   DateTime? _sentAt;
   String? _sentTo;
   bool _wasSentAgain = false;
+
+  /// What [_Page.link] waits for. Null if the server only sent a link.
+  WaitingCloudCode? _code;
+
+  /// Why the last code didn't sign in.
+  Object? _codeError;
+
+  /// Trying it again would only use up a try.
+  String? _refusedCode;
+
+  /// Whether a code is being checked.
+  bool _isTrying = false;
 
   /// Why the last email was not sent.
   Object? _error;
@@ -113,7 +144,12 @@ class _CloudSignInState extends State<CloudSignIn>
     WidgetsBinding.instance.addObserver(this);
     _analytics = context.read<Analytics>();
     _bloc = context.read<AuthPassCloudBloc>();
-    _bloc.addListener(_tokenChanged);
+    _bloc
+      ..addListener(_tokenChanged)
+      ..addLinkHandler(_takeLink);
+    if (widget.replaces) {
+      _replaced = _bloc.signInMarker;
+    }
     final isWaiting =
         widget.resumes && _bloc.tokenStatus == TokenStatus.created;
     // The system can close AuthPass while somebody reads their email.
@@ -123,7 +159,7 @@ class _CloudSignInState extends State<CloudSignIn>
     }
     _pageSeen();
     // Not while the page is being created.
-    if (_bloc.tokenStatus == TokenStatus.confirmed) {
+    if (_isConfirmed) {
       scheduleMicrotask(_signedIn);
     } else if (isWaiting && _page == _Page.email) {
       // The link has run out, but it can have been opened in time.
@@ -131,10 +167,14 @@ class _CloudSignInState extends State<CloudSignIn>
     }
   }
 
+  bool get _isConfirmed =>
+      _bloc.tokenStatus == TokenStatus.confirmed &&
+      (_replaced == null || !identical(_bloc.signInMarker, _replaced));
+
   /// Whoever was signed in before probably uses the same address again. It is
   /// selected, so that typing replaces it.
   Future<void> _fillIn() async {
-    final email = await _bloc.loadLastEmail();
+    final email = widget.email ?? await _bloc.loadLastEmail();
     if (mounted && email != null && _email.text.isEmpty) {
       _email.value = TextEditingValue(
         text: email,
@@ -159,12 +199,17 @@ class _CloudSignInState extends State<CloudSignIn>
     }
   }
 
-  /// Returns whether the link which was sent before can still be opened.
+  /// Returns whether the email which was sent before still counts.
   bool _resume() {
+    final code = _bloc.waitingCode;
     final sentAt = _bloc.tokenCreatedAt;
-    if (sentAt == null || clock.now().difference(sentAt) >= _linkWorks) {
+    if (sentAt == null ||
+        (code?.hasRunOut ?? clock.now().difference(sentAt) >= _linkWorks)) {
       return false;
     }
+    _code = code;
+    _codeError = null;
+    _codeText.clear();
     _sentAt = sentAt;
     _sentTo = _bloc.pendingEmail;
     // For "Another address", which can be a small change.
@@ -174,7 +219,9 @@ class _CloudSignInState extends State<CloudSignIn>
 
   @override
   void dispose() {
-    _bloc.removeListener(_tokenChanged);
+    _bloc
+      ..removeListener(_tokenChanged)
+      ..removeLinkHandler(_takeLink);
     WidgetsBinding.instance.removeObserver(this);
     _checkTimer?.cancel();
     // Whoever counts the steps also counts going back, and can come back here.
@@ -183,6 +230,8 @@ class _CloudSignInState extends State<CloudSignIn>
     }
     _email.dispose();
     _emailFocus.dispose();
+    _codeText.dispose();
+    _codeFocus.dispose();
     super.dispose();
   }
 
@@ -195,8 +244,80 @@ class _CloudSignInState extends State<CloudSignIn>
   }
 
   void _tokenChanged() {
-    if (_bloc.tokenStatus == TokenStatus.confirmed) {
+    if (_isConfirmed) {
       _signedIn();
+    } else if (mounted && _page == _Page.link) {
+      if (_code case final code?) {
+        // Without a new one, somebody gave it up elsewhere.
+        setState(() => _code = _bloc.waitingCode ?? code.ended());
+      }
+    }
+  }
+
+  /// The link of the email was opened on this device.
+  bool _takeLink(CloudSignInLink link) {
+    if (!mounted || _page != _Page.link || link.id != _code?.linkId) {
+      return false;
+    }
+    _codeText.text = link.code;
+    _tryCode();
+    return true;
+  }
+
+  /// Without a tap, as soon as the last digit is there.
+  void _codeChanged(String code) {
+    if (_codeError != null) {
+      setState(() => _codeError = null);
+    }
+    if (code.length == _code?.length) {
+      _tryCode();
+    }
+  }
+
+  Future<void> _tryCode() async {
+    final code = _codeText.text;
+    if (_isTrying ||
+        _isSignedIn ||
+        code.length != _code?.length ||
+        code == _refusedCode) {
+      return;
+    }
+    setState(() {
+      _isTrying = true;
+      _codeError = null;
+    });
+    Object? failure;
+    try {
+      // After that this page closes, see [_tokenChanged].
+      await _bloc.signInWithCode(code).timeout(_codeTimeout);
+    } catch (error) {
+      // Without details, which can have the code.
+      _logger.info('Unable to use the code. ${error.runtimeType}');
+      failure = error;
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _isTrying = false;
+      _codeError = failure;
+      if (failure is CloudCodeRefusedException) {
+        _refusedCode = code;
+        if (failure.reason != CloudCodeRefusal.wrong) {
+          _code = _code?.ended();
+        }
+      } else {
+        _refusedCode = null;
+      }
+    });
+    if (failure != null && !_isSignedIn) {
+      widget.onStep?.call(OnboardingStep.cloudLink, OnboardingOutcome.failed);
+      // Typing starts again.
+      _codeText.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _codeText.text.length,
+      );
+      _codeFocus.requestFocus();
     }
   }
 
@@ -249,17 +370,23 @@ class _CloudSignInState extends State<CloudSignIn>
     null => false,
   };
 
-  bool get _hasRunOut => _isSentSince(_linkWorks);
+  bool get _hasRunOut => _code?.hasRunOut ?? _isSentSince(_linkWorks);
 
   Future<void> _check() async {
     if (!mounted || _isChecking || _isSignedIn) {
+      return;
+    }
+    if (_page == _Page.link && _code != null) {
+      // Only somebody here can use the code. But it can have run out.
+      setState(() {});
       return;
     }
     // Checks once more after that, for a link which was opened just in time.
     final isLast = _page == _Page.link && _hasRunOut;
     _isChecking = true;
     try {
-      if (await _bloc.checkConfirmed().timeout(_checkTimeout)) {
+      final isConfirmed = await _bloc.checkConfirmed().timeout(_checkTimeout);
+      if (isConfirmed && (_replaced == null || _isConfirmed)) {
         _signedIn();
       } else if (isLast) {
         _checkTimer?.cancel();
@@ -282,6 +409,12 @@ class _CloudSignInState extends State<CloudSignIn>
       await _bloc.authenticate(email);
       _analytics.events.trackCloudAuth(CloudAuthAction.authSend);
       _error = null;
+      _codeError = null;
+      _refusedCode = null;
+      if (mounted) {
+        _codeText.clear();
+      }
+      _code = _bloc.waitingCode;
       _sentAt = clock.now();
       _sentTo = email;
       await widget.onSent?.call();
@@ -289,7 +422,7 @@ class _CloudSignInState extends State<CloudSignIn>
     } catch (error, stackTrace) {
       // Without details, which can have the address.
       _logger.warning(
-        'Unable to send the link. ${error.runtimeType}',
+        'Unable to send the email. ${error.runtimeType}',
         null,
         stackTrace,
       );
@@ -362,10 +495,11 @@ class _CloudSignInState extends State<CloudSignIn>
       await _bloc.cancelSignIn();
     } catch (error) {
       // The next link replaces it anyway.
-      _logger.warning('Unable to forget the link. ${error.runtimeType}');
+      _logger.warning('Unable to forget the email. ${error.runtimeType}');
     }
     if (mounted) {
       _error = null;
+      _code = null;
       _show(_Page.email);
     }
   });
@@ -392,7 +526,10 @@ class _CloudSignInState extends State<CloudSignIn>
     final loc = AppLocalizations.of(context);
     return switch (_page) {
       _Page.email => _emailPage(loc),
-      _Page.link => _linkPage(loc),
+      _Page.link => switch (_code) {
+        final code? => _codePage(loc, code),
+        null => _linkPage(loc),
+      },
       _Page.tooMany => _tooManyPage(loc),
     };
   }
@@ -487,18 +624,150 @@ class _CloudSignInState extends State<CloudSignIn>
     ],
   );
 
+  /// Why the last email was not sent again.
+  String? _sendProblem(AppLocalizations loc) => switch (_tooMany) {
+    final tooMany? => [
+      loc.cloudTooManyTitle,
+      _tryAgain(loc, tooMany),
+    ].join(CharConstants.newLine),
+    null => _problem(loc),
+  };
+
+  String? _codeProblem(AppLocalizations loc, WaitingCloudCode code) {
+    final error = _codeError;
+    if (error is CloudCodeRefusedException) {
+      return switch (error.reason) {
+        CloudCodeRefusal.wrong => loc.cloudCodeWrong(error.triesLeft),
+        CloudCodeRefusal.expired => loc.cloudCodeRanOut,
+        CloudCodeRefusal.ended => loc.cloudCodeEnded,
+      };
+    }
+    return code.hasRunOut
+        ? loc.cloudCodeRanOut
+        : error == null
+        ? null
+        : loc.cloudCodeFailed;
+  }
+
+  Widget _codePage(AppLocalizations loc, WaitingCloudCode code) {
+    final theme = Theme.of(context);
+    final email = _sentTo;
+    final isLate = _isSentSince(_sendAgainAfter);
+    final hasRunOut = code.hasRunOut;
+    final isBusy = task != null || _isTrying;
+    final codeProblem = _codeProblem(loc, code);
+    final sendProblem = _sendProblem(loc);
+    final hint =
+        sendProblem ??
+        (hasRunOut
+            ? null
+            : _wasSentAgain
+            ? loc.cloudCodeSentAgain
+            // Whoever typed a code has the email.
+            : isLate && codeProblem == null
+            ? loc.cloudCodeNothing
+            : null);
+    final sendAgain = email == null || isBusy ? null : _sendAgain;
+    // Links only open AuthPass on some systems.
+    final device = AuthPassPlatform.isWeb
+        ? 'other' // NON-NLS
+        : AuthPassPlatform.isMacOS
+        ? 'mac' // NON-NLS
+        : thisDevice;
+    return _frame(
+      title: loc.cloudCodeTitle,
+      lead: [
+        if (email != null) ...[loc.cloudCodeLead(email)],
+        if (!hasRunOut) ...[loc.cloudCodeHow(device)],
+      ].join(CharConstants.space),
+      children: [
+        const SizedBox(height: 8),
+        if (!hasRunOut) ...[
+          CodeField(
+            controller: _codeText,
+            focusNode: _codeFocus,
+            length: code.length,
+            label: loc.cloudCodeLabel,
+            hasError: _codeError is CloudCodeRefusedException,
+            readOnly: isBusy,
+            onChanged: _codeChanged,
+            onSubmitted: _tryCode,
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 4,
+            child: _isTrying
+                ? LinearProgressIndicator(semanticsLabel: loc.cloudLinkWorking)
+                : null,
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (codeProblem != null) ...[
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              codeProblem,
+              style: hasRunOut
+                  ? theme.textTheme.bodyLarge
+                  : theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.error,
+                    ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (hint != null) ...[
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              hint,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: sendProblem == null ? null : theme.colorScheme.error,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (hasRunOut && email != null) ...[
+          SetupButton(
+            label: loc.cloudLinkNewEmail,
+            busy: task != null,
+            onPressed: sendAgain,
+          ),
+          const SizedBox(height: 8),
+        ] else ...[
+          if (_codeError != null &&
+              _codeError is! CloudCodeRefusedException) ...[
+            // Nothing is wrong with the code, so it doesn't have to be typed
+            // again.
+            SetupTextButton(
+              label: loc.placeTryAgain,
+              onPressed: isBusy ? null : _tryCode,
+            ),
+          ],
+          if (isLate && email != null) ...[
+            SetupTextButton(label: loc.cloudLinkAgain, onPressed: sendAgain),
+          ],
+        ],
+        SetupTextButton(
+          label: loc.cloudLinkOther,
+          onPressed: isBusy ? null : _useOtherAddress,
+        ),
+        SetupTextButton(
+          label: loc.cloudCodeNoEmail,
+          onPressed: () =>
+              Navigator.of(context).push(CloudNoEmailScreen.route()),
+        ),
+      ],
+    );
+  }
+
   Widget _linkPage(AppLocalizations loc) {
     final theme = Theme.of(context);
     final email = _sentTo;
     final isLate = _isSentSince(_sendAgainAfter);
     final hasRunOut = _hasRunOut;
-    final tooMany = _tooMany;
-    final problem = tooMany != null
-        ? [
-            loc.cloudTooManyTitle,
-            _tryAgain(loc, tooMany),
-          ].join(CharConstants.newLine)
-        : _problem(loc);
+    final problem = _sendProblem(loc);
     return _frame(
       title: loc.cloudLinkTitle,
       lead: email == null ? loc.cloudLinkLeadAgain : loc.cloudLinkLead(email),
