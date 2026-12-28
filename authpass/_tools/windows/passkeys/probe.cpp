@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "webauthn.h"
@@ -206,8 +207,6 @@ int Check() {
     Line("hello", FAILED(result) ? Hex(result) : available ? "yes" : "no");
   }
 
-  CheckStart();
-
   FIND(WebAuthNPluginAddAuthenticator);
   FIND(WebAuthNPluginFreeAddAuthenticatorResponse);
   FIND(WebAuthNPluginGetAuthenticatorState);
@@ -281,6 +280,19 @@ int wmain(int count, wchar_t** arguments) {
   }
   const int result = serve ? Serve() : Check();
   if (!serve) {
+    // COM waits up to two minutes for a program which doesn't start.
+    std::thread start([] {
+      if (SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED))) {
+        CheckStart();
+        CoUninitialize();
+      }
+    });
+    if (WaitForSingleObject(start.native_handle(), 20 * 1000) != WAIT_OBJECT_0) {
+      Line("com_start", "no answer in 20 seconds");
+      Line("done", std::to_string(result));
+      ExitProcess(result);
+    }
+    start.join();
     Line("done", std::to_string(result));
     fclose(output);
   }

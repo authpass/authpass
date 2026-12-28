@@ -41,10 +41,14 @@ New-Item -ItemType Directory -Force $logs | Out-Null
 $version = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
 Write-Host "$($version.ProductName) $($version.CurrentBuild).$($version.UBR)"
 
+$arm = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64'
+$tools = if ($arm) { 'ARM64' } else { 'x86.x64' }
+$variables = if ($arm) { 'vcvarsarm64.bat' } else { 'vcvars64.bat' }
+
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-$studio = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+$studio = & $vswhere -latest -products * -requires "Microsoft.VisualStudio.Component.VC.Tools.$tools" -property installationPath
 if (-not $studio) { throw 'Visual Studio with C++ is missing' }
-$kit = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\makeappx.exe" |
+$kit = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\$(if ($arm) { 'arm64' } else { 'x64' })\makeappx.exe" |
   Sort-Object { [version] $_.Directory.Parent.Name } | Select-Object -Last 1
 if (-not $kit) { throw 'The Windows SDK is missing' }
 $makeappx = $kit.FullName
@@ -55,7 +59,7 @@ $exe = Join-Path $Work 'passkey_probe.exe'
 $build = Join-Path $Work 'build.cmd'
 @"
 @echo off
-call "$studio\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
+call "$studio\VC\Auxiliary\Build\$variables" >nul || exit /b 1
 cl /nologo /std:c++20 /EHsc /W4 /MT /DUNICODE /D_UNICODE /DWIN32_LEAN_AND_MEAN /I "$Headers" /Fo"$Work\\" /Fe"$exe" "$PSScriptRoot\probe.cpp" ole32.lib kernel32.lib > "$Work\build.log" 2>&1 || exit /b 1
 "@ | Set-Content -Encoding ascii $build
 # Not through a pipe: a helper of the compiler stays and would keep it open.
@@ -78,6 +82,7 @@ function New-Package([string] $name, [bool] $external) {
   Copy-Item "$PSScriptRoot\..\portableapps\App\AppInfo\appicon_75.png" (Join-Path $folder 'logo.png')
   $values = @{
     '{Name}' = $name
+    '{Architecture}' = $(if ($arm) { 'arm64' } else { 'x64' })
     '{Behavior}' = $(if ($external) { 'win32App' } else { 'packagedClassicApp' })
     '{AllowExternal}' = $(if ($external) { '<uap10:AllowExternalContent>true</uap10:AllowExternalContent>' } else { '' })
     '{Unvirtualized}' = $(if ($external) { '<rescap:Capability Name="unvirtualizedResources" />' } else { '' })
