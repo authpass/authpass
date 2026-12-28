@@ -139,6 +139,9 @@ void main() {
     a.events.trackAutofillMirror(success: false);
     a.events.trackAutofillFilter(matched: true);
     a.events.trackAutofillSelect();
+    a.events
+      ..trackAutofillSave(success: true)
+      ..trackAutofillSave(success: false);
     await pumpEventQueue();
     expect(hits.map((hit) => hit.bodyFields['e_a']), [
       'launch',
@@ -152,6 +155,8 @@ void main() {
       'mirror',
       'match',
       'selected',
+      'save',
+      'save',
     ]);
     expect(hits.map((hit) => hit.bodyFields['e_n']), [
       'upgrade',
@@ -165,6 +170,8 @@ void main() {
       'failure',
       'found',
       null,
+      'saved',
+      'failed',
     ]);
     for (final hit in hits) {
       expect(hit.url.toString(), 'https://stats.invalid/matomo.php');
