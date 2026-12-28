@@ -1,0 +1,134 @@
+# Builds the probe and asks Windows three times whether it may provide
+# passkeys: as a plain program, in an MSIX package as in the Microsoft Store,
+# and with a small identity package beside a normal installation.
+#
+# Only for a disposable machine: it trusts a certificate made on the spot.
+param(
+  [Parameter(Mandatory)] [string] $Headers,
+  [Parameter(Mandatory)] [string] $Work
+)
+$ErrorActionPreference = 'Stop'
+$publisher = 'CN=AuthPass Passkey Probe'
+
+function Invoke-Tool([string] $tool, [string[]] $arguments) {
+  & $tool @arguments | Out-Host
+  if ($LASTEXITCODE -ne 0) { throw "$tool failed with $LASTEXITCODE" }
+}
+
+function Read-Log([string] $name, [string] $log) {
+  $deadline = (Get-Date).AddSeconds(90)
+  while ((Get-Date) -lt $deadline) {
+    if ((Test-Path $log) -and (Select-String -Path $log -Pattern '^done=' -Quiet)) { break }
+    Start-Sleep -Milliseconds 500
+  }
+  Write-Host "=== $name"
+  if (-not (Test-Path $log)) { throw "$name left no log" }
+  Get-Content $log | Out-Host
+  if (-not (Select-String -Path $log -Pattern '^done=' -Quiet)) { throw "$name did not finish" }
+}
+
+New-Item -ItemType Directory -Force $Work | Out-Null
+$Work = (Resolve-Path $Work).Path
+$Headers = (Resolve-Path $Headers).Path
+$logs = Join-Path $Work 'logs'
+New-Item -ItemType Directory -Force $logs | Out-Null
+
+$version = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+Write-Host "$($version.ProductName) $($version.CurrentBuild).$($version.UBR)"
+
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+$studio = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+if (-not $studio) { throw 'Visual Studio with C++ is missing' }
+$kit = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\makeappx.exe" |
+  Sort-Object { [version] $_.Directory.Parent.Name } | Select-Object -Last 1
+if (-not $kit) { throw 'The Windows SDK is missing' }
+$makeappx = $kit.FullName
+$signtool = Join-Path $kit.Directory.FullName 'signtool.exe'
+$mt = Join-Path $kit.Directory.FullName 'mt.exe'
+
+$exe = Join-Path $Work 'passkey_probe.exe'
+$build = Join-Path $Work 'build.cmd'
+@"
+@echo off
+call "$studio\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
+cl /nologo /std:c++20 /EHsc /W4 /MT /DUNICODE /D_UNICODE /DWIN32_LEAN_AND_MEAN /I "$Headers" /Fo"$Work\\" /Fe"$exe" "$PSScriptRoot\probe.cpp" ole32.lib kernel32.lib || exit /b 1
+"@ | Set-Content -Encoding ascii $build
+Invoke-Tool 'cmd.exe' @('/c', $build)
+
+$certificate = New-SelfSignedCertificate -Type Custom -Subject $publisher `
+  -KeyUsage DigitalSignature -CertStoreLocation 'Cert:\CurrentUser\My' `
+  -NotAfter (Get-Date).AddDays(1) `
+  -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+$public = Join-Path $Work 'probe.cer'
+Export-Certificate -Cert $certificate -FilePath $public | Out-Null
+Import-Certificate -FilePath $public -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
+
+function New-Package([string] $name, [bool] $external) {
+  $folder = Join-Path $Work $name
+  New-Item -ItemType Directory -Force $folder | Out-Null
+  Copy-Item "$PSScriptRoot\..\portableapps\App\AppInfo\appicon_75.png" (Join-Path $folder 'logo.png')
+  $values = @{
+    '{Name}' = $name
+    '{Behavior}' = $(if ($external) { 'win32App' } else { 'packagedClassicApp' })
+    '{AllowExternal}' = $(if ($external) { '<uap10:AllowExternalContent>true</uap10:AllowExternalContent>' } else { '' })
+    '{Unvirtualized}' = $(if ($external) { '<rescap:Capability Name="unvirtualizedResources" />' } else { '' })
+  }
+  $manifest = Get-Content -Raw "$PSScriptRoot\AppxManifest.xml"
+  foreach ($key in $values.Keys) {
+    if (-not $manifest.Contains($key)) { throw "$key is not in the manifest" }
+    $manifest = $manifest.Replace($key, $values[$key])
+  }
+  [IO.File]::WriteAllText((Join-Path $folder 'AppxManifest.xml'), $manifest)
+  if (-not $external) { Copy-Item $exe $folder }
+  $file = Join-Path $Work "$name.msix"
+  # Without /nv it refuses a package whose program is somewhere else.
+  $arguments = @('pack', '/o', '/d', $folder, '/p', $file)
+  if ($external) { $arguments += '/nv' }
+  Invoke-Tool $makeappx $arguments
+  Invoke-Tool $signtool @('sign', '/fd', 'SHA256', '/sha1', $certificate.Thumbprint, $file)
+  return $file
+}
+
+$installed = @()
+try {
+  $log = Join-Path $logs 'plain.log'
+  & $exe check $log
+  Read-Log 'plain program' $log
+
+  $store = New-Package 'AuthPassProbe.Store' $false
+  Add-AppxPackage -Path $store
+  $installed += 'AuthPassProbe.Store'
+  $package = Get-AppxPackage 'AuthPassProbe.Store'
+  $log = Join-Path $logs 'store.log'
+  Invoke-CommandInDesktopPackage -PackageFamilyName $package.PackageFamilyName -AppId 'Probe' `
+    -Command (Join-Path $package.InstallLocation 'passkey_probe.exe') -Args "check `"$log`""
+  Read-Log 'MSIX, as in the Store' $log
+  Remove-AppxPackage $package.PackageFullName
+  $installed = @()
+
+  # The program names the package it belongs to in its own manifest.
+  $beside = Join-Path $Work 'installed'
+  New-Item -ItemType Directory -Force $beside | Out-Null
+  $program = Join-Path $beside 'passkey_probe.exe'
+  Copy-Item $exe $program
+  $link = Join-Path $Work 'program.manifest'
+  @"
+<?xml version="1.0" encoding="utf-8"?>
+<assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
+  <assemblyIdentity version="1.0.0.0" name="AuthPassProbe" />
+  <msix xmlns="urn:schemas-microsoft-com:msix.v1" publisher="$publisher" packageName="AuthPassProbe.Beside" applicationId="Probe" />
+</assembly>
+"@ | Set-Content -Encoding ascii $link
+  Invoke-Tool $mt @('-nologo', '-manifest', $link, "-outputresource:$program;#1")
+  $identity = New-Package 'AuthPassProbe.Beside' $true
+  Add-AppxPackage -Path $identity -ExternalLocation $beside
+  $installed += 'AuthPassProbe.Beside'
+  $log = Join-Path $logs 'beside.log'
+  & $program check $log
+  Read-Log 'installer with an identity package' $log
+} finally {
+  Get-Process passkey_probe -ErrorAction SilentlyContinue |
+    Where-Object { $_.Path -like "$Work*" -or $_.Path -like '*AuthPassProbe*' } | Stop-Process -Force
+  foreach ($name in $installed) { Get-AppxPackage $name | Remove-AppxPackage }
+  Get-Item "Cert:\LocalMachine\TrustedPeople\$($certificate.Thumbprint)", "Cert:\CurrentUser\My\$($certificate.Thumbprint)" -ErrorAction SilentlyContinue | Remove-Item
+}
