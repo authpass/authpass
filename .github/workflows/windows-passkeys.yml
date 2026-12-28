@@ -7,6 +7,7 @@ on:
     paths:
       - authpass/windows/runner/**
       - authpass/_tools/windows/passkeys/**
+      - authpass/_tools/windows/package-version.sh
       - .github/workflows/windows-passkeys.yml
 
 permissions:
