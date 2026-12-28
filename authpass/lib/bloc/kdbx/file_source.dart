@@ -22,6 +22,19 @@ enum FileSourceIcon {
   authPass,
 }
 
+/// See [FileSource.changeCheck].
+enum ChangeCheck {
+  /// It isn't possible, or not worth it.
+  none,
+
+  /// [FileSource.loadVersion] tells it.
+  version,
+
+  /// Only reading the whole file tells it. The system can have to download it
+  /// for that, so this must not happen often.
+  reading,
+}
+
 abstract class FileSource {
   FileSource({
     required this.databaseName,
@@ -138,11 +151,31 @@ abstract class FileSource {
     }
   }
 
+  /// Makes [content] start with [loaded], which came without `updateCache`.
+  void useAsCached(FileContent loaded) => _cached = FileContent(
+    loaded.content,
+    loaded.metadata,
+    FileContentSource.memoryCache,
+  );
+
   /// Whether storage has another file than the [accepted] one by now, which
   /// [write] would replace without noticing.
   ///
   /// A storage which refuses such a write by itself returns false.
   Future<bool> wasReplaced(FileContent accepted) async => false;
+
+  /// How to notice that somebody else changed the file while it is open.
+  ChangeCheck get changeCheck => ChangeCheck.none;
+
+  /// The version which is stored now, without reading the file. Returns null if
+  /// the storage doesn't tell. Throws the same as [content].
+  ///
+  /// Only for [ChangeCheck.version].
+  Future<String?> loadVersion() async => null;
+
+  /// The version of [content] in the words of [loadVersion]. Returns null if
+  /// nobody knows. The stored file can be the same nevertheless.
+  String? versionOf(FileContent content) => null;
 
   /// Whether [current] is only what a failed [write] over [previous] left
   /// behind. Nothing in there is worth keeping, and it cannot be decrypted.

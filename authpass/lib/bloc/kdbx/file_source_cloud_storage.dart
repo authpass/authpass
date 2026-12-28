@@ -347,6 +347,36 @@ class FileSourceCloudStorage extends FileSource {
     return metadata;
   }
 
+  /// A connection can die while AuthPass is in the background, and then never
+  /// answers.
+  static const _versionTimeout = Duration(seconds: 20);
+
+  @override
+  ChangeCheck get changeCheck => ChangeCheck.version;
+
+  @override
+  Future<String?> loadVersion() async {
+    try {
+      return await provider.reach(
+        () => provider.loadVersion(fileInfo).timeout(_versionTimeout),
+      );
+    } on CloudSignInRequiredException catch (_, stackTrace) {
+      Error.throwWithStackTrace(
+        StorageAccessRequiredException(this),
+        stackTrace,
+      );
+    } on LoadFileException catch (e, stackTrace) {
+      _throwIfAccessRequired(e, stackTrace);
+      rethrow;
+    }
+  }
+
+  @override
+  String? versionOf(FileContent content) =>
+      identical(content.metadata, _unverifiedLegacyMetadata)
+      ? null
+      : provider.versionOf(content);
+
   @override
   Future<bool> wasReplaced(FileContent accepted) async {
     if (provider.refusesOutdatedWrite(accepted.metadata)) {

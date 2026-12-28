@@ -220,6 +220,26 @@ class AuthPassCloudProvider extends CloudStorageProvider
   }
 
   @override
+  Future<String?> loadVersion(Map<String, String?> fileInfo) async {
+    final entity = CloudStorageEntity.fromSimpleFileInfo(fileInfo);
+    final c = await getClient();
+    final info = await _requireSignIn(
+      () => c
+          .filecloudFileMetadataPost(FileId(fileToken: entity.id))
+          .requireSuccess(),
+    );
+    return info.versionToken;
+  }
+
+  @override
+  String? versionOf(FileContent content) => switch (content.metadata) {
+    final metadata? when metadata.isNotEmpty => _FileMetadata.fromJson(
+      metadata,
+    ).versionToken,
+    _ => null,
+  };
+
+  @override
   Future<bool> loadSavedAuth() async {
     return _authPassCloudBloc.tokenStatus == TokenStatus.confirmed;
   }

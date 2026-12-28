@@ -302,6 +302,15 @@ abstract class CloudStorageProvider {
   Future<FileContent> loadFile(Map<String, String?> fileInfo) =>
       loadEntity(CloudStorageEntity.fromSimpleFileInfo(fileInfo));
 
+  /// The version of the stored file, without downloading it. Another one means
+  /// that the file was changed, or at least can be. Returns null if the storage
+  /// doesn't tell. Throws the same as [loadFile].
+  Future<String?> loadVersion(Map<String, String?> fileInfo) async => null;
+
+  /// The version of what [loadFile] or [saveFile] had, in the words of
+  /// [loadVersion]. Returns null if it isn't known.
+  String? versionOf(FileContent content) => null;
+
   /// Whether [saveFile] with [previousMetadata] fails with a conflict if the
   /// file was changed in the meantime. Otherwise it would replace that file.
   bool refusesOutdatedWrite(Map<String, dynamic>? previousMetadata) =>

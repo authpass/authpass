@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -874,6 +875,48 @@ void main() {
     await withBloc((bloc) async {
       expect(await bloc.loadAccountEmail(), isNull);
       expect(requests, isEmpty);
+    });
+  });
+
+  test('tells the version of a vault without downloading it', () async {
+    storedToken = token(confirmed: true);
+    await withBloc((bloc) async {
+      final provider = AuthPassCloudProvider(helper: CloudStorageHelperMock())
+        ..authPassCloudBloc = bloc;
+      const fileInfo = {'id': 'synthetic', 'name': 'vault.kdbx'};
+      respond = () => http.Response(
+        json.encode({
+          'fileToken': 'synthetic',
+          'versionToken': 'v1',
+          'name': 'vault.kdbx',
+          'createdAt': '2026-01-01T00:00:00.000Z',
+          'updatedAt': '2026-01-01T00:00:00.000Z',
+          'readOnly': false,
+          'size': 3,
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+      expect(await provider.loadVersion(fileInfo), 'v1');
+      expect(requests.single.url.path, '/filecloud/file/metadata');
+      expect(
+        provider.versionOf(
+          FileContent(Uint8List(3), {
+            'name': 'vault.kdbx',
+            'fileToken': 'synthetic',
+            'versionToken': 'v1',
+          }),
+        ),
+        'v1',
+      );
+      // Saved by an old AuthPass.
+      expect(provider.versionOf(FileContent(Uint8List(3))), isNull);
+
+      respond = () => http.Response('', 401);
+      await expectLater(
+        provider.loadVersion(fileInfo),
+        throwsA(isA<CloudSignInRequiredException>()),
+      );
     });
   });
 
