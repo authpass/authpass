@@ -235,9 +235,12 @@ internal class PopupForm(
  * and a passcode to sign in, but then the page has to say that it is a login. What
  * the browser guesses doesn't count. */
 private fun AssistStructure.isPayment(password: AutofillId): Boolean {
+    val owner = formOf(listOf(password))[password]
     var card = false
     var login = false
     fun visit(node: AssistStructure.ViewNode) {
+        // A field outside a form belongs only with other fields outside forms.
+        if (node.htmlInfo?.tag == "form" && node !== owner) return
         if (node.htmlInfo?.tag == "input") {
             if (node.webField().isForACard()) card = true
             if (node.purposes().any { it == "username" || it == "current-password" }) login = true
@@ -246,7 +249,7 @@ private fun AssistStructure.isPayment(password: AutofillId): Boolean {
             visit(node.getChildAt(index))
         }
     }
-    visit(formOf(listOf(password))[password] ?: getWindowNodeAt(0).rootViewNode)
+    visit(owner ?: getWindowNodeAt(0).rootViewNode)
     return card && !login
 }
 

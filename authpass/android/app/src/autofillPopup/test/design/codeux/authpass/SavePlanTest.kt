@@ -355,6 +355,37 @@ class SavePlanTest : PopupWindow() {
     }
 
     @Test
+    fun anUnrelatedFormCannotAuthorizeAFormlessCardPasscode() {
+        val card = firefoxInput("text", null, "cardnumber", "cc-number")
+        val passcode = firefoxInput("password", "password", "passcode")
+        val login = parent(node("form", mapOf("name" to "login")),
+            listOf(firefoxInput("text", "username", "user", "username").node))
+        fun pageWith(vararg children: AssistStructure.ViewNode) = screen(CHROME,
+            parent(node("html", emptyMap()), children.toList()).also {
+                `when`(it.webDomain).thenReturn(SITE)
+                `when`(it.webScheme).thenReturn("https")
+            })
+        assertNull(app.popupPlan(pageWith(card.node, passcode.node)))
+        val withLogin = pageWith(login, card.node, passcode.node)
+        assertRefused(withLogin)
+        assertNull(app.popupPlan(withLogin))
+    }
+
+    @Test
+    fun aSeparatePaymentDoesNotBlockAFormlessLogin() {
+        val user = firefoxInput("text", "username", "customer")
+        val passcode = firefoxInput("password", "password", "passcode")
+        val payment = parent(node("form", mapOf("name" to "payment")),
+            listOf(firefoxInput("text", null, "cardnumber", "cc-number").node))
+        val page = screen(CHROME,
+            parent(node("html", emptyMap()), listOf(payment, user.node, passcode.node)).also {
+                `when`(it.webDomain).thenReturn(SITE)
+                `when`(it.webScheme).thenReturn("https")
+            })
+        assertEquals(passcode.id, app.popupPlan(page)?.password)
+    }
+
+    @Test
     fun aCardFieldCannotDoubleAsALogin() {
         val form = webForm(input("password", "current-password cc-csc"))
         assertNull(app.popupPlan(form))
