@@ -181,6 +181,9 @@ class AuthPassCloudBloc with ChangeNotifier {
       ? TokenStatus.created
       : TokenStatus.none;
 
+  /// Another object after each new sign-in. Only compare it.
+  Object? get signInMarker => _storedToken;
+
   /// When the last link was sent.
   DateTime? get tokenCreatedAt => (_pendingToken ?? _storedToken)?.createdAt;
 

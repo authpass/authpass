@@ -165,6 +165,10 @@ class AuthPassCloudProvider extends CloudStorageProvider
       _authPassCloudBloc.tokenStatus == TokenStatus.confirmed;
 
   @override
+  Object? get signInMarker =>
+      isAuthenticated ? _authPassCloudBloc.signInMarker : null;
+
+  @override
   Future<SearchResponse> list({CloudStorageEntity? parent}) async {
     final c = await getClient();
     final fileList = await c.filecloudFileGet().requireSuccess();
@@ -267,12 +271,17 @@ class AuthPassCloudProvider extends CloudStorageProvider
               DummyUserAuthenticationPromptResult,
               AuthPassCloudAuthPromptData
             >;
+    if (isAuthenticated && !await _isSignInValid()) {
+      // The screen for signing in would only close.
+      await logout();
+    }
     final completer = Completer<bool>();
     await p(
       UserAuthenticationPrompt(AuthPassCloudAuthPromptData(), (
         DummyUserAuthenticationPromptResult? data,
       ) {
-        completer.complete(true);
+        // Also called if somebody only closed the screen.
+        completer.complete(isAuthenticated);
       }),
     );
     return completer.future;

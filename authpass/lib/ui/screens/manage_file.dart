@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx/master_password_rating.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx/vault_protection.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/settings.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
@@ -29,11 +32,13 @@ import 'package:authpass/ui/screens/vault/vault_summary.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/ui/widgets/compare_databases.dart';
 import 'package:authpass/ui/widgets/kdbx4_upgrade_dialog.dart';
+import 'package:authpass/ui/widgets/offline_copy.dart';
 import 'package:authpass/ui/widgets/savefile/save_database_copy.dart';
 import 'package:authpass/ui/widgets/savefile/save_file_diag_button.dart';
 import 'package:authpass/ui/widgets/utils/back_step.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
+import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass/utils/logging_utils.dart';
 import 'package:authpass/utils/password_strength.dart';
 import 'package:authpass/utils/platform.dart';
@@ -640,37 +645,74 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
       asyncTaskCallback((progress) async {
         final appender = MemoryAppender()..attachToLogger(Logger.root);
         var lastStatus = ReloadStatus.error;
-        StorageUnreachableException? unreachable;
+        OfflineReason? problem;
         try {
           await for (final status in _kdbxBloc.reload(_file!)) {
             lastStatus = status;
             progress.progressLabel = loc.progressStatus(status);
           }
-        } on StorageUnreachableException catch (e) {
-          unreachable = e;
-          await _kdbxBloc.addOfflineCopy(_file!.fileSource);
         } catch (e, stackTrace) {
           lastStatus = ReloadStatus.error;
-          _logger.severe('Error during merge.', e, stackTrace);
+          problem = OfflineReason.of(e);
+          if (problem == null) {
+            _logger.severe('Error during merge.', e, stackTrace);
+          } else {
+            await _kdbxBloc.addOfflineCopy(_file!.fileSource, problem);
+          }
         } finally {
           // make sure logs are processed
           await Future<void>.delayed(const Duration(milliseconds: 100));
           await appender.dispose();
-          if (unreachable != null) {
-            if (mounted) {
-              await DialogUtils.showNoConnection(
-                context,
-                loc.noConnectionText(unreachable.storageName),
-              );
+          if (mounted) {
+            if (problem != null) {
+              await _explainOffline(problem);
+            } else {
+              await LogViewerDialog(
+                title: loc.finishedMerge(lastStatus),
+                log: appender.log,
+              ).open(context);
             }
-          } else if (mounted) {
-            await LogViewerDialog(
-              title: loc.finishedMerge(lastStatus),
-              log: appender.log,
-            ).open(context);
           }
         }
       });
+
+  /// Tells why the current version couldn't be loaded, and asks for what is
+  /// missing.
+  Future<void> _explainOffline(OfflineReason problem) async {
+    final loc = AppLocalizations.of(context);
+    final source = _file!.fileSource;
+    if (source is! FileSourceCloudStorage) {
+      return;
+    }
+    final storage = source.storageName(loc);
+    switch (problem) {
+      case OfflineReason.noConnection:
+        await DialogUtils.showNoConnection(
+          context,
+          loc.noConnectionText(storage),
+        );
+      case OfflineReason.serverTrouble:
+        await DialogUtils.showSimpleAlertDialog(
+          context,
+          null,
+          [
+            loc.offlineServerTrouble(storage),
+            loc.offlineTriesAgain,
+          ].join(Nls.SP),
+          routeAppend: 'serverTrouble',
+        );
+      case OfflineReason.noAccess:
+        final provider = source.provider;
+        final hasAccess = provider is CloudStorageFileChooser
+            ? await CloudStorageAuthentication.regainAccessTo(context, source)
+            : await CloudStorageAuthentication.signIn(context, provider);
+        if (hasAccess && mounted) {
+          await loadOfflineCopies(context, regained: provider);
+        }
+      case OfflineReason.notLoaded:
+        throw StateError('$problem comes from no error.');
+    }
+  }
 
   Future<void> _compare() => compareWithAnotherDatabase(
     context,
