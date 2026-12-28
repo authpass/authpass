@@ -12,6 +12,7 @@ import 'package:authpass/ui/navigation/vault_actions.dart';
 import 'package:authpass/ui/screens/entry_actions.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/screens/groups/selection_bar.dart';
+import 'package:authpass/ui/screens/history/history_screen.dart';
 import 'package:authpass/ui/screens/mail/mail_screen.dart';
 import 'package:authpass/ui/screens/password_generator.dart';
 import 'package:authpass/ui/screens/password_list.dart';
@@ -350,6 +351,9 @@ class _SectionsState extends State<_Sections> {
           maintainState: true,
           child: widget.entries,
         ),
+        if (_section == AppSection.history) ...[
+          HistoryScreen(layout: widget.layout),
+        ],
         if (_section == AppSection.mail) ...[
           MailScreen(layout: widget.layout),
         ],
@@ -383,8 +387,11 @@ class _PhoneHome extends StatelessWidget {
         // The list has a bar for what is selected instead.
         !(navigation.isSelecting && navigation.section == AppSection.entries) &&
         MediaQuery.viewInsetsOf(context).bottom == 0 &&
-        // An open mail covers everything, like an entry.
-        (navigation.section != AppSection.mail || navigation.openMail == null);
+        // These cover everything, like an entry.
+        !(navigation.section == AppSection.mail &&
+            navigation.openMail != null) &&
+        !(navigation.section == AppSection.history &&
+            navigation.openEvent != null);
     return BackStep(
       enabled: navigation.canGoBack,
       onBack: navigation.back,
