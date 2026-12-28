@@ -181,6 +181,10 @@ class AuthPassCloudBloc with ChangeNotifier {
       ? TokenStatus.created
       : TokenStatus.none;
 
+  /// Where the link went which wasn't opened yet. Not known any more after a
+  /// restart. Personal data, must never be logged.
+  String? get pendingEmail => _pendingEmail;
+
   /// When the last link was sent.
   DateTime? get tokenCreatedAt => (_pendingToken ?? _storedToken)?.createdAt;
 
