@@ -98,9 +98,16 @@ class _NewVaultPlaceScreenState extends State<NewVaultPlaceScreen> {
     // In the next frame it leaves if the vault is in a second place. Locking
     // removes both pages.
     await WidgetsBinding.instance.endOfFrame;
-    if (mounted &&
-        !_isLeaving &&
-        (ModalRoute.of(context)?.isCurrent ?? false)) {
+    if (!mounted) {
+      return;
+    }
+    if (context.read<KdbxBloc>().secondPlaceSaves[progress.vault.kdbxFile] !=
+        null) {
+      // Still being saved there, so there is nothing to decide.
+      _leave();
+      return;
+    }
+    if (!_isLeaving && (ModalRoute.of(context)?.isCurrent ?? false)) {
       _count(OnboardingOutcome.seen);
     }
   }
