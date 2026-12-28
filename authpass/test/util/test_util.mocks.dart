@@ -1051,6 +1051,17 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i17.Future<_i6.KdbxOpenedFile>);
 
   @override
+  _i17.Future<_i6.KdbxOpenedFile?> joinIfSame(
+    _i6.KdbxOpenedFile? opened,
+    _i13.FileSource? stored,
+  ) =>
+      (super.noSuchMethod(
+            Invocation.method(#joinIfSame, [opened, stored]),
+            returnValue: _i17.Future<_i6.KdbxOpenedFile?>.value(),
+          )
+          as _i17.Future<_i6.KdbxOpenedFile?>);
+
+  @override
   _i17.Future<_i6.KdbxOpenedFile> saveAsNewFile(
     _i6.KdbxOpenedFile? oldFile,
     _i22.CloudStorageSelectorSaveResult? createFileInfo,

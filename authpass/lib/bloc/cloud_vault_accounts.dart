@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:authpass/utils/platform.dart';
+import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:logging/logging.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
@@ -10,13 +11,20 @@ final _logger = Logger('cloud_vault_accounts');
 
 /// An account at AuthPass Cloud. Personal data, must never be logged.
 class CloudAccount {
-  const CloudAccount({required this.id, required this.addresses});
+  const CloudAccount({
+    required this.id,
+    required this.addresses,
+    this.addressChange,
+  });
 
   /// Stays the same if the address changes. Null if the server doesn't tell.
   final String? id;
 
   /// Usually only one, and never empty.
   final List<String> addresses;
+
+  /// The address which it gets after some days, unless somebody stops that.
+  final EmailChange? addressChange;
 
   /// All [addresses], for showing them.
   String get email => addresses.join(', '); // NON-NLS

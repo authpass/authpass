@@ -6660,7 +6660,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get cloudNoEmailDevice =>
-      'Your vault still opens there. Save it somewhere else.';
+      'Your vault still opens there. Save it somewhere else. Maybe you can also change the address of your account there, in the settings.';
 
   @override
   String get cloudNoEmailProviderTitle => 'Can you get your email back?';
@@ -7029,6 +7029,151 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get cloudDevicesSignOutOthersText =>
       'Only this device stays signed in. On the others, you sign in again with an email.';
+
+  @override
+  String get cloudAddressTitle => 'Change the address';
+
+  @override
+  String cloudAddressNow(String address) {
+    return 'Now it is $address. Your vaults and mail addresses stay.';
+  }
+
+  @override
+  String get cloudAddressNew => 'New address';
+
+  @override
+  String get cloudAddressSendText => 'Both addresses get an email with a code.';
+
+  @override
+  String get cloudAddressSend => 'Send the codes';
+
+  @override
+  String get cloudAddressCodesSent =>
+      'Look into both mailboxes, and type the codes here.';
+
+  @override
+  String cloudAccountCodeFrom(String address) {
+    return 'Code from $address';
+  }
+
+  @override
+  String get cloudAccountCodeSentAgain =>
+      'Sent. It can take a few minutes to arrive.';
+
+  @override
+  String get cloudAddressLost => 'I can’t open the old one';
+
+  @override
+  String get cloudAddressCanOpen => 'I can open the old one';
+
+  @override
+  String cloudAddressWithout(String address) {
+    return 'Then AuthPass waits for 3 days. We write to $address, and until then it can be stopped from there and from each of your devices.';
+  }
+
+  @override
+  String get cloudAddressWithoutCode =>
+      'This device can’t do that, as it signed in with an old link. Save the vault somewhere else and start a new account.';
+
+  @override
+  String get cloudAddressChangeLater => 'Change it in 3 days';
+
+  @override
+  String cloudAddressInUse(String address) {
+    return '$address has an account of its own already. Take another address.';
+  }
+
+  @override
+  String get cloudAddressFailed =>
+      'That didn’t work. Check your connection and try again.';
+
+  @override
+  String get cloudAddressOwn =>
+      'This address is from AuthPass Cloud itself. To read its mail you would have to be signed in already. Take another one.';
+
+  @override
+  String get cloudAddressSame => 'This is the address you have now.';
+
+  @override
+  String get cloudAddressOwnNow =>
+      'The address of your account is from AuthPass Cloud itself. To read the code for signing in, you would have to be signed in already. Take another address, before you lose this device.';
+
+  @override
+  String cloudAddressChanged(String address) {
+    return 'Your address is now $address. If you wrote down the old one, change it there, too.';
+  }
+
+  @override
+  String cloudAddressWaits(String date) {
+    return 'The address changes on $date';
+  }
+
+  @override
+  String cloudAddressWaitsWhy(String address) {
+    return 'You couldn’t open the old one, so AuthPass waits for 3 days. We wrote to $address.';
+  }
+
+  @override
+  String get cloudAccountWaitsStop =>
+      'Until then it can be stopped from there, and from each of your devices.';
+
+  @override
+  String cloudAddressNewIs(String address) {
+    return 'New address: $address';
+  }
+
+  @override
+  String get cloudAddressKeep => 'Don’t change it';
+
+  @override
+  String cloudAddressKept(String address) {
+    return 'The address stays $address.';
+  }
+
+  @override
+  String get cloudAddressKeepFailed =>
+      'That didn’t work, so the address still changes. Check your connection and try again.';
+
+  @override
+  String cloudAddressNotice(String date, String address) {
+    return 'The address of your AuthPass Cloud account changes on $date, to $address.';
+  }
+
+  @override
+  String get cloudAccountAskedHere => 'Asked for on this device.';
+
+  @override
+  String cloudAccountAskedOn(String system) {
+    String _temp0 = intl.Intl.selectLogic(
+      system,
+      {
+        'android': 'Asked for on an Android device.',
+        'ios': 'Asked for on an iPhone or iPad.',
+        'macos': 'Asked for on a Mac.',
+        'windows': 'Asked for on a Windows computer.',
+        'linux': 'Asked for on a Linux computer.',
+        'web': 'Asked for in a web browser.',
+        'other': 'Asked for on another device.',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudAccountWasIt => 'Wasn’t that you?';
+
+  @override
+  String get cloudAccountStop => 'Stop it';
+
+  @override
+  String get cloudAccountWasMe => 'That was me';
+
+  @override
+  String get cloudAccountLookAtDevices =>
+      'Look at your devices, too, and sign out any you don’t know.';
+
+  @override
+  String get cloudAccountFailed => 'Your account could not be loaded';
 
   @override
   String get cloudAccountDelete => 'Delete the account';

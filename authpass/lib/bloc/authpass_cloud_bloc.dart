@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:authpass/bloc/cloud_account_code.dart';
 import 'package:authpass/bloc/cloud_code.dart';
 import 'package:authpass/bloc/cloud_vault_accounts.dart';
 import 'package:authpass/env/_base.dart';
@@ -48,7 +49,17 @@ enum TokenStatus {
 }
 
 /// Why AuthPass Cloud sends no email.
-enum EmailRefusal { tooMany, notWanted, invalid }
+enum EmailRefusal {
+  tooMany,
+  notWanted,
+  invalid,
+
+  /// Its mail arrives in AuthPass Cloud itself.
+  ownAddress,
+
+  /// The account has this address already.
+  currentAddress,
+}
 
 /// The server got the request for an email, but doesn't send it.
 class EmailRefusedException implements Exception {
@@ -251,7 +262,8 @@ class AuthPassCloudBloc with ChangeNotifier {
   /// Whether the server still accepts the sign-in, as another device can have
   /// ended it. Only matters if there is something to lock, see [onLost]. Not too
   /// often, so this can be called each time somebody comes back to AuthPass.
-  /// Never throws.
+  /// Also finds out what somebody wants to change about the account. Never
+  /// throws.
   Future<void> checkSignIn() async {
     final now = clock.now();
     final before = _signInCheckedAt;
@@ -263,9 +275,10 @@ class AuthPassCloudBloc with ChangeNotifier {
     }
     _signInCheckedAt = now;
     try {
-      final client = await _getClient();
       // If the server refuses it, see [_refused].
-      await client.emailStatusGet().timeout(_endTimeout);
+      if (await reloadAccount().timeout(_endTimeout) != null) {
+        await _loadMailAddresses();
+      }
     } on UnexpectedResponseException catch (error) {
       _logger.info('The sign-in was not accepted. ${error.status}');
     } catch (error) {
@@ -326,6 +339,16 @@ class AuthPassCloudBloc with ChangeNotifier {
     } catch (error) {
       _logger.warning('Unable to ask about the sign-in. ${error.runtimeType}');
       return false;
+    }
+  }
+
+  /// For [hasOwnMailAddress]. They change so rarely that once is enough.
+  Future<void> _loadMailAddresses() async {
+    if (_mailboxList._subject.valueOrNull?.mailboxes == null) {
+      await _reload(mailboxes: true);
+      if (hasOwnMailAddress) {
+        notifyListeners();
+      }
     }
   }
 
@@ -901,12 +924,35 @@ class AuthPassCloudBloc with ChangeNotifier {
     if (token == null) {
       return null;
     }
-    if (_account case final account?) {
-      return account;
+    return _account ?? await reloadAccount();
+  }
+
+  /// What is known about the account so far.
+  CloudAccount? get account => _account;
+
+  /// Like [loadAccount], but asks the server again, as another device can have
+  /// changed something.
+  Future<CloudAccount?> reloadAccount() async {
+    final token = await _loadToken();
+    if (token == null) {
+      return null;
     }
     final client = await _getClient();
+    final changes = _accountChanges;
     final user = await client.userGet().requireSuccess();
-    if (user.emails.isEmpty || !identical(token, _storedToken)) {
+    if (changes != _accountChanges) {
+      // The answer can be from before that.
+      return _account;
+    }
+    return _useAccount(user, token);
+  }
+
+  /// Counts what this device changed about the account.
+  int _accountChanges = 0;
+
+  /// Null if somebody signed out meanwhile.
+  CloudAccount? _useAccount(UserInfo user, _StoredToken? token) {
+    if (user.emails.isEmpty || token == null || token != _storedToken) {
       return null;
     }
     final account = _account = CloudAccount(
@@ -914,6 +960,7 @@ class AuthPassCloudBloc with ChangeNotifier {
       addresses: [
         for (final email in user.emails) ...[email.address],
       ],
+      addressChange: user.emailChange,
     );
     final email = account.addresses.first;
     unawaited(_rememberEmail(email));
@@ -923,6 +970,117 @@ class AuthPassCloudBloc with ChangeNotifier {
     // Whoever asked without a connection can show it now.
     notifyListeners();
     return account;
+  }
+
+  /// Whether AuthPass Cloud itself gets the mail for the address of the account.
+  /// Then nobody can read the code for signing in without being signed in. Only
+  /// known once the mail addresses are there.
+  bool get hasOwnMailAddress {
+    final domain = _account?.addresses.first.split('@').last; // NON-NLS
+    return domain != null &&
+        (_mailboxList._subject.valueOrNull?.mailboxes ?? const []).any(
+          (mailbox) => mailbox.address.split('@').last == domain, // NON-NLS
+        );
+  }
+
+  /// Sends a code to the address of the account. With the one from [before], the
+  /// same is sent again if it still counts. Throws an [EmailRefusedException] if
+  /// AuthPass Cloud doesn't send it.
+  Future<CloudAccountCode> sendAccountCode(
+    AccountCodeRequestPurpose purpose, {
+    CloudAccountCode? before,
+  }) async {
+    final client = await _getClient();
+    return switch (await client.userCodePost(
+      AccountCodeRequest(purpose: purpose, secret: before?.secret),
+    )) {
+      UserCodePostResponse200(:final body) => _codeOf(body),
+      UserCodePostResponse429(:final body) => throw EmailRefusedException(
+        EmailRefusal.tooMany,
+        nextAt: body.nextAt,
+      ),
+    };
+  }
+
+  /// Like [sendAccountCode], but to the address which the account should get.
+  Future<CloudAccountCode> sendNewAddressCode(
+    String email, {
+    CloudAccountCode? before,
+  }) async {
+    final client = await _getClient();
+    return switch (await client.userEmailChangePost(
+      EmailChangeRequest(email: email, secret: before?.secret),
+    )) {
+      UserEmailChangePostResponse200(:final body) => _codeOf(body),
+      UserEmailChangePostResponse400() => throw const EmailRefusedException(
+        EmailRefusal.invalid,
+      ),
+      UserEmailChangePostResponse403(:final body) =>
+        throw EmailRefusedException(switch (body.reason) {
+          EmailAddressRefusedReason.ownAddress => EmailRefusal.ownAddress,
+          EmailAddressRefusedReason.currentAddress =>
+            EmailRefusal.currentAddress,
+        }),
+      UserEmailChangePostResponse429(:final body) =>
+        throw EmailRefusedException(
+          EmailRefusal.tooMany,
+          nextAt: body.nextAt,
+        ),
+    };
+  }
+
+  static CloudAccountCode _codeOf(AccountCodeSent sent) => CloudAccountCode(
+    secret: sent.secret,
+    length: sent.codeLength,
+    expiresAt: clock.now().add(Duration(seconds: sent.expiresInSeconds)),
+  );
+
+  /// Gives the account another address, with the codes from [sendNewAddressCode]
+  /// and [sendAccountCode]. Without the one from the [current] address, it
+  /// changes after some days, see [CloudAccount.addressChange]. Throws a
+  /// [CloudAccountRefusedException] if AuthPass Cloud doesn't do it.
+  Future<CloudAccount?> changeAddress({
+    required TypedCloudCode newAddress,
+    TypedCloudCode? current,
+  }) async {
+    final client = await _getClient();
+    final token = _storedToken;
+    final response = await client.userEmailChangeConfirmPost(
+      EmailChangeCodes(
+        secret: newAddress.sent.secret,
+        code: newAddress.code,
+        currentSecret: current?.sent.secret,
+        currentCode: current?.code,
+      ),
+    );
+    switch (response) {
+      case UserEmailChangeConfirmPostResponse200(:final body):
+        _accountChanges++;
+        return _useAccount(body, token);
+      case UserEmailChangeConfirmPostResponse403(:final body):
+        throw CloudAccountRefusedException(
+          switch (body.reason) {
+            EmailChangeRefusedReason.wrongCode => CloudAccountRefusal.wrongCode,
+            EmailChangeRefusedReason.expired => CloudAccountRefusal.expired,
+            EmailChangeRefusedReason.ended => CloudAccountRefusal.ended,
+            EmailChangeRefusedReason.deviceWithoutCode =>
+              CloudAccountRefusal.deviceWithoutCode,
+            EmailChangeRefusedReason.addressInUse =>
+              CloudAccountRefusal.addressInUse,
+          },
+          isCurrentAddress: body.isCurrentAddress,
+          triesLeft: body.triesLeft,
+        );
+    }
+  }
+
+  /// Stops [CloudAccount.addressChange]. Returns the account after that, as it
+  /// can be too late.
+  Future<CloudAccount?> keepAddress() async {
+    final client = await _getClient();
+    await client.userEmailChangeCancelPost().requireSuccess();
+    _accountChanges++;
+    return await reloadAccount();
   }
 
   /// The address which somebody signed in with last, also after signing out.
