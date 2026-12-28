@@ -285,6 +285,60 @@ void main() {
     expect(added.isInRecycleBin(), isTrue);
   });
 
+  testAt('asks again even if what happened is gone', (tester, size) async {
+    final harness = await start(tester, size);
+    await openHistory(tester, size);
+    await tap(tester, inList(loc.historyTrashed));
+    await tester.ensureVisible(find.text(loc.rollbackAction));
+    await tap(tester, find.text(loc.rollbackAction));
+
+    final file = harness.bloc.openedFilesKdbx.single;
+    file.recycleBin!.entries.forEach(file.deletePermanently);
+    await tester.pumpAndSettle();
+    await tap(tester, find.text(loc.rollbackConfirm));
+    expect(find.text(loc.rollbackChanged), findsOneWidget);
+    await tap(tester, find.text(loc.cancel));
+    expect(find.text(loc.rollbackConfirm), findsNothing);
+  });
+
+  testAt('says which new group stays, and what goes to the trash', (
+    tester,
+    size,
+  ) async {
+    final harness = await start(tester, size);
+    final file = harness.bloc.openedFilesKdbx.single;
+    final root = file.body.rootGroup;
+    final bank = entry(harness, 'Bank');
+    KdbxGroup create(String name) => file.createGroup(parent: root, name: name);
+    final (first, second) = (create('First'), create('Second'));
+    TreeChange.move([bank], first);
+    // The vault doesn't know any more where the entry was.
+    file.move(bank, second);
+    bank.history.clear();
+    final shop = KdbxEntry.create(file, first);
+    first.addEntry(shop);
+    await openHistory(tester, size);
+    await tap(tester, inList(loc.historyTrashed));
+    await tester.ensureVisible(find.text(loc.rollbackAction));
+    await tap(tester, find.text(loc.rollbackAction));
+    final note = find.text(loc.rollbackKept(loc.contentsGroups(1)));
+    await tester.scrollUntilVisible(
+      note,
+      200,
+      scrollable: find
+          .ancestor(
+            of: find.byType(GroupSheetTitle),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(note, findsOneWidget);
+    expect(
+      find.text(loc.rollbackTrashed(loc.contentsGroups(1))),
+      findsOneWidget,
+    );
+  });
+
   testAt('goes back step by step', sizes: [phone], (tester, size) async {
     await start(tester, size);
     await openHistory(tester, size);

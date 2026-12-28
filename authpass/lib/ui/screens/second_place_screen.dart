@@ -17,6 +17,8 @@ import 'package:authpass/cloud_storage/webdav/webdav_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/cloud/cloud_sign_in.dart';
+import 'package:authpass/ui/screens/cloud/cloud_vault.dart';
+import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/savefile/save_database_copy.dart';
 import 'package:authpass/ui/widgets/savefile/save_file.dart';
 import 'package:authpass/ui/widgets/setup_progress.dart';
@@ -24,6 +26,7 @@ import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:authpass/ui/widgets/utils/back_step.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:authpass_cloud_shared/authpass_cloud_shared.dart' show FileInfo;
 import 'package:clock/clock.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:kdbx/kdbx.dart' show KdbxFile;
@@ -34,7 +37,7 @@ import 'package:provider/provider.dart';
 
 final _logger = Logger('second_place_screen');
 
-enum _Page { offer, others, signIn, saving, failed, saved }
+enum _Page { offer, others, signIn, saving, exists, failed, saved }
 
 /// What somebody chose before [SecondPlaceScreen] opened.
 enum SecondPlaceStart {
@@ -165,6 +168,11 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
     // Signed in for something else, which must not move the vault.
     SecondPlaceOutcome.signInRequired =>
       _cloudBloc.tokenStatus == TokenStatus.confirmed,
+    SecondPlaceOutcome.asks =>
+      _cloudBloc.tokenStatus != TokenStatus.confirmed ||
+          // Perhaps another account.
+          !identical(_cloudBloc.signInMarker, saving.there!.signInMarker) ||
+          !SetupProgress.isOnlyHere(_vault.fileSource),
     SecondPlaceOutcome.failed || null => false,
   };
 
@@ -204,6 +212,8 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
   void _pageSeen() {
     if (_page == _Page.offer) {
       _count(OnboardingStep.placeChoice, OnboardingOutcome.seen);
+    } else if (_page == _Page.exists) {
+      _count(OnboardingStep.placeExists, OnboardingOutcome.seen);
     }
   }
 
@@ -223,6 +233,7 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
     final step = switch (_page) {
       _Page.offer => OnboardingStep.placeChoice,
       _Page.signIn => _signInStep,
+      _Page.exists => OnboardingStep.placeExists,
       _Page.others || _Page.saving || _Page.failed || _Page.saved => null,
     };
     if (step != null) {
@@ -289,21 +300,171 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
 
   KdbxOpenedFile get _vault => _kdbxBloc.fileForKdbxFile(_kdbxFile);
 
-  Future<void> _saveInCloud() {
+  /// With [nextTo], saves it next to these vaults. Asks again if there are
+  /// others by now.
+  Future<void> _saveInCloud({VaultsThere? nextTo}) {
     final cloud = _cloud!;
-    return _saveWith(() async {
-      final name = path.basename(_vault.fileSource.displayPath);
+    return _saveWith(
+      () => _saveIn(cloud, nextTo: nextTo),
+      OnboardingOutcome.cloud,
+    );
+  }
+
+  Future<VaultsThere?> _saveIn(
+    AuthPassCloudProvider cloud, {
+    required VaultsThere? nextTo,
+  }) async {
+    final signInMarker = _cloudBloc.signInMarker;
+    final vaults = await cloud.listVaults();
+    final name = CloudVault.nameOf(
+      path.basename(_vault.fileSource.displayPath),
+    );
+    // While setting up, somebody may not know any more that there is one.
+    final others = [
+      for (final vault in vaults) ...[
+        if (widget.progress.setup.isFirst || _isCalled(vault, name)) ...[
+          vault,
+        ],
+      ],
+    ];
+    // Perhaps it already got a number, but AuthPass never heard about it.
+    final numbered = RegExp(
+      '^${RegExp.escape(name)} [0-9]+\$', // NON-NLS
+      caseSensitive: false,
+    );
+    if (await _join(cloud, [
+      ...others,
+      for (final vault in vaults) ...[
+        if (!others.contains(vault) &&
+            numbered.hasMatch(CloudVault.nameOf(vault.name))) ...[
+          vault,
+        ],
+      ],
+    ])) {
+      return null;
+    }
+    final newName = _freeName(name, vaults);
+    if (others.any((vault) => !(nextTo?.has(vault) ?? false))) {
+      return VaultsThere(
+        email: await _loadEmail(),
+        vaults: others,
+        newName: newName == name ? null : newName,
+        signInMarker: signInMarker,
+      );
+    }
+    final databaseName = _kdbxFile.body.meta.databaseName;
+    final renames = newName != name && databaseName.get() == name;
+    if (renames) {
+      databaseName.set(newName);
+    }
+    try {
       await _kdbxBloc.saveAsNewFile(
         _vault,
         CloudStorageSelectorSaveResult(
           null,
-          name.toLowerCase().endsWith(AppConstants.kdbxExtension)
-              ? name
-              : name + AppConstants.kdbxExtension,
+          newName + AppConstants.kdbxExtension,
         ),
         cloud,
       );
-    }, OnboardingOutcome.cloud);
+    } catch (_) {
+      if (renames && databaseName.get() == newName) {
+        databaseName.set(name);
+      }
+      rethrow;
+    }
+    return null;
+  }
+
+  static bool _isCalled(FileInfo vault, String name) =>
+      CloudVault.nameOf(vault.name).toLowerCase() == name.toLowerCase();
+
+  /// [name], or with a number if one of [vaults] has it.
+  static String _freeName(String name, List<FileInfo> vaults) {
+    var free = name;
+    for (var i = 2; vaults.any((vault) => _isCalled(vault, free)); i++) {
+      free = '$name $i'; // NON-NLS
+    }
+    return free;
+  }
+
+  /// Goes on with one of [vaults] if it is this vault. It can be there although
+  /// AuthPass doesn't know, for example if the connection broke while saving.
+  Future<bool> _join(
+    AuthPassCloudProvider cloud,
+    List<FileInfo> vaults,
+  ) async {
+    // Nobody saved this vault before there was one. The clocks can differ.
+    final since = widget.progress.setup.createdAt.subtract(
+      const Duration(days: 1),
+    );
+    final appData = await _kdbxBloc.appDataBloc.load();
+    for (final other in vaults) {
+      if (other.updatedAt.isAfter(since) &&
+          await _kdbxBloc.joinIfSame(
+                _vault,
+                CloudVault(cloud, other, appData).source,
+              ) !=
+              null) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Nothing else has to fail or wait for long because of it.
+  Future<String?> _loadEmail() async {
+    try {
+      return await _cloudBloc.loadAccountEmail().timeout(
+        const Duration(seconds: 5),
+      );
+    } catch (error) {
+      // Without details, which can have the address.
+      _logger.info('Unable to load the address. ${error.runtimeType}');
+      return null;
+    }
+  }
+
+  void _keepBoth() {
+    _count(OnboardingStep.placeExists, OnboardingOutcome.cloud);
+    _saveInCloud(nextTo: _saving!.there);
+  }
+
+  bool _isOpening = false;
+
+  /// The new vault stays here, and nobody is asked about it any more.
+  Future<void> _openThere(CloudVault vault) async {
+    if (_isOpening) {
+      // Tapped twice.
+      return;
+    }
+    _isOpening = true;
+    _count(OnboardingStep.placeExists, OnboardingOutcome.done);
+    unawaited(_putOff());
+    final navigator = Navigator.of(context);
+    if (_kdbxBloc.fileForFileSource(vault.source) != null) {
+      // The list has it already.
+      navigator.pop();
+      return;
+    }
+    await navigator.push(CredentialsScreen.route(vault.source));
+    _isOpening = false;
+  }
+
+  Future<void> _putOff() async {
+    try {
+      await _kdbxBloc.appDataBloc.updateSetup(
+        _vault.fileSource.uuid,
+        (b) => b
+          ..putOff.add(SetupTask.place.name)
+          ..putOffAt = clock.now().toUtc(),
+      );
+    } catch (error, stackTrace) {
+      _logger.warning(
+        'Unable to put it off. ${error.runtimeType}',
+        null,
+        stackTrace,
+      );
+    }
   }
 
   Future<void> _saveInOther(CloudStorageProvider provider) async {
@@ -311,14 +472,14 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
     if (chosen == null || !mounted) {
       return;
     }
-    await _saveWith(
-      () => _kdbxBloc.saveAsNewFile(_vault, chosen, provider),
-      OnboardingOutcome.other,
-    );
+    await _saveWith(() async {
+      await _kdbxBloc.saveAsNewFile(_vault, chosen, provider);
+      return null;
+    }, OnboardingOutcome.other);
   }
 
   Future<void> _saveWith(
-    Future<void> Function() save,
+    Future<VaultsThere?> Function() save,
     OnboardingOutcome place,
   ) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -347,7 +508,7 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
     final FileSource before;
     try {
       before = _vault.fileSource;
-      await saving.save();
+      saving.there = await saving.save();
     } on CloudSignInRequiredException {
       // The server doesn't know this sign in any more.
       try {
@@ -365,6 +526,9 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
       );
       _count(OnboardingStep.placeSaved, OnboardingOutcome.failed);
       return SecondPlaceOutcome.failed;
+    }
+    if (saving.there != null) {
+      return SecondPlaceOutcome.asks;
     }
     _count(OnboardingStep.placeSaved, saving.place);
     saving.oldFile = await _ownFile(before);
@@ -388,6 +552,8 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
         _show(_Page.saved, canGoBack: false);
       case SecondPlaceOutcome.failed:
         _show(_Page.failed, canGoBack: false);
+      case SecondPlaceOutcome.asks:
+        _show(_Page.exists, canGoBack: false);
       case SecondPlaceOutcome.signInRequired:
         _show(_Page.signIn, canGoBack: false);
         setState(_addOffer);
@@ -409,11 +575,14 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          outcome == SecondPlaceOutcome.saved
-              ? loc.placeSavedTitle(
-                  source.storageName(loc) ?? source.displayName,
-                )
-              : loc.placeFailedMessage,
+          switch (outcome) {
+            SecondPlaceOutcome.saved => loc.placeSavedTitle(
+              source.storageName(loc) ?? source.displayName,
+            ),
+            SecondPlaceOutcome.asks => loc.placeExistsMessage,
+            SecondPlaceOutcome.failed ||
+            SecondPlaceOutcome.signInRequired => loc.placeFailedMessage,
+          },
         ),
         persist: false,
         duration: const Duration(seconds: 8),
@@ -524,6 +693,7 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
               Center(child: CircularProgressIndicator()),
             ],
           ),
+          _Page.exists => _exists(loc),
           _Page.failed => _frame(
             title: loc.placeFailedTitle,
             lead: loc.placeFailedText,
@@ -603,6 +773,68 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
       SetupTextButton(label: loc.placeLater, onPressed: _later),
     ],
   );
+
+  Widget _exists(AppLocalizations loc) {
+    final there = _saving!.there!;
+    final appData = context.watch<AppData>();
+    final vaults = [
+      for (final vault in there.vaults) ...[
+        CloudVault(_cloud!, vault, appData),
+      ],
+    ];
+    final single = vaults.length == 1 ? vaults.single : null;
+    final hintStyle = Theme.of(context).textTheme.bodyMedium;
+    return _frame(
+      title: loc.placeExistsTitle(vaults.length),
+      lead: switch (there.email) {
+        final email? => loc.placeExistsLead(vaults.length, email),
+        null => loc.placeExistsLeadUnknown(vaults.length),
+      },
+      children: [
+        const SizedBox(height: 4),
+        if (single != null) ...[
+          SetupTile(
+            leading: Icon(
+              AppIcons.file,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            title: Text(single.source.displayName),
+            subtitle: single.changed(context),
+            trailing: const SizedBox.shrink(),
+            onTap: () => _openThere(single),
+          ),
+          const SizedBox(height: 16),
+          SetupButton(
+            label: loc.placeExistsOpen,
+            onPressed: () => _openThere(single),
+          ),
+        ] else ...[
+          for (final vault in vaults) ...[
+            SetupChoice(
+              icon: const Icon(AppIcons.file),
+              title: vault.source.displayName,
+              subtitle: vault.changed(context),
+              onTap: () => _openThere(vault),
+            ),
+          ],
+        ],
+        const SizedBox(height: 8),
+        SetupTextButton(
+          label: loc.placeExistsKeep(vaults.length),
+          onPressed: _keepBoth,
+        ),
+        const SizedBox(height: 16),
+        Text(loc.placeExistsStays(thisDevice), style: hintStyle),
+        if (there.newName case final newName?) ...[
+          const SizedBox(height: 8),
+          Text(
+            loc.placeExistsNewName(vaults.length, newName),
+            style: hintStyle,
+          ),
+        ],
+      ],
+    );
+  }
 
   Widget _others(AppLocalizations loc) => _frame(
     title: loc.placeOther,

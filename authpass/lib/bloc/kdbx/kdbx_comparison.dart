@@ -17,6 +17,11 @@ const saveCountKey = 'codeux.design.authpass.save';
 @NonNls
 const cloudAttachmentKeyPrefix = 'codeux.design.authpass.attachment.';
 
+/// With the id of a group or entry, the custom data of a vault has its earlier
+/// moves, see `EarlierMoves`.
+@NonNls
+const earlierMovesKeyPrefix = 'codeux.design.authpass.moves.';
+
 enum DifferenceKind { added, changed, deleted, moved }
 
 /// What a [ValueDifference] is about.
@@ -549,7 +554,8 @@ class _Comparer {
       meta.customData.entries.where(
         (item) =>
             item.key != saveCountKey &&
-            !item.key.startsWith(cloudAttachmentKeyPrefix),
+            !item.key.startsWith(cloudAttachmentKeyPrefix) &&
+            !item.key.startsWith(earlierMovesKeyPrefix),
       ),
     ),
     meta.historyMaxItems.get(),

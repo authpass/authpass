@@ -16,10 +16,9 @@ typedef ObjectMove = ({KdbxObject object, KdbxGroup to});
 /// gets lost: what is newer goes to the trash, and the current values become
 /// older versions.
 ///
-/// The vault doesn't know everything. Moves of an entry can be missing, above
-/// all those by other apps, and of a group it only has the last one and none of
-/// its former names. So nothing which already existed ever goes to the trash,
-/// not even if it seems to have been there.
+/// The vault doesn't know everything. Moves can be missing, above all those by
+/// other apps, and so are the former names of a group. So nothing which already
+/// existed ever goes to the trash, not even if it seems to have been there.
 class VaultRollback {
   VaultRollback._(this.file, this.time);
 
@@ -37,9 +36,15 @@ class VaultRollback {
   /// What goes from one group to another.
   final List<ObjectMove> moved = [];
 
-  /// What didn't exist yet. If something older is in a new group and has to
-  /// stay there, the group stays as well.
+  /// What didn't exist yet.
   final List<KdbxObject> trashed = [];
+
+  /// These groups didn't exist yet either, but something older is in them and
+  /// has to stay there.
+  final List<KdbxObject> kept = [];
+
+  /// What goes to the trash with each of [trashed].
+  final Map<KdbxObject, List<KdbxObject>> _contents = {};
 
   final List<OlderValues> values = [];
 
@@ -73,9 +78,6 @@ class VaultRollback {
   /// because nobody knows where it was.
   bool _isPlaceGuessed = false;
 
-  /// Whether something new can't go to the trash.
-  bool _keepsNew = false;
-
   /// Whether everything the vault knows about was taken back. Only makes sense
   /// after [apply].
   bool get isComplete =>
@@ -84,9 +86,14 @@ class VaultRollback {
       outside.isEmpty &&
       deletedForGood == 0 &&
       !_isPlaceGuessed &&
-      !_keepsNew &&
+      kept.isEmpty &&
       _moves.every((move) => move.object.parent == move.to) &&
       trashed.every((object) => object.isInRecycleBin());
+
+  /// What goes to the trash with [object], which is one of [trashed]. Something
+  /// older in it leaves first.
+  List<KdbxObject> contentsOf(KdbxObject object) =>
+      _contents[object] ?? const [];
 
   TreeChange apply() =>
       TreeChange.several(moves: _moves, trash: trashed, values: values);
@@ -99,7 +106,13 @@ class VaultRollback {
     bool isSameMove(ObjectMove a, ObjectMove b) => a == b;
     return isSame(restored, other.restored, isSameMove) &&
         isSame(moved, other.moved, isSameMove) &&
-        isSame(trashed, other.trashed, (a, b) => a == b) &&
+        isSame(
+          trashed,
+          other.trashed,
+          (a, b) =>
+              a == b &&
+              isSame(contentsOf(a), other.contentsOf(b), (a, b) => a == b),
+        ) &&
         isSame(
           values,
           other.values,
@@ -188,7 +201,7 @@ class VaultRollback {
     for (final object in objects) {
       if (_isNew(object) && !_isIn(object, bin, tree)) {
         if (hasOld.contains(object)) {
-          _keepsNew = true;
+          kept.add(object);
         } else {
           leaving.add(object);
         }
@@ -206,8 +219,16 @@ class VaultRollback {
             to: to,
           ));
         }
-      } else if (leaving.contains(object) && !leaving.contains(tree[object])) {
-        trashed.add(object);
+      } else if (leaving.contains(object)) {
+        var top = object;
+        while (leaving.contains(tree[top])) {
+          top = tree[top]!;
+        }
+        if (top == object) {
+          trashed.add(object);
+        } else {
+          (_contents[top] ??= []).add(object);
+        }
       }
     }
     for (final entry in entries) {

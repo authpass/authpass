@@ -20,6 +20,9 @@ APPLE = ("authpass/lib/autofill/autofill_identities.dart", "authpass/lib/autofil
 
 
 def suites_for(path):
+    if path == "authpass/CHANGELOG.md":
+        # The analyze job checks that the release notes fit into the stores.
+        return {"analyze"}
     if path.startswith("docs/") or (path.endswith(".md") and not path.startswith("authpass/assets/")):
         return set()
     if path.startswith("_docs/") and path.endswith((".png", ".svg")):

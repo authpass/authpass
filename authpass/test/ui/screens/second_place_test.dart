@@ -19,10 +19,12 @@ import 'package:authpass/ui/screens/new_vault_place_screen.dart';
 import 'package:authpass/ui/screens/paper/paper_screen.dart';
 import 'package:authpass/ui/screens/paper/paper_sheet.dart';
 import 'package:authpass/ui/screens/second_place_screen.dart';
+import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/screens/settings/setup_settings.dart';
 import 'package:authpass/ui/widgets/setup_card.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
 import 'package:authpass/utils/path_util.dart';
+import 'package:authpass_cloud_shared/authpass_cloud_shared.dart' show FileInfo;
 import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,6 +47,9 @@ class _Account extends FakeMailCloud {
 
   @override
   DateTime? tokenCreatedAt;
+
+  @override
+  Object? signInMarker;
 
   final sentTo = <String>[];
   bool linkWasOpened = false;
@@ -102,6 +107,41 @@ class _Storage extends Fake implements AuthPassCloudProvider {
   int saves = 0;
   Uint8List? stored;
   String? name;
+
+  /// The vaults of the account, with what is in them.
+  final vaults = <FileInfo, Uint8List>{};
+  Object? listError;
+  Completer<void>? listGate;
+  bool refusesNew = false;
+
+  /// The answer to the next save gets lost.
+  bool losesAnswer = false;
+
+  /// What was written to a vault which was there.
+  String? savedTo;
+
+  void add(String name, Uint8List content, {DateTime? changedAt}) {
+    final time = changedAt ?? DateTime.utc(2026, 12, 1, 11);
+    vaults[FileInfo(
+          fileToken: 'there ${vaults.length}',
+          versionToken: '1',
+          name: name,
+          createdAt: time,
+          updatedAt: time,
+          size: content.length,
+          readOnly: false,
+        )] =
+        content;
+  }
+
+  int loads = 0;
+
+  @override
+  Future<List<FileInfo>> listVaults() async {
+    await listGate?.future;
+    return listError == null ? vaults.keys.toList() : throw listError!;
+  }
+
   Future<String?> accountName = Future.value();
 
   @override
@@ -136,8 +176,16 @@ class _Storage extends Fake implements AuthPassCloudProvider {
     if (error case final error?) {
       throw error;
     }
+    if (refusesNew) {
+      throw StateError('synthetic');
+    }
     stored = bytes;
     name = saveAs.fileName;
+    if (losesAnswer) {
+      losesAnswer = false;
+      add(saveAs.fileName, bytes, changedAt: clock.now());
+      throw StateError('synthetic');
+    }
     return FileSourceCloudStorage(
       provider: this,
       fileInfo: {'id': 'remote', 'name': name},
@@ -156,15 +204,24 @@ class _Storage extends Fake implements AuthPassCloudProvider {
     Uint8List bytes,
     Map<String, dynamic>? previousMetadata,
   ) async {
+    savedTo = fileInfo['id'];
     stored = bytes;
     return {'version': '1'};
   }
 
   @override
-  Future<FileContent> loadFile(Map<String, String?> fileInfo) async =>
-      error == null
-      ? FileContent(stored!, {'version': '1'})
-      : throw LoadFileException('offline');
+  Future<FileContent> loadFile(Map<String, String?> fileInfo) async {
+    if (error != null) {
+      throw LoadFileException('offline');
+    }
+    loads++;
+    for (final MapEntry(:key, :value) in vaults.entries) {
+      if (key.fileToken == fileInfo['id'] && savedTo != key.fileToken) {
+        return FileContent(value, {'version': '1'});
+      }
+    }
+    return FileContent(stored!, {'version': '1'});
+  }
 }
 
 /// A cloud where the name of the account isn't enough to get into it.
@@ -708,6 +765,352 @@ void main() {
         expect(find.text(loc.placeOldRemove), findsNothing);
       });
     });
+  });
+
+  group('if the account has a vault', () {
+    /// Another one than the one on this device.
+    Future<Uint8List> vault({Credentials? credentials}) => KdbxFormat()
+        .create(credentials ?? kdbx3FixtureCredentials(), 'x')
+        .save();
+
+    Future<void> addOther(WidgetTester tester, String name) async {
+      storage.add(name, (await tester.runAsync(vault))!);
+    }
+
+    Future<void> save(WidgetTester tester, {bool isFirst = true}) async {
+      account.tokenStatus = TokenStatus.confirmed;
+      await show(tester, isFirst: isFirst);
+      await tapText(tester, loc.setupPlaceAction);
+      await tapText(tester, loc.placeUseCloud);
+    }
+
+    final question = find.text(loc.placeExistsTitle(1));
+
+    testWidgets('it can be kept next to the new one', (tester) async {
+      await atTime(() async {
+        await addOther(tester, 'Personal.kdbx');
+        await save(tester);
+        await waitFor(tester, question);
+        expect(
+          find.text(loc.placeExistsLead(1, 'alex@example.com')),
+          findsOneWidget,
+        );
+        expect(find.text('Personal'), findsOneWidget);
+        expect(
+          find.text(loc.placeExistsNewName(1, 'Personal 2')),
+          findsOneWidget,
+        );
+        expect(storage.saves, 0);
+        expect(bloc.openedFiles.values.single.fileSource, source);
+
+        await tapText(tester, loc.placeExistsKeep(1));
+        await waitFor(tester, find.text(loc.placeCompleteTitle));
+        expect(storage.name, 'Personal 2.kdbx');
+        final meta = bloc.openedFiles.values.single.kdbxFile.body.meta;
+        expect(meta.databaseName.get(), 'Personal 2');
+        expect(
+          analytics.onboarding,
+          containsAllInOrder(<Object>[
+            (OnboardingStep.placeExists, OnboardingOutcome.seen),
+            (OnboardingStep.placeExists, OnboardingOutcome.cloud),
+            (OnboardingStep.placeSaved, OnboardingOutcome.cloud),
+          ]),
+        );
+      });
+    });
+
+    testWidgets('it can be opened instead', (tester) async {
+      await atTime(() async {
+        await addOther(tester, 'Family.kdbx');
+        await save(tester);
+        await waitFor(tester, question);
+        expect(find.textContaining('Personal'), findsNothing);
+        await tapText(tester, loc.placeExistsOpen);
+        final screen = tester.widget<CredentialsScreen>(
+          find.byType(CredentialsScreen),
+        );
+        expect(screen.kdbxFilePath.displayName, 'Family');
+        expect(storage.saves, 0);
+        expect(setup('local').putOff, ['place']);
+        expect(
+          analytics.onboarding,
+          contains((OnboardingStep.placeExists, OnboardingOutcome.done)),
+        );
+      });
+    });
+
+    testWidgets('several are a list', (tester) async {
+      await atTime(() async {
+        await addOther(tester, 'Personal.kdbx');
+        await addOther(tester, 'personal 2.kdbx');
+        await save(tester);
+        await waitFor(tester, find.text(loc.placeExistsTitle(2)));
+        expect(find.byType(SetupChoice), findsNWidgets(2));
+        expect(find.text(loc.placeExistsOpen), findsNothing);
+        await tapText(tester, loc.placeExistsKeep(2));
+        await waitFor(tester, find.text(loc.placeCompleteTitle));
+        expect(storage.name, 'Personal 3.kdbx');
+      });
+    });
+
+    testWidgets('a later vault is only asked about its own name', (
+      tester,
+    ) async {
+      await atTime(() async {
+        await addOther(tester, 'Family.kdbx');
+        await save(tester, isFirst: false);
+        await waitFor(tester, find.text(loc.placeCompleteTitle));
+        expect(storage.name, 'Personal.kdbx');
+        expect(storage.loads, 0);
+      });
+    });
+
+    testWidgets('a later vault with the same name is asked about', (
+      tester,
+    ) async {
+      await atTime(() async {
+        await addOther(tester, 'Family.kdbx');
+        await addOther(tester, 'PERSONAL.kdbx');
+        await save(tester, isFirst: false);
+        await waitFor(tester, question);
+        expect(find.text('PERSONAL'), findsOneWidget);
+        expect(find.text('Family'), findsNothing);
+      });
+    });
+
+    testWidgets('the same one goes on, with what both have', (tester) async {
+      await atTime(() async {
+        account.tokenStatus = TokenStatus.confirmed;
+        await show(tester);
+        await tester.runAsync(() async {
+          final other = await KdbxFormat().read(
+            local.readAsBytesSync(),
+            kdbx3FixtureCredentials(),
+          );
+          other.body.rootGroup.addEntry(
+            KdbxEntry.create(other, other.body.rootGroup)
+              ..setString(KdbxKeyCommon.TITLE, PlainValue('Florist')),
+          );
+          storage.add('Personal.kdbx', await other.save());
+        });
+        final file = bloc.openedFiles.values.single.kdbxFile;
+        file.body.rootGroup.addEntry(
+          KdbxEntry.create(file, file.body.rootGroup)
+            ..setString(KdbxKeyCommon.TITLE, PlainValue('Railway')),
+        );
+        await tapText(tester, loc.setupPlaceAction);
+        await tapText(tester, loc.placeUseCloud);
+        await waitFor(tester, find.text(loc.placeCompleteTitle));
+        expect(storage.saves, 0);
+        expect(storage.savedTo, 'there 0');
+        final stored = await tester.runAsync(
+          () => KdbxFormat().read(storage.stored!, kdbx3FixtureCredentials()),
+        );
+        expect(
+          stored!.body.rootGroup.getAllEntries().map((entry) => entry.label),
+          unorderedEquals(['Bakery', 'Florist', 'Railway']),
+        );
+        expect(file.isDirty, isFalse);
+        expect(
+          bloc.openedFiles.values.single.fileSource,
+          isA<FileSourceCloudStorage>(),
+        );
+      });
+    });
+
+    testWidgets('trying again finds the vault if the answer was lost', (
+      tester,
+    ) async {
+      await atTime(() async {
+        storage.losesAnswer = true;
+        await save(tester);
+        await waitFor(tester, find.text(loc.placeFailedTitle));
+        await tapText(tester, loc.placeTryAgain);
+        await waitFor(tester, find.text(loc.placeCompleteTitle));
+        expect(storage.saves, 1);
+        expect(storage.savedTo, 'there 0');
+      });
+    });
+
+    testWidgets('trying again finds a vault which got a number, too', (
+      tester,
+    ) async {
+      await atTime(() async {
+        await addOther(tester, 'Personal.kdbx');
+        await save(tester, isFirst: false);
+        await waitFor(tester, question);
+        storage.losesAnswer = true;
+        await tapText(tester, loc.placeExistsKeep(1));
+        await waitFor(tester, find.text(loc.placeFailedTitle));
+        await tapText(tester, loc.placeTryAgain);
+        await waitFor(tester, find.text(loc.placeCompleteTitle));
+        expect(storage.saves, 1);
+        expect(storage.savedTo, 'there 1');
+      });
+    });
+
+    testWidgets('it asks again if there is another one by now', (tester) async {
+      await atTime(() async {
+        await addOther(tester, 'Family.kdbx');
+        await save(tester);
+        await waitFor(tester, question);
+        await addOther(tester, 'Personal.kdbx');
+        await tapText(tester, loc.placeExistsKeep(1));
+        await waitFor(tester, find.text(loc.placeExistsTitle(2)));
+        expect(storage.saves, 0);
+        await tapText(tester, loc.placeExistsKeep(2));
+        await waitFor(tester, find.text(loc.placeCompleteTitle));
+        expect(storage.name, 'Personal 2.kdbx');
+      });
+    });
+
+    testWidgets('the question is forgotten after signing in again', (
+      tester,
+    ) async {
+      await atTime(() async {
+        await addOther(tester, 'Personal.kdbx');
+        account.signInMarker = Object();
+        final gate = storage.listGate = Completer<void>();
+        await save(tester);
+        await tester.binding.handlePopRoute();
+        await move(tester);
+        gate.complete();
+        await waitFor(tester, find.text(loc.placeExistsMessage));
+        account.signInMarker = Object();
+        await tapText(tester, loc.placeShow);
+        expect(question, findsNothing);
+        expect(find.text(loc.placeUseCloud), findsOneWidget);
+      });
+    });
+
+    testWidgets('two taps open one page for the password', (tester) async {
+      await atTime(() async {
+        await addOther(tester, 'Family.kdbx');
+        await save(tester);
+        await waitFor(tester, question);
+        await tester.ensureVisible(find.text(loc.placeExistsOpen));
+        await tester.pump();
+        await tester.tap(find.text(loc.placeExistsOpen));
+        await tester.tap(find.text('Family'));
+        await move(tester);
+        expect(
+          find.byType(CredentialsScreen, skipOffstage: false),
+          findsOneWidget,
+        );
+        expect(
+          analytics.onboarding.where(
+            (event) =>
+                event == (OnboardingStep.placeExists, OnboardingOutcome.done),
+          ),
+          hasLength(1),
+        );
+      });
+    });
+
+    testWidgets('another master password makes it another one', (tester) async {
+      await atTime(() async {
+        await show(tester);
+        final other = await tester.runAsync(
+          () => vault(
+            credentials: Credentials(ProtectedValue.fromString('synthetic')),
+          ),
+        );
+        storage.add('Personal.kdbx', other!);
+        account.tokenStatus = TokenStatus.confirmed;
+        await tapText(tester, loc.setupPlaceAction);
+        await tapText(tester, loc.placeUseCloud);
+        await waitFor(tester, question);
+        expect(storage.loads, 1);
+        expect(storage.savedTo, isNull);
+      });
+    });
+
+    testWidgets('one from before this vault isn’t downloaded', (tester) async {
+      await atTime(() async {
+        final other = await tester.runAsync(vault);
+        storage.add('Personal.kdbx', other!, changedAt: DateTime.utc(2026, 10));
+        await save(tester);
+        await waitFor(tester, question);
+        expect(storage.loads, 0);
+      });
+    });
+
+    testWidgets('the name comes back if saving fails', (tester) async {
+      await atTime(() async {
+        await addOther(tester, 'Personal.kdbx');
+        await save(tester);
+        await waitFor(tester, question);
+        storage.refusesNew = true;
+        await tapText(tester, loc.placeExistsKeep(1));
+        await waitFor(tester, find.text(loc.placeFailedTitle));
+        final meta = bloc.openedFiles.values.single.kdbxFile.body.meta;
+        expect(meta.databaseName.get(), 'Personal');
+        storage.refusesNew = false;
+        // Already answered.
+        await tapText(tester, loc.placeTryAgain);
+        await waitFor(tester, find.text(loc.placeCompleteTitle));
+        expect(storage.name, 'Personal 2.kdbx');
+      });
+    });
+
+    testWidgets('nothing is saved if AuthPass can’t look', (tester) async {
+      await atTime(() async {
+        storage.listError = StateError('offline');
+        await save(tester);
+        await waitFor(tester, find.text(loc.placeFailedTitle));
+        expect(storage.saves, 0);
+      });
+    });
+
+    testWidgets('it also asks who left the page', (tester) async {
+      await atTime(() async {
+        await addOther(tester, 'Personal.kdbx');
+        account.tokenStatus = TokenStatus.confirmed;
+        final gate = storage.listGate = Completer<void>();
+        await show(tester);
+        await tapText(tester, loc.setupPlaceAction);
+        await tapText(tester, loc.placeUseCloud);
+        await tester.binding.handlePopRoute();
+        await move(tester);
+        expect(find.byType(SecondPlaceScreen), findsNothing);
+        gate.complete();
+        await waitFor(tester, find.text(loc.placeExistsMessage));
+        await tapText(tester, loc.placeShow);
+        expect(question, findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await move(tester);
+        expect(find.byType(SecondPlaceScreen), findsNothing);
+        expect(
+          analytics.onboarding.last,
+          (OnboardingStep.placeExists, OnboardingOutcome.back),
+        );
+        expect(storage.saves, 0);
+      });
+    });
+
+    for (final (kind, size, scale) in [
+      ('on a small phone', const Size(320, 568), 1.0),
+      ('with large text', const Size(320, 568), 3.0),
+      ('on a computer', const Size(1400, 900), 1.0),
+    ]) {
+      testWidgets('the question fits $kind', (tester) async {
+        await atTime(() async {
+          await addOther(tester, 'Personal.kdbx');
+          account.tokenStatus = TokenStatus.confirmed;
+          await show(tester, size: size, textScale: scale);
+          await tap(
+            tester,
+            find.descendant(
+              of: find.byType(SetupCard),
+              matching: find.byType(SetupButton),
+            ),
+          );
+          await tap(tester, find.byType(SetupButton).last);
+          await waitFor(tester, question);
+          expect(tester.takeException(), isNull);
+        });
+      });
+    }
   });
 
   testWidgets('tries again if saving fails', (tester) async {
