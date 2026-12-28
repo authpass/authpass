@@ -76,7 +76,7 @@ void main() {
       ),
     );
 
-  /// Left behind by versions before the server noted when they are used.
+  /// Sign-ins which nobody used since the server notes that.
   void addOlder() => cloud.devices
     ..add(
       FakeCloudVaults.device(
