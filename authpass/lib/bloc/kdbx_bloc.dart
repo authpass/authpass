@@ -549,7 +549,7 @@ class KdbxBloc {
   /// provider extension. Inert on platforms without an app group container.
   late final autofillMirror =
       _autofillMirrorOverride ??
-      AutofillMirror(appGroupIdentifier: env.autofillAppGroupIdentifier);
+      AutofillMirror(appGroup: autofillIdentities.appGroup);
   final AutofillMirror? _autofillMirrorOverride;
   late final autofillIdentities = AutofillIdentities();
   // Keep the derived key with the exact bytes it opens. The in-memory KDBX
