@@ -77,10 +77,10 @@ packages:
     dependency: "direct main"
     description:
       name: cux_ship
-      sha256: "873749309138d6c44317e21541a31e115cf7b1bbdb1e52766a111c8405830db1"
+      sha256: "9aa882462af0132baf7f9106b389465d5205140319dcc71abd811bf1dc6f4c70"
       url: "https://pub.dev"
     source: hosted
-    version: "4.5.0-dev.9"
+    version: "4.5.0-dev.10"
   cux_ship_verify:
     dependency: transitive
     description:
