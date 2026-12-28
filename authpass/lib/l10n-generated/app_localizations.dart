@@ -10416,7 +10416,7 @@ abstract class AppLocalizations {
   /// On the page cloudDevicesTitle: small text below everything else.
   ///
   /// In en, this message translates to:
-  /// **'A device you don’t use for 180 days is signed out by itself. The copies of your vaults stay on it.'**
+  /// **'A device you don’t use for 180 days is signed out by itself. A copy of a vault can stay there, encrypted.'**
   String get cloudDevicesUnused;
 
   /// On the page cloudDevicesTitle: message after signing out other devices.
