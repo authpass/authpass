@@ -108,6 +108,9 @@ class FakeMailCloud extends Fake
   Future<String?> loadLastEmail() async => lastEmail;
 
   @override
+  Future<void> forgetLastEmail() async => lastEmail = null;
+
+  @override
   TokenStatus get tokenStatus =>
       _signedIn ? TokenStatus.confirmed : TokenStatus.none;
 

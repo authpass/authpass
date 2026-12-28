@@ -495,8 +495,12 @@ class AuthPassCloudBloc with ChangeNotifier {
 
   /// The address which somebody signed in with last, also after signing out.
   /// Null if there is none. Personal data, must never be logged.
-  Future<String?> loadLastEmail() => _lastEmailLock.synchronized(() async {
-    if (!_knowsLastEmail) {
+  Future<String?> loadLastEmail() =>
+      _lastEmailLock.synchronized(_readLastEmail);
+
+  /// Only with [_lastEmailLock].
+  Future<String?> _readLastEmail() async {
+    if (!_knowsLastEmail && !AuthPassPlatform.isWeb) {
       try {
         _lastEmail = await (await _getLastEmailFile()).read();
         _knowsLastEmail = true;
@@ -506,21 +510,37 @@ class AuthPassCloudBloc with ChangeNotifier {
       }
     }
     return _lastEmail;
-  });
+  }
 
-  Future<void> _rememberEmail(String email) async {
-    if (await loadLastEmail() == email) {
+  Future<void> _rememberEmail(String email) =>
+      _lastEmailLock.synchronized(() async {
+        if (await _readLastEmail() != email) {
+          await _writeLastEmail(email);
+        }
+      });
+
+  /// For an account which was probably deleted.
+  Future<void> forgetLastEmail() =>
+      _lastEmailLock.synchronized(() => _writeLastEmail(null));
+
+  /// Only with [_lastEmailLock].
+  Future<void> _writeLastEmail(String? email) async {
+    _lastEmail = email;
+    _knowsLastEmail = true;
+    if (AuthPassPlatform.isWeb) {
+      // Others can use the same browser, and its storage isn't encrypted.
       return;
     }
-    await _lastEmailLock.synchronized(() async {
-      _lastEmail = email;
-      _knowsLastEmail = true;
-      try {
-        await (await _getLastEmailFile()).write(email);
-      } catch (error) {
-        _logger.warning('Unable to store the address. ${error.runtimeType}');
+    try {
+      final file = await _getLastEmailFile();
+      if (email == null) {
+        await file.delete();
+      } else {
+        await file.write(email);
       }
-    });
+    } catch (error) {
+      _logger.warning('Unable to store the address. ${error.runtimeType}');
+    }
   }
 
   /// Loads the mail addresses and how much mail is new. If that fails, the ones

@@ -186,7 +186,12 @@ class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
   Future<void> _loadAccount() async {
     final (reason, copies) = _first();
     final provider = copies.first.key.provider;
-    if (reason != OfflineReason.noAccess || identical(provider, _accountOf)) {
+    if (reason != OfflineReason.noAccess) {
+      // It can be another one the next time.
+      _accountOf = null;
+      return;
+    }
+    if (identical(provider, _accountOf)) {
       return;
     }
     _accountOf = provider;
