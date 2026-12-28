@@ -234,20 +234,24 @@ class LoginWriter {
 
   /// Why what is in the open [file] may not be stored, or null. While a save
   /// runs, the entry can still go away again if that fails. And somebody can
-  /// have typed it there without saving.
-  SavedEntryProblem? _unsure(KdbxFile file) =>
-      switch (_bloc.savedEntryProblem(file)) {
-        final problem &&
-            (SavedEntryProblem.busy || SavedEntryProblem.unsavedEdits) =>
-          problem,
-        _ => null,
-      };
+  /// have typed it there without saving, even into a read-only vault.
+  SavedEntryProblem? _unsure(KdbxFile file) {
+    final problem = _bloc.savedEntryProblem(file);
+    return _onlyForNow.contains(problem) || file.hasChangesToSave
+        ? problem
+        : null;
+  }
+
+  static const _onlyForNow = {
+    SavedEntryProblem.busy,
+    SavedEntryProblem.unsavedEdits,
+  };
 
   /// Whether a vault is left out of [vaults] only for now. The user may want the
   /// login there, so another one must not be taken without asking.
   bool get hasOthers => AndroidAutofillRequest.eligibleVaults(
     _bloc,
-  ).any((file) => _unsure(file) != null);
+  ).any((file) => _onlyForNow.contains(_bloc.savedEntryProblem(file)));
 
   /// Once a save is over, nobody may use its entries any more.
   void forget() => _handles.clear();
