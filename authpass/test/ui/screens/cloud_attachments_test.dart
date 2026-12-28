@@ -162,6 +162,23 @@ void main() {
     expect(harness.server.attachments['unknown']!.deletedUntil, isNull);
   });
 
+  testWidgets('shows older names until a vault has them', (tester) async {
+    final harness = await show(tester);
+    expect(find.text(loc.cloudAttachmentsEncrypted), findsOneWidget);
+    harness.server.add('unknown', name: 'Lease.pdf', deletable: true);
+    harness.file.body.meta.customData['${cloudAttachmentKeyPrefix}unused1'] =
+        json.encode({'name': 'Contract.pdf', 'entry': ''});
+    await tap(tester, find.byType(BackButton));
+    await tap(tester, find.text(loc.cloudAttachmentsTitle));
+    expect(find.text(loc.cloudAttachmentsOldNames(1)), findsOneWidget);
+    expect(find.text(loc.cloudAttachmentsEncrypted), findsNothing);
+    await tap(tester, find.text('Contract.pdf'));
+    expect(find.text(loc.cloudAttachmentsInfoNoEntry), findsOneWidget);
+    await tap(tester, find.text('Close'));
+    await tap(tester, find.text('Lease.pdf'));
+    expect(find.text(loc.cloudAttachmentsInfoUnknown), findsOneWidget);
+  });
+
   testWidgets('starts with nothing chosen in earlier versions', (
     tester,
   ) async {

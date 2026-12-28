@@ -33,6 +33,9 @@ class AttachmentServer extends Fake implements AuthPassCloudClient {
   final restored = <String>[];
   final unsaved = <String>{};
   final gone = <String>{};
+
+  /// Of attachments from before AuthPass kept their names to itself.
+  final names = <String, String>{};
   List<String>? knownFiles;
 
   /// What the page lists.
@@ -46,12 +49,14 @@ class AttachmentServer extends Fake implements AuthPassCloudClient {
 
   void add(
     String id, {
+    String? name,
     int size = 1000,
     bool deletable = false,
     List<AttachmentFile> files = const [],
     DateTime? deletedUntil,
   }) => attachments[id] = AttachmentInfo(
     attachmentToken: id,
+    name: name,
     createdAt: DateTime.utc(2026, 11, 12),
     size: size,
     seenAt: DateTime.utc(2026, 12),
@@ -64,6 +69,7 @@ class AttachmentServer extends Fake implements AuthPassCloudClient {
     final info = attachments[id]!;
     add(
       id,
+      name: info.name,
       size: info.size,
       deletable: until == null,
       files: info.files,
@@ -109,9 +115,20 @@ class AttachmentServer extends Fake implements AuthPassCloudClient {
   ) async {
     _checkOnline();
     usages.add(body);
+    final known = {
+      ...body.inUse,
+      ...body.earlierVersions,
+      ...body.remembered,
+    };
+    names.removeWhere((id, _) => known.contains(id));
     return FilecloudAttachmentUsagePostResponse.response200(
       FilecloudAttachmentUsagePostResponseBody200(
         missingTokens: body.remembered.where(gone.contains).toList(),
+        storedNames: [
+          for (final MapEntry(:key, :value) in names.entries) ...[
+            AttachmentName(attachmentToken: key, name: value),
+          ],
+        ],
       ),
     );
   }

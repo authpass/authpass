@@ -1459,6 +1459,9 @@ class KdbxBloc {
   /// The attachments of which AuthPass Cloud has said that they are gone.
   final _goneAttachments = Expando<Set<String>>();
 
+  /// The names which AuthPass Cloud wants to get rid of, by their attachment.
+  final _attachmentNames = Expando<Map<String, String>>();
+
   /// Those of a vault which is elsewhere, once AuthPass Cloud keeps them.
   final _keptAttachments = Expando<Set<String>>();
 
@@ -3483,6 +3486,18 @@ class KdbxBloc {
         ]) {
       remember(id, attachment.toCustomData());
     }
+    for (final MapEntry(key: id, value: name)
+        in (_attachmentNames[file] ?? const <String, String>{}).entries) {
+      if (attachments[id] == null) {
+        remember(
+          id,
+          VaultAttachment(
+            name: name,
+            entryName: CharConstants.empty,
+          ).toCustomData(),
+        );
+      }
+    }
     for (final id in _goneAttachments[file] ?? const <String>{}) {
       if (attachments.remembered.containsKey(id)) {
         remember(id, VaultAttachments.forgotten);
@@ -3504,10 +3519,12 @@ class KdbxBloc {
         return;
       }
       if (source is FileSourceCloudStorage && _isInAuthPassCloud(source)) {
-        final gone = await cloud.reach(
+        final (:gone, :names) = await cloud.reach(
           () => cloud.tellAttachments(source, content, attachments),
         );
         (_goneAttachments[file] ??= {}).addAll(gone);
+        // The next save stores them. They are no reason for one.
+        _attachmentNames[file] = names;
         return;
       }
       final kept = _keptAttachments[file] ??= {};

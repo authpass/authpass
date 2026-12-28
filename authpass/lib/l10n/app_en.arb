@@ -5107,6 +5107,15 @@
   "@cloudAttachmentsEncrypted": {
     "description": "On the page cloudAttachmentsTitle. Below cloudAttachmentsSum. “Their” are the files."
   },
+  "cloudAttachmentsOldNames": "{count, plural, =1{Encrypted: AuthPass Cloud can’t see what is in them. It still knows the name of 1 older file, until you have opened and saved its vault.} other{Encrypted: AuthPass Cloud can’t see what is in them. It still knows the names of {count} older files, until you have opened and saved their vaults.}}",
+  "@cloudAttachmentsOldNames": {
+    "description": "In place of cloudAttachmentsEncrypted, as long as AuthPass Cloud has names which older versions of AuthPass have sent. AuthPass moves them into the vaults.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cloudAttachmentsEmpty": "There are no attachments in AuthPass Cloud. When you add one to an entry, it shows up here.",
   "@cloudAttachmentsEmpty": {
     "description": "On the page cloudAttachmentsTitle. Shown if there is nothing to list."
@@ -5165,7 +5174,7 @@
   "@cloudAttachmentsClosed": {
     "description": "On the page cloudAttachmentsTitle. Heading above a list of vaults, with the number of files in each."
   },
-  "cloudAttachmentsClosedText": "Only the vault knows their names. Open it to see which of them it still uses.",
+  "cloudAttachmentsClosedText": "Open the vault to see their names, and which of them it still uses.",
   "@cloudAttachmentsClosedText": {
     "description": "On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsClosed. “Their” are the files."
   },
@@ -5177,11 +5186,11 @@
   "@cloudAttachmentsOpenVault": {
     "description": "On the page cloudAttachmentsTitle. Button beside a vault below the heading cloudAttachmentsClosed."
   },
-  "cloudAttachmentsUnknown": "Without a name",
+  "cloudAttachmentsUnknown": "Not in your open vaults",
   "@cloudAttachmentsUnknown": {
     "description": "On the page cloudAttachmentsTitle. Heading above files which none of the open vaults knows. cloudAttachmentsUnknownText explains it."
   },
-  "cloudAttachmentsUnknownText": "Your open vaults don’t know what this is. Maybe a vault outside of AuthPass Cloud still uses it, for example one on a computer.",
+  "cloudAttachmentsUnknownText": "Maybe a vault outside of AuthPass Cloud still uses them, for example one on a computer.",
   "@cloudAttachmentsUnknownText": {
     "description": "On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsUnknown, and in the dialog about such a file."
   },
@@ -5305,6 +5314,14 @@
         "example": "Passport"
       }
     }
+  },
+  "cloudAttachmentsInfoNoEntry": "No open vault has it any more. Nothing tells in which entry it was.",
+  "@cloudAttachmentsInfoNoEntry": {
+    "description": "About a file in AuthPass Cloud, in place of cloudAttachmentsInfoUnused, if the vault only knows its name."
+  },
+  "cloudAttachmentsInfoUnknown": "None of your open vaults knows this file. Maybe a vault outside of AuthPass Cloud still uses it, for example one on a computer.",
+  "@cloudAttachmentsInfoUnknown": {
+    "description": "About a file in AuthPass Cloud from the section cloudAttachmentsUnknown."
   },
   "cloudAttachmentsInfoSavedState": "AuthPass Cloud keeps an earlier state of the vault which still has this file.",
   "@cloudAttachmentsInfoSavedState": {

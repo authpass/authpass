@@ -435,8 +435,11 @@ class AuthPassCloudProvider extends CloudStorageProvider
   }
 
   /// Tells which attachments [content] has, the version of a vault which was
-  /// just loaded or saved. Returns the ids of those which no longer exist.
-  Future<List<String>> tellAttachments(
+  /// just loaded or saved. Returns the ids of those which no longer exist, and
+  /// the names of others the vault once had, by their id. The server only has
+  /// these from older versions of AuthPass, and removes them once the stored
+  /// vault remembers them.
+  Future<({List<String> gone, Map<String, String> names})> tellAttachments(
     FileSourceCloudStorage vault,
     FileContent content,
     VaultAttachments attachments,
@@ -455,7 +458,14 @@ class AuthPassCloudProvider extends CloudStorageProvider
           ),
         )
         .requireSuccess();
-    return result.missingTokens;
+    return (
+      gone: result.missingTokens,
+      names: {
+        for (final stored in result.storedNames) ...{
+          stored.attachmentToken: stored.name,
+        },
+      },
+    );
   }
 
   /// All attachments of the user. The names of vaults which others have shared

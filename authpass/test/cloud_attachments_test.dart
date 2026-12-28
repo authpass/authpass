@@ -71,6 +71,30 @@ void main() {
       expect(harness.server.usages.last.remembered, isEmpty);
     });
 
+    test('gets the names of older attachments', () async {
+      final harness = await AttachmentHarness.open();
+      harness.server.names['old'] = 'Old.pdf';
+      attachFromCloud(harness.entry, 'one', 'Passport.pdf');
+      harness.server.names['one'] = 'Old name.pdf';
+      await harness.save();
+      expect(harness.server.names, {'old': 'Old.pdf'});
+      // They wait for the next save.
+      expect(harness.file.hasChangesToSave, isFalse);
+      expect(VaultAttachments.of(harness.file)['old'], isNull);
+
+      await harness.save();
+      final old = VaultAttachments.of(harness.file).remembered['old']!;
+      expect(old.name, 'Old.pdf');
+      expect(old.entryName, isEmpty);
+      expect(old.reference, isNull);
+      expect(harness.server.usages.last.remembered, ['old']);
+      expect(harness.server.names, isEmpty);
+      expect(
+        VaultAttachments.of(harness.file).inUse['one']!.name,
+        'Passport.pdf',
+      );
+    });
+
     test('tells it after opening, too', () async {
       final harness = await AttachmentHarness.open(
         change: (entry) => attachFromCloud(entry, 'one', 'Passport.pdf'),

@@ -7,7 +7,7 @@ import 'package:kdbx/kdbx.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 /// An attachment in AuthPass Cloud, as a vault knows it. The server knows none
-/// of this.
+/// of this, except for the names of older ones.
 class VaultAttachment {
   VaultAttachment({
     required this.name,
@@ -18,7 +18,8 @@ class VaultAttachment {
 
   final String name;
 
-  /// The entry has it, or had it before somebody removed it.
+  /// The entry has it, or had it before somebody removed it. Empty if nobody
+  /// knows any more.
   final String entryName;
 
   /// What it takes to open it. Vaults saved by older versions of AuthPass only

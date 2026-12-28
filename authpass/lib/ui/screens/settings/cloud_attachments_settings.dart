@@ -259,6 +259,9 @@ class _CloudAttachmentsSettingsState extends State<CloudAttachmentsSettings> {
         .where((attachment) => attachment.use != CloudAttachmentUse.deleted)
         .toList();
     final deleted = withUse(CloudAttachmentUse.deleted);
+    final oldNames = attachments
+        .where((attachment) => attachment.info?.name != null)
+        .length;
     final severalVaults =
         kept.map((attachment) => attachment.vault).nonNulls.toSet().length > 1;
 
@@ -315,7 +318,9 @@ class _CloudAttachmentsSettingsState extends State<CloudAttachmentsSettings> {
         ] else ...[
           _Heading(
             title: _sumText(loc, kept),
-            text: loc.cloudAttachmentsEncrypted,
+            text: oldNames == 0
+                ? loc.cloudAttachmentsEncrypted
+                : loc.cloudAttachmentsOldNames(oldNames),
           ),
         ],
         ...section(
@@ -389,7 +394,9 @@ class _CloudAttachmentsSettingsState extends State<CloudAttachmentsSettings> {
 }
 
 String _nameOf(AppLocalizations loc, CloudAttachment attachment) =>
-    attachment.known?.name ?? loc.cloudAttachmentsUnknownFile;
+    attachment.known?.name ??
+    attachment.info?.name ??
+    loc.cloudAttachmentsUnknownFile;
 
 String _sizeText(AppLocalizations loc, int bytes) => bytes < 1000 * 1000
     ? loc.sizeKilobytes((bytes / 1000).ceil())
@@ -563,10 +570,12 @@ class _FileDialog extends StatelessWidget {
                 ),
                 CloudAttachmentUse.earlierVersion =>
                   loc.cloudAttachmentsInfoEarlier(known!.entryName),
+                CloudAttachmentUse.unused when known!.entryName.isEmpty =>
+                  loc.cloudAttachmentsInfoNoEntry,
                 CloudAttachmentUse.unused => loc.cloudAttachmentsInfoUnused(
                   known!.entryName,
                 ),
-                _ => loc.cloudAttachmentsUnknownText,
+                _ => loc.cloudAttachmentsInfoUnknown,
               },
             ),
             if (!isInUse && attachment.isInSavedState) ...[

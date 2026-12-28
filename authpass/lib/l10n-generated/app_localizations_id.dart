@@ -4270,6 +4270,19 @@ class AppLocalizationsId extends AppLocalizations {
       'Encrypted: AuthPass Cloud knows neither their names nor what is in them.';
 
   @override
+  String cloudAttachmentsOldNames(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Encrypted: AuthPass Cloud can’t see what is in them. It still knows the names of $count older files, until you have opened and saved their vaults.',
+      one:
+          'Encrypted: AuthPass Cloud can’t see what is in them. It still knows the name of 1 older file, until you have opened and saved its vault.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get cloudAttachmentsEmpty =>
       'There are no attachments in AuthPass Cloud. When you add one to an entry, it shows up here.';
 
@@ -4324,7 +4337,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get cloudAttachmentsClosedText =>
-      'Only the vault knows their names. Open it to see which of them it still uses.';
+      'Open the vault to see their names, and which of them it still uses.';
 
   @override
   String get cloudAttachmentsOtherVault =>
@@ -4334,11 +4347,11 @@ class AppLocalizationsId extends AppLocalizations {
   String get cloudAttachmentsOpenVault => 'Open vault';
 
   @override
-  String get cloudAttachmentsUnknown => 'Without a name';
+  String get cloudAttachmentsUnknown => 'Not in your open vaults';
 
   @override
   String get cloudAttachmentsUnknownText =>
-      'Your open vaults don’t know what this is. Maybe a vault outside of AuthPass Cloud still uses it, for example one on a computer.';
+      'Maybe a vault outside of AuthPass Cloud still uses them, for example one on a computer.';
 
   @override
   String get cloudAttachmentsUnknownFile => 'Unknown file';
@@ -4427,6 +4440,14 @@ class AppLocalizationsId extends AppLocalizations {
   String cloudAttachmentsInfoUnused(String entry) {
     return 'It was in the entry “$entry”. No open vault has it any more.';
   }
+
+  @override
+  String get cloudAttachmentsInfoNoEntry =>
+      'No open vault has it any more. Nothing tells in which entry it was.';
+
+  @override
+  String get cloudAttachmentsInfoUnknown =>
+      'None of your open vaults knows this file. Maybe a vault outside of AuthPass Cloud still uses it, for example one on a computer.';
 
   @override
   String get cloudAttachmentsInfoSavedState =>

@@ -6879,6 +6879,12 @@ abstract class AppLocalizations {
   /// **'Encrypted: AuthPass Cloud knows neither their names nor what is in them.'**
   String get cloudAttachmentsEncrypted;
 
+  /// In place of cloudAttachmentsEncrypted, as long as AuthPass Cloud has names which older versions of AuthPass have sent. AuthPass moves them into the vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Encrypted: AuthPass Cloud can’t see what is in them. It still knows the name of 1 older file, until you have opened and saved its vault.} other{Encrypted: AuthPass Cloud can’t see what is in them. It still knows the names of {count} older files, until you have opened and saved their vaults.}}'**
+  String cloudAttachmentsOldNames(int count);
+
   /// On the page cloudAttachmentsTitle. Shown if there is nothing to list.
   ///
   /// In en, this message translates to:
@@ -6960,7 +6966,7 @@ abstract class AppLocalizations {
   /// On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsClosed. “Their” are the files.
   ///
   /// In en, this message translates to:
-  /// **'Only the vault knows their names. Open it to see which of them it still uses.'**
+  /// **'Open the vault to see their names, and which of them it still uses.'**
   String get cloudAttachmentsClosedText;
 
   /// On the page cloudAttachmentsTitle. Instead of the name of a vault, below the heading cloudAttachmentsClosed. For example, somebody else has shared the vault, and this device doesn’t know it any more.
@@ -6978,13 +6984,13 @@ abstract class AppLocalizations {
   /// On the page cloudAttachmentsTitle. Heading above files which none of the open vaults knows. cloudAttachmentsUnknownText explains it.
   ///
   /// In en, this message translates to:
-  /// **'Without a name'**
+  /// **'Not in your open vaults'**
   String get cloudAttachmentsUnknown;
 
   /// On the page cloudAttachmentsTitle. Below the heading cloudAttachmentsUnknown, and in the dialog about such a file.
   ///
   /// In en, this message translates to:
-  /// **'Your open vaults don’t know what this is. Maybe a vault outside of AuthPass Cloud still uses it, for example one on a computer.'**
+  /// **'Maybe a vault outside of AuthPass Cloud still uses them, for example one on a computer.'**
   String get cloudAttachmentsUnknownText;
 
   /// On the page cloudAttachmentsTitle. Instead of the name of a file.
@@ -7070,6 +7076,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'It was in the entry “{entry}”. No open vault has it any more.'**
   String cloudAttachmentsInfoUnused(String entry);
+
+  /// About a file in AuthPass Cloud, in place of cloudAttachmentsInfoUnused, if the vault only knows its name.
+  ///
+  /// In en, this message translates to:
+  /// **'No open vault has it any more. Nothing tells in which entry it was.'**
+  String get cloudAttachmentsInfoNoEntry;
+
+  /// About a file in AuthPass Cloud from the section cloudAttachmentsUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'None of your open vaults knows this file. Maybe a vault outside of AuthPass Cloud still uses it, for example one on a computer.'**
+  String get cloudAttachmentsInfoUnknown;
 
   /// On the page cloudAttachmentsTitle. In the dialog about a file. AuthPass Cloud keeps some of the versions of a vault which were saved before.
   ///
