@@ -262,8 +262,10 @@ fake responses. No app build or tag publishes the extension to the store.
    node browser_extensions/autofill/chrome/release.mjs submit --confirm-submit "$version"
    ```
 
-   If Google has warnings, nothing is submitted. The script then checks which
-   version is in review.
+   If Google has warnings, the request fails and nothing is submitted. The script
+   only shows the HTTP status, so look for the reason in the dashboard. After a
+   submission, the script checks which version is in review. If it's another one,
+   cancel the review in the dashboard.
 7. After the approval, publish the version in the dashboard within 30 days. It
    never goes out by itself.
 

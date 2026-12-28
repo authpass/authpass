@@ -108,6 +108,7 @@ test('release verifies the ZIP, submits only this version and leaves publishing 
     assert.equal(url, base + 'v2/' + item.name + ':publish');
     assert.deepEqual(JSON.parse(options.body),
       { publishType: 'STAGED_PUBLISH', blockOnWarnings: true });
+    if (refused) return Response.json({ error: { message: 'synthetic' } }, { status: 400 });
     status = {
       submittedItemRevisionStatus: { state, distributionChannels: [{ crxVersion: drafted }] },
     };
@@ -115,6 +116,7 @@ test('release verifies the ZIP, submits only this version and leaves publishing 
   }
   let state = 'PENDING_REVIEW';
   let drafted = version;
+  let refused = false;
   const run = (...args) => release(args, env, send);
   const submit = () => run('submit', '--confirm-submit', version);
   assert.equal((await run('check', path)).version, version);
@@ -148,6 +150,17 @@ test('release verifies the ZIP, submits only this version and leaves publishing 
   drafted = version;
   state = 'PUBLISHED';
   await assert.rejects(submit(), /Unexpected submission state/);
+  // Google refuses a draft with warnings. Nothing is in review then.
+  status = {};
+  state = 'PENDING_REVIEW';
+  refused = true;
+  calls.length = 0;
+  await assert.rejects(submit(), /^Error: publish failed with HTTP 400$/);
+  assert.equal(calls.length, 2);
+  refused = false;
+  // A failed request never shows what was sent.
+  await assert.rejects(release(['status'], env, () => Promise.reject(Error('Bearer synthetic'))),
+    /^Error: fetchStatus failed\. Check the dashboard before retrying\.$/);
   status = {};
   calls.length = 0;
   for (upload of [
