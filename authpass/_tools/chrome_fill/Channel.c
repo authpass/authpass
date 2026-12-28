@@ -52,11 +52,23 @@ bool writeAll(int to, const uint8_t *bytes, size_t size) {
     return true;
 }
 
-bool relay(int app) {
+// The extension asks for this after a click, if nobody answers. AuthPass never
+// gets this message.
+static const char kStart[] = "{\"start\":true}";
+static const char kStarted[] = "{\"started\":true}";
+
+bool relay(int app, bool (*start)(void)) {
     signal(SIGPIPE, SIG_IGN);
     uint8_t frame[kFrameMax];
     const size_t request = readFrame(STDIN_FILENO, frame, 3000, -1);
-    if (!request || !writeAll(app, frame, request)) return false;
+    if (request == 4 + sizeof(kStart) - 1 && !memcmp(frame + 4, kStart, sizeof(kStart) - 1)) {
+        if (app < 0 && !start()) return false;
+        const uint32_t length = sizeof(kStarted) - 1;
+        memcpy(frame, &length, 4);
+        memcpy(frame + 4, kStarted, length);
+        return writeAll(STDOUT_FILENO, frame, 4 + length);
+    }
+    if (app < 0 || !request || !writeAll(app, frame, request)) return false;
     // Slightly longer than AuthPass and the extension wait for a choice.
     // Closing the port or sending more withdraws the request.
     const size_t reply = readFrame(app, frame, 305000, STDIN_FILENO);

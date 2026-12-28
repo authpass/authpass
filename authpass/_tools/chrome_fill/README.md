@@ -686,7 +686,9 @@ same user can connect first and then turn itself into the real launcher with
 request for them needs the key from pairing.
 
 The [helper](Channel.c) relays a single length-prefixed
-message in each direction, capped at 16 KB. While the
+message in each direction, capped at 16 KB. It answers only `{"start":true}`
+itself, by starting the AuthPass around it. That must not inherit Chrome's pipe,
+because Chrome would keep the connection open until AuthPass ends. While the
 chooser is open it monitors Chrome's pipe for disconnects and extra input.
 Only one demo Runner can own the listener at a time.
 

@@ -101,7 +101,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get chromeAfterStart =>
-      'Chrome asks the running AuthPass, so AuthPass and the vault have to be open. You unlock Chrome access after each start.';
+      'If AuthPass is closed, a click on its button in Chrome starts it. The vault has to be open, and you unlock Chrome access after each start.';
 
   @override
   String get chromeGetExtension => 'Get the extension';

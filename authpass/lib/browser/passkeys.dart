@@ -229,10 +229,15 @@ sealed class PasskeyPrompt extends Request {
         }
       }
       if (demo.locked) {
-        final unlocked = demo.ready
-            ? await demo.unlock()
-            // Leave time to open a paired vault first.
-            : await _orCancelled(demo.requestUnlock(origin)) ?? false;
+        final bool unlocked;
+        if (demo.ready) {
+          unlocked = await demo.unlock();
+        } else {
+          // Leave time to open a paired vault first.
+          final request = demo.requestUnlock(origin);
+          unawaited(demo.unlockFor(request));
+          unlocked = await _orCancelled(request) ?? false;
+        }
         if (!valid()) {
           return _refused;
         }

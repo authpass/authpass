@@ -204,6 +204,10 @@ bridge protocol together. The build never uploads or publishes anything.
   AuthPass adds `newLogin: true` to the status reply. The extension asks for the
   status before each such request, and both are for the same `run`. Without that
   key it asks for an update of the app, and the app doesn't get the request.
+- **Starting AuthPass** (extension 0.8.0) is a message for the helper alone:
+  `{"start":true}`, answered with `{"started":true}`. The helper of AuthPass
+  1.10.0 closes the connection if AuthPass is closed, so everything stays as it
+  was there. Only send it after a click.
 - **Anything further** needs an announcement in the status reply in the same way,
   never in the discovery reply, which older extensions check strictly.
 - **Recovery** uses a higher extension version containing the last working

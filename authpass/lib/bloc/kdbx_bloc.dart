@@ -53,9 +53,6 @@ import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:kdbx/kdbx.dart';
-// The package has no other way to drop a leftover save counter.
-// ignore: implementation_imports
-import 'package:kdbx/src/utils/sequence.dart' show TimeSequence;
 import 'package:logging/logging.dart';
 // Pointy Castle exposes the constant-time comparison in this utility library.
 // ignore: implementation_imports
@@ -3765,7 +3762,7 @@ class KdbxBloc {
       if (file.isDirty) {
         // Only the counter of a failed save, see [savedEntryProblem]. It must
         // not keep the new file from being loaded.
-        file.body.meta.customData.clean(TimeSequence.now());
+        file.markClean([], customData: true);
       }
       if (!await _replaceWithOrigin(opened, origin, isCurrent)) {
         return savedEntryProblem(file) ?? SavedEntryProblem.failed;

@@ -549,8 +549,9 @@ extension, a made-up page and Chrome's virtual authenticator:
 
 **When Chrome takes over.** Only in these two cases:
 
-- Before the request went to AuthPass: it doesn't fit, or AuthPass is closed, busy or
-  doesn't offer passkeys.
+- Before the request went to AuthPass: it doesn't fit, or AuthPass is busy, doesn't
+  offer passkeys, or is closed and can't be started. Every request has begun with a
+  click, so the extension may [start it](../agent-access/mode-a-trusted-fill.md#pairing-the-extension).
 - AuthPass says so in its encrypted reply: the user chose "another passkey" or "always
   use Chrome", or the site id doesn't fit. In the last case no window opens.
 
