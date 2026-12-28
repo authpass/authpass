@@ -4205,6 +4205,64 @@ class AppLocalizationsSi extends AppLocalizations {
   String get offlineServerStill => 'The problem is still there.';
 
   @override
+  String get cloudOtherAccountTitle => 'This vault is in another account';
+
+  @override
+  String cloudOtherAccountOwner(String owner) {
+    return 'It belongs to the account last known as $owner.';
+  }
+
+  @override
+  String get cloudOtherAccountUnknownTitle =>
+      'This vault is not in your account';
+
+  @override
+  String get cloudOtherAccountUnknown =>
+      'Another account can have it, or somebody deleted it.';
+
+  @override
+  String cloudOtherAccountGoneTitle(String storage) {
+    return 'This vault is no longer in $storage';
+  }
+
+  @override
+  String get cloudOtherAccountGone =>
+      'It was in your account, so somebody probably deleted it there.';
+
+  @override
+  String cloudOtherAccountSignedInAs(String account) {
+    return 'You are signed in as $account.';
+  }
+
+  @override
+  String get cloudOtherAccountNotSaved => 'Your change was not saved.';
+
+  @override
+  String get cloudOtherAccountSignIn => 'Sign in to another account';
+
+  @override
+  String cloudOtherAccountSignInAs(String owner) {
+    return 'Sign in as $owner';
+  }
+
+  @override
+  String get cloudOtherAccountOpenCopy => 'Open the copy on this device';
+
+  @override
+  String get cloudOtherAccountKeepCopy => 'Keep using the copy';
+
+  @override
+  String offlineOtherAccount(String storage) {
+    return 'Your account at $storage doesn’t have this vault.';
+  }
+
+  @override
+  String get offlineOtherAccountSaving => 'Changes can’t be saved there now.';
+
+  @override
+  String get offlineOtherAccountButton => 'What to do';
+
+  @override
   String offlineSignedOut(String storage) {
     return 'You are not signed in to $storage.';
   }
@@ -6474,17 +6532,17 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get cloudEmailLead =>
-      'AuthPass sends you a link. There is no new password to remember.';
+      'AuthPass sends you a link and a code. There is no new password to remember.';
 
   @override
   String get cloudEmailLabel => 'Email address';
 
   @override
-  String get cloudEmailSend => 'Send the link';
+  String get cloudEmailSend => 'Send the email';
 
   @override
   String get cloudEmailFailed =>
-      'The link wasn’t sent. Check your connection and try again.';
+      'The email wasn’t sent. Check your connection and try again.';
 
   @override
   String get cloudLinkTitle => 'Open the link in the email';
@@ -6518,6 +6576,158 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get cloudLinkOther => 'Another address';
+
+  @override
+  String get cloudCodeTitle => 'Look into your email';
+
+  @override
+  String cloudCodeLead(String email) {
+    return 'We wrote to $email.';
+  }
+
+  @override
+  String get cloudCodeLeadUnknown => 'We sent you an email.';
+
+  @override
+  String cloudCodeHow(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'Open the link on this phone, or type the code here:',
+        'mac': 'Open the link on this Mac, or type the code here:',
+        'other': 'Type the code from there here:',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudCodeLabel => 'Code from the email';
+
+  @override
+  String cloudCodeWrong(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You can try $count more times.',
+      one: 'You can try once more.',
+    );
+    return 'That is not the code. $_temp0';
+  }
+
+  @override
+  String get cloudCodeRanOut =>
+      'The code has run out. Get a new one to carry on.';
+
+  @override
+  String get cloudCodeEnded =>
+      'This code doesn’t count any more. Get a new one to carry on.';
+
+  @override
+  String get cloudCodeFailed =>
+      'AuthPass couldn’t check the code. Check your connection and try again.';
+
+  @override
+  String get cloudCodeNothing =>
+      'Nothing there? Have a look into the spam folder, too. And is the address right, letter by letter?';
+
+  @override
+  String get cloudCodeSentAgain =>
+      'Sent again, with the same code. It can take a few minutes to arrive.';
+
+  @override
+  String get cloudCodeSentNew =>
+      'Sent, with a new code. The one before doesn’t count any more.';
+
+  @override
+  String get cloudCodeNoEmail => 'I can’t open my email';
+
+  @override
+  String get cloudNoEmailTitle => 'You can’t open your email?';
+
+  @override
+  String get cloudNoEmailLead =>
+      'AuthPass has no other way to tell that it is you. But maybe one of these helps:';
+
+  @override
+  String get cloudNoEmailPaperTitle => 'Did you write something down?';
+
+  @override
+  String get cloudNoEmailPaper =>
+      'Maybe the way into your email is on paper at home.';
+
+  @override
+  String get cloudNoEmailDeviceTitle => 'Is AuthPass still on another device?';
+
+  @override
+  String get cloudNoEmailDevice =>
+      'Your vault still opens there. Save it somewhere else.';
+
+  @override
+  String get cloudNoEmailProviderTitle => 'Can you get your email back?';
+
+  @override
+  String get cloudNoEmailProvider =>
+      'Ask whoever runs it. Then come back here.';
+
+  @override
+  String get cloudLinkWorking => 'Signing in…';
+
+  @override
+  String get cloudLinkSignedIn => 'You are signed in';
+
+  @override
+  String cloudLinkSignedInAs(String email) {
+    return 'To AuthPass Cloud as $email.';
+  }
+
+  @override
+  String get cloudLinkOpenVault => 'Open your vault';
+
+  @override
+  String get cloudLinkUsed => 'You are signed in already';
+
+  @override
+  String get cloudLinkOlderTitle => 'This is an older email';
+
+  @override
+  String get cloudLinkOlder => 'Use the newest one.';
+
+  @override
+  String get cloudLinkEndedTitle => 'This link doesn’t count any more';
+
+  @override
+  String get cloudLinkEnded =>
+      'Links and codes work once, and only for 10 minutes.';
+
+  @override
+  String get cloudLinkNewEmail => 'Get a new email';
+
+  @override
+  String get cloudLinkFailedTitle => 'That didn’t work';
+
+  @override
+  String get cloudLinkFailed => 'Check your connection and try again.';
+
+  @override
+  String cloudLinkUnknownTitle(String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'Nobody asked to sign in on this phone',
+        'other': 'Nobody asked to sign in on this computer',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudLinkUnknown =>
+      'If you asked on another device, type this code there:';
+
+  @override
+  String get cloudLinkUnknownWarning =>
+      'You didn’t ask at all? Then close this. Never pass the code on, also not to somebody who says they are from AuthPass.';
 
   @override
   String cloudEmailSuggest(String email) {

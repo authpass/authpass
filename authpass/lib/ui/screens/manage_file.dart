@@ -19,6 +19,7 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/navigation/places_list.dart';
 import 'package:authpass/ui/navigation/vault_actions.dart';
+import 'package:authpass/ui/screens/cloud/cloud_other_account.dart';
 import 'package:authpass/ui/screens/import_comparison_screen.dart';
 import 'package:authpass/ui/screens/locked_screen.dart';
 import 'package:authpass/ui/screens/master_password_change.dart';
@@ -726,6 +727,10 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
             : await CloudStorageAuthentication.signIn(context, provider);
         if (hasAccess && mounted) {
           await loadOfflineCopies(context, regained: provider);
+        }
+      case OfflineReason.otherAccount:
+        if (await CloudOtherAccountScreen.signIn(context, source) && mounted) {
+          await loadOfflineCopies(context, regained: source.provider);
         }
       case OfflineReason.notLoaded:
         throw StateError('$problem comes from no error.');

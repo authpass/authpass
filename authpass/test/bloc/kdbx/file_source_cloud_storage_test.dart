@@ -43,6 +43,11 @@ class _Provider extends Fake implements CloudStorageProvider {
     saveRevisions.add(previousMetadata);
     return {'revision': nextRevision};
   }
+
+  int forgotten = 0;
+
+  @override
+  Future<void> forgetFile(Map<String, String?> fileInfo) async => forgotten++;
 }
 
 class _CachePaths extends Fake implements PathUtil {
@@ -337,6 +342,7 @@ void main() {
 
     expect(directory.listSync(), isEmpty);
     expect(old.listSync(), isEmpty);
+    expect(provider.forgotten, 1);
     await expectOfflineMiss();
   });
 
