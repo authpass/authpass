@@ -110,6 +110,24 @@ void main() {
       expect(words.generateForWebsite(maxLength: 12), hasLength(12));
     });
 
+    test('is never shorter than the website takes', () {
+      const pin = PasswordRecipe(length: 5);
+      expect(pin.generateForWebsite(), hasLength(5));
+      expect(pin.generateForWebsite(minLength: 12), hasLength(12));
+      expect(
+        pin.generateForWebsite(minLength: 12, maxLength: 12),
+        hasLength(12),
+      );
+      expect(
+        const PasswordRecipe().generateForWebsite(minLength: 8),
+        hasLength(20),
+      );
+      expect(
+        const PasswordRecipe(isWords: true).generateForWebsite(minLength: 128),
+        hasLength(128),
+      );
+    });
+
     test('a short field in word mode does not reuse an old PIN recipe', () {
       const words = PasswordRecipe(
         isWords: true,

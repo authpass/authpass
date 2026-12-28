@@ -128,10 +128,11 @@ guess at fields without the marker.
 On a form for a new account AuthPass creates a login and fills it in, but never a
 saved one. The form needs one field with `autocomplete="new-password"`, or two if
 the password has to be repeated, and at most one field for the username. The
-extension declines it if any password field lacks the marker, or if there is a
-`current-password` or `one-time-code` field, even a hidden one. A login or code
-form on the same page comes first. If the page has the username already, AuthPass
-gets it. See the
+extension declines it if any password field is hidden or lacks the marker, or if
+there is a `current-password` or `one-time-code` field, even a hidden one. A
+login or code form comes first, also one in another frame. If the page has the
+username already, AuthPass gets it, also from a hidden field. If a hidden
+username contradicts the one on display, the extension declines the form. See the
 [plan for saving](../../docs/agent-access/autofill-and-save.md#order-for-people).
 
 The [desktop smoke suite](../../authpass/_tools/chrome_fill/README.md#repeat-the-checks)
@@ -198,11 +199,11 @@ bridge protocol together. The build never uploads or publishes anything.
   [plan for passkeys](../../docs/autofill/passkeys.md#chrome-extension).
 - **New logins on sign-up forms** (extension 0.8.0) use the new request step
   `new-login`. Its `options` have the `username`, which is empty if AuthPass should
-  fill it and missing if the form has no field for it, and the `maxLength` of the
-  password. The reply has the username only if it was empty.
+  fill it and missing if the form has no field for it, and the `minLength` and
+  `maxLength` of the password. The reply has the username only if it was empty.
   AuthPass adds `newLogin: true` to the status reply. The extension asks for the
-  status before each such request. Without that key it asks for an update of the
-  app, and the app doesn't get the request.
+  status before each such request, and both are for the same `run`. Without that
+  key it asks for an update of the app, and the app doesn't get the request.
 - **Anything further** needs an announcement in the status reply in the same way,
   never in the discovery reply, which older extensions check strictly.
 - **Recovery** uses a higher extension version containing the last working

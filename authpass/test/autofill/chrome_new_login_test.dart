@@ -17,8 +17,14 @@ void main() {
       expect(empty.takes('a' * 1000), isTrue);
       expect(parse({'maxLength': 6}), isNotNull);
 
-      final known = parse({'username': ' me@example.org ', 'maxLength': 12})!;
+      final known = parse({
+        'username': 'me@example.org',
+        'minLength': 8,
+        'maxLength': 12,
+      })!;
       expect(known.username, 'me@example.org');
+      expect(known.takes('a' * 7), isFalse);
+      expect(known.takes('a' * 8), isTrue);
       expect(known.fillsUsername, isFalse);
       expect(known.takes('a' * 12), isTrue);
       expect(known.takes('a' * 13), isFalse);
@@ -28,6 +34,11 @@ void main() {
       final none = parse(<String, Object?>{})!;
       expect(none.username, isNull);
       expect(none.fillsUsername, isFalse);
+    });
+
+    test('keeps the username exactly as the website has it', () {
+      expect(parse({'username': ' me '})!.username, ' me ');
+      expect(parse({'username': ' me '})!.fillsUsername, isFalse);
     });
 
     test('is refused if the name could look like another one', () {
@@ -41,6 +52,10 @@ void main() {
         {'maxLength': 0},
         {'maxLength': -1},
         {'maxLength': 1.5},
+        {'minLength': '8'},
+        {'minLength': 0},
+        {'minLength': 129},
+        {'minLength': 13, 'maxLength': 12},
         {'username': 'me', 'title': 'Bank'},
         {'username': '   '},
         {'username': 'two\nlines'},

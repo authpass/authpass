@@ -53,15 +53,19 @@ class PasswordRecipe {
 
   /// For a login that is saved before its website has accepted the password.
   /// Many websites refuse some symbols and letters, and some a long password.
-  String generateForWebsite({int? maxLength}) {
+  String generateForWebsite({int? minLength, int? maxLength}) {
     if (isWords) {
       final words = generate();
-      if (words.length <= (maxLength ?? words.length)) {
+      if (words.length >= (minLength ?? 0) &&
+          words.length <= (maxLength ?? words.length)) {
         return words;
       }
       // The character settings are inactive in word mode. They might still
       // describe a short PIN from before the person switched to words.
-      return const PasswordRecipe().generateForWebsite(maxLength: maxLength);
+      return const PasswordRecipe().generateForWebsite(
+        minLength: minLength,
+        maxLength: maxLength,
+      );
     }
     final sets = [
       for (final set in characterSets) ...[
@@ -72,9 +76,10 @@ class PasswordRecipe {
         ],
       ],
     ];
+    final least = max(length, minLength ?? length);
     return PasswordGenerator.singleton().generatePassword(
       sets.isEmpty ? CharacterSet.alphaNumeric : CharacterSetCollection(sets),
-      min(length, maxLength ?? length),
+      min(least, maxLength ?? least),
     );
   }
 

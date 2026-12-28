@@ -411,9 +411,18 @@
   "@chromeNewLoginFor": {
     "description": "Title above the address of a website with a sign-up form in Chrome. Below it are the fields for the new login."
   },
-  "chromeNewLoginFromPage": "As entered on the page",
+  "chromeNewLoginFromPage": "Taken from the page",
   "@chromeNewLoginFromPage": {
-    "description": "Below the username of a new login, if it comes from the website in Chrome and can’t be changed here"
+    "description": "Below the username of a new login, if it comes from the website in Chrome and can’t be changed here. The person entered it there, or the website already knows it."
+  },
+  "chromeNewLoginTooShort": "{count, plural, =1{This website needs at least 1 character.} other{This website needs at least {count} characters.}}",
+  "@chromeNewLoginTooShort": {
+    "description": "Error below the password of a new login",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "chromeNewLoginTooLong": "{count, plural, =1{This website takes only 1 character.} other{This website takes at most {count} characters.}}",
   "@chromeNewLoginTooLong": {

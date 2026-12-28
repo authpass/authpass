@@ -21,6 +21,7 @@ class NewLoginForm {
   const NewLoginForm._({
     required this.username,
     required this.fillsUsername,
+    required this.minLength,
     required this.maxLength,
   });
 
@@ -29,17 +30,26 @@ class NewLoginForm {
   static const step = 'new-login';
 
   /// What the page has as the username already. The page chose this text, so
-  /// say that wherever it is shown. Null if the person has to type one.
+  /// say that wherever it is shown. Never change it, not even a space at the
+  /// end, because the website keeps it as it is. Null if the person has to type
+  /// one.
   final String? username;
 
   /// Whether the page has an empty field for the username.
   final bool fillsUsername;
 
+  /// The shortest password that the website takes, if it says so.
+  final int? minLength;
+
   /// The longest password that the website takes, if it says so.
   final int? maxLength;
 
-  bool takes(String password) =>
-      password.length <= (maxLength ?? password.length);
+  bool isTooShort(String password) => password.length < (minLength ?? 0);
+
+  bool isTooLong(String password) =>
+      password.length > (maxLength ?? password.length);
+
+  bool takes(String password) => !isTooShort(password) && !isTooLong(password);
 
   /// Null if AuthPass can't save a login for this form. The extension checks
   /// the same, but only what is checked here counts.
@@ -52,28 +62,31 @@ class NewLoginForm {
       return null;
     }
     if (data is! Map<String, dynamic> ||
-        data.keys.any((key) => key != 'username' && key != 'maxLength')) {
+        !const {'username', 'minLength', 'maxLength'}.containsAll(data.keys)) {
       return null;
     }
     final username = data['username'];
+    final minLength = data['minLength'];
     final maxLength = data['maxLength'];
     if (username is! String? ||
+        minLength is! int? ||
         maxLength is! int? ||
-        (maxLength != null && maxLength < 6)) {
+        (maxLength != null && maxLength < 6) ||
+        (minLength != null &&
+            (minLength < 1 || minLength > (maxLength ?? 128)))) {
       return null;
     }
-    final shown = username?.trim() ?? '';
     if (username != null &&
         username.isNotEmpty &&
-        // Never save another name than the one that the page has.
-        (!isFillable(shown) ||
-            shown.length > 100 ||
+        (!isFillable(username.trim()) ||
+            username.length > 100 ||
             _misleading.hasMatch(username))) {
       return null;
     }
     return NewLoginForm._(
-      username: shown.isEmpty ? null : shown,
+      username: username.isNullOrEmpty() ? null : username,
       fillsUsername: username != null && username.isEmpty,
+      minLength: minLength,
       maxLength: maxLength,
     );
   }

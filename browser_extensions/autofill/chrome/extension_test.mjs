@@ -288,7 +288,7 @@ async function testWorker(manifest = readManifest()) {
     await readFile(join(import.meta.dirname, '../src/fields.js'), 'utf8');
   const injections = [];
   const event = { addListener() {} };
-  const profile = { stored: undefined, opened: 0 };
+  const profile = { stored: undefined, opened: 0, runs: 0 };
   const scripts = new Map();
   const origins = new Set();
   const messages = [];
@@ -333,7 +333,8 @@ async function testWorker(manifest = readManifest()) {
         injections.push(args);
         if (!args.files && !args.args) return [{ result: profile.unusable ?? [] }];
         const [id] = args.target.documentIds;
-        return [{ result: profile.form === true || Boolean(profile.form?.includes(id)) }];
+        return [{ result: profile.form === true || profile.form?.includes(id) ? 'both'
+          : profile.signUps?.includes(id) ? 'new-login' : null }];
       },
     },
   };
@@ -344,13 +345,16 @@ async function testWorker(manifest = readManifest()) {
       if (change) Object.assign(profile.passkeys, change(profile.passkeys));
       return profile.passkeys;
     },
+    discoverRun: async () => 'run ' + ++profile.runs,
     signedRequest: async (_, step, origin, nonce, run, above, options) => {
+      profile.signedFor = run;
       signed.push({ step, origin, above: above && [...above], ...options && { options } });
       return { body: 'a'.repeat(profile.size ?? 0) };
     }, openReply: async () => profile.answer, bytes: text => new TextEncoder().encode(text),
     // An open request must not keep the test process waiting for its timeout.
     chrome, URL, importScripts() {}, setTimeout: (...args) => setTimeout(...args).unref(), clearTimeout, profileStore: async () => profile.stored,
-    pairingStatus: async () => {
+    pairingStatus: async (_, run) => {
+      profile.askedFor = run;
       if (!profile.status) throw Error();
       return profile.status;
     },
@@ -678,7 +682,7 @@ test('the toolbar fills the only embedded form, and asks for access to its host'
   const documents = injections.map(({ target }) => target.documentIds[0]);
   assert.deepEqual([...new Set(documents)].sort(), ['embedded1', 'embedded2', 'original']);
   // Only one of them gets to fill anything.
-  assert.deepEqual(injections.filter(({ args }) => args?.[1]).map(({ target }) => target.documentIds[0]),
+  assert.deepEqual(injections.filter(({ args }) => args?.[1].length).map(({ target }) => target.documentIds[0]),
     ['original', 'embedded1']);
   // The form hasn't connected yet when Chrome withdraws the access.
   await revoke('https://accounts.example.com/*');
@@ -692,6 +696,38 @@ test('the toolbar fills the only embedded form, and asks for access to its host'
     await other.clicked(other.tab);
     assert(!other.active());
     assert.equal(other.ask('notice'), 'no-form');
+  }
+});
+
+test('the toolbar prefers a login to a sign-up form, wherever they are on the page', async () => {
+  for (const [form, signUps, expected] of [
+    [['original'], ['embedded1'], 'original'],
+    [['embedded1'], ['original'], 'embedded1'],
+    [['embedded1'], ['embedded2'], 'embedded1'],
+    [['embedded1'], ['original', 'embedded2'], 'embedded1'],
+    [['embedded1', 'embedded2'], ['original']],
+    [[], ['original'], 'original'],
+    [[], ['original', 'embedded1'], 'original'],
+    [[], ['embedded1'], 'embedded1'],
+    [[], ['embedded1', 'embedded2']],
+  ]) {
+    const { clicked, active, ask, grant, frames, injections, profile, tab } = await testWorker();
+    Object.assign(profile, { stored: {}, form, signUps });
+    embed(frames, 'https://accounts.example.com/a', 'https://accounts.example.com/b');
+    frames[2].parentFrameId = 0;
+    await grant('https://accounts.example.com/*');
+    await clicked(tab);
+    const name = JSON.stringify({ form, signUps });
+    assert.equal(active()?.chain[0].documentId, expected, name);
+    if (!expected) {
+      assert.equal(ask('notice'), 'no-form', name);
+      continue;
+    }
+    // Only a form of the kind that was found may start.
+    const { target, args } = injections.at(-1);
+    assert.equal(target.documentIds[0], expected, name);
+    assert(args[1].includes(form.includes(expected) ? 'both' : 'new-login'), name);
+    assert(!args[1].includes(form.includes(expected) ? 'new-login' : 'both'), name);
   }
 });
 
@@ -795,6 +831,9 @@ test('a new login goes to AuthPass with what the page says about it', async () =
       const { asks, signed, profile } = await signUpWorker({ newLogin: true });
       const deliver = await asks(0, 'field:new-login', {}, options);
       assert.deepEqual(signed, [{ step: 'new-login', origin: 'https://login.example.com:8443', above: undefined, options }]);
+      // AuthPass can restart in between, and be another version then.
+      assert.equal(profile.askedFor, 'run 1');
+      assert.equal(profile.signedFor, 'run 1');
       profile.answer = reply;
       assert.deepEqual(await deliver(), reply === answer ? answer : undefined, options);
       assert.equal(profile.opened, 0);

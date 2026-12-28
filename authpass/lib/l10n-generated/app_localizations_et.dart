@@ -355,7 +355,18 @@ class AppLocalizationsEt extends AppLocalizations {
   String get chromeNewLoginFor => 'Save a new login';
 
   @override
-  String get chromeNewLoginFromPage => 'As entered on the page';
+  String get chromeNewLoginFromPage => 'Taken from the page';
+
+  @override
+  String chromeNewLoginTooShort(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'This website needs at least $count characters.',
+      one: 'This website needs at least 1 character.',
+    );
+    return '$_temp0';
+  }
 
   @override
   String chromeNewLoginTooLong(int count) {

@@ -446,16 +446,19 @@ so many sign-ups didn't get it.
 - The extension accepts a form with one `new-password` field, or two for the
   confirmation, and at most one field for the username. It refuses it if there is
   also a `current-password` or `one-time-code` field, even a hidden one. It
-  doesn't guess: every password field needs the marker.
+  doesn't guess: every password field needs the marker and has to be visible.
 - It fills the username, the password and its confirmation, or nothing. The
-  request names the field's `maxlength`, so AuthPass never saves a longer
-  password.
+  request names the field's `minlength` and `maxlength`, so AuthPass never saves a
+  shorter or longer password.
 - For these forms the chooser has only "New login". It never fills a saved
   password there. `Demo.allows` accepts nothing but the login that was just
   created.
 - If the page has a username already, the extension sends it. AuthPass shows it
-  as page-chosen text (below), and it can't be changed there. Otherwise the
-  person types it in AuthPass. This also happens if the form has no field for it.
+  as page-chosen text (below), saves it exactly like that, and it can't be changed
+  there. This includes a username that a step before left in a hidden field. The
+  extension refuses the form if hidden usernames differ from each other or from
+  the one on display. Otherwise the person types it in AuthPass. This also happens
+  if the form has no field for it.
 - If there is a login for this website and username, AuthPass shows it and
   doesn't create another one. The same now applies to "New login" from a login
   form. It is checked again after loading a newer version of the vault. "This
@@ -470,8 +473,9 @@ The request is a step of its own, `new-login`, with a description of the form as
 
 What it doesn't do:
 
-- A login form on the same page comes first, as before. Two forms with a new
-  password are refused.
+- A login or code form comes first, as before, also if it is in another frame than
+  the sign-up form. If Chrome doesn't let the extension look into that frame, the
+  sign-up form is used. Two forms with a new password are refused.
 - A form to set a new password after a reset looks the same as a sign-up. If the
   login exists, AuthPass shows it and stops, until step 2 can update it. That
   needs the username, which the person may have to type.

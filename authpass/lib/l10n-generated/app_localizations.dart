@@ -718,11 +718,17 @@ abstract class AppLocalizations {
   /// **'Save a new login'**
   String get chromeNewLoginFor;
 
-  /// Below the username of a new login, if it comes from the website in Chrome and can’t be changed here
+  /// Below the username of a new login, if it comes from the website in Chrome and can’t be changed here. The person entered it there, or the website already knows it.
   ///
   /// In en, this message translates to:
-  /// **'As entered on the page'**
+  /// **'Taken from the page'**
   String get chromeNewLoginFromPage;
+
+  /// Error below the password of a new login
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This website needs at least 1 character.} other{This website needs at least {count} characters.}}'**
+  String chromeNewLoginTooShort(int count);
 
   /// Error below the password of a new login
   ///

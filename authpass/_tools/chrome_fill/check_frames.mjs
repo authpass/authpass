@@ -82,6 +82,7 @@ async function withExtension(name, hosts, args, run) {
     await worker(`{
       globalThis.asked = [];
       profileStore = async () => ({});
+      discoverRun = async () => 'run';
       signedRequest = async (_, step, origin, nonce, run, above, options) => {
         asked.push({ step, origin, above, options });
         return { step };
@@ -175,10 +176,53 @@ async function everywhere({ worker, tab, visit, start, read, values, product }) 
   await until('page itself', () => worker('asked.length'));
   assert.deepEqual(await worker('asked'), [{ step: 'both', origin: top }]);
 
-  await visit(inside(top));
-  await tab('Runtime.evaluate', { expression: `document.body.insertAdjacentHTML('beforeend',
+  const signUp = `
     '<form method="post"><input type="email" autocomplete="username">' +
-    '<input type="password" autocomplete="new-password" maxlength="20">'.repeat(2) + '</form>')` });
+    '<input type="password" autocomplete="new-password" maxlength="20">'.repeat(2) + '</form>'`;
+  const addSignUp = () => tab('Runtime.evaluate',
+    { expression: `document.body.insertAdjacentHTML('beforeend', ${signUp})` });
+  // Replaces the form of an embedded page, once Chrome has loaded that.
+  const embedSignUp = origin => until('embedded sign-up form', () => worker(`(async () => {
+    const [{ id }] = await chrome.tabs.query({ active: true });
+    const frame = (await framesIn({ id })).find(it => it.frameId && it.url.startsWith('${origin}'));
+    if (!frame) return false;
+    const [{ result }] = await chrome.scripting.executeScript({
+      target: { tabId: id, documentIds: [frame.documentId] },
+      func: html => {
+        if (!document.querySelector('form')) return false;
+        document.body.innerHTML = html;
+        return true;
+      },
+      args: [${signUp}],
+    });
+    return result;
+  })()`));
+  // A login or code comes first, also from an embedded page.
+  for (const [name, url, expected, change] of [
+    ['a sign-up form around a login', page(top, accounts + '/'), both(accounts, top), addSignUp],
+    ['a sign-up form around a code', page(top, accounts + '/code'),
+      { step: 'code', origin: accounts, above: [top] }, addSignUp],
+    ['a sign-up form beside a login', inside(top, { src: accounts + '/' }, { src: sso + '/' }), both(sso, top),
+      () => embedSignUp(accounts)],
+    ['only an embedded sign-up form', page(top, accounts + '/'),
+      { step: 'new-login', origin: accounts, above: [top], options: '{"username":"","maxLength":20}' },
+      () => embedSignUp(accounts)],
+    ['two embedded sign-up forms', inside(top, { src: accounts + '/' }, { src: sso + '/' }), undefined,
+      () => embedSignUp(accounts).then(() => embedSignUp(sso))],
+  ]) {
+    await visit(url);
+    await change();
+    assert.equal(await start(), expected ? undefined : 'no-form', name);
+    if (expected) await until(name, () => worker('asked.length'));
+    assert.deepEqual(await worker('asked'), expected ? [expected] : [], name);
+    if (!expected) continue;
+    await worker('answer()');
+    await until('end of ' + name, idle);
+  }
+  console.log('Preferred a login to a sign-up form in another frame');
+
+  await visit(inside(top));
+  await addSignUp();
   await start();
   await until('sign-up form', () => worker('asked.length'));
   assert.deepEqual(await worker('asked'),

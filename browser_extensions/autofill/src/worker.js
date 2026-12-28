@@ -192,19 +192,24 @@ function reserve(tab) {
   return request;
 }
 
-// Looks for a form in this document, and starts to fill it if bind is set.
+// Steps that fill what is saved already.
+const LOGIN_STEPS = ['both', 'username', 'password', 'code'];
+
+// Looks for a form in this document and returns its step, if any. Starts to
+// fill it if that is one of these steps.
 // Pin the execution to that document and never inject into a replacement.
-async function formIn(tab, { documentId, url }, bind) {
+async function formIn(tab, { documentId, url }, steps = []) {
   const target = { tabId: tab.id, documentIds: [documentId] };
   await chrome.scripting.executeScript({ target, files: ['fields.js'] });
   const [{ result }] = await chrome.scripting.executeScript({
     target,
-    args: [url, bind],
-    func: (expected, bind) => {
-      if (location.href !== expected) return false;
+    args: [url, steps],
+    func: (expected, steps) => {
+      if (location.href !== expected) return null;
       const login = inspectLogin();
-      if (login && bind) bindLogin(login, false, () => {});
-      return Boolean(login);
+      if (!login) return null;
+      if (steps.includes(login.step)) bindLogin(login, false, () => {});
+      return login.step;
     },
   });
   return result;
@@ -221,25 +226,31 @@ async function start(tab) {
     // activeTab belongs to this user action. It covers the origin of the top
     // page, and nothing that is embedded from elsewhere.
     request.chain = page;
-    if (await formIn(tab, page[0], true) || pending !== request) return;
+    const own = await formIn(tab, page[0], LOGIN_STEPS);
+    if (LOGIN_STEPS.includes(own) || pending !== request) return;
 
     const hosts = new Set();
     const forms = [];
+    const signUps = [];
     await Promise.all(frames.filter(it => it.frameId !== 0).map(async ({ frameId }) => {
       const chain = chainOf(frames, frameId);
       if (!chain) return;
       const [{ origin }] = chain;
       if (origin !== page[0].origin && !await fieldAllowed(origin)) {
         if (fieldPattern(origin)) hosts.add(new URL(origin).hostname);
-      } else if (await formIn(tab, chain[0], false).catch(() => false)) {
-        forms.push(chain);
+      } else {
+        const step = await formIn(tab, chain[0]).catch(() => null);
+        if (step) (step === 'new-login' ? signUps : forms).push({ chain, step });
       }
     }));
     if (pending !== request) return;
+    // A login comes before a new one, wherever it is on the page.
+    if (!forms.length) forms.push(...own ? [{ chain: page, step: own }] : signUps);
     // Don't guess between several.
     if (forms.length === 1) {
-      [request.chain] = forms;
-      if (await formIn(tab, request.chain[0], true) || pending !== request) return;
+      const [{ chain, step }] = forms;
+      request.chain = chain;
+      if (await formIn(tab, chain[0], [step]) === step || pending !== request) return;
     }
     if (!forms.length && hosts.size) {
       const [{ result }] = await chrome.scripting.executeScript({
@@ -337,7 +348,9 @@ async function canSaveLogin(request) {
   }
   const profile = await profileStore();
   await checking?.catch(() => {});
-  checking = pairingStatus(profile);
+  // The request goes to this AuthPass or none, as another one could be older.
+  const run = request.run = await discoverRun();
+  checking = pairingStatus(profile, run);
   const { newLogin } = await checking;
   if (pending !== request) return false;
   if (newLogin === true) return true;
@@ -465,7 +478,7 @@ async function connect(request, step) {
   if (!profile) return unanswered(request);
   await checking?.catch(() => {});
   const above = request.chain.slice(1).map(({ origin }) => origin);
-  const signed = await signedRequest(profile, step, request.origin, undefined, undefined,
+  const signed = await signedRequest(profile, step, request.origin, undefined, request.run,
     above.length ? above : undefined, step === 'new-login' ? request.options : undefined);
   if (pending !== request) return;
   const host = request.host = chrome.runtime.connectNative('app.authpass.demo');

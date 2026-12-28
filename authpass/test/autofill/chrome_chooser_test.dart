@@ -1232,6 +1232,27 @@ void main() {
       expect(saved('me@example.org'), hasLength(1));
     });
 
+    testWidgets('has the username exactly as the website does', (tester) async {
+      await request(tester, {'username': ' me '});
+      await tester.tap(save);
+      await settle(tester, () => finished);
+      expect(answer!.keys, ['password']);
+      expect(saved(' me '), hasLength(1));
+      expect(saved('me'), isEmpty);
+    });
+
+    testWidgets('is never shorter than the website takes', (tester) async {
+      await request(tester, {'username': 'me', 'minLength': 24});
+      expect(text(tester, password), hasLength(24));
+      expect(canSave(tester), isTrue);
+      await tester.enterText(find.byKey(password), 'a' * 23);
+      await tester.pump();
+      expect(find.text(loc.chromeNewLoginTooShort(24)), findsOneWidget);
+      expect(canSave(tester), isFalse);
+      demo.cancel(demo.pending!);
+      await settle(tester, () => finished);
+    });
+
     testWidgets('can belong to a form without a username', (tester) async {
       await request(tester, <String, Object?>{});
       await tester.enterText(find.byKey(username), 'me');

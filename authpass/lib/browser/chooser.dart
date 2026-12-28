@@ -659,6 +659,7 @@ class _NewLoginState extends State<NewLogin> {
     _revealed = reveal;
     // This also rebuilds.
     _password.text = widget.recipe.generateForWebsite(
+      minLength: widget.form?.minLength,
       maxLength: widget.form?.maxLength,
     );
   }
@@ -668,16 +669,22 @@ class _NewLoginState extends State<NewLogin> {
     final loc = AppLocalizations.of(context);
     final save = widget.onSave;
     final form = widget.form;
-    final username = _username.text.trim();
+    final username = form?.username ?? _username.text.trim();
     final fromPage = form?.username != null;
     final saved = username.isEmpty || save == null
         ? null
         : widget.saved(username);
-    final tooLong = !(form?.takes(_password.text) ?? true);
+    final wrongLength = form == null
+        ? null
+        : form.isTooLong(_password.text)
+        ? loc.chromeNewLoginTooLong(form.maxLength!)
+        : form.isTooShort(_password.text)
+        ? loc.chromeNewLoginTooShort(form.minLength!)
+        : null;
     final ready =
         save != null &&
         saved == null &&
-        !tooLong &&
+        wrongLength == null &&
         isFillable(username) &&
         isFillable(_password.text);
     void submit() => save?.call(_database, username, _password.text);
@@ -729,9 +736,7 @@ class _NewLoginState extends State<NewLogin> {
             onSubmitted: ready ? (_) => submit() : null,
             decoration: InputDecoration(
               labelText: loc.fieldPassword,
-              errorText: tooLong
-                  ? loc.chromeNewLoginTooLong(form!.maxLength!)
-                  : null,
+              errorText: wrongLength,
               border: const OutlineInputBorder(),
               suffixIcon: Row(
                 mainAxisSize: MainAxisSize.min,

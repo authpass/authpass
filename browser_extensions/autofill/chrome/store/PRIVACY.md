@@ -71,9 +71,10 @@ only the password. It doesn't tell AuthPass that username.
 
 Also from version 0.8.0, the extension can create a login on a form that asks
 for a new password, such as a sign-up. When you request it there, the extension
-sends AuthPass the username that is already in the form, if any, and the longest
-password the form takes. AuthPass shows you that username. It saves a login only
-after you confirm it, and then fills in the new password.
+sends AuthPass the username that is already in the form, if any, and how short or
+long the password may be. The username can also be in a field that the website
+hides. AuthPass shows you that username. It saves a login only after you confirm
+it, and then fills in the new password.
 
 AuthPass allows requests from other HTTPS sites by default, once you pair
 Chrome. You still choose each login yourself. To stop filling on websites,

@@ -19,6 +19,7 @@ const bank = (name = 'type="text" name="dn" id="lof5" maxlength="17"') =>
   `<button type="button">Show</button><button>Login</button>'`;
 const fresh = '<input type="password" autocomplete="new-password">';
 const email = '<input type="email" autocomplete="username">';
+const hiddenName = (purpose, value) => `<input autocomplete="${purpose}" value="${value}" style="display:none">`;
 // Forms with a new password, and what AuthPass should hear about them, or false.
 const signUps = [
   ['a user name and a password', email + fresh, { username: '' }],
@@ -37,6 +38,29 @@ const signUps = [
     { username: '' }],
   ['the shorter of two limits', email + fresh.replace('>', ' maxlength="32">') + fresh.replace('>', ' maxlength="16">'),
     { username: '', maxLength: 16 }],
+  ['the longer of two minimums', email + fresh.replace('>', ' minlength="8">') + fresh.replace('>', ' minlength="12" maxlength="12">'),
+    { username: '', minLength: 12, maxLength: 12 }],
+  ['a minimum over the limit', email + fresh.replace('>', ' minlength="12">') + fresh.replace('>', ' maxlength="8">'), false],
+  ['a minimum that is too long', email + fresh.replace('>', ' minlength="129">'), false],
+  // A step before can leave the name where nobody sees it.
+  ['a hidden user name', hiddenName('username', 'sam') + fresh, { username: 'sam' }],
+  ['a hidden email address', hiddenName('email', 'sam@example.com') + fresh, { username: 'sam@example.com' }],
+  ['a user name of the hidden type', '<input type="hidden" autocomplete="username" value="sam">' + fresh, { username: 'sam' }],
+  ['an email address of the hidden type', '<input type="hidden" name="user[email]" value="sam@example.com">' + fresh,
+    { username: 'sam@example.com' }],
+  ['a number of the hidden type', '<input type="hidden" name="user_id" value="123">' + fresh, {}],
+  ['an empty hidden user name', hiddenName('username', '') + fresh, {}],
+  ['a hidden user name before a hidden email address',
+    hiddenName('email', 'sam@example.com') + hiddenName('username', 'sam') + fresh, { username: 'sam' }],
+  ['the same hidden user name twice', hiddenName('username', 'sam').repeat(2) + fresh, { username: 'sam' }],
+  ['two hidden user names', hiddenName('username', 'sam') + hiddenName('username', 'eve') + fresh, false],
+  ['a hidden user name beside an empty one', hiddenName('username', 'sam') + email + fresh, false],
+  ['a hidden user name beside another one', hiddenName('username', 'eve') + email.replace('>', ' value="sam">') + fresh, false],
+  ['a hidden copy of the user name', hiddenName('username', 'sam') + email.replace('>', ' value="sam">') + fresh,
+    { username: 'sam' }],
+  ['a hidden email address beside a user name', hiddenName('email', 'sam@example.com') + '<input autocomplete="username">' + fresh,
+    { username: '' }],
+  ['a user name with spaces around it', '<input autocomplete="username" value=" sam ">' + fresh, { username: ' sam ' }],
   ['a section and mixed case', email + fresh.replace('new-password', 'section-a New-Password'), { username: '' }],
   ['a current password', email + fresh + '<input type="password" autocomplete="current-password">', false],
   ['a hidden current password', email + fresh +
@@ -245,6 +269,12 @@ try {
     // The account must stay the one that AuthPass showed and saved.
     assert.equal(await create(known + fresh, { password: 'secret' }, `form.elements[0].value = 'eve'`),
       ['field:new-login', 'eve', '', options('sam'), '0,0,0'].join());
+    // Also if nobody sees it change.
+    const secret = hiddenName('username', 'sam');
+    assert.equal(await create(secret + fresh, { password: 'secret' }), 'field:new-login,sam,secret,true,1,1,0');
+    assert.equal(await create(secret + fresh, { password: 'secret' }, `form.elements[0].value = 'eve'`),
+      ['field:new-login', 'eve', '', options('sam'), '0,0,0'].join());
+    assert.equal(await create(email + fresh, both, `form.insertAdjacentHTML('beforeend', '${secret}')`), untouched('', ''));
     // Cut off at the end, the saved password would never work.
     const short = fresh.replace('>', ' maxlength="8">');
     const limit = JSON.stringify({ username: '', maxLength: 8 });

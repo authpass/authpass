@@ -156,7 +156,7 @@ Not submitted. The fields above belong to 0.7.0. Change these with the upload:
 - **activeTab**, replace `to find its sign-in form or one-time code field` with
   `to find its sign-in form, sign-up form or one-time code field`.
 - **nativeMessaging**, add: `On a sign-up form, it sends the username that is already
-  in the form and the longest password the form takes, so that the app can save a new
+  in the form and how short or long the password may be, so that the app can save a new
   login when the user asks for one. It also passes on a website’s request for a passkey and
   returns the answer that AuthPass made after asking the user: a signature, or the
   public key of a new passkey. The private key never leaves the app.`
