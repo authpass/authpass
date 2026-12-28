@@ -11,6 +11,7 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 
 import 'look.dart';
 import 'pairing.dart';
+import 'passkeys.dart';
 import 'pictures.dart';
 import 'presence.dart';
 import 'smoke.dart';
@@ -300,6 +301,15 @@ class _SetupState extends State<Setup> {
       ],
       if (demo.savedOnly) ...[
         Notice(loc.chromeSavedOnly),
+      ],
+      if (demo.passkeyNotice case final notice?) ...[
+        switch (notice) {
+          PasskeyNotice.savedOnly => Notice(loc.chromePasskeySavedOnly),
+          PasskeyNotice.failed => Notice(
+            loc.chromePasskeyCreateFailed,
+            error: true,
+          ),
+        },
       ],
       // Without the database, the state already says what to do.
       if (demo.fileError && (profile == null || demo.ready)) ...[

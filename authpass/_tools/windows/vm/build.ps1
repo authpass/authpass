@@ -21,7 +21,10 @@ Git-Checked checkout -q --detach FETCH_HEAD
 if ((git.exe rev-parse HEAD) -ne $revision) { throw 'Wrong checkout' }
 Git-Checked submodule update --init --depth 1 -- deps/diac deps/autofill_service deps/authpass-cloud
 if ($diff) {
-    [IO.File]::WriteAllBytes("$work\changes.patch", [Convert]::FromBase64String($diff))
+    $packed = [IO.MemoryStream]::new([Convert]::FromBase64String($diff))
+    $unpacked = [IO.Compression.GZipStream]::new($packed, [IO.Compression.CompressionMode]::Decompress)
+    $file = [IO.File]::Create("$work\changes.patch")
+    try { $unpacked.CopyTo($file) } finally { $file.Dispose() }
     Git-Checked apply --check "$work\changes.patch"
     Git-Checked apply "$work\changes.patch"
 }
