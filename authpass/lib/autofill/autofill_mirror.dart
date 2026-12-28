@@ -33,10 +33,11 @@ final _logger = Logger('autofill_mirror');
 /// elsewhere.
 class AutofillMirror {
   AutofillMirror({
-    required this.appGroupIdentifier,
+    required Future<String?> Function() appGroup,
     PathProviderFoundation? pathProvider,
     BiometricStorage? biometricStorage,
-  }) : _pathProvider = pathProvider,
+  }) : _loadAppGroup = appGroup,
+       _pathProvider = pathProvider,
        _biometricStorage = biometricStorage ?? BiometricStorage();
 
   /// Set on macOS once it is known that this build has an extension.
@@ -46,10 +47,30 @@ class AutofillMirror {
   /// user turned AutoFill on.
   Future<bool> Function()? mayPublish;
 
-  /// e.g. `group.design.codeux.authpass`. Doubles as the keychain access
-  /// group: an app group identifier is a valid `kSecAttrAccessGroup` and,
-  /// unlike a `keychain-access-groups` entry, needs no team id prefix.
-  final String appGroupIdentifier;
+  /// Asks the iOS build for its app group, e.g. `group.design.codeux.authpass`.
+  final Future<String?> Function() _loadAppGroup;
+
+  String? _appGroupCache;
+
+  /// The app group of this build, or null if it has none. Doubles as the
+  /// keychain access group: an app group identifier is a valid
+  /// `kSecAttrAccessGroup` and, unlike a `keychain-access-groups` entry, needs
+  /// no team id prefix.
+  ///
+  /// Never replace a missing one with a default. It could be the group of
+  /// another installed AuthPass.
+  Future<String?> _appGroup() async {
+    if (macAutofill case final mac?) {
+      return mac.appGroup;
+    }
+    final group = _appGroupCache ??= await _loadAppGroup();
+    return group == null || group.isEmpty ? null : group;
+  }
+
+  /// For the keychain, which would otherwise use the group of the app alone.
+  Future<String> _keychainGroup() async =>
+      await _appGroup() ??
+      (throw StateError('This build has no app group.')); // NON-NLS
 
   /// Constructed lazily, and only on iOS. `path_provider_foundation` is
   /// FFI-based and `dlopen`s Foundation.framework the moment it is
@@ -114,13 +135,16 @@ class AutofillMirror {
     if (!AuthPassPlatform.isIOS) {
       return null;
     }
+    final group = await _appGroup();
+    if (group == null) {
+      _logger.warning('This build does not name its app group.');
+      return null;
+    }
     final provider = _pathProvider ??= PathProviderFoundation();
-    final path = await provider.getContainerPath(
-      appGroupIdentifier: appGroupIdentifier,
-    );
+    final path = await provider.getContainerPath(appGroupIdentifier: group);
     if (path == null) {
       _logger.warning(
-        'No container for $appGroupIdentifier — is the app group entitlement '
+        'No container for $group — is the app group entitlement '
         'missing from this build?',
       );
       return null;
@@ -659,7 +683,7 @@ class AutofillMirror {
       '$_waitingKeyPrefix$id',
       options: StorageFileInitOptions(
         authenticationRequired: false,
-        darwinKeychainAccessGroup: appGroupIdentifier,
+        darwinKeychainAccessGroup: await _keychainGroup(),
       ),
     );
     try {
@@ -680,12 +704,11 @@ class AutofillMirror {
   /// not survive re-enrolling Face ID. It is also only as powerful as the vault
   /// revision it belongs to: the next save rotates the kdf salt and strands it.
   @NonNls
-  Future<BiometricStorageFile> _keyStore(String keyId) =>
-      _biometricStorage.getStorage(
+  Future<BiometricStorageFile> _keyStore(String keyId) async =>
+      await _biometricStorage.getStorage(
         '$_keyStorePrefix$keyId',
         options: StorageFileInitOptions(
-          darwinKeychainAccessGroup:
-              macAutofill?.appGroup ?? appGroupIdentifier,
+          darwinKeychainAccessGroup: await _keychainGroup(),
         ),
       );
 

@@ -52,6 +52,18 @@ void main() {
         .setMockMethodCallHandler(channel, null);
   });
 
+  test('the app group comes from the build', () async {
+    String? group = 'group.test.debug';
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(
+          channel,
+          (call) async => call.method == 'appGroup' ? group : true,
+        );
+    expect(await identities.appGroup(), 'group.test.debug');
+    group = null;
+    expect(await identities.appGroup(), isNull);
+  });
+
   test('macOS hears about passkeys, without their keys', () async {
     final passkey = generatePasskey();
     final entry = add('Shop');
