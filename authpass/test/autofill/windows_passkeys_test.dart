@@ -540,6 +540,32 @@ void main() {
     expect(windows.published, isEmpty);
   });
 
+  testWidgets('never shows a protected username or title', (tester) async {
+    add('hidden-a');
+    add('hidden-b', handle: 2);
+    final entries = file.body.rootGroup.entries;
+    void protect(KdbxEntry entry, KdbxKey key, String text) =>
+        entry.setString(key, ProtectedValue.fromString(text));
+    protect(entries[0], KdbxPasskey.username, 'hidden-a');
+    protect(entries[0], KdbxKeyCommon.USER_NAME, 'hidden-a');
+    protect(entries[0], KdbxKeyCommon.TITLE, 'hidden-a');
+    // The older name wins, also over a newer one which isn't protected.
+    protect(entries[1], KdbxPasskey.legacyUsername, 'hidden-b');
+    entries[1].setString(KdbxKeyCommon.TITLE, PlainValue('Work'));
+    await start(tester);
+    await settle(tester);
+    expect(windows.published!.map((it) => it['username']), [_site, 'Work']);
+
+    await ask(tester);
+    expect(find.textContaining('hidden'), findsNothing);
+    // It ignores clicks at first.
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(find.text('Work'));
+    await settle(tester);
+    expect(windows.question!['username'], 'Work');
+    expect(windows.finished!['username'], 'Work');
+  });
+
   testWidgets('leaves out a vault without AutoFill', (tester) async {
     add('anna');
     final other = TestUtil().createFile();
