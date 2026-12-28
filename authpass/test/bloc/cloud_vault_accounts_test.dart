@@ -94,6 +94,9 @@ class _Server {
             },
           ],
         });
+      // From before there were codes.
+      case '/user/signin':
+        return http.Response('', 404);
       case '/user/register':
         return _json({
           'userUuid': _sam.id,

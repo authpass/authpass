@@ -9,6 +9,7 @@ import 'package:authpass/autofill/waiting_passkeys.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/cloud_code.dart';
 import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
@@ -29,6 +30,7 @@ import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
+import 'package:authpass/ui/screens/cloud/cloud_link_screen.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/screens/preferences.dart';
@@ -362,6 +364,9 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   late final AppLifecycleListener _lifecycleListener;
   AndroidEngineProbe? _engineProbe;
   AndroidPopupSession? _popup;
+
+  /// The language of AuthPass, once it shows something.
+  String? _languageTag;
   MacPasskeys? _macPasskeys;
   late final _waitingPasskeys = WaitingPasskeys(
     _deps.kdbxBloc,
@@ -540,6 +545,21 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
     }
   }
 
+  /// The link can also be what starts AuthPass.
+  Future<void> _openCloudLink(CloudSignInLink link) async {
+    for (var i = 0; i < 100; i++) {
+      final context = _navigatorKey?.currentContext;
+      if (context != null && context.mounted) {
+        if (!context.read<AuthPassCloudBloc>().handOver(link)) {
+          await Navigator.of(context).push(CloudLinkScreen.route(link));
+        }
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    _logger.warning('Giving up on a link.');
+  }
+
   FilePickerState _initFilePickerState() {
     // file picker writable currently has only ios, android, macos support.
     if (AuthPassPlatform.isIOS ||
@@ -550,7 +570,11 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         ..registerUriHandler((uri) {
           // It can contain the code of a cloud storage sign-in.
           _logger.fine('we have received a uri');
-          return false;
+          final link = CloudSignInLink.parse(uri);
+          if (link != null) {
+            unawaited(_openCloudLink(link));
+          }
+          return link != null;
         })
         ..registerFileOpenHandler((fileInfo, file) async {
           _logger.fine('got a new fileInfo: $fileInfo');
@@ -637,6 +661,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
             final bloc = AuthPassCloudBloc(
               env: _deps.env,
               featureFlags: featureFlags,
+              language: () => _languageTag,
             );
 
             _deps.cloudStorageBloc.availableCloudStorage
@@ -682,6 +707,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
           final mq = MediaQuery.of(context);
           final locale = Localizations.localeOf(context);
           final localizations = AppLocalizations.of(context);
+          _languageTag = locale.toLanguageTag();
           _popup?.localizations = localizations;
           final Widget ret = OldMaterialBridge(
             child: MultiProvider(

@@ -8086,7 +8086,7 @@
   "@cloudEmailTitle": {
     "description": "Title of the page for signing in to AuthPass Cloud."
   },
-  "cloudEmailLead": "AuthPass sends you a link. There is no new password to remember.",
+  "cloudEmailLead": "AuthPass sends you a link and a code. There is no new password to remember.",
   "@cloudEmailLead": {
     "description": "Below the title cloudEmailTitle."
   },
@@ -8094,11 +8094,11 @@
   "@cloudEmailLabel": {
     "description": "Label of the field on the page cloudEmailTitle."
   },
-  "cloudEmailSend": "Send the link",
+  "cloudEmailSend": "Send the email",
   "@cloudEmailSend": {
     "description": "Button on the page cloudEmailTitle."
   },
-  "cloudEmailFailed": "The link wasn’t sent. Check your connection and try again.",
+  "cloudEmailFailed": "The email wasn’t sent. Check your connection and try again.",
   "@cloudEmailFailed": {
     "description": "Error below the field on the page cloudEmailTitle."
   },
@@ -8142,6 +8142,172 @@
   "cloudLinkOther": "Another address",
   "@cloudLinkOther": {
     "description": "Button on the pages cloudLinkTitle and cloudTooManyTitle. Goes back to enter another email address."
+  },
+  "cloudCodeTitle": "Look into your email",
+  "@cloudCodeTitle": {
+    "description": "Title of the page after AuthPass Cloud sent an email with a code and a link for signing in."
+  },
+  "cloudCodeLead": "We wrote to {email}.",
+  "@cloudCodeLead": {
+    "description": "Below the title cloudCodeTitle. cloudCodeHow comes after it.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "example": "alex@example.com"
+      }
+    }
+  },
+  "cloudCodeHow": "{device, select, phone{Open the link on this phone, or type the code here:} mac{Open the link on this Mac, or type the code here:} other{Type the code from there here:}}",
+  "@cloudCodeHow": {
+    "description": "Below the title cloudCodeTitle, above the field for the code. The placeholder device is \"phone\", \"mac\" or \"other\". On the others, links can’t open AuthPass.",
+    "placeholders": {
+      "device": {
+        "type": "String",
+        "example": "phone"
+      }
+    }
+  },
+  "cloudCodeLabel": "Code from the email",
+  "@cloudCodeLabel": {
+    "description": "For screen readers: the field for the code on the page cloudCodeTitle."
+  },
+  "cloudCodeWrong": "That is not the code. {count, plural, =1{You can try once more.} other{You can try {count} more times.}}",
+  "@cloudCodeWrong": {
+    "description": "Error below the field for the code on the page cloudCodeTitle.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      }
+    }
+  },
+  "cloudCodeRanOut": "The code worked for 10 minutes. Get a new one to carry on.",
+  "@cloudCodeRanOut": {
+    "description": "On the page cloudCodeTitle instead of the field for the code. Below it is the button cloudLinkNewEmail."
+  },
+  "cloudCodeEnded": "This code doesn’t count any more. Get a new one to carry on.",
+  "@cloudCodeEnded": {
+    "description": "On the page cloudCodeTitle instead of the field for the code, for example after typing five wrong ones. Below it is the button cloudLinkNewEmail."
+  },
+  "cloudCodeFailed": "AuthPass couldn’t check the code. Check your connection and try again.",
+  "@cloudCodeFailed": {
+    "description": "Error below the field for the code on the page cloudCodeTitle."
+  },
+  "cloudCodeNothing": "Nothing there? Have a look into the spam folder, too. And is the address right, letter by letter?",
+  "@cloudCodeNothing": {
+    "description": "On the page cloudCodeTitle, after a while. The address is in cloudCodeLead."
+  },
+  "cloudCodeSentAgain": "Sent again, with the same code. It can take a few minutes to arrive.",
+  "@cloudCodeSentAgain": {
+    "description": "On the page cloudCodeTitle, after the button cloudLinkAgain."
+  },
+  "cloudCodeNoEmail": "I can’t open my email",
+  "@cloudCodeNoEmail": {
+    "description": "Button on the page cloudCodeTitle. Leads to the page cloudNoEmailTitle."
+  },
+  "cloudNoEmailTitle": "You can’t open your email?",
+  "@cloudNoEmailTitle": {
+    "description": "Title of a page for somebody who wants to sign in to AuthPass Cloud, but can’t read the email with the code."
+  },
+  "cloudNoEmailLead": "AuthPass has no other way to tell that it is you. But maybe one of these helps:",
+  "@cloudNoEmailLead": {
+    "description": "Below the title cloudNoEmailTitle. Below it are cloudNoEmailPaperTitle, cloudNoEmailDeviceTitle and cloudNoEmailProviderTitle."
+  },
+  "cloudNoEmailPaperTitle": "Did you write something down?",
+  "@cloudNoEmailPaperTitle": {
+    "description": "On the page cloudNoEmailTitle. cloudNoEmailPaper comes after it."
+  },
+  "cloudNoEmailPaper": "Maybe the way into your email is on paper at home.",
+  "@cloudNoEmailPaper": {
+    "description": "On the page cloudNoEmailTitle, after cloudNoEmailPaperTitle."
+  },
+  "cloudNoEmailDeviceTitle": "Is AuthPass still on another device?",
+  "@cloudNoEmailDeviceTitle": {
+    "description": "On the page cloudNoEmailTitle. cloudNoEmailDevice comes after it."
+  },
+  "cloudNoEmailDevice": "Your vault still opens there. Save it somewhere else.",
+  "@cloudNoEmailDevice": {
+    "description": "On the page cloudNoEmailTitle, after cloudNoEmailDeviceTitle."
+  },
+  "cloudNoEmailProviderTitle": "Can you get your email back?",
+  "@cloudNoEmailProviderTitle": {
+    "description": "On the page cloudNoEmailTitle. cloudNoEmailProvider comes after it."
+  },
+  "cloudNoEmailProvider": "Ask whoever runs it. Then come back here.",
+  "@cloudNoEmailProvider": {
+    "description": "On the page cloudNoEmailTitle, after cloudNoEmailProviderTitle. \"It\" is the email."
+  },
+  "cloudLinkWorking": "Signing in…",
+  "@cloudLinkWorking": {
+    "description": "Title of a page while the link from an email signs in to AuthPass Cloud."
+  },
+  "cloudLinkSignedIn": "You are signed in",
+  "@cloudLinkSignedIn": {
+    "description": "Title of the page after the link from an email signed in to AuthPass Cloud."
+  },
+  "cloudLinkSignedInAs": "To AuthPass Cloud as {email}.",
+  "@cloudLinkSignedInAs": {
+    "description": "Below the titles cloudLinkSignedIn and cloudLinkUsed.",
+    "placeholders": {
+      "email": {
+        "type": "String",
+        "example": "alex@example.com"
+      }
+    }
+  },
+  "cloudLinkOpenVault": "Open your vault",
+  "@cloudLinkOpenVault": {
+    "description": "Button on the page cloudLinkSignedIn. Shows the vaults in AuthPass Cloud."
+  },
+  "cloudLinkUsed": "You are signed in already",
+  "@cloudLinkUsed": {
+    "description": "Title of the page if somebody opens the link from an email again."
+  },
+  "cloudLinkOlderTitle": "This is an older email",
+  "@cloudLinkOlderTitle": {
+    "description": "Title of the page if somebody opens the link from an email, but there was a newer one."
+  },
+  "cloudLinkOlder": "Use the newest one.",
+  "@cloudLinkOlder": {
+    "description": "Below the title cloudLinkOlderTitle."
+  },
+  "cloudLinkEndedTitle": "This link doesn’t count any more",
+  "@cloudLinkEndedTitle": {
+    "description": "Title of the page if the link from an email has run out or was used."
+  },
+  "cloudLinkEnded": "Links and codes work once, and only for 10 minutes.",
+  "@cloudLinkEnded": {
+    "description": "Below the title cloudLinkEndedTitle."
+  },
+  "cloudLinkNewEmail": "Get a new email",
+  "@cloudLinkNewEmail": {
+    "description": "Button on the pages cloudCodeTitle and cloudLinkEndedTitle."
+  },
+  "cloudLinkFailedTitle": "That didn’t work",
+  "@cloudLinkFailedTitle": {
+    "description": "Title of the page if AuthPass Cloud can’t be reached after opening the link from an email."
+  },
+  "cloudLinkFailed": "Check your connection and try again.",
+  "@cloudLinkFailed": {
+    "description": "Below the title cloudLinkFailedTitle."
+  },
+  "cloudLinkUnknownTitle": "{device, select, phone{Nobody asked to sign in on this phone} other{Nobody asked to sign in on this computer}}",
+  "@cloudLinkUnknownTitle": {
+    "description": "Title of the page if somebody opens the link from an email on another device than the one where they want to sign in.",
+    "placeholders": {
+      "device": {
+        "type": "String",
+        "example": "phone"
+      }
+    }
+  },
+  "cloudLinkUnknown": "If you asked on another device, type this code there:",
+  "@cloudLinkUnknown": {
+    "description": "Below the title cloudLinkUnknownTitle, above the code."
+  },
+  "cloudLinkUnknownWarning": "You didn’t ask at all? Then close this. Never pass the code on, also not to somebody who says they are from AuthPass.",
+  "@cloudLinkUnknownWarning": {
+    "description": "On the page cloudLinkUnknownTitle, below the code."
   },
   "cloudEmailSuggest": "Did you mean {email}?",
   "@cloudEmailSuggest": {

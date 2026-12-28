@@ -69,6 +69,7 @@ class FakeCloudVaults extends AuthPassCloudProvider {
     DateTime? signedInAt,
     DateTime? lastUsedAt,
     bool isCurrent = false,
+    bool withCode = false,
   }) => UserDevice(
     id: ApiUuid.secure(),
     system: system,
@@ -76,6 +77,7 @@ class FakeCloudVaults extends AuthPassCloudProvider {
     signedInAt: signedInAt ?? DateTime(2027, 1, 12),
     lastUsedAt: lastUsedAt,
     isCurrent: isCurrent,
+    withCode: withCode,
   );
 
   Object? devicesError;

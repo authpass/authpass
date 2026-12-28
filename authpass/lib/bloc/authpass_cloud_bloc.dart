@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:authpass/bloc/cloud_code.dart';
 import 'package:authpass/bloc/cloud_vault_accounts.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/constants.dart';
@@ -68,6 +69,24 @@ class AuthPassCloudBlocDummy with ChangeNotifier implements AuthPassCloudBloc {
   dynamic noSuchMethod(Invocation invocation) {}
 }
 
+/// Tells the server in which language to write.
+class _LanguageClient extends http.BaseClient {
+  _LanguageClient(this._client, this._language);
+
+  final http.Client _client;
+  final String Function() _language;
+
+  @NonNls
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) {
+    request.headers['accept-language'] = _language();
+    return _client.send(request);
+  }
+
+  @override
+  void close() => _client.close();
+}
+
 /// mixin for classes which need a [AuthPassCloudClient]
 mixin AuthPassCloudClientConsumer {
   @protected
@@ -80,13 +99,20 @@ mixin AuthPassCloudClientConsumer {
 }
 
 class AuthPassCloudBloc with ChangeNotifier {
-  AuthPassCloudBloc({required this.env, required this.featureFlags}) {
+  AuthPassCloudBloc({
+    required this.env,
+    required this.featureFlags,
+    this.language,
+  }) {
     _logger.fine('Creating AuthPassCloudBloc with $featureFlags');
     _init();
   }
 
   final Env env;
   final FeatureFlags featureFlags;
+
+  /// The language of AuthPass, as emails and web pages have the same.
+  final String? Function()? language;
   HttpRequestSender? _requestSender;
   AuthPassCloudClient? _client;
 
@@ -102,6 +128,15 @@ class AuthPassCloudBloc with ChangeNotifier {
 
   /// Personal data, must never be logged.
   String? _pendingEmail;
+
+  /// An email has a code, and a link which contains it. Only a server from
+  /// before that needs [_pendingToken].
+  late final _codes = CloudCodes(
+    () => _getStorageFile('AuthPassCloudCode'), // NON-NLS
+  );
+
+  /// Pages which wait for a link, the newest last.
+  final _linkHandlers = <bool Function(CloudSignInLink link)>[];
 
   /// The one [_storedToken] belongs to, once loaded.
   CloudAccount? _account;
@@ -196,19 +231,24 @@ class AuthPassCloudBloc with ChangeNotifier {
   /// Whoever is signed in stays [TokenStatus.confirmed] while signing in again.
   TokenStatus get tokenStatus => _storedToken != null
       ? TokenStatus.confirmed
-      : _pendingToken != null
+      : _pendingToken != null || _codes.waiting != null
       ? TokenStatus.created
       : TokenStatus.none;
 
-  /// Where the link went which wasn't opened yet. Not known any more after a
-  /// restart. Personal data, must never be logged.
-  String? get pendingEmail => _pendingEmail;
+  /// Where the last email went, if nobody signed in with it yet. Not always
+  /// known after a restart. Personal data, must never be logged.
+  String? get pendingEmail => _codes.waiting?.email ?? _pendingEmail;
+
+  /// The code which can be typed. Null if there is none, or if the server only
+  /// sends links, see [checkConfirmed].
+  WaitingCloudCode? get waitingCode => _codes.waiting;
 
   /// Another object after each new sign-in. Only compare it.
   Object? get signInMarker => _storedToken;
 
-  /// When the last link was sent.
-  DateTime? get tokenCreatedAt => (_pendingToken ?? _storedToken)?.createdAt;
+  /// When the last email was sent.
+  DateTime? get tokenCreatedAt =>
+      _codes.waiting?.sentAt ?? (_pendingToken ?? _storedToken)?.createdAt;
 
   Future<BiometricStorageFile> _getStorageFile([
     @NonNls String name = 'AuthPassCloud',
@@ -251,6 +291,7 @@ class AuthPassCloudBloc with ChangeNotifier {
       final before = _storedToken;
       _storedToken = null;
       _forgetPending();
+      await _codes.giveUp();
       _account = null;
       _client = null;
       _forgetMail();
@@ -391,37 +432,40 @@ class AuthPassCloudBloc with ChangeNotifier {
         isConfirmed: true,
         createdAt: pending.createdAt,
       );
-      final before = _storedToken;
-      final wasSignedIn = before != null;
-      final email = _pendingEmail;
-      _storedToken = token;
-      _forgetPending();
-      _account = null;
-      if (_client case final client?) {
-        _useToken(client, token);
-      }
-      if (wasSignedIn) {
-        // It can be another account.
-        _forgetMail();
-      } else {
-        _messageListReload();
-      }
-      // If this fails, the link is still stored, so the next start can use it.
-      final isStored = await _tryWrite(token, null);
-      // Or else the next start still needs the one from before.
-      if (isStored && before != null) {
-        _endLater(before);
-      }
-      notifyListeners();
-      unawaited(_reload(mailboxes: true, status: true));
-      if (email != null) {
-        unawaited(_rememberEmail(email));
-      } else {
-        // AuthPass was closed meanwhile. This remembers it, too.
-        loadAccountEmail().ignore();
-      }
+      await _signedIn(token, _pendingEmail);
       return true;
     });
+  }
+
+  /// Uses [token] from now on. Only with [_tokenLock].
+  Future<void> _signedIn(_StoredToken token, String? email) async {
+    final before = _storedToken;
+    _storedToken = token;
+    _forgetPending();
+    _account = null;
+    if (_client case final client?) {
+      _useToken(client, token);
+    }
+    if (before != null) {
+      // It can be another account.
+      _forgetMail();
+    } else {
+      _messageListReload();
+    }
+    // If this fails, a link is still stored, so the next start can use it.
+    final isStored = await _tryWrite(token, null);
+    // Or else the next start still needs the one from before.
+    if (isStored && before != null) {
+      _endLater(before);
+    }
+    notifyListeners();
+    unawaited(_reload(mailboxes: true, status: true));
+    if (email != null) {
+      unawaited(_rememberEmail(email));
+    } else {
+      // AuthPass was closed meanwhile. This remembers it, too.
+      loadAccountEmail().ignore();
+    }
   }
 
   static void _useToken(AuthPassCloudClient client, _StoredToken token) =>
@@ -449,10 +493,14 @@ class AuthPassCloudBloc with ChangeNotifier {
         return _storedToken;
       }
       _logger.finest('Loading token.');
+      await _codes.load();
       try {
         final f = await _getStorageFile();
         final str = await f.read();
         if (str == null) {
+          if (_codes.waiting != null) {
+            unawaited(Future<void>.microtask(notifyListeners));
+          }
           return null;
         }
         final stored = json.decode(str) as Map<String, dynamic>;
@@ -517,11 +565,16 @@ class AuthPassCloudBloc with ChangeNotifier {
   static http.Client getUserAgentClient(AppInfo ai) =>
       UserAgentClient(nonNls(getUserAgent(ai)), http.Client());
 
+  /// The locale of the system until AuthPass knows its own.
+  String get _languageTag =>
+      language?.call() ?? PlatformDispatcher.instance.locale.toLanguageTag();
+
   /// Without a key.
   Future<AuthPassCloudClient> _createClient() async {
     final ai = await env.getAppInfo();
     final sender = _requestSender ??= HttpRequestSender(
-      clientCreator: () => getUserAgentClient(ai),
+      clientCreator: () =>
+          _LanguageClient(getUserAgentClient(ai), () => _languageTag),
     );
     return AuthPassCloudClient(
       Uri.parse(featureFlags.authpassCloudUri!),
@@ -540,31 +593,146 @@ class AuthPassCloudBloc with ChangeNotifier {
     })();
   }
 
-  /// Sends an email with a link to [email], see [checkConfirmed]. Whoever is
-  /// signed in stays so until the link was opened. Throws an
-  /// [EmailRefusedException] if AuthPass Cloud doesn't send it.
+  /// Sends an email with a code and a link to [email], see [signInWithCode].
+  /// Whoever is signed in stays so until then. Asking again for the same address
+  /// sends the same code. Throws an [EmailRefusedException] if AuthPass Cloud
+  /// doesn't send it.
   Future<void> authenticate(String email) async {
     final client = await _getClient();
-    final RegisterResponse response;
     try {
-      response = switch (await client.userRegisterPost(
-        RegisterRequest(email: email),
-      )) {
-        UserRegisterPostResponse200(:final body) => body,
-        UserRegisterPostResponse400() => throw const EmailRefusedException(
-          EmailRefusal.invalid,
-        ),
-        UserRegisterPostResponse429(:final body) => throw EmailRefusedException(
-          EmailRefusal.tooMany,
-          nextAt: body.nextAt,
-        ),
-      };
+      if (!await _requestCode(client, email)) {
+        await _requestLink(client, email);
+      }
     } on UnexpectedResponseException catch (error) {
       if (await _refusalOf(error.response) case final refusal?) {
         throw refusal;
       }
       rethrow;
     }
+  }
+
+  /// Returns false if the server doesn't know codes.
+  Future<bool> _requestCode(AuthPassCloudClient client, String email) async {
+    final SignInStarted started;
+    try {
+      started = switch (await client.userSigninPost(
+        SignInRequest(email: email, secret: _codes.secretBefore),
+      )) {
+        UserSigninPostResponse200(:final body) => body,
+        UserSigninPostResponse400() => throw const EmailRefusedException(
+          EmailRefusal.invalid,
+        ),
+        UserSigninPostResponse429(:final body) => throw EmailRefusedException(
+          EmailRefusal.tooMany,
+          nextAt: body.nextAt,
+        ),
+      };
+    } on UnexpectedResponseException catch (error) {
+      if (error.status == OpenApiHttpStatus.notFound) {
+        return false;
+      }
+      rethrow;
+    }
+    await _tokenLock.synchronized(() async {
+      final now = clock.now().toUtc();
+      await _codes.wait(
+        WaitingCloudCode(
+          secret: started.secret,
+          linkId: started.linkId,
+          length: started.codeLength,
+          sentAt: now,
+          expiresAt: now.add(Duration(seconds: started.expiresInSeconds)),
+          email: email,
+        ),
+      );
+      if (_pendingToken != null) {
+        _forgetPending();
+        await _tryWrite(_storedToken, null);
+      }
+      notifyListeners();
+    });
+    return true;
+  }
+
+  /// Signs in with the [code] from the last email. Throws a
+  /// [CloudCodeRefusedException] if AuthPass Cloud doesn't take it.
+  Future<void> signInWithCode(String code) async {
+    await _loadToken();
+    final waiting = _codes.waiting;
+    if (waiting == null) {
+      throw const CloudCodeRefusedException(CloudCodeRefusal.ended);
+    }
+    final client = await _createClient();
+    final response = await client.userSigninCodePost(
+      SignInCode(secret: waiting.secret, code: code),
+    );
+    switch (response) {
+      case UserSigninCodePostResponse200(:final body):
+        final token = _StoredToken(
+          authToken: body.authToken,
+          isConfirmed: true,
+          // See [tokenCreatedAt].
+          createdAt: waiting.sentAt,
+        );
+        await _tokenLock.synchronized(() async {
+          if (_codes.waiting?.linkId != waiting.linkId) {
+            // Somebody gave it up meanwhile.
+            _endLater(token);
+            return;
+          }
+          await _codes.use(waiting);
+          await _signedIn(token, waiting.email);
+        });
+      case UserSigninCodePostResponse403(:final body):
+        final reason = switch (body.reason) {
+          SignInRefusedReason.wrongCode => CloudCodeRefusal.wrong,
+          SignInRefusedReason.expired => CloudCodeRefusal.expired,
+          SignInRefusedReason.ended => CloudCodeRefusal.ended,
+        };
+        if (reason != CloudCodeRefusal.wrong) {
+          await _codes.end(waiting);
+          notifyListeners();
+        }
+        throw CloudCodeRefusedException(reason, triesLeft: body.triesLeft);
+    }
+  }
+
+  /// What a link from an email is to this device.
+  Future<CloudSignInLinkState> stateOfLink(CloudSignInLink link) async {
+    await _loadToken();
+    final state = _codes.stateOf(link);
+    return state == CloudSignInLinkState.used && _storedToken == null
+        // Signed out since.
+        ? CloudSignInLinkState.older
+        : state;
+  }
+
+  /// A page which waits for a link gets it with [handler], which returns whether
+  /// it took it.
+  void addLinkHandler(bool Function(CloudSignInLink link) handler) =>
+      _linkHandlers.add(handler);
+
+  void removeLinkHandler(bool Function(CloudSignInLink link) handler) =>
+      _linkHandlers.remove(handler);
+
+  /// Whether a page took the link.
+  bool handOver(CloudSignInLink link) =>
+      _linkHandlers.reversed.toList().any((handler) => handler(link));
+
+  /// For a server which only sends links, see [checkConfirmed].
+  Future<void> _requestLink(AuthPassCloudClient client, String email) async {
+    final response = switch (await client.userRegisterPost(
+      RegisterRequest(email: email),
+    )) {
+      UserRegisterPostResponse200(:final body) => body,
+      UserRegisterPostResponse400() => throw const EmailRefusedException(
+        EmailRefusal.invalid,
+      ),
+      UserRegisterPostResponse429(:final body) => throw EmailRefusedException(
+        EmailRefusal.tooMany,
+        nextAt: body.nextAt,
+      ),
+    };
     await _tokenLock.synchronized(() async {
       final before = _pendingToken;
       if (_pendingEmail != email) {
@@ -578,6 +746,7 @@ class AuthPassCloudBloc with ChangeNotifier {
         }
       }
       _pendingEmail = email;
+      await _codes.giveUp();
       final pending = _pendingToken = _StoredToken(
         authToken: response.authToken,
         isConfirmed: false,
@@ -703,7 +872,8 @@ class AuthPassCloudBloc with ChangeNotifier {
   Future<void> refreshAccount() => _reload(mailboxes: true, status: true);
 
   /// Whether the link of an email was opened. Then this is signed in with its
-  /// address.
+  /// address. Only for a server which doesn't know codes, as otherwise the link
+  /// leads to [signInWithCode].
   Future<bool> checkConfirmed() async {
     await _loadToken();
     final pending = _pendingToken;
@@ -720,8 +890,12 @@ class AuthPassCloudBloc with ChangeNotifier {
     return false;
   }
 
-  /// Forgets the links which were sent. Whoever was signed in stays so.
+  /// Forgets the emails which were sent. Whoever was signed in stays so.
   Future<void> cancelSignIn() => _tokenLock.synchronized(() async {
+    if (_codes.waiting != null) {
+      await _codes.giveUp();
+      notifyListeners();
+    }
     if (_pendingToken != null) {
       _forgetPending();
       await _tryWrite(_storedToken, null);
