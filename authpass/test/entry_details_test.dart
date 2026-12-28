@@ -20,6 +20,7 @@ import 'package:authpass/ui/screens/entry_form.dart';
 import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/entry_totp.dart';
 import 'package:authpass/ui/screens/entry_view.dart';
+import 'package:authpass/ui/screens/mail/first_address_screen.dart';
 import 'package:authpass/ui/screens/main_app_scaffold.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
@@ -27,6 +28,7 @@ import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/format_utils.dart';
+import 'package:authpass_cloud_shared/authpass_cloud_shared.dart' show Mailbox;
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:authpass_totp/otpauth.dart';
@@ -38,6 +40,7 @@ import 'package:kdbx/kdbx.dart';
 import 'package:logging_appenders/logging_appenders.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:meta/meta.dart';
+import 'package:openapi_base/openapi_base.dart' show ApiUuid;
 import 'package:otpauth_migration/generated/GoogleAuthenticatorImport.pb.dart';
 import 'package:otpauth_migration/otpauth_migration.dart';
 import 'package:provider/provider.dart';
@@ -50,6 +53,30 @@ class _FakeFeatureFlags extends Fake implements FeatureFlags {
 }
 
 class _FakeCloudBloc extends Fake implements AuthPassCloudBloc {
+  /// Whether the account has an address already.
+  static bool hasAddress = true;
+
+  final _addresses = LazyBehaviorSubject<MailboxList>(
+    () async => MailboxList(
+      mailboxes: [
+        if (hasAddress) ...[
+          Mailbox(
+            id: ApiUuid.secure(),
+            address: 'other@example.com',
+            label: 'Other',
+            entryUuid: '',
+            createdAt: DateTime.utc(2026),
+            isDisabled: false,
+          ),
+        ],
+      ],
+    ),
+  );
+
+  @override
+  ReloadableValueStream<MailboxList> get mailboxList =>
+      _addresses.streamReloadable();
+
   @override
   FeatureFlags get featureFlags => _FakeFeatureFlags();
 
@@ -1020,6 +1047,33 @@ void main() {
       await menu(tester, AppLocalizationsEn().fieldGenerateEmail);
       expect(entry.getString(KdbxKeyCommon.PASSWORD)!.getText(), 'original');
       await menu(tester, AppLocalizationsEn().fieldProtect);
+      save();
+      expect(
+        entry.getString(KdbxKeyCommon.PASSWORD)!.getText(),
+        'mailbox@example.com',
+      );
+    });
+
+    testWidgets('says what to know before the first email address', (
+      tester,
+    ) async {
+      _FakeCloudBloc.hasAddress = false;
+      addTearDown(() => _FakeCloudBloc.hasAddress = true);
+      final loc = AppLocalizationsEn();
+      final entry = await pumpPasswordField(tester);
+      await editAndHide(tester, 'edited');
+      await menu(tester, loc.fieldGenerateEmail);
+      expect(find.byType(FirstAddressScreen), findsOneWidget);
+      // Whoever goes back keeps what was there.
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(FirstAddressScreen), findsNothing);
+      save();
+      expect(entry.getString(KdbxKeyCommon.PASSWORD)!.getText(), 'edited');
+
+      await menu(tester, loc.fieldGenerateEmail);
+      await tester.tap(find.text(loc.firstAddressCreate));
+      await tester.pumpAndSettle();
       save();
       expect(
         entry.getString(KdbxKeyCommon.PASSWORD)!.getText(),
