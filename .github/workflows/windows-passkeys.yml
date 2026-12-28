@@ -1,0 +1,70 @@
+name: windows passkeys
+
+# See authpass/_tools/windows/passkeys/README.md.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - authpass/windows/runner/**
+      - authpass/_tools/windows/passkeys/**
+      - .github/workflows/windows-passkeys.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: authpass
+    steps:
+      - run: git config --global core.autocrlf false
+        working-directory: .
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      - run: _tools/ci-install-deps.sh windows
+      # Like the flavor msix in _tools/release.sh, but without any secrets.
+      - run: |
+          set -eu
+          FLT=~/deps/flutter/bin/flutter
+          $FLT config --enable-windows-desktop
+          $FLT build windows -t lib/env/development.dart --release
+          $FLT pub run msix:build --version 1.0.0.0
+          ~/deps/flutter/bin/dart run _tools/windows/passkeys/manifest.dart \
+            build/windows/x64/runner/Release/AppxManifest.xml
+          cat build/windows/x64/runner/Release/AppxManifest.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-passkeys-app
+          path: authpass/build/windows/x64/runner/Release
+          retention-days: 3
+
+  check:
+    needs: build
+    # GitHub has no other Windows 11. It also runs programs for x64.
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-passkeys-app
+          path: app
+      # Windows PowerShell, because its commands for packages need it.
+      - shell: powershell
+        timeout-minutes: 8
+        run: ./authpass/_tools/windows/passkeys/check.ps1 -App app -Work "$env:RUNNER_TEMP\passkeys"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-passkeys-check
+          path: |
+            ${{ runner.temp }}/passkeys/*.log
+            ${{ runner.temp }}/passkeys/*.png

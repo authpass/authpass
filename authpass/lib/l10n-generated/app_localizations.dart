@@ -9332,6 +9332,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'AuthPass is locked'**
   String get lockedTitle;
+
+  /// In the window of Windows Hello, below the name of the account, before AuthPass signs in with a passkey. Also a title in AuthPass while the passkey is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to {site}'**
+  String windowsPasskeySignIn(String site);
+
+  /// In the window of Windows Hello, below the name of the account, before AuthPass creates a passkey.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a passkey for {site}'**
+  String windowsPasskeyCreate(String site);
+
+  /// In a bar above AuthPass, when a website or app asks for a passkey through Windows but no vault is open. A cancel button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'{site} asks for a passkey. Open your vault to continue.'**
+  String windowsPasskeyOpen(String site);
+
+  /// While Windows Hello asks for the PIN, the face or the fingerprint.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Windows Hello …'**
+  String get windowsPasskeyWait;
+
+  /// Above the list of passkeys or vaults, after Windows Hello failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows Hello couldn’t check who you are. Try again.'**
+  String get windowsPasskeyCheckFailed;
+
+  /// At the top of the page about passkeys on Windows.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the passkeys from your vaults in browsers and apps, and save new ones in AuthPass.'**
+  String get windowsPasskeysAbout;
+
+  /// Status on the page about passkeys on Windows. A button to turn it on follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows doesn’t use passkeys from AuthPass.'**
+  String get windowsPasskeysOff;
+
+  /// Status on the page about passkeys on Windows, after AuthPass has registered. A button which opens the settings of Windows follows.
+  ///
+  /// In en, this message translates to:
+  /// **'One step is left: turn on AuthPass in the settings of Windows.'**
+  String get windowsPasskeysWaiting;
+
+  /// Status on the page about passkeys on Windows.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows can sign in with passkeys from your vaults and save new ones.'**
+  String get windowsPasskeysOn;
+
+  /// Status on the page about passkeys on Windows, if it couldn’t be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows doesn’t say whether it uses passkeys from AuthPass.'**
+  String get windowsPasskeysUnknown;
+
+  /// On the page about passkeys on Windows. The page of a vault has a switch for AutoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows keeps a list of the websites and account names of your passkeys, so it can offer them while your vaults are locked. Other programs on this computer can read it. It never contains the passkeys themselves. You can leave out a vault on its page.'**
+  String get windowsPasskeysList;
+
+  /// Message after turning on passkeys on Windows failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows didn’t accept AuthPass for passkeys. Install the latest updates of Windows and try again.'**
+  String get windowsPasskeysRefused;
+
+  /// Button which opens the page about passkeys in the settings of Windows.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Windows settings'**
+  String get windowsPasskeysSettings;
+
+  /// Below the switch for AutoFill on the page of a vault, on Windows.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows can offer the passkeys of this vault and save new ones in it.'**
+  String get windowsPasskeysVault;
 }
 
 class _AppLocalizationsDelegate

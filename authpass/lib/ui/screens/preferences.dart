@@ -14,6 +14,7 @@ import 'package:authpass/ui/screens/settings/search_settings.dart';
 import 'package:authpass/ui/screens/settings/security_settings.dart';
 import 'package:authpass/ui/screens/settings/setup_settings.dart';
 import 'package:authpass/ui/screens/settings/vault_settings.dart';
+import 'package:authpass/ui/screens/settings/windows_passkey_settings.dart';
 import 'package:authpass/ui/widgets/android_autofill_settings.dart';
 import 'package:authpass/ui/widgets/authpass_scrollbar.dart';
 import 'package:authpass/ui/widgets/setup_progress.dart';
@@ -346,6 +347,7 @@ class _Overview extends StatelessWidget {
               ),
             ] else ...[
               const AutofillSettingsTile(),
+              const WindowsPasskeysTile(),
             ],
             tile(
               SettingsPage.appearance,

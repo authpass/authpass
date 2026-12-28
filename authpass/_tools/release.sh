@@ -299,9 +299,13 @@ case "${flavor}" in
             --dart-define=AUTHPASS_PACKAGE_NAME=design.codeux.authpass.${flavor} \
             --dart-define=AUTHPASS_WIN_AUTOUPDATE=false
         git checkout -- pubspec.lock
-        $FLT pub run msix:create --version "${version}.0"
-
         outputdir="build/windows/x64/runner/Release"
+
+        # msix:create does both at once, but can't declare the passkey provider.
+        $FLT pub run msix:build --version "${version}.0"
+        $FLT pub run _tools/windows/passkeys/manifest.dart \
+          "${outputdir}/AppxManifest.xml"
+        $FLT pub run msix:pack --version "${version}.0"
 
         outputfilename="authpass-${version}_${buildnumber}.msix"
         outputpath="${outputdir}/${outputfilename}"

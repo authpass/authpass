@@ -40,10 +40,19 @@ class OpenPasskeys {
   Iterable<(KdbxEntry, Passkey)> find(String rpId) =>
       findIn(AndroidAutofillRequest.eligibleVaults(_bloc), rpId);
 
+  /// Every passkey, to tell the system which ones exist.
+  Iterable<(KdbxEntry, Passkey)> all() =>
+      _findIn(AndroidAutofillRequest.eligibleVaults(_bloc), null);
+
   /// Only in [files]. Chrome may not use every open vault.
   static Iterable<(KdbxEntry, Passkey)> findIn(
     Iterable<KdbxFile> files,
     String rpId,
+  ) => _findIn(files, rpId);
+
+  static Iterable<(KdbxEntry, Passkey)> _findIn(
+    Iterable<KdbxFile> files,
+    String? rpId,
   ) sync* {
     for (final file in files) {
       for (final entry in file.body.rootGroup.getAllEntries()) {
@@ -51,7 +60,7 @@ class OpenPasskeys {
           continue;
         }
         // Read the private key only for the requesting site.
-        if (plain(entry, KdbxPasskey.relyingParty) != rpId) {
+        if (rpId != null && plain(entry, KdbxPasskey.relyingParty) != rpId) {
           continue;
         }
         final Passkey? passkey;

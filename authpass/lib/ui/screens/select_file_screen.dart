@@ -636,7 +636,10 @@ class _RecentVaultTile extends StatelessWidget {
               ] else ...[
                 TextButton(
                   onPressed: () async {
-                    await _forget(context.read<AppDataBloc>());
+                    await _forget(
+                      context.read<AppDataBloc>(),
+                      context.read<KdbxBloc>(),
+                    );
                     if (dialogContext.mounted) {
                       Navigator.of(dialogContext).pop();
                     }
@@ -655,11 +658,12 @@ class _RecentVaultTile extends StatelessWidget {
         },
       );
 
-  Future<void> _forget(AppDataBloc appDataBloc) async {
+  Future<void> _forget(AppDataBloc appDataBloc, KdbxBloc kdbxBloc) async {
     await appDataBloc.update((builder, data) {
       // Another tab can have changed its name.
       builder.previousFiles.removeWhere((other) => other.uuid == file.uuid);
     });
+    await kdbxBloc.onAutofillChanged?.call();
     if (source case final FileSourceCloudStorage source) {
       try {
         await source.deleteCache();
@@ -677,6 +681,7 @@ class _RecentVaultTile extends StatelessWidget {
   /// Deletes the copy in the browser, after offering to download it.
   Future<void> _delete(BuildContext context) async {
     final appDataBloc = context.read<AppDataBloc>();
+    final kdbxBloc = context.read<KdbxBloc>();
     // Never ask with an old name, or without one that another tab knows.
     final stored = await appDataBloc.refresh();
     if (!context.mounted) {
@@ -717,7 +722,7 @@ class _RecentVaultTile extends StatelessWidget {
     FileSourceWeb.deleteStored(file.uuid);
     // The list leaves out a record whose copy is gone, so it need not wait.
     onDeleted();
-    await _forget(appDataBloc);
+    await _forget(appDataBloc, kdbxBloc);
   }
 
   Future<void> _download(BuildContext context) async {
