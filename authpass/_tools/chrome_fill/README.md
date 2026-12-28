@@ -402,8 +402,8 @@ node _tools/chrome_fill/run.mjs /opt/google/chrome/chrome /path/to/smoke/authpas
 node _tools/chrome_fill/run.mjs /opt/google/chrome/chrome /path/to/smoke/authpass --smoke-restart
 ```
 
-It simulates the approval. Test the polkit dialog, a real screen lock and
-Wayland by hand before a release.
+It simulates the approval, for passkeys as well. Test the polkit dialog, a real
+screen lock and Wayland by hand before a release.
 
 ## Mac sample databases
 

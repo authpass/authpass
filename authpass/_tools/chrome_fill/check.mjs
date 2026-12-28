@@ -34,7 +34,7 @@ function evaluate(session) {
   };
 }
 
-export async function check({ send, attach }, page, id, origin, driver, screen, rejectParent, phase, restart) {
+export async function check({ send, attach }, page, id, origin, driver, screen, rejectParent, phase, restart, passkeys) {
   const upgrading = phase && process.env.AUTHPASS_TEST_UPGRADE === '1';
   const previous = upgrading && phase === 'pair';
   const manifest = readManifest();
@@ -683,12 +683,16 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
   }
   console.log('Declined separate digits, codes beside other fields and unsafe code forms');
 
+  await passkeys?.({ page, site, worker, driver, screen, visit, until, origin });
+
   // A sign-in form in a frame, below another host of the same site.
   const outer = 'https://accounts.example.com';
   await page('Page.navigate', { url: outer + embedding({ src: origin + '/' }) });
   const inFrame = func => worker(`(async () => {
     const [{ id }] = await chrome.tabs.query({ active: true });
-    const frame = (await framesIn({ id })).find(it => it.url === ${JSON.stringify(origin + '/')});
+    // Not the page before, which can still be there and have the same address.
+    const frame = (await framesIn({ id })).find(it =>
+      it.parentFrameId === 0 && it.url === ${JSON.stringify(origin + '/')});
     if (!frame) return;
     const [{ result }] = await chrome.scripting.executeScript({
       target: { tabId: id, documentIds: [frame.documentId] }, func: ${func} });

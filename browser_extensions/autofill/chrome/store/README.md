@@ -142,6 +142,31 @@ There is no public Mac download with Chrome support yet. The Mac App Store has
 Chrome's `NativeMessagingHosts` folder in step 3 and uses Touch ID, Apple
 Watch or, on a Mac with neither, the Mac password.
 
+## Changes for 0.8.0, which adds passkeys
+
+Not submitted. The fields above belong to 0.7.0. Change these with the upload:
+
+- **Description**, a new point under *Good to know*: `Sign in with
+  passkeys from AuthPass and save new ones there, on Windows and Linux with AuthPass <version> or later. You can always use
+  another place instead.` Fill in the first release that has them.
+- **Single purpose**: `Sign in to the website in the current tab with what the user
+  chooses in the AuthPass desktop app: a username and password, the current one-time
+  code, or a passkey.`
+- **nativeMessaging**, add: `It also passes on a website’s request for a passkey and
+  returns the answer that AuthPass made after asking the user: a signature, or the
+  public key of a new passkey. The private key never leaves the app.`
+- **scripting**, add: `If the desktop app can handle passkeys on this computer, the
+  extension also registers two scripts on the allowed sites. One runs in the page’s own
+  world, because websites ask for passkeys through navigator.credentials. It only
+  passes a request on to the other one, and gives it to Chrome if the user doesn’t want
+  to use AuthPass.` Replace `sends nothing until the user clicks the button` with
+  `sends nothing until the user clicks the button or the website asks for a passkey
+  right after a click`.
+- **Data usage**: *Authentication information* also covers the answer to a request
+  for a passkey. *Web history* also covers the origin of a website that asks for one,
+  and the list of websites where the user prefers Chrome.
+- **Test instructions**: how to try a passkey on Windows or Linux, with a public test page.
+
 ## Before submission
 
 - The website can follow later. On 2026-12-27, the
