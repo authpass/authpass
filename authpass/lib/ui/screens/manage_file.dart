@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:authpass/autofill/android_popup.dart';
+import 'package:authpass/autofill/windows_passkeys.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
@@ -307,6 +308,7 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
         _kdbxBloc.macAutofill != null ||
         AndroidPopupSession.isLauncher;
     final chrome = BrowserSettings.available(context);
+    final windows = context.watch<WindowsPasskeys?>()?.isAvailable ?? false;
     final file = _file!.kdbxFile;
     return ProgressOverlay(
       task: task,
@@ -404,12 +406,15 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
                       trailing: VaultMark(vault: _file!),
                       onTap: task == null ? _changeNameAndColor : null,
                     ),
-                    if (system || chrome) ...[
+                    if (system || chrome || windows) ...[
                       // The AutoFill page has the same switch.
                       StreamBuilder<void>(
                         stream: _kdbxBloc.openedFilesChanged,
-                        builder: (context, _) =>
-                            _autofillSwitch(system: system, chrome: chrome),
+                        builder: (context, _) => _autofillSwitch(
+                          system: system,
+                          chrome: chrome,
+                          windows: windows,
+                        ),
                       ),
                     ],
                     ListTile(
@@ -735,7 +740,11 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
         asyncRunTask((progress) => task(), label: label),
   );
 
-  Widget _autofillSwitch({required bool system, required bool chrome}) {
+  Widget _autofillSwitch({
+    required bool system,
+    required bool chrome,
+    required bool windows,
+  }) {
     final loc = AppLocalizations.of(context);
     final file = _kdbxBloc.fileForFileSource(widget.fileSource) ?? _file!;
     final enabled = file.openedFile.autofillEnabledOrDefault;
@@ -753,6 +762,8 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
       subtitle: Text(
         android
             ? loc.androidAutofillVault
+            : windows && !chrome
+            ? loc.windowsPasskeysVault
             : !system
             ? loc.databaseAutofillChrome
             : outdated
