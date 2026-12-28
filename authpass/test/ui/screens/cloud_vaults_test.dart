@@ -10,7 +10,6 @@ import 'package:authpass/cloud_storage/cloud_storage_ui.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/cloud/cloud_sign_in.dart';
-import 'package:authpass/ui/screens/cloud/cloud_vaults_screen.dart';
 import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/screens/open_vault_screen.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
