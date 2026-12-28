@@ -6,13 +6,16 @@ on:
       - 'windows**'
       - 'stable'
       - 'beta'
+    tags:
+      - 'v*'
 
 jobs:
   build:
 
     strategy:
       matrix:
-        flavor: ['windows', 'msix', 'windowsportable']
+        # A version tag only goes to the testers in the Microsoft Store.
+        flavor: ${{ fromJSON(startsWith(github.ref, 'refs/tags/') && '["msix"]' || '["windows", "msix", "windowsportable"]') }}
         # windows-2025 does not contain innosetup https://github.com/actions/runner-images/issues/11349
         os: [windows-2022]
         vs: [2022]
@@ -78,8 +81,12 @@ jobs:
     - uses: actions/upload-artifact@v4
       with:
         name: ${{ steps.buildapk.outputs.outputfilename }}
-        path: authpass/${{ steps.buildapk.outputs.outputpath }}
+        path: |
+          authpass/${{ steps.buildapk.outputs.outputpath }}
+          authpass/${{ steps.buildapk.outputs.outputpath }}.manifest.json
     - name: upload artifact
+      # The download page offers the newest file on this server.
+      if: ${{ !startsWith(github.ref, 'refs/tags/') }}
       shell: bash
       env:
         SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
@@ -92,3 +99,36 @@ jobs:
     #   with:
     #     name: authpass-${{ steps.buildapk.outputs.appversion }}_${{ steps.buildapk.outputs.appbuildnumber }}-snap
     #     path: ${{ steps.snapcraft.outputs.snap }}
+
+  # A job of its own, so it can run again without another build.
+  microsoft-store:
+    needs: build
+    if: ${{ github.ref == 'refs/heads/beta' || startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # One at a time, and never stopped halfway: that leaves a draft in the Store
+    # which blocks every later upload until a person looks at it.
+    concurrency:
+      group: microsoft-store
+      cancel-in-progress: false
+    steps:
+    - uses: actions/checkout@v4
+    - uses: dart-lang/setup-dart@v1
+    - uses: actions/download-artifact@v4
+      with:
+        pattern: '*.msix'
+        path: msix
+        merge-multiple: true
+    - name: install sops
+      run: ./authpass/_tools/ship.sh deps install
+    - name: upload to the testers
+      env:
+        SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
+        # For the tag which says what was uploaded.
+        GIT_AUTHOR_NAME: 'Github Action CI'
+        GIT_AUTHOR_EMAIL: 'herbert.github.ci@codeux.design'
+        GIT_COMMITTER_NAME: 'Github Action CI'
+        GIT_COMMITTER_EMAIL: 'herbert.github.ci@codeux.design'
+      run: >-
+        ./authpass/_tools/ship.sh secrets exec --only microsoft.store_api --
+        ./authpass/_tools/upload-windows.sh msix/*.msix

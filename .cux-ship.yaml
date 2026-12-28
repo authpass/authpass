@@ -15,3 +15,9 @@ app-dir: authpass
 tag:
   upload:
     enabled: true
+
+# The Microsoft Store. The app is the ID in its public address, and the flight
+# is what the testers get.
+microsoft:
+  app-id: 9P5N6ZNPSFBN
+  flight: Testers
