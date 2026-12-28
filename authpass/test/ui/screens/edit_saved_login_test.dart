@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/navigation/app_navigation.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
@@ -43,14 +45,14 @@ void main() {
     await pumpMainApp(tester, harness.bloc);
   }
 
+  NavigatorState root(WidgetTester tester) => Navigator.of(
+    // Another page can cover it.
+    tester.element(find.byType(MainAppScaffold, skipOffstage: false)),
+    rootNavigator: true,
+  );
+
   Future<void> edit(WidgetTester tester) async {
-    MainAppScaffold.editEntry(
-      Navigator.of(
-        tester.element(find.byType(MainAppScaffold)),
-        rootNavigator: true,
-      ),
-      entry,
-    );
+    MainAppScaffold.editEntry(root(tester), entry);
     await tester.pumpAndSettle();
   }
 
@@ -83,6 +85,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(details, findsOneWidget);
     expect(form, findsNothing);
+  }, variant: layouts);
+
+  testWidgets('leaves other pages alone, and waits behind them', (
+    tester,
+  ) async {
+    await show(tester);
+    final navigator = root(tester);
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: '/test'),
+          builder: (context) => const Text('Import'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    unawaited(
+      showDialog<void>(
+        context: navigator.context,
+        routeSettings: const RouteSettings(name: '/dialog'),
+        builder: (context) => const Text('Menu'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await edit(tester);
+    expect(find.text('Menu'), findsNothing);
+    expect(find.text('Import'), findsOneWidget);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(form, findsOneWidget);
+    expect(shown(tester), entry);
   }, variant: layouts);
 
   testWidgets('keeps the unsaved edit of another entry', (tester) async {

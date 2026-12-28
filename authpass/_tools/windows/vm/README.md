@@ -44,7 +44,7 @@ session scratchpad.
 ```bash
 zip -q "$bundle" authpass/_tools/_flutter_version.sh \
   authpass/_tools/windows/windows-vm-{create,test,destroy,run}.sh \
-  authpass/_tools/windows/vm/{README.md,stack.yml,machine.py,desktop.py,test_vm.py} \
+  authpass/_tools/windows/vm/{README.md,stack.yml,commands-role.yml,machine.py,desktop.py,test_vm.py} \
   authpass/_tools/windows/vm/{bootstrap,build,chrome,dispatch,run,smoke}.ps1
 shasum -a 256 "$bundle"
 ```
@@ -145,6 +145,26 @@ controller. Download what you need before leaving a temporary CloudShell.
   broken VM can retain billable storage. No snapshots are created.
 * Provisioning, build and test time all consume credits. Never launch on
   untrusted pull requests or install a persistent public-repository runner.
+
+## Sign-ins older than 12 hours
+
+AWS refuses commands to a machine with `AccessDenied` 12 hours after
+`aws login`, even if the sign-in is valid for longer and everything else still
+works. [commands-role.yml](commands-role.yml) has a role without that limit. It may only
+run scripts on machines with the tag of these tests and read the results.
+The scripts use it if the account has it, and the sign-in itself otherwise.
+
+Create it once per account. `caller` is the ARN of the IAM role you sign in
+with, including its path, as `aws iam get-role` shows it.
+
+```bash
+aws cloudformation deploy --region eu-north-1 --stack-name AuthPassTestMachineCommands \
+  --template-file authpass/_tools/windows/vm/commands-role.yml \
+  --capabilities CAPABILITY_NAMED_IAM --parameter-overrides Caller="$caller"
+```
+
+Whoever has a valid sign-in of that caller can then send commands to test
+machines. To limit that, shorten the sign-in duration of the caller's role.
 
 ## Offline checks
 

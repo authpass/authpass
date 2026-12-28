@@ -326,6 +326,12 @@ class LoginWriter {
     return SavedEntryProblem.failed;
   }
 
+  /// Whether something was saved and its vault is still open.
+  bool get canUndo => switch (_saved) {
+    final saved? => _vault(saved.vault) != null,
+    null => false,
+  };
+
   /// The entry which was saved, if its vault is still open.
   KdbxEntry? get savedEntry => switch (_saved) {
     final saved? => _entry(saved),

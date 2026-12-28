@@ -49,12 +49,16 @@ class MainAppScaffold extends StatefulWidget {
       };
 
   /// Leads to the form of [entry]. Leaves an unsaved edit of another one alone.
+  /// The form waits behind whatever else is open, for example an import. Only
+  /// menus and dialogs which a tap beside them closes make way.
   static void editEntry(NavigatorState? navigator, KdbxEntry entry) {
     final navigation = AppNavigation.current;
     if (navigation == null || navigation.hasUnsavedEdit?.call() == true) {
       return;
     }
-    navigator?.popUntil((route) => route.isFirst);
+    navigator?.popUntil(
+      (route) => route is! PopupRoute || !route.barrierDismissible,
+    );
     navigation.showEntry(entry, edit: true);
   }
 

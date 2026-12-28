@@ -463,16 +463,19 @@ internal class PendingSave(
             } else {
                 // AuthPass can have an old copy. Without an answer nobody knows what storage
                 // did, but Dart looks first.
-                undoFailed(login, data?.get("message") as? String, retry = outcome != "changed" && !disturbed && open)
+                // AuthPass can have closed only this vault, and nobody may see its entry then.
+                val gone = outcome == "closed"
+                undoFailed(login.takeUnless { gone }, data?.get("message") as? String,
+                    retry = outcome != "changed" && !gone && !disturbed && open)
             }
             false
         }
     }
 
-    private fun undoFailed(login: KnownAccount, message: String? = null, retry: Boolean) {
+    private fun undoFailed(login: KnownAccount?, message: String? = null, retry: Boolean) {
         // Until a window has shown it.
         saves.mark(token, saved = true)
-        step = SaveStep.UndoFailed(message ?: app.saveText(texts, "undo_failed"), login.takeIf { open }, retry)
+        step = SaveStep.UndoFailed(message ?: app.saveText(texts, "undo_failed"), login?.takeIf { open }, retry)
         if (closed) end(knows = false)
     }
 

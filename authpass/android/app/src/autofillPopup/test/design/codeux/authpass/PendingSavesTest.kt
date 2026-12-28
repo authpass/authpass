@@ -676,6 +676,16 @@ class PendingSavesTest {
     }
 
     @Test
+    fun aVaultThatClosedAloneHidesItsEntry() {
+        val (_, window) = saved()
+        click(window, R.string.save_undo)
+        dart.answer("loginUndo", "closed")
+        assertTrue(shows(window, R.string.save_undo_failed))
+        for (text in listOf("Shop", NAME)) assertFalse(shows(window, text))
+        assertEquals(emptyList<Int>(), offers(window))
+    }
+
+    @Test
     fun undoGoesOnWithoutItsWindow() {
         for ((outcome, reported) in listOf("undone" to emptyList(), "failed" to listOf(true))) {
             val (save, window) = saved()
