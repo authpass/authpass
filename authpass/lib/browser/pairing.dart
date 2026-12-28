@@ -686,6 +686,12 @@ class Demo extends ChangeNotifier {
       fileError = false;
     }
     notifyListeners();
+    // With only some of them, opening the next one would end the question.
+    final request = _askWhenOpen;
+    if (request != null && ready && _usable.length == states.length) {
+      _askWhenOpen = null;
+      unawaited(unlockFor(request));
+    }
   }
 
   bool checkFiles() {
@@ -760,16 +766,25 @@ class Demo extends ChangeNotifier {
     return request.future;
   }
 
+  /// The request which waits for the vaults to be opened, see [unlockFor].
+  Future<bool>? _askWhenOpen;
+
   /// Asks the system by itself for the [request] of [requestUnlock], unless
-  /// that ended meanwhile. A website can have its visitors click again and
-  /// again, so without success the next question needs a click in AuthPass for
-  /// a while.
+  /// that ended meanwhile. If no paired vault is open yet, as right after
+  /// AuthPass started, it asks once all of them are. A website can have its
+  /// visitors click again and again, so without success the next question needs
+  /// a click in AuthPass for a while.
   Future<void> unlockFor(Future<bool> request) async {
     final last = _unanswered;
-    if (_unlock?.future != request ||
-        !ready ||
-        (last != null &&
-            clock.now().difference(last).abs() < const Duration(seconds: 30))) {
+    if (_unlock?.future != request) {
+      return;
+    }
+    if (!ready) {
+      _askWhenOpen = request;
+      return;
+    }
+    if (last != null &&
+        clock.now().difference(last).abs() < const Duration(seconds: 30)) {
       return;
     }
     // From the start, as the system can take a moment to end a question. An

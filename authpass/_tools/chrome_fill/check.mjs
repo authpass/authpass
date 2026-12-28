@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readManifest } from '../../../browser_extensions/autofill/chrome/extension_key.mjs';
-import { checkBridge, checkPairing, checkUntrustedBrowser } from './check_bridge.mjs';
+import { checkBridge, checkPairing, checkStart, checkUntrustedBrowser } from './check_bridge.mjs';
 import { embedding } from './sample.mjs';
 
 export async function until(label, probe) {
@@ -66,12 +66,13 @@ export async function check({ send, attach }, page, id, origin, driver, screen, 
     await site(`(async () => {
       globalThis.oldProof = await signedRequest(await profileStore(), 'status');
     })()`);
-    await restart(async () => {
+    await restart(async copies => {
       await site('retry.click(); true');
       // The upgrade test begins with version 0.4.0 and its older wording.
       await until('closed app', () => site(
         `!retry.disabled && link.hidden && (title.textContent === 'AuthPass unavailable' ||
           title.textContent === 'Can’t reach AuthPass' && get.hidden)`));
+      await checkStart(site, copies, until);
     });
     assert(await site(`chrome.runtime.sendNativeMessage('app.authpass.demo', oldProof)
       .then(() => false, () => true)`), 'Pre-restart signature accepted');

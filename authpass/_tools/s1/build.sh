@@ -86,7 +86,7 @@ clang "${flags[@]}" "-DS1_RUNNER=\"$bundle\"" "${launcher[@]}" Peer.m -o "$out/L
 clang "${flags[@]}" "-DS1_ORIGIN=\"$origin\"" "${launcher[@]}" Bridge.m -o "$out/Bridge.o"
 # Never ship Dart's own runtime here, see Channel.c.
 clang -target "$target" -O2 -Wall -Wextra -Werror -c ../chrome_fill/Channel.c -o "$out/Channel.o"
-link=(-target "$target" -O -framework Foundation -framework Security -parse-as-library
+link=(-target "$target" -O -framework AppKit -framework Security -parse-as-library
       PeerIdentity.swift "$out/Group.o")
 swiftc "${link[@]}" -emit-executable "$out/LauncherPeer.o" "$out/Bridge.o" \
   "$out/Channel.o" -o "$bridge"

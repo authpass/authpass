@@ -3,8 +3,11 @@
 //
 // Other programs of the same user can still get around the checks, for example
 // by loading their own code into Chrome. See the README.
+#include <dirent.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <spawn.h>
+#include <sys/file.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
@@ -58,6 +61,58 @@ std::string socketPath(const std::string& folder) {
   return std::string(runtime) + "/authpass-chrome-" + id;
 }
 
+// Whether this copy of AuthPass runs already, also if it isn't ready yet or was
+// replaced by an update.
+bool running(const std::string& app) {
+  DIR* processes = opendir("/proc");
+  if (!processes) return true;
+  bool found = false;
+  while (const dirent* entry = found ? nullptr : readdir(processes)) {
+    const pid_t pid = atoi(entry->d_name);
+    if (pid <= 0) continue;
+    const auto path = program(pid);
+    found = path == app || path == app + " (deleted)";
+  }
+  closedir(processes);
+  return found;
+}
+
+// Starts AuthPass on its own, so that it stays when Chrome ends this program.
+bool startApp(const std::string& folder, const std::string& socket) {
+  const auto app = folder + "/authpass";
+  // Two clicks must not start two copies. The lock ends with this program, when
+  // the first copy is already there to be found.
+  const int lock = open((socket + ".start").c_str(),
+                        O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, 0600);
+  if (lock < 0 || flock(lock, LOCK_EX) != 0) return false;
+  if (running(app)) return true;
+  // Chrome puts its own graphics libraries there.
+  unsetenv("LD_LIBRARY_PATH");
+  const char* home = getenv("HOME");
+  if (home && chdir(home) != 0) return false;
+
+  posix_spawnattr_t attributes;
+  posix_spawn_file_actions_t files;
+  if (posix_spawnattr_init(&attributes) != 0 ||
+      posix_spawn_file_actions_init(&files) != 0) {
+    return false;
+  }
+  sigset_t pipe;
+  sigemptyset(&pipe);
+  sigaddset(&pipe, SIGPIPE);
+  std::string name = app;
+  char* arguments[] = {name.data(), nullptr};
+  pid_t pid;
+  // Chrome waits as long as anybody has the pipe for the answer.
+  return posix_spawnattr_setsigdefault(&attributes, &pipe) == 0 &&
+      posix_spawnattr_setflags(
+          &attributes, POSIX_SPAWN_SETSID | POSIX_SPAWN_SETSIGDEF) == 0 &&
+      posix_spawn_file_actions_addopen(&files, 0, "/dev/null", O_RDWR, 0) == 0 &&
+      posix_spawn_file_actions_adddup2(&files, 0, 1) == 0 &&
+      posix_spawn_file_actions_adddup2(&files, 0, 2) == 0 &&
+      posix_spawn(&pid, app.c_str(), &files, &attributes, arguments, environ) == 0;
+}
+
 // After an update, Linux calls the Chrome that still runs deleted. Only the
 // administrator can create a file with such a name in its folder.
 bool startedByChrome() {
@@ -96,6 +151,16 @@ size_t readFrame(int from, unsigned char* bytes, int timeout, int watch = -1) {
   }
 }
 
+// The extension asks for this after a click, if nobody answers. AuthPass never
+// gets this message.
+constexpr char kStart[] = "{\"start\":true}";
+constexpr char kStarted[] = "{\"started\":true}";
+
+bool isStart(const unsigned char* frame, size_t size) {
+  return size == 4 + sizeof(kStart) - 1 &&
+      memcmp(frame + 4, kStart, sizeof(kStart) - 1) == 0;
+}
+
 bool writeAll(int to, const unsigned char* bytes, size_t size) {
   while (size) {
     const ssize_t count = write(to, bytes, size);
@@ -121,6 +186,13 @@ int main(int argc, char** argv) {
   sockaddr_un address{};
   address.sun_family = AF_UNIX;
   if (path.empty() || path.size() >= sizeof(address.sun_path)) return 1;
+  if (isStart(frame, request)) {
+    if (!startedByChrome() || !silent(STDIN_FILENO) || !startApp(folder, path)) return 1;
+    const uint32_t length = sizeof(kStarted) - 1;
+    memcpy(frame, &length, 4);
+    memcpy(frame + 4, kStarted, length);
+    return writeAll(STDOUT_FILENO, frame, 4 + length) ? 0 : 1;
+  }
   memcpy(address.sun_path, path.c_str(), path.size() + 1);
   const int app = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
   if (app < 0 || connect(app, reinterpret_cast<sockaddr*>(&address), sizeof(address)) != 0) {

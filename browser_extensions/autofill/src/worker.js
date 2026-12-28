@@ -39,6 +39,17 @@ async function unanswered(request) {
   await chrome.runtime.openOptionsPage();
 }
 
+// Every request begins with a click, so it may start AuthPass. That takes a
+// while, and ends once the request does.
+async function runFor(request) {
+  try {
+    return await discoverRun();
+  } catch (error) {
+    if (error instanceof IncompatibleBridge) throw error;
+    return startApp(() => pending === request);
+  }
+}
+
 function ready(tab) {
   return Boolean(tab?.active && !tab.incognito && !tab.pendingUrl && tab.status === 'complete');
 }
@@ -365,13 +376,15 @@ function askPasskey(page) {
       if (!profile || preferred.includes(new URL(sender.origin).hostname) ||
           !await fieldAllowed(sender.origin) || !await samePage(request, sender)) return chromeContinues();
       await checking?.catch(() => {});
-      checking = pairingStatus(profile);
+      const run = await runFor(request);
+      if (pending !== request) return;
+      checking = pairingStatus(profile, run);
       const status = await checking;
       if (!status.passkeys?.includes?.(kind)) {
         void learnPasskeys(status);
         return chromeContinues();
       }
-      signed = await signedRequest(profile, 'passkey-' + kind, sender.origin, undefined, undefined, undefined, options);
+      signed = await signedRequest(profile, 'passkey-' + kind, sender.origin, undefined, run, undefined, options);
       // The limit of the helper, for what Chrome makes of the message.
       if (bytes(JSON.stringify(signed)).length > 16 * 1024) return chromeContinues();
     } catch {
@@ -435,7 +448,9 @@ async function connect(request, step) {
   if (!profile) return unanswered(request);
   await checking?.catch(() => {});
   const above = request.chain.slice(1).map(({ origin }) => origin);
-  const signed = await signedRequest(profile, step, request.origin, undefined, undefined,
+  const run = await runFor(request);
+  if (pending !== request) return;
+  const signed = await signedRequest(profile, step, request.origin, undefined, run,
     above.length ? above : undefined);
   if (pending !== request) return;
   const host = request.host = chrome.runtime.connectNative('app.authpass.demo');
