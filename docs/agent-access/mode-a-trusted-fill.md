@@ -386,7 +386,12 @@ storm. Only one request per agent is pending at a time; any other gets
 ### Pairing the extension
 
 - Pairing is **started from the AuthPass UI only**, never by a connecting
-  client.
+  client. The extension can ask for the page where that happens. AuthPass then
+  comes to the front with it, unless a request is open, and answers with nothing
+  but its run id. The extension waits until somebody clicks **Pair Chrome** and then
+  shows the code by itself.
+- On a Mac, `authpass://autofill` opens the same page, also if AuthPass was
+  closed. Every website can open that link, so it must never do more than that.
 - The extension generates a keypair. Both sides display a short code
   **derived from both public keys** (a SAS), so an intercepted exchange shows
   a different code. The owner confirms with Touch ID or the paired Watch.
