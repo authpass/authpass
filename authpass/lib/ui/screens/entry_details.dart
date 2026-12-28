@@ -1153,6 +1153,7 @@ class _EntryDetailsState extends State<EntryDetails> {
     }
     final analytics = Provider.of<Analytics>(context, listen: false);
     final loc = AppLocalizations.of(context);
+    final navigator = Navigator.of(context);
     final kdbxBloc = widget.entry.kdbxBloc;
 
     final attachmentProvider = await kdbxBloc.attachmentProviderForFileSource(
@@ -1186,11 +1187,15 @@ class _EntryDetailsState extends State<EntryDetails> {
       path.extension(fileName),
       bytes.lengthInBytes,
     );
-    await attachmentProvider.attachFile(
-      entry: entry,
-      fileName: fileName,
-      bytes: bytes,
-    );
+    try {
+      await attachmentProvider.attachFile(
+        entry: entry,
+        fileName: fileName,
+        bytes: bytes,
+      );
+    } on StorageUnreachableException catch (e) {
+      await _showNoConnection(navigator, e);
+    }
   }
 
   Future<OtpAuth?> _askForTotpSecret(BuildContext context) async {
@@ -1260,6 +1265,21 @@ class _EntryDetailsState extends State<EntryDetails> {
   }
 }
 
+/// Takes the [navigator], as the form or the sheet can be closed by now.
+Future<void> _showNoConnection(
+  NavigatorState navigator,
+  StorageUnreachableException error,
+) async {
+  if (!navigator.mounted) {
+    return;
+  }
+  final context = navigator.context;
+  await DialogUtils.showNoConnection(
+    context,
+    AppLocalizations.of(context).noConnectionText(error.storageName),
+  );
+}
+
 /// An attachment in a list. Tapping it shows what can be done with it.
 class AttachmentTile extends StatelessWidget {
   const AttachmentTile({
@@ -1306,6 +1326,19 @@ class AttachmentBottomSheet extends StatelessWidget {
   final KdbxEntry entry;
   final MapEntry<KdbxKey, KdbxBinary> attachment;
 
+  /// Returns null if there is no connection to load it, and says so.
+  Future<Uint8List?> _read(BuildContext context) async {
+    final kdbxBloc = context.read<KdbxBloc>();
+    final navigator = Navigator.of(context);
+    final provider = await kdbxBloc.attachmentProviderForFileSource(entry.file);
+    try {
+      return await provider.readAttachmentBytes(entry.file, attachment.value);
+    } on StorageUnreachableException catch (e) {
+      await _showNoConnection(navigator, e);
+      return null;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final analytics = Provider.of<Analytics>(context);
@@ -1319,14 +1352,10 @@ class AttachmentBottomSheet extends StatelessWidget {
           onTap: () async {
             analytics.events.trackAttachmentAction('open');
             Navigator.of(context).pop();
-            final kdbxBloc = context.read<KdbxBloc>();
-            final provider = await kdbxBloc.attachmentProviderForFileSource(
-              entry.file,
-            );
-            final bytes = await provider.readAttachmentBytes(
-              entry.file,
-              attachment.value,
-            );
+            final bytes = await _read(context);
+            if (bytes == null) {
+              return;
+            }
             final f = await PathUtils().saveToTempDirectory(
               bytes,
               dirPrefix: 'openbinary',
@@ -1344,14 +1373,10 @@ class AttachmentBottomSheet extends StatelessWidget {
             title: Text(loc.entryAttachmentShareActionLabel),
             onTap: () async {
               analytics.events.trackAttachmentAction('share');
-              final kdbxBloc = context.read<KdbxBloc>();
-              final provider = await kdbxBloc.attachmentProviderForFileSource(
-                entry.file,
-              );
-              final bytes = await provider.readAttachmentBytes(
-                entry.file,
-                attachment.value,
-              );
+              final bytes = await _read(context);
+              if (bytes == null) {
+                return;
+              }
               final mimeType = lookupMimeType(
                 attachment.key.key,
                 headerBytes: bytes.length > defaultMagicNumbersMaxLength
@@ -1396,14 +1421,10 @@ class AttachmentBottomSheet extends StatelessWidget {
             onTap: () async {
               analytics.events.trackAttachmentAction('saveToDevice');
               Navigator.of(context).pop();
-              final kdbxBloc = context.read<KdbxBloc>();
-              final provider = await kdbxBloc.attachmentProviderForFileSource(
-                entry.file,
-              );
-              final bytes = await provider.readAttachmentBytes(
-                entry.file,
-                attachment.value,
-              );
+              final bytes = await _read(context);
+              if (bytes == null) {
+                return;
+              }
               if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
                 await FilePickerWritable().openFileForCreate(
                   fileName: safeFileName(attachment.key.key),
