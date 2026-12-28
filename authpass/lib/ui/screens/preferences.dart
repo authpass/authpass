@@ -12,6 +12,7 @@ import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
 import 'package:authpass/ui/screens/manage_file.dart';
 import 'package:authpass/ui/screens/settings/appearance_settings.dart';
 import 'package:authpass/ui/screens/settings/cloud_account_settings.dart';
+import 'package:authpass/ui/screens/settings/cloud_attachments_settings.dart';
 import 'package:authpass/ui/screens/settings/help_settings.dart';
 import 'package:authpass/ui/screens/settings/search_settings.dart';
 import 'package:authpass/ui/screens/settings/security_settings.dart';
@@ -132,8 +133,15 @@ class PreferencesScreen extends HookWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= _besideOverview;
+        final fromAttachments =
+            page == SettingsPage.cloudAttachments && vault == null;
         final toOverview =
-            !wide && page != null && page != initialPage && vault == null;
+            !wide &&
+            page != null &&
+            page != initialPage &&
+            vault == null &&
+            !fromAttachments;
+        void leaveAttachments() => show(SettingsPage.vaults);
         final Widget child;
         if (wide) {
           final shown = page ?? SettingsPage.security;
@@ -151,7 +159,9 @@ class PreferencesScreen extends HookWidget {
                     child: _Pane(
                       title: loc.preferenceTitle,
                       child: _Overview(
-                        selected: shown,
+                        selected: shown == SettingsPage.cloudAttachments
+                            ? SettingsPage.vaults
+                            : shown,
                         onSelected: show,
                         showSetup: navigation != null,
                       ),
@@ -171,7 +181,8 @@ class PreferencesScreen extends HookWidget {
                           key: ValueKey(shown),
                           title: _title(loc, shown),
                           canLeave: false,
-                          child: _page(shown, showVault, showMail),
+                          onBack: fromAttachments ? leaveAttachments : null,
+                          child: _page(shown, showVault, showMail, show),
                         ),
                   ),
                 ),
@@ -192,13 +203,17 @@ class PreferencesScreen extends HookWidget {
           child = _Pane(
             key: ValueKey(page),
             title: _title(loc, page),
-            onBack: toOverview ? () => show(null) : null,
-            child: _page(page, showVault, showMail),
+            onBack: fromAttachments
+                ? leaveAttachments
+                : toOverview
+                ? () => show(null)
+                : null,
+            child: _page(page, showVault, showMail, show),
           );
         }
         return BackStep(
-          enabled: toOverview,
-          onBack: () => show(null),
+          enabled: toOverview || fromAttachments,
+          onBack: fromAttachments ? leaveAttachments : () => show(null),
           child: child,
         );
       },
@@ -214,6 +229,7 @@ class PreferencesScreen extends HookWidget {
         SettingsPage.appearance => loc.settingsAppearance,
         SettingsPage.search => loc.settingsSearch,
         SettingsPage.vaults => loc.placesVaults,
+        SettingsPage.cloudAttachments => loc.cloudAttachmentsPageTitle,
         SettingsPage.help => loc.settingsHelp,
       };
 
@@ -221,6 +237,7 @@ class PreferencesScreen extends HookWidget {
     SettingsPage page,
     ValueChanged<FileSource> showVault,
     VoidCallback? showMail,
+    ValueChanged<SettingsPage> show,
   ) => switch (page) {
     SettingsPage.cloudAccount => CloudAccountSettings(
       onVaultSelected: showVault,
@@ -231,7 +248,11 @@ class PreferencesScreen extends HookWidget {
     SettingsPage.autofill => const AndroidAutofillSettings(),
     SettingsPage.appearance => const AppearanceSettings(),
     SettingsPage.search => const SearchSettings(),
-    SettingsPage.vaults => VaultSettings(onVaultSelected: showVault),
+    SettingsPage.vaults => VaultSettings(
+      onVaultSelected: showVault,
+      onCloudAttachments: () => show(SettingsPage.cloudAttachments),
+    ),
+    SettingsPage.cloudAttachments => const CloudAttachmentsSettings(),
     SettingsPage.help => const HelpSettings(),
   };
 }
