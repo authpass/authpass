@@ -67,7 +67,9 @@ jobs:
             flavor: playstore
 
 
-      fail-fast: true
+      # A failed upload of playstoredev must not cancel the regular apps of a
+      # release.
+      fail-fast: false
 
     steps:
     - uses: actions/checkout@v4
