@@ -6,7 +6,8 @@
 #include <optional>
 
 // Remembers the size and position of the window, and whether it was maximized,
-// in the registry of the user.
+// in the registry of the user. The portable version doesn't, as it must not
+// leave anything behind on a computer.
 namespace window_placement {
 
 // How the window was left, moved so that it fits the screens there are now.
