@@ -20,6 +20,7 @@ release notes. Untagged entries go everywhere.
 * [android] AutoFill: always allow a login. Fix dark mode.
 * [linux] Usage statistics include the name of your Linux distribution and desktop. You can turn them off in the settings.
 * [linux] Fix the Snap, which didn't start. It is only for Intel and AMD processors.
+* [linux] Fix opening attachments in the Snap.
 * [linux, macos, windows] New shortcuts for adding an entry, generating a password and copying. The start page lists the most useful ones.
 * [linux, windows] Google Drive works again. You sign in with your browser.
 * [android] Google Drive: choose your vaults again.

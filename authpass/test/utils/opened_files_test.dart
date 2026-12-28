@@ -152,6 +152,22 @@ void main() {
       });
     });
 
+    test('only an hour after they were last edited', () {
+      run((async) {
+        final file = write(async, create(), 'a.txt');
+        final folderChanged = file.parent.statSync().modified;
+        async.elapse(const Duration(minutes: 50));
+        // Like a program which saves into the same file.
+        file.setLastModifiedSync(clock.now());
+        expect(file.parent.statSync().modified, folderChanged);
+        async.elapse(const Duration(minutes: 58));
+        expect(file.existsSync(), isTrue);
+        async.elapse(const Duration(minutes: 3));
+        expect(file.existsSync(), isFalse);
+        expect(async.pendingTimers, isEmpty);
+      });
+    });
+
     test('of an earlier start, and leaves new ones for later', () {
       run((async) {
         final old = disk.file('/cache/opened/open1/old.txt')

@@ -27,7 +27,8 @@ final _noFileName = RegExp(r'^[.\s]*$'); // NON-NLS
 
 /// Files AuthPass hands to another program, for example an attachment. They
 /// are not encrypted. Nobody says when the other program is done with a file,
-/// so each one is deleted after [keepFor], or when AuthPass starts after that.
+/// so each one is deleted [keepFor] after its last change, or when AuthPass
+/// starts after that.
 class OpenedFiles {
   OpenedFiles({required this.directory, this.alsoClean});
 
@@ -59,7 +60,7 @@ class OpenedFiles {
     return file;
   }
 
-  /// Deletes what is older than [keepFor], and comes back for the rest.
+  /// Deletes what nobody changed for [keepFor], and comes back for the rest.
   Future<void> deleteOld() async {
     Duration? next;
     try {
@@ -87,10 +88,9 @@ class OpenedFiles {
   /// Returns how long to wait if [entity] is still there.
   Future<Duration?> _deleteIfOld(FileSystemEntity entity) async {
     try {
-      final age = clock.now().difference(entity.statSync().modified);
-      // The clock may have been changed since then.
-      if (age.abs() < keepFor) {
-        return keepFor - age.abs();
+      final age = await _unchangedFor(entity);
+      if (age < keepFor) {
+        return keepFor - age;
       }
       await entity.delete(recursive: true);
       return null;
@@ -99,6 +99,26 @@ class OpenedFiles {
       _logger.warning('Unable to delete a file. ${error.runtimeType}');
       return keepFor;
     }
+  }
+
+  /// How long ago [entity] or something in it was last changed. Somebody can
+  /// still be editing a file, and saving it doesn't always change its folder.
+  Future<Duration> _unchangedFor(FileSystemEntity entity) async {
+    final now = clock.now();
+    // The clock may have been changed since then.
+    var age = now.difference(entity.statSync().modified).abs();
+    if (entity is Directory) {
+      await for (final child in entity.list(
+        recursive: true,
+        followLinks: false,
+      )) {
+        final childAge = now.difference(child.statSync().modified).abs();
+        if (childAge < age) {
+          age = childAge;
+        }
+      }
+    }
+    return age;
   }
 
   void _cleanAfter(Duration wait) {
