@@ -53,6 +53,7 @@ Google Play allows 500 characters, so keep the notes for Android short:
 * [ios] Create passkeys and sign in with them, in Safari and apps. Needs iOS 17. A new passkey is added to your vault when you open AuthPass next.
 * [ios] AutoFill no longer says at times that it could not read your vaults.
 * [macos] AutoFill no longer offers a passkey as a password too.
+* [macos] The window opens larger, and remembers its size and position.
 * [macos, windows] Chrome: AuthPass can remember another address of the same website, but no longer a different website. You can still add one to the entry.
 * [web] Fix opening and saving vaults in the KDBX 3 format that have attachments.
 * [web] Keep vaults saved in one browser tab when another tab is open.
