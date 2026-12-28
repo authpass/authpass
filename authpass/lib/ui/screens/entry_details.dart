@@ -42,6 +42,7 @@ import 'package:authpass/ui/widgets/shortcut/shortcuts.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
+import 'package:authpass/utils/opened_files.dart';
 import 'package:authpass/utils/otp_migration.dart';
 import 'package:authpass/utils/password_strength.dart';
 import 'package:authpass/utils/path_utils.dart';
@@ -1331,9 +1332,9 @@ class AttachmentBottomSheet extends StatelessWidget {
               dirPrefix: 'openbinary',
               fileName: attachment.key.key,
             );
-            _logger.fine('Opening ${f.path}');
+            // Neither the path nor the message, which can have the name.
             final result = await OpenFile.open(f.path);
-            _logger.fine('finished opening ${result.type}: ${result.message}');
+            _logger.fine('finished opening ${result.type}');
           },
         ),
         ListTile(
@@ -1361,9 +1362,11 @@ class AttachmentBottomSheet extends StatelessWidget {
             )!;
             _logger.fine('Opening attachment with mimeType $mimeType');
 
-            final tempDir = await PathUtils().getTemporaryDirectory();
-            final f = await tempDir.childFile(attachment.key.key).create();
-            await f.writeAsBytes(bytes);
+            final f = await PathUtils().saveToTempDirectory(
+              bytes,
+              dirPrefix: 'sharebinary',
+              fileName: attachment.key.key,
+            );
 
             try {
               await SharePlus.instance.share(
@@ -1375,7 +1378,7 @@ class AttachmentBottomSheet extends StatelessWidget {
                 ),
               );
             } finally {
-              unawaited(f.delete());
+              unawaited(f.parent.delete(recursive: true));
             }
 
             // Share.file('Attachment', attachment.key.key,
@@ -1400,15 +1403,14 @@ class AttachmentBottomSheet extends StatelessWidget {
               );
               if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
                 await FilePickerWritable().openFileForCreate(
-                  fileName: attachment.key.key,
+                  fileName: safeFileName(attachment.key.key),
                   writer: (file) async {
-                    _logger.fine('Opening ${file.path}');
                     await file.writeAsBytes(bytes);
                   },
                 );
               } else {
                 final saveLocation = await getSaveLocation(
-                  suggestedName: attachment.key.key,
+                  suggestedName: safeFileName(attachment.key.key),
                   confirmButtonText: loc.saveButtonLabel,
                 );
                 if (saveLocation != null) {
