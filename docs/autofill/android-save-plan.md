@@ -1,7 +1,7 @@
 # Android: saving logins, and asking less often
 
-Status: [decided](#decisions) on 2026-12-26, after two reviews. Parts 1 and
-[2](#built) are built and tested on the Galaxy A54. The
+Status: [decided](#decisions) on 2026-12-26, after two reviews. Parts 1,
+[2](#built) and [3](android-save-build.md) are built and tested on the Galaxy A54. The
 [test app](#what-the-test-app-showed) answered the open questions there. Parts 6
 and 7 were added on 2026-12-27 and reviewed once. Nothing of them is built or
 tested yet.

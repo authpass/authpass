@@ -1,6 +1,8 @@
 # Android: how saving logins gets built
 
-Status: decided on 2026-12-27, after one review. It covers part 3 of
+Status: done. All pull requests below were merged by 2026-12-28, and the switch is off
+until somebody turns it on. What still has to be tried is under
+[Tests on phones](#tests-on-phones). It covers part 3 of
 [android-save-plan.md](android-save-plan.md), which is step 5 in its order table.
 That plan has the decisions and wins if the two differ, except for
 [Edit](#7-undo-and-edit). This page says how the work is split into pull requests,
@@ -8,8 +10,8 @@ which code each one touches, and how it is tested.
 
 ## Pull requests
 
-Each one is merged before the next one that needs it. Users see nothing new until
-number 9, apart from number 8, so 2.0.0 can be released at any time in between.
+Each one was merged before the next one that needed it. Users saw nothing new until
+number 9, apart from number 8.
 
 | | Pull request | Needs | Size | On GitHub |
 | --- | --- | --- | --- | --- |
@@ -21,7 +23,7 @@ number 9, apart from number 8, so 2.0.0 can be released at any time in between.
 | 5 | [Closed and several vaults](#5-closed-and-several-vaults) | 4 | L | [#728](https://github.com/authpass/authpass/pull/728), merged |
 | 6 | [Update a password](#6-update-a-password) | 5 | M | [#733](https://github.com/authpass/authpass/pull/733), merged |
 | 7 | [Undo and Edit](#7-undo-and-edit) | 6 | M | [#737](https://github.com/authpass/authpass/pull/737), merged |
-| 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S | [#738](https://github.com/authpass/authpass/pull/738), merged |
+| 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S | [#738](https://github.com/authpass/authpass/pull/738) and [#748](https://github.com/authpass/authpass/pull/748), merged |
 | 9 | [Turn it on](#9-turn-it-on) | all | S | [#739](https://github.com/authpass/authpass/pull/739), merged |
 
 The list for all platforms is [issue #716](https://github.com/authpass/authpass/issues/716).
