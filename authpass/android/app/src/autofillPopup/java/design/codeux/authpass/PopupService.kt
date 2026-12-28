@@ -188,13 +188,16 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
         app.matches(id, plan, app.previews, ::complete)
     }
 
-    /** Not finished: what was typed is dropped. Nobody gets here in a release,
-     * because nothing there turns on [PopupApplication.offerSave]. */
+    /** Nobody gets here in a release yet, because nothing there turns on
+     * [PopupApplication.offerSave]. No exception may leave this, or the process
+     * ends and the login with it. */
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
-        // An exception can contain the form, so not even its message is logged.
-        val typed = runCatching { typedLogin(request) }.getOrElse { SaveProblem.UNCLEAR }
-        Log.i(TAG, "save " + if (typed is SaveProblem) typed.name else "typed")
-        callback.onFailure("Not implemented")
+        val save = runCatching { app.saves.add { typedLogin(request) } }.getOrNull()
+        val window = save?.let { runCatching { saveWindow(it.token) }.getOrNull() }
+        Log.i(TAG, if (window != null) "save requested" else "save failed")
+        // Android disconnects the service soon, so the answer comes first.
+        runCatching { if (window != null) callback.onSuccess(window) else callback.onFailure("") }
+        save?.start()
     }
 
     private fun offer(menu: Menu, keyboard: InlineSuggestionsRequest?): FillResponse.Builder {

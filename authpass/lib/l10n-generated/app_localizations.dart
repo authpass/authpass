@@ -2677,6 +2677,168 @@ abstract class AppLocalizations {
   /// **'AuthPass couldn’t confirm that the app or website was added to the login. Check your vault.'**
   String get autofillLinkFailed;
 
+  /// Title of the Android window that saves a login somebody just typed into another app or a website.
+  ///
+  /// In en, this message translates to:
+  /// **'Save login'**
+  String get saveLoginTitle;
+
+  /// Android window while a typed login is being checked or saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get saveLoginSaving;
+
+  /// Android window after a typed login was saved. The vault can be the name of its file.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to {vault}'**
+  String saveLoginSaved(String vault);
+
+  /// Android window when somebody wants to save a login which is in the vault with the same username and password.
+  ///
+  /// In en, this message translates to:
+  /// **'This login is already saved.'**
+  String get saveLoginSame;
+
+  /// Android window when somebody wants to save a login, and the vault has the same account with a different password.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is already saved with another password.'**
+  String get saveLoginKnown;
+
+  /// Android window above a field for the username. The login is saved without it if the user chooses saveLoginWithout.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass found no username. Without one, it can’t suggest this login in forms that ask for one.'**
+  String get saveLoginNoUsername;
+
+  /// Hint in the field for the username, in the Android window that saves a login.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get saveLoginUsername;
+
+  /// Button in the Android window that saves the login with the username that was just typed.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get saveLoginStore;
+
+  /// Button in the Android window that saves a login although its username is missing.
+  ///
+  /// In en, this message translates to:
+  /// **'Save without username'**
+  String get saveLoginWithout;
+
+  /// Heading above a list of vaults in the Android window that saves a typed login.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to'**
+  String get saveLoginVault;
+
+  /// Title of the Android window when a typed login could not be saved. The reason follows below.
+  ///
+  /// In en, this message translates to:
+  /// **'Login not saved'**
+  String get saveLoginFailed;
+
+  /// Button in the Android window after a login could not be saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get saveLoginRetry;
+
+  /// Button in the Android window after a login could not be saved. It shows the list of vaults again.
+  ///
+  /// In en, this message translates to:
+  /// **'Another vault'**
+  String get saveLoginOtherVault;
+
+  /// Button in the Android window after a login could not be saved, so that the password is not lost.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy password'**
+  String get saveLoginCopy;
+
+  /// Button in the Android window that gives up a login which could not be saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get saveLoginDiscard;
+
+  /// Reason in the Android window why a typed login was not saved.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t read the password in this form.'**
+  String get saveLoginUnreadable;
+
+  /// Reason in the Android window why a login from a sign-up form was not saved.
+  ///
+  /// In en, this message translates to:
+  /// **'The two passwords in this form aren’t the same.'**
+  String get saveLoginDifferent;
+
+  /// Reason in the Android window why a typed login was not saved.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t tell which app or website this login is for.'**
+  String get saveLoginRefused;
+
+  /// Reason in the Android window why a typed login was not saved: no vault is open. Once the vault is open in AuthPass, this window appears again by itself and continues.
+  ///
+  /// In en, this message translates to:
+  /// **'Open AuthPass and unlock your vault. This window then comes back.'**
+  String get saveLoginClosed;
+
+  /// Reason in the Android window why a typed login was not saved.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault is excluded from AutoFill.'**
+  String get saveLoginExcluded;
+
+  /// Reason in the Android window why a typed login was not saved. The vault is read-only.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault can’t be changed.'**
+  String get saveLoginReadOnly;
+
+  /// Reason in the Android window why a typed login was not saved.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault has changes that aren’t saved yet. Save them in AuthPass, then try again.'**
+  String get saveLoginUnsavedEdits;
+
+  /// Reason in the Android window why a typed login was not saved. The vault is in a cloud storage.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t load the current version of this vault. Check your connection, then try again.'**
+  String get saveLoginUnreachable;
+
+  /// Reason in the Android window why a typed login was not saved.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass is still saving something else. Try again in a moment.'**
+  String get saveLoginBusy;
+
+  /// Reason in the Android window why a typed login was not saved, if AuthPass doesn’t know more. The login can be stored although an error was reported.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong while saving. Trying again is safe, AuthPass looks for the login first.'**
+  String get saveLoginError;
+
+  /// Shown the next time AuthPass or its save window is open, after a login which somebody wanted to save was lost. The time is a short date and time.
+  ///
+  /// In en, this message translates to:
+  /// **'An earlier login from {time} wasn’t saved.'**
+  String saveLoginLost(String time);
+
+  /// Shown the next time AuthPass or its save window is open, after a login was saved while no window could say so. The time is a short date and time.
+  ///
+  /// In en, this message translates to:
+  /// **'An earlier login from {time} was saved.'**
+  String saveLoginLate(String time);
+
   /// Heading in the Android autofill settings, above the apps in which AuthPass fills a login without asking.
   ///
   /// In en, this message translates to:

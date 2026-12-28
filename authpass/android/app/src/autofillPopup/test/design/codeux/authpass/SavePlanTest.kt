@@ -3,6 +3,7 @@ package design.codeux.authpass
 import android.app.KeyguardManager
 import android.app.assist.AssistStructure
 import android.content.ComponentName
+import android.content.IntentSender
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.service.autofill.FillCallback
@@ -32,6 +33,7 @@ import org.mockito.Mockito.any
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoMoreInteractions
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -560,23 +562,23 @@ class SavePlanTest : PopupWindow() {
         val callback = mock(SaveCallback::class.java)
         ShadowLog.clear()
         PopupService(app).onSaveRequest(request, callback)
-        // Nothing gets saved yet, so it must not say so.
-        verify(callback).onFailure(any())
-        verify(callback, never()).onSuccess()
+        // A second answer would throw.
+        verify(callback).onSuccess(any(IntentSender::class.java))
+        verifyNoMoreInteractions(callback)
         return ShadowLog.getLogs().map { "${it.msg} ${it.throwable ?: ""}".trim() }
     }
 
     @Test
     fun aRequestIsAnsweredOnceAndNeverLogged() {
         val form = appForm(username("someone"), password("synthetic"))
-        assertEquals(listOf("save typed"), save(form, state(form).toBundle()))
-        assertEquals(listOf("save UNCLEAR"), save(form, null))
-        assertEquals(listOf("save UNCLEAR"), save(null, null))
+        assertEquals(listOf("save requested"), save(form, state(form).toBundle()))
+        assertEquals(listOf("save requested"), save(form, null))
+        assertEquals(listOf("save requested"), save(null, null))
         val broken = appForm(username("someone"), password("synthetic"))
         val state = state(broken).toBundle()
         `when`(broken.windowNodeCount).thenThrow(IllegalStateException("synthetic"))
         val logs = save(broken, state)
-        assertEquals(listOf("save UNCLEAR"), logs)
+        assertEquals(listOf("save requested"), logs)
         assertTrue(logs.none { "synthetic" in it || "someone" in it })
     }
 }
