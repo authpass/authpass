@@ -29,6 +29,7 @@ import 'package:authpass/ui/widgets/unfinished_save.dart';
 import 'package:authpass/ui/widgets/utils/back_button_navigator_delegate.dart';
 import 'package:authpass/ui/widgets/utils/back_step.dart';
 import 'package:authpass/ui/widgets/utils/nested_page_transitions.dart';
+import 'package:authpass/ui/widgets/vault_changes.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -237,10 +238,12 @@ class _MainAppScaffoldState extends State<MainAppScaffold> {
                   ? content
                   : StorageAccessWatcher(
                       child: OfflineCopyWatcher(
-                        child: LostLoginsWatcher(
-                          child: hasNavigation
-                              ? SetupWatcher(child: content)
-                              : content,
+                        child: VaultChangesWatcher(
+                          child: LostLoginsWatcher(
+                            child: hasNavigation
+                                ? SetupWatcher(child: content)
+                                : content,
+                          ),
                         ),
                       ),
                     ),

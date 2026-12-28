@@ -335,6 +335,44 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
   }
 
   @override
+  Future<String?> loadVersion(Map<String, String?> fileInfo) async {
+    final client = await requireAuthenticatedClient();
+    final response = await client.head(
+      _uriForEntity(client, CloudStorageEntity.fromSimpleFileInfo(fileInfo)),
+    );
+    switch (response.statusCode) {
+      case HttpStatus.unauthorized:
+        throw _signInRequired();
+      case HttpStatus.notFound:
+        throw LoadFileNotFoundException(
+          'File was not found on webdav server.',
+        );
+      case HttpStatus.methodNotAllowed || HttpStatus.notImplemented:
+        return null;
+      case final status when isServerErrorStatus(status):
+        throw StorageServerException(status);
+      case final status when status ~/ 100 != 2:
+        throw LoadFileException(
+          'Unable to load the version from the webdav server. '
+          'Unexpected error code $status',
+        );
+    }
+    return _comparableEtag(response.headers[HttpHeaders.etagHeader]);
+  }
+
+  @override
+  String? versionOf(FileContent content) => switch (content.metadata) {
+    null => null,
+    final metadata => _comparableEtag(
+      WebDavFileMetadata.fromJson(metadata).etag,
+    ),
+  };
+
+  /// Some servers call the same version weak in only one of their answers.
+  static String? _comparableEtag(String? etag) =>
+      etag?.replaceFirst('W/', ''); // NON-NLS
+
+  @override
   bool refusesOutdatedWrite(Map<String, dynamic>? previousMetadata) =>
       previousMetadata != null &&
       WebDavFileMetadata.fromJson(previousMetadata).etag != null;

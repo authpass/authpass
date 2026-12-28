@@ -93,6 +93,15 @@ class _DraftBloc extends Fake implements KdbxBloc {
   @override
   final bool preserveOnLock;
 
+  /// Whether AuthPass must not load changes from elsewhere now.
+  bool Function()? holdsChanges;
+
+  @override
+  VoidCallback holdChangesWhile(bool Function() isBusy) {
+    holdsChanges = isBusy;
+    return () => holdsChanges = null;
+  }
+
   int cancellations = 0;
 
   @override
@@ -610,20 +619,25 @@ void main() {
     testWidgets('a merge dialog can open after resuming a draft', (
       tester,
     ) async {
+      final bloc = _DraftBloc(files.value);
       final lock = await hostLock(
         tester,
-        _DraftBloc(files.value),
+        bloc,
         const Scaffold(body: Text('Editor')),
       );
+      expect(bloc.holdsChanges!(), isFalse);
       final navigator = lock.currentState!.widget.navigatorKey;
       final locked = lock.currentState!.lock(1);
       await tester.pumpAndSettle();
       await locked;
       expect(find.text('Editor'), findsNothing);
+      // The vaults are still open, but nobody unlocked them.
+      expect(bloc.holdsChanges!(), isTrue);
       await tester.enterText(find.byType(TextFormField), 'synthetic');
       await tester.tap(find.text('Unlock'));
       await tester.pumpAndSettle();
       expect(find.text('Editor'), findsOneWidget);
+      expect(bloc.holdsChanges!(), isFalse);
       final dialog = showDialog<void>(
         context: navigator.currentState!.overlay!.context,
         builder: (_) => const AlertDialog(title: Text('Merged')),
