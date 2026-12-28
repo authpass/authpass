@@ -28,7 +28,7 @@ notes for Android and Windows short:
 * [linux] Fix the Snap, which didn't start. It is only for Intel and AMD processors.
 * [linux] Fix opening attachments in the Snap.
 * [linux, macos] New shortcuts for adding an entry, generating a password and copying. The start page lists the most useful ones.
-* [windows] New shortcuts for adding an entry, generating a password and copying.
+* [windows] New shortcuts, for example for adding or editing an entry and generating a password.
 * [linux] Google Drive works again. You sign in with your browser.
 * [android] Google Drive: choose your vaults again.
 * [ios, linux, macos] Google Drive: AuthPass only gets access to the vaults you choose. On an iPhone, iPad or Mac, choose the vaults you already use once more.
@@ -38,7 +38,8 @@ notes for Android and Windows short:
 * [ios, linux, macos] Without a connection, AuthPass says how old the copy of your vault is, and loads the current one later.
 * [windows] Without a connection, AuthPass says how old the copy of your vault is.
 * [ios, linux, macos] The copy also opens if you are signed out or your storage has a problem.
-* [ios, linux, macos, windows] OneDrive, Dropbox, WebDAV: AuthPass asks you to sign in again when your sign-in has expired.
+* [ios, linux, macos] OneDrive, Dropbox, WebDAV: AuthPass asks you to sign in again when your sign-in has expired.
+* [windows] Dropbox, WebDAV: AuthPass asks you to sign in again when your sign-in has expired.
 * [ios, linux, macos] Signing in to AuthPass Cloud notices typos in your email address, and says when you can ask for another email.
 * [ios, linux, macos, web] Your AuthPass Cloud account is in the settings: your address, your vaults, your mail, signing out and deleting the account.
 * [ios, linux, macos, web] Sign in to AuthPass Cloud with a code from an email. On a phone or a Mac, a tap on its link does the same.
@@ -55,8 +56,7 @@ notes for Android and Windows short:
 * [ios, linux, macos, web] Attachments in AuthPass Cloud open on every device, also if the setting for them is off there.
 * [ios, linux, macos, web] AuthPass Cloud no longer gets the names of new attachments.
 * [ios, linux, macos, web] See your attachments in AuthPass Cloud, and delete those you no longer need.
-* [ios, linux, macos] Attachments you open don't stay on the device unencrypted. AuthPass deletes them after an hour, or at its next start.
-* [windows] Attachments you open don't stay on the device unencrypted.
+* [ios, linux, macos, windows] Attachments you open don't stay on the device unencrypted. AuthPass deletes them after an hour, or at its next start.
 * [linux] Fill logins and one-time codes in Chrome with the AuthPass extension. Needs Chrome from google.com. Not in the Snap or Flatpak.
 * [ios] Create passkeys and sign in with them, in Safari and apps. Needs iOS 17. A new passkey is added to your vault when you open AuthPass next.
 * [ios] AutoFill no longer says at times that it could not read your vaults.
