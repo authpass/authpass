@@ -87,15 +87,33 @@ async function installPrevious() {
 }
 
 const configuration = join(phase ? process.env.DEMO_ROOT : dir, 'configuration');
+// Never touch the registration of a real Chrome. Also for the copy that Chrome
+// starts.
+if (smoke && process.platform === 'linux') process.env.CHROME_CONFIG_HOME = configuration;
 let app;
 let screen = 'idle';
 
+const program = join(contents, windows ? 'authpass.exe' : mac ? 'MacOS/AuthPass' : 'authpass');
+
+// The process IDs of this copy of AuthPass.
+function copies() {
+  try {
+    const list = windows ? execFileSync('powershell.exe', ['-NoProfile', '-Command',
+      `Get-Process authpass -ErrorAction Ignore | Where-Object Path -eq '${program}' | ForEach-Object Id`])
+      // Not the helper next to it.
+      : execFileSync('pgrep', ['-f', '^' + program + '( |$)']);
+    return list.toString().split(/\s+/).filter(Boolean).map(Number);
+  } catch (error) {
+    // Nothing found.
+    if (error.status === 1) return [];
+    throw error;
+  }
+}
+
 async function launchRunner(reset) {
-  app = spawn(join(contents, windows ? 'authpass.exe' : mac ? 'MacOS/AuthPass' : 'authpass'), [], {
+  app = spawn(program, [], {
     cwd: dir, env: {
       ...process.env, DEMO_RESET: reset ? '1' : '0', DEMO_HEADED: headed ? '1' : '0',
-      // Never touch the registration of a real Chrome.
-      ...(process.platform === 'linux' ? { CHROME_CONFIG_HOME: configuration } : {}),
     },
     stdio: ['pipe', 'pipe', 'ignore'],
   });
@@ -122,7 +140,7 @@ async function launchRunner(reset) {
 async function restart(whileClosed) {
   assert(app.kill());
   await once(app, 'exit');
-  await whileClosed();
+  await whileClosed(copies);
   await launchRunner(false);
 }
 

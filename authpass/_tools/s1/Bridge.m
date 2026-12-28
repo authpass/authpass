@@ -1,4 +1,4 @@
-#import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -36,6 +36,25 @@ static int openChannel(void) {
     }
     return fd;
 }
+
+#ifndef S1_PING_ONLY
+// Starts the AuthPass around this launcher. If it runs already, that only brings
+// it to the front. Chrome's connection isn't inherited, as the system starts it.
+static bool startApp(void) {
+    NSURL *app = NSBundle.mainBundle.bundleURL;
+    for (int i = 0; i < 3; i++) app = app.URLByDeletingLastPathComponent;
+    if (![app.pathExtension isEqualToString:@"app"]) return false;
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+    __block bool started = false;
+    [NSWorkspace.sharedWorkspace openApplicationAtURL:app
+                                        configuration:NSWorkspaceOpenConfiguration.configuration
+                                    completionHandler:^(NSRunningApplication *running, NSError *error) {
+        started = running && !error;
+        dispatch_semaphore_signal(done);
+    }];
+    return !dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC)) && started;
+}
+#endif
 
 #ifdef S1_PING_ONLY
 // The fixture accepts only the exact JSON string "ping".
@@ -76,8 +95,8 @@ int main(int argc, char **argv) {
 #ifndef S1_PING_ONLY
         // The socket handshake can block. Require the same live Chrome
         // parent before reading its request.
-        if (fd < 3 || !s1CheckChrome(parent)) return 77;
-        return relay(fd) ? 0 : 1;
+        if (!s1CheckChrome(parent)) return 77;
+        return relay(fd < 3 ? -1 : fd, startApp) ? 0 : 1;
 #else
         return ping(fd);
 #endif

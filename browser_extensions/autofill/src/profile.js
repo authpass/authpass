@@ -58,6 +58,34 @@ async function discoverRun() {
   return reply.run;
 }
 
+// Starts AuthPass. Only call this right after a click, never because a page
+// loads. The helpers of older versions can't do it, and leave it closed.
+async function startApp() {
+  const { started } = await chrome.runtime.sendNativeMessage('app.authpass.demo', { start: true });
+  if (started !== true) throw Error('AuthPass unavailable');
+}
+
+// Waits until the AuthPass that just started answers, as long as wanted() says
+// so. It can also run without answering, so don't wait forever, also not for a
+// single reply.
+async function startedRun(wanted) {
+  for (const end = Date.now() + 30000; Date.now() < end;) {
+    await new Promise(resolve => setTimeout(resolve, 500));
+    if (!wanted()) break;
+    let timer;
+    try {
+      return await Promise.race([discoverRun(), new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Error('AuthPass unavailable')), end - Date.now());
+      })]);
+    } catch (error) {
+      if (error instanceof IncompatibleBridge) throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw Error('AuthPass unavailable');
+}
+
 // AuthPass has to fix its key before it sees ours. Without that, a program in
 // between could pick keys that make both sides show the same code. Never fall
 // back to pairing without the commitment, whoever claims to need it.

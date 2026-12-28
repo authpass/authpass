@@ -100,9 +100,9 @@
   "@chromePairStepInfo": {
     "description": "Explains the second step to connect Chrome, “Pair Chrome with AuthPass”. Both means Chrome and AuthPass"
   },
-  "chromeAfterStart": "Chrome asks the running AuthPass, so AuthPass and the vault have to be open. You unlock Chrome access after each start.",
+  "chromeAfterStart": "If AuthPass is closed, a click on its button in Chrome starts it. The vault has to be open, and you unlock Chrome access after each start.",
   "@chromeAfterStart": {
-    "description": "Note in the Chrome part of the AutoFill page. “After each start” means of AuthPass"
+    "description": "Note in the Chrome part of the AutoFill page. “Its button” is the one of AuthPass, in a login field or in Chrome’s toolbar. “After each start” means of AuthPass"
   },
   "chromeGetExtension": "Get the extension",
   "@chromeGetExtension": {

@@ -640,8 +640,17 @@ class Demo extends ChangeNotifier {
     }
   }
 
+  /// What [unlock] asks about right now, until the vaults are open.
+  Set<Database>? _approving;
+
+  /// Whether the question of [unlock] can go on after a change. Others can open
+  /// meanwhile, as Quick Unlock opens one after the other. They don't count.
+  bool get _stillApproving =>
+      _approving != null && _usable.containsAll(_approving!);
+
   void filesChanged() {
-    if (profile != null && (profile!.scope.isEmpty || opening)) {
+    if (profile != null &&
+        (profile!.scope.isEmpty || (opening && !_stillApproving))) {
       lock();
       return;
     }
@@ -655,11 +664,11 @@ class Demo extends ChangeNotifier {
     _endIfMoreReady();
     // A request can wait until the person has opened a paired database,
     // whatever else changes meanwhile. Closing the last one ends it, and once
-    // approval starts, any change does.
+    // approval starts, closing any of those it is about.
     final ready = this.ready;
     if (locked &&
         ((requestedUnlock && _wasReady && !ready) ||
-            (profile?.presence.checking ?? false))) {
+            ((profile?.presence.checking ?? false) && !_stillApproving))) {
       lock();
       return;
     }
@@ -686,6 +695,12 @@ class Demo extends ChangeNotifier {
       fileError = false;
     }
     notifyListeners();
+    // With only some of them, the next one would need another question.
+    final request = _askWhenOpen;
+    if (request != null && ready && _usable.length == states.length) {
+      _askWhenOpen = null;
+      unawaited(unlockFor(request));
+    }
   }
 
   bool checkFiles() {
@@ -703,6 +718,7 @@ class Demo extends ChangeNotifier {
   void _close() {
     generation++;
     opening = false;
+    _approving = null;
     _monitor?.cancel();
     for (final watcher in _watchers) {
       unawaited(watcher.cancel());
@@ -760,16 +776,25 @@ class Demo extends ChangeNotifier {
     return request.future;
   }
 
+  /// The request which waits for the vaults to be opened, see [unlockFor].
+  Future<bool>? _askWhenOpen;
+
   /// Asks the system by itself for the [request] of [requestUnlock], unless
-  /// that ended meanwhile. A website can have its visitors click again and
-  /// again, so without success the next question needs a click in AuthPass for
-  /// a while.
+  /// that ended meanwhile. If no paired vault is open yet, as right after
+  /// AuthPass started, it asks once all of them are. A website can have its
+  /// visitors click again and again, so without success the next question needs
+  /// a click in AuthPass for a while.
   Future<void> unlockFor(Future<bool> request) async {
     final last = _unanswered;
-    if (_unlock?.future != request ||
-        !ready ||
-        (last != null &&
-            clock.now().difference(last).abs() < const Duration(seconds: 30))) {
+    if (_unlock?.future != request) {
+      return;
+    }
+    if (!ready) {
+      _askWhenOpen = request;
+      return;
+    }
+    if (last != null &&
+        clock.now().difference(last).abs() < const Duration(seconds: 30)) {
       return;
     }
     // From the start, as the system can take a moment to end a question. An
@@ -792,7 +817,9 @@ class Demo extends ChangeNotifier {
         opening ||
         saving ||
         storageError ||
-        !configured) {
+        !configured ||
+        // A second attempt must not touch what the first one asks about.
+        current.presence.checking) {
       return false;
     }
     // Another one can open while the person approves. That needs a new
@@ -801,6 +828,22 @@ class Demo extends ChangeNotifier {
     if (approved.isEmpty) {
       return false;
     }
+    _approving = approved;
+    try {
+      return await _unlockAll(approved, current, before);
+    } finally {
+      // Another question can have replaced a cancelled one.
+      if (identical(_approving, approved)) {
+        _approving = null;
+      }
+    }
+  }
+
+  Future<bool> _unlockAll(
+    Set<Database> approved,
+    Profile current,
+    int before,
+  ) async {
     final waiting = _pending;
     final site = requestedUnlock ? unlockSite : null;
     final reason =

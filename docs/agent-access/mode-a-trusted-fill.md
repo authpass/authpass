@@ -394,6 +394,14 @@ storm. Only one request per agent is pending at a time; any other gets
   closed. Every website can open that link, so it must never do more than that.
   Links that open a page start with `authpass://open/`. Those that start with
   `authpass://links/` bring back the answer of a sign-in.
+- If AuthPass is closed, a click in Chrome can start it: the toolbar, the button
+  in a field, a passkey, or **Open AuthPass** on the page of the extension. The
+  extension sends `{"start":true}` to the helper, which answers this itself and
+  starts only the AuthPass it belongs to. AuthPass never gets that message. The
+  helper starts nothing if a copy already runs, and nothing is ever started
+  because a page loads or the extension checks the connection. The request goes
+  on once AuthPass answers, with the usual questions. It ends if somebody leaves
+  the page meanwhile. Whoever gets this far could have started AuthPass anyway.
 - The extension generates a keypair. Both sides display a short code
   **derived from both public keys** (a SAS), so an intercepted exchange shows
   a different code. The owner confirms with Touch ID or the paired Watch.
