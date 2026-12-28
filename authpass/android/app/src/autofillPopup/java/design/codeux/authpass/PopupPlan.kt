@@ -189,6 +189,7 @@ internal class PopupForm(
         if (ambiguous || usernames.size > 1 || password in usernames) return null
         // A bank can ask for a card number and a passcode to sign in, but so can a
         // payment. Something has to say that it is a login.
+        // AutoFill rule: password-fields (docs/autofill/rules.md)
         if (passcode && passwords.isEmpty() && usernames.isEmpty() &&
             fields.any { it.names.any(::namesACard) }) return null
         val site = (target() ?: return null).site
@@ -254,7 +255,8 @@ private val changeWords = setOf("change", "reset", "recover", "recovery", "forgo
 private val changeParts = listOf("change", "reset", "update", "set", "edit", "forgot", "recover")
     .flatMap { listOf(it + "pass", it + "pw") }
 
-/** A code or a card. Not "code" alone in a longer name, as in "postal code". */
+/** A code or a card. Not "code" alone in a longer name, as in "postal code".
+ * AutoFill rule: password-fields (docs/autofill/rules.md) */
 private fun namesACode(name: String) = name.trim().equals("code", ignoreCase = true) ||
     mentions(name, codeWords + cardWords + "tan", codeParts) ||
     namesAPasscode(name) && mentions(name, sentWords, sentParts)
