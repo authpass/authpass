@@ -7131,6 +7131,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String cloudAddressTooLate(String address) {
+    return 'It was too late. The address of your account is $address now.';
+  }
+
+  @override
   String get cloudAddressKeepFailed =>
       'That didn’t work, so the address still changes. Check your connection and try again.';
 
@@ -7180,6 +7185,240 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get cloudAccountDeleteHow => 'On a page in your browser';
+
+  @override
+  String get cloudDeleteGoes => 'This goes away';
+
+  @override
+  String get cloudDeleteStays => 'This stays';
+
+  @override
+  String get cloudDeleteAccount => 'Your account at AuthPass Cloud';
+
+  @override
+  String cloudDeleteVaults(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count vaults in AuthPass Cloud, also for the people you share them with',
+      one: '1 vault in AuthPass Cloud, also for the people you share it with',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudDeleteAttachments(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count attachments in AuthPass Cloud. Save those you need somewhere else.',
+      one:
+          '1 attachment in AuthPass Cloud. Save it somewhere else if you need it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudDeleteMail(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mail addresses and their mail',
+      one: '1 mail address and its mail',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudDeleteLogins(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count of your logins use a mail address which goes away. Change those first.',
+      one:
+          '1 of your logins uses a mail address which goes away. Change it first.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudDeleteCopy(String name, String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'phone',
+        'other': 'computer',
+      },
+    );
+    return 'The copy of “$name” on this $_temp0. It still opens.';
+  }
+
+  @override
+  String cloudDeleteOnlyThere(String device, String name) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'phone',
+        'other': 'computer',
+      },
+    );
+    return '“$name” isn’t on this $_temp0';
+  }
+
+  @override
+  String cloudDeleteOlder(String name, String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'phone',
+        'other': 'computer',
+      },
+    );
+    return 'The copy of “$name” on this $_temp0 is older';
+  }
+
+  @override
+  String get cloudDeleteOlderWhy =>
+      'The vault was changed since. To keep the changes, open it first.';
+
+  @override
+  String get cloudDeleteOpenIt => 'To keep it, open it first.';
+
+  @override
+  String cloudDeleteSave(String name) {
+    return 'Save “$name” somewhere else';
+  }
+
+  @override
+  String get cloudDeleteSaveWhy =>
+      'Otherwise you can’t save changes to it any more.';
+
+  @override
+  String cloudDeleteSendText(String address) {
+    return 'AuthPass sends a code to $address, to be sure that it is you.';
+  }
+
+  @override
+  String get cloudDeleteSend => 'Send the code';
+
+  @override
+  String get cloudDeleteAgain =>
+      'For 7 days after that you can sign in and take the account back. All your devices are signed out.';
+
+  @override
+  String get cloudDeleteCanOpen => 'I can open my email';
+
+  @override
+  String cloudDeleteWithout(String address) {
+    return 'Then AuthPass waits for 3 days, and writes to $address. Until then it can be stopped from that email and from each of your devices. After that you can’t take it back without that email.';
+  }
+
+  @override
+  String get cloudDeleteWithoutCode =>
+      'This device can’t do that without the code from the email, as it signed in with an old link.';
+
+  @override
+  String get cloudDeleteLater => 'Delete it in 3 days';
+
+  @override
+  String get cloudDeletedTitle => 'Your account is deleted';
+
+  @override
+  String cloudDeletedText(String date) {
+    return 'On $date it is erased. Before that day you can sign in and take it back.';
+  }
+
+  @override
+  String cloudDeleteWaits(String date) {
+    return 'The account closes on $date';
+  }
+
+  @override
+  String cloudDeleteWaitsWhy(String address) {
+    return 'You couldn’t open your email, so AuthPass waits for 3 days. We wrote to $address.';
+  }
+
+  @override
+  String get cloudDeleteWaitsStop =>
+      'Until then it can be stopped from your email, and from each of your devices.';
+
+  @override
+  String get cloudDeleteWaitsAfter =>
+      'After that you can’t take it back without that email.';
+
+  @override
+  String get cloudDeleteKeep => 'Keep the account';
+
+  @override
+  String get cloudDeleteKept => 'Your account stays.';
+
+  @override
+  String get cloudDeleteKeepFailed =>
+      'That didn’t work, so the account still closes. Check your connection and try again.';
+
+  @override
+  String get cloudDeleteKeepLate =>
+      'It was probably too late. Sign in again to take the account back.';
+
+  @override
+  String cloudDeleteNotice(String date) {
+    return 'Your AuthPass Cloud account closes on $date, with its vaults and mail addresses.';
+  }
+
+  @override
+  String get cloudBackTitle => 'This account is deleted';
+
+  @override
+  String get cloudBackGoneTitle => 'Something changed meanwhile';
+
+  @override
+  String cloudBackText(String date) {
+    return 'On $date it is erased. Before that day you can have it back.';
+  }
+
+  @override
+  String cloudBackVaults(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vaults',
+      one: '1 vault',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudBackTake => 'Take it back';
+
+  @override
+  String get cloudBackLeave => 'Leave it deleted';
+
+  @override
+  String get cloudBackErase => 'Erase it now';
+
+  @override
+  String get cloudBackEraseTitle => 'Erase the account for good?';
+
+  @override
+  String get cloudBackEraseText =>
+      'Nobody can bring back its vaults and mail addresses then.';
+
+  @override
+  String get cloudBackErased => 'The account is erased';
+
+  @override
+  String get cloudBackErasedText =>
+      'You can start again with the same address.';
+
+  @override
+  String get cloudBackStart => 'Start again';
+
+  @override
+  String get cloudBackGone =>
+      'This account isn’t deleted any more, or it was erased already. Sign in again to see which.';
 
   @override
   String get placeSaving => 'Your vault is on its way';

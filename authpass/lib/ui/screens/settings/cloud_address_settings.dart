@@ -22,6 +22,33 @@ final _logger = Logger('cloud_address_settings');
 String accountDay(BuildContext context, DateTime date) =>
     MaterialLocalizations.of(context).formatMediumDate(date.toLocal());
 
+/// Whether this device signed in with a code. Null if that isn't known.
+Future<bool?> deviceSignedInWithCode(CloudStorageBloc storages) async {
+  final cloud = storages.availableCloudStorage
+      .whereType<AuthPassCloudProvider>()
+      .firstOrNull;
+  try {
+    final devices = await cloud?.listDevices();
+    return devices?.firstWhereOrNull((device) => device.isCurrent)?.withCode;
+  } catch (error) {
+    // Then the server says it in the end.
+    _logger.info('Unable to load this device. ${error.runtimeType}');
+    return null;
+  }
+}
+
+/// What to say after somebody stopped the change of the address, with the
+/// account from [before] that. Null if nobody is signed in any more.
+String? addressKeptText(
+  AppLocalizations loc,
+  CloudAccount? before,
+  CloudAccount? after,
+) => after == null
+    ? null
+    : before != null && before.email != after.email
+    ? loc.cloudAddressTooLate(after.email)
+    : loc.cloudAddressKept(after.email);
+
 /// Gives the account at AuthPass Cloud another email address. Both addresses
 /// confirm it with a code. Without the one from the current address, it happens
 /// after some days, and can be stopped until then.
@@ -59,7 +86,7 @@ class _CloudAddressSettingsState extends State<CloudAddressSettings> {
   bool _isBusy = false;
   bool _hasFailed = false;
   bool _isInUse = false;
-  Object? _loadError;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -92,31 +119,25 @@ class _CloudAddressSettingsState extends State<CloudAddressSettings> {
 
   Future<void> _load() async {
     try {
-      await context.read<AuthPassCloudBloc>().reloadAccount().timeout(_timeout);
+      final bloc = context.read<AuthPassCloudBloc>();
+      if (await bloc.reloadAccount().timeout(_timeout) != null) {
+        return;
+      }
     } catch (error) {
       // Without details, which can have the answer of the server.
       _logger.info('Unable to load the account. ${error.runtimeType}');
-      if (mounted) {
-        setState(() => _loadError = error);
-      }
+    }
+    if (mounted) {
+      setState(() => _loadFailed = true);
     }
   }
 
   Future<void> _loadDevice() async {
-    final cloud = context
-        .read<CloudStorageBloc>()
-        .availableCloudStorage
-        .whereType<AuthPassCloudProvider>()
-        .firstOrNull;
-    try {
-      final devices = await cloud?.listDevices();
-      final current = devices?.firstWhereOrNull((device) => device.isCurrent);
-      if (mounted && current != null) {
-        setState(() => _signedInWithCode = current.withCode);
-      }
-    } catch (error) {
-      // Then the server says it in the end.
-      _logger.info('Unable to load this device. ${error.runtimeType}');
+    final withCode = await deviceSignedInWithCode(
+      context.read<CloudStorageBloc>(),
+    );
+    if (mounted && withCode != null) {
+      setState(() => _signedInWithCode = withCode);
     }
   }
 
@@ -232,15 +253,7 @@ class _CloudAddressSettingsState extends State<CloudAddressSettings> {
       case CloudAccountRefusal.wrongCode:
       case CloudAccountRefusal.expired:
       case CloudAccountRefusal.ended:
-        final input = error.isCurrentAddress ? _currentCode : _newCode;
-        input
-          ..refused = error
-          ..wasSentAgain = false
-          ..text.selection = TextSelection(
-            baseOffset: 0,
-            extentOffset: input.text.text.length,
-          )
-          ..focus.requestFocus();
+        (error.isCurrentAddress ? _currentCode : _newCode).refuse(error);
       case CloudAccountRefusal.deviceWithoutCode:
         _signedInWithCode = false;
       case CloudAccountRefusal.addressInUse:
@@ -250,10 +263,11 @@ class _CloudAddressSettingsState extends State<CloudAddressSettings> {
 
   Future<void> _keep() => _run(() async {
     final loc = AppLocalizations.of(context);
+    final before = _bloc.account;
     try {
-      final account = await _bloc.keepAddress().timeout(_timeout);
-      if (mounted && account != null) {
-        _say(loc.cloudAddressKept(account.email));
+      final after = await _bloc.keepAddress().timeout(_timeout);
+      if (addressKeptText(loc, before, after) case final text? when mounted) {
+        _say(text);
       }
     } catch (error) {
       _logger.warning('Unable to keep the address. ${error.runtimeType}');
@@ -268,20 +282,14 @@ class _CloudAddressSettingsState extends State<CloudAddressSettings> {
     final loc = AppLocalizations.of(context);
     final account = _bloc.account;
     if (account == null) {
-      return _loadError == null
-          ? const Padding(
-              padding: EdgeInsets.all(48),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          : ListTile(
-              leading: const Icon(AppIcons.refresh),
-              title: Text(loc.cloudAccountFailed),
-              subtitle: Text(loc.placeTryAgain),
-              onTap: () {
-                setState(() => _loadError = null);
+      return AccountLoading(
+        onTryAgain: _loadFailed
+            ? () {
+                setState(() => _loadFailed = false);
                 unawaited(_load());
-              },
-            );
+              }
+            : null,
+      );
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -438,6 +446,30 @@ class _CloudAddressSettingsState extends State<CloudAddressSettings> {
         onPressed: _isBusy ? null : _useOtherAddress,
       ),
     ];
+  }
+}
+
+/// In place of a page about the account which isn't known yet.
+class AccountLoading extends StatelessWidget {
+  const AccountLoading({super.key, required this.onTryAgain});
+
+  /// Null while it is loading.
+  final VoidCallback? onTryAgain;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    return onTryAgain == null
+        ? const Padding(
+            padding: EdgeInsets.all(48),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        : ListTile(
+            leading: const Icon(AppIcons.refresh),
+            title: Text(loc.cloudAccountFailed),
+            subtitle: Text(loc.placeTryAgain),
+            onTap: onTryAgain,
+          );
   }
 }
 

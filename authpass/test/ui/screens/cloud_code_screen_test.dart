@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/cloud_account_code.dart';
 import 'package:authpass/bloc/cloud_code.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
@@ -74,7 +75,7 @@ class _Account extends FakeMailCloud {
   }
 
   @override
-  Future<void> signInWithCode(String code) async {
+  Future<DeletedCloudAccount?> signInWithCode(String code) async {
     tried.add(code);
     await delay;
     if (error case final error?) {
@@ -92,9 +93,42 @@ class _Account extends FakeMailCloud {
       );
     }
     waitingCode = null;
+    if (deleted == null) {
+      _signIn();
+    } else {
+      tokenStatus = TokenStatus.none;
+      notifyListeners();
+    }
+    return deleted;
+  }
+
+  void _signIn() {
     tokenStatus = TokenStatus.confirmed;
     signInMarker = Object();
     notifyListeners();
+  }
+
+  /// Somebody signs in to this account, which was deleted.
+  DeletedCloudAccount? deleted;
+
+  /// What somebody decided about it.
+  final decided = <String>[];
+
+  @override
+  Future<void> takeBack(DeletedCloudAccount account) async {
+    if (error case final error?) {
+      throw error;
+    }
+    decided.add('back');
+    _signIn();
+  }
+
+  @override
+  Future<void> eraseDeleted(DeletedCloudAccount account) async {
+    if (error case final error?) {
+      throw error;
+    }
+    decided.add('erased');
   }
 
   @override
@@ -416,6 +450,89 @@ void main() {
       tester.getSize(find.byType(CodeField)).width,
       lessThanOrEqualTo(400),
     );
+  });
+
+  group('a deleted account', () {
+    setUp(
+      () => account.deleted = DeletedCloudAccount(
+        key: 'synthetic',
+        signedInAt: DateTime(2026, 5, 4),
+        email: _email,
+        erasedAt: DateTime(2026, 5, 11, 15),
+        vaults: 2,
+        mailAddresses: 1,
+      ),
+    );
+
+    Future<void> tap(WidgetTester tester, String text) async {
+      await tester.ensureVisible(find.text(text).last);
+      await tester.tap(find.text(text).last);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    testAt('comes back when somebody wants it', (tester) async {
+      await send(tester);
+      await type(tester, _right);
+      expect(find.text(loc.cloudBackTitle), findsOneWidget);
+      expect(find.textContaining('May 11'), findsOneWidget);
+      expect(find.text('2 vaults'), findsOneWidget);
+      expect(find.text('1 mail address'), findsOneWidget);
+      expect(account.tokenStatus, TokenStatus.none);
+
+      account.error = StateError('synthetic');
+      await tap(tester, loc.cloudBackTake);
+      expect(find.text(loc.cloudAddressFailed), findsOneWidget);
+      expect(results, isEmpty);
+
+      account.error = null;
+      await tap(tester, loc.cloudBackTake);
+      expect(account.decided, ['back']);
+      expect(results, [true]);
+    });
+
+    testAt('stays deleted when somebody leaves', (tester) async {
+      await send(tester);
+      await type(tester, _right);
+      await tap(tester, loc.cloudBackLeave);
+      expect(account.decided, isEmpty);
+      expect(account.tokenStatus, TokenStatus.none);
+      expect(results, [false]);
+    });
+
+    testAt('can be erased, and starts again', (tester) async {
+      await send(tester);
+      await type(tester, _right);
+      await tap(tester, loc.cloudBackErase);
+      expect(find.text(loc.cloudBackEraseTitle), findsOneWidget);
+      await tap(tester, 'Cancel');
+      expect(account.decided, isEmpty);
+
+      await tap(tester, loc.cloudBackErase);
+      await tap(tester, loc.cloudBackErase);
+      expect(account.decided, ['erased']);
+      expect(find.text(loc.cloudBackErased), findsOneWidget);
+      await tap(tester, loc.cloudBackStart);
+      expect(find.text(loc.cloudEmailSend), findsOneWidget);
+    });
+
+    testAt('says if it is gone meanwhile', (tester) async {
+      await send(tester);
+      await type(tester, _right);
+      account.error = const CloudAccountGoneException();
+      await tap(tester, loc.cloudBackTake);
+      expect(find.text(loc.cloudBackGone), findsOneWidget);
+    });
+
+    testAt('comes back with a link', (tester) async {
+      account.wait();
+      await show(tester, () => CloudLinkScreen.route(link));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text(loc.cloudLinkSignedIn), findsNothing);
+      await tap(tester, loc.cloudBackTake);
+      expect(account.decided, ['back']);
+      expect(find.text(loc.cloudLinkSignedIn), findsOneWidget);
+    });
   });
 
   group('a link without a page', () {

@@ -251,6 +251,82 @@ void main() {
       expect(find.byType(CloudDevicesSettings), findsOneWidget);
     });
 
+    testAt('says if it was too late to stop it', (tester) async {
+      account
+        ..addressChange = FakeCloudAccount.changeTo(newAddress)
+        ..isTooLate = true;
+      await show(tester);
+      await tap(tester, find.text(loc.cloudAccountStop));
+      expect(
+        find.textContaining(loc.cloudAddressTooLate(newAddress)),
+        findsOneWidget,
+      );
+      expect(find.textContaining('stays'), findsNothing);
+    });
+
+    testAt('stopping it here does not blame other devices', (tester) async {
+      account.addressChange = FakeCloudAccount.changeTo(
+        masked,
+        isCurrentDevice: true,
+      );
+      await show(tester);
+      await tap(tester, find.text(loc.cloudAccountStop));
+      expect(find.text(loc.cloudAddressKept(fakeCloudEmail)), findsOneWidget);
+      expect(find.text(loc.cloudDevicesTitle), findsNothing);
+    });
+
+    testAt('also shows an earlier one, of another account', (tester) async {
+      account.addressChange = FakeCloudAccount.changeTo(masked);
+      await show(tester);
+      await tap(tester, find.text(loc.cloudAccountWasMe));
+      expect(notice, findsNothing);
+      account
+        ..addressChange = FakeCloudAccount.changeTo(
+          masked,
+          requestedAt: now.subtract(const Duration(days: 1)),
+        )
+        ..signedIn = true;
+      await settle(tester);
+      expect(notice, findsOneWidget);
+    });
+
+    testAt('says that the account closes, and stops it', (tester) async {
+      account
+        ..deletion = FakeCloudAccount.deletionAt(now)
+        ..addressChange = FakeCloudAccount.changeTo(masked);
+      await show(tester);
+      expect(notice, findsOneWidget);
+      expect(find.textContaining('closes on Wed, Dec 30'), findsOneWidget);
+
+      account.changeError = StateError('synthetic');
+      await tap(tester, find.text(loc.cloudAccountStop));
+      expect(find.text(loc.cloudDeleteKeepFailed), findsOneWidget);
+      account.changeError = null;
+      await tap(tester, find.text(loc.cloudAccountStop));
+      expect(account.deletion, isNull);
+      expect(find.textContaining(loc.cloudDeleteKept), findsOneWidget);
+      // Then the other one.
+      expect(find.textContaining('to $masked'), findsOneWidget);
+    });
+
+    testAt('goes once the account is closed', (tester) async {
+      account.deletion = FakeCloudAccount.deletionAt(
+        now.subtract(const Duration(days: 3)),
+      );
+      await show(tester);
+      expect(notice, findsNothing);
+    });
+
+    testAt('says if it was too late to keep the account', (tester) async {
+      account
+        ..deletion = FakeCloudAccount.deletionAt(now)
+        ..isTooLate = true;
+      await show(tester);
+      await tap(tester, find.text(loc.cloudAccountStop));
+      expect(find.text(loc.cloudDeleteKeepLate), findsOneWidget);
+      expect(notice, findsNothing);
+    });
+
     testAt('stays away once somebody knows, until the next one', (
       tester,
     ) async {

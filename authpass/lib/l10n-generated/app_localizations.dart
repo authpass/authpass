@@ -10599,7 +10599,7 @@ abstract class AppLocalizations {
   /// **'You couldn’t open the old one, so AuthPass waits for 3 days. We wrote to {address}.'**
   String cloudAddressWaitsWhy(String address);
 
-  /// After cloudAddressWaitsWhy or cloudAccountAskedOn. “There” is the mailbox of the address.
+  /// After cloudAddressWaitsWhy or cloudAccountAskedOn, about changing the address. “There” is the mailbox of the address.
   ///
   /// In en, this message translates to:
   /// **'Until then it can be stopped from there, and from each of your devices.'**
@@ -10622,6 +10622,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The address stays {address}.'**
   String cloudAddressKept(String address);
+
+  /// Message after the button cloudAddressKeep or cloudAccountStop, if the address changed just before that.
+  ///
+  /// In en, this message translates to:
+  /// **'It was too late. The address of your account is {address} now.'**
+  String cloudAddressTooLate(String address);
 
   /// Message after the button cloudAddressKeep or cloudAccountStop, if it failed.
   ///
@@ -10683,11 +10689,281 @@ abstract class AppLocalizations {
   /// **'Delete the account'**
   String get cloudAccountDelete;
 
-  /// Below cloudAccountDelete: a tap opens the page where the account can be deleted.
+  /// On the page cloudAccountDelete, button below cloudDeleteWithoutCode: opens a web page where the account can be deleted.
   ///
   /// In en, this message translates to:
   /// **'On a page in your browser'**
   String get cloudAccountDeleteHow;
+
+  /// On the page cloudAccountDelete of the settings: above a list, for example of cloudDeleteVaults and cloudDeleteMail.
+  ///
+  /// In en, this message translates to:
+  /// **'This goes away'**
+  String get cloudDeleteGoes;
+
+  /// On the page cloudAccountDelete of the settings: above a list of cloudDeleteCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'This stays'**
+  String get cloudDeleteStays;
+
+  /// On the page cloudAccountDelete of the settings: below cloudDeleteGoes, if there is nothing in the account.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account at AuthPass Cloud'**
+  String get cloudDeleteAccount;
+
+  /// On the page cloudAccountDelete of the settings: below cloudDeleteGoes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 vault in AuthPass Cloud, also for the people you share it with} other{{count} vaults in AuthPass Cloud, also for the people you share them with}}'**
+  String cloudDeleteVaults(int count);
+
+  /// On the page cloudAccountDelete of the settings: below cloudDeleteGoes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 attachment in AuthPass Cloud. Save it somewhere else if you need it.} other{{count} attachments in AuthPass Cloud. Save those you need somewhere else.}}'**
+  String cloudDeleteAttachments(int count);
+
+  /// On the page cloudAccountDelete of the settings: below cloudDeleteGoes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 mail address and its mail} other{{count} mail addresses and their mail}}'**
+  String cloudDeleteMail(int count);
+
+  /// On the page cloudAccountDelete of the settings: below cloudDeleteMail.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 of your logins uses a mail address which goes away. Change it first.} other{{count} of your logins use a mail address which goes away. Change those first.}}'**
+  String cloudDeleteLogins(int count);
+
+  /// On the page cloudAccountDelete of the settings: below cloudDeleteStays. The name is the one of a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'The copy of “{name}” on this {device, select, phone{phone} other{computer}}. It still opens.'**
+  String cloudDeleteCopy(String name, String device);
+
+  /// On the page cloudAccountDelete of the settings: entry for a vault without a copy on this device. A tap opens the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” isn’t on this {device, select, phone{phone} other{computer}}'**
+  String cloudDeleteOnlyThere(String device, String name);
+
+  /// On the page cloudAccountDelete of the settings: entry for a vault which was changed since its copy on this device was made. A tap opens the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'The copy of “{name}” on this {device, select, phone{phone} other{computer}} is older'**
+  String cloudDeleteOlder(String name, String device);
+
+  /// On the page cloudAccountDelete of the settings: below cloudDeleteOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault was changed since. To keep the changes, open it first.'**
+  String get cloudDeleteOlderWhy;
+
+  /// On the page cloudAccountDelete of the settings: below cloudDeleteOnlyThere.
+  ///
+  /// In en, this message translates to:
+  /// **'To keep it, open it first.'**
+  String get cloudDeleteOpenIt;
+
+  /// On the page cloudAccountDelete of the settings: entry for a vault which is open. A tap leads to choosing a place.
+  ///
+  /// In en, this message translates to:
+  /// **'Save “{name}” somewhere else'**
+  String cloudDeleteSave(String name);
+
+  /// On the page cloudAccountDelete of the settings: below cloudDeleteSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Otherwise you can’t save changes to it any more.'**
+  String get cloudDeleteSaveWhy;
+
+  /// On the page cloudAccountDelete of the settings: above the button cloudDeleteSend.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass sends a code to {address}, to be sure that it is you.'**
+  String cloudDeleteSendText(String address);
+
+  /// On the page cloudAccountDelete of the settings: button which sends the email.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the code'**
+  String get cloudDeleteSend;
+
+  /// On the page cloudAccountDelete of the settings: last text, below the main button cloudAccountDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'For 7 days after that you can sign in and take the account back. All your devices are signed out.'**
+  String get cloudDeleteAgain;
+
+  /// On the page cloudAccountDelete of the settings: button which takes back cloudCodeNoEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'I can open my email'**
+  String get cloudDeleteCanOpen;
+
+  /// On the page cloudAccountDelete of the settings: after the button cloudCodeNoEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Then AuthPass waits for 3 days, and writes to {address}. Until then it can be stopped from that email and from each of your devices. After that you can’t take it back without that email.'**
+  String cloudDeleteWithout(String address);
+
+  /// On the page cloudAccountDelete of the settings: in place of cloudDeleteWithout, on a device which signed in with an old version of AuthPass.
+  ///
+  /// In en, this message translates to:
+  /// **'This device can’t do that without the code from the email, as it signed in with an old link.'**
+  String get cloudDeleteWithoutCode;
+
+  /// On the page cloudAccountDelete of the settings: main button after cloudCodeNoEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete it in 3 days'**
+  String get cloudDeleteLater;
+
+  /// Title in place of the page cloudAccountDelete, after that worked.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is deleted'**
+  String get cloudDeletedTitle;
+
+  /// Below cloudDeletedTitle. The date is for example “Sun, Jan 3”.
+  ///
+  /// In en, this message translates to:
+  /// **'On {date} it is erased. Before that day you can sign in and take it back.'**
+  String cloudDeletedText(String date);
+
+  /// Title on the page cloudAccountDelete, and below the entry which leads there, while the deletion waits. The date is for example “Wed, Dec 30”.
+  ///
+  /// In en, this message translates to:
+  /// **'The account closes on {date}'**
+  String cloudDeleteWaits(String date);
+
+  /// Below cloudDeleteWaits, on the device where somebody asked for it.
+  ///
+  /// In en, this message translates to:
+  /// **'You couldn’t open your email, so AuthPass waits for 3 days. We wrote to {address}.'**
+  String cloudDeleteWaitsWhy(String address);
+
+  /// Below cloudDeleteWaits, after cloudDeleteWaitsWhy or cloudAccountAskedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Until then it can be stopped from your email, and from each of your devices.'**
+  String get cloudDeleteWaitsStop;
+
+  /// After cloudDeleteWaitsStop, below cloudDeleteWaits.
+  ///
+  /// In en, this message translates to:
+  /// **'After that you can’t take it back without that email.'**
+  String get cloudDeleteWaitsAfter;
+
+  /// Button below cloudDeleteWaits.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the account'**
+  String get cloudDeleteKeep;
+
+  /// Message after the button cloudDeleteKeep or cloudAccountStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account stays.'**
+  String get cloudDeleteKept;
+
+  /// Message after the button cloudDeleteKeep or cloudAccountStop, if it failed.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn’t work, so the account still closes. Check your connection and try again.'**
+  String get cloudDeleteKeepFailed;
+
+  /// Message after the button cloudDeleteKeep or cloudAccountStop, if this device is signed out already.
+  ///
+  /// In en, this message translates to:
+  /// **'It was probably too late. Sign in again to take the account back.'**
+  String get cloudDeleteKeepLate;
+
+  /// Note above the logins, at the start of the page with all entries. cloudAccountAskedOn or cloudAccountAskedHere comes after it.
+  ///
+  /// In en, this message translates to:
+  /// **'Your AuthPass Cloud account closes on {date}, with its vaults and mail addresses.'**
+  String cloudDeleteNotice(String date);
+
+  /// Page after signing in to an account which was deleted: title.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is deleted'**
+  String get cloudBackTitle;
+
+  /// Page after signing in to an account which was deleted: title, above cloudBackGone.
+  ///
+  /// In en, this message translates to:
+  /// **'Something changed meanwhile'**
+  String get cloudBackGoneTitle;
+
+  /// Page after signing in to an account which was deleted: below the title. The date is for example “Sun, Jan 3”.
+  ///
+  /// In en, this message translates to:
+  /// **'On {date} it is erased. Before that day you can have it back.'**
+  String cloudBackText(String date);
+
+  /// Page after signing in to an account which was deleted: what is still in the account.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 vault} other{{count} vaults}}'**
+  String cloudBackVaults(int count);
+
+  /// Page after signing in to an account which was deleted: main button.
+  ///
+  /// In en, this message translates to:
+  /// **'Take it back'**
+  String get cloudBackTake;
+
+  /// Page after signing in to an account which was deleted: button which closes the page.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave it deleted'**
+  String get cloudBackLeave;
+
+  /// Page after signing in to an account which was deleted: button for somebody who doesn’t want to wait. Asks with cloudBackEraseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase it now'**
+  String get cloudBackErase;
+
+  /// Title of a question after the button cloudBackErase.
+  ///
+  /// In en, this message translates to:
+  /// **'Erase the account for good?'**
+  String get cloudBackEraseTitle;
+
+  /// Below cloudBackEraseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody can bring back its vaults and mail addresses then.'**
+  String get cloudBackEraseText;
+
+  /// Title of the page after cloudBackErase.
+  ///
+  /// In en, this message translates to:
+  /// **'The account is erased'**
+  String get cloudBackErased;
+
+  /// Below cloudBackErased.
+  ///
+  /// In en, this message translates to:
+  /// **'You can start again with the same address.'**
+  String get cloudBackErasedText;
+
+  /// Button below cloudBackErasedText and cloudBackGone. Leads to signing in.
+  ///
+  /// In en, this message translates to:
+  /// **'Start again'**
+  String get cloudBackStart;
+
+  /// Page after signing in to an account which was deleted: text in place of cloudBackText, if a button didn’t work because something changed meanwhile.
+  ///
+  /// In en, this message translates to:
+  /// **'This account isn’t deleted any more, or it was erased already. Sign in again to see which.'**
+  String get cloudBackGone;
 
   /// Title of a page while the vault is being saved in another place.
   ///
