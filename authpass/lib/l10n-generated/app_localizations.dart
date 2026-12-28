@@ -4295,6 +4295,492 @@ abstract class AppLocalizations {
   /// **'Vault'**
   String get entryVault;
 
+  /// Below the password of an entry. A tap shows the passwords which it had before.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Earlier password} other{{count} earlier passwords}}'**
+  String earlierPassword(int count);
+
+  /// Below the password of an entry. A tap shows the user names which it had before.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Earlier user name} other{{count} earlier user names}}'**
+  String earlierUserName(int count);
+
+  /// In an entry whose one-time code was set up again or removed. A tap shows when that was, but not the old code.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Earlier one-time code (TOTP)} other{{count} earlier one-time codes (TOTP)}}'**
+  String earlierCode(int count);
+
+  /// In an entry whose passkey was replaced or removed. A tap shows the passkeys which it had before.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Earlier passkey} other{{count} earlier passkeys}}'**
+  String earlierPasskey(int count);
+
+  /// Right below a field of an entry, for example the notes. A tap shows what was in there before.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Earlier value} other{{count} earlier values}}'**
+  String earlierValue(int count);
+
+  /// In place of a field which an entry has no more. A tap shows what was in there before.
+  ///
+  /// In en, this message translates to:
+  /// **'{field}, removed'**
+  String earlierRemoved(String field);
+
+  /// Below the last password which an entry had before. A tap shows the ones before that.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more'**
+  String earlierMore(int count);
+
+  /// Hides the passwords again which earlierMore showed.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get earlierLess;
+
+  /// Above a value which an entry had before.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {time}'**
+  String earlierUntil(String time);
+
+  /// Above the last password of an entry, right below the current one, if it was changed in the last few days.
+  ///
+  /// In en, this message translates to:
+  /// **'Password until {time}'**
+  String earlierPasswordUntil(String time);
+
+  /// Full name of the one-time code of an entry, in its history.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time code (TOTP)'**
+  String get entryCodeTotp;
+
+  /// In place of a value which an entry didn’t have at that time, for example below “Password” and “Before”.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get entryPartNone;
+
+  /// At the end of an entry, below when it was changed. A tap shows its history.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 earlier version} other{{count} earlier versions}}'**
+  String entryVersions(int count);
+
+  /// At the end of an entry. A tap shows its history.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed {time}'**
+  String entryChangedAt(String time);
+
+  /// Leads to what happened in a vault: which entries were changed, added, moved or deleted, and when.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get historyTitle;
+
+  /// Below historyTitle on the page about a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'See what changed, and use old passwords again'**
+  String get historyHint;
+
+  /// In the empty search field above the history of a vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in the history'**
+  String get historySearch;
+
+  /// In the history of a vault or of an entry in which nothing happened yet.
+  ///
+  /// In en, this message translates to:
+  /// **'What you change from now on shows up here.'**
+  String get historyEmpty;
+
+  /// In place of the history, if the search finds nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in the history fits your search.'**
+  String get historyNothingFound;
+
+  /// Beside the history of a vault, until somebody opens a change in it.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a change'**
+  String get historyChoose;
+
+  /// Below the history of a vault or of an entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Each entry keeps its last {count, plural, =1{version} other{{count} versions}}. Older changes and some moves are missing here.'**
+  String historyEndVersions(int count);
+
+  /// Below the history of a vault which keeps all versions of its entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Some earlier moves are missing here.'**
+  String get historyEnd;
+
+  /// What happened to an entry. The names are what the app or the user calls the values, so they can stand anywhere in a sentence, but can’t be declined.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} changed'**
+  String historyPartsChanged(String names);
+
+  /// Like historyPartsChanged, if the entry had none of these values before.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} added'**
+  String historyPartsAdded(String names);
+
+  /// Like historyPartsChanged, if the entry has none of these values any more.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} removed'**
+  String historyPartsRemoved(String names);
+
+  /// The names in historyPartsChanged, if there are many.
+  ///
+  /// In en, this message translates to:
+  /// **'{names} and {count} more'**
+  String historyPartsMore(String names, int count);
+
+  /// In the history, below the title of an entry: when it was added.
+  ///
+  /// In en, this message translates to:
+  /// **'New entry'**
+  String get historyNewEntry;
+
+  /// In the history, below how many entries were added at the same time, for example by an import.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get historyAdded;
+
+  /// In the history, below the name of an entry or group: what happened to it.
+  ///
+  /// In en, this message translates to:
+  /// **'Put in the trash'**
+  String get historyTrashed;
+
+  /// In the history, below the name of an entry or group: what happened to it.
+  ///
+  /// In en, this message translates to:
+  /// **'Taken out of the trash'**
+  String get historyRestored;
+
+  /// In the history, below the name of an entry or group. Both are the names of groups.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved from {from} to {to}'**
+  String historyMoved(String from, String to);
+
+  /// Like historyMoved, if nobody knows from where.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved to {to}'**
+  String historyMovedTo(String to);
+
+  /// In the history, above historyDeleted. The vault doesn’t say which.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry or group} other{{count} entries or groups}}'**
+  String historyDeletedCount(int count);
+
+  /// In the history, below how many entries and groups were deleted from the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted for good'**
+  String get historyDeleted;
+
+  /// Explains what was deleted from the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is left of them in this vault. It only says when it happened.'**
+  String get historyDeletedHint;
+
+  /// In the history, above historyMasterPasswordChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Master password'**
+  String get historyMasterPassword;
+
+  /// In the history, below “Master password”. A key file or the encryption can have changed instead.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed'**
+  String get historyMasterPasswordChanged;
+
+  /// Explains what it means that the master password was changed.
+  ///
+  /// In en, this message translates to:
+  /// **'Older copies of this vault still open only with the master password from before.'**
+  String get historyMasterPasswordHint;
+
+  /// Above the value which an entry had before a change.
+  ///
+  /// In en, this message translates to:
+  /// **'Before'**
+  String get historyBefore;
+
+  /// Above the value which an entry got with a change.
+  ///
+  /// In en, this message translates to:
+  /// **'After'**
+  String get historyAfter;
+
+  /// Like historyAfter, if the entry still has this value.
+  ///
+  /// In en, this message translates to:
+  /// **'After, still in use'**
+  String get historyAfterCurrent;
+
+  /// Button below an earlier password of an entry. Replaces the current one with it.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the old password again'**
+  String get historyUseOldPassword;
+
+  /// Button below an earlier one-time code of an entry. Replaces the current one with it.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the old setup again'**
+  String get historyUseOldCode;
+
+  /// Button below an earlier passkey of an entry. Replaces the current one with it.
+  ///
+  /// In en, this message translates to:
+  /// **'Bring the passkey back'**
+  String get historyUseOldPasskey;
+
+  /// Button below an earlier value of an entry, for example its notes. Replaces the current one with it.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the old value again'**
+  String get historyUseOldValue;
+
+  /// Below historyUseOldCode and historyUseOldPasskey.
+  ///
+  /// In en, this message translates to:
+  /// **'Works as long as the website still knows it.'**
+  String get historyOldKeyHint;
+
+  /// Button below something which happened in the vault. Leads to rollbackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Take the whole vault back to before this'**
+  String get rollbackAction;
+
+  /// Below rollbackAction.
+  ///
+  /// In en, this message translates to:
+  /// **'You see first what that changes.'**
+  String get rollbackActionHint;
+
+  /// Above a list of what changes if the whole vault becomes as it was at that time.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back to before {time}?'**
+  String rollbackTitle(String time);
+
+  /// Button below rollbackTitle. Makes the whole vault as it was then.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back'**
+  String get rollbackConfirm;
+
+  /// Message after rollbackConfirm, with a button to undo it.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault went back to before {time}'**
+  String rollbackDone(String time);
+
+  /// Message after rollbackConfirm in place of rollbackDone, if something had to stay as it is. With a button to undo it.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault went back to before {time}, but some things stay as they are now'**
+  String rollbackDonePartly(String time);
+
+  /// Below what changes if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault doesn’t know in which group this was, so it stays where it is: {what}'**
+  String rollbackUnplaced(String what);
+
+  /// Below what changes if the vault goes back. Going back never puts older entries and groups in the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'This may have been in the trash then, but stays where it is: {what}'**
+  String rollbackOutside(String what);
+
+  /// Above what changes if the vault goes back. The user already agreed, but for example another device changed something just then, so AuthPass asks again.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault has changed in the meantime. This is what goes back now.'**
+  String get rollbackChanged;
+
+  /// Heading above what comes out of the trash if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'Out of the trash: {what}'**
+  String rollbackRestored(String what);
+
+  /// Heading above the entries which get older values, for example a password, if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'Older values: {what}'**
+  String rollbackValues(String what);
+
+  /// Heading above what goes back to another group if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'Move back: {what}'**
+  String rollbackMoved(String what);
+
+  /// Heading above what goes to the trash if the vault goes back, because it was added later.
+  ///
+  /// In en, this message translates to:
+  /// **'Into the trash: {what}'**
+  String rollbackTrashed(String what);
+
+  /// Warning before the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} loses its passkey. The history keeps it.'**
+  String rollbackLosesPasskey(String name);
+
+  /// Warning before the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} gets an older passkey. It may not work any more.'**
+  String rollbackOlderPasskey(String name);
+
+  /// Warning before the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} loses its one-time code (TOTP). The history keeps it.'**
+  String rollbackLosesCode(String name);
+
+  /// Warning before the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} gets an older one-time code (TOTP). It may not work any more.'**
+  String rollbackOlderCode(String name);
+
+  /// Below what changes if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry stays as it is, because its version from then is gone.} other{{count} entries stay as they are, because their versions from then are gone.}}'**
+  String rollbackUnknown(int count);
+
+  /// Below what changes if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 entry or group which was deleted for good since then stays deleted.} other{{count} entries or groups which were deleted for good since then stay deleted.}}'**
+  String rollbackDeletedForGood(int count);
+
+  /// Below what changes if the vault goes back, if the master password was changed since then.
+  ///
+  /// In en, this message translates to:
+  /// **'The master password stays the current one.'**
+  String get rollbackMasterPassword;
+
+  /// Warning before the vault goes back, if it keeps no older versions of entries.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} loses its passkey for good.'**
+  String rollbackLosesPasskeyForGood(String name);
+
+  /// Warning before the vault goes back, if it keeps no older versions of entries.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} loses its one-time code (TOTP) for good.'**
+  String rollbackLosesCodeForGood(String name);
+
+  /// Below what changes if the vault goes back, in place of rollbackNothingLost.
+  ///
+  /// In en, this message translates to:
+  /// **'This vault keeps no older versions. You can undo this only until you lock it.'**
+  String get rollbackNoVersions;
+
+  /// Below what changes if the vault goes back.
+  ///
+  /// In en, this message translates to:
+  /// **'What you have today stays in the history or in the trash, and you can undo this.'**
+  String get rollbackNothingLost;
+
+  /// Button in the history. Moves an entry or group back to where it was.
+  ///
+  /// In en, this message translates to:
+  /// **'Move back to {group}'**
+  String historyMoveBack(String group);
+
+  /// Within a sentence, for example “Until today, 08:47”.
+  ///
+  /// In en, this message translates to:
+  /// **'today, {time}'**
+  String timeToday(String time);
+
+  /// Within a sentence, for example “Until yesterday, 21:05”.
+  ///
+  /// In en, this message translates to:
+  /// **'yesterday, {time}'**
+  String timeYesterday(String time);
+
+  /// In place of an earlier one-time code of an entry, as the code itself changes all the time.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up {time}'**
+  String earlierCodeSince(String time);
+
+  /// In place of an earlier one-time code of an entry, if nobody knows when it was set up.
+  ///
+  /// In en, this message translates to:
+  /// **'An earlier setup'**
+  String get earlierCodeSetup;
+
+  /// Button beside a value which an entry had before. Replaces the current value with it.
+  ///
+  /// In en, this message translates to:
+  /// **'Use again'**
+  String get earlierUseAgain;
+
+  /// Message after an earlier password of an entry replaced the current one.
+  ///
+  /// In en, this message translates to:
+  /// **'The old password is back'**
+  String get earlierPasswordBack;
+
+  /// Message after an earlier setup of the one-time code of an entry replaced the current one.
+  ///
+  /// In en, this message translates to:
+  /// **'The old one-time code (TOTP) is back'**
+  String get earlierCodeBack;
+
+  /// Message after an entry got a passkey again which it had before.
+  ///
+  /// In en, this message translates to:
+  /// **'The passkey is back'**
+  String get earlierPasskeyBack;
+
+  /// Message after an earlier value of a field of an entry replaced the current one.
+  ///
+  /// In en, this message translates to:
+  /// **'“{field}” has its old value again'**
+  String earlierValueBack(String field);
+
+  /// Message after an entry got a file again which was attached to it before.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” is attached again'**
+  String earlierAttachmentBack(String name);
+
   /// Label before the date and time of the last change of an entry.
   ///
   /// In en, this message translates to:
