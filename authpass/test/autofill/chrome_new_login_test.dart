@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:authpass/browser/new_login.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,7 @@ void main() {
       expect(empty.username, isNull);
       expect(empty.fillsUsername, isTrue);
       expect(empty.takes('a' * 1000), isTrue);
+      expect(parse({'maxLength': 6}), isNotNull);
 
       final known = parse({'username': ' me@example.org ', 'maxLength': 12})!;
       expect(known.username, 'me@example.org');
@@ -35,6 +37,7 @@ void main() {
         ['username'],
         {'username': 1},
         {'maxLength': '12'},
+        {'maxLength': 5},
         {'maxLength': 0},
         {'maxLength': -1},
         {'maxLength': 1.5},
@@ -119,6 +122,15 @@ void main() {
       expect(find('me'), [same(entry)]);
       file.deleteEntry(entry);
       expect(find('me'), isEmpty);
+    });
+
+    test('counts a protected password without decoding its bytes', () {
+      final entry = add('me', password: null)
+        ..setString(
+          KdbxKeyCommon.PASSWORD,
+          ProtectedValue.fromBinary(Uint8List.fromList([0xff])),
+        );
+      expect(find('me'), [same(entry)]);
     });
 
     test('also counts where Chrome never looks', () {

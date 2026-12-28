@@ -11,6 +11,7 @@ import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/password_generator.dart';
+import 'package:authpass/utils/secret_clipboard.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:kdbx/kdbx.dart';
@@ -25,8 +26,8 @@ import 'smoke.dart';
 /// Lets a person pick the login for one request from Chrome, in the same list
 /// they use in AuthPass.
 ///
-/// The page only supplies the origin. Queries and labels never leave this
-/// window, and nothing on the page can preselect or confirm a login.
+/// A sign-up page can supply the username and password length limit.
+/// It can never select an existing login or confirm a save.
 class Chooser extends StatefulWidget {
   Chooser(this.demo, this.request) : super(key: ObjectKey(request));
 
@@ -235,7 +236,7 @@ class _ChooserState extends State<Chooser> {
   }
 
   Future<void> _create(Database db, String username, String password) async {
-    if (!_settled) {
+    if (!_settled || _saving) {
       return;
     }
     setState(() {
@@ -640,7 +641,7 @@ class _NewLoginState extends State<NewLogin> {
   void initState() {
     super.initState();
     if (widget.form != null) {
-      _generate();
+      _generate(reveal: false);
     }
     for (final field in [_username, _password]) {
       field.addListener(() => setState(() {}));
@@ -654,8 +655,8 @@ class _NewLoginState extends State<NewLogin> {
     super.dispose();
   }
 
-  void _generate() {
-    _revealed = true;
+  void _generate({bool reveal = true}) {
+    _revealed = reveal;
     // This also rebuilds.
     _password.text = widget.recipe.generateForWebsite(
       maxLength: widget.form?.maxLength,
@@ -689,7 +690,7 @@ class _NewLoginState extends State<NewLogin> {
           key: const ValueKey('new-username'),
           controller: _username,
           // The website keeps the name that it has.
-          readOnly: fromPage,
+          readOnly: fromPage || save == null,
           autofocus: !fromPage,
           autocorrect: false,
           enableSuggestions: false,
@@ -714,37 +715,41 @@ class _NewLoginState extends State<NewLogin> {
           ),
         ],
         const SizedBox(height: 12),
-        TextField(
-          key: const ValueKey('new-password'),
-          controller: _password,
-          autofocus: fromPage,
-          obscureText: !_revealed,
-          style: AuthPassTheme.monoStyle,
-          autocorrect: false,
-          enableSuggestions: false,
-          onSubmitted: ready ? (_) => submit() : null,
-          decoration: InputDecoration(
-            labelText: loc.fieldPassword,
-            errorText: tooLong
-                ? loc.chromeNewLoginTooLong(form!.maxLength!)
-                : null,
-            border: const OutlineInputBorder(),
-            suffixIcon: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: loc.passwordPlainText,
-                  isSelected: _revealed,
-                  icon: const Icon(AppIcons.visible),
-                  selectedIcon: const Icon(AppIcons.hidden),
-                  onPressed: () => setState(() => _revealed = !_revealed),
-                ),
-                IconButton(
-                  tooltip: loc.generatePassword,
-                  icon: const Icon(AppIcons.generate),
-                  onPressed: _generate,
-                ),
-              ],
+        SecretTextField(
+          child: TextField(
+            key: const ValueKey('new-password'),
+            controller: _password,
+            contextMenuBuilder: SecretTextField.contextMenu,
+            readOnly: save == null,
+            autofocus: fromPage,
+            obscureText: !_revealed,
+            style: AuthPassTheme.monoStyle,
+            autocorrect: false,
+            enableSuggestions: false,
+            onSubmitted: ready ? (_) => submit() : null,
+            decoration: InputDecoration(
+              labelText: loc.fieldPassword,
+              errorText: tooLong
+                  ? loc.chromeNewLoginTooLong(form!.maxLength!)
+                  : null,
+              border: const OutlineInputBorder(),
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: loc.passwordPlainText,
+                    isSelected: _revealed,
+                    icon: const Icon(AppIcons.visible),
+                    selectedIcon: const Icon(AppIcons.hidden),
+                    onPressed: () => setState(() => _revealed = !_revealed),
+                  ),
+                  IconButton(
+                    tooltip: loc.generatePassword,
+                    icon: const Icon(AppIcons.generate),
+                    onPressed: save == null ? null : _generate,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -764,7 +769,9 @@ class _NewLoginState extends State<NewLogin> {
                 DropdownMenuItem(value: db, child: Text(widget.label(db))),
               ],
             ],
-            onChanged: (value) => setState(() => _database = value!),
+            onChanged: save == null
+                ? null
+                : (value) => setState(() => _database = value!),
           ),
           const SizedBox(height: 12),
         ],

@@ -582,17 +582,17 @@ Future<void> handle(
             .catchError((_) => const <String, Object>{}),
       );
     }
-    if (!delivered && active?.form != null) {
+    if (active?.form != null && (!delivered || active!.cancelled)) {
       // Saving goes on after the website is gone. Nobody would look for a login
       // they never got to use.
       unawaited(
         active!.creating?.then((created) {
-          if (created == null) {
-            return;
+          if (created != null) {
+            demo.tellSavedForForm();
           }
-          demo.tellSavedForForm();
-          // Another request shows it once it ends.
-          if (demo.pending == null) {
+          // A lock during the write withholds the entry. The save itself
+          // sets the notice then. Another request shows it once it ends.
+          if (demo.savedForForm && demo.pending == null) {
             visible.tell();
           }
         }),

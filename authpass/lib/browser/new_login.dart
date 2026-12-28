@@ -59,7 +59,7 @@ class NewLoginForm {
     final maxLength = data['maxLength'];
     if (username is! String? ||
         maxLength is! int? ||
-        (maxLength != null && maxLength < 1)) {
+        (maxLength != null && maxLength < 6)) {
       return null;
     }
     final shown = username?.trim() ?? '';
@@ -96,10 +96,7 @@ Iterable<KdbxEntry> savedLogins(
         (entry) =>
             !entry.isRemovedByMerge &&
             !entry.isInRecycleBin() &&
-            !OpenPasskeys.plain(
-              entry,
-              KdbxKeyCommon.PASSWORD,
-            ).isNullOrEmpty() &&
+            !entry.getString(KdbxKeyCommon.PASSWORD).isNullOrEmpty() &&
             OpenPasskeys.oneLine(
                   OpenPasskeys.plain(entry, KdbxKeyCommon.USER_NAME),
                 ) ==

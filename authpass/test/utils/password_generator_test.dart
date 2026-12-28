@@ -109,6 +109,20 @@ void main() {
       // Fewer words would be easy to guess.
       expect(words.generateForWebsite(maxLength: 12), hasLength(12));
     });
+
+    test('a short field in word mode does not reuse an old PIN recipe', () {
+      const words = PasswordRecipe(
+        isWords: true,
+        length: 5,
+        characterSets: {CharacterSet.numeric},
+      );
+      final password = words.generateForWebsite(maxLength: 12);
+      expect(password, hasLength(12));
+      expect(password, matches(RegExp('[A-Z]')));
+      expect(password, matches(RegExp('[a-z]')));
+      expect(password, matches(RegExp('[0-9]')));
+      expect(password, matches(RegExp('[^a-zA-Z0-9]')));
+    });
   });
 
   group('the stored settings', () {

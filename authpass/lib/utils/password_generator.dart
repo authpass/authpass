@@ -59,6 +59,9 @@ class PasswordRecipe {
       if (words.length <= (maxLength ?? words.length)) {
         return words;
       }
+      // The character settings are inactive in word mode. They might still
+      // describe a short PIN from before the person switched to words.
+      return const PasswordRecipe().generateForWebsite(maxLength: maxLength);
     }
     final sets = [
       for (final set in characterSets) ...[

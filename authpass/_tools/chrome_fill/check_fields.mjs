@@ -39,10 +39,14 @@ const signUps = [
     { username: '', maxLength: 16 }],
   ['a section and mixed case', email + fresh.replace('new-password', 'section-a New-Password'), { username: '' }],
   ['a current password', email + fresh + '<input type="password" autocomplete="current-password">', false],
-  ['a hidden current password', email + fresh + '<input type="password" autocomplete="current-password" hidden>', false],
+  ['a hidden current password', email + fresh +
+    '<input type="password" autocomplete="current-password" style="display:none">', false],
   ['a disabled current password', fresh + '<input type="password" autocomplete="current-password" disabled>', false],
   ['a password without a marker', email + '<input type="password">' + fresh, false],
+  ['a hidden unmarked password', email + '<input style="display:none" type="password">' + fresh, false],
+  ['a hidden confirmation', fresh + fresh.replace('>', ' style="display:none">'), false],
   ['a one-time code', email + fresh + code, false],
+  ['a code in a text area', fresh + '<textarea autocomplete="one-time-code"></textarea>', false],
   ['three passwords', email + fresh + fresh + fresh, false],
   ['no marker at all', email + '<input type="password"><input type="password">', false],
   ['a marker on another field', email + '<input name="company" autocomplete="new-password">' + fresh, false],
@@ -114,6 +118,11 @@ const pages = [
   ['two fields without a telling name', '/', bank('name="dn"><input name="pn"'), 'password'],
   ['a filled user name alone', '/username', `form.elements[0].value = 'sam'`, false],
   ['a filled password', '/', `form.elements[1].value = 'x'`, false],
+  ['a confirmation that Chrome filled but still hides', '/',
+    `form.innerHTML = '${fresh}${fresh}';
+     const confirm = form.elements[1];
+     const matches = confirm.matches;
+     confirm.matches = it => it === ':autofill' || matches.call(confirm, it)`, false],
   // Stand in for fields that Chrome filled in, but still hides.
   ['a password that Chrome filled in beside a name', '/', `form.elements[0].value = 'sam';
     form.elements[1].matches = it => it === ':autofill'`, false],

@@ -152,19 +152,20 @@ function inspectLogin(requested = false) {
     const [{ form }] = marked[0];
     // Also what the page hides or disables. A current password means that an
     // account gets another one, which must not become a second login.
-    const all = [...document.querySelectorAll('input')].filter(field => field.form === form);
+    const all = [...document.querySelectorAll('input, textarea, select')].filter(field => field.form === form);
     if (all.some(f => token(f, 'current-password') || token(f, 'one-time-code'))) return;
-    const shown = all.filter(visible);
-    // Some sites put the marker on other fields, to keep Chrome away from them.
-    const passwords = shown.filter(f => f.type === 'password' || token(f, 'new-password'));
+    // A hidden password may be the current one or a confirmation. Don't save
+    // unless we can fill them all. Chrome can also conceal a filled value.
+    const passwords = all.filter(f => f.type === 'password' || token(f, 'new-password'));
     if (passwords.length > 2 ||
-        !passwords.every(f => f.type === 'password' && token(f, 'new-password') && usable(f))) return;
+        !passwords.every(f => f.type === 'password' && token(f, 'new-password') &&
+          usable(f) && !f.matches(':autofill'))) return;
     const lengths = passwords.map(f => f.maxLength).filter(length => length >= 0);
     const maxLength = lengths.length ? Math.min(...lengths) : undefined;
     // That is a PIN.
     if (maxLength < 6) return;
 
-    const texts = shown.filter(f => ['email', 'text', 'tel'].includes(f.type));
+    const texts = all.filter(f => ['email', 'text', 'tel'].includes(f.type) && visible(f));
     // An email address beside a marked user name is just one more field.
     const named = texts.filter(f => token(f, 'username'));
     const users = named.length ? named : texts.filter(f => token(f, 'email') || usernameHint(f));

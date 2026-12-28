@@ -1188,6 +1188,10 @@ void main() {
       expect(canSave(tester), isFalse);
       final generated = text(tester, password);
       expect(generated, hasLength(20));
+      expect(
+        tester.widget<TextField>(find.byKey(password)).obscureText,
+        isTrue,
+      );
 
       await tester.enterText(find.byKey(username), 'me@example.org');
       await tester.pump();
@@ -1325,7 +1329,9 @@ void main() {
     testWidgets('is not saved without the person, who can try again', (
       tester,
     ) async {
-      await request(tester, {'username': 'me'});
+      await request(tester, {'username': ''});
+      await tester.enterText(find.byKey(username), 'me');
+      await tester.pump();
       final generated = text(tester, password);
       final check = Completer<bool>();
       checks = [check];
@@ -1333,17 +1339,24 @@ void main() {
       await settle(tester, () => reasons.isNotEmpty);
       await tester.pump();
       expect(demo.writing, isFalse);
+      expect(tester.widget<TextField>(find.byKey(username)).readOnly, isTrue);
+      expect(tester.widget<TextField>(find.byKey(password)).readOnly, isTrue);
+      final generate = find.widgetWithIcon(IconButton, AppIcons.generate);
+      expect(tester.widget<IconButton>(generate).onPressed, isNull);
       final cancel = find.widgetWithText(TextButton, loc.cancel);
       expect(tester.widget<TextButton>(cancel).onPressed, isNotNull);
       check.complete(false);
       await settle(tester, () => canSave(tester));
       expect(find.text(loc.chromeFailed), findsOneWidget);
+      expect(tester.widget<TextField>(find.byKey(username)).readOnly, isFalse);
+      expect(tester.widget<TextField>(find.byKey(password)).readOnly, isFalse);
+      expect(tester.widget<IconButton>(generate).onPressed, isNotNull);
       expect(saved('me'), isEmpty);
       expect(file.isDirty, isFalse);
       expect(text(tester, password), generated);
       await tester.tap(save);
       await settle(tester, () => finished);
-      expect(answer, {'password': generated});
+      expect(answer, {'username': 'me', 'password': generated});
       expect(reasons, hasLength(2));
     });
 
@@ -1406,6 +1419,25 @@ void main() {
       expect(demo.savedForForm, isFalse);
       expect(visible.value, isFalse);
       tester.binding.handleAppLifecycleStateChanged(.resumed);
+    });
+
+    testWidgets('shows the notice if Chrome locks during a save', (
+      tester,
+    ) async {
+      await request(tester, {'username': 'me'});
+      final gate = Completer<void>();
+      files.gate = gate.future;
+      await tester.tap(save);
+      await settle(tester, () => demo.writing);
+      demo.lock();
+      await settle(tester, () => finished);
+      expect(answer, isNull);
+      expect(demo.savedForForm, isFalse);
+      gate.complete();
+      await settle(tester, () => !demo.writing);
+      expect(saved('me'), hasLength(1));
+      expect(demo.savedForForm, isTrue);
+      expect(visible.value, isTrue);
     });
 
     testWidgets('that ended the session with its save is mentioned', (
