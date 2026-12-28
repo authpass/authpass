@@ -189,6 +189,10 @@ abstract class GoogleDriveChosenProvider<CLIENT extends Client>
       _requireChosen(() => super.loadEntity(file));
 
   @override
+  Future<String?> loadVersion(Map<String, String?> fileInfo) =>
+      _requireChosen(() => super.loadVersion(fileInfo));
+
+  @override
   Future<Map<String, dynamic>> saveEntity(
     CloudStorageEntity file,
     Uint8List bytes,

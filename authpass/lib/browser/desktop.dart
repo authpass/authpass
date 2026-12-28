@@ -105,6 +105,7 @@ Future<void> _listen(
       void update() => connected.value = demo.isPaired;
       demo.addListener(update);
       update();
+      bloc.holdChangesWhile(() => demo.isAnswering);
       showRequests(demo, navigator, visible);
       files.watch(
         onFiles: demo.filesChanged,

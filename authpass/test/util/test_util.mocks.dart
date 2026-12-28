@@ -684,6 +684,24 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i17.Future<_i6.OfflineLoadResult>);
 
   @override
+  _i20.VoidCallback holdChangesWhile(bool Function()? isBusy) =>
+      (super.noSuchMethod(
+            Invocation.method(#holdChangesWhile, [isBusy]),
+            returnValue: () {},
+          )
+          as _i20.VoidCallback);
+
+  @override
+  _i17.Future<_i6.LoadedChange> loadChange(_i13.FileSource? source) =>
+      (super.noSuchMethod(
+            Invocation.method(#loadChange, [source]),
+            returnValue: _i17.Future<_i6.LoadedChange>.value(
+              _i6.LoadedChange.none,
+            ),
+          )
+          as _i17.Future<_i6.LoadedChange>);
+
+  @override
   _i17.Future<void> continueLoadInBackground(
     _i17.StreamIterator<_i6.OpenFileResult>? openIt, {
     required String? debugName,
@@ -1117,9 +1135,12 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
   );
 
   @override
-  _i17.Stream<_i6.ReloadStatus> reload(_i6.KdbxOpenedFile? file) =>
+  _i17.Stream<_i6.ReloadStatus> reload(
+    _i6.KdbxOpenedFile? file, {
+    ({_i14.FileContent accepted, _i14.FileContent origin})? downloaded,
+  }) =>
       (super.noSuchMethod(
-            Invocation.method(#reload, [file]),
+            Invocation.method(#reload, [file], {#downloaded: downloaded}),
             returnValue: _i17.Stream<_i6.ReloadStatus>.empty(),
           )
           as _i17.Stream<_i6.ReloadStatus>);

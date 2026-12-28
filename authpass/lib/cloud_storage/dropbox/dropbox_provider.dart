@@ -43,6 +43,8 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient>
       'https://api.dropboxapi.com/2/files/search_v2'; // NON-NLS
   static const _dropboxApiUrlList =
       'https://api.dropboxapi.com/2/files/list_folder'; // NON-NLS
+  static const _dropboxApiUrlMetadata =
+      'https://api.dropboxapi.com/2/files/get_metadata'; // NON-NLS
   static const _dropboxApiUrlDownload =
       'https://content.dropboxapi.com/2/files/download'; // NON-NLS
   static const _dropboxApiUrlUpload =
@@ -269,6 +271,41 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient>
       _METADATA_KEY_DROPBOX_DATA: fileMetadataJson,
     });
   }
+
+  @override
+  Future<String?> loadVersion(Map<String, String?> fileInfo) async {
+    final entity = CloudStorageEntity.fromSimpleFileInfo(fileInfo);
+    final response = await signedIn(
+      (client) => client.post(
+        Uri.parse(_dropboxApiUrlMetadata),
+        headers: {
+          HttpHeaders.contentTypeHeader: ContentType.json.toString(),
+        },
+        body: json.encode(<String, String>{_apiArgPath: entity.id}),
+      ),
+    );
+    if (isServerErrorStatus(response.statusCode)) {
+      throw StorageServerException(response.statusCode);
+    }
+    if (response.statusCode ~/ 100 != 2) {
+      throw LoadFileException(
+        'Unable to load the version from Dropbox. '
+        'Unexpected error code ${response.statusCode}',
+      );
+    }
+    return FileMetadata.fromJson(
+      json.decode(response.body) as Map<String, dynamic>,
+    ).rev;
+  }
+
+  @override
+  String? versionOf(FileContent content) =>
+      switch (content.metadata?[_METADATA_KEY_DROPBOX_DATA]) {
+        final Map<String, dynamic> metadata => FileMetadata.fromJson(
+          metadata,
+        ).rev,
+        _ => null,
+      };
 
   @override
   Future<Map<String, dynamic>> saveEntity(
