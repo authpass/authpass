@@ -2,7 +2,7 @@
 # out of the binary. This describes the build, even if it is promoted later.
 case "${GITHUB_REF:-}" in
     refs/heads/stable|refs/heads/macos-stable) analytics_track=stable ;;
-    refs/heads/beta) analytics_track=beta ;;
+    refs/tags/v*-beta.*) analytics_track=beta ;;
     refs/heads/main) analytics_track=development ;;
     *) analytics_track=unknown ;;
 esac

@@ -44,7 +44,8 @@ distribution. The `system-observe` plug would allow it, but also much more.
 
 The release scripts source `authpass/_tools/analytics-flags.sh`. Branches
 outside the short allowlist and local builds without a ref use unknown.
-The track describes the build branch. An artifact can be promoted later.
+The track describes the build branch, or `beta` for a tag like `v1.2.3-beta.4`.
+An artifact can be promoted later.
 A sandbox iOS receipt is labelled ios-sandbox and can include TestFlight.
 The Mac ZIP and store package reuse one archive. Linux archives and Debian
 packages also share a build. Recognized Snap and Flatpak environments have
