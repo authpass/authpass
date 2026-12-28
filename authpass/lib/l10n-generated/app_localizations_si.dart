@@ -3592,8 +3592,19 @@ class AppLocalizationsSi extends AppLocalizations {
   String get mailSignOutTitle => 'Sign out of AuthPass Cloud?';
 
   @override
-  String get mailSignOutBody =>
-      'Your mail and vaults stay in AuthPass Cloud. To read your mail, or to open and save those vaults on this device, you have to sign in again with a link sent by email.';
+  String get cloudSignOutVaults =>
+      'Vaults you opened on this device still open. Changes can’t be saved until you sign in again.';
+
+  @override
+  String cloudSignOutMail(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mail to your $count AuthPass addresses keeps arriving.',
+      one: 'Mail to your AuthPass address keeps arriving.',
+    );
+    return '$_temp0 You see it when you are signed in.';
+  }
 
   @override
   String get errorWhileSavingTitle => 'Error while saving';
@@ -5798,6 +5809,51 @@ class AppLocalizationsSi extends AppLocalizations {
   @override
   String get cloudVaultsFailed =>
       'AuthPass Cloud doesn’t answer the way it should. Try again in a few minutes.';
+
+  @override
+  String get cloudAccountSignIn => 'Sign in';
+
+  @override
+  String get cloudAccountSignedIn => 'Signed in';
+
+  @override
+  String get cloudAccountAbout =>
+      'Keep your vault in AuthPass Cloud and open it on all your devices. You also get mail addresses for websites.';
+
+  @override
+  String get cloudAccountNoVault => 'No vault in AuthPass Cloud';
+
+  @override
+  String get cloudAccountVaultsFailed => 'Your vaults didn’t load';
+
+  @override
+  String cloudAccountAddresses(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mail addresses',
+      one: '1 mail address',
+      zero: 'No mail address yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String cloudAccountNewMail(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new mails',
+      one: '1 new mail',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get cloudAccountDelete => 'Delete the account';
+
+  @override
+  String get cloudAccountDeleteHow => 'On a page in your browser';
 
   @override
   String get placeSaving => 'Your vault is on its way';

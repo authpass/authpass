@@ -1,0 +1,271 @@
+import 'dart:async';
+
+import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/authpass_cloud_bloc.dart';
+import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
+import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/ui/navigation/vault_actions.dart';
+import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
+import 'package:authpass/ui/screens/cloud/cloud_vault.dart';
+import 'package:authpass/ui/screens/mail/mail_actions.dart';
+import 'package:authpass/ui/screens/mail/mail_overview.dart';
+import 'package:authpass/ui/screens/select_file_screen.dart';
+import 'package:authpass/ui/widgets/cloud_address.dart';
+import 'package:authpass/ui/widgets/setup_scaffold.dart';
+import 'package:authpass/utils/constants.dart';
+import 'package:authpass/utils/dialog_utils.dart';
+import 'package:collection/collection.dart';
+import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+final _logger = Logger('cloud_account_settings');
+
+/// The account at AuthPass Cloud: its address, vaults and mail, signing out and
+/// deleting it.
+class CloudAccountSettings extends StatefulWidget {
+  const CloudAccountSettings({
+    super.key,
+    required this.onVaultSelected,
+    this.onMail,
+  });
+
+  /// Leads to the page about a vault which is open.
+  final ValueChanged<FileSource> onVaultSelected;
+
+  /// Leads to the mail. Null if there is no way from here.
+  final VoidCallback? onMail;
+
+  @override
+  State<CloudAccountSettings> createState() => _CloudAccountSettingsState();
+}
+
+class _CloudAccountSettingsState extends State<CloudAccountSettings> {
+  late AuthPassCloudBloc _bloc;
+  Stream<CloudStatus?>? _status;
+  bool _isSignedIn = false;
+
+  /// Null while they load, or if that failed.
+  List<CloudVault>? _vaults;
+  Object? _error;
+
+  /// Counts up, so that only the last answer counts, and none after signing
+  /// out.
+  int _loads = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _bloc = context.watch<AuthPassCloudBloc>();
+    final isSignedIn = _bloc.tokenStatus == TokenStatus.confirmed;
+    if (isSignedIn == _isSignedIn) {
+      return;
+    }
+    _isSignedIn = isSignedIn;
+    _loads++;
+    _vaults = null;
+    _error = null;
+    _status = isSignedIn ? _bloc.cloudStatus : null;
+    if (isSignedIn) {
+      unawaited(_load());
+    }
+  }
+
+  Future<void> _load() async {
+    final load = ++_loads;
+    final provider = context
+        .read<CloudStorageBloc>()
+        .availableCloudStorage
+        .whereType<AuthPassCloudProvider>()
+        .firstOrNull;
+    if (provider == null) {
+      return;
+    }
+    try {
+      final files = await provider.listVaults();
+      if (mounted && load == _loads) {
+        final appData = context.read<AppData>();
+        setState(() {
+          _vaults = [
+            for (final file in files) ...[
+              CloudVault(provider, file, appData),
+            ],
+          ];
+        });
+      }
+    } catch (error) {
+      // Without details, which can have the answer of the server.
+      _logger.info('Unable to list the vaults. ${error.runtimeType}');
+      if (!mounted || load != _loads) {
+        return;
+      }
+      setState(() => _error = error);
+      if (error is CloudSignInRequiredException) {
+        await _forgetSignIn();
+      }
+    }
+  }
+
+  /// The server doesn't accept it any more.
+  Future<void> _forgetSignIn() async {
+    try {
+      await _bloc.clearToken();
+    } catch (error) {
+      _logger.warning('Unable to forget the sign-in. ${error.runtimeType}');
+    }
+  }
+
+  void _loadAgain() {
+    setState(() => _error = null);
+    unawaited(_load());
+  }
+
+  Future<void> _open(CloudVault vault) async {
+    final open = context.read<OpenedKdbxFiles>().values.firstWhereOrNull(
+      (opened) => opened.fileSource == vault.source,
+    );
+    if (open != null) {
+      widget.onVaultSelected(open.fileSource);
+      return;
+    }
+    if (!await confirmLeavingEdit(context) || !mounted) {
+      return;
+    }
+    await Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push(CredentialsScreen.route(vault.source));
+  }
+
+  Future<void> _delete() => DialogUtils.openUri(
+    Uri.parse(
+      _bloc.featureFlags.authpassCloudUri!,
+    ).resolve('user/delete'), // NON-NLS
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    if (!_isSignedIn) {
+      return _signedOut(loc);
+    }
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        CloudAddressBuilder(
+          builder: (context, address) => ListTile(
+            leading: const Icon(AppIcons.user),
+            title: Text(address ?? AppConstants.authPassCloud),
+            subtitle: Text(loc.cloudAccountSignedIn),
+          ),
+        ),
+        const Divider(),
+        ..._vaultTiles(loc),
+        MailBuilder(
+          builder: (context, overview) => StreamBuilder(
+            stream: _status,
+            builder: (context, status) {
+              final addresses = overview.addresses;
+              final unread = status.data?.messagesUnread ?? 0;
+              return ListTile(
+                leading: const Icon(AppIcons.email),
+                title: Text(
+                  addresses == null
+                      ? loc.navMail
+                      : loc.cloudAccountAddresses(addresses.length),
+                ),
+                subtitle: unread == 0
+                    ? null
+                    : Text(loc.cloudAccountNewMail(unread)),
+                onTap: widget.onMail,
+              );
+            },
+          ),
+        ),
+        const Divider(),
+        ListTile(
+          leading: const Icon(AppIcons.signOut),
+          title: Text(loc.mailSignOut),
+          onTap: () => signOutOfCloud(context),
+        ),
+        ListTile(
+          leading: Icon(AppIcons.delete, color: colors.error),
+          title: Text(loc.cloudAccountDelete),
+          titleTextStyle: Theme.of(
+            context,
+          ).textTheme.bodyLarge?.copyWith(color: colors.error),
+          subtitle: Text(loc.cloudAccountDeleteHow),
+          onTap: _delete,
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _vaultTiles(AppLocalizations loc) {
+    final vaults = _vaults;
+    if (_error case final error?) {
+      return [
+        ListTile(
+          leading: const Icon(AppIcons.refresh),
+          title: Text(
+            error is StorageUnreachableException
+                ? loc.noConnectionTitle
+                : loc.cloudAccountVaultsFailed,
+          ),
+          subtitle: Text(loc.placeTryAgain),
+          onTap: _loadAgain,
+        ),
+      ];
+    }
+    if (vaults == null) {
+      return [
+        ListTile(
+          leading: const SizedBox.square(
+            dimension: 24,
+            child: CircularProgressIndicator(strokeWidth: 3),
+          ),
+          title: Text(loc.cloudVaultsLoading),
+        ),
+      ];
+    }
+    return [
+      if (vaults.isEmpty) ...[
+        ListTile(
+          leading: const Icon(AppIcons.file),
+          title: Text(loc.cloudAccountNoVault),
+        ),
+      ],
+      for (final vault in vaults) ...[
+        ListTile(
+          leading: const Icon(AppIcons.file),
+          title: Text(vault.source.displayName),
+          subtitle: Text(vault.changed(context)),
+          onTap: () => _open(vault),
+        ),
+      ],
+    ];
+  }
+
+  Widget _signedOut(AppLocalizations loc) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(loc.cloudAccountAbout),
+        const SizedBox(height: 20),
+        SetupButton(
+          label: loc.cloudAccountSignIn,
+          onPressed: () => Navigator.of(
+            context,
+            rootNavigator: true,
+          ).push(AuthPassCloudAuthScreen.route()),
+        ),
+      ],
+    ),
+  );
+}

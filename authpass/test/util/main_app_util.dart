@@ -71,7 +71,11 @@ class FakeMailCloud extends Fake
     with ChangeNotifier
     implements AuthPassCloudBloc {
   FakeMailCloud({bool available = false, bool signedIn = false})
-    : featureFlags = FeatureFlags((b) => b.authpassCloud = available),
+    : featureFlags = FeatureFlags(
+        (b) => b
+          ..authpassCloud = available
+          ..authpassCloudUri = 'https://cloud.example.com/',
+      ),
       _signedIn = signedIn;
 
   @override
@@ -90,6 +94,9 @@ class FakeMailCloud extends Fake
     }
     signedIn = false;
   }
+
+  @override
+  Future<String?> loadAccountEmail() async => 'alex@example.com';
 
   @override
   TokenStatus get tokenStatus =>

@@ -363,7 +363,7 @@ class _MailListState extends State<_MailList> {
               ),
             ),
             PopupMenuItem(
-              value: () => signOutOfMail(context),
+              value: () => signOutOfCloud(context),
               child: ListTile(
                 leading: const Icon(AppIcons.signOut),
                 title: Text(loc.mailSignOut),
