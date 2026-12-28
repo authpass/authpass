@@ -1,16 +1,18 @@
-# Can AuthPass provide passkeys on Windows?
+# Passkeys on Windows
 
-A probe, not a part of AuthPass. It registers as a passkey provider with
-`WebAuthNPluginAddAuthenticator`, asks Windows to start it, stores a made-up
-passkey name in the list for browsers and removes everything again. It never
-answers a real request.
+The package in the Microsoft Store provides passkeys to Windows 11, see
+[passkeys.md](../../../../docs/autofill/passkeys.md).
 
-`run.ps1` does that three times: as a plain program, in an MSIX package as in the
-Microsoft Store, and with a small identity package beside a normal installation.
+- `manifest.dart` adds the entry with which Windows starts AuthPass to the
+  manifest of the package. `_tools/release.sh` calls it.
+- `check.ps1` tests this on Windows 11. `provider_test.cpp` checks the rules of
+  `windows/runner/passkey_provider.cpp` with made-up keys. Then it installs the
+  package, and `client.cpp` calls it from outside. The workflow "windows
+  passkeys" runs it.
 
-Use it only on a disposable machine, as it trusts a certificate made on the spot.
-The workflow "windows passkey probe" runs it on GitHub's Windows 11 for ARM.
-Windows Server 2025 has the functions, but refuses with `E_NOTIMPL`. The workflow gets the [headers](https://github.com/microsoft/webauthn) from Microsoft (MIT).
+Use `check.ps1` only on a disposable machine, as it trusts a certificate made on
+the spot. It has to be Windows 11, because Windows Server 2025 has the functions
+but refuses with `E_NOTIMPL`.
 
-It can't show whether the switch in the settings of Windows appears, or whether
-browsers offer AuthPass. That needs Windows 11, Windows Hello and a person.
+It can't show the settings of Windows, a browser or Windows Hello. That needs
+Windows 11 with a PIN and a person.

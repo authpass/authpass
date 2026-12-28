@@ -551,6 +551,10 @@ class KdbxBloc {
       AutofillMirror(appGroupIdentifier: env.autofillAppGroupIdentifier);
   final AutofillMirror? _autofillMirrorOverride;
   late final autofillIdentities = AutofillIdentities();
+
+  /// Set on Windows. Called when the open vaults changed what AutoFill can
+  /// offer, but not when they were only locked.
+  Future<void> Function()? onAutofillChanged;
   // Keep the derived key with the exact bytes it opens. The in-memory KDBX
   // header can already describe a later save when the app mirrors these bytes.
   final _autofillKeys = Expando<TransformedKeyCredentials>();
@@ -2497,6 +2501,7 @@ class KdbxBloc {
   /// missing plugin would get through it as well.
   Future<void> _publishAutofillIdentities() async {
     try {
+      await onAutofillChanged?.call();
       final mirrored = (await autofillMirror.readManifest()).entries
           .map((e) => e.fileUuid)
           .toSet();
@@ -3051,6 +3056,7 @@ class KdbxBloc {
       final revoked = await autofillMirror.clear();
       await quickUnlockStorage.updateQuickUnlockFile({});
       await autofillIdentities.publish({});
+      await onAutofillChanged?.call();
       if (!revoked) {
         final manifest = await autofillMirror.readManifest();
         await _reportAutofillCopiesLeft({

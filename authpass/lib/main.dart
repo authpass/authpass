@@ -6,6 +6,7 @@ import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/autofill/engine_probe.dart';
 import 'package:authpass/autofill/mac_passkeys.dart';
 import 'package:authpass/autofill/waiting_passkeys.dart';
+import 'package:authpass/autofill/windows_passkeys.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -35,6 +36,7 @@ import 'package:authpass/ui/widgets/platform_menu_bar.dart';
 import 'package:authpass/ui/widgets/sane_view_insets.dart';
 import 'package:authpass/ui/widgets/savefile/save_csv_export.dart';
 import 'package:authpass/ui/widgets/utils/old_material_bridge.dart';
+import 'package:authpass/ui/widgets/windows_passkey_layer.dart';
 import 'package:authpass/utils/cache_manager.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/diac_utils.dart';
@@ -360,6 +362,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   AndroidEngineProbe? _engineProbe;
   AndroidPopupSession? _popup;
   MacPasskeys? _macPasskeys;
+  WindowsPasskeys? _windowsPasskeys;
   late final _waitingPasskeys = WaitingPasskeys(
     _deps.kdbxBloc,
     onProblem: _newPasskeyProblem,
@@ -373,6 +376,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
   void dispose() {
     _popup?.dispose();
     _macPasskeys?.dispose();
+    _windowsPasskeys?.dispose();
     _waitingPasskeys.dispose();
     _engineProbe?.dispose();
     _lifecycleListener.dispose();
@@ -446,12 +450,18 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
       final passkeys = _macPasskeys = MacPasskeys(_deps.kdbxBloc);
       unawaited(passkeys.start());
     }
+    if (AuthPassPlatform.isWindows) {
+      final passkeys = _windowsPasskeys = WindowsPasskeys(_deps.kdbxBloc);
+      _deps.kdbxBloc.onAutofillChanged = passkeys.publish;
+      unawaited(passkeys.start());
+    }
     unawaited(_deps.kdbxBloc.refreshAutofill());
     _waitingPasskeys.start();
     _lifecycleListener = AppLifecycleListener(
       onResume: () {
         unawaited(_deps.kdbxBloc.refreshAutofill());
         unawaited(_macPasskeys?.listen());
+        unawaited(_windowsPasskeys?.refresh());
         unawaited(_waitingPasskeys.resume());
         unawaited(_deps.analytics.collectAutofillOutcomes());
       },
@@ -626,6 +636,7 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
           value: _deps.kdbxBloc.openedFilesChanged,
           initialData: _deps.kdbxBloc.openedFilesChanged.value,
         ),
+        ListenableProvider<WindowsPasskeys?>.value(value: _windowsPasskeys),
       ],
       child: MaterialApp(
         navigatorObservers: [AnalyticsNavigatorObserver(_deps.analytics)],
@@ -658,6 +669,11 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
                     ? AndroidVaultLock(
                         key: _vaultLock,
                         navigatorKey: widget.navigatorKey,
+                        child: child ?? const SizedBox.shrink(),
+                      )
+                    : _windowsPasskeys != null
+                    ? WindowsPasskeyLayer(
+                        passkeys: _windowsPasskeys!,
                         child: child ?? const SizedBox.shrink(),
                       )
                     : child ?? Container(),
