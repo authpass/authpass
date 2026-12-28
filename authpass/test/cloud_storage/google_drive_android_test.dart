@@ -83,6 +83,8 @@ void main() {
         return response;
       }
       switch (request.url.path) {
+        case '/generate_204':
+          return http.Response('', 204);
         case '/drive/v3/about':
           return _json({
             'user': {'emailAddress': 'someone@example.com'},
@@ -292,6 +294,7 @@ void main() {
         throwsA(isA<StorageSignInRequiredException>()),
       );
       // Only asked whether Google can be reached.
+      expect(requests.single.url.path, '/generate_204');
       expect(authorization(requests.single), isNull);
       expect(provider.isAuthenticated, isFalse);
       expect(helper.credentials, isEmpty);
@@ -310,6 +313,19 @@ void main() {
       token = () => 'token';
       driveResponse = null;
       expect((await withGoogle(provider.list)).results, hasLength(1));
+    });
+
+    test('stays signed in if something else answers for Google', () async {
+      token = () => throw PlatformException(code: 'access_required');
+      for (final status in [200, 403]) {
+        driveResponse = (_) => http.Response('Please sign in here', status);
+        await expectLater(
+          withGoogle(provider.list),
+          throwsA(predicate(isConnectionError)),
+        );
+        expect(provider.isAuthenticated, isTrue);
+        expect(helper.credentials, isNotEmpty);
+      }
     });
 
     test('asks again if the connection just came back', () async {

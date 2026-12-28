@@ -5,6 +5,7 @@ import 'dart:io' show HttpHeaders, HttpStatus;
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/google_drive/google_authorization.dart';
 import 'package:authpass/cloud_storage/google_drive/google_drive_chosen_provider.dart';
+import 'package:authpass/utils/connection_error.dart';
 import 'package:http/http.dart';
 import 'package:logging/logging.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
@@ -128,7 +129,7 @@ class _GooglePlayClient extends BaseClient {
   /// An empty page on the server which also has the vaults.
   @NonNls
   static final _reachable = Uri.https('www.googleapis.com', '/generate_204');
-  static const _reachTimeout = Duration(seconds: 15);
+  static const _reachTimeout = Duration(seconds: 5);
 
   final GoogleAuthorization authorization;
   final String? account;
@@ -177,10 +178,14 @@ class _GooglePlayClient extends BaseClient {
     return await authorization.token(account);
   }
 
-  /// Throws if there is no connection to Google. Any answer will do.
+  /// Throws if there is no connection to Google. A page of a firewall or of a
+  /// wireless network has another status.
   Future<void> _reachGoogle() async {
     final response = await _inner.get(_reachable).timeout(_reachTimeout);
-    _logger.fine('Google can be reached (${response.statusCode}).');
+    if (response.statusCode != HttpStatus.noContent) {
+      _logger.info('Something else answers (${response.statusCode}).');
+      throw const NoConnectionException();
+    }
   }
 
   void _forgetToken(Future<String> token) {
