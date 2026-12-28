@@ -87,6 +87,7 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
 
   /// The last one, which this page shows.
   SecondPlaceSave? _saving;
+  bool _isGone = false;
   bool _wasOldFileDeleted = false;
   bool _deletingFailed = false;
 
@@ -103,8 +104,16 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
 
   @override
   void dispose() {
-    _saving?.pages--;
+    _stopShowing();
     super.dispose();
+  }
+
+  /// Already when the page starts to go away, as nobody reads it then.
+  void _stopShowing() {
+    if (!_isGone) {
+      _isGone = true;
+      _saving?.pages--;
+    }
   }
 
   KdbxFile get _kdbxFile => widget.progress.vault.kdbxFile;
@@ -120,9 +129,12 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
   /// The system can close AuthPass while somebody reads their email.
   _Page _firstPage() {
     if (_kdbxBloc.secondPlaceSaves[_kdbxFile] case final saving?) {
-      // Somebody left while it was running.
-      _follow(saving);
-      return _Page.saving;
+      if (!_isOutdated(saving)) {
+        // Somebody left while it was running.
+        _follow(saving);
+        return _Page.saving;
+      }
+      _kdbxBloc.secondPlaceSaves[_kdbxFile] = null;
     }
     if (_cloud == null || widget.start == SecondPlaceStart.others) {
       return _Page.others;
@@ -145,6 +157,16 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
     }
     return _Page.signIn;
   }
+
+  /// Whether something else happened since nobody looked at how it ended.
+  bool _isOutdated(SecondPlaceSave saving) => switch (saving.result) {
+    // Back on this device only.
+    SecondPlaceOutcome.saved => SetupProgress.isOnlyHere(_vault.fileSource),
+    // Signed in for something else, which must not move the vault.
+    SecondPlaceOutcome.signInRequired =>
+      _cloudBloc.tokenStatus == TokenStatus.confirmed,
+    SecondPlaceOutcome.failed || null => false,
+  };
 
   /// So that whoever gives up signing in can choose another place.
   void _addOffer() {
@@ -302,8 +324,16 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
     final messenger = ScaffoldMessenger.maybeOf(context);
     final navigator = Navigator.of(context);
     final loc = AppLocalizations.of(context);
+    if (_kdbxBloc.secondPlaceSaves[_kdbxFile] case final other?) {
+      // Tapped twice, or started on another page.
+      if (_saving != other) {
+        _show(_Page.saving, canGoBack: false);
+        await _follow(other);
+      }
+      return;
+    }
     final saving = SecondPlaceSave(save: save, place: place);
-    saving.outcome = _run(saving);
+    saving.outcome = _run(saving).then((outcome) => saving.result = outcome);
     _kdbxBloc.secondPlaceSaves[_kdbxFile] = saving;
     _show(_Page.saving, canGoBack: false);
     await _follow(saving);
@@ -343,11 +373,13 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
 
   /// Shows how [saving] ends.
   Future<void> _follow(SecondPlaceSave saving) async {
-    _saving?.pages--;
+    if (!_isGone) {
+      _saving?.pages--;
+      saving.pages++;
+    }
     _saving = saving;
-    saving.pages++;
     final outcome = await saving.outcome;
-    if (!mounted) {
+    if (_isGone || _saving != saving) {
       return;
     }
     _kdbxBloc.secondPlaceSaves[_kdbxFile] = null;
@@ -462,6 +494,9 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
         // The first page can be one of these. "Later" also leaves the offer.
         if (didPop && _page != _Page.offer) {
           _countBack();
+        }
+        if (didPop) {
+          _stopShowing();
         }
       },
       child: BackStep(

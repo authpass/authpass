@@ -148,6 +148,19 @@ class _Storage extends Fake implements AuthPassCloudProvider {
   }
 
   @override
+  bool refusesOutdatedWrite(Map<String, dynamic>? metadata) => true;
+
+  @override
+  Future<Map<String, dynamic>> saveFile(
+    Map<String, String?> fileInfo,
+    Uint8List bytes,
+    Map<String, dynamic>? previousMetadata,
+  ) async {
+    stored = bytes;
+    return {'version': '1'};
+  }
+
+  @override
   Future<FileContent> loadFile(Map<String, String?> fileInfo) async =>
       error == null
       ? FileContent(stored!, {'version': '1'})
@@ -661,6 +674,16 @@ void main() {
       });
     });
 
+    testWidgets('stays if something was written to it since', (tester) async {
+      await atTime(() async {
+        await moveToCloud(tester);
+        local.writeAsBytesSync([1, 2, 3]);
+        await tapText(tester, loc.placeOldRemove);
+        await waitFor(tester, find.text(loc.placeOldFailed('AuthPass Cloud')));
+        expect(local.existsSync(), isTrue);
+      });
+    });
+
     testWidgets('stays where somebody chose to have it', (tester) async {
       await atTime(() async {
         await moveToCloud(tester, inOwnFolder: false);
@@ -1015,6 +1038,132 @@ void main() {
         await tester.binding.handlePopRoute();
         await move(tester);
         expect(find.text(loc.placeOther), findsOneWidget);
+      });
+    });
+
+    testWidgets('a login added meanwhile gets there, too', (tester) async {
+      await atTime(() async {
+        await leave(tester);
+        for (var i = 0; i < 500 && storage.saves == 0; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+        expect(storage.saves, 1);
+        final before = local.readAsBytesSync();
+        final file = bloc.openedFiles.values.single.kdbxFile;
+        file.body.rootGroup.addEntry(
+          KdbxEntry.create(file, file.body.rootGroup)
+            ..setString(KdbxKeyCommon.TITLE, PlainValue('Florist')),
+        );
+        var isSaved = false;
+        unawaited(bloc.saveFile(file).then((_) => isSaved = true));
+        await move(tester);
+        expect(isSaved, isFalse);
+        gate.complete();
+        await waitFor(tester, find.text(loc.placeShow));
+        for (var i = 0; i < 500 && !isSaved; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+        expect(isSaved, isTrue);
+        expect(file.isDirty, isFalse);
+        expect(local.readAsBytesSync(), before);
+        final stored = await tester.runAsync(
+          () => KdbxFormat().read(storage.stored!, kdbx3FixtureCredentials()),
+        );
+        expect(
+          stored!.body.rootGroup.getAllEntries().map((entry) => entry.label),
+          unorderedEquals(['Bakery', 'Florist']),
+        );
+      });
+    });
+
+    testWidgets('it says so even while the page still goes away', (
+      tester,
+    ) async {
+      await atTime(() async {
+        account.tokenStatus = TokenStatus.confirmed;
+        final gate = storage.gate = Completer<void>();
+        await show(tester);
+        await tapText(tester, loc.setupPlaceAction);
+        await tapText(tester, loc.placeUseCloud);
+        storage.error = StateError('offline');
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        expect(find.byType(SecondPlaceScreen), findsOneWidget);
+        gate.complete();
+        // Not enough for the page to be gone.
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(find.byType(SecondPlaceScreen), findsOneWidget);
+        await move(tester);
+        expect(find.byType(SecondPlaceScreen), findsNothing);
+        await waitFor(tester, find.text(loc.placeFailedMessage));
+      });
+    });
+
+    testWidgets('signing in for something else later doesn’t save', (
+      tester,
+    ) async {
+      await atTime(() async {
+        await leave(tester);
+        storage.error = CloudSignInRequiredException();
+        gate.complete();
+        await waitFor(tester, find.text(loc.placeFailedMessage));
+        storage.error = null;
+        account.tokenStatus = TokenStatus.confirmed;
+        await tapText(tester, loc.setupPlaceAction);
+        expect(find.text(loc.placeUseCloud), findsOneWidget);
+        expect(storage.saves, 1);
+      });
+    });
+
+    testWidgets('an old success is forgotten once it is only here again', (
+      tester,
+    ) async {
+      await atTime(() async {
+        await leave(tester);
+        gate.complete();
+        await waitFor(tester, find.text(loc.placeShow));
+        await tester.runAsync(
+          () => bloc.saveAs(
+            bloc.openedFiles.values.single,
+            FileSourceLocal(
+              fs.file('${documents.path}/Again.kdbx'),
+              uuid: 'again',
+              databaseName: 'Personal',
+            ),
+          ),
+        );
+        // The message is gone after a while.
+        await tester.pump(const Duration(seconds: 9));
+        await move(tester);
+        await tapText(tester, loc.setupPlaceAction);
+        expect(find.text(loc.placeTitle(device)), findsOneWidget);
+      });
+    });
+
+    testWidgets('two taps on “Try again” save once', (tester) async {
+      await atTime(() async {
+        account.tokenStatus = TokenStatus.confirmed;
+        storage.error = StateError('offline');
+        await show(tester);
+        await tapText(tester, loc.setupPlaceAction);
+        await tapText(tester, loc.placeUseCloud);
+        await waitFor(tester, find.text(loc.placeFailedTitle));
+        storage.error = null;
+        final again = find.text(loc.placeTryAgain);
+        await tester.tap(again);
+        await tester.tap(again);
+        await waitFor(tester, find.text(loc.placeCompleteTitle));
+        expect(storage.saves, 2);
+        expect(find.text(loc.placeShow), findsNothing);
       });
     });
 

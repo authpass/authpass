@@ -17,6 +17,9 @@ class SecondPlaceSave {
   /// Never fails.
   late final Future<SecondPlaceOutcome> outcome;
 
+  /// The [outcome], or null while it is still saving.
+  SecondPlaceOutcome? result;
+
   /// The file from which the vault moved away, if AuthPass can delete it. Known
   /// once [outcome] is.
   FileSourceLocal? oldFile;
