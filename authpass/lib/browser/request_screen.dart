@@ -31,8 +31,11 @@ class PreviewVisibility extends ValueNotifier<bool> {
   /// Another screen covered the request, or closed it.
   bool _left = false;
 
+  AppLifecycleListener? _lifecycle;
+
   @override
   void dispose() {
+    _lifecycle?.dispose();
     switchFocus.dispose();
     backFocus.dispose();
     super.dispose();
@@ -101,6 +104,21 @@ void showRequests(
     }
     route = null;
   }
+
+  // The settings can also open while Chrome covers AuthPass. What they tell
+  // about the last passkey only counts as read once AuthPass is in front, and
+  // no request is about to replace them.
+  void read() {
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (visible.value && !demo.busy && (state ?? .resumed) == .resumed) {
+      demo.passkeyNoticeSeen();
+    }
+  }
+
+  demo.addListener(read);
+  visible
+    ..addListener(read)
+    .._lifecycle = AppLifecycleListener(onResume: read);
 
   demo.addListener(() {
     final unlock = demo.requestedUnlock;

@@ -235,7 +235,8 @@ sealed class PasskeyPrompt extends Request {
         if (!valid()) {
           return _refused;
         }
-        _failed = !unlocked;
+        // Something else can also be in the way, such as another check.
+        _failed = !unlocked && profile.presence.failed;
       }
     } while (demo.locked);
     return _finish(demo, profile, valid);

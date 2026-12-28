@@ -522,6 +522,21 @@ void main() {
     expect(checks, hasLength(2));
   });
 
+  testWidgets('blames the check only if there was one', (tester) async {
+    add('login.example.com');
+    await start(tester, unlocked: false);
+    final (:answer, :prompt) = await open(tester, options());
+    // Something else is opening the vaults already.
+    demo.opening = true;
+    await tap(tester, loc.chromePasskeyUse);
+    expect(prompt.stage.value, PasskeyStage.offer);
+    expect(checks, isEmpty);
+    expect(find.text(loc.chromeFailed), findsNothing);
+    demo.opening = false;
+    await tap(tester, loc.cancel);
+    expect(await finish(tester, answer), {'error': 'NotAllowedError'});
+  });
+
   testWidgets('a refused check also leaves a locked vault locked', (
     tester,
   ) async {
@@ -1205,6 +1220,37 @@ void main() {
       expect(visible.value, isFalse);
     });
 
+    testWidgets('that its website did not get is told until it can be read', (
+      tester,
+    ) async {
+      add('login.example.com');
+      await start(tester);
+      write = Completer();
+      final connection = StreamController<List<int>>();
+      final first = await openNew(tester, null, connection);
+      await tap(tester, loc.chromePasskeyUse);
+      unawaited(connection.close());
+      expect(await finish(tester, first.answer), isNull);
+      // Chrome is in front when saving ends.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      write!.complete(true);
+      await turns(tester);
+      expect(visible.value, isTrue);
+
+      final next = await open<PasskeySignIn>(tester, options());
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      expect(demo.passkeyNotice, PasskeyNotice.savedOnly);
+      await tap(tester, loc.cancel);
+      expect(await finish(tester, next.answer), refused);
+      expect(visible.value, isTrue);
+      await tester.pumpAndSettle();
+
+      final last = await open<PasskeySignIn>(tester, options());
+      expect(demo.passkeyNotice, isNull);
+      await tap(tester, loc.cancel);
+      expect(await finish(tester, last.answer), refused);
+    });
+
     testWidgets('that its website did not get is told after a login', (
       tester,
     ) async {
@@ -1265,6 +1311,37 @@ void main() {
       await turns(tester);
       expect(demo.locked, isTrue);
       verifyNever(files.bloc.addSavedEntry(any, any));
+    });
+
+    testWidgets('ends the session if the website leaves during a second try', (
+      tester,
+    ) async {
+      await start(tester);
+      final newer = await tester.runAsync(file.save);
+      Completer<void>? refresh;
+      when(files.bloc.refreshForSavedEntry(any)).thenAnswer((_) async {
+        if (refresh != null) {
+          await refresh.future;
+        } else {
+          (await file.prepareRefresh(newer!)).apply();
+        }
+        return true;
+      });
+      write = Completer()..complete(false);
+      final connection = StreamController<List<int>>();
+      final (:answer, :prompt) = await openNew(tester, null, connection);
+      await tap(tester, loc.chromePasskeyUse);
+      expect(prompt.stage.value, PasskeyStage.problem);
+      refresh = Completer();
+      await tap(tester, loc.placeTryAgain);
+      expect(demo.writing, isTrue);
+      unawaited(connection.close());
+      expect(await finish(tester, answer), isNull);
+      refresh.complete();
+      await turns(tester);
+      // Nobody agreed to use the newer version for logins.
+      expect(demo.locked, isTrue);
+      expect(entries(), isEmpty);
     });
 
     testWidgets('survives a newer version of the vault, unlike the session', (

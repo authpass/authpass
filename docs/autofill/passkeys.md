@@ -536,6 +536,8 @@ extension, a made-up page and Chrome's virtual authenticator:
    The settings for passwords ("every 15 minutes", "never") don't apply.
 7. The extension hands over the answer only if it is still the same document and origin
    and the active tab of its window. It can't ask for the focus, as AuthPass has that.
+   A new passkey also reaches a page whose tab is in the background: saving can take
+   long, the user has already agreed, and the answer has only public data.
 
 **When Chrome takes over.** Only in these two cases:
 
@@ -562,7 +564,8 @@ one of these vaults. Creating for a parent domain needs the same second look.
   works. Without a window, a second reload could end with Chrome creating a second passkey. Loading a newer version of the vault must not drop
   the answer. The answer is made, and its size checked, before saving.
 - If the site can't get its answer any more, AuthPass says that the passkey was saved
-  and that the website didn't get it. Trying again within ten minutes from the same
+  and that the website didn't get it. That stays until AuthPass was in front with it, or
+  the website got the passkey after all. Trying again within ten minutes from the same
   origin returns the same passkey. Some sites choose a new user id for each attempt, and
   then get a second one.
 
@@ -637,6 +640,11 @@ that the website doesn't know the new passkey. Trying again within ten minutes h
 **Second security review**, 2026-12-28, of those fixes and the part for Linux: again no
 way around the user. Its five findings are fixed. Three were about requests that arrive
 while the last passkey is still being saved.
+
+**Third review**, 2026-12-28, of all of it by another model: nothing serious. Four
+smaller findings are fixed. Changing the tab while a new passkey was being saved lost it
+for the website, a message about that could go unseen, a second try could keep a session
+open after the vault was reloaded, and a message blamed the check without a reason.
 
 **Not in the first version:** suggestions in a field, embedded pages, related domains
 (`/.well-known/webauthn`) and extensions such as PRF. All go to Chrome. AI agents
