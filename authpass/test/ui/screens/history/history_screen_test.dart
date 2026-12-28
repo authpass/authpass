@@ -165,9 +165,11 @@ void main() {
     await tap(tester, find.text(loc.historyTrashed));
     await tap(tester, find.text(loc.restoreFromRecycleBinAction));
     expect(entry(harness, 'Mail').parent?.name.get(), 'Work');
+    // It still happened, but there is nothing left to do about it.
+    expect(find.byType(EventView), findsOneWidget);
+    expect(find.text(loc.restoreFromRecycleBinAction), findsNothing);
     if (size == phone) {
-      // The vault only knows the last move, so what was open is gone.
-      expect(find.byType(EventView), findsNothing);
+      await tap(tester, find.byType(BackButton));
     }
     await tap(tester, find.text(loc.historyMoved('Work', 'Harbour Museum')));
     await tap(tester, find.text(loc.historyMoveBack('Work')));

@@ -54,7 +54,7 @@ class EntriesAdded extends VaultEvent {
 }
 
 /// Entries or groups have another place. A vault only knows the last move of
-/// each.
+/// each, and those which the versions of an entry still have.
 class ObjectsMoved extends VaultEvent {
   ObjectsMoved(
     this.objects, {
@@ -184,26 +184,37 @@ class VaultHistory {
       );
     }
 
-    final moved = [
-      for (final object in <KdbxObject>[...entries, ...groups.values]) ...[
-        if (moveTime(object) case final time?
-            when object != root && object != bin) ...[
-          (time: time, item: object),
-        ],
-      ],
-    ];
+    final moved =
+        <
+          ({
+            DateTime time,
+            ({KdbxObject object, KdbxUuid? from, KdbxGroup to}) item,
+          })
+        >[];
+    for (final object in <KdbxObject>[...entries, ...groups.values]) {
+      if (object == root || object == bin) {
+        continue;
+      }
+      var to = object.parent;
+      for (final (:time, :from) in movesOf(object).reversed) {
+        if (to != null) {
+          moved.add((time: time, item: (object: object, from: from, to: to)));
+        }
+        to = groups[from];
+      }
+    }
     for (final together in _together(
       moved,
-      (object) => (object.previousParentGroup.get(), object.parent),
+      (move) => (move.from, move.to),
     )) {
       final first = together.first.item;
       events.add(
         ObjectsMoved(
           [
-            for (final (:item, time: _) in together) ...[item],
+            for (final (:item, time: _) in together) ...[item.object],
           ],
-          from: groups[first.previousParentGroup.get()],
-          to: first.parent!,
+          from: groups[first.from],
+          to: first.to,
           start: together.first.time,
           time: together.last.time,
         ),
@@ -242,8 +253,25 @@ class VaultHistory {
     return events;
   }
 
+  /// The moves of [object] which are still known, the last one at the end.
+  static List<({DateTime time, KdbxUuid? from})> movesOf(KdbxObject object) {
+    final moves = {
+      for (final version in [
+        if (object is KdbxEntry) ...[...object.history],
+        object,
+      ]) ...{
+        ?_moveTime(version): version.previousParentGroup.get(),
+      },
+    };
+    return [
+      for (final MapEntry(key: time, value: from) in moves.entries) ...[
+        (time: time, from: from),
+      ],
+    ].sortedBy((move) => move.time);
+  }
+
   /// Null if [object] is where it was created.
-  static DateTime? moveTime(KdbxObject object) {
+  static DateTime? _moveTime(KdbxObject object) {
     final moved = object.times.locationChanged.get();
     final created = object.times.creationTime.get();
     return moved != null &&

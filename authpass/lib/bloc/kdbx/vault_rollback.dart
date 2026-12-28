@@ -16,8 +16,8 @@ typedef ObjectMove = ({KdbxObject object, KdbxGroup to});
 /// gets lost: what is newer goes to the trash, and the current values become
 /// older versions.
 ///
-/// The vault doesn't know everything. Only the last move of each object is in
-/// there, and nothing about groups but their place.
+/// The vault doesn't know everything. It may have forgotten some moves of an
+/// entry, and only has the last one of a group and none of its former names.
 class VaultRollback {
   VaultRollback._(this.file, this.time);
 
@@ -86,13 +86,21 @@ class VaultRollback {
       return false;
     }
 
+    bool isInTrash(KdbxGroup group) => group == bin || group.isInRecycleBin();
+
     /// Where [object] was, if that is known and somewhere else.
     KdbxGroup? formerPlace(KdbxObject object) {
-      final moveTime = VaultHistory.moveTime(object);
-      if (!_isSince(moveTime) || _isSince(object.times.creationTime.get())) {
+      final move = VaultHistory.movesOf(
+        object,
+      ).where((move) => _isSince(move.time)).firstOrNull;
+      if (move == null || _isSince(object.times.creationTime.get())) {
         return null;
       }
-      final former = groups[object.previousParentGroup.get()];
+      final former = groups[move.from];
+      if (object is KdbxGroup && former != null && isInTrash(former)) {
+        // It may have been in there for a moment only. Too much depends on it.
+        return null;
+      }
       if (former != null) {
         return former == object.parent ? null : former;
       }
@@ -105,10 +113,10 @@ class VaultRollback {
       if (target == null) {
         return;
       }
-      final isInTrash = object.isInRecycleBin();
+      final isDeleted = object.isInRecycleBin();
       if (!endsInTrash(object)) {
-        (isInTrash ? restored : moved).add((object: object, to: target));
-      } else if (!isInTrash) {
+        (isDeleted ? restored : moved).add((object: object, to: target));
+      } else if (!isDeleted) {
         trashed.add(object);
       }
     }

@@ -222,6 +222,10 @@ class TreeChange {
         values =
         const [],
   }) => _apply((change) {
+    // The version which this keeps also says where the entry was.
+    for (final (:entry, :version, :parts) in values) {
+      change._useAgain(entry, version, parts);
+    }
     // A group can be in the way of another one which goes the other way.
     var waiting = moves.toList();
     while (waiting.isNotEmpty) {
@@ -245,9 +249,6 @@ class TreeChange {
           change._move(object, bin);
         }
       }
-    }
-    for (final (:entry, :version, :parts) in values) {
-      change._useAgain(entry, version, parts);
     }
   });
 
@@ -323,8 +324,15 @@ class TreeChange {
   void _move(KdbxObject object, KdbxGroup to) {
     final from = object.parent!;
     final wasTrash = _isTrash(from);
-    object.file.move(object, to);
+    _moveInFile(object, to);
     _moves.add((object: object, from: from, to: to, wasTrash: wasTrash));
+  }
+
+  static void _moveInFile(KdbxObject object, KdbxGroup to) {
+    if (object is KdbxEntry) {
+      object.keepLastMove();
+    }
+    object.file.move(object, to);
   }
 
   /// Whether what is in [group] is deleted.
@@ -356,7 +364,7 @@ class TreeChange {
           canMove(object, from) &&
           (wasTrash || !_isTrash(from))) {
         try {
-          object.file.move(object, from);
+          _moveInFile(object, from);
           continue;
         } on KdbxDuplicateUuidException {
           // Its twin came back meanwhile.

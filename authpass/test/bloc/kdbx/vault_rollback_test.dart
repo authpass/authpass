@@ -93,6 +93,46 @@ void main() {
     expect(password(bank), 'second');
   });
 
+  test('has nothing left to do after going back', () {
+    final (mail, tickets) = at(
+      1,
+      () => (add(work, 'Mail'), add(work, 'Tickets')),
+    );
+    at(5, () => TreeChange.trash([mail]));
+    at(6, () => TreeChange.move([tickets], museum));
+    final change = at(7, () => before(5).apply());
+    expect(before(5).isEmpty, isTrue);
+    // It still knows what was in between.
+    expect(before(7).trashed, [mail]);
+    expect(before(7).moved, [(object: tickets, to: museum)]);
+
+    at(8, change.undo);
+    expect(before(8).isEmpty, isFalse);
+    expect(before(5).restored, [(object: mail, to: work)]);
+    expect(before(5).moved, [(object: tickets, to: work)]);
+  });
+
+  test('doesn’t delete what was in the trash for a moment', () {
+    final bank = at(1, () => add(work, 'Bank'));
+    final mail = at(1, () => add(museum, 'Mail'));
+    final change = at(5, () => TreeChange.trash([bank, museum]));
+    at(6, change.undo);
+    expect(bank.parent, work);
+    expect(mail.isInRecycleBin(), isFalse);
+    expect(before(4).isEmpty, isTrue);
+  });
+
+  test('keeping a move costs no older version', () {
+    file.body.meta.historyMaxItems.set(2);
+    final bank = at(1, () => add(work, 'Bank'));
+    at(2, () => setPassword(bank, 'second'));
+    at(3, () => setPassword(bank, 'third'));
+    at(4, () => TreeChange.move([bank], museum));
+    at(5, () => TreeChange.move([bank], root));
+    expect(bank.history, hasLength(2));
+    expect(password(bank.history.first), 'first');
+  });
+
   test('has nothing to do if nothing happened since then', () {
     at(1, () => add(work, 'Bank'));
     expect(before(2).isEmpty, isTrue);

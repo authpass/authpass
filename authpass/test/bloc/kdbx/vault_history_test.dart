@@ -71,8 +71,7 @@ void main() {
     at(3, () => TreeChange.move([entry], museum));
     at(4, () => TreeChange.trash([entry]));
 
-    // A vault only knows the last move.
-    final [trashed, changed, added] = events();
+    final [trashed, moved, changed, added] = events();
     expect(added, isA<EntriesAdded>());
     expect(added.time, day(1));
     changed as EntryChanged;
@@ -82,6 +81,9 @@ void main() {
       changed.before.getString(KdbxKeyCommon.PASSWORD)?.getText(),
       'first',
     );
+    moved as ObjectsMoved;
+    expect((moved.from, moved.to), (work, museum));
+    expect(moved.time, day(3));
     trashed as ObjectsMoved;
     expect(trashed.isTrashed, isTrue);
     expect(trashed.from, museum);

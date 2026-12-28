@@ -2696,12 +2696,11 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$count versions',
       one: 'version',
     );
-    return 'Each entry keeps its last $_temp0, and only its last move. What happened before that is missing here.';
+    return 'Each entry keeps its last $_temp0. Older changes and some moves are missing here.';
   }
 
   @override
-  String get historyEnd =>
-      'Each entry keeps only its last move. Earlier ones are missing here.';
+  String get historyEnd => 'Some earlier moves are missing here.';
 
   @override
   String historyPartsChanged(String names) {

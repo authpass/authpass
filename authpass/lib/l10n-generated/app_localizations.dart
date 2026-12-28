@@ -4394,13 +4394,13 @@ abstract class AppLocalizations {
   /// Below the history of a vault or of an entry.
   ///
   /// In en, this message translates to:
-  /// **'Each entry keeps its last {count, plural, =1{version} other{{count} versions}}, and only its last move. What happened before that is missing here.'**
+  /// **'Each entry keeps its last {count, plural, =1{version} other{{count} versions}}. Older changes and some moves are missing here.'**
   String historyEndVersions(int count);
 
   /// Below the history of a vault which keeps all versions of its entries.
   ///
   /// In en, this message translates to:
-  /// **'Each entry keeps only its last move. Earlier ones are missing here.'**
+  /// **'Some earlier moves are missing here.'**
   String get historyEnd;
 
   /// What happened to an entry. The names are what the app or the user calls the values, so they can stand anywhere in a sentence, but can’t be declined.

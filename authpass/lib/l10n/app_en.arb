@@ -3050,7 +3050,7 @@
   "@historyChoose": {
     "description": "Beside the history of a vault, until somebody opens a change in it."
   },
-  "historyEndVersions": "Each entry keeps its last {count, plural, =1{version} other{{count} versions}}, and only its last move. What happened before that is missing here.",
+  "historyEndVersions": "Each entry keeps its last {count, plural, =1{version} other{{count} versions}}. Older changes and some moves are missing here.",
   "@historyEndVersions": {
     "description": "Below the history of a vault or of an entry.",
     "placeholders": {
@@ -3059,7 +3059,7 @@
       }
     }
   },
-  "historyEnd": "Each entry keeps only its last move. Earlier ones are missing here.",
+  "historyEnd": "Some earlier moves are missing here.",
   "@historyEnd": {
     "description": "Below the history of a vault which keeps all versions of its entries."
   },

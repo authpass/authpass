@@ -352,6 +352,22 @@ extension EntryVersions on KdbxEntry {
     isHistoryEntry: true,
   )..file = file;
 
+  /// Keeps where this was before its last move, which another move is about to
+  /// replace. Not if that would cost an older version.
+  void keepLastMove() {
+    final max = file.body.meta.historyMaxItems.get();
+    final moved = times.locationChanged.get();
+    if (moved == null ||
+        moved == times.creationTime.get() ||
+        (max != null && max >= 0 && history.length >= max) ||
+        history.any(
+          (version) => version.times.locationChanged.get() == moved,
+        )) {
+      return;
+    }
+    history.add(copyAsVersion());
+  }
+
   /// Keeps what is about to be replaced. The entry does so by itself with the
   /// first change after saving, but not with those which follow.
   void keepUnsavedVersion() {
