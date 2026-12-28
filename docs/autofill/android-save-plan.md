@@ -1,7 +1,7 @@
 # Android: saving logins, and asking less often
 
-Status: [decided](#decisions) on 2026-12-26, after two reviews. Parts 1 and
-[2](#built) are built and tested on the Galaxy A54. The
+Status: [decided](#decisions) on 2026-12-26, after two reviews. Parts 1,
+[2](#built) and [3](android-save-build.md) are built and tested on the Galaxy A54. The
 [test app](#what-the-test-app-showed) answered the open questions there. Parts 6
 and 7 were added on 2026-12-27 and reviewed once. Nothing of them is built or
 tested yet.
@@ -637,8 +637,8 @@ untested.
 
 Steps 3 and 4 are built. See [what is untested](#built).
 Step 5 is built, too, and off until somebody turns it on. Its
-[pull requests](android-save-build.md) say what is tested. A real cloud file and what
-TalkBack says still have to be checked.
+[pull requests](android-save-build.md) say what is tested. What TalkBack says still
+has to be checked.
 
 Of step 2, two cases are covered only by unit tests: a tap after ten minutes, and
 one after the screen was off.

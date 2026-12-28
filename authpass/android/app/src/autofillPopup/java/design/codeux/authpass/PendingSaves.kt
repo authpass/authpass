@@ -24,8 +24,9 @@ internal sealed interface SaveStep {
     class AskVault(val vaults: List<PasskeyVault>) : SaveStep
 
     /** The account is saved with another password. More than one if the user has
-     * several entries for it. */
-    class AskUpdate(val accounts: List<KnownAccount>) : SaveStep
+     * several entries for it. [changed] if the user agreed already, but the entry isn't
+     * the same any more. */
+    class AskUpdate(val accounts: List<KnownAccount>, val changed: Boolean) : SaveStep
 
     /** Over, and there is nothing to decide any more. With a [login] it can be undone.
      * [editable] if AuthPass itself has the vault open. */
@@ -320,7 +321,7 @@ internal class PendingSave(
                     accounts.isEmpty() -> fail("error", message, otherVault = false)
                     // It would show what is in the vault.
                     !open -> noVault()
-                    else -> ask(SaveStep.AskUpdate(accounts))
+                    else -> ask(SaveStep.AskUpdate(accounts, changed = updating))
                 }
             }
             "refused" -> fail("error", message, retry = false)

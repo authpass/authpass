@@ -1735,6 +1735,10 @@
   "@saveLoginKnownSeveral": {
     "description": "Like saveLoginKnown, but the vaults have several entries for this account. Each is listed below with its own button saveLoginUpdate."
   },
+  "saveLoginChanged": "This login was changed in the meantime, for example on another device. AuthPass hasn’t replaced the password yet.",
+  "@saveLoginChanged": {
+    "description": "Android window after a tap on saveLoginUpdate, if the entry isn't the same any more. Shown above saveLoginKnown or saveLoginKnownSeveral, which ask the same question again."
+  },
   "saveLoginUpdate": "Update password",
   "@saveLoginUpdate": {
     "description": "Button in the Android window that saves a login. It replaces the password of the entry shown above."
