@@ -177,7 +177,7 @@ new password was. Nothing says which of the two it was.
 | Event name | Meaning |
 | --- | --- |
 | saved | The vault was saved |
-| failed | It couldn't be saved. Another try counts again |
+| failed | It wasn't saved. Also if AuthPass refused, for example because of an unsaved edit. Another try counts again |
 
 Questions, dismissing them and Undo aren't counted. Neither is a login which
 got lost before AuthPass could write it, for example because Android stopped the

@@ -9,8 +9,7 @@ which code each one touches, and how it is tested.
 ## Pull requests
 
 Each one is merged before the next one that needs it. Users see nothing new until
-number 9, apart from number 8. Until then the switch exists only as a stored setting
-without a screen, so 2.0.0 can be released at any time in between.
+number 9, apart from number 8, so 2.0.0 can be released at any time in between.
 
 | | Pull request | Needs | Size | On GitHub |
 | --- | --- | --- | --- | --- |
@@ -30,8 +29,7 @@ The list for all platforms is [issue #716](https://github.com/authpass/authpass/
 Numbers 0, 1, 2 and 8 don't depend on each other.
 
 The switch is stored with the other AutoFill settings that Kotlin reads without
-Flutter (`vault_timeouts`, like `inline`). Debug builds get a way to set it from
-number 3 on, for tests on phones. Release builds don't.
+Flutter (`vault_timeouts`, like `inline`).
 
 ## The parts and who owns what
 
@@ -605,7 +603,12 @@ own. The plan lists it under part 4, but wants it before anything is saved.
 
 **Tested:** a Kotlin test for the switch, on Android 12 and 14 (Robolectric), and Dart
 tests for the page, the card and the event. The rules of the card and the event were
-removed once, and a test failed. **Not tried on a phone yet.**
+removed once, and a test failed.
+
+**Tested on the Galaxy A54 with Android 17** (2026-12-28): never chosen, on and off. The
+card waits for the suggestions for a new vault, and its button works at once. Without a
+choice and turned off, Android asks nothing. The log has no login, password or app of a
+save. **Not tested:** whether the event arrives, because debug builds send none.
 
 ## Tests on phones
 
