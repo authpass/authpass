@@ -44,6 +44,7 @@ class AndroidLoginSaves {
           _typed(args),
           loc,
           args['vault'] as String?,
+          load: loadFirst || args['load'] == true,
         ),
         'loginSave' => _answer(
           await writer.save(_typed(args), vault: args['vault'] as String),
@@ -90,9 +91,10 @@ class AndroidLoginSaves {
     LoginWriter writer,
     TypedLogin login,
     AppLocalizations loc,
-    String? vault,
-  ) async {
-    if (loadFirst) {
+    String? vault, {
+    required bool load,
+  }) async {
+    if (load) {
       await writer.load();
     }
     final answer = writer.check(login);
@@ -133,13 +135,14 @@ class AndroidLoginSaves {
     LoginIsSame() => {'outcome': 'same', 'message': loc.saveLoginSame},
     // Without a username it can be another account, so this is still known.
     LoginIsKnown(:final problem?) => {
-      ..._failed(problem, loc),
       'outcome': 'known',
+      'message': '${loc.saveLoginKnown} ${_failed(problem, loc)['message']}',
     },
     LoginIsKnown(:final entries) => {
       'outcome': 'known',
       'accounts': [
-        for (final entry in entries) ...[
+        // The others can't be changed now.
+        for (final entry in entries.where((e) => e.problem == null)) ...[
           _account(entry),
         ],
       ],

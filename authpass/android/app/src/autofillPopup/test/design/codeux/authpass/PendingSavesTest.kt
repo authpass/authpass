@@ -703,6 +703,55 @@ class PendingSavesTest {
         assertNull(shadowOf(window.get()).nextStartedActivity)
     }
 
+    /** AuthPass keeps a vault with unsaved edits open behind its lock. */
+    @Test
+    fun theLockHidesTheEntryOfAVaultThatStaysOpen() {
+        openVault()
+        val window = open(request())
+        isKnown(account("a"))
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        idle(1)
+        assertFalse(shows(window, "Shop"))
+        assertTrue(shows(window, R.string.save_closed))
+        val back = leave(window)
+        dart.tell("resumeDrafts", dart.lock)
+        assertTrue(back())
+        window.start().resume()
+        isKnown(account("b"))
+        assertTrue(shows(window, "Shop"))
+    }
+
+    @Test
+    fun neverShowsTheEntryIfTheLockCameFirst() {
+        openVault()
+        val window = open(request())
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        idle(1)
+        isKnown(account("a"))
+        assertFalse(shows(window, "Shop"))
+        assertTrue(shows(window, R.string.save_closed))
+    }
+
+    /** The other one can change the entry. */
+    @Test
+    fun anUpdateWaitsForAnotherSaveAndAsksAgain() {
+        openVault()
+        val save = request()
+        val window = open(save)
+        isKnown(account("a"))
+        val other = request(typed(username = "other"))
+        isNew()
+        assertTrue(other.writing)
+        click(window, R.string.save_update)
+        assertTrue(save.waiting)
+        assertTrue(shows(window, R.string.save_saving))
+        dart.answer("loginSave", "saved")
+        isKnown(account("b"))
+        assertTrue(shows(window, "Shop"))
+        click(window, R.string.save_update)
+        assertEquals("b", dart.answer("loginUpdate", "saved")!!["handle"])
+    }
+
     @Test
     fun aClosedVaultCanBeOpenedMeanwhile() {
         val save = request()

@@ -482,31 +482,35 @@ file's content), a conflict asks again.
   protected title or username isn't shown. Two entries with the same title in one vault
   can't be told apart here.
 - If none of the entries can be changed, for example in a read-only vault, the window
-  says why instead of asking.
+  says why instead of asking. If only some can be changed, only those are listed.
 - After a failed update there is no "Another vault", because the account would then
   exist twice. "Try again" looks for the entry and asks again.
 - If somebody deleted the entry meanwhile, the login is saved as a new one in the same
   vault, without another question.
 - The question shows contents of the vault, so it goes away once AuthPass or the unlock
-  window locks, and is asked again after unlocking.
+  window locks, and is asked again after unlocking. That also holds if AuthPass keeps
+  the vault open behind its lock because of unsaved edits.
+- If AuthPass opened the vault during an update from the unlock window, it loads the
+  current version before it says whether the password is there.
 - If another save is writing at the moment of the answer, the window waits and asks
   again. That save can have changed the entry.
 - Dart remembers which entry a question was about, by the random id of the save. Kotlin
   only gets a random handle for it, with title, username and vault.
+
+**Limit:** if AuthPass has several vaults open and somebody closes only the one with the
+entry, the question stays until it is answered. Nothing can be written then.
 
 **Tested:** Kotlin tests on Android 12 and 14 (Robolectric) and Dart tests. Each new rule
 was removed once, and a test failed. **Not tried on a phone yet.**
 
 ## 7. Undo and Edit
 
-Both appear with "Saved", which stays while somebody touches it. The values stay in
-memory until then, and so does the vault in the unlock window. That window remains the
-only writer.
+Both appear with "Saved", which stays while somebody touches it. Until then Dart
+remembers the entry and the old password, and the unlock window keeps its vault open.
+That window remains the only writer.
 
 - **Undo of a new login** removes the entry with a second save, only if nobody changed
-  it since. If that fails, the entry has to be back in memory. Try first whether kdbx
-  can do that cleanly after `deletePermanently`. If not, move the entry to the recycle
-  bin, which is an ordinary change.
+  it since. If that fails, the entry has to be back in memory.
 - **Undo of an update** is a second normal change back to the old password. The new
   one then stays in the history, in case the website did accept it. The old password
   is also kept in memory, because a vault can be set to keep no history.
@@ -518,6 +522,36 @@ only writer.
 
 Tests: Undo of both with an open and a closed vault, without history, after somebody
 else changed the entry, and with a failed save.
+
+**As built:**
+
+- Undo of a new login deletes the entry for good, not into the recycle bin, and other
+  devices delete it too. If the save fails, `KdbxFile.restore` brings it back and drops
+  the record of the deletion, so that a later save can't delete it after all.
+- "Nobody changed it" compares all fields. For a new login its history has to be empty
+  and its time of change the same, because everything in it gets deleted.
+- Undo loads the current version first. If somebody deleted the new login already, or
+  the old password is back, there is nothing left to do, and the window says "Undone".
+- If somebody else changed the entry, it stays as it is, and there is no "Try again".
+- After any other failure "Try again" is safe. Storage can have done it although it
+  reported an error, so Dart looks first.
+- If AuthPass opened the vault during an Undo in the unlock window, the window says that
+  it couldn't undo it, because AuthPass can have a copy with the login.
+- With Undo the window closes after 8 seconds instead of 5, or later if Android's
+  setting for that says so. Every touch starts that again.
+- If the vault closes or AuthPass locks, Undo and Edit go away, and so do the title and
+  username of a failed Undo. Dart forgets the entry and the old password with the window
+  or the vault.
+- If Android closes the window during an Undo, it goes on. A failure is reported as "An
+  earlier login was saved".
+- Edit leaves AuthPass as it is if somebody is in the middle of another entry there.
+
+**Limits:** after an undone update the history has one more version. If the process ends
+during an Undo, nobody hears how it ended.
+
+**Tested:** Kotlin tests on Android 12 and 14 (Robolectric) and Dart tests, for Edit in
+the layouts of phone, tablet and computer. Each rule was removed once, and a test failed.
+**Not tried on a phone yet.**
 
 ## 8. Rows that look the same
 
