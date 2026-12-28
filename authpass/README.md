@@ -88,7 +88,8 @@ docker run --rm --platform linux/amd64 debian:trixie bash -c '
 
 ## Builds for testers
 
-Push a tag, on `main` or any other commit. Its name says who gets the build:
+Push a tag, usually on the newest commit of `main`. Its name says who gets the
+build:
 
 | Tag | Who gets it |
 |---|---|
@@ -114,9 +115,10 @@ git push origin v1.2.3-beta.4
   with `gh run rerun <run> --failed`.
 * External testers in the Microsoft Store are added by hand, in Partner Center
   under Engage → Customer groups. TestFlight has a public link for each app.
-* A beta tag makes nothing public. Only a push to `stable` does: it updates
-  web.authpass.app and the packages for Linux.
-* There is no `beta` branch any more. Nothing reacts to a push to it.
+* If TestFlight already has a newer build, uploading an older one fails.
+* A beta tag puts nothing on data.authpass.app or web.authpass.app, and nothing
+  into the packages for Linux.
+* The workflows no longer use the `beta` branch.
 
 ## Releasing
 

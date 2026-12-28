@@ -105,7 +105,8 @@ jobs:
     needs: build
     if: ${{ startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # cux_ship itself waits up to 30 minutes for Microsoft to take the package.
+    timeout-minutes: 45
     # One at a time, and never stopped halfway: that leaves a draft in the Store
     # which blocks every later upload until a person looks at it.
     concurrency:

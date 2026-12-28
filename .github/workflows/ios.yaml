@@ -122,7 +122,7 @@ jobs:
   # can run again without another build.
   external-testers:
     needs: build
-    # One platform doesn't wait for the other. Without its build it fails.
+    # If one platform failed, the other one still goes out.
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') && needs.build.outputs.number }}
     runs-on: ubuntu-latest
     timeout-minutes: 15

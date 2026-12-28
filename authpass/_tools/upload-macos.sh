@@ -73,8 +73,10 @@ fi
 echo "==> checking build $BUILD_NUMBER is newer than what Apple holds"
 NEWEST=$(cd _tools/cux_ship && dart run cux_ship appstore build-number \
   --bundle-id "$BUNDLE_ID" --platform macos 2>/dev/null | tail -1 | tr -dc '0-9')
-# A beta tag can be on a commit the internal testers already have.
-if [ "$BUILD_NUMBER" = "$NEWEST" ] && [[ "${GITHUB_REF:-}" == refs/tags/v*-beta.* ]]; then
+# A build number belongs to one commit, so this is the same build. That happens
+# when a commit is a beta first and then a release, or was internal before.
+if [ "$BUILD_NUMBER" = "$NEWEST" ] \
+   && [ "${AUTHPASS_ALLOW_REUSED_BUILD_NUMBER:-}" != "1" ]; then
   echo "    Apple already has it, nothing to upload"
   exit 0
 fi

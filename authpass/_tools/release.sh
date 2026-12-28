@@ -240,8 +240,8 @@ case "${flavor}" in
         track=internal
         if [[ "${GITHUB_REF:-}" == refs/tags/v*-beta.* ]] ; then
           track=beta
-          # Play takes a build number only once. If the internal testers already
-          # have this build, the beta testers get the same one.
+          # If the internal testers already have this build, the beta testers get
+          # the same one, without building it again.
           newest=$(./_tools/ship.sh play version-code --package design.codeux.authpass --track internal | tail -1 | tr -dc '0-9')
           if test "$newest" = "$buildnumber" ; then
             ./_tools/ship.sh --yes play promote --package design.codeux.authpass \

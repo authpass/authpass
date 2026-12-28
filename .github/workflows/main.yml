@@ -124,7 +124,8 @@ jobs:
           --api-key upload -- \
           ./authpass/_tools/ci-release.sh android ${{ matrix.flavor }}
     - name: upload artifact
-      if: ${{ steps.buildapk.outputs.outputfilename != null }}
+      # The server is public and offers each upload as its `latest` file.
+      if: ${{ steps.buildapk.outputs.outputfilename != null && !contains(github.ref, '-beta.') }}
       env:
         SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
       run: >-
