@@ -107,10 +107,10 @@ why trying to register it by hand answers "An App ID with Identifier … is not
 available".
 
 Until 2026-12-28 the debug App IDs only had `group.design.codeux.authpass`, which
-development builds used as well. A build for a device now needs
-`group.design.codeux.authpass.debug` in both. `flutter run` and Xcode add it by
-themselves, because they may change the account. `xcodebuild` alone may not, and
-says that the profile "doesn't support the
+development builds used as well. Since then both also have
+`group.design.codeux.authpass.debug`. A Mac with older profiles needs new ones:
+`flutter run`, Xcode and `xcodebuild -allowProvisioningUpdates` get them.
+`xcodebuild` alone doesn't, and says that the profile "doesn't support the
 group.design.codeux.authpass.debug App Group". The simulator needs no profile.
 
 So steps 2 and 3 in practice only concern the two **production** identifiers,
