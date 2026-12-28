@@ -92,9 +92,18 @@ Future<void> _serve(
   } on Object {
     return;
   }
+  // On a Mac, the page in Chrome can also start AuthPass with a link.
+  Future<void> showLink() async {
+    if (await demoChannel.invokeMethod<bool>(nonNls('takeLink')) ?? false) {
+      _showPairing(demo, visible);
+    }
+  }
+
   demoChannel.setMethodCallHandler((call) async {
     if (call.method == nonNls('lock')) {
       demo.lock();
+    } else if (call.method == nonNls('link')) {
+      await showLink();
     }
   });
   if (smoke && Platform.environment[nonNls('DEMO_RESET')] == nonNls('1')) {
@@ -110,6 +119,9 @@ Future<void> _serve(
     appDataChanged: preferences.onValueChanged,
   );
   attach(demo, panel);
+  if (Platform.isMacOS) {
+    await showLink();
+  }
 
   if (smoke) {
     unawaited(
@@ -129,6 +141,14 @@ Future<void> _serve(
   } finally {
     demo.lock();
   }
+}
+
+bool _showPairing(Demo demo, PreviewVisibility visible) {
+  if (!demo.askForPairing()) {
+    return false;
+  }
+  visible.value = true;
+  return true;
 }
 
 /// Whether the extension gets nothing from the vaults, so that it doesn't
@@ -239,6 +259,17 @@ Future<void> handle(
             },
           }),
         );
+      }
+      return;
+    }
+    // The page in Chrome leads to the one where pairing starts. This shows
+    // nothing else, changes nothing and tells nothing about the pairing.
+    if (data.length == 1 && data['open'] == 'pairing') {
+      if (_showPairing(demo, visible)) {
+        if (_headed) {
+          await demoChannel.invokeMethod<void>('activate');
+        }
+        await socket.send(Frame.encode({'run': demo.run}));
       }
       return;
     }
