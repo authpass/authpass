@@ -6882,7 +6882,7 @@ abstract class AppLocalizations {
   /// In place of cloudAttachmentsEncrypted, as long as AuthPass Cloud has names which older versions of AuthPass have sent. AuthPass moves them into the vaults.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{Encrypted: AuthPass Cloud can’t see what is in them. It still knows the name of 1 older file, until you have opened and saved its vault.} other{Encrypted: AuthPass Cloud can’t see what is in them. It still knows the names of {count} older files, until you have opened and saved their vaults.}}'**
+  /// **'Encrypted: AuthPass Cloud can’t see what is in them. It still has {count, plural, =1{the name of 1 older file} other{the names of {count} older files}}, and forgets each one once it is saved in its vault.'**
   String cloudAttachmentsOldNames(int count);
 
   /// On the page cloudAttachmentsTitle. Shown if there is nothing to list.

@@ -4267,12 +4267,10 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other:
-          'Encrypted: AuthPass Cloud can’t see what is in them. It still knows the names of $count older files, until you have opened and saved their vaults.',
-      one:
-          'Encrypted: AuthPass Cloud can’t see what is in them. It still knows the name of 1 older file, until you have opened and saved its vault.',
+      other: 'the names of $count older files',
+      one: 'the name of 1 older file',
     );
-    return '$_temp0';
+    return 'Encrypted: AuthPass Cloud can’t see what is in them. It still has $_temp0, and forgets each one once it is saved in its vault.';
   }
 
   @override
