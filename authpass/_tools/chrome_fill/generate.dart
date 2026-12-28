@@ -1,7 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:authpass/browser/database.dart';
+import 'package:authpass_passkey/kdbx_passkey.dart';
+import 'package:authpass_passkey/passkey.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:path/path.dart' as p;
 
@@ -21,7 +24,7 @@ Future<Map<Database, String>> generateSamples(Directory directory) async {
       final root = file.body.rootGroup;
       final sites = file.createGroup(parent: root, name: 'Sites');
       final logins = file.createGroup(parent: sites, name: 'Logins');
-      void account(
+      KdbxEntry account(
         KdbxGroup group,
         String name, {
         String host = 'login.example.com',
@@ -44,10 +47,33 @@ Future<Map<Database, String>> generateSamples(Directory directory) async {
           );
         }
         group.addEntry(entry);
+        return entry;
       }
 
       if (db == Database.personal) {
-        account(logins, 'personal', code: 'digits=6&period=30');
+        final personal = account(
+          logins,
+          'personal',
+          code: 'digits=6&period=30',
+        );
+        final passkey = Passkey.generate(
+          relyingParty: 'login.example.com',
+          username: 'personal@example.com',
+          userHandle: Uint8List.fromList(utf8.encode('personal')),
+          algorithms: const [-7],
+        );
+        KdbxPasskey.write(
+          personal,
+          passkey,
+          origin: 'https://login.example.com:8443',
+        );
+        // What the website knows about it, for checking a signature.
+        await File(p.join(directory.path, 'passkey.json')).writeAsString(
+          jsonEncode({
+            'id': base64Encode(passkey.credentialId),
+            'publicKey': base64Encode(await passkey.key.spkiPublicKey()),
+          }),
+        );
         account(root, 'elsewhere', host: 'unrelated.test');
         final trash = file.getRecycleBinOrCreate();
         account(file.createGroup(parent: trash, name: 'Old'), 'deleted');
