@@ -179,6 +179,8 @@ What is left to do after that is a `SetupTask` (`lib/bloc/kdbx/setup_progress.da
 
 `PractiseScreen` asks for the master password now and then, after Quick Unlock opened a vault which was created here. `Practise` (`lib/bloc/kdbx/practise.dart`) knows when. The vault is open by then, so nobody gets locked out. AuthPass keeps no copy of the password for this.
 
+The code of each desktop system remembers the window, so that it has the right size from the start: `MainFlutterWindow.swift`, `windows/runner/window_placement.cpp` and `linux/window_state.cc`. Don't set the size from Dart. The workflow "windows passkeys" also runs `_tools/windows/check-window.ps1`.
+
 Show the picture of an entry with `EntryAvatar` (`lib/ui/widgets/entry_avatar.dart`). Sort titles with `foldForSorting` (`lib/utils/text_sort.dart`), which ignores accents.
 
 Copy a password, a code or a protected value with `copySecret` (`lib/utils/secret_clipboard.dart`), never with `Clipboard.setData`, as Android shows a preview of what was copied. `CommonFields.isSecret` knows which fields are secret. A text field with a secret goes into a `SecretTextField`. From Kotlin use `SecretClipboard`.
