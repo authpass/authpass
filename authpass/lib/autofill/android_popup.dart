@@ -65,10 +65,12 @@ class AndroidPopupSession {
     this.request,
     this.onLock,
     this.onEdit,
+    this.onSave,
   }) : _passkeys = AndroidPasskeys(_bloc),
        _saves = AndroidLoginSaves(
          _bloc,
          loadFirst: request == UnlockRequest.login,
+         onSave: onSave,
        ) {
     _channel.setMethodCallHandler(_handle);
     _files = _bloc.openedFilesChanged.listen(_watch);
@@ -105,6 +107,25 @@ class AndroidPopupSession {
   @NonNls
   static Future<bool> setInline(bool enabled) async =>
       await _channel.invokeMethod<bool>('setInline', enabled) == true;
+
+  /// Whether Android asks to save a login after signing in. Null if nobody has
+  /// chosen yet. It is off then, but a later version may turn it on.
+  @NonNls
+  static Future<bool?> offerSave() => _channel.invokeMethod<bool>('offerSave');
+
+  @NonNls
+  static Future<bool> setOfferSave(bool enabled) async {
+    final saved =
+        await _channel.invokeMethod<bool>('setOfferSave', enabled) == true;
+    if (saved) {
+      _offerSaveChanges.value++;
+    }
+    return saved;
+  }
+
+  /// Tells that the answer of [offerSave] is another one.
+  static ValueListenable<int> get offerSaveChanges => _offerSaveChanges;
+  static final _offerSaveChanges = ValueNotifier(0);
 
   /// The apps in which a login is always allowed. The name is null if Android
   /// doesn't tell, for example once the app is gone.
@@ -175,6 +196,9 @@ class AndroidPopupSession {
   @NonNls
   static const _channel = OptionalMethodChannel('app.authpass/popup/v1');
   final Future<void> Function(int token, bool forFilePicker)? onLock;
+
+  /// Whether saving a login or a new password worked, for the statistics.
+  final void Function({required bool success})? onSave;
 
   /// Opens the form of a login which was just saved.
   final void Function(KdbxEntry entry)? onEdit;

@@ -13,9 +13,15 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 /// fixed outcome. Never anything of an exception. Only the question about a known
 /// account has something of an entry: its title and username, never a password.
 class AndroidLoginSaves {
-  AndroidLoginSaves(this._bloc, {this.loadFirst = false});
+  AndroidLoginSaves(this._bloc, {this.loadFirst = false, this.onSave});
+
+  @NonNls
+  static const _writes = {'loginSave', 'loginUpdate'};
 
   final KdbxBloc _bloc;
+
+  /// Only whether it worked. A question isn't a result.
+  final void Function({required bool success})? onSave;
 
   /// Whether the vaults were only just unlocked. They can come from a copy on
   /// this device, so nothing may be decided before the current version is here.
@@ -59,6 +65,10 @@ class AndroidLoginSaves {
         _ => const <String, Object>{},
       };
       final outcome = answer['outcome'];
+      if (_writes.contains(method) &&
+          (outcome == 'saved' || outcome == 'failed')) {
+        onSave?.call(success: outcome == 'saved');
+      }
       if (id != null &&
           (outcome == 'known' ||
               outcome == 'saved' ||
@@ -67,6 +77,9 @@ class AndroidLoginSaves {
       }
       return {...answer, 'texts': texts(loc)};
     } catch (_) {
+      if (_writes.contains(method)) {
+        onSave?.call(success: false);
+      }
       // The exception can contain the login.
       return {..._failed(SavedEntryProblem.failed, loc), 'texts': texts(loc)};
     }

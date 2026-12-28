@@ -640,6 +640,7 @@ void main() {
       const service = MethodChannel('codeux.design/autofill_service');
       var previews = false;
       var inline = false;
+      bool? offerSave;
       var refuse = true;
       var enabled = false;
       final allowed = ['app.fixture.login', 'app.fixture.gone'];
@@ -669,6 +670,16 @@ void main() {
             return false;
           }
           inline = call.arguments as bool;
+          return true;
+        }
+        if (call.method == 'offerSave') {
+          return offerSave;
+        }
+        if (call.method == 'setOfferSave') {
+          if (refuse) {
+            return false;
+          }
+          offerSave = call.arguments as bool;
           return true;
         }
         if (call.method == 'allowedApps') {
@@ -753,6 +764,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(inline, isTrue);
       expect(shown(), isTrue);
+
+      final save = find.widgetWithText(SwitchListTile, loc.androidOfferSave);
+      bool offers() => tester.widget<SwitchListTile>(save).value;
+      expect(offers(), isFalse);
+      refuse = true;
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.text(loc.androidOfferSaveFailed), findsOneWidget);
+      expect(offers(), isFalse);
+      refuse = false;
+      ScaffoldMessenger.of(tester.element(save)).clearSnackBars();
+      await tester.pumpAndSettle();
+      for (final on in [true, false]) {
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        // Off is a choice too.
+        expect(offerSave, on);
+        expect(offers(), on);
+      }
     });
 
     testWidgets('only user input signals activity without sending text', (

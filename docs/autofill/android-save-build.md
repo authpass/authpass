@@ -198,12 +198,7 @@ nobody can reach this in a release.
 Tests: each kind of form, every answer with and without the switch, the compatibility
 mode, a changed client state, bullets.
 
-**As built.** `PopupForm` is the walk, and `SavePlan.kt` has the rest. In a debug build,
-adb turns the switch on, and with `false` off:
-
-```bash
-adb shell am broadcast -n design.codeux.authpass.dev.debug/design.codeux.authpass.OfferSaveReceiver --ez on true
-```
+**As built.** `PopupForm` is the walk, and `SavePlan.kt` has the rest.
 
 - **An earlier form isn't lost.** If AuthPass gives no answer to a later form of the
   same screen, Android forgets the earlier one, or passes on both. So an answer to a
@@ -571,8 +566,24 @@ own. The plan lists it under part 4, but wants it before anything is saved.
   this needs the older notices in the list.
 - Analytics: one event with `saved` or `failed`.
 - Release notes. Google Play allows 500 characters and 498 are used, so another line
-  gets shorter. Herbert decides which one.
+  gets shorter. Herbert decided to drop "Fix dark mode".
 - The plan says what is built, tested and untested.
+
+**As built.**
+
+- `offerSave` answers null as long as nobody chose. As with the other switches, Android
+  refuses a change while AuthPass is locked, and the page says so.
+- The card is a `Notice` in the list. It appears if AuthPass fills logins, nobody chose,
+  and there is no suggestion for a new vault. To dismiss it is no choice, so a later
+  version can still turn saving on for these people. A choice in the settings removes it.
+- The event is `autofill`, `save`, described in [analytics](../analytics.md). It counts
+  what the Dart side has written or couldn't write. Lost logins are only reported to the
+  user.
+- The receiver for adb is gone, because the switch does the same.
+
+**Tested:** a Kotlin test for the switch, on Android 12 and 14 (Robolectric), and Dart
+tests for the page, the card and the event. The rules of the card and the event were
+removed once, and a test failed. **Not tried on a phone yet.**
 
 ## Tests on phones
 

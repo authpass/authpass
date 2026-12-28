@@ -597,6 +597,14 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
           serializers.serialize(value, specifiedType: const FullType(bool)),
         );
     }
+    value = object.dismissedSaveLogins;
+    if (value != null) {
+      result
+        ..add('dismissedSaveLogins')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(bool)),
+        );
+    }
     value = object.themeVisualDensity;
     if (value != null) {
       result
@@ -777,6 +785,14 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
           break;
         case 'dismissedAutofillSuggestion':
           result.dismissedAutofillSuggestion =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(bool),
+                  )
+                  as bool?;
+          break;
+        case 'dismissedSaveLogins':
+          result.dismissedSaveLogins =
               serializers.deserialize(
                     value,
                     specifiedType: const FullType(bool),
@@ -1425,6 +1441,8 @@ class _$AppData extends AppData {
   @override
   final bool? dismissedAutofillSuggestion;
   @override
+  final bool? dismissedSaveLogins;
+  @override
   final double? themeVisualDensity;
   @override
   final double? themeFontSizeFactor;
@@ -1462,6 +1480,7 @@ class _$AppData extends AppData {
     this.theme,
     this.dismissedBackupLocalFiles,
     this.dismissedAutofillSuggestion,
+    this.dismissedSaveLogins,
     this.themeVisualDensity,
     this.themeFontSizeFactor,
     this.diacOptIn,
@@ -1496,6 +1515,7 @@ class _$AppData extends AppData {
         theme == other.theme &&
         dismissedBackupLocalFiles == other.dismissedBackupLocalFiles &&
         dismissedAutofillSuggestion == other.dismissedAutofillSuggestion &&
+        dismissedSaveLogins == other.dismissedSaveLogins &&
         themeVisualDensity == other.themeVisualDensity &&
         themeFontSizeFactor == other.themeFontSizeFactor &&
         diacOptIn == other.diacOptIn &&
@@ -1522,6 +1542,7 @@ class _$AppData extends AppData {
     _$hash = $jc(_$hash, theme.hashCode);
     _$hash = $jc(_$hash, dismissedBackupLocalFiles.hashCode);
     _$hash = $jc(_$hash, dismissedAutofillSuggestion.hashCode);
+    _$hash = $jc(_$hash, dismissedSaveLogins.hashCode);
     _$hash = $jc(_$hash, themeVisualDensity.hashCode);
     _$hash = $jc(_$hash, themeFontSizeFactor.hashCode);
     _$hash = $jc(_$hash, diacOptIn.hashCode);
@@ -1553,6 +1574,7 @@ class _$AppData extends AppData {
           ..add('theme', theme)
           ..add('dismissedBackupLocalFiles', dismissedBackupLocalFiles)
           ..add('dismissedAutofillSuggestion', dismissedAutofillSuggestion)
+          ..add('dismissedSaveLogins', dismissedSaveLogins)
           ..add('themeVisualDensity', themeVisualDensity)
           ..add('themeFontSizeFactor', themeFontSizeFactor)
           ..add('diacOptIn', diacOptIn)
@@ -1620,6 +1642,11 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
   bool? get dismissedAutofillSuggestion => _$this._dismissedAutofillSuggestion;
   set dismissedAutofillSuggestion(bool? dismissedAutofillSuggestion) =>
       _$this._dismissedAutofillSuggestion = dismissedAutofillSuggestion;
+
+  bool? _dismissedSaveLogins;
+  bool? get dismissedSaveLogins => _$this._dismissedSaveLogins;
+  set dismissedSaveLogins(bool? dismissedSaveLogins) =>
+      _$this._dismissedSaveLogins = dismissedSaveLogins;
 
   double? _themeVisualDensity;
   double? get themeVisualDensity => _$this._themeVisualDensity;
@@ -1695,6 +1722,7 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
       _theme = $v.theme;
       _dismissedBackupLocalFiles = $v.dismissedBackupLocalFiles?.toBuilder();
       _dismissedAutofillSuggestion = $v.dismissedAutofillSuggestion;
+      _dismissedSaveLogins = $v.dismissedSaveLogins;
       _themeVisualDensity = $v.themeVisualDensity;
       _themeFontSizeFactor = $v.themeFontSizeFactor;
       _diacOptIn = $v.diacOptIn;
@@ -1741,6 +1769,7 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
             theme: theme,
             dismissedBackupLocalFiles: _dismissedBackupLocalFiles?.build(),
             dismissedAutofillSuggestion: dismissedAutofillSuggestion,
+            dismissedSaveLogins: dismissedSaveLogins,
             themeVisualDensity: themeVisualDensity,
             themeFontSizeFactor: themeFontSizeFactor,
             diacOptIn: diacOptIn,

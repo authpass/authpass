@@ -168,6 +168,22 @@ older builds. Opt-out removes the cache. Contention, cache eviction,
 picker shutdown and interrupted writes can lose observations. Report
 dates reflect collection time.
 
+## Saved logins
+
+In Matomo Events, filter category `autofill` and action `save`. Android sends
+it when a login which somebody typed elsewhere was written to a vault, or a
+new password was. Nothing says which of the two it was.
+
+| Event name | Meaning |
+| --- | --- |
+| saved | The vault was saved |
+| failed | It couldn't be saved. Another try counts again |
+
+Questions, dismissing them and Undo aren't counted. Neither is a login which
+got lost before AuthPass could write it, for example because Android stopped the
+process. If AuthPass was closed, the window which unlocks the vault sends the event,
+and it can end before the request arrives.
+
 ## Verification
 
 From `authpass/`, run

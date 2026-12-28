@@ -172,6 +172,25 @@ class PendingSavesTest {
         assertNull(app.saves.find(save.token))
     }
 
+    // The switch
+
+    @Test
+    fun remembersWhetherSomebodyChose() {
+        openVault()
+        assertNull(dart.tell("offerSave", null))
+        assertFalse(app.offerSave)
+        for (on in listOf(false, true)) {
+            assertEquals(true, dart.tell("setOfferSave", on))
+            assertEquals(on, dart.tell("offerSave", null))
+            assertEquals(on, app.offerSave)
+        }
+        assertFalse(app.previews || app.inline)
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        idle(1)
+        assertEquals(false, dart.tell("setOfferSave", false))
+        assertTrue(app.offerSave)
+    }
+
     // The way to "Saved"
 
     @Test

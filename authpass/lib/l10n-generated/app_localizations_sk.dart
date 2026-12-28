@@ -1242,6 +1242,24 @@ class AppLocalizationsSk extends AppLocalizations {
       'Couldn’t change suggestions in the keyboard.';
 
   @override
+  String get androidOfferSave => 'Offer to save logins';
+
+  @override
+  String get androidOfferSaveHelp =>
+      'After you sign in to an app or website, Android asks whether AuthPass should save the login or your new password.';
+
+  @override
+  String get androidOfferSaveFailed =>
+      'Couldn’t change whether AuthPass offers to save logins.';
+
+  @override
+  String get androidOfferSaveNotice =>
+      'AuthPass can save the logins you type into apps and websites.';
+
+  @override
+  String get androidOfferSaveTurnOn => 'Turn on';
+
+  @override
   String get androidAutofillVault =>
       'Include this vault in Android autofill suggestions and Search AuthPass.';
 
