@@ -21,7 +21,7 @@ without a screen, so 2.0.0 can be released at any time in between.
 | 4 | [Save a new login](#4-save-a-new-login) with an open vault | 1, 2, 3 | L | [#720](https://github.com/authpass/authpass/pull/720), merged |
 | 5 | [Closed and several vaults](#5-closed-and-several-vaults) | 4 | L | [#728](https://github.com/authpass/authpass/pull/728), merged |
 | 6 | [Update a password](#6-update-a-password) | 5 | M | [#733](https://github.com/authpass/authpass/pull/733) |
-| 7 | [Undo and Edit](#7-undo-and-edit) | 6 | M | |
+| 7 | [Undo and Edit](#7-undo-and-edit) | 6 | M | [#737](https://github.com/authpass/authpass/pull/737) |
 | 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S | |
 | 9 | [Turn it on](#9-turn-it-on) | all | S | |
 
