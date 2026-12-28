@@ -4080,7 +4080,7 @@
   },
   "noConnectionText": "AuthPass can’t reach {storage}. Try again when you are online.",
   "@noConnectionText": {
-    "description": "In the dialog noConnectionTitle, if the current version of a vault can’t be loaded.",
+    "description": "In the dialog noConnectionTitle, if the current version of a vault can’t be loaded, or an attachment can’t be opened or added.",
     "placeholders": {
       "storage": {
         "type": "String",
