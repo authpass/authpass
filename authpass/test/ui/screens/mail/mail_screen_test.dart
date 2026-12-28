@@ -5,6 +5,7 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/navigation/main_navigation.dart';
 import 'package:authpass/ui/navigation/places_list.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
+import 'package:authpass/ui/screens/mail/first_address_screen.dart';
 import 'package:authpass/ui/screens/mail/found_band.dart';
 import 'package:authpass/ui/screens/mail/mail_reader.dart';
 import 'package:authpass/ui/screens/mail/mail_screen.dart';
@@ -624,6 +625,33 @@ void main() {
 
       await tap(tester, find.byTooltip(loc.mailShowPlaces));
       expect(find.widgetWithText(PlaceTile, 'Club'), findsOneWidget);
+    });
+  });
+
+  testWidgets('says what to know before the first address', (tester) async {
+    await prepare(tester);
+    cloud.mailboxes.clear();
+    await show(tester, () async {
+      await tap(tester, find.text(loc.mailNewAddress));
+      expect(find.byType(FirstAddressScreen), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+
+      // Whoever goes back gets none.
+      await tap(tester, find.byType(BackButton));
+      expect(find.byType(FirstAddressScreen), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+
+      await tap(tester, find.text(loc.mailNewAddress));
+      await tap(tester, find.text(loc.firstAddressCreate));
+      await tester.enterText(find.byType(TextField), 'Club');
+      await tap(tester, find.text(loc.mailCreateAddress));
+      expect(cloud.mailboxes, hasLength(1));
+      await tap(tester, find.text(loc.doneButtonLabel));
+
+      // Only once.
+      await tap(tester, find.text(loc.mailNewAddress));
+      expect(find.byType(FirstAddressScreen), findsNothing);
+      expect(find.byType(TextField), findsOneWidget);
     });
   });
 
