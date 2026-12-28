@@ -3,11 +3,24 @@ import 'package:material_ui/material_ui.dart';
 
 /// Signs in to AuthPass Cloud. Returns true once somebody is signed in.
 class AuthPassCloudAuthScreen extends StatelessWidget {
-  const AuthPassCloudAuthScreen({super.key});
+  const AuthPassCloudAuthScreen({
+    super.key,
+    this.replaces = false,
+    this.email,
+  });
 
-  static MaterialPageRoute<bool?> route() => MaterialPageRoute<bool?>(
+  /// See [CloudSignIn.replaces].
+  final bool replaces;
+
+  /// See [CloudSignIn.email].
+  final String? email;
+
+  static MaterialPageRoute<bool?> route({
+    bool replaces = false,
+    String? email,
+  }) => MaterialPageRoute<bool?>(
     settings: const RouteSettings(name: '/auth_pass_cloud_auth/'),
-    builder: (_) => const AuthPassCloudAuthScreen(),
+    builder: (_) => AuthPassCloudAuthScreen(replaces: replaces, email: email),
   );
 
   @override
@@ -28,6 +41,8 @@ class AuthPassCloudAuthScreen extends StatelessWidget {
     }
 
     return CloudSignIn(
+      replaces: replaces,
+      email: email,
       onSignedIn: () => close(isSignedIn: true),
       onClose: () => close(isSignedIn: false),
     );

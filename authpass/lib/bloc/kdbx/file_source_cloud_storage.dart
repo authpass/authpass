@@ -44,6 +44,12 @@ class StorageAccessRequiredException extends AuthenticationException {
   String toString() => details;
 }
 
+/// Somebody is signed in, but their account doesn't have [source]. The
+/// `CloudOtherAccountScreen` explains it.
+class StorageOtherAccountException extends StorageAccessRequiredException {
+  StorageOtherAccountException(super.source);
+}
+
 class FileSourceCloudStorage extends FileSource {
   FileSourceCloudStorage({
     required this.provider,
@@ -172,6 +178,9 @@ class FileSourceCloudStorage extends FileSource {
 
   /// Nothing the user does helps if this build doesn't support the storage.
   void _throwIfAccessRequired(LoadFileException e, StackTrace stackTrace) {
+    if (e is FileNotInAccountException) {
+      Error.throwWithStackTrace(StorageOtherAccountException(this), stackTrace);
+    }
     if ((e is StorageSignInRequiredException ||
             e is StorageFileChoiceRequiredException) &&
         provider.isSupported()) {
@@ -214,6 +223,9 @@ class FileSourceCloudStorage extends FileSource {
     } on StorageServerException catch (e) {
       _logger.info('Unable to load ${toString()}. ${e.message}');
       rethrow;
+    } on FileNotInAccountException catch (e, stackTrace) {
+      _logger.info('Unable to load ${toString()}. ${e.message}');
+      _throwIfAccessRequired(e, stackTrace);
     } on LoadFileException catch (e, stackTrace) {
       _logger.severe(
         'Error while loading file from provider ${toString()}',
@@ -259,6 +271,7 @@ class FileSourceCloudStorage extends FileSource {
   Future<void> deleteCache() async {
     await _deleteCacheFrom(await _getCacheDir());
     await _deleteCacheFrom(await _getOldCacheDir());
+    await provider.forgetFile(fileInfo);
   }
 
   @NonNls

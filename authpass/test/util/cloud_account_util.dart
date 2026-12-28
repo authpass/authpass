@@ -69,6 +69,7 @@ class FakeCloudVaults extends AuthPassCloudProvider {
     DateTime? signedInAt,
     DateTime? lastUsedAt,
     bool isCurrent = false,
+    bool withCode = false,
   }) => UserDevice(
     id: ApiUuid.secure(),
     system: system,
@@ -76,6 +77,7 @@ class FakeCloudVaults extends AuthPassCloudProvider {
     signedInAt: signedInAt ?? DateTime(2027, 1, 12),
     lastUsedAt: lastUsedAt,
     isCurrent: isCurrent,
+    withCode: withCode,
   );
 
   Object? devicesError;
@@ -91,10 +93,23 @@ class FakeCloudVaults extends AuthPassCloudProvider {
     return devices.toList();
   }
 
+  /// The system of each device which was reported as lost.
+  final lost = <UserDeviceSystem>[];
+
   @override
-  Future<void> signOutDevices(Iterable<ApiUuid> ids) async {
+  Future<void> signOutDevices(
+    Iterable<ApiUuid> ids, {
+    bool isLost = false,
+  }) async {
     if (devicesError case final error?) {
       throw error;
+    }
+    if (isLost) {
+      lost.addAll([
+        for (final device in devices) ...[
+          if (ids.contains(device.id)) ...[device.system],
+        ],
+      ]);
     }
     devices.removeWhere((device) => ids.contains(device.id));
   }

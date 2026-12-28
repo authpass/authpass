@@ -7,6 +7,8 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/app_icons.dart';
+import 'package:authpass/ui/screens/cloud/cloud_other_account.dart';
+import 'package:authpass/ui/screens/cloud/cloud_sign_in.dart';
 import 'package:authpass/ui/screens/manage_file.dart';
 import 'package:authpass/ui/screens/master_password_change.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
@@ -215,6 +217,101 @@ void main() {
     expect(harness.storage.signIns, 1);
     expect(harness.storage.loads, loads);
     expect(notice, findsOneWidget);
+  });
+
+  group('a vault of another account', () {
+    const owner = 'sam@example.org';
+    final page = find.byType(CloudOtherAccountScreen);
+
+    Future<void> openCopy(WidgetTester tester) async {
+      harness = (await tester.runAsync(OfflineHarness.create))!;
+      harness.storage
+        ..refusal = FileNotInAccountException()
+        ..fileAccount = const FileAccount(
+          owner: owner,
+          current: 'alex@example.com',
+        );
+      await tester.runAsync(harness.open);
+      await tester.runAsync(() => harness.addElsewhere('Elsewhere'));
+    }
+
+    Future<void> settle(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    /// The link in the email was opened.
+    Future<void> signIn(WidgetTester tester) async {
+      await tester.tap(find.text(loc.cloudOtherAccountSignInAs(owner)));
+      await settle(tester);
+      expect(find.byType(CloudSignIn), findsOneWidget);
+      expect(find.widgetWithText(TextFormField, owner), findsOneWidget);
+      harness.storage
+        ..refusal = null
+        ..isAuthenticated = true;
+      Navigator.of(tester.element(find.byType(CloudSignIn))).pop(true);
+    }
+
+    testWidgets('has a notice, which leads to signing in', (tester) async {
+      await openCopy(tester);
+      await show(tester);
+      expect(dialog, findsNothing);
+      expect(find.text('Entry Vault'), findsOneWidget);
+      expect(
+        find.textContaining(loc.offlineOtherAccount('Test Drive')),
+        findsOneWidget,
+      );
+      expect(find.textContaining(owner), findsNothing);
+
+      await tester.tap(find.text(loc.offlineOtherAccountButton));
+      await settle(tester);
+      expect(page, findsOneWidget);
+      await tester.tap(find.text(loc.cloudOtherAccountKeepCopy));
+      await settle(tester);
+      expect(page, findsNothing);
+      expect(notice, findsOneWidget);
+
+      await tester.tap(find.text(loc.offlineOtherAccountButton));
+      await settle(tester);
+      await signIn(tester);
+      await waitFor(tester, () => notice.evaluate().isEmpty);
+      expect(page, findsNothing);
+      expect(find.text('Elsewhere'), findsOneWidget);
+    });
+
+    testWidgets('is not asked for again without a new sign-in', (tester) async {
+      await openCopy(tester);
+      final loads = harness.storage.loads;
+      await tester.runAsync(harness.bloc.loadOfflineCopies);
+      expect(harness.storage.loads, loads);
+      harness.storage
+        ..refusal = null
+        ..isAuthenticated = true;
+      await tester.runAsync(harness.bloc.loadOfflineCopies);
+      expect(harness.bloc.offlineCopies.value, isEmpty);
+    });
+
+    testWidgets('can be saved after signing in there', (tester) async {
+      await open(tester, offline: false);
+      await show(tester);
+      harness.storage
+        ..refusal = FileNotInAccountException()
+        ..fileAccount = const FileAccount(owner: owner);
+      change(0);
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.byIcon(AppIcons.save));
+      await waitFor(tester, () => page.evaluate().isNotEmpty);
+      expect(
+        find.textContaining(loc.cloudOtherAccountNotSaved),
+        findsOneWidget,
+      );
+      expect(dialog, findsNothing);
+      await signIn(tester);
+      await waitFor(tester, () => harness.storage.saved.isNotEmpty);
+      expect(page, findsNothing);
+      expect(dialog, findsNothing);
+    });
   });
 
   testWidgets('the notice says who was signed in', (tester) async {
@@ -822,6 +919,37 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+
+    group('which is in another account', () {
+      Future<void> tapOther(WidgetTester tester, FileAccount account) async {
+        harness = (await tester.runAsync(OfflineHarness.create))!;
+        harness.storage
+          ..refusal = FileNotInAccountException()
+          ..fileAccount = account;
+        await tapRecent(tester);
+        expect(find.byType(CloudOtherAccountScreen), findsOneWidget);
+        expect(dialog, findsNothing);
+      }
+
+      testWidgets('opens its copy', (tester) async {
+        await tapOther(tester, const FileAccount(owner: 'sam@example.org'));
+        expect(find.text(loc.cloudOtherAccountTitle), findsOneWidget);
+        await tester.tap(find.text(loc.cloudOtherAccountOpenCopy));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(CredentialsScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('stays closed after going back', (tester) async {
+        await tapOther(tester, const FileAccount());
+        await tester.pageBack();
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(CloudOtherAccountScreen), findsNothing);
+        expect(find.byType(CredentialsScreen), findsNothing);
+      });
+    });
 
     testWidgets('has the new master password after signing in', (tester) async {
       harness = (await tester.runAsync(OfflineHarness.create))!;
