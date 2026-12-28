@@ -228,6 +228,9 @@ enum SettingsPage {
 
   /// Belongs to [vaults] and [cloudAccount], which both lead there.
   cloudAttachments,
+
+  /// Belongs to [cloudAccount].
+  cloudDevices,
   help;
 
   /// Where Back leads from [cloudAttachments], if this page was open before.

@@ -189,6 +189,25 @@ class AuthPassCloudProvider extends CloudStorageProvider
   @visibleForTesting
   Duration listTimeout = const Duration(seconds: 20);
 
+  /// The devices which are signed in to the account, the one used last first.
+  Future<List<UserDevice>> listDevices() => reach(() async {
+    final client = await getClient();
+    final list = await _requireSignIn(
+      () => client.userDeviceGet().requireSuccess(),
+    ).timeout(listTimeout);
+    return list.devices;
+  });
+
+  /// Signs out the devices with these [ids], which must not have this one.
+  Future<void> signOutDevices(Iterable<ApiUuid> ids) => reach(() async {
+    final client = await getClient();
+    await _requireSignIn(
+      () => client
+          .userDeviceSignoutPost(DeviceSignOutRequest(deviceIds: ids.toList()))
+          .requireSuccess(),
+    ).timeout(listTimeout);
+  });
+
   /// The vaults of this account. The one which was changed last comes first.
   Future<List<FileInfo>> listVaults() => reach(() async {
     final c = await getClient();
