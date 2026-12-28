@@ -201,8 +201,42 @@ void main() {
       expect(status.value?.messagesUnread, 3);
 
       await bloc.clearToken();
-      expect(mailboxes.value.mailboxes, isEmpty);
+      expect(mailboxes.value.mailboxes, isNull);
       expect(status.value, isNull);
+    });
+  });
+
+  test('loads the account again after a failure', () async {
+    storedToken = token(confirmed: true);
+    respond = () => http.Response('', 500);
+    await withBloc((bloc) async {
+      var told = 0;
+      bloc.addListener(() => told++);
+      final mailboxes = bloc.mailboxList;
+      final status = bloc.cloudStatus;
+      await expectLater(bloc.loadAccountEmail(), throwsA(anything));
+      await bloc.refreshAccount();
+      expect(mailboxes.hasValue, isFalse);
+
+      responses = {
+        '/status': ok({
+          'mail': {'messagesUnread': 3},
+        }),
+        '/mailbox': ok({'data': <Object>[]}),
+        '/user': ok({
+          'emails': [
+            {'address': _email, 'confirmedAt': '2026-01-01T00:00:00.000Z'},
+          ],
+        }),
+      };
+      await bloc.refreshAccount();
+      expect(mailboxes.value.mailboxes, isEmpty);
+      expect(status.value?.messagesUnread, 3);
+      told = 0;
+      expect(await bloc.loadAccountEmail(), _email);
+      expect(told, 1);
+      await bloc.loadAccountEmail();
+      expect(told, 1);
     });
   });
 

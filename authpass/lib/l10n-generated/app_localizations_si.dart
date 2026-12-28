@@ -3607,6 +3607,10 @@ class AppLocalizationsSi extends AppLocalizations {
   }
 
   @override
+  String get cloudSignOutMailUnknown =>
+      'Mail to your AuthPass addresses keeps arriving, if you have any. You see it when you are signed in.';
+
+  @override
   String get errorWhileSavingTitle => 'Error while saving';
 
   @override
@@ -5819,6 +5823,10 @@ class AppLocalizationsSi extends AppLocalizations {
   @override
   String get cloudAccountAbout =>
       'Keep your vault in AuthPass Cloud and open it on all your devices. You also get mail addresses for websites.';
+
+  @override
+  String get cloudAccountEnded =>
+      'You are not signed in any more. Sign in again to see your account.';
 
   @override
   String get cloudAccountNoVault => 'No vault in AuthPass Cloud';

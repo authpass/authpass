@@ -26,7 +26,7 @@ class _CloudAddressBuilderState extends State<CloudAddressBuilder> {
     super.didChangeDependencies();
     final bloc = context.watch<AuthPassCloudBloc>();
     if (bloc.tokenStatus == TokenStatus.confirmed) {
-      // Only asks the server once.
+      // Asks the server until it has answered once.
       unawaited(_load(bloc));
     } else {
       _address = null;
@@ -38,6 +38,8 @@ class _CloudAddressBuilderState extends State<CloudAddressBuilder> {
       final address = await bloc.loadAccountEmail();
       if (mounted &&
           bloc.tokenStatus == TokenStatus.confirmed &&
+          // Then the answer is for somebody who signed out meanwhile.
+          address != null &&
           address != _address) {
         setState(() => _address = address);
       }

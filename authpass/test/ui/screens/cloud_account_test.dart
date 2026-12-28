@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
@@ -7,12 +9,14 @@ import 'package:authpass/ui/screens/cloud/cloud_sign_in.dart';
 import 'package:authpass/ui/screens/cloud/cloud_vault.dart';
 import 'package:authpass/ui/screens/mail/mail_screen.dart';
 import 'package:authpass/ui/screens/manage_file.dart';
+import 'package:authpass/ui/screens/preferences.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/screens/settings/cloud_account_settings.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../util/cloud_account_util.dart';
 import '../../util/kdbx3_fixture.dart';
@@ -87,7 +91,7 @@ void main() {
     account
       ..addMailbox('Shop')
       ..addMailbox('Club')
-      ..cloudStatus.add(CloudStatus(lastFetched: now, messagesUnread: 2));
+      ..unread = 2;
     await show(tester);
     expect(find.text(fakeCloudEmail), findsOneWidget);
     await tap(tester, find.text(cloudName));
@@ -160,7 +164,12 @@ void main() {
     expect(find.text(fakeCloudEmail), findsOneWidget);
   });
 
-  testAt('the vaults can be loaded again', (tester) async {
+  testAt('everything can be loaded again', (tester) async {
+    account
+      ..addMailbox('Shop')
+      ..unread = 1
+      ..offline = true
+      ..email = null;
     cloud
       ..add('Personal.kdbx', now)
       ..error = StorageUnreachableException(cloudName, 'synthetic');
@@ -172,9 +181,97 @@ void main() {
     await tap(tester, find.text(loc.placeTryAgain));
     expect(find.text(loc.cloudAccountVaultsFailed), findsOneWidget);
     expect(find.textContaining('synthetic'), findsNothing);
+    expect(find.text(fakeCloudEmail), findsNothing);
+    expect(find.text('1 mail address'), findsNothing);
     cloud.error = null;
+    account
+      ..offline = false
+      ..email = fakeCloudEmail;
     await tap(tester, find.text(loc.placeTryAgain));
     expect(find.text('Personal'), findsOneWidget);
+    expect(find.text(loc.placeTryAgain), findsNothing);
+    expect(find.text(fakeCloudEmail), findsOneWidget);
+    expect(find.text('1 mail address'), findsOneWidget);
+    expect(find.text('1 new mail'), findsOneWidget);
+  });
+
+  testAt('loads again after coming back to AuthPass', (tester) async {
+    cloud.add('Personal.kdbx', now);
+    await show(tester);
+    await tap(tester, find.text(cloudName));
+    expect(find.text('Personal'), findsOneWidget);
+
+    Future<void> leaveAndComeBack() async {
+      [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ].forEach(tester.binding.handleAppLifecycleStateChanged);
+      await tester.pumpAndSettle();
+    }
+
+    account.unread = 3;
+    cloud.error = StorageUnreachableException(cloudName, 'synthetic');
+    await leaveAndComeBack();
+    expect(find.text('3 new mails'), findsOneWidget);
+    // What was there stays.
+    expect(find.text(loc.noConnectionTitle), findsOneWidget);
+    expect(find.text('Personal'), findsOneWidget);
+
+    // The account was deleted in the browser.
+    cloud.error = CloudSignInRequiredException();
+    await leaveAndComeBack();
+    expect(find.text(loc.cloudAccountEnded), findsOneWidget);
+    expect(find.text('Personal'), findsNothing);
+  });
+
+  testAt('ignores vaults which arrive after signing out', (tester) async {
+    final answer = Completer<void>();
+    cloud
+      ..add('Personal.kdbx', now)
+      ..delay = answer.future;
+    await show(tester);
+    await tap(tester, find.text(cloudName));
+    account.signedIn = false;
+    await tester.pumpAndSettle();
+    cloud
+      ..vaults = []
+      ..delay = null;
+    account.signedIn = true;
+    await tester.pumpAndSettle();
+    answer.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Personal'), findsNothing);
+    expect(find.text(loc.cloudAccountNoVault), findsOneWidget);
+  });
+
+  testAt('does not claim to know the addresses when signing out', (
+    tester,
+  ) async {
+    account
+      ..addMailbox('Shop')
+      ..offline = true;
+    await show(tester);
+    await tap(tester, find.text(cloudName));
+    await tap(tester, find.text(loc.mailSignOut));
+    expect(find.textContaining(loc.cloudSignOutMailUnknown), findsOneWidget);
+  });
+
+  testAt('the mail opens from the settings above the main screen', (
+    tester,
+  ) async {
+    account.addMailbox('Shop');
+    await show(tester);
+    unawaited(
+      Navigator.of(
+        tester.element(find.byType(NavigationBar)),
+      ).push(PreferencesScreen.route(page: SettingsPage.cloudAccount)),
+    );
+    await tester.pumpAndSettle();
+    await tap(tester, find.text('1 mail address'));
+    expect(page, findsNothing);
+    expect(find.byType(MailScreen), findsOneWidget);
   });
 
   testAt('says it if the server signed the device out', (tester) async {
@@ -182,7 +279,7 @@ void main() {
     await show(tester);
     await tap(tester, find.text(cloudName));
     expect(account.tokenStatus, TokenStatus.none);
-    expect(find.text(loc.cloudAccountAbout), findsOneWidget);
+    expect(find.text(loc.cloudAccountEnded), findsOneWidget);
   });
 
   testAt('deleting leads right to the web page', (tester) async {

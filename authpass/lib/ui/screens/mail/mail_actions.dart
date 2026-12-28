@@ -99,21 +99,22 @@ Future<void> signOutOfCloud(BuildContext context) async {
   final loc = AppLocalizations.of(context);
   // Deletes what was waiting for that, which is not possible afterwards.
   ScaffoldMessenger.of(context).removeCurrentSnackBar();
-  // Whoever has none doesn't need to hear about them.
-  final addresses =
-      bloc.mailboxList.valueOrNull?.mailboxes
-          ?.where((address) => !address.isDisabled)
-          .length ??
-      0;
+  // Null if they didn't load.
+  final addresses = bloc.mailboxList.valueOrNull?.mailboxes
+      ?.where((address) => !address.isDisabled)
+      .length;
   final confirmed = await DialogUtils.showConfirmDialog(
     context: context,
     params: ConfirmDialogParams(
       title: loc.mailSignOutTitle,
       content: [
         loc.cloudSignOutVaults,
-        if (addresses > 0) ...[
-          loc.cloudSignOutMail(addresses),
-        ],
+        // Whoever has none doesn't need to hear about them.
+        ...switch (addresses) {
+          null => [loc.cloudSignOutMailUnknown],
+          0 => const [],
+          _ => [loc.cloudSignOutMail(addresses)],
+        },
       ].join(CharConstants.newLine * 2),
       positiveButtonText: loc.mailSignOut,
     ),

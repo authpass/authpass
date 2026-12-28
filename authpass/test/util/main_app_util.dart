@@ -131,6 +131,23 @@ class FakeMailCloud extends Fake
   ReloadableValueStream<MailboxList> get mailboxList =>
       _mailboxList.streamReloadable();
 
+  /// How much mail the server says is new.
+  int unread = 0;
+
+  @override
+  Future<void> refreshAccount() async {
+    if (!offline) {
+      cloudStatus.add(
+        CloudStatus(lastFetched: DateTime(2026), messagesUnread: unread),
+      );
+    }
+    try {
+      await _mailboxList.reload();
+    } catch (_) {
+      // The stream has it.
+    }
+  }
+
   bool offline = false;
   int loads = 0;
 

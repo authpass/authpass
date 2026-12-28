@@ -45,18 +45,42 @@ class CloudAccountSettings extends StatefulWidget {
   State<CloudAccountSettings> createState() => _CloudAccountSettingsState();
 }
 
-class _CloudAccountSettingsState extends State<CloudAccountSettings> {
+class _CloudAccountSettingsState extends State<CloudAccountSettings>
+    with WidgetsBindingObserver {
   late AuthPassCloudBloc _bloc;
   Stream<CloudStatus?>? _status;
   bool _isSignedIn = false;
 
-  /// Null while they load, or if that failed.
+  /// Whether the server doesn't accept the sign-in any more.
+  bool _hasEnded = false;
+
+  /// Null until they are loaded once.
   List<CloudVault>? _vaults;
   Object? _error;
 
   /// Counts up, so that only the last answer counts, and none after signing
   /// out.
   int _loads = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Perhaps back from deleting the account in the browser.
+    if (state == AppLifecycleState.resumed && _isSignedIn) {
+      _loadAgain();
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -72,7 +96,10 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings> {
     _error = null;
     _status = isSignedIn ? _bloc.cloudStatus : null;
     if (isSignedIn) {
+      _hasEnded = false;
       unawaited(_load());
+      // They can be from hours ago.
+      unawaited(_bloc.refreshAccount());
     }
   }
 
@@ -91,6 +118,7 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings> {
       if (mounted && load == _loads) {
         final appData = context.read<AppData>();
         setState(() {
+          _error = null;
           _vaults = [
             for (final file in files) ...[
               CloudVault(provider, file, appData),
@@ -113,6 +141,7 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings> {
 
   /// The server doesn't accept it any more.
   Future<void> _forgetSignIn() async {
+    setState(() => _hasEnded = true);
     try {
       await _bloc.clearToken();
     } catch (error) {
@@ -123,6 +152,9 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings> {
   void _loadAgain() {
     setState(() => _error = null);
     unawaited(_load());
+    unawaited(_bloc.refreshAccount());
+    // Whoever shows it hears about it.
+    _bloc.loadAccountEmail().ignore();
   }
 
   Future<void> _open(CloudVault vault) async {
@@ -208,21 +240,8 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings> {
 
   List<Widget> _vaultTiles(AppLocalizations loc) {
     final vaults = _vaults;
-    if (_error case final error?) {
-      return [
-        ListTile(
-          leading: const Icon(AppIcons.refresh),
-          title: Text(
-            error is StorageUnreachableException
-                ? loc.noConnectionTitle
-                : loc.cloudAccountVaultsFailed,
-          ),
-          subtitle: Text(loc.placeTryAgain),
-          onTap: _loadAgain,
-        ),
-      ];
-    }
-    if (vaults == null) {
+    final error = _error;
+    if (vaults == null && error == null) {
       return [
         ListTile(
           leading: const SizedBox.square(
@@ -234,13 +253,25 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings> {
       ];
     }
     return [
-      if (vaults.isEmpty) ...[
+      if (error != null) ...[
+        ListTile(
+          leading: const Icon(AppIcons.refresh),
+          title: Text(
+            error is StorageUnreachableException
+                ? loc.noConnectionTitle
+                : loc.cloudAccountVaultsFailed,
+          ),
+          subtitle: Text(loc.placeTryAgain),
+          onTap: _loadAgain,
+        ),
+      ],
+      if (error == null && vaults!.isEmpty) ...[
         ListTile(
           leading: const Icon(AppIcons.file),
           title: Text(loc.cloudAccountNoVault),
         ),
       ],
-      for (final vault in vaults) ...[
+      for (final vault in vaults ?? const <CloudVault>[]) ...[
         ListTile(
           leading: const Icon(AppIcons.file),
           title: Text(vault.source.displayName),
@@ -256,7 +287,7 @@ class _CloudAccountSettingsState extends State<CloudAccountSettings> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(loc.cloudAccountAbout),
+        Text(_hasEnded ? loc.cloudAccountEnded : loc.cloudAccountAbout),
         const SizedBox(height: 20),
         SetupButton(
           label: loc.cloudAccountSignIn,

@@ -25,8 +25,15 @@ class FakeCloudAccount extends FakeMailCloud {
   @override
   Future<String?> loadAccountEmail() async {
     await emailDelay;
-    return email ?? (throw StateError('synthetic'));
+    final email = this.email ?? (throw StateError('synthetic'));
+    if (!_knowsEmail) {
+      _knowsEmail = true;
+      notifyListeners();
+    }
+    return email;
   }
+
+  bool _knowsEmail = false;
 
   @override
   Future<void> clearToken() async {

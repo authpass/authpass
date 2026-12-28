@@ -5835,6 +5835,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{Mail to your AuthPass address keeps arriving.} other{Mail to your {count} AuthPass addresses keeps arriving.}} You see it when you are signed in.'**
   String cloudSignOutMail(int count);
 
+  /// In place of cloudSignOutMail, if AuthPass couldn’t find out whether somebody has such addresses.
+  ///
+  /// In en, this message translates to:
+  /// **'Mail to your AuthPass addresses keeps arriving, if you have any. You see it when you are signed in.'**
+  String get cloudSignOutMailUnknown;
+
   /// title for error dialog shown when an error occurs while saving
   ///
   /// In en, this message translates to:
@@ -8954,6 +8960,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keep your vault in AuthPass Cloud and open it on all your devices. You also get mail addresses for websites.'**
   String get cloudAccountAbout;
+
+  /// On the page “AuthPass Cloud” of the settings, in place of cloudAccountAbout, if the server ended the sign-in of this device.
+  ///
+  /// In en, this message translates to:
+  /// **'You are not signed in any more. Sign in again to see your account.'**
+  String get cloudAccountEnded;
 
   /// On the page “AuthPass Cloud” of the settings, in place of the vaults, if there are none.
   ///

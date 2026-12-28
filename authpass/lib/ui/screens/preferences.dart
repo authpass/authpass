@@ -107,7 +107,16 @@ class PreferencesScreen extends HookWidget {
       }
     }
 
-    final showMail = navigation?.showMail;
+    final mainNavigation = navigation ?? AppNavigation.current;
+    final showMail = mainNavigation == null
+        ? null
+        : () {
+            if (navigation == null) {
+              // The mail is in the main screen below.
+              Navigator.of(context).pop();
+            }
+            mainNavigation.showMail();
+          };
 
     final vaultScreen = vault == null
         ? null
