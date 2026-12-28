@@ -9297,7 +9297,7 @@ abstract class AppLocalizations {
   /// **'AuthPass is locked'**
   String get lockedTitle;
 
-  /// In the window of Windows Hello, below the name of the account, before AuthPass signs in with a passkey. Also a title in AuthPass while the passkey is chosen.
+  /// In the window of Windows Hello, below the name of the account, before AuthPass signs in with a passkey.
   ///
   /// In en, this message translates to:
   /// **'Sign in to {site}'**

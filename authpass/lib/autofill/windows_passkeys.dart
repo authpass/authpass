@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/autofill/open_passkeys.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -191,9 +192,10 @@ class WindowsPasskeys extends ChangeNotifier {
       notifyListeners();
       _files = _bloc.openedFilesChanged.listen((files) {
         unawaited(_quietly('setOpen', {'open': files.length > 0}));
-        // The list stays while the vaults are locked.
+        // The list stays while the vaults are locked, also if only some of
+        // them are open again.
         if (files.length > 0) {
-          unawaited(publish());
+          unawaited(publish(keepOthers: true));
         }
       });
       await refresh();
@@ -253,6 +255,7 @@ class WindowsPasskeys extends ChangeNotifier {
   Future<bool> turnOff() async {
     final done = await _quietly('turnOff') == true;
     _published = null;
+    _lists.clear();
     await refresh();
     return done;
   }
@@ -273,13 +276,19 @@ class WindowsPasskeys extends ChangeNotifier {
   List<Map<String, Object>>? _published;
   Future<void> _publishing = Future.value();
 
+  /// What Windows got from each vault since AuthPass started.
+  final _lists = <String, List<Map<String, Object>>>{};
+
   /// Gives Windows the list it shows when a website asks, from the open vaults
   /// that may be used for AutoFill. Don't call this when the vaults are only
   /// locked, because the list stays then. Without open vaults it gets empty.
+  /// [keepOthers] leaves the vaults in it which aren't open.
   @NonNls
-  Future<void> publish() => _publishing = _publishing.then((_) async {
+  Future<void> publish({
+    bool keepOthers = false,
+  }) => _publishing = _publishing.then((_) async {
     try {
-      await _publish();
+      await _publish(keepOthers: keepOthers);
     } catch (e) {
       // Without details, which can have an entry.
       _logger.warning('Unable to give Windows the list. ${e.runtimeType}');
@@ -287,20 +296,37 @@ class WindowsPasskeys extends ChangeNotifier {
   });
 
   @NonNls
-  Future<void> _publish() async {
+  Future<void> _publish({required bool keepOthers}) async {
     if (!_isAvailable || _state == WindowsPasskeyState.off) {
       return;
     }
-    final passkeys = <Map<String, Object>>[
-      // Only while Windows uses it.
-      if (_state == WindowsPasskeyState.on) ...[
-        for (final (entry, passkey) in _open.all()) ...[
-          {
-            'site': passkey.relyingParty,
-            'username': _label(entry, passkey),
-            'credentialId': passkey.credentialId,
-            'userHandle': passkey.userHandle,
-          },
+    // Only while Windows uses it.
+    if (!keepOthers || _state != WindowsPasskeyState.on) {
+      _lists.clear();
+    }
+    for (final vault in _bloc.openedFiles.values) {
+      _lists.remove(vault.openedFile.uuid);
+    }
+    if (_state == WindowsPasskeyState.on) {
+      for (final file in AndroidAutofillRequest.eligibleVaults(_bloc)) {
+        _lists[_open.id(file)] = [
+          for (final (entry, passkey) in OpenPasskeys.accounts(file)) ...[
+            {
+              'site': passkey.relyingParty,
+              'username': _label(entry, passkey.username),
+              'credentialId': passkey.credentialId,
+              'userHandle': passkey.userHandle,
+            },
+          ],
+        ];
+      }
+    }
+    // The same vault can be open twice, for example as a copy.
+    final seen = <String>{};
+    final passkeys = [
+      for (final passkey in _lists.values.expand((list) => list)) ...[
+        if (seen.add(base64Encode(passkey['credentialId']! as Uint8List))) ...[
+          passkey,
         ],
       ],
     ];
@@ -314,8 +340,8 @@ class WindowsPasskeys extends ChangeNotifier {
     }
   }
 
-  static String _label(KdbxEntry entry, Passkey passkey) {
-    final name = OpenPasskeys.clean(passkey.username);
+  static String _label(KdbxEntry entry, String username) {
+    final name = OpenPasskeys.clean(username);
     return name.isNotEmpty
         ? name
         : OpenPasskeys.clean(
@@ -535,7 +561,7 @@ class WindowsPasskeys extends ChangeNotifier {
       final (entry, passkey) = chosen;
       if (!await _verify(
         request,
-        username: _label(entry, passkey),
+        username: _label(entry, passkey.username),
         hint: _loc.windowsPasskeySignIn(request.site),
       )) {
         continue;

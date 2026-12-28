@@ -35,9 +35,13 @@ jobs:
           $FLT config --enable-windows-desktop
           $FLT build windows -t lib/env/development.dart --release
           $FLT pub run msix:build --version 1.0.0.0
-          ~/deps/flutter/bin/dart run _tools/windows/passkeys/manifest.dart \
+          $FLT pub run _tools/windows/passkeys/manifest.dart \
             build/windows/x64/runner/Release/AppxManifest.xml
           cat build/windows/x64/runner/Release/AppxManifest.xml
+          # Packing has to keep the entry. check.ps1 packs again and signs.
+          $FLT pub run msix:pack --version 1.0.0.0
+          grep -q PasskeyProvider build/windows/x64/runner/Release/AppxManifest.xml
+          rm build/windows/x64/runner/Release/authpass.msix
       - uses: actions/upload-artifact@v4
         with:
           name: windows-passkeys-app

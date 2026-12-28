@@ -161,7 +161,6 @@ class Provider {
                  PWEBAUTHN_PLUGIN_OPERATION_RESPONSE response) const;
   Verification AskWindowsHello(const Operation& operation) const;
   Operation* Find(int id);
-  void Tell(Event event);
   void Notify();
 
   const Api& api_;

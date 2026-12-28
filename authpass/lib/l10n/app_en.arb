@@ -7305,7 +7305,7 @@
   },
   "windowsPasskeySignIn": "Sign in to {site}",
   "@windowsPasskeySignIn": {
-    "description": "In the window of Windows Hello, below the name of the account, before AuthPass signs in with a passkey. Also a title in AuthPass while the passkey is chosen.",
+    "description": "In the window of Windows Hello, below the name of the account, before AuthPass signs in with a passkey.",
     "placeholders": {
       "site": {
         "type": "String",

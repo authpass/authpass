@@ -123,6 +123,30 @@ void main() {
     return passkey;
   }
 
+  /// Opens [kdbxFile], beside the vault of the test.
+  (FileSource, KdbxOpenedFile) another(KdbxFile kdbxFile) {
+    final uuid = AppDataBloc.createUuid();
+    final source = FileSourceUrl(
+      Uri.parse('https://other.example/'),
+      uuid: uuid,
+    );
+    final vault = KdbxOpenedFile(
+      fileSource: source,
+      openedFile: OpenedFile(
+        (b) => b
+          ..lastOpenedAt = DateTime.utc(2025)
+          ..uuid = uuid
+          ..sourceType = OpenedFilesSourceType.Url
+          ..sourcePath = 'other'
+          ..name = 'Work',
+      ),
+      kdbxFile: kdbxFile,
+      kdbxFileContent: FileContent(Uint8List(0)),
+    );
+    when(bloc.fileForKdbxFile(kdbxFile)).thenReturn(vault);
+    return (source, vault);
+  }
+
   setUp(() {
     file = TestUtil().createFile();
     bloc = MockKdbxBloc();
@@ -462,6 +486,49 @@ void main() {
     expect(windows.published, isEmpty);
     await passkeys.turnOff();
     expect(passkeys.state, WindowsPasskeyState.off);
+  });
+
+  testWidgets('keeps the vaults which are still locked in the list', (
+    tester,
+  ) async {
+    add('anna');
+    final personal = file;
+    file = TestUtil().createFile();
+    add('bob', handle: 2);
+    final (source, work) = another(file);
+    file = personal;
+    final both = OpenedKdbxFiles({
+      for (final vault in opened.values) ...{vault.fileSource: vault},
+      source: work,
+    });
+    files.add(both);
+    await start(tester);
+    await settle(tester);
+    Iterable<Object?> names() => windows.published!.map((it) => it['username']);
+    expect(names(), unorderedEquals(['anna', 'bob']));
+
+    files.add(OpenedKdbxFiles({}));
+    await settle(tester);
+    add('carla', handle: 3);
+    files.add(opened);
+    await settle(tester);
+    expect(names(), unorderedEquals(['anna', 'bob', 'carla']));
+
+    // Closed or forgotten.
+    await passkeys.publish();
+    expect(names(), unorderedEquals(['anna', 'carla']));
+  });
+
+  testWidgets('lists a passkey once, and none without a key', (tester) async {
+    final passkey = add('anna');
+    final root = file.body.rootGroup;
+    final copy = KdbxEntry.create(file, root);
+    KdbxPasskey.write(copy, passkey);
+    root.addEntry(copy);
+    add('bob', handle: 2);
+    root.entries.last.removeString(KdbxPasskey.privateKey);
+    await start(tester);
+    expect(windows.published!.map((it) => it['username']), ['anna']);
   });
 
   testWidgets('does nothing where Windows has no providers', (tester) async {
