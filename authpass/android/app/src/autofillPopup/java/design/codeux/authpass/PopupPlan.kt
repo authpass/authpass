@@ -187,6 +187,10 @@ internal class PopupForm(
         // A single request can cover the entire form, even when focus starts
         // on a contact field. Only the two classified IDs get a presentation.
         if (ambiguous || usernames.size > 1 || password in usernames) return null
+        // A bank can ask for a card number and a passcode to sign in, but so can a
+        // payment. Something has to say that it is a login.
+        if (passcode && passwords.isEmpty() && usernames.isEmpty() &&
+            fields.any { it.names.any(::namesACard) }) return null
         val site = (target() ?: return null).site
         val username = if (!inferredUsername || (site != null && (currentPassword || unmarked) && webInputCount == 2)) {
             usernames.singleOrNull()
@@ -241,6 +245,10 @@ private val codeParts = listOf(
     "onetime", "verificationcode", "confirmationcode", "securitycode", "smscode", "emailcode",
     "authcode", "logincode", "cardnumber"
 )
+private val cardWords = setOf("cvv", "cvc", "csc")
+// A passcode with one of these is a code, not a password.
+private val sentWords = setOf("sms", "mail", "email", "security")
+private val sentParts = listOf("smspass", "mailpass", "securitypass", "verif")
 private val codeLabels = listOf("onetime", "verificationcode", "confirmationcode", "securitycode")
 private val changeWords = setOf("change", "reset", "recover", "recovery", "forgot")
 private val changeParts = listOf("change", "reset", "update", "set", "edit", "forgot", "recover")
@@ -248,11 +256,14 @@ private val changeParts = listOf("change", "reset", "update", "set", "edit", "fo
 
 /** A code or a card. Not "code" alone in a longer name, as in "postal code". */
 private fun namesACode(name: String) = name.trim().equals("code", ignoreCase = true) ||
-    mentions(name, codeWords + setOf("tan", "cvv", "cvc", "csc"), codeParts)
+    mentions(name, codeWords + cardWords + "tan", codeParts) ||
+    namesAPasscode(name) && mentions(name, sentWords, sentParts)
 
 /** Either a code or what a website calls its password. Good enough to fill it, but not
  * to save it. */
 private fun namesAPasscode(name: String) = mentions(name, emptySet(), listOf("passcode"))
+
+private fun namesACard(name: String) = mentions(name, cardWords, listOf("cardnumber"))
 
 private fun namesTheOldPassword(name: String) =
     mentions(name, setOf("current", "old"), listOf("currentpass", "oldpass", "existingpass"))
