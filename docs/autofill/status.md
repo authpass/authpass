@@ -38,8 +38,9 @@ memory budget. Numbers and traps in [plan.md](plan.md#phase-0).
 - **App group per configuration** — Debug uses `group.design.codeux.authpass.debug`
   since 2026-12-28, Release and Profile the one of the store. Before, a development
   app and an installed AuthPass on the same phone shared their AutoFill vaults and
-  keys. What an older development app left there goes away with "Clear Biometric
-  Storage" in the settings of the installed one ([provisioning.md](provisioning.md)).
+  keys. The copies and keys which an older development app left there go away with
+  "Clear Biometric Storage" in the settings of the installed one. New passkeys which
+  were not in a vault yet stay there ([provisioning.md](provisioning.md)).
 - **Provisioning** — bundle ids, app group and capability registered; the
   extension's distribution profile is in `secrets/release.yaml`.
 
