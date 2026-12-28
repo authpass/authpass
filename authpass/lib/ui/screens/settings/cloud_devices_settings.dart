@@ -325,6 +325,13 @@ class _CloudDevicesSettingsState extends State<CloudDevicesSettings> {
             ),
           ),
         ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: Text(
+            loc.cloudDevicesUnused,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
       ],
     );
   }

@@ -99,6 +99,7 @@ void main() {
     expect(page, findsOneWidget);
     expect(find.text('Mac, this one'), findsOneWidget);
     expect(find.text('Used yesterday'), findsOneWidget);
+    expect(find.text(loc.cloudDevicesUnused), findsOneWidget);
 
     await tap(tester, find.text('iPhone or iPad'));
     expect(find.text(loc.cloudDeviceSignOutTitle), findsOneWidget);
