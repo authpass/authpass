@@ -64,6 +64,7 @@ class AndroidPopupSession {
     this.readOnly = false,
     this.request,
     this.onLock,
+    this.onEdit,
   }) : _passkeys = AndroidPasskeys(_bloc),
        _saves = AndroidLoginSaves(
          _bloc,
@@ -175,6 +176,9 @@ class AndroidPopupSession {
   static const _channel = OptionalMethodChannel('app.authpass/popup/v1');
   final Future<void> Function(int token, bool forFilePicker)? onLock;
 
+  /// Opens the form of a login which was just saved.
+  final void Function(KdbxEntry entry)? onEdit;
+
   /// Software keyboard input can bypass Activity.onUserInteraction.
   /// Call only from user edits. No text or field identity crosses the channel.
   @NonNls
@@ -241,6 +245,9 @@ class AndroidPopupSession {
     final open = files.length > 0;
     if (_wasOpen != open) {
       _wasOpen = open;
+      if (!open) {
+        _saves.forget();
+      }
       unawaited(_channel.invokeMethod<void>('open', open));
     }
   }
@@ -325,6 +332,7 @@ class AndroidPopupSession {
       'loginCheck',
       'loginSave',
       'loginUpdate',
+      'loginUndo',
     }.contains(call.method)) {
       final loc = localizations;
       // Only the app itself and a window for this may write.
@@ -336,12 +344,22 @@ class AndroidPopupSession {
               loc,
             );
     }
+    if (const {'editLogin', 'forgetLogin'}.contains(call.method)) {
+      final save = (call.arguments as Map<Object?, Object?>)['save'] as String;
+      if (call.method == 'forgetLogin') {
+        _saves.forget(save);
+      } else if (_saves.savedEntry(save) case final entry?) {
+        onEdit?.call(entry);
+      }
+      return null;
+    }
     try {
       final forFilePicker = call.method == 'lockForFilePicker';
       if ((call.method == 'autoLock' || forFilePicker) &&
           !readOnly &&
           onLock != null) {
         _clear();
+        _saves.forget();
         await onLock!(call.arguments as int, forFilePicker);
         return true;
       }

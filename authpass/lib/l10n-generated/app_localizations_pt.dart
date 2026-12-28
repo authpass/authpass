@@ -1668,6 +1668,17 @@ class AppLocalizationsPt extends AppLocalizations {
   String get saveLoginUpdate => 'Update password';
 
   @override
+  String get saveLoginUndone => 'Undone';
+
+  @override
+  String get saveLoginUndoFailed =>
+      'AuthPass couldn’t undo this. Check this login in your vault.';
+
+  @override
+  String get saveLoginUndoChanged =>
+      'This login was changed meanwhile, so AuthPass left it as it is.';
+
+  @override
   String get saveLoginNoUsername =>
       'AuthPass found no username. Without one, it can’t suggest this login in forms that ask for one.';
 

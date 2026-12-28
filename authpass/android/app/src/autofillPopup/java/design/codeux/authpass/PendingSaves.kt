@@ -27,8 +27,17 @@ internal sealed interface SaveStep {
      * several entries for it. */
     class AskUpdate(val accounts: List<KnownAccount>) : SaveStep
 
-    /** Over, and there is nothing to decide any more. */
-    class Done(val message: String, val saved: Boolean) : SaveStep
+    /** Over, and there is nothing to decide any more. With a [login] it can be undone.
+     * [editable] if AuthPass itself has the vault open. */
+    class Done(
+        val message: String,
+        val saved: Boolean,
+        val login: KnownAccount? = null,
+        val editable: Boolean = false,
+    ) : SaveStep
+
+    /** What was saved may still be there. Without a [login] its vault is closed. */
+    class UndoFailed(val message: String, val login: KnownAccount?, val retry: Boolean) : SaveStep
 
     /** [closed] if only AuthPass itself may write, and has to be opened and unlocked
      * for that. */
@@ -300,7 +309,7 @@ internal class PendingSave(
                 if (before != null && vault == null || data["others"] == true) pickVault = true
                 question()?.let { ask(it) } ?: write()
             }
-            "saved" -> saved()
+            "saved" -> saved(KnownAccount.list(listOf(data["account"]))?.single())
             "same", "known" -> {
                 val accounts = KnownAccount.list(data["accounts"]).orEmpty()
                 when {
@@ -320,8 +329,8 @@ internal class PendingSave(
         }
     }
 
-    private fun saved() =
-        done(app.saveText(texts, "saved").replace("{vault}", target?.name.orEmpty()), saved = true)
+    private fun saved(login: KnownAccount? = null) =
+        done(app.saveText(texts, "saved").replace("{vault}", target?.name.orEmpty()), saved = true, login)
 
     private val needsUsername get() = username == null && !withoutUsername
 
@@ -391,25 +400,39 @@ internal class PendingSave(
         if (channel !== checked) return start()
         // From now on only the user may choose another one.
         vault = update?.vault ?: target
+        val method = if (update == null) "loginSave" else "loginUpdate"
+        change(channel, method, arguments(typed) + ("handle" to update?.handle)) { data, disturbed ->
+            // Somebody deleted the entry meanwhile. It is saved in a new one then.
+            val again = disturbed || data?.get("outcome") == "new"
+            if (!again) answer(data, updating = update != null)
+            else if (data?.get("outcome") == "saved") stored = true
+            again
+        }
+    }
+
+    /** Lets Dart write the vault. [answer] comes before the next one gets its turn, and
+     * says whether to look again afterwards. */
+    private fun change(
+        channel: MethodChannel,
+        method: String,
+        arguments: Map<String, Any?>,
+        answer: (data: Map<*, *>?, disturbed: Boolean) -> Boolean,
+    ) {
         writing = true
         val above = unlock
         above?.beginSaving()
         show()
         val version = app.vaultVersion
-        val method = if (update == null) "loginSave" else "loginUpdate"
-        val stop = channel.ask(app.handler, method, arguments(typed) + ("handle" to update?.handle), SAVE_MS) {
+        val stop = channel.ask(app.handler, method, arguments, SAVE_MS) {
             writing = false
             val data = take(it)
-            // If AuthPass opened the vault meanwhile, its next save could remove the
-            // login again. Only AuthPass can tell, so ask there.
+            // If AuthPass opened the vault meanwhile, its next save could take the change
+            // back. Only AuthPass can tell, so ask there.
             val disturbed = above != null &&
                 (app.vaultVersion != version || app.vaultWriter(this) !== VaultWriter.Window)
-            // Somebody deleted the entry meanwhile. It is saved in a new one then.
-            val again = disturbed || data?.get("outcome") == "new"
+            var again = false
             try {
-                // Before the next one gets its turn.
-                if (!again) answer(data, updating = update != null)
-                else if (data?.get("outcome") == "saved") stored = true
+                again = answer(data, disturbed)
             } finally {
                 app.endVaultSave(this)
                 above?.endSaving()
@@ -417,6 +440,61 @@ internal class PendingSave(
             if (again) start()
         }
         app.beginVaultSave(this, channel, stop)
+    }
+
+    /** Removes the new login again, or puts the old password back. Dart knows both. */
+    fun undo() {
+        val login = when (val now = step) {
+            is SaveStep.Done -> now.login
+            is SaveStep.UndoFailed -> now.login.takeIf { now.retry }
+            else -> null
+        }
+        if (over || login == null) return
+        val channel = channel()
+        if (channel == null || channel !== checked) return undoFailed(login, retry = app.vaultSaving && open)
+        step = SaveStep.Working
+        change(channel, "loginUndo", mapOf("save" to token)) { data, disturbed ->
+            val outcome = data?.get("outcome")
+            Log.i(TAG, "undo $outcome")
+            if (over) Unit
+            else if (outcome == "undone" && !disturbed) {
+                step = SaveStep.Done(app.saveText(texts, "undone"), saved = true)
+                if (closed) end(knows = true)
+            } else {
+                // AuthPass can have an old copy. Without an answer nobody knows what storage
+                // did, but Dart looks first.
+                // AuthPass can have closed only this vault, and nobody may see its entry then.
+                val gone = outcome == "closed"
+                undoFailed(login.takeUnless { gone }, data?.get("message") as? String,
+                    retry = outcome != "changed" && !gone && !disturbed && open)
+            }
+            false
+        }
+    }
+
+    private fun undoFailed(login: KnownAccount?, message: String? = null, retry: Boolean) {
+        // Until a window has shown it.
+        saves.mark(token, saved = true)
+        step = SaveStep.UndoFailed(message ?: app.saveText(texts, "undo_failed"), login?.takeIf { open }, retry)
+        if (closed) end(knows = false)
+    }
+
+    /** Opens the form in AuthPass. */
+    fun edit() {
+        if ((step as? SaveStep.Done)?.editable != true) return
+        if (!open) return closeVault()
+        checked?.invokeMethod("editLogin", mapOf("save" to token))
+        window?.run { startActivity(packageManager.getLaunchIntentForPackage(packageName)) }
+        close()
+    }
+
+    /** Nobody can undo anything now, or may see what is in the vault. */
+    private fun closeVault() {
+        when (val now = step) {
+            is SaveStep.Done -> if (now.login != null) step = SaveStep.Done(now.message, now.saved)
+            is SaveStep.UndoFailed -> if (now.login != null) step = SaveStep.UndoFailed(now.message, null, retry = false)
+            else -> Unit
+        }
     }
 
     private fun fail(text: String, message: String? = null, retry: Boolean = true, otherVault: Boolean = true) {
@@ -429,12 +507,12 @@ internal class PendingSave(
         if (closed) end(knows = false)
     }
 
-    private fun done(message: String, saved: Boolean) {
-        login = null
+    private fun done(message: String, saved: Boolean, login: KnownAccount? = null) {
+        this.login = null
         draft = ""
         // It is in the vault, also if it was there before.
         saves.mark(token, saved = true)
-        step = SaveStep.Done(message, saved)
+        step = SaveStep.Done(message, saved, login.takeIf { open }, editable = checked !== unlocked)
         if (closed) end(knows = false)
     }
 
@@ -499,7 +577,8 @@ internal class PendingSave(
         if (writing) return app.vaultSaveLost(this)
         // The reason for a failure stays, and so does the result. A question can name
         // the vaults, so it has to wait until they are open again.
-        if (over || waiting || step is SaveStep.Failed || step is SaveStep.Done) return
+        if (over || waiting || step is SaveStep.Failed) return
+        if (step is SaveStep.Done || step is SaveStep.UndoFailed) return closeVault()
         checks++
         ask(SaveStep.Locked)
     }
@@ -517,6 +596,7 @@ internal class PendingSave(
     }
 
     fun vaultClosed() {
+        if (checked !== unlocked) closeVault()
         // This question shows what is in the vault.
         val hides = step is SaveStep.AskUpdate && checked !== unlocked
         if (hides) opensUnlock = false
@@ -549,7 +629,7 @@ internal class PendingSave(
     fun shown() {
         seen = true
         // The user has seen how it ended.
-        if (step is SaveStep.Done) saves.forget(listOf(token))
+        if (step is SaveStep.Done || step is SaveStep.UndoFailed) saves.forget(listOf(token))
     }
 
     /** The user is done with the window, or doesn't want to save any more. While it
@@ -593,6 +673,8 @@ internal class PendingSave(
         draft = ""
         username = null
         app.handler.removeCallbacks(alone)
+        // Dart remembers the entries, and an old password.
+        if (open) checked?.invokeMethod("forgetLogin", mapOf("save" to token))
         closeUnlock()
         saves.remove(token, knows)
     }

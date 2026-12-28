@@ -2869,6 +2869,24 @@ abstract class AppLocalizations {
   /// **'Update password'**
   String get saveLoginUpdate;
 
+  /// Android window after somebody saved a login or updated its password, and then took that back.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone'**
+  String get saveLoginUndone;
+
+  /// Android window after a login was saved, when taking that back failed. It can have worked although an error was reported. Below are the title, username and vault of the login.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t undo this. Check this login in your vault.'**
+  String get saveLoginUndoFailed;
+
+  /// Like saveLoginUndoFailed, if somebody changed the login after it was saved, for example on another device.
+  ///
+  /// In en, this message translates to:
+  /// **'This login was changed meanwhile, so AuthPass left it as it is.'**
+  String get saveLoginUndoChanged;
+
   /// Android window above a field for the username. The login is saved without it if the user chooses saveLoginWithout.
   ///
   /// In en, this message translates to:
