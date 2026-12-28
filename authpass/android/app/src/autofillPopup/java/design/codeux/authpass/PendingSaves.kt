@@ -24,8 +24,9 @@ internal sealed interface SaveStep {
     class AskVault(val vaults: List<PasskeyVault>) : SaveStep
 
     /** The account is saved with another password. More than one if the user has
-     * several entries for it. */
-    class AskUpdate(val accounts: List<KnownAccount>) : SaveStep
+     * several entries for it. [again] if the user agreed already, but what they saw
+     * isn't sure to be the same any more. */
+    class AskUpdate(val accounts: List<KnownAccount>, val again: Boolean) : SaveStep
 
     /** Over, and there is nothing to decide any more. With a [login] it can be undone.
      * [editable] if AuthPass itself has the vault open. */
@@ -152,6 +153,9 @@ internal class PendingSave(
     val site = login?.site?.domain
     val requester = login?.requester
 
+    /** Whether the user wants to replace a password, which hasn't happened yet. */
+    private var agreed = false
+
     /** Kept here, so that turning the phone doesn't lose what somebody typed. */
     var draft = ""
     private var username = login?.username
@@ -176,6 +180,8 @@ internal class PendingSave(
     var step: SaveStep = SaveStep.Working
         private set(value) {
             field = value
+            // These say themselves why it asks again.
+            if (value is SaveStep.Failed || value === SaveStep.Locked) agreed = false
             seen = false
             show()
         }
@@ -320,7 +326,7 @@ internal class PendingSave(
                     accounts.isEmpty() -> fail("error", message, otherVault = false)
                     // It would show what is in the vault.
                     !open -> noVault()
-                    else -> ask(SaveStep.AskUpdate(accounts))
+                    else -> ask(SaveStep.AskUpdate(accounts, again = agreed))
                 }
             }
             "refused" -> fail("error", message, retry = false)
@@ -368,6 +374,7 @@ internal class PendingSave(
 
     fun answerUpdate(account: KnownAccount) {
         if (step !is SaveStep.AskUpdate) return
+        agreed = true
         opensUnlock = true
         write(account)
     }

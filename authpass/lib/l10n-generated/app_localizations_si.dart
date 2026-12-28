@@ -1686,6 +1686,10 @@ class AppLocalizationsSi extends AppLocalizations {
       'This account is saved more than once, with other passwords. Which one do you want to update?';
 
   @override
+  String get saveLoginChanged =>
+      'AuthPass hasn’t replaced the password yet, because something has changed in the meantime, for example on another device.';
+
+  @override
   String get saveLoginUpdate => 'Update password';
 
   @override

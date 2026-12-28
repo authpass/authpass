@@ -1,6 +1,8 @@
 # Android: how saving logins gets built
 
-Status: decided on 2026-12-27, after one review. It covers part 3 of
+Status: done. Everything up to number 9 was merged by 2026-12-28. AuthPass only offers
+to save logins after somebody turns on "Offer to save logins" in its settings. What still
+has to be tried is under [Tests on phones](#tests-on-phones). It covers part 3 of
 [android-save-plan.md](android-save-plan.md), which is step 5 in its order table.
 That plan has the decisions and wins if the two differ, except for
 [Edit](#7-undo-and-edit). This page says how the work is split into pull requests,
@@ -8,8 +10,8 @@ which code each one touches, and how it is tested.
 
 ## Pull requests
 
-Each one is merged before the next one that needs it. Users see nothing new until
-number 9, apart from number 8, so 2.0.0 can be released at any time in between.
+Each one was merged before the next one that needed it. Users saw nothing new until
+number 9, apart from number 8.
 
 | | Pull request | Needs | Size | On GitHub |
 | --- | --- | --- | --- | --- |
@@ -19,9 +21,9 @@ number 9, apart from number 8, so 2.0.0 can be released at any time in between.
 | 3 | [Recognize forms](#3-recognize-forms-and-ask) and ask to save | 0 | M | [#717](https://github.com/authpass/authpass/pull/717), merged |
 | 4 | [Save a new login](#4-save-a-new-login) with an open vault | 1, 2, 3 | L | [#720](https://github.com/authpass/authpass/pull/720), merged |
 | 5 | [Closed and several vaults](#5-closed-and-several-vaults) | 4 | L | [#728](https://github.com/authpass/authpass/pull/728), merged |
-| 6 | [Update a password](#6-update-a-password) | 5 | M | [#733](https://github.com/authpass/authpass/pull/733), merged |
+| 6 | [Update a password](#6-update-a-password) | 5 | M | [#733](https://github.com/authpass/authpass/pull/733), merged, and [#756](https://github.com/authpass/authpass/pull/756) |
 | 7 | [Undo and Edit](#7-undo-and-edit) | 6 | M | [#737](https://github.com/authpass/authpass/pull/737), merged |
-| 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S | [#738](https://github.com/authpass/authpass/pull/738), merged |
+| 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S | [#738](https://github.com/authpass/authpass/pull/738) and [#748](https://github.com/authpass/authpass/pull/748), merged |
 | 9 | [Turn it on](#9-turn-it-on) | all | S | [#739](https://github.com/authpass/authpass/pull/739), merged |
 
 The list for all platforms is [issue #716](https://github.com/authpass/authpass/issues/716).
@@ -65,9 +67,9 @@ write before **every** call, as `mayWrite` does for passkeys.
 | Call | Answer |
 | --- | --- |
 | `loginVaults` | The vaults that can take a login (id, name), or why there is none |
-| `loginCheck` (target, username, password) | `new`, `same`, `refused`, or `update` with the entry's title, username, vault and a handle |
-| `loginSave` (vault, target, username, password) | `saved` with a handle, `same`, `update`, or a problem |
-| `loginUpdate` (handle, password) | `saved`, `changed` (ask again), or a problem |
+| `loginCheck` (target, username, password) | `new`, `same`, `refused`, or `known` with the entry's title, username, vault and a handle |
+| `loginSave` (vault, target, username, password) | `saved` with a handle, `same`, `known`, or a problem |
+| `loginUpdate` (handle, password) | `saved`, `known` (ask again), or a problem |
 | `loginUndo` (handle) | `undone`, or a problem |
 
 - A handle is random, kept in memory by `LoginWriter`, and stands for a vault, an
@@ -355,8 +357,8 @@ On 2026-12-28 also with "Don't keep activities": Android destroyed the windows a
 Home, and unlocking in AuthPass brought the save window back. Two saves at once had a
 task each, and closing one left the other alone.
 
-**Not tested on a phone:** a cloud vault, the other browsers, and whether TalkBack reads
-"Saved to *vault*".
+**Not tested on a phone:** the other browsers, and whether TalkBack reads
+"Saved to *vault*" by itself.
 
 Two reviews on 2026-12-27 found, among other things, a window that Android removed, the
 wrong vault after "Try again", saves that didn't wait, and a missing username that was
@@ -456,8 +458,8 @@ If somebody turns on Quick Unlock while unlocking in AuthPass, Android's fingerp
 question appears on top of the save window that comes back. Nothing gets lost, but it is
 one question too many at once.
 
-**Not tested on a phone:** turning the screen off, a key file, a cloud vault, and AuthPass
-opened in the middle of a write.
+**Not tested on a phone:** turning the screen off, a key file, and AuthPass opened in the
+middle of a write.
 
 ## 6. Update a password
 
@@ -487,6 +489,9 @@ file's content), a conflict asks again.
   current version before it says whether the password is there.
 - If another save is writing at the moment of the answer, the window waits and asks
   again. That save can have changed the entry.
+- If it asks again after somebody agreed, a line says that the password isn't replaced yet
+  because something has changed. The line names no entry, as only the vault may have
+  changed. After a failure or a lock it isn't there, because these say why themselves.
 - Dart remembers which entry a question was about, by the random id of the save. Kotlin
   only gets a random handle for it, with title, username and vault.
 
@@ -499,8 +504,8 @@ was removed once, and a test failed.
 **Tested on the Galaxy A54 with Android 17** (2026-12-28): updating with an open vault, a
 closed one and an ended process; two entries for one account; a username typed into the
 window that already exists; a folder that can't be written, where the file stayed as it
-was; closing the vault during the question, which hides the entry. **Not tested:** a cloud
-vault, and an entry that another device changes during the question.
+was; closing the vault during the question, which hides the entry. A cloud
+vault and a change on another device [came later](#tests-on-phones).
 
 ## 7. Undo and Edit
 
@@ -607,8 +612,8 @@ from before a lock, the window shows the row without the letter or number.
 and a test failed. On the Galaxy A54 with Android 17 (2026-12-28) with seven logins of one
 app: letters and numbers in the menu and the search, and "an••• (2)" filled the login it
 stands for. In Samsung's keyboard with a release build: two logins with the same long title
-and no username, which show their number. **Not tested on a phone:** other keyboards, a
-long title with a username, and two long titles that would look the same.
+and no username, which show their number. Two long titles that would look the same
+keep their full text there, with the username. **Not tested on a phone:** other keyboards.
 
 ## 9. Turn it on
 
@@ -655,6 +660,24 @@ parts above say:
 - In one of 13 saves Android never opened the window. The login was in the vault, and
   the next window said that an earlier login was saved. It didn't happen again, and the
   log shows no reason.
+
+**With a vault on a WebDAV server**, the same day and phone, with a release build of `main`
+at `f06ac5ae`. The server was Apache on the computer, connected by USB:
+
+- A new login, an update and Undo with an open vault, and a new login with a closed one.
+  AuthPass loads the current file first and only replaces the version it has read.
+- Another device adds a login in between: both are in the vault.
+- Another device changes the same password during the question: AuthPass doesn't replace it
+  but asks again. After the second tap, the other password is in the history. The question
+  looked the same as before, as if the first tap did nothing. Now a line says that
+  something has changed. Tried the same way later that day: it is there after the first tap
+  and after turning the phone, and not after a failure and "Try again".
+- No connection, with an open and a closed vault: "AuthPass couldn’t load the current
+  version of this vault", and the server's file stays as it is. "Try again" saves it once
+  the connection is back.
+
+**Still to be tried:** what TalkBack says, a key file, turning the screen off, and the
+storages with a sign-in of their own, such as Google Drive and AuthPass Cloud.
 
 What was planned:
 
