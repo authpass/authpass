@@ -251,8 +251,9 @@ waits for a master password would block the next one. Every `SaveActivity`
 shows its own save.
 
 **The window never sits in the task of the app with the form** (`FLAG_ACTIVITY_NEW_TASK`).
-There, a tap on the icon of a browser would close it, as the phone showed. Windows of
-several saves may share a task.
+There, a tap on the icon of a browser would close it, as the phone showed. Each window
+has a task of its own (`FLAG_ACTIVITY_MULTIPLE_TASK`). In a common one, the first
+window would take the others along when it closes.
 
 | What happens | Result |
 | --- | --- |
@@ -280,8 +281,9 @@ asks for lost logins. It brings back one window each time.
 | Another failure | Once, if nobody has seen it. Whoever read the reason may be in AuthPass to change that |
 | A question, or "Saved" | Once |
 
-If AuthPass is open twice, no vault counts as open, and the window stays among the
-recent apps.
+If Android removed the window or never opened it, AuthPass opens it again, as long as
+the login is still in memory. If AuthPass is open twice, no vault counts as open, and
+the window stays among the recent apps.
 
 ### Never lose one silently
 
@@ -298,8 +300,8 @@ unlock window or the next save window. A toast can come in addition.
 - A marker that no save in memory belongs to is a lost login. That covers the case
   that Android ended the process.
 - The message: "An earlier login from *time* wasn't saved". No names.
-- No window after two minutes, and nothing being written: drop the values. The marker
-  stays and gets reported.
+- No window after two minutes: drop the values. The marker stays and gets reported. Not
+  while the login is written or waits for its turn, because it can still be saved.
 - A login that was saved without a window is reported the same way, as saved. Otherwise
   nobody would know.
 - An unknown token (the process was ended, the window is restored) shows the loss.
@@ -335,8 +337,9 @@ saves at once, a passkey in between, a marker without a save.
   appears, even with one vault.
 - A missing username is asked for even if a login without one is saved for the site,
   because it can be another account.
-- "Already saved" needs a vault that isn't being written. The entry could still go away
-  if that fails.
+- "Already saved" needs a vault that isn't being written and has no unsaved edits. The
+  entry could still go away if that fails, or somebody only typed it.
+- Once AuthPass tried to write to a vault, only the user can choose another one.
 
 **Tested on the Galaxy A54** with Android 17 on 2026-12-27, with a debug build, made-up
 logins and a vault on the phone:
@@ -360,7 +363,9 @@ keyboard's suggestions, a release build, and whether TalkBack reads "Saved to *v
 Two reviews on 2026-12-27 found, among other things, a window that Android removed, the
 wrong vault after "Try again", saves that didn't wait, and a missing username that was
 never asked for. A third one found that the window came back too early, and not at all
-after the lock of a vault with unsaved edits. That fix wasn't tried on a phone.
+after the lock of a vault with unsaved edits. Copilot then found that an unsaved entry
+counted as saved, that a second try could take another vault, and that windows could
+share a task. These fixes weren't tried on a phone.
 
 ## 5. Closed and several vaults
 

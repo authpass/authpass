@@ -31,15 +31,25 @@ import android.window.OnBackInvokedDispatcher
 private const val SCHEME = "authpass-save"
 private const val SAVED_MS = 5_000
 
-/** Only the token leaves AuthPass. The app with the form starts the window. It always
- * gets a task of its own. In the task of a browser, a tap on the browser's icon would
- * close it. */
+/** Only the token leaves AuthPass. The app with the form starts the window. */
 internal fun Context.saveWindow(token: String): IntentSender = PendingIntent.getActivity(
-    this, 0,
-    Intent(this, SaveActivity::class.java).setAction(Intent.ACTION_VIEW).setData(Uri.fromParts(SCHEME, token, null))
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT,
+    this, 0, saveIntent(token), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_ONE_SHOT,
 ).intentSender
+
+/** Every window gets a task of its own. In the task of a browser, a tap on the
+ * browser's icon would close it. In a common one, the first window would take the
+ * others along when it closes. */
+private fun Context.saveIntent(token: String) = Intent(this, SaveActivity::class.java)
+    .setAction(Intent.ACTION_VIEW).setData(Uri.fromParts(SCHEME, token, null))
+    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+
+/** On top of AuthPass, which somebody just opened. Android can have removed the window
+ * and kept its task, or never have opened it. */
+internal fun Context.bringSaveWindow(token: String) {
+    val task = getSystemService(ActivityManager::class.java).appTasks
+        .firstOrNull { it.taskInfo?.baseIntent?.data == saveIntent(token).data }
+    if (task != null) task.moveToFront() else startActivity(saveIntent(token))
+}
 
 /** English if Dart sent no [texts], because AuthPass isn't open. */
 internal fun Context.saveText(texts: Map<*, *>, key: String): String =
@@ -109,16 +119,9 @@ class SaveActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() = close()
 
-    /** On top of AuthPass, which somebody just opened. */
-    fun bringBack() {
-        getSystemService(ActivityManager::class.java).appTasks
-            .firstOrNull { it.taskInfo?.taskId == taskId }?.moveToFront()
-    }
-
     private fun close() {
         if (save?.close() == false) return
         app.saves.forget(lost.map { it.id })
-        // It can have a task of its own, see the manifest.
         finishAndRemoveTask()
     }
 

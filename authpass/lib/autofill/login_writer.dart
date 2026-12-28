@@ -129,10 +129,10 @@ class LoginWriter {
           OpenPasskeys.plain(entry, KdbxKeyCommon.PASSWORD) == login.password,
     );
     if (same.isNotEmpty) {
-      // While a save runs, the entry can still go away again if that fails.
-      return same.every((entry) => _isBusy(entry.file))
-          ? const LoginFailed(SavedEntryProblem.busy)
-          : const LoginIsSame();
+      final unsure = same.map((entry) => _unsure(entry.file)).toList();
+      return unsure.contains(null)
+          ? const LoginIsSame()
+          : LoginFailed(unsure.first!);
     }
     return known.isEmpty
         ? const LoginIsNew()
@@ -232,17 +232,22 @@ class LoginWriter {
     };
   }
 
-  bool _isBusy(KdbxFile file) =>
-      _bloc.savedEntryProblem(file) == SavedEntryProblem.busy;
+  /// Why what is in the open [file] may not be stored, or null. While a save
+  /// runs, the entry can still go away again if that fails. And somebody can
+  /// have typed it there without saving.
+  SavedEntryProblem? _unsure(KdbxFile file) =>
+      switch (_bloc.savedEntryProblem(file)) {
+        final problem &&
+            (SavedEntryProblem.busy || SavedEntryProblem.unsavedEdits) =>
+          problem,
+        _ => null,
+      };
 
   /// Whether a vault is left out of [vaults] only for now. The user may want the
   /// login there, so another one must not be taken without asking.
-  bool get hasOthers => AndroidAutofillRequest.eligibleVaults(_bloc).any(
-    (file) => const {
-      SavedEntryProblem.busy,
-      SavedEntryProblem.unsavedEdits,
-    }.contains(_bloc.savedEntryProblem(file)),
-  );
+  bool get hasOthers => AndroidAutofillRequest.eligibleVaults(
+    _bloc,
+  ).any((file) => _unsure(file) != null);
 
   /// Once a save is over, nobody may use its entries any more.
   void forget() => _handles.clear();

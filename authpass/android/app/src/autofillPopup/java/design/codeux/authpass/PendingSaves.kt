@@ -173,7 +173,11 @@ internal class PendingSave(
             return
         }
         val channel = app.openVault() ?: return fail("closed")
-        channel.ask(app.handler, "loginCheck", arguments(typed), CHECK_MS) { answer(take(it)) }
+        channel.ask(app.handler, "loginCheck", arguments(typed), CHECK_MS) {
+            val data = take(it)
+            // Another one can have started to write meanwhile, so that the vault was busy.
+            if (app.vaultSaving && (data == null || data["outcome"] == "failed")) waiting = true else answer(data)
+        }
     }
 
     private fun arguments(typed: TypedLogin) = mapOf(
@@ -270,6 +274,8 @@ internal class PendingSave(
             waiting = true
             return
         }
+        // From now on only the user may choose another one.
+        vault = target
         writing = true
         window?.show()
         val stop = writer.channel.ask(app.handler, "loginSave", arguments(typed), SAVE_MS) {
@@ -304,8 +310,11 @@ internal class PendingSave(
     private var closed = false
 
     fun attach(activity: SaveActivity) {
+        val before = window
         window = activity
         app.handler.removeCallbacks(alone)
+        // Android opened its own late, after AuthPass did.
+        if (before !== activity) before?.finishAndRemoveTask()
     }
 
     private var cameBack = false
@@ -314,7 +323,7 @@ internal class PendingSave(
      * because whoever leaves it again wants to do something else. Somebody who read why
      * it failed may be in AuthPass to change that. */
     val canComeBack: Boolean get() {
-        if (window?.resumed != false) return false
+        if (window?.resumed == true) return false
         return when (val now = step) {
             SaveStep.Working -> false
             is SaveStep.Failed -> now.closed || !seen && !cameBack
@@ -326,7 +335,7 @@ internal class PendingSave(
         cameBack = true
         // The vault can be open by now.
         if ((step as? SaveStep.Failed)?.retry == true) start()
-        window?.bringBack()
+        app.bringSaveWindow(token)
     }
 
     /** The window is in front. */
@@ -358,6 +367,8 @@ internal class PendingSave(
         if (step !== SaveStep.Working) end(knows = false)
     }
 
+    /** While it writes, or waits until another one has written, there is still a way to
+     * save it. Neither takes longer than a write may. */
     private fun closeWithoutWindow() {
         if (step === SaveStep.Working) app.handler.postDelayed(alone, NO_WINDOW_MS) else end(knows = false)
     }

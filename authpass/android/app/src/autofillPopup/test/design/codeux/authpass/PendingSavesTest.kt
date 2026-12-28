@@ -301,6 +301,19 @@ class PendingSavesTest {
         assertTrue(shows(window, R.string.save_vault))
     }
 
+    /** Nobody was asked, but it may be there after all. */
+    @Test
+    fun aSecondTryNeverSavesToAnotherVaultWithoutAsking() {
+        openVault()
+        val window = open(request())
+        isNew()
+        dart.answer("loginSave", "failed")
+        click(window, R.string.save_retry)
+        isNew(work)
+        assertEquals(0, dart.calls.size)
+        assertTrue(shows(window, R.string.save_vault))
+    }
+
     @Test
     fun anotherVaultAsksEvenIfOnlyOneIsLeft() {
         openVault()
@@ -459,16 +472,22 @@ class PendingSavesTest {
         val intent = shadowOf(app).nextStartedActivity
         assertEquals(SaveActivity::class.java.name, intent.component!!.className)
         assertEquals("token", intent.data!!.schemeSpecificPart)
-        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        val own = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+        assertEquals(own, intent.flags and own)
         assertNull(intent.extras)
     }
 
     /** Somebody leaves the window for another app. The result says whether it came back. */
     private fun leave(window: ActivityController<SaveActivity>): () -> Boolean {
         window.pause().stop()
+        return task(window.get().intent)
+    }
+
+    /** The recent apps have only the task of the window. */
+    private fun task(intent: Intent): () -> Boolean {
         val task = ShadowAppTask.newInstance()
         val shadow = Shadow.extract<ShadowAppTask>(task)
-        shadow.setTaskInfo(ActivityManager.RecentTaskInfo().apply { taskId = window.get().taskId })
+        shadow.setTaskInfo(ActivityManager.RecentTaskInfo().apply { baseIntent = intent })
         shadowOf(app.getSystemService(ActivityManager::class.java)).setAppTasks(listOf(task))
         return { shadow.hasMovedToFront() }
     }
@@ -532,6 +551,38 @@ class PendingSavesTest {
         val again = leave(window)
         dart.tell("lostLogins", null)
         assertEquals(false, again())
+    }
+
+    @Test
+    fun comesBackAfterAndroidRemovedTheWindow() {
+        val save = request()
+        val window = open(save)
+        val back = leave(window)
+        window.destroy()
+        openVault(clear = false)
+        assertEquals(true, back())
+        val again = open(save)
+        isNew()
+        dart.answer("loginSave", "saved")
+        assertTrue(shows(again, "Saved to Personal"))
+    }
+
+    @Test
+    fun aWindowThatNeverAppearedOpensWithAuthPass() {
+        val save = request()
+        openVault(clear = false)
+        val intent = shadowOf(app).nextStartedActivity
+        assertEquals(SaveActivity::class.java.name, intent.component!!.className)
+        assertEquals(save.token, intent.data!!.schemeSpecificPart)
+        val window = open(save)
+        // Only the newest one stays, if Android opens its own after all.
+        val late = open(save)
+        assertTrue(window.get().isFinishing)
+        window.pause().stop().destroy()
+        isNew()
+        dart.answer("loginSave", "saved")
+        assertTrue(shows(late, "Saved to Personal"))
+        assertEquals(emptyList<Boolean>(), reports())
     }
 
     /** Such as edits that somebody has to save in AuthPass first. */
@@ -922,6 +973,20 @@ class PendingSavesTest {
         assertEquals(0, dart.calls.size)
         app.endVaultSave(passkey)
         // The passkey can have changed what is in the vault.
+        isNew()
+        dart.answer("loginSave", "saved")
+        assertTrue(shows(window, "Saved to Personal"))
+    }
+
+    @Test
+    fun aVaultThatIsBusyDuringTheCheckIsNoFailure() {
+        openVault()
+        val window = open(request())
+        val passkey = Any()
+        app.beginVaultSave(passkey, MethodChannel(dart, "unused")) {}
+        dart.answer("loginCheck", "failed", "message" to "busy")
+        assertTrue(shows(window, R.string.save_saving))
+        app.endVaultSave(passkey)
         isNew()
         dart.answer("loginSave", "saved")
         assertTrue(shows(window, "Saved to Personal"))
