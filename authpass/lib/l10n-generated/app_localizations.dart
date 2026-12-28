@@ -6057,6 +6057,12 @@ abstract class AppLocalizations {
   /// **'To save changes, sign in.'**
   String get offlineSignInToSave;
 
+  /// In place of offlineSignInToSave, if AuthPass remembers the account from the last time.
+  ///
+  /// In en, this message translates to:
+  /// **'To save changes, sign in as {account}.'**
+  String offlineSignInAs(String account);
+
   /// Last sentence of the paragraph which starts with offlineNotLoaded, for a storage where AuthPass only gets access to the vaults somebody chose. The button below it is cloudStorageChooseVault.
   ///
   /// In en, this message translates to:

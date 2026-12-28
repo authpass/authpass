@@ -124,6 +124,7 @@ void main() {
   });
 
   testAt('without a vault, the address is probably wrong', (tester) async {
+    account.lastEmail = fakeCloudEmail;
     await show(tester);
     expect(find.text(loc.cloudVaultsNoneTitle), findsOneWidget);
     expect(find.textContaining(fakeCloudEmail), findsOneWidget);
@@ -132,6 +133,7 @@ void main() {
     await tapText(tester, loc.cloudVaultsOtherAddress);
     expect(account.tokenStatus, TokenStatus.none);
     expect(find.byType(CloudSignIn), findsOneWidget);
+    expect(find.textContaining(fakeCloudEmail), findsNothing);
 
     cloud.add('Personal.kdbx', now);
     account.signedIn = true;

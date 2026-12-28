@@ -99,6 +99,8 @@ Future<void> signOutOfCloud(BuildContext context) async {
   final loc = AppLocalizations.of(context);
   // Deletes what was waiting for that, which is not possible afterwards.
   ScaffoldMessenger.of(context).removeCurrentSnackBar();
+  // Remembers the address, if nothing needed it so far.
+  bloc.loadAccountEmail().ignore();
   // Null if they didn't load.
   final addresses = bloc.mailboxList.valueOrNull?.mailboxes
       ?.where((address) => !address.isDisabled)

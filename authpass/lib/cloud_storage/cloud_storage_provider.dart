@@ -234,6 +234,10 @@ abstract class CloudStorageProvider {
   /// asking for additional permissions. Throws if the request fails.
   Future<String?> loadAccountName() async => null;
 
+  /// The account which somebody signed in with last, also if nobody is signed
+  /// in now. Returns null if that isn't known. Must never be logged.
+  Future<String?> loadLastAccountName() async => null;
+
   /// Identifies the file for as long as it exists, whatever its name. Two
   /// files have the same identity only if they are the same one. Providers
   /// whose IDs also depend on the server or account have to include that.
