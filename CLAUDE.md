@@ -125,7 +125,7 @@ Google Drive has three providers with the same id. Those which extend `GoogleDri
 
 Never use a client of the type "Web application" in a phone app, which Google forbids.
 
-OneDrive and Dropbox return through a link, `authpass://links/…`, which the handlers of `FilePickerState` get. On macOS `LinkReceiver.swift` passes it on, as the plugin never sees it there. Never log such a link, it contains a code.
+OneDrive and Dropbox return through a link, `authpass://links/…`, which the handlers of `FilePickerState` get. Never log such a link, it contains a code.
 
 `GoogleDriveProvider` uses the Google Sign-In plugin and asks for all files. It is only left for the web, and for Macs without the client above.
 
