@@ -15,6 +15,7 @@ import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/screens/entry_details.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/utils/format_utils.dart';
+import 'package:authpass/utils/platform.dart';
 import 'package:clock/clock.dart';
 import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -202,7 +203,10 @@ void main() {
 
   for (final label in [
     loc.entryAttachmentOpenActionLabel,
-    loc.entryAttachmentShareActionLabel,
+    // Linux has no such button.
+    if (!AuthPassPlatform.isLinux) ...[
+      loc.entryAttachmentShareActionLabel,
+    ],
     loc.entryAttachmentSaveActionLabel,
   ]) {
     testWidgets('"$label" says that there is no connection', (tester) async {
