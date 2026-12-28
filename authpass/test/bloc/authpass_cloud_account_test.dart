@@ -37,6 +37,7 @@ void main() {
   const channel = MethodChannel('biometric_storage');
 
   late String? storedToken;
+  late String? storedAddress;
   late bool deleteFails;
   late bool writeFails;
   late List<http.Request> requests;
@@ -46,11 +47,21 @@ void main() {
 
   setUp(() {
     requests = [];
+    storedAddress = null;
     responses = {};
     server = null;
     deleteFails = false;
     writeFails = false;
     messenger.setMockMethodCallHandler(channel, (call) async {
+      final arguments = call.arguments;
+      if (arguments is Map &&
+          call.method != 'init' &&
+          '${arguments['name']}'.endsWith('AuthPassCloudAddress')) {
+        return switch (call.method) {
+          'read' => storedAddress,
+          _ => storedAddress = arguments['content'] as String?,
+        };
+      }
       switch (call.method) {
         case 'init':
           return true;
@@ -134,6 +145,26 @@ void main() {
       logs.map((record) => '${record.message} ${record.error}'),
       everyElement(isNot(contains(_email))),
     );
+  });
+
+  test('remembers the address after signing out', () async {
+    storedToken = token(confirmed: true);
+    await withBloc((bloc) async {
+      expect(await bloc.loadLastEmail(), isNull);
+      await bloc.loadAccountEmail();
+      await bloc.clearToken();
+      expect(storedToken, isNull);
+      expect(await bloc.loadLastEmail(), _email);
+    });
+    await pumpEventQueue();
+    expect(storedAddress, _email);
+    await withBloc((bloc) async {
+      // After a restart, without asking the server.
+      requests.clear();
+      expect(await bloc.loadLastEmail(), _email);
+      expect(bloc.tokenStatus, TokenStatus.none);
+      expect(requests, isEmpty);
+    });
   });
 
   http.Response mails() => http.Response(

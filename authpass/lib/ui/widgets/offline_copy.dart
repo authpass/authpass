@@ -165,6 +165,38 @@ class OfflineCopyNotice extends StatefulWidget {
 class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
   bool _isLoading = false;
 
+  /// Whose account [_account] is.
+  CloudStorageProvider? _accountOf;
+
+  /// The one which was signed in last, once it is known.
+  String? _account;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAccount();
+  }
+
+  @override
+  void didUpdateWidget(OfflineCopyNotice oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _loadAccount();
+  }
+
+  Future<void> _loadAccount() async {
+    final (reason, copies) = _first();
+    final provider = copies.first.key.provider;
+    if (reason != OfflineReason.noAccess || identical(provider, _accountOf)) {
+      return;
+    }
+    _accountOf = provider;
+    _account = null;
+    final account = await provider.loadLastAccountName();
+    if (mounted && account != null && identical(provider, _accountOf)) {
+      setState(() => _account = account);
+    }
+  }
+
   /// One thing at a time, and first what only the user can do. Those which are
   /// left get their turn after that.
   (OfflineReason, List<MapEntry<FileSourceCloudStorage, OfflineCopy>>)
@@ -278,7 +310,10 @@ class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
       ),
       OfflineReason.noAccess => (
         loc.offlineSignedOut(storage),
-        loc.offlineSignInToSave,
+        switch (_account) {
+          final account? => loc.offlineSignInAs(account),
+          null => loc.offlineSignInToSave,
+        },
         loc.saveSignInButton,
       ),
     };

@@ -3745,6 +3745,11 @@ class AppLocalizationsIt extends AppLocalizations {
   String get offlineSignInToSave => 'To save changes, sign in.';
 
   @override
+  String offlineSignInAs(String account) {
+    return 'To save changes, sign in as $account.';
+  }
+
+  @override
   String offlineChooseToSave(String storage) {
     return 'To save changes, choose the vault in $storage again.';
   }

@@ -114,6 +114,7 @@ class _CloudSignInState extends State<CloudSignIn>
         widget.resumes && _bloc.tokenStatus == TokenStatus.created;
     // The system can close AuthPass while somebody reads their email.
     _page = isWaiting && _resume() ? _Page.link : _Page.email;
+    unawaited(_fillIn());
     _pageSeen();
     // Not while the page is being created.
     if (_bloc.tokenStatus == TokenStatus.confirmed) {
@@ -121,6 +122,18 @@ class _CloudSignInState extends State<CloudSignIn>
     } else if (isWaiting && _page == _Page.email) {
       // The link has run out, but it can have been opened in time.
       scheduleMicrotask(_check);
+    }
+  }
+
+  /// Whoever was signed in before probably uses the same address again. It is
+  /// selected, so that typing replaces it.
+  Future<void> _fillIn() async {
+    final email = await _bloc.loadLastEmail();
+    if (mounted && email != null && _email.text.isEmpty) {
+      _email.value = TextEditingValue(
+        text: email,
+        selection: TextSelection(baseOffset: 0, extentOffset: email.length),
+      );
     }
   }
 

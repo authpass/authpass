@@ -31,6 +31,7 @@ release notes. Untagged entries go everywhere.
 * [ios, linux, macos, windows] OneDrive, Dropbox, WebDAV: AuthPass asks you to sign in again when your sign-in has expired.
 * [ios, linux, macos, windows] Signing in to AuthPass Cloud notices typos in your email address, and says when you can ask for another email.
 * Your AuthPass Cloud account is in the settings: your address, your vaults, your mail, signing out and deleting the account.
+* AuthPass remembers the email address of your AuthPass Cloud account, so you don't type it again after signing out.
 * Before your first mail address, AuthPass says how mail differs from your vault.
 * Your vault in AuthPass Cloud opens right after you sign in. If you have several, you choose from a short list.
 * [ios, linux, macos, windows] Signing out of Dropbox, OneDrive or WebDAV also deletes the saved sign-in.
