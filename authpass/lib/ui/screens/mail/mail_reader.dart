@@ -15,6 +15,7 @@ import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/mail_content.dart';
+import 'package:authpass/utils/opened_files.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
 import 'package:enough_mail/enough_mail.dart' hide MailAddress;
@@ -23,7 +24,6 @@ import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:open_file/open_file.dart';
-import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
@@ -490,16 +490,7 @@ class _Attachment extends StatelessWidget {
   final ContentInfo info;
 
   /// Without a folder, which the sender could have put there.
-  String get _name {
-    final name = path.windows.basename(
-      path.posix.basename(
-        withoutDirections(info.fileName ?? CharConstants.empty),
-      ),
-    );
-    return _noName.hasMatch(name) ? nonNls('attachment') : name;
-  }
-
-  static final _noName = RegExp(r'^[.\s]*$'); // NON-NLS
+  String get _name => safeFileName(info.fileName ?? CharConstants.empty);
 
   Future<void> _open() async {
     final file = await PathUtils().saveToTempDirectory(
