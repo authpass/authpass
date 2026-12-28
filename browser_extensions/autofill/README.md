@@ -103,8 +103,9 @@ Chrome, without AuthPass or a pairing, run
 `node authpass/_tools/chrome_fill/check_fields.mjs "$chrome" "$out"`.
 
 A site can name its username field in a way that says nothing, such as a bank
-with its own customer numbers. If it is the only field to type into in a form
-with one password, and comes before that, it counts as the username.
+with its own customer numbers. It still counts as the username if the form has
+nothing else to fill in but this field and then one password. Fields that look
+like a search, a code, a card number or a company are left out.
 
 If the username is already there and the password is empty, only the password
 is filled. The extension never changes that username and never overwrites a

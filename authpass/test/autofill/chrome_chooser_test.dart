@@ -868,8 +868,10 @@ void main() {
     String step, {
     String? site,
     List<String>? above,
+    Future<void>? leave,
   }) async {
     final input = StreamController<List<int>>();
+    unawaited(leave?.then((_) => input.close()));
     Map<String, dynamic>? answer;
     final body = jsonEncode({
       'run': 'run',
@@ -1206,10 +1208,95 @@ void main() {
     expect(reasons, hasLength(1));
     unawaited(demo.unlock());
     await settle(tester, () => demo.pending != null);
-    expect(reasons, hasLength(2));
+    expect(reasons, [
+      for (var i = 0; i < 2; i++) ...[
+        loc.chromeUnlockForReason(origin),
+      ],
+    ]);
     demo.pending!.choose(match);
     await settle(tester, () => finished);
     expect(answer, {'username': 'match@example.com', 'password': 'demo'});
+  });
+
+  /// Requests a login while access is locked.
+  Future<({bool Function() finished, void Function() leave})> requestLocked(
+    WidgetTester tester,
+  ) async {
+    var finished = false;
+    final leave = Completer<void>();
+    unawaited(
+      ask('both', site: origin, leave: leave.future).then((_) {
+        finished = true;
+      }),
+    );
+    await settle(
+      tester,
+      () => demo.requestedUnlock || demo.pending != null || finished,
+    );
+    return (finished: () => finished, leave: leave.complete);
+  }
+
+  testWidgets('AuthPass asks by itself only once in a while', (tester) async {
+    await open(tester);
+    demo.pending = null;
+    demo.lock();
+    reasons.clear();
+    var now = DateTime(2026);
+    await withClock(Clock(() => now), () async {
+      // Whoever leaves the website takes the question along.
+      checks = [Completer<bool>()];
+      var request = await requestLocked(tester);
+      await settle(tester, () => reasons.isNotEmpty);
+      request.leave();
+      await settle(tester, request.finished);
+      expect(calls, contains('cancelAuthentication'));
+      expect(demo.locked, isTrue);
+      expect(reasons, hasLength(1));
+
+      // The next click only opens the page with the button.
+      now = now.add(const Duration(seconds: 29));
+      request = await requestLocked(tester);
+      await tester.pumpAndSettle();
+      expect(reasons, hasLength(1));
+      request.leave();
+      await settle(tester, request.finished);
+
+      now = now.add(const Duration(seconds: 1));
+      checks = [];
+      request = await requestLocked(tester);
+      await settle(tester, () => demo.pending != null);
+      expect(reasons, hasLength(2));
+      demo.cancel(demo.pending!);
+      await settle(tester, request.finished);
+
+      // An approval ends the wait.
+      demo.lock();
+      request = await requestLocked(tester);
+      await settle(tester, () => demo.pending != null);
+      expect(reasons, hasLength(3));
+      demo.cancel(demo.pending!);
+      await settle(tester, request.finished);
+    });
+  });
+
+  testWidgets('a request that is over never asks', (tester) async {
+    await open(tester);
+    demo.pending = null;
+    demo.lock();
+    reasons.clear();
+    final over = demo.requestUnlock(origin);
+    demo.lock();
+    expect(await over, isFalse);
+    await demo.unlockFor(over);
+    expect(reasons, isEmpty);
+
+    // Nor for the one that follows it.
+    final next = demo.requestUnlock(origin);
+    await demo.unlockFor(over);
+    expect(reasons, isEmpty);
+    await demo.unlockFor(next);
+    expect(await next, isTrue);
+    expect(reasons, [loc.chromeUnlockForReason(origin)]);
   });
 
   testWidgets('a website is saved for a login of the same domain', (

@@ -12,13 +12,27 @@ function usernameHint(field) {
 }
 
 // Some sites name the field after what they call it, such as a bank with its own
-// customer numbers. The only field to type into right before the only password
-// is the user name, unless the page says that it is something else.
-function besidePassword(field, password) {
+// customer numbers. If a form has nothing but one field and then a password to
+// fill in, that field is the user name, unless something says otherwise.
+function besidePassword(field, password, visible) {
   const purpose = field.getAttribute('autocomplete')?.trim().toLowerCase();
   if (purpose && purpose !== 'on' && purpose !== 'off') return false;
-  const other = /captcha|otp|2fa|mfa|token|code|search|query|coupon|voucher|company|tenant|domain/i;
-  return !other.test(field.name + ' ' + field.id) && (field.maxLength < 0 || field.maxLength >= 6) &&
+  const others = [...password.form.elements].filter(it => it !== field && it !== password &&
+    it.matches('input, textarea, select') && visible(it) &&
+    !['checkbox', 'radio', 'submit', 'button', 'image', 'reset'].includes(it.type));
+  if (others.length || field.closest('search, [role=search], [role=searchbox]') ||
+      field.inputMode === 'search') return false;
+  // Some pages put a trap for programs far outside of what people see.
+  const { right, bottom } = field.getBoundingClientRect();
+  if (right + scrollX <= 0 || bottom + scrollY <= 0) return false;
+  // One-time codes and PINs are short.
+  if (field.maxLength >= 0 && field.maxLength < (field.inputMode === 'numeric' ? 7 : 6)) return false;
+  const names = (field.name + ' ' + field.id).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  const long = new RegExp('captcha|2fa|mfa|token|code|factor|verif|challenge|confirm|answer|secret|' +
+    'search|keyword|query|title|subject|website|coupon|voucher|card|cvv|cvc|' +
+    'company|tenant|domain|workspace|realm');
+  const short = /^(?:q|s|otp|tan|sms|pin|term|find|cc|url|org)$/;
+  return !long.test(names) && !names.split(/[^a-z]+/).some(name => short.test(name)) &&
     Boolean(field.compareDocumentPosition(password) & Node.DOCUMENT_POSITION_FOLLOWING);
 }
 
@@ -103,7 +117,7 @@ function inspectLogin(requested = false) {
       if (identifiers.some(usernameHint)) {
         if (identifiers.length !== 1) return;
         [username] = identifiers;
-      } else if (identifiers.length === 1 && besidePassword(identifiers[0], password)) {
+      } else if (identifiers.length === 1 && besidePassword(identifiers[0], password, visible)) {
         [username] = identifiers;
       }
     }

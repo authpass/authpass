@@ -742,6 +742,26 @@ class Demo extends ChangeNotifier {
     return request.future;
   }
 
+  /// Asks the system by itself for the [request] of [requestUnlock], unless
+  /// that ended meanwhile. A website can have its visitors click again and
+  /// again, so without success the next question needs a click in AuthPass for
+  /// a while.
+  Future<void> unlockFor(Future<bool> request) async {
+    final last = _unanswered;
+    if (_unlock?.future != request ||
+        !ready ||
+        (last != null &&
+            clock.now().difference(last).abs() < const Duration(seconds: 30))) {
+      return;
+    }
+    if (!await unlock()) {
+      _unanswered = clock.now();
+    }
+  }
+
+  /// When a question of [unlockFor] last ended without an approval.
+  DateTime? _unanswered;
+
   Future<bool> unlock() async {
     final current = profile;
     final before = generation;
@@ -789,6 +809,7 @@ class Demo extends ChangeNotifier {
     }
     _unlock?.complete(true);
     _unlock = null;
+    _unanswered = null;
     saveFailed = false;
     savedOnly = false;
     notifyListeners();

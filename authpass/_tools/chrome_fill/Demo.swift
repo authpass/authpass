@@ -174,6 +174,7 @@ func registerChromePreview(registry: FlutterPluginRegistry) {
     let channel = FlutterMethodChannel(name: "authpass/chrome-demo", binaryMessenger: messenger)
     var session: Session?
     var pending: PendingKey?
+    var requested = false
     let presence = Presence()
     let store = GrantStore()
     func lockSession() {
@@ -293,6 +294,7 @@ func registerChromePreview(registry: FlutterPluginRegistry) {
             break
         }
         if call.method == "activate" {
+            requested = true
             NSApp.unhide(nil)
             NSApp.activate(ignoringOtherApps: true)
             NSApp.windows.first?.makeKeyAndOrderFront(nil)
@@ -302,8 +304,15 @@ func registerChromePreview(registry: FlutterPluginRegistry) {
             NSApp.windows.first?.orderFrontRegardless()
             let configuration = NSWorkspace.OpenConfiguration()
             configuration.addsToRecentItems = false
-            NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
+            NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL,
+                                               configuration: configuration) { _, _ in
+                // The request can have ended before macOS got to this.
+                DispatchQueue.main.async {
+                    if !requested { NSApp.hide(nil) }
+                }
+            }
         } else if call.method == "dismiss" {
+            requested = false
             NSApp.hide(nil)
         }
         result(nil)

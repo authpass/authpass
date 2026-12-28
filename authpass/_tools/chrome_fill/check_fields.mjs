@@ -60,6 +60,19 @@ const pages = [
   ['a field for something else', '/', bank('name="captcha"'), 'password'],
   ['a field with another purpose', '/', bank('name="dn" autocomplete="organization"'), 'password'],
   ['a field too short for a name', '/', bank('name="dn" maxlength="4"'), 'password'],
+  ['a short field for digits', '/', bank('name="dn" inputmode="numeric" maxlength="6"'), 'password'],
+  ['a number for digits', '/', bank('name="dn" inputmode="numeric" maxlength="8"'), 'both'],
+  ...['q', 's', 'ctl00$txtKeyword', 'verification', 'smsTan', 'two_factor', 'cardnumber', 'website', 'workspace',
+    'confirm', 'title', 'one-time-code', 'otp'].map(name =>
+    ['a field called ' + name, '/', bank(`name="${name}"`), 'password']),
+  ...['Kundennummer', 'account', 'verfueger', 'standort', 'j_id12:33'].map(name =>
+    ['a field called ' + name, '/', bank(`name="${name}"`), 'both']),
+  ['a field in a search', '/', bank('name="dn" role="searchbox"'), 'password'],
+  ['a trap for programs', '/', bank('name="dn" style="position: absolute; left: -9999px"'), 'password'],
+  ...['<textarea></textarea>', '<select><option>1</select>', '<input type="number">', '<input type="search">',
+    '<input type="date">'].map(other =>
+    ['a name beside ' + other, '/', bank() + `; form.insertAdjacentHTML('beforeend', '${other}')`, 'password']),
+  ['a name beside a checkbox', '/', bank() + `; form.insertAdjacentHTML('beforeend', '<input type="checkbox">')`, 'both'],
   ['two fields without a telling name', '/', bank('name="dn"><input name="pn"'), 'password'],
   ['a filled user name alone', '/username', `form.elements[0].value = 'sam'`, false],
   ['a filled password', '/', `form.elements[1].value = 'x'`, false],
@@ -132,6 +145,9 @@ try {
       `form.append(document.createElement('input'))`,
       `field.replaceWith(field.cloneNode())`,
     ]) assert.equal(await answer({ code: '012345' }, edit), nothing, edit);
+    assert.equal(await fill('/', { username: '123', password: 'x' }, '', bank()), 'field:both,123,x,true,2,2,0');
+    assert.equal(await fill('/', { username: '123', password: 'x' },
+      `form.insertAdjacentHTML('beforeend', '<textarea></textarea>')`, bank()), 'field:both,,,false,0,0,0');
     const remember = (reply, edit) => fill('/', reply, edit, `form.elements[0].value = 'sam'`);
     assert.equal(await remember({ password: 'x' }), 'field:password,sam,x,true,1,1,0');
     assert.equal(await remember({ username: 'eve', password: 'x' }), 'field:password,sam,,false,0,0,0');

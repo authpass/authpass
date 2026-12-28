@@ -638,7 +638,9 @@ The extension never retries an interrupted fill. A status check never
 unlocks Chrome access. Each restart begins locked. The app must have
 at least one paired database open before the person can unlock Chrome access.
 A request for a login asks for that by itself if one is open. If the person
-opens it only then, they choose **Unlock**.
+opens it only then, they choose **Unlock**. The same goes for 30 seconds after
+such a question ended without an approval, because a website can have its
+visitors click again and again.
 A successful unlock starts a fresh 15-minute window. **Before every fill**
 still asks again at selection.
 
