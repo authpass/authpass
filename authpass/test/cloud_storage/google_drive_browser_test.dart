@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/google_drive/google_drive_browser_provider.dart';
@@ -357,6 +358,30 @@ void main() {
     expect(source.displayName, 'Test.kdbx');
   });
 
+  test('knows the version of a file without downloading it', () async {
+    final provider = create();
+    await signIn(provider);
+    requests.clear();
+    driveResponse = (_) => _json({
+      'id': 'chosen',
+      'md5Checksum': '5289df737df57326fcdd22597afb1fac',
+    });
+    final version = await withGoogle(
+      () => provider.loadVersion({'id': 'chosen', 'name': 'a.kdbx'}),
+    );
+    final query = requests.single.url.queryParameters;
+    expect(query['alt'], isNot('media'));
+    expect(query['fields'], 'id,md5Checksum');
+    expect(
+      provider.versionOf(FileContent(Uint8List.fromList([1, 2, 3]))),
+      version,
+    );
+    expect(
+      provider.versionOf(FileContent(Uint8List.fromList([1, 2, 4]))),
+      isNot(version),
+    );
+  });
+
   test('says if the user has to choose a file first', () async {
     final provider = create();
     await signIn(provider);
@@ -373,6 +398,10 @@ void main() {
     );
     await expectLater(
       withGoogle(() => provider.saveEntity(file, Uint8List(1), null)),
+      requiresChoice,
+    );
+    await expectLater(
+      withGoogle(() => provider.loadVersion(file.toSimpleFileInfo())),
       requiresChoice,
     );
     driveResponse = (_) => _json({

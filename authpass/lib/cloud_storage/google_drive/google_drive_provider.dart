@@ -18,6 +18,7 @@ import 'package:googleapis/drive/v3.dart';
 import 'package:googleapis_auth/googleapis_auth.dart' show AuthClient;
 import 'package:http/http.dart';
 import 'package:logging/logging.dart';
+import 'package:pointycastle/digests/md5.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:synchronized/synchronized.dart';
 
@@ -238,6 +239,28 @@ mixin GoogleDriveFiles on CloudStorageProvider {
     );
   }
 
+  /// Not [GoogleDriveMetadata.version], which also changes for other reasons,
+  /// even some which nobody sees.
+  @NonNls
+  @override
+  Future<String?> loadVersion(Map<String, String?> fileInfo) async {
+    final driveApi = DriveApi(await driveClient());
+    final metadata =
+        (await driveApi.files.get(
+              CloudStorageEntity.fromSimpleFileInfo(fileInfo).id,
+              $fields: 'id,md5Checksum',
+              supportsAllDrives: true,
+            ))
+            as File;
+    return metadata.md5Checksum;
+  }
+
+  @override
+  String? versionOf(FileContent content) => MD5Digest()
+      .process(content.content)
+      .map((byte) => byte.toRadixString(16).padLeft(2, '0')) // NON-NLS
+      .join();
+
   @override
   Future<Map<String, dynamic>> saveEntity(
     CloudStorageEntity file,
@@ -411,6 +434,11 @@ class GoogleDriveProvider extends CloudStorageProvider
     }
     return authClient;
   }
+
+  /// The plugin can open a window to renew the access. So nobody asks for the
+  /// version, as that happens by itself.
+  @override
+  Future<String?> loadVersion(Map<String, String?> fileInfo) async => null;
 
   @override
   Widget getCustomLoginWidget({

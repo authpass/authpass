@@ -6555,6 +6555,18 @@ abstract class AppLocalizations {
   /// **'Save or discard what you are editing first.'**
   String get offlineEditing;
 
+  /// Short message while a vault is open. Another device, person or app saved it, and AuthPass has just loaded the new version by itself.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” was changed elsewhere and is up to date now.'**
+  String vaultChangedElsewhere(String name);
+
+  /// Like vaultChangedElsewhere, if the user has changes in this vault which are not saved yet. AuthPass keeps them together with the new version.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” was changed elsewhere and is up to date now. Your own changes are still there, but not saved yet.'**
+  String vaultChangedElsewhereUnsaved(String name);
+
   /// Short message after the button offlineRetry.
   ///
   /// In en, this message translates to:

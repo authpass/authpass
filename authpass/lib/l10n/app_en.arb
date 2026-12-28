@@ -5061,6 +5061,26 @@
   "@offlineEditing": {
     "description": "Short message after the button offlineRetry. The current version would replace what somebody is typing."
   },
+  "vaultChangedElsewhere": "“{name}” was changed elsewhere and is up to date now.",
+  "@vaultChangedElsewhere": {
+    "description": "Short message while a vault is open. Another device, person or app saved it, and AuthPass has just loaded the new version by itself.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Family"
+      }
+    }
+  },
+  "vaultChangedElsewhereUnsaved": "“{name}” was changed elsewhere and is up to date now. Your own changes are still there, but not saved yet.",
+  "@vaultChangedElsewhereUnsaved": {
+    "description": "Like vaultChangedElsewhere, if the user has changes in this vault which are not saved yet. AuthPass keeps them together with the new version.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Family"
+      }
+    }
+  },
   "offlineStill": "Still no connection.",
   "@offlineStill": {
     "description": "Short message after the button offlineRetry."

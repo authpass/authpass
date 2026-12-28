@@ -147,7 +147,14 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient>
 
   @override
   Future<FileContent> loadEntity(CloudStorageEntity file) async {
-    final uri = _uri(['items', file.id, 'content']);
+    final response = await _loadFrom(_uri(['items', file.id, 'content']));
+    return FileContent(response.bodyBytes, <String, dynamic>{
+      _METADATA_ETAG: response.headers[_headerEtag],
+      _METADATA_CTAG: response.headers[_headerCtag],
+    });
+  }
+
+  Future<Response> _loadFrom(Uri uri) async {
     final response = await signedIn((client) => client.get(uri));
     if (response.statusCode == HttpStatus.notFound) {
       throw LoadFileNotFoundException('File was not found on OneDrive.');
@@ -161,11 +168,26 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient>
         'Unexpected error code ${response.statusCode}',
       );
     }
-    return FileContent(response.bodyBytes, <String, dynamic>{
-      _METADATA_ETAG: response.headers[_headerEtag],
-      _METADATA_CTAG: response.headers[_headerCtag],
-    });
+    return response;
   }
+
+  /// The `cTag` only changes with the content, not with the name.
+  @NonNls
+  @override
+  Future<String?> loadVersion(Map<String, String?> fileInfo) async {
+    final entity = CloudStorageEntity.fromSimpleFileInfo(fileInfo);
+    final response = await _loadFrom(
+      _uri(['items', entity.id]).replace(
+        queryParameters: {r'$select': 'id,cTag'},
+      ),
+    );
+    final item = json.decode(response.body) as Map<String, dynamic>;
+    return item['cTag'] as String?;
+  }
+
+  @override
+  String? versionOf(FileContent content) =>
+      content.metadata?[_METADATA_CTAG] as String?;
 
   @override
   bool refusesOutdatedWrite(Map<String, dynamic>? previousMetadata) =>

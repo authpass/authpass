@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -78,7 +79,10 @@ class _Bloc extends Fake implements KdbxBloc {
   KdbxOpenedFile? fileForFileSource(FileSource fileSource) => opened;
 
   @override
-  Stream<ReloadStatus> reload(KdbxOpenedFile file) {
+  Stream<ReloadStatus> reload(
+    KdbxOpenedFile file, {
+    ({FileContent accepted, FileContent origin})? downloaded,
+  }) {
     expect(file, same(opened));
     if (refused.isNotEmpty) {
       return Stream.error(StorageAccessRequiredException(refused.removeAt(0)));

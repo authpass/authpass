@@ -4170,6 +4170,16 @@ class AppLocalizationsAr extends AppLocalizations {
   String get offlineEditing => 'Save or discard what you are editing first.';
 
   @override
+  String vaultChangedElsewhere(String name) {
+    return '“$name” was changed elsewhere and is up to date now.';
+  }
+
+  @override
+  String vaultChangedElsewhereUnsaved(String name) {
+    return '“$name” was changed elsewhere and is up to date now. Your own changes are still there, but not saved yet.';
+  }
+
+  @override
   String get offlineStill => 'Still no connection.';
 
   @override

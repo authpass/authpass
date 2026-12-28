@@ -55,6 +55,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
+import 'package:pointycastle/digests/sha256.dart';
 // Pointy Castle exposes the constant-time comparison in this utility library.
 // ignore: implementation_imports
 import 'package:pointycastle/src/utils.dart' show constantTimeAreEqual;
@@ -2998,6 +2999,225 @@ class KdbxBloc {
     return await _refreshFromOrigin(source, current, content) != null;
   }
 
+  /// See [holdChangesWhile].
+  final _changeHolds = <bool Function()>[];
+
+  /// Keeps [loadChange] away from all vaults as long as [isBusy] returns true.
+  /// Call the result to end that.
+  VoidCallback holdChangesWhile(bool Function() isBusy) {
+    _changeHolds.add(isBusy);
+    return () => _changeHolds.remove(isBusy);
+  }
+
+  /// For each accepted content, the stored version which doesn't have to be
+  /// loaded again: it was the same, or nobody could read it.
+  final _settledVersions = Expando<String>();
+
+  /// The [CloudStorageProvider.signInMarker] which the storage of a vault
+  /// refused. Asking again and again with a wrong password can lock an account.
+  final _refusedSignIns = Expando<(Object?,)>();
+
+  /// Completes once [loadChange] is done with what it has downloaded. A save
+  /// which starts meanwhile has to wait, or it would notice in the middle that
+  /// the stored version is another one than when it started.
+  final _changesApplied = Expando<Completer<void>>();
+
+  bool _mustWaitWithChange(KdbxFile file) =>
+      _pendingForms[file]?.isNotEmpty == true ||
+      file.saveLock.locked ||
+      (_activeSaves[file] ?? 0) > 0 ||
+      (_activeDownloads[file] ?? 0) > 0 ||
+      _moves[file] != null ||
+      _changeHolds.any((isBusy) => isBusy());
+
+  /// Looks whether the open vault from [source] was changed elsewhere, for
+  /// example on another device, and loads the new version then. Changes which
+  /// were not saved yet are merged and stay unsaved.
+  ///
+  /// Only downloads the vault if its version differs, as far as the storage
+  /// tells. Never throws, as nobody asked for this. The next save still finds
+  /// out whatever this doesn't.
+  Future<LoadedChange> loadChange(FileSource source) async {
+    final opened = _openedFiles.value[source];
+    if (opened == null ||
+        source.changeCheck == ChangeCheck.none ||
+        // These are loaded by [loadOfflineCopies].
+        offlineCopies.value.containsKey(source) ||
+        // Something has to be repaired or saved first.
+        opened.kdbxFile.duplicateUuidsOnOpen.isNotEmpty ||
+        _possibleCredentials[opened.kdbxFile] != null) {
+      return LoadedChange.none;
+    }
+    if (_mustWaitWithChange(opened.kdbxFile)) {
+      return LoadedChange.waiting;
+    }
+    final signIn = source is FileSourceCloudStorage
+        ? source.provider.signInMarker
+        : null;
+    if (_refusedSignIns[source] case (final refused,)?
+        when identical(refused, signIn)) {
+      return LoadedChange.unavailable;
+    }
+    _refusedSignIns[source] = null;
+
+    final accepted = opened._acceptedOrigin;
+    final String version;
+    final FileContent origin;
+    try {
+      String? stored;
+      if (source.changeCheck == ChangeCheck.version) {
+        stored = await source.loadVersion();
+        if (stored == null || _isSettled(source, accepted, stored)) {
+          return LoadedChange.none;
+        }
+      }
+      origin = await source.loadOrigin().timeout(_changeTimeout);
+      version = stored ?? _digest(origin.content);
+    } catch (e) {
+      if (e is StorageAccessRequiredException) {
+        _refusedSignIns[source] = (
+          source is FileSourceCloudStorage
+              ? source.provider.signInMarker
+              : null,
+        );
+      }
+      // Only the type, as the message can have the location of the file.
+      _logger.info('Unable to look for changes of $source. ${e.runtimeType}');
+      return LoadedChange.unavailable;
+    }
+    if (_isSettled(source, accepted, version)) {
+      return LoadedChange.none;
+    }
+    final file = opened.kdbxFile;
+    if (_changesApplied[file] != null) {
+      return LoadedChange.waiting;
+    }
+    final applied = _changesApplied[file] = Completer<void>();
+    try {
+      return await _applyChange(source, opened, origin, version);
+    } finally {
+      _changesApplied[file] = null;
+      applied.complete();
+    }
+  }
+
+  /// For the whole download. Without a limit, a lost connection could keep
+  /// AuthPass from ever looking again.
+  static const _changeTimeout = Duration(minutes: 2);
+
+  bool _isSettled(FileSource source, FileContent accepted, String version) =>
+      _settledVersions[accepted] == version ||
+      source.versionOf(accepted) == version;
+
+  static String _digest(Uint8List bytes) =>
+      base64.encode(SHA256Digest().process(bytes));
+
+  /// Takes over [origin], which has [version], for [loadChange].
+  Future<LoadedChange> _applyChange(
+    FileSource source,
+    KdbxOpenedFile opened,
+    FileContent origin,
+    String version,
+  ) async {
+    final file = opened.kdbxFile;
+    final accepted = opened._acceptedOrigin;
+    // Settings can rebuild the wrapper at any time.
+    KdbxOpenedFile? current() {
+      final current = _openedFiles.value[source];
+      return current != null &&
+              identical(current.kdbxFile, file) &&
+              identical(current._acceptedOrigin, accepted)
+          ? current
+          : null;
+    }
+
+    LoadedChange loaded(LoadedChange result) {
+      _settledVersions[origin] = version;
+      // Another save can have been faster, and has something newer.
+      if (identical(_openedFiles.value[source]?._acceptedOrigin, origin)) {
+        source.keepCopy(origin);
+      }
+      return result;
+    }
+
+    try {
+      final before = current();
+      if (before == null) {
+        // Closed, or a save or reload was faster and has something newer.
+        return LoadedChange.none;
+      }
+      if (_mustWaitWithChange(file)) {
+        return LoadedChange.waiting;
+      }
+      if (ByteUtils.eq(origin.content, accepted.content)) {
+        if (mapEquals(origin.metadata, accepted.metadata)) {
+          _settledVersions[accepted] = version;
+          return LoadedChange.none;
+        }
+        // The next save needs the new revision.
+        _recordAcceptedContent(before, origin, replacesVaultBytes: false);
+        return loaded(LoadedChange.none);
+      }
+      // Until this is loaded, a save has to merge it first, also in a storage
+      // which wouldn't notice.
+      _needsReconciliation[accepted] = true;
+      if (!file.hasChangesToSave) {
+        if (file.isDirty) {
+          // Only the counter of a failed save.
+          file.markClean([], customData: true);
+        }
+        try {
+          final replaced = await _replaceWithOrigin(
+            before,
+            origin,
+            () => current() != null && !_mustWaitWithChange(file),
+          );
+          if (replaced) {
+            return loaded(LoadedChange.replaced);
+          }
+          return current() == null ? LoadedChange.none : LoadedChange.waiting;
+        } on KdbxMergeException {
+          // Merging finds out what has to be repaired.
+        }
+      }
+      final latest = current();
+      if (latest == null) {
+        return LoadedChange.none;
+      }
+      final status = await reload(
+        latest,
+        downloaded: (accepted: accepted, origin: origin),
+      ).last;
+      switch (status) {
+        case ReloadStatus.merged:
+          return loaded(
+            file.hasChangesToSave ? LoadedChange.merged : LoadedChange.replaced,
+          );
+        case ReloadStatus.error:
+          _settledVersions[accepted] = version;
+          return LoadedChange.none;
+        case ReloadStatus.downloading ||
+            ReloadStatus.decrypting ||
+            ReloadStatus.didNotChange:
+          return LoadedChange.none;
+      }
+    } on StorageConflictException {
+      // Somebody started to edit an entry meanwhile.
+      return LoadedChange.waiting;
+    } catch (e, stackTrace) {
+      if (identical(_openedFiles.value[source]?._acceptedOrigin, origin)) {
+        // For example only the copy for AutoFill failed.
+        _logger.warning('Unable to finish loading $source.', e, stackTrace);
+        return loaded(LoadedChange.replaced);
+      }
+      // For example another master password, or a file which another program is
+      // still writing. That has another version once it is complete.
+      _logger.info('Unable to read the change of $source. ${e.runtimeType}');
+      _settledVersions[accepted] = version;
+      return LoadedChange.none;
+    }
+  }
+
   Future<void> continueLoadInBackground(
     StreamIterator<OpenFileResult> openIt, {
     @NonNls required String debugName,
@@ -4183,11 +4403,10 @@ class KdbxBloc {
     // A save takes these from the open file when it is its turn. So the new
     // ones must not be there before the waiting saves are done.
     final waits = updateCredentials != null || updateProtection != null;
-    bool isMoving() => toFileSource == null && _moves[file] != null;
-    while (isMoving() || waits && file.saveLock.locked) {
-      await (isMoving()
-          ? _moves[file]!.future
-          : file.saveLock.synchronized(() {}));
+    Completer<void>? running() =>
+        _changesApplied[file] ?? (toFileSource == null ? _moves[file] : null);
+    while (running() != null || waits && file.saveLock.locked) {
+      await (running()?.future ?? file.saveLock.synchronized(() {}));
     }
     final fileSource = toFileSource ?? fileForKdbxFile(file).fileSource;
     final openedAtStart = _openedFileFor(file);
@@ -4801,7 +5020,12 @@ class KdbxBloc {
 
   void clearEntryByUuidLookup() => _entryUuidLookup = null;
 
-  Stream<ReloadStatus> reload(KdbxOpenedFile file) async* {
+  /// Loads the stored version of [file] and merges it. With [downloaded], that
+  /// is already here, together with what was accepted when it was loaded.
+  Stream<ReloadStatus> reload(
+    KdbxOpenedFile file, {
+    ({FileContent accepted, FileContent origin})? downloaded,
+  }) async* {
     // The merge below works on the open database itself, so unsaved edits are
     // merged along with everything else and stay dirty. Do not serialize the
     // file first: `KdbxFile.save` marks every object clean, and there is no
@@ -4815,14 +5039,17 @@ class KdbxBloc {
     // The mark stays for the rest of the file's life. If the download fails,
     // the file is as untouched as before.
     final startingContent =
-        _openedFileFor(file.kdbxFile)?._acceptedOrigin ?? file._acceptedOrigin;
+        downloaded?.accepted ??
+        _openedFileFor(file.kdbxFile)?._acceptedOrigin ??
+        file._acceptedOrigin;
     final unconfirmedUpgrades = _unconfirmedUpgrades[file.kdbxFile];
     final FileContent reloadedContent;
     _activeDownloads[file.kdbxFile] =
         (_activeDownloads[file.kdbxFile] ?? 0) + 1;
     try {
       yield ReloadStatus.downloading;
-      reloadedContent = await file.fileSource.content().last;
+      reloadedContent =
+          downloaded?.origin ?? await file.fileSource.content().last;
       _markSaveAttempted(file.kdbxFile);
     } finally {
       _activeDownloads[file.kdbxFile] = _activeDownloads[file.kdbxFile]! - 1;
@@ -5173,6 +5400,25 @@ enum OfflineLoadResult {
 
   /// Entries of a vault share a UUID. AuthPass asks about that by itself.
   needsRepair,
+}
+
+/// How [KdbxBloc.loadChange] ended.
+enum LoadedChange {
+  /// There is nothing new, or nothing AuthPass can load.
+  none,
+
+  /// The new version replaced the open one.
+  replaced,
+
+  /// The new version is merged with what isn't saved yet.
+  merged,
+
+  /// Somebody is editing or saving, or an app waits for a login. So this has to
+  /// be tried again soon.
+  waiting,
+
+  /// The storage didn't answer, or refused to.
+  unavailable,
 }
 
 enum ReloadStatus {
