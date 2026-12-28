@@ -34,25 +34,59 @@ struct NewPasskeySheet: View {
   }
 
   private var form: some View {
-    VStack(spacing: 8) {
-      AppIcon(image: appIcon, size: 64)
-      Title(text: title)
-      if case let account = displayName(model.passkey.account), !account.isEmpty {
-        Text(verbatim: account)
-          .foregroundStyle(.secondary)
-          .lineLimit(1)
+    VStack(alignment: .leading, spacing: 20) {
+      HStack(spacing: 10) {
+        AppIcon(image: appIcon, size: 40)
+        Text(autofillText("NewPasskey")).font(.title3.bold())
       }
-      Picker(autofillText("SavePasskeyIn"), selection: $model.vault) {
-        ForEach(model.vaults) { vault in
-          Text(verbatim: vault.name).tag(Optional(vault))
+      Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 12) {
+        row(autofillText("Site")) {
+          // Never cut off: the end of an address says whose site it is.
+          Text(verbatim: model.passkey.site)
+            .bold()
+            .fixedSize(horizontal: false, vertical: true)
         }
+        if case let account = displayName(model.passkey.account), !account.isEmpty {
+          row(autofillText("Account")) {
+            Text(verbatim: account).lineLimit(2)
+          }
+        }
+        row(autofillText("SavePasskeyIn")) { vaults }
       }
-      .disabled(model.vaults.count == 1)
-      .frame(maxWidth: 320)
-      .padding(.top, 12)
     }
     .padding(24)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+
+  private func row(_ label: String, @ViewBuilder value: () -> some View) -> some View {
+    GridRow {
+      Text(verbatim: label)
+        .foregroundStyle(.secondary)
+        .gridColumnAlignment(.trailing)
+      value()
+        .frame(maxWidth: 280, alignment: .leading)
+    }
+  }
+
+  /// All of them at a glance, so that a wrong choice is noticed.
+  @ViewBuilder
+  private var vaults: some View {
+    if model.vaults.count == 1 {
+      Text(verbatim: model.vaults[0].name)
+    } else if model.vaults.count <= 6 {
+      picker.pickerStyle(.radioGroup)
+    } else {
+      picker
+    }
+  }
+
+  private var picker: some View {
+    Picker(autofillText("SavePasskeyIn"), selection: $model.vault) {
+      ForEach(model.vaults) { vault in
+        Text(verbatim: vault.name).tag(Optional(vault))
+      }
+    }
+    .labelsHidden()
   }
 
   private var buttons: some View {

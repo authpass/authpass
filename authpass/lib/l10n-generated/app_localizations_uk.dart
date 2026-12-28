@@ -920,6 +920,15 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
+  String get macAutofillWindowNewPasskey => 'Create a passkey';
+
+  @override
+  String get macAutofillWindowSite => 'Website or app';
+
+  @override
+  String get macAutofillWindowAccount => 'Account';
+
+  @override
   String get macAutofillWindowSavePasskeyIn => 'Save in';
 
   @override
@@ -988,6 +997,186 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get macAutofillWindowFailed =>
       'Something went wrong. Try again, or copy the password from AuthPass.';
+
+  @override
+  String get iosAutofillWindowNewPasskeyFor => 'New passkey for';
+
+  @override
+  String get iosAutofillWindowAccount => 'Account';
+
+  @override
+  String get iosAutofillWindowWhichVault => 'Which vault should it go into?';
+
+  @override
+  String get iosAutofillWindowVaultHint => 'Creates the passkey in this vault';
+
+  @override
+  String iosAutofillWindowCreateInVault(String vault) {
+    return 'Create in $vault';
+  }
+
+  @override
+  String get iosAutofillWindowOpenAfterwards =>
+      'Open AuthPass afterwards to add it to your vault. Until then it only works on this device.';
+
+  @override
+  String iosAutofillWindowFaceIdCreateReason(String site) {
+    return 'Create a passkey for $site';
+  }
+
+  @override
+  String get iosAutofillWindowPasskeyNotAccepted =>
+      'This website or app doesn’t accept the kind of passkey AuthPass creates.';
+
+  @override
+  String get iosAutofillWindowNoVaultsForPasskey =>
+      'Open AuthPass and turn on AutoFill for a vault. Then try again.';
+
+  @override
+  String get iosAutofillWindowCannotStorePasskey =>
+      'AuthPass can’t save a passkey in your vaults right now. Open your vault in AuthPass once, then try again.';
+
+  @override
+  String get iosAutofillWindowVaultNotOpened =>
+      'AuthPass could not open this vault. Open it in AuthPass once, then try again.';
+
+  @override
+  String get iosAutofillWindowPasskeyExists =>
+      'Your vault has a passkey for this account. To replace it, delete the old one in AuthPass first, then try again.';
+
+  @override
+  String get iosAutofillWindowPasskeyFailed =>
+      'AuthPass could not create the passkey. Nothing was saved.';
+
+  @override
+  String get iosAutofillWindowClose => 'Close';
+
+  @override
+  String get iosAutofillWindowSignInTo => 'Sign in to';
+
+  @override
+  String get iosAutofillWindowAutoFill => 'AuthPass AutoFill';
+
+  @override
+  String get iosAutofillWindowChooseLogin => 'Choose a login';
+
+  @override
+  String get iosAutofillWindowPasskeys => 'Passkeys';
+
+  @override
+  String get iosAutofillWindowPasswords => 'Passwords';
+
+  @override
+  String get iosAutofillWindowUntitled => 'Untitled';
+
+  @override
+  String get iosAutofillWindowOneWaiting =>
+      'A new passkey is not in your vault yet. Open AuthPass to add it.';
+
+  @override
+  String iosAutofillWindowSeveralWaiting(String count) {
+    return 'New passkeys which are not in your vaults yet: $count. Open AuthPass to add them.';
+  }
+
+  @override
+  String get iosAutofillWindowNoMatch =>
+      'You have no login for this website or app.';
+
+  @override
+  String iosAutofillWindowFaceIdSignInReason(String site) {
+    return 'Sign in to $site';
+  }
+
+  @override
+  String get iosAutofillWindowFaceIdFillReason =>
+      'Unlock AuthPass to fill a password';
+
+  @override
+  String get iosAutofillWindowNoVaults =>
+      'Open AuthPass and turn on AutoFill for a vault.';
+
+  @override
+  String get iosAutofillWindowLockedEntries =>
+      'Unlock AuthPass to see your logins.';
+
+  @override
+  String get iosAutofillWindowLockedPasskey =>
+      'Unlock AuthPass to use your passkey.';
+
+  @override
+  String get iosAutofillWindowUnlock => 'Unlock';
+
+  @override
+  String get iosAutofillWindowTryAgain => 'Try again';
+
+  @override
+  String iosAutofillWindowNotRecognized(String biometry) {
+    return '$biometry did not recognize you. Try again.';
+  }
+
+  @override
+  String iosAutofillWindowBiometryLocked(String biometry) {
+    return '$biometry is locked. Lock your device, unlock it with your passcode, then try again.';
+  }
+
+  @override
+  String get iosAutofillWindowBiometryNotSetUp =>
+      'AutoFill needs Face ID or Touch ID, which is not set up on this device.';
+
+  @override
+  String get iosAutofillWindowVaultsChanging =>
+      'AuthPass is updating your vaults. Try again.';
+
+  @override
+  String get iosAutofillWindowVaultsNotRead =>
+      'AuthPass could not read your vaults.';
+
+  @override
+  String get iosAutofillWindowEntryNotRead =>
+      'AuthPass could not read that entry.';
+
+  @override
+  String get iosAutofillWindowPasskeyNotFound =>
+      'This passkey is not in your vaults any more. Open AuthPass to update the suggestions.';
+
+  @override
+  String get iosAutofillWindowSetupReadyTitle => 'Your vaults are ready';
+
+  @override
+  String get iosAutofillWindowSetupReady =>
+      'AuthPass offers the logins of these vaults when an app or website asks.';
+
+  @override
+  String get iosAutofillWindowSetupChange =>
+      'You can change this for each vault in AuthPass.';
+
+  @override
+  String get iosAutofillWindowSetupEmptyTitle => 'No vaults yet';
+
+  @override
+  String get iosAutofillWindowSetupEmpty =>
+      'Open AuthPass, choose a vault, and turn on AutoFill for it.\n\nEach vault is turned on separately, because AuthPass keeps a copy of it for AutoFill until you turn it off again.';
+
+  @override
+  String get iosAutofillWindowSetupNoKeyTitle => 'Open AuthPass to finish';
+
+  @override
+  String get iosAutofillWindowSetupNoKey =>
+      'AutoFill is turned on, but it can’t open your vault yet, or the vault was changed on another device. Open AuthPass and unlock it once.';
+
+  @override
+  String get iosAutofillWindowSetupBrokenTitle => 'AutoFill is not ready';
+
+  @override
+  String get iosAutofillWindowSetupNoContainer =>
+      'AutoFill can’t reach the files of AuthPass. Installing AuthPass again may help.';
+
+  @override
+  String get iosAutofillWindowSetupUnreadable =>
+      'The list of vaults could not be read.';
+
+  @override
+  String get iosAutofillWindowDone => 'Done';
 
   @override
   String get timeoutUpdateFailed => 'Couldn’t change the lock settings.';
@@ -1393,7 +1582,13 @@ class AppLocalizationsUk extends AppLocalizations {
       'Set a screen lock on this device to use passkeys.';
 
   @override
-  String get passkeyChooseDatabase => 'Save passkey in';
+  String get passkeyNewFor => 'New passkey for';
+
+  @override
+  String get passkeyAccount => 'Account';
+
+  @override
+  String get passkeyChooseDatabase => 'Which vault should it go into?';
 
   @override
   String get passkeyNoDatabase =>

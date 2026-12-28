@@ -54,11 +54,11 @@ final class CredentialListViewController: UITableViewController {
   private let onSign: (ASPasskeyAssertionCredential) -> Void
   private let onCancel: () -> Void
 
-  /// Passkeys first, then passwords.
-  private var matches: [Match] = []
+  /// Passkeys and passwords, each with a title above them.
+  private var sections: [(title: String, matches: [Match])] = []
   private var message: String?
-  /// Whether tapping the message asks for Face ID again.
-  private var canRetry = false
+  /// The button below the message, which asks for Face ID again.
+  private var retry: String?
   /// The clock also counts while the device sleeps.
   private var verifiedAt: ContinuousClock.Instant?
   /// Cancelled or answered. Nothing may happen after that.
@@ -99,10 +99,35 @@ final class CredentialListViewController: UITableViewController {
 
   override func viewDidLoad() {
     super.viewDidLoad()
-    title = "AuthPass"
-    navigationItem.rightBarButtonItem = UIBarButtonItem(
+    navigationItem.leftBarButtonItem = UIBarButtonItem(
       barButtonSystemItem: .cancel, target: self, action: #selector(cancelTapped))
     tableView.register(UITableViewCell.self, forCellReuseIdentifier: "credential")
+    tableView.backgroundColor = AutofillColors.surface
+    tableView.cellLayoutMarginsFollowReadableWidth = true
+    tableView.tableHeaderView =
+      site.map {
+        AutofillHeader(keyHeight: 44, caption: autofillText("SignInTo"), title: $0)
+      } ?? AutofillHeader(
+        keyHeight: 44, caption: autofillText("AutoFill"), title: autofillText("ChooseLogin"))
+  }
+
+  /// Who asks. The system has checked it.
+  private var site: String? {
+    passkey?.site ?? serviceIdentifiers.first.map { displaySite($0.identifier) }
+  }
+
+  /// A table does not do this for its header.
+  override func viewDidLayoutSubviews() {
+    super.viewDidLayoutSubviews()
+    guard let header = tableView.tableHeaderView else { return }
+    let height = header.systemLayoutSizeFitting(
+      CGSize(width: tableView.bounds.width, height: 0),
+      withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel
+    ).height
+    if header.frame.height != height || header.frame.width != tableView.bounds.width {
+      header.frame.size = CGSize(width: tableView.bounds.width, height: height)
+      tableView.tableHeaderView = header
+    }
   }
 
   /// Not earlier: iOS can refuse Face ID while this screen is not visible yet.
@@ -144,18 +169,19 @@ final class CredentialListViewController: UITableViewController {
           "matchPasskeys", passkey.arguments(allowed: passkey.allowed))
         found += (result as? [[String: Any]] ?? []).compactMap(Match.init)
       }
-      let identifiers = serviceIdentifiers.map { $0.identifier }
       let result = try await engine.invoke(
-        "matchEntries", ["identifiers": identifiers])
+        "matchEntries", ["identifiers": serviceIdentifiers.map { $0.identifier }])
       found += (result as? [[String: Any]] ?? []).compactMap(Match.init)
-      matches = found
 
-      if matches.isEmpty {
+      if found.isEmpty {
         attempt.finish(.noMatch)
-        let what = passkey?.site ?? identifiers.first ?? "this app"
-        return show(message: "No entries for \(what).")
+        return show(message: autofillText("NoMatch"))
       }
       message = nil
+      sections = [
+        (autofillText("Passkeys"), found.filter { $0.credentialID != nil }),
+        (autofillText("Passwords"), found.filter { $0.credentialID == nil }),
+      ].filter { !$0.1.isEmpty }
       tableView.reloadData()
     } catch {
       show(error)
@@ -166,7 +192,8 @@ final class CredentialListViewController: UITableViewController {
   private func unlock() async throws -> Bool {
     verifiedAt = nil
     let reason =
-      passkey.map { "Sign in to \($0.site)" } ?? "Unlock AuthPass to fill a password"
+      passkey.map { autofillText("FaceIdSignInReason", ["site": $0.site]) }
+      ?? autofillText("FaceIdFillReason")
     return try await AutofillVaultStore.withVaults(reason: reason) { vaults in
       // Called again if the app saved meanwhile, with the same Face ID.
       if verifiedAt == nil {
@@ -185,7 +212,7 @@ final class CredentialListViewController: UITableViewController {
     attempt.finish(.unavailable)
     // Either nothing is enabled for autofill, or every cached key went stale.
     // Both are fixed in the app, not here.
-    show(message: "Open AuthPass and enable AutoFill for a vault.")
+    show(message: autofillText("NoVaults"))
   }
 
   private func show(_ error: Error) {
@@ -197,33 +224,34 @@ final class CredentialListViewController: UITableViewController {
       // went wrong when they chose this would be both wrong and alarming.
       show(
         message: passkey?.suggestion == nil
-          ? "Unlock AuthPass to see your entries." : "Unlock AuthPass to use your passkey.",
-        canRetry: true)
+          ? autofillText("LockedEntries") : autofillText("LockedPasskey"),
+        retry: autofillText("Unlock"))
     case let AutofillVaultStore.StoreError.notRecognized(biometry):
       attempt.finish(.cancelled)
-      show(message: "\(biometry) did not recognize you. Tap to try again.", canRetry: true)
+      show(
+        message: autofillText("NotRecognized", ["biometry": biometry]),
+        retry: autofillText("TryAgain"))
     case let error as AutofillVaultStore.StoreError where error.explanation != nil:
       attempt.finish(.unavailable)
       show(message: error.explanation!)
     case AutofillEngineError.dart(code: "NO_MATCH", _), AutofillEngineError.dart(code: "NOT_OPEN", _):
       attempt.finish(.noMatch)
       // Suggestions can be older than the vault.
-      show(message: "This passkey is not in your vaults any more. "
-        + "Open AuthPass to update the suggestions.")
+      show(message: autofillText("PasskeyNotFound"))
     default:
       attempt.finish(.failed)
       // Only the kind of error: a message could name a vault.
       let kind = error as NSError
       logger.error(
         "AutoFill lookup failed: \(kind.domain, privacy: .public) \(kind.code, privacy: .public)")
-      show(message: "AuthPass could not read your vaults. Tap to try again.", canRetry: true)
+      show(message: autofillText("VaultsNotRead"), retry: autofillText("TryAgain"))
     }
   }
 
-  private func show(message: String, canRetry: Bool = false) {
+  private func show(message: String, retry: String? = nil) {
     self.message = message
-    self.canRetry = canRetry
-    matches = []
+    self.retry = retry
+    sections = []
     tableView.reloadData()
   }
 
@@ -265,53 +293,113 @@ final class CredentialListViewController: UITableViewController {
 
   // MARK: - table
 
-  override func numberOfSections(in tableView: UITableView) -> Int { 1 }
+  override func numberOfSections(in tableView: UITableView) -> Int {
+    // The button is apart from the message.
+    message != nil && retry != nil ? 2 : max(sections.count, 1)
+  }
 
   override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-    message != nil ? 1 : matches.count
+    guard message == nil else { return 1 }
+    return sections.isEmpty ? 0 : sections[section].matches.count
+  }
+
+  override func tableView(
+    _ tableView: UITableView, viewForHeaderInSection section: Int
+  ) -> UIView? {
+    guard section < sections.count else { return nil }
+    let header = UITableViewHeaderFooterView()
+    header.contentConfiguration = Self.small(sections[section].title, weight: .semibold)
+    return header
+  }
+
+  override func tableView(
+    _ tableView: UITableView, viewForFooterInSection section: Int
+  ) -> UIView? {
+    guard section == tableView.numberOfSections - 1, let text = waitingText else { return nil }
+    let footer = UITableViewHeaderFooterView()
+    footer.contentConfiguration = Self.small(text)
+    return footer
   }
 
   /// Until the app is opened, a new passkey exists only on this device.
-  override func tableView(
-    _ tableView: UITableView, titleForFooterInSection section: Int
-  ) -> String? {
+  private var waitingText: String? {
     switch waiting {
     case 0: nil
-    case 1: "A new passkey is not in your vault yet. Open AuthPass to add it."
-    default: "\(waiting) new passkeys are not in your vaults yet. Open AuthPass to add them."
+    case 1: autofillText("OneWaiting")
+    default: autofillText("SeveralWaiting", ["count": waiting.formatted()])
     }
+  }
+
+  private static func small(
+    _ text: String, weight: UIFont.Weight = .regular
+  ) -> UIListContentConfiguration {
+    var content = UIListContentConfiguration.cell()
+    content.text = text
+    content.textProperties.font = .autofill(.footnote, weight)
+    content.textProperties.color = AutofillColors.onSurfaceVariant
+    content.directionalLayoutMargins.leading = 4
+    return content
   }
 
   override func tableView(
     _ tableView: UITableView, cellForRowAt indexPath: IndexPath
   ) -> UITableViewCell {
     let cell = tableView.dequeueReusableCell(withIdentifier: "credential", for: indexPath)
-    var content = cell.defaultContentConfiguration()
-    if let message = message {
+    var content = UIListContentConfiguration.subtitleCell()
+    var background = UIBackgroundConfiguration.listGroupedCell()
+    background.backgroundColor = AutofillColors.surfaceContainer
+    content.textProperties.font = .autofill(.body)
+    content.textProperties.color = AutofillColors.onSurface
+    content.secondaryTextProperties.font = .autofill(.footnote)
+    content.secondaryTextProperties.color = AutofillColors.onSurfaceVariant
+    content.textToSecondaryTextVerticalPadding = 2
+    cell.selectionStyle = .default
+    cell.accessoryView = nil
+    cell.accessibilityTraits = .button
+    if let message, indexPath.section == 0 {
       content.text = message
-      content.textProperties.color = canRetry ? .tintColor : .secondaryLabel
-      cell.selectionStyle = canRetry ? .default : .none
+      cell.selectionStyle = .none
+      cell.accessibilityTraits = .staticText
+    } else if message != nil {
+      content.text = retry
+      content.textProperties.font = .autofill(.body, .bold)
+      content.textProperties.color = AutofillColors.onPrimary
+      content.textProperties.alignment = .center
+      background.backgroundColor = AutofillColors.primary
     } else {
-      let match = matches[indexPath.row]
-      content.text = match.label
-      // The vault name earns its place when several are open: two entries can
-      // look identical otherwise. So does "Passkey", for an entry with both.
-      content.secondaryText = [
-        match.credentialID == nil ? nil : "Passkey", match.username, match.fileName,
-      ]
-      .compactMap { $0?.isEmpty == false ? $0 : nil }
-      .joined(separator: " — ")
-      cell.selectionStyle = .default
+      let match = sections[indexPath.section].matches[indexPath.row]
+      let title = match.label?.isEmpty == false ? match.label : nil
+      let account = match.username?.isEmpty == false ? match.username : nil
+      // The titles are often the same, so the account comes first. The name of
+      // the vault earns its place when several are open: two entries can look
+      // identical otherwise.
+      content.text = account ?? title ?? autofillText("Untitled")
+      content.secondaryText = [account == nil ? nil : title, match.fileName]
+        .compactMap { $0 }
+        .joined(separator: " · ")
+      content.image = UIImage(
+        systemName: match.credentialID == nil ? "key.fill" : "person.badge.key.fill")
+      content.imageProperties.tintColor = AutofillColors.primary
+      content.imageProperties.reservedLayoutSize.width = 28
+      cell.accessoryView = Self.arrow()
     }
     cell.contentConfiguration = content
+    cell.backgroundConfiguration = background
     return cell
+  }
+
+  private static func arrow() -> UIView {
+    let arrow = UIImageView(image: UIImage(systemName: "chevron.forward"))
+    arrow.preferredSymbolConfiguration = .init(textStyle: .footnote)
+    arrow.tintColor = AutofillColors.onSurfaceVariant
+    return arrow
   }
 
   override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
     tableView.deselectRow(at: indexPath, animated: true)
     guard !isAnswering else { return }
     if message != nil {
-      guard canRetry else { return }
+      guard indexPath.section == 1 else { return }
       isAnswering = true
       work = Task {
         defer { isAnswering = false }
@@ -319,8 +407,10 @@ final class CredentialListViewController: UITableViewController {
       }
       return
     }
-    guard indexPath.row < matches.count else { return }
-    let match = matches[indexPath.row]
+    guard indexPath.section < sections.count,
+      indexPath.row < sections[indexPath.section].matches.count
+    else { return }
+    let match = sections[indexPath.section].matches[indexPath.row]
     isAnswering = true
     work = Task {
       defer { isAnswering = false }
@@ -364,7 +454,7 @@ final class CredentialListViewController: UITableViewController {
       guard !isFinished else { return }
       attempt.finish(.failed)
       logger.error("AutoFill could not read entry")
-      show(message: "AuthPass could not read that entry.")
+      show(message: autofillText("EntryNotRead"))
     }
   }
 
@@ -400,18 +490,16 @@ extension AutofillVaultStore.StoreError {
   var explanation: String? {
     switch self {
     case .notRecognized(let biometry):
-      return "\(biometry) did not recognize you. Try again."
+      return autofillText("NotRecognized", ["biometry": biometry])
     case .biometryLockout(let biometry):
       // Recoverable, and the recovery is somewhere this extension cannot reach,
-      // so say where it is rather than describing the symptom. Both nouns come
+      // so say where it is rather than describing the symptom. The name comes
       // from the device: this runs on Touch ID iPhones and on iPads.
-      let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
-      return "\(biometry) is locked. Unlock your \(device) with your passcode once, "
-        + "then try again."
+      return autofillText("BiometryLocked", ["biometry": biometry])
     case .biometryNotEnrolled:
-      return "AutoFill needs Face ID or Touch ID, which is not set up on this device."
+      return autofillText("BiometryNotSetUp")
     case .mirrorChanging:
-      return "AuthPass is updating your vaults. Try again."
+      return autofillText("VaultsChanging")
     case .noContainer, .noVaults, .cancelled, .notStored:
       return nil
     }
