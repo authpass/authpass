@@ -4,13 +4,18 @@ The release tooling (`cux_ship`) reads `## <version>` sections, newest first.
 In those sections, entries tagged with a platform go to that platform's
 release notes. Untagged entries go everywhere.
 
+Google Play allows 500 characters, so keep the notes for Android short:
+`_tools/check_release_notes.py` shows how long they are.
+
 ## 2.0.0
 
 * New look, light and dark. Databases are now vaults.
 * Better groups and search. Favorites.
-* Tap to copy anything.
+* [linux, macos, web, windows] Tap to copy anything.
 * Drag fields into order.
-* [android, ios] Swipe entries to copy.
+* [android, ios] Tap or swipe to copy.
+* [android] See and undo changes.
+* [ios, linux, macos, web, windows] The history shows what changed in your vault, and brings back earlier values and deleted entries.
 * See how safe passwords are, or make them from words.
 * AuthPass Cloud mail shows codes and links.
 * Help with your first vault.
@@ -31,12 +36,12 @@ release notes. Untagged entries go everywhere.
 * [ios, linux, macos, windows] The copy also opens if you are signed out or your storage has a problem.
 * [ios, linux, macos, windows] OneDrive, Dropbox, WebDAV: AuthPass asks you to sign in again when your sign-in has expired.
 * [ios, linux, macos, windows] Signing in to AuthPass Cloud notices typos in your email address, and says when you can ask for another email.
-* Your AuthPass Cloud account is in the settings: your address, your vaults, your mail, signing out and deleting the account.
-* See which devices are signed in to your AuthPass Cloud account, and sign them out.
-* AuthPass remembers the email address of your AuthPass Cloud account, so you don't type it again after signing out.
-* Before your first mail address, AuthPass says how mail differs from your vault.
-* Your vault in AuthPass Cloud opens right after you sign in. If you have several, you choose from a short list.
-* If AuthPass Cloud already has a vault, AuthPass asks before it saves a second one there.
+* [ios, linux, macos, web, windows] Your AuthPass Cloud account is in the settings: your address, your vaults, your mail, signing out and deleting the account.
+* [ios, linux, macos, web, windows] See which devices are signed in to your AuthPass Cloud account, and sign them out.
+* [ios, linux, macos, web, windows] AuthPass remembers the email address of your AuthPass Cloud account, so you don't type it again after signing out.
+* [ios, linux, macos, web, windows] Before your first mail address, AuthPass says how mail differs from your vault.
+* [ios, linux, macos, web, windows] Your vault in AuthPass Cloud opens right after you sign in. If you have several, you choose from a short list.
+* [ios, linux, macos, web, windows] If AuthPass Cloud already has a vault, AuthPass asks before it saves a second one there.
 * [ios, linux, macos, windows] Signing out of Dropbox, OneDrive or WebDAV also deletes the saved sign-in.
 * [ios, linux, macos, web, windows] Attachments in AuthPass Cloud open on every device, also if the setting for them is off there.
 * [ios, linux, macos, web, windows] AuthPass Cloud no longer gets the names of new attachments.

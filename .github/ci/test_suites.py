@@ -9,6 +9,7 @@ class SuiteTests(unittest.TestCase):
     def test_scoped_changes(self):
         examples = [
             (["README.md", "docs/autofill/plan.md", "_docs/icon.svg"], set()),
+            (["authpass/CHANGELOG.md", "README.md"], {"analyze"}),
             (["browser_extensions/autofill/src/worker.js"], {"chrome"}),
             (["browser_extensions/autofill/chrome/manifest.json"], {"chrome"}),
             (["authpass/_tools/chrome_fill/pair.js", "CLAUDE.md"], {"chrome"}),
