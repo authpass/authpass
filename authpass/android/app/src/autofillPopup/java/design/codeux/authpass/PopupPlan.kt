@@ -233,7 +233,8 @@ internal class PopupForm(
 
 /** Whether the form of [password] asks for a card. A bank can ask for a card number
  * and a passcode to sign in, but then the page has to say that it is a login. What
- * the browser guesses doesn't count. */
+ * the browser guesses doesn't count.
+ * AutoFill rule: password-fields (docs/autofill/rules.md) */
 private fun AssistStructure.isPayment(password: AutofillId): Boolean {
     val owner = formOf(listOf(password))[password]
     var card = false
@@ -280,7 +281,8 @@ private val changeWords = setOf("change", "reset", "recover", "recovery", "forgo
 private val changeParts = listOf("change", "reset", "update", "set", "edit", "forgot", "recover")
     .flatMap { listOf(it + "pass", it + "pw") }
 
-/** A code or a card. Not "code" alone in a longer name, as in "postal code". */
+/** A code or a card. Not "code" alone in a longer name, as in "postal code".
+ * AutoFill rule: password-fields (docs/autofill/rules.md) */
 private fun namesACode(name: String) = name.trim().equals("code", ignoreCase = true) ||
     mentions(name, codeWords + cardWords + "tan", codeParts)
 
@@ -291,7 +293,8 @@ private fun namesAPasscode(name: String) = mentions(name, emptySet(), listOf("pa
 /** Whether a passcode is a code, going by all that describes the field. The words can
  * be apart, as in a field "passcode" with the placeholder "Sent via SMS". Without a
  * real label, Chromium takes the text around the field. There, a single "email" or
- * "security" can belong to something else. */
+ * "security" can belong to something else.
+ * AutoFill rule: password-fields (docs/autofill/rules.md) */
 private fun WebField.isASentPasscode() = (names + label).any(::namesAPasscode) &&
     (names.any { mentions(it, sentWords, sentParts) } || mentions(label, codeWords + "sms", codeLabels + sentParts))
 
