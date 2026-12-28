@@ -168,6 +168,8 @@ internal class PopupForm(
     private val ambiguous: Boolean,
     /** A field which claims two different purposes. */
     private val contradictory: Boolean,
+    /** Whether the password can be a code, see [namesAPasscode]. */
+    private val passcode: Boolean,
 ) {
     private class Target(val site: WebDomain?)
 
@@ -200,6 +202,7 @@ internal class PopupForm(
     /** A login, or a sign-up if there is only a new password. */
     fun savePlan(): SavePlan? {
         val login = fillPlan() ?: return signUp()
+        if (passcode) return null
         return SavePlan(login.activity, login.site, login.username, login.password, null)
     }
 
@@ -236,7 +239,7 @@ private fun AssistStructure.formOf(ids: List<AutofillId>): Map<AutofillId, Assis
 private val otherPurposes = listOf("one-time-code", "cc-", "creditcard")
 private val codeParts = listOf(
     "onetime", "verificationcode", "confirmationcode", "securitycode", "smscode", "emailcode",
-    "authcode", "logincode", "passcode", "cardnumber"
+    "authcode", "logincode", "cardnumber"
 )
 private val codeLabels = listOf("onetime", "verificationcode", "confirmationcode", "securitycode")
 private val changeWords = setOf("change", "reset", "recover", "recovery", "forgot")
@@ -246,6 +249,10 @@ private val changeParts = listOf("change", "reset", "update", "set", "edit", "fo
 /** A code or a card. Not "code" alone in a longer name, as in "postal code". */
 private fun namesACode(name: String) = name.trim().equals("code", ignoreCase = true) ||
     mentions(name, codeWords + setOf("tan", "cvv", "cvc", "csc"), codeParts)
+
+/** Either a code or what a website calls its password. Good enough to fill it, but not
+ * to save it. */
+private fun namesAPasscode(name: String) = mentions(name, emptySet(), listOf("passcode"))
 
 private fun namesTheOldPassword(name: String) =
     mentions(name, setOf("current", "old"), listOf("currentpass", "oldpass", "existingpass"))
@@ -258,7 +265,7 @@ internal fun isForSomethingElse(forms: List<List<String>>, fields: List<WebField
         fields.any { "current-password" in it.hints } ||
         fields.any { it.type == "password" && it.names.any(::namesTheOldPassword) } ||
         fields.flatMap { it.predictions }.any { it == "ONE_TIME_CODE" || it.startsWith("CREDIT_CARD") } ||
-        fields.flatMap { it.names }.any(::namesACode) ||
+        fields.flatMap { it.names }.any { namesACode(it) || namesAPasscode(it) } ||
         fields.any { mentions(it.label, codeWords, codeLabels) } ||
         forms.flatten().any { mentions(it, changeWords, changeParts) }
 
@@ -279,6 +286,7 @@ internal fun Context.popupForm(structure: AssistStructure): PopupForm? {
     var currentPassword = false
     var ambiguous = false
     var contradictory = false
+    var passcode = false
     var web = false
     val scope = inspectWebScope(
         roots = sequenceOf(structure.getWindowNodeAt(0).rootViewNode),
@@ -316,6 +324,7 @@ internal fun Context.popupForm(structure: AssistStructure): PopupForm? {
             // input only, since a login may also have a separate code field.
             if (input && secret) {
                 val field = fields.last()
+                if (field.names.any(::namesAPasscode)) passcode = true
                 if (field.names.any(::namesACode) ||
                     field.predictions.any { it == "ONE_TIME_CODE" || it.startsWith("CREDIT_CARD") }) {
                     ambiguous = true
@@ -341,7 +350,7 @@ internal fun Context.popupForm(structure: AssistStructure): PopupForm? {
     return PopupForm(
         structure, activity, scope, web, BrowserSignatures.trusted(this, activity.packageName),
         usernames, newUsernames, passwords, unmarkedPasswords, newPasswords, forms, fields, allHints, webInputCount, inferredUsername,
-        currentPassword, ambiguous, contradictory,
+        currentPassword, ambiguous, contradictory, passcode,
     )
 }
 

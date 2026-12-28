@@ -264,6 +264,20 @@ class SavePlanTest : PopupWindow() {
         assertTyped(read(together), "someone", "synthetic")
     }
 
+    /** Some websites call their password that. */
+    @Test
+    fun fillsAPasscodeButDoesNotSaveIt() {
+        for (name in listOf("passcode", "passcode1", "onlinePasscode", "user_passcode")) {
+            for (field in listOf(input("password", "current-password", name), input("password", name = name))) {
+                val form = webForm(input("text", "username"), field)
+                assertEquals(field.id, app.popupPlan(form)?.password)
+                assertRefused(form)
+            }
+        }
+        assertNull(app.popupPlan(webForm(input("text", "username"), input("password", "current-password", "onetimepasscode"))))
+        assertRefused(webForm(input("email", "email"), input("password", "new-password", "passcode")))
+    }
+
     @Test
     fun aCardFieldCannotDoubleAsALogin() {
         val form = webForm(input("password", "current-password cc-csc"))
