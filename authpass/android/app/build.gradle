@@ -168,6 +168,8 @@ android {
         defaultConfig.resValue 'string', 'passkey_refused', strings.passkeyRefused
         defaultConfig.resValue 'string', 'passkey_failed', strings.passkeyFailed
         defaultConfig.resValue 'string', 'passkey_screen_lock', strings.passkeyScreenLock
+        defaultConfig.resValue 'string', 'passkey_new_for', strings.passkeyNewFor
+        defaultConfig.resValue 'string', 'passkey_account', strings.passkeyAccount
         defaultConfig.resValue 'string', 'passkey_choose_database', strings.passkeyChooseDatabase
         defaultConfig.resValue 'string', 'passkey_no_database', strings.passkeyNoDatabase
         defaultConfig.resValue 'string', 'passkey_exists', strings.passkeyExists

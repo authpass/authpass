@@ -96,7 +96,7 @@ The remaining architecture sections use paths relative to `authpass/`.
 
 ### Passkeys
 
-The plan and its rules are in [passkeys.md](docs/autofill/passkeys.md). `authpass_passkey/` follows the package rules of `authpass_totp/` and has the same checks. It must stay independent of Flutter. Only `lib/kdbx_passkey.dart` knows the entry keys. The caller checks who is asking and whether the user agreed and was verified. A new passkey always gets its own entry. Never include private keys, credential ids, user handles or challenges in logs or error messages.
+The plan and its rules are in [passkeys.md](docs/autofill/passkeys.md). `authpass_passkey/` follows the package rules of `authpass_totp/` and has the same checks. It must stay independent of Flutter. Only `lib/kdbx_passkey.dart` knows the entry keys. The windows for new passkeys on iPhone and Android show the site on the brand color, and a tap on a vault saves there. The Mac has a form with a vault chosen in advance, so Return works. Their texts come from `app_en.arb`: `iosAutofillWindow…`, `macAutofillWindow…` and `passkey…`. The caller checks who is asking and whether the user agreed and was verified. A new passkey always gets its own entry. Never include private keys, credential ids, user handles or challenges in logs or error messages.
 
 ### Environment → Deps → Provider tree
 
@@ -210,6 +210,16 @@ Formatting is enforced in CI with `dart format --set-exit-if-changed`, excluding
 ### Encrypted secrets
 
 Real credentials are GPG-encrypted with [blackbox](https://github.com/StackExchange/blackbox); see `.blackbox/blackbox-files.txt`. `lib/env/production.dart`, `lib/env/secrets.dart` and `test/_testSecrets.json` exist only as `.gpg` in the repo and are decrypted in CI by `_tools/postdeploy.sh` using `BLACKBOX_SECRET`. Without the key, use `lib/env/development.dart`, which supplies `EnvSecrets.nullSecrets` — cloud storage providers requiring OAuth client secrets will not work locally.
+
+### Pull requests
+
+If a change can be seen and testing it made screenshots or videos, attach a few representative ones in a comment on the pull request. Two to five are enough, each with a short caption: the new state, before and after if something was changed, and other platforms or dark mode only if they look different. Say which build and system they show. Only use synthetic vaults and accounts, and check each picture for real names, email addresses, passwords, codes and notifications first, because the repository is public.
+
+```bash
+gh pr comment 123 --body-file comment.md --attach './list.png#The list with the new button'
+```
+
+`--attach` needs `gh` 2.99 or later. A picture that the text refers to with `![…](./list.png)` appears there, any other at the end.
 
 ### Licensing
 
