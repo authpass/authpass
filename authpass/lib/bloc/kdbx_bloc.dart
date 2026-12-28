@@ -22,6 +22,7 @@ import 'package:authpass/bloc/kdbx/master_password_rating.dart';
 import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
 import 'package:authpass/bloc/kdbx/practise.dart';
 import 'package:authpass/bloc/kdbx/recovery_copy.dart';
+import 'package:authpass/bloc/kdbx/second_place_save.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx/unfinished_save.dart';
 import 'package:authpass/bloc/kdbx/vault_protection.dart';
@@ -1445,6 +1446,22 @@ class KdbxBloc {
   // and recording a Save As destination can also race an automatic close.
   // Count overlapping calls separately from the sticky background-load mark.
   final _activeSaves = Expando<int>();
+
+  /// Completes once a vault is open from the place where [_saveAs] puts it, or
+  /// that failed. A save which starts meanwhile has to wait, or it would only
+  /// reach the old place.
+  final _moves = Expando<Completer<void>>();
+
+  void _endMove(KdbxFile file) {
+    _moves[file]?.complete();
+    _moves[file] = null;
+  }
+
+  /// What a [FileSource] had when its vault moved away.
+  final _leftBehind = Expando<Uint8List>();
+
+  /// For each [KdbxFile], until a page has shown how it ended.
+  final secondPlaceSaves = Expando<SecondPlaceSave>();
 
   /// Marks [file] before [save] runs, and leaves the mark in place afterwards.
   Future<T> _markedSave<T>(KdbxFile file, Future<T> Function() save) async {
@@ -4082,12 +4099,14 @@ class KdbxBloc {
     // [allowMerge] is set.
     VoidCallback? onGivenUp,
   }) async {
-    if (updateCredentials != null || updateProtection != null) {
-      // A save takes these from the open file when it is its turn. So the new
-      // ones must not be there before the waiting saves are done.
-      while (file.saveLock.locked) {
-        await file.saveLock.synchronized(() {});
-      }
+    // A save takes these from the open file when it is its turn. So the new
+    // ones must not be there before the waiting saves are done.
+    final waits = updateCredentials != null || updateProtection != null;
+    bool isMoving() => toFileSource == null && _moves[file] != null;
+    while (isMoving() || waits && file.saveLock.locked) {
+      await (isMoving()
+          ? _moves[file]!.future
+          : file.saveLock.synchronized(() {}));
     }
     final fileSource = toFileSource ?? fileForKdbxFile(file).fileSource;
     final openedAtStart = _openedFileFor(file);
@@ -4406,9 +4425,20 @@ class KdbxBloc {
     () => _withAutofillTransition(file, () async {
       final oldFile = fileForKdbxFile(file);
       Future<KdbxOpenedFile> move() async {
-        fileForKdbxFile(file);
-        final (output, content) = await writeDestination();
-        return _savedAs(oldFile, output, content);
+        // Without AutoFill, two of them can be asked for at once.
+        while (_moves[file] != null) {
+          await _moves[file]!.future;
+        }
+        final current = fileForKdbxFile(file);
+        final own = _moves[file] = Completer<void>();
+        try {
+          final (output, content) = await writeDestination();
+          return await _savedAs(current, output, content);
+        } finally {
+          if (_moves[file] == own) {
+            _endMove(file);
+          }
+        }
       }
 
       final oldUuid = oldFile.openedFile.uuid;
@@ -4489,6 +4519,8 @@ class KdbxBloc {
         newFile.fileSource: newFile,
       }),
     );
+    _leftBehind[oldSource] = replaced.kdbxFileContent.content;
+    _endMove(newFile.kdbxFile);
     // Only the file which was left can have another password.
     _possibleCredentials[newFile.kdbxFile] = null;
     // Quick unlock is keyed by file source, so it has to follow the move.
@@ -4565,7 +4597,8 @@ class KdbxBloc {
   }
 
   /// Deletes [old], the file from which [vault] moved to another place. Before
-  /// that it reads the vault there again, and throws if it isn't complete.
+  /// that it reads the vault there again, and throws if it isn't complete, or
+  /// if something was written to [old] since.
   Future<void> deleteMovedFile(
     KdbxOpenedFile vault,
     FileSourceLocal old,
@@ -4582,6 +4615,11 @@ class KdbxBloc {
           fileForKdbxFile(vault.kdbxFile).kdbxFileContent.content,
         )) {
       throw StateError('The vault in the other place differs.'); // NON-NLS
+    }
+    final leftBehind = _leftBehind[old];
+    if (leftBehind == null ||
+        !ByteUtils.eq(await old.file.readAsBytes(), leftBehind)) {
+      throw StateError('The old file was changed.'); // NON-NLS
     }
     await old.file.delete();
     await appDataBloc.update((builder, data) {

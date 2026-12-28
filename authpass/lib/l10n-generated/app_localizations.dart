@@ -9033,6 +9033,24 @@ abstract class AppLocalizations {
   /// **'Your vault is on its way'**
   String get placeSaving;
 
+  /// Below the title placeSaving. It goes on in AuthPass, not if AuthPass is closed.
+  ///
+  /// In en, this message translates to:
+  /// **'You can leave this page. Saving goes on.'**
+  String get placeSavingLead;
+
+  /// Appears at the bottom if saving failed after somebody left the page placeSaving. Next to it is the button placeShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vault couldn’t be saved in a second place. It is still here, and nothing is lost.'**
+  String get placeFailedMessage;
+
+  /// Button next to placeFailedMessage or placeSavedTitle. Opens the page which says what happened to the vault and what to do next.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get placeShow;
+
   /// Title of the page placeSaving, if saving failed.
   ///
   /// In en, this message translates to:
