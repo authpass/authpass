@@ -1509,6 +1509,18 @@
   "@saveLoginClosed": {
     "description": "Reason in the Android window why a typed login was not saved: no vault is open. Once the vault is open in AuthPass, this window appears again by itself and continues."
   },
+  "saveLoginLocked": "Unlock your vault to save this login.",
+  "@saveLoginLocked": {
+    "description": "Android window that saves a typed login, while no vault is open. Below is the button saveLoginUnlock."
+  },
+  "saveLoginUnlock": "Unlock",
+  "@saveLoginUnlock": {
+    "description": "Button in the Android window that saves a typed login. It opens AuthPass to unlock a vault."
+  },
+  "saveLoginNoVault": "Open the vault in which you want to save this login.",
+  "@saveLoginNoVault": {
+    "description": "Shown while saving a typed login on Android, after somebody chose saveLoginOtherVault. Below is a button that shows the list of vaults."
+  },
   "saveLoginExcluded": "This vault is excluded from AutoFill.",
   "@saveLoginExcluded": {
     "description": "Reason in the Android window why a typed login was not saved."

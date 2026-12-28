@@ -97,6 +97,9 @@ class LoginWriter {
   // in memory.
   final _handles = <String, _KnownEntry>{};
 
+  /// Vaults of which only an older copy is open.
+  final _old = <String>{};
+
   /// The open vaults which can take a new login.
   Iterable<KdbxFile> vaults() => AndroidAutofillRequest.eligibleVaults(
     _bloc,
@@ -117,6 +120,24 @@ class LoginWriter {
         problems.firstOrNull;
   }
 
+  /// Loads the current version of all open vaults. [check] doesn't trust what it
+  /// finds in a vault for which that wasn't possible.
+  Future<void> load() async {
+    _old.clear();
+    await Future.wait([
+      for (final file in AndroidAutofillRequest.eligibleVaults(_bloc)) ...[
+        _load(file),
+      ],
+    ]);
+  }
+
+  Future<void> _load(KdbxFile file) async {
+    final vault = id(file);
+    if (await _prepare(file) == SavedEntryProblem.unreachable) {
+      _old.add(vault);
+    }
+  }
+
   /// Looks for [login] in all open vaults, also in those which can't be written.
   /// It would otherwise be saved a second time in another vault.
   LoginAnswer check(TypedLogin login) {
@@ -124,6 +145,10 @@ class LoginWriter {
       return const LoginIsRefused();
     }
     final known = _find(login).toList();
+    if (known.isNotEmpty &&
+        known.every((entry) => _old.contains(id(entry.file)))) {
+      return const LoginFailed(SavedEntryProblem.unreachable);
+    }
     final same = known.where(
       (entry) =>
           OpenPasskeys.plain(entry, KdbxKeyCommon.PASSWORD) == login.password,

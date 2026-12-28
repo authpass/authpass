@@ -21,6 +21,16 @@
             android:exported="false"
             android:taskAffinity=""
             android:theme="@style/PopupDialog" />
+        <!-- On top of the one above, in its task. -->
+        <activity android:name=".SaveUnlockActivity"
+            android:exported="false"
+            android:taskAffinity=""
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:theme="@style/LaunchTheme"
+            android:windowSoftInputMode="adjustResize">
+            <meta-data android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/AuthPassAppTheme" />
+        </activity>
         <activity android:name=".PopupUnlockActivity"
             android:exported="false"
             android:excludeFromRecents="true"

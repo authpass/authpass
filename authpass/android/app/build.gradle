@@ -185,6 +185,7 @@ android {
             other_vault: strings.saveLoginOtherVault, copy: strings.saveLoginCopy,
             discard: strings.saveLoginDiscard, unreadable: strings.saveLoginUnreadable,
             different: strings.saveLoginDifferent, closed: strings.saveLoginClosed,
+            locked: strings.saveLoginLocked, unlock: strings.saveLoginUnlock,
             error: strings.saveLoginError, lost: strings.saveLoginLost,
             late: strings.saveLoginLate, website: strings.fieldWebsite,
             app: strings.autofillRequester, close: strings.close, cancel: strings.cancel,

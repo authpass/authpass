@@ -388,9 +388,9 @@ class PendingSavesTest {
     fun aClosedVaultCanBeOpenedMeanwhile() {
         val save = request()
         val window = open(save)
-        assertTrue(shows(window, R.string.save_closed))
+        assertTrue(shows(window, R.string.save_locked))
         openVault()
-        click(window, R.string.save_retry)
+        click(window, R.string.save_unlock)
         isNew()
         dart.answer("loginSave", "saved")
         assertTrue(shows(window, "Saved to Personal"))
@@ -473,11 +473,10 @@ class PendingSavesTest {
         return { shadow.hasMovedToFront() }
     }
 
-    /** The window says so. */
     @Test
     fun comesBackOnceTheVaultIsOpen() {
         val window = open(request())
-        assertTrue(shows(window, R.string.save_closed))
+        assertTrue(shows(window, R.string.save_locked))
         val back = leave(window)
         openVault(clear = false)
         assertEquals(true, back())
@@ -937,7 +936,7 @@ class PendingSavesTest {
         app.detach(engine)
         assertTrue(shows(first, R.string.save_error))
         for (window in windows) {
-            assertTrue(shows(window, R.string.save_closed))
+            assertTrue(shows(window, R.string.save_locked))
         }
         assertFalse(others.any { it.waiting })
     }
