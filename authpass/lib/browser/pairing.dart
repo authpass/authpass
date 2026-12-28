@@ -1179,6 +1179,15 @@ class Demo extends ChangeNotifier {
   /// Whether AuthPass is saving a login or website of its own.
   bool get writing => _write != null;
 
+  /// Whether Chrome waits for an answer, or somebody is just approving that.
+  /// Another version of a vault would end it, so loading one has to wait.
+  bool get isAnswering =>
+      busy ||
+      writing ||
+      opening ||
+      _pending != null ||
+      (profile?.presence.checking ?? false);
+
   /// Completes when no such save is running any more.
   Future<void> get written => _write?.future ?? Future.value();
 

@@ -26,6 +26,7 @@ release notes. Untagged entries go everywhere.
 * [android] Google Drive: choose your vaults again.
 * [ios, linux, macos, windows] Google Drive: AuthPass only gets access to the vaults you choose. On an iPhone, iPad or Mac, choose the vaults you already use once more.
 * [ios, linux, macos, windows] Google Drive: a new vault shows its name, no longer a long ID.
+* [ios, linux, macos, windows] If somebody changes your vault on another device, AuthPass shows the new version by itself.
 * [ios, linux, macos, windows] Without a connection, AuthPass says how old the copy of your vault is, and loads the current one later.
 * [ios, linux, macos, windows] The copy also opens if you are signed out or your storage has a problem.
 * [ios, linux, macos, windows] OneDrive, Dropbox, WebDAV: AuthPass asks you to sign in again when your sign-in has expired.

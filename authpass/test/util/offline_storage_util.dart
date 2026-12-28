@@ -94,6 +94,12 @@ class OfflineStorage extends Fake implements CloudStorageProvider {
   /// How often somebody tried to load a file.
   int loads = 0;
 
+  /// How often somebody only asked for the version of a file.
+  int versionChecks = 0;
+
+  /// False for a storage which doesn't tell the version.
+  bool knowsVersions = true;
+
   void _connect() {
     if (offline) {
       failed++;
@@ -187,6 +193,17 @@ class OfflineStorage extends Fake implements CloudStorageProvider {
   }
 
   @override
+  Future<String?> loadVersion(Map<String, String?> fileInfo) async {
+    versionChecks++;
+    _connect();
+    return knowsVersions ? '${_revisions[fileInfo['id']]}' : null;
+  }
+
+  @override
+  String? versionOf(FileContent content) =>
+      content.metadata?['revision']?.toString();
+
+  @override
   Future<Map<String, dynamic>> saveFile(
     Map<String, String?> fileInfo,
     Uint8List bytes,
@@ -240,6 +257,15 @@ class ChoosingStorage extends OfflineStorage
       throw StorageFileChoiceRequiredException('synthetic');
     }
     return super.loadFile(fileInfo);
+  }
+
+  @override
+  Future<String?> loadVersion(Map<String, String?> fileInfo) async {
+    if (missing.contains(fileInfo['id'])) {
+      versionChecks++;
+      throw StorageFileChoiceRequiredException('synthetic');
+    }
+    return super.loadVersion(fileInfo);
   }
 
   @override
