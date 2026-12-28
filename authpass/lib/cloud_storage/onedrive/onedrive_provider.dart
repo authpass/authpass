@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io' show HttpHeaders, ContentType;
+import 'dart:io' show HttpHeaders, HttpStatus, ContentType;
 import 'dart:typed_data';
 
 import 'package:authpass/bloc/kdbx/file_content.dart';
@@ -124,6 +124,36 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient> {
     }
   }
 
+  /// What OAuth calls it if only a new sign-in helps.
+  @NonNls
+  static const _signInErrors = {
+    'invalid_grant',
+    'invalid_token',
+    'interaction_required',
+  };
+
+  /// Runs a [request] for a vault. Throws [StorageSignInRequiredException] if
+  /// Microsoft no longer accepts the sign-in.
+  Future<Response> _signedIn(
+    Future<Response> Function(Client client) request,
+  ) async {
+    final client = await requireAuthenticatedClient();
+    try {
+      final response = await request(client);
+      if (response.statusCode != HttpStatus.unauthorized) {
+        return response;
+      }
+    } on oauth2.ExpirationException {
+      // Can't be renewed.
+    } on oauth2.AuthorizationException catch (e) {
+      if (!_signInErrors.contains(e.error)) {
+        rethrow;
+      }
+    }
+    _logger.info('OneDrive access is no longer valid.');
+    throw StorageSignInRequiredException('Please sign in to OneDrive again.');
+  }
+
   @override
   Future<SearchResponse> list({CloudStorageEntity? parent}) async {
     final listUri = _uri(
@@ -152,8 +182,16 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient> {
   @override
   Future<FileContent> loadEntity(CloudStorageEntity file) async {
     final uri = _uri(['items', file.id, 'content']);
-    final Client client = await requireAuthenticatedClient();
-    final response = await client.get(uri);
+    final response = await _signedIn((client) => client.get(uri));
+    if (response.statusCode == HttpStatus.notFound) {
+      throw LoadFileNotFoundException('File was not found on OneDrive.');
+    }
+    if (response.statusCode ~/ 100 != 2) {
+      throw LoadFileException(
+        'Error while loading file from OneDrive. '
+        'Unexpected error code ${response.statusCode}',
+      );
+    }
     return FileContent(response.bodyBytes, <String, dynamic>{
       _METADATA_ETAG: response.headers[_headerEtag],
       _METADATA_CTAG: response.headers[_headerCtag],
@@ -190,27 +228,28 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient> {
     final uri = fileName == null
         ? _uri(['items', locationId, 'createUploadSession'])
         : _uri(['items', '$locationId:', '$fileName:', 'createUploadSession']);
-    final Client client = await requireAuthenticatedClient();
     if (cTag != null) {
       _logger.finer('Setting if-match to: $cTag');
     }
-    final createResponse = await client.post(
-      uri,
-      headers: {
-        HttpHeaders.contentTypeHeader: ContentType.json.toString(),
-        ...?cTag == null ? null : {_headerIfMatch: cTag},
-      },
-      body: json.encode(
-        nonNls({
-          'item': fileName == null
-              ? {
-                  '@microsoft.graph.conflictBehavior': 'replace',
-                }
-              : {
-                  '@microsoft.graph.conflictBehavior': 'fail',
-                  'name': fileName,
-                },
-        }),
+    final createResponse = await _signedIn(
+      (client) => client.post(
+        uri,
+        headers: {
+          HttpHeaders.contentTypeHeader: ContentType.json.toString(),
+          ...?cTag == null ? null : {_headerIfMatch: cTag},
+        },
+        body: json.encode(
+          nonNls({
+            'item': fileName == null
+                ? {
+                    '@microsoft.graph.conflictBehavior': 'replace',
+                  }
+                : {
+                    '@microsoft.graph.conflictBehavior': 'fail',
+                    'name': fileName,
+                  },
+          }),
+        ),
       ),
     );
 
@@ -227,6 +266,7 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient> {
     }
     final createJson = json.decode(createResponse.body) as Map<String, dynamic>;
     final uploadUrl = createJson[nonNls('uploadUrl')] as String;
+    final client = await requireAuthenticatedClient();
     final uploadResponse = await client.put(Uri.parse(uploadUrl), body: bytes);
     _assertSuccessResponse(uploadResponse);
     _logger.fine('uploadResponse: ${uploadResponse.statusCode}');
