@@ -16,6 +16,8 @@
 		42B25D536626243B561151B9 /* AutofillApp.xcframework in Embed Autofill Module Frameworks */ = {isa = PBXBuildFile; fileRef = ED675E8E8F993B40F5696812 /* AutofillApp.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		5EB179FD0786EF0DA6F4DE70 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 64AC5B79B09ADC150C6CC609 /* Foundation.framework */; };
 		5A7E0C31D94F4B0E8C2D6F10 /* NewPasskeyViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E0C32D94F4B0E8C2D6F10 /* NewPasskeyViewController.swift */; };
+		B7D2C4E1905F4A3C8E6D1F20 /* AutofillDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7D2C4E2905F4A3C8E6D1F20 /* AutofillDesign.swift */; };
+		B7D2C4E3905F4A3C8E6D1F20 /* AutofillText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7D2C4E4905F4A3C8E6D1F20 /* AutofillText.swift */; };
 		671AF5899F10F45AB9D248FA /* CredentialListViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EE683980A00491170049B5F /* CredentialListViewController.swift */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		757F01ADC6FD244CEBBB0E00 /* AutofillEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76B0784A83F9BEC74F3393DD /* AutofillEngine.swift */; };
@@ -98,6 +100,8 @@
 
 /* Begin PBXFileReference section */
 		5A7E0C32D94F4B0E8C2D6F10 /* NewPasskeyViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NewPasskeyViewController.swift; sourceTree = "<group>"; };
+		B7D2C4E2905F4A3C8E6D1F20 /* AutofillDesign.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillDesign.swift; sourceTree = "<group>"; };
+		B7D2C4E4905F4A3C8E6D1F20 /* AutofillText.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillText.swift; sourceTree = "<group>"; };
 		0EE683980A00491170049B5F /* CredentialListViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CredentialListViewController.swift; sourceTree = "<group>"; };
 		13FD746921883FEF5E356FA7 /* CredentialProviderViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CredentialProviderViewController.swift; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
@@ -277,6 +281,8 @@
 				94CF69DB35C8631ECE665337 /* ConfigurationViewController.swift */,
 				0EE683980A00491170049B5F /* CredentialListViewController.swift */,
 				5A7E0C32D94F4B0E8C2D6F10 /* NewPasskeyViewController.swift */,
+				B7D2C4E2905F4A3C8E6D1F20 /* AutofillDesign.swift */,
+				B7D2C4E4905F4A3C8E6D1F20 /* AutofillText.swift */,
 				13FD746921883FEF5E356FA7 /* CredentialProviderViewController.swift */,
 				FDA18D25D7B2F6AA12B3EDB6 /* Info.plist */,
 				82719E630E4CB33E58DFC5B1 /* AuthPassAutofill.entitlements */,
@@ -296,6 +302,7 @@
 				F60861A6C7711AE8C8C736F6 /* Frameworks */,
 				98E552B74C15C6C2A44F5979 /* Resources */,
 				AEBBEAE2556D4103742486EE /* Repoint Flutter To FlutterExt */,
+				B7D2C4E5905F4A3C8E6D1F20 /* Add translations */,
 			);
 			buildRules = (
 			);
@@ -500,6 +507,25 @@
 			shellPath = /bin/bash;
 			shellScript = "# Written by add_autofill_target.rb. See build_ios_framework.sh for why the\n# embedded engine is renamed at all.\nset -euo pipefail\nbinary=\"${TARGET_BUILD_DIR}/${EXECUTABLE_PATH}\"\ninstall_name_tool -change \\\n  @rpath/Flutter.framework/Flutter \\\n  @rpath/FlutterExt.framework/FlutterExt \\\n  \"${binary}\"\notool -L \"${binary}\" | grep -q FlutterExt.framework/FlutterExt || {\n  echo \"error: the extension still links Flutter.framework\" >&2\n  exit 1\n}\n";
 		};
+		B7D2C4E5905F4A3C8E6D1F20 /* Add translations */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Add translations";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "python3 \"$PROJECT_DIR/../_tools/mac_autofill_texts.py\" \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\" ios\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -525,6 +551,8 @@
 				AB724763CD3FFA99C4E0B2A2 /* ConfigurationViewController.swift in Sources */,
 				671AF5899F10F45AB9D248FA /* CredentialListViewController.swift in Sources */,
 				5A7E0C31D94F4B0E8C2D6F10 /* NewPasskeyViewController.swift in Sources */,
+				B7D2C4E1905F4A3C8E6D1F20 /* AutofillDesign.swift in Sources */,
+				B7D2C4E3905F4A3C8E6D1F20 /* AutofillText.swift in Sources */,
 				C7FD1AB562E04075431D8629 /* CredentialProviderViewController.swift in Sources */,
 				3B575CE922614F4F812399DA /* AutofillOutcomes.swift in Sources */,
 			);

@@ -15,6 +15,7 @@ import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dar
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/theme.dart';
+import 'package:authpass/ui/screens/new_vault_place_screen.dart';
 import 'package:authpass/ui/screens/paper/paper_screen.dart';
 import 'package:authpass/ui/screens/paper/paper_sheet.dart';
 import 'package:authpass/ui/screens/second_place_screen.dart';
@@ -134,6 +135,12 @@ class _Storage extends Fake implements AuthPassCloudProvider {
 /// A cloud where the name of the account isn't enough to get into it.
 class _OtherStorage extends Fake implements CloudStorageProvider {
   @override
+  String get id => 'WebDAV';
+
+  @override
+  FileSourceIcon get displayIcon => FileSourceIcon.webDav;
+
+  @override
   String get displayName => 'WebDAV';
 
   @override
@@ -183,6 +190,7 @@ void main() {
     double textScale = 1,
     Locale? locale,
     ThemeData? theme,
+    Set<CloudStorageProvider> others = const {},
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -241,7 +249,7 @@ void main() {
       analytics: analytics,
       liveAppData: true,
       cloud: account,
-      storages: {storage},
+      storages: {storage, ...others},
       theme: theme,
       locale: locale,
       textScaler: TextScaler.linear(textScale),
@@ -338,6 +346,155 @@ void main() {
       expect(find.byType(SecondPlaceScreen), findsNothing);
       expect(find.text(loc.setupPaperTitle), findsOneWidget);
     });
+  });
+
+  group('right after creating a vault', () {
+    final page = find.byType(NewVaultPlaceScreen);
+
+    Future<void> showPlaces(
+      WidgetTester tester, {
+      Size size = const Size(400, 900),
+      double textScale = 1,
+      Locale? locale,
+    }) async {
+      await show(
+        tester,
+        entries: 0,
+        size: size,
+        textScale: textScale,
+        locale: locale,
+        others: {_OtherStorage()},
+      );
+      final progress = SetupProgress.of(
+        bloc.openedFiles.values.single,
+        appData().appData,
+        autofillOn: null,
+      )!;
+      unawaited(
+        tester
+            .state<NavigatorState>(find.byType(Navigator).first)
+            .push(NewVaultPlaceScreen.route(progress)),
+      );
+      await move(tester);
+    }
+
+    for (final (kind, size) in const [
+      ('phone', Size(400, 900)),
+      ('desktop', Size(1200, 900)),
+    ]) {
+      testWidgets('AuthPass Cloud is the first place on a $kind', (
+        tester,
+      ) async {
+        await atTime(() async {
+          await showPlaces(tester, size: size);
+          final places = [
+            loc.newVaultPlaceCloud(device),
+            loc.newVaultPlaceHere(device),
+            loc.newVaultPlaceOther(device),
+          ].map((name) => tester.getTopLeft(find.text(name)).dy).toList();
+          expect(places, [...places]..sort());
+          expect(find.text('WebDAV'), findsOneWidget);
+        });
+      });
+    }
+
+    testWidgets('AuthPass Cloud asks for the address, then it is done', (
+      tester,
+    ) async {
+      await atTime(() async {
+        await showPlaces(tester);
+        await tapText(tester, loc.newVaultPlaceCloud(device));
+        expect(find.text(loc.cloudEmailTitle), findsOneWidget);
+        // Somebody can still choose something else.
+        await tester.binding.handlePopRoute();
+        await move(tester);
+        expect(find.byType(SecondPlaceScreen), findsNothing);
+        expect(find.text(loc.newVaultPlaceTitle), findsOneWidget);
+
+        await tapText(tester, loc.newVaultPlaceCloud(device));
+        await tester.enterText(find.byType(TextFormField), 'alex@example.com');
+        await tapText(tester, loc.cloudEmailSend);
+        account.linkWasOpened = true;
+        await tester.pump(const Duration(seconds: 3));
+        await waitFor(tester, find.text(loc.placeSavedTitle('AuthPass Cloud')));
+        await tapText(tester, loc.placeDone);
+        expect(find.byType(SecondPlaceScreen), findsNothing);
+        expect(page, findsNothing);
+        expect(find.text(loc.setupLoginTitle), findsOneWidget);
+        expect(
+          analytics.onboarding,
+          containsAllInOrder(<Object>[
+            (OnboardingStep.newVaultPlace, OnboardingOutcome.seen),
+            (OnboardingStep.newVaultPlace, OnboardingOutcome.cloud),
+            (OnboardingStep.cloudEmail, OnboardingOutcome.seen),
+            (OnboardingStep.placeSaved, OnboardingOutcome.cloud),
+          ]),
+        );
+        expect(
+          analytics.onboarding,
+          isNot(
+            contains((OnboardingStep.newVaultPlace, OnboardingOutcome.back)),
+          ),
+        );
+      });
+    });
+
+    testWidgets('saves at once for who is signed in', (tester) async {
+      await atTime(() async {
+        account.tokenStatus = TokenStatus.confirmed;
+        await showPlaces(tester);
+        await tapText(tester, loc.newVaultPlaceCloud(device));
+        await waitFor(tester, find.text(loc.placeSavedTitle('AuthPass Cloud')));
+        expect(storage.name, 'Personal.kdbx');
+      });
+    });
+
+    testWidgets('another cloud leads to the list of them', (tester) async {
+      await atTime(() async {
+        await showPlaces(tester);
+        await tapText(tester, loc.newVaultPlaceOther(device));
+        expect(find.text(loc.placeCopy), findsOneWidget);
+        expect(find.text('WebDAV'), findsOneWidget);
+      });
+    });
+
+    testWidgets('the list leads back to a link which is on its way', (
+      tester,
+    ) async {
+      await atTime(() async {
+        account
+          ..tokenStatus = TokenStatus.created
+          ..tokenCreatedAt = start;
+        // For example after the vault was locked.
+        await show(
+          tester,
+          entries: 0,
+          updates: (b) => b.cloudLinkSentAt = start,
+        );
+        await tapText(tester, loc.setupPlaceAction);
+        expect(find.text(loc.cloudLinkTitle), findsOneWidget);
+      });
+    });
+
+    for (final (kind, size, scale, locale) in [
+      ('on a small phone', const Size(320, 568), 1.0, null),
+      ('with large text', const Size(320, 568), 3.0, null),
+      ('with large text on a desktop', const Size(1200, 900), 3.0, null),
+      ('from right to left', const Size(400, 900), 1.0, const Locale('ar')),
+    ]) {
+      testWidgets('fits $kind', (tester) async {
+        await atTime(() async {
+          await showPlaces(
+            tester,
+            size: size,
+            textScale: scale,
+            locale: locale,
+          );
+          expect(page, findsOneWidget);
+          expect(tester.takeException(), isNull);
+        });
+      });
+    }
   });
 
   group('the file which is left behind', () {

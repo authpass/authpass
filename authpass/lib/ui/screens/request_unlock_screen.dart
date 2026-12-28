@@ -29,21 +29,31 @@ class _RequestUnlockScreenState extends State<RequestUnlockScreen> {
   String? _missing;
   bool _asking = false;
   bool _changed = false;
-  late final StreamSubscription<OpenedKdbxFiles> _files;
+  StreamSubscription<OpenedKdbxFiles>? _files;
 
   @override
   void initState() {
     super.initState();
-    // A cloud vault opens from the cache first. The download can add passkeys.
-    _files = context.read<KdbxBloc>().openedFilesChanged.skip(1).listen((_) {
-      _answer();
-    });
+    switch (widget.request) {
+      case UnlockRequest.passkey:
+        // A cloud vault opens from the cache first. The download can add
+        // passkeys.
+        _files = context.read<KdbxBloc>().openedFilesChanged.skip(1).listen((
+          _,
+        ) {
+          _answer();
+        });
+      case UnlockRequest.login:
+        // Saving a login loads the current version itself. Another vault comes
+        // with a new screen.
+        break;
+    }
     _answer();
   }
 
   @override
   void dispose() {
-    _files.cancel();
+    _files?.cancel();
     super.dispose();
   }
 
@@ -67,12 +77,14 @@ class _RequestUnlockScreenState extends State<RequestUnlockScreen> {
 
   String _title(AppLocalizations loc) => switch (widget.request) {
     UnlockRequest.passkey => loc.passkeys,
+    UnlockRequest.login => loc.saveLoginTitle,
   };
 
   String _explain(AppLocalizations loc, String missing) =>
       switch (widget.request) {
         UnlockRequest.passkey when missing.isEmpty => loc.passkeyNoDatabase,
         UnlockRequest.passkey => loc.passkeyNotFound(missing),
+        UnlockRequest.login => loc.saveLoginNoVault,
       };
 
   @override

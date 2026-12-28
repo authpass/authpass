@@ -7,5 +7,7 @@
     <color name="popup_secondary">#A9ADCB</color>
     <color name="popup_surface">#2D3049</color>
     <color name="popup_warning_surface">#382A17</color>
+    <color name="popup_container">#2F3568</color>
+    <color name="popup_on_container">#E3E6FF</color>
     <style name="PopupDialogBase" parent="android:style/Theme.Material.Dialog.Alert" />
 </resources>
