@@ -6958,6 +6958,25 @@ class AppLocalizationsAr extends AppLocalizations {
   String get cloudDeviceSignOutTitle => 'Sign out this device?';
 
   @override
+  String get cloudDeviceLost =>
+      'It was lost or stolen. Make it ask for the master password.';
+
+  @override
+  String get cloudDeviceLostText =>
+      'This works as soon as it is online, with AuthPass 2.0 or later.';
+
+  @override
+  String get cloudDeviceLostDone =>
+      'Signed out. Once it is online, it asks for the master password.';
+
+  @override
+  String get cloudLostTitle => 'This device was reported as lost';
+
+  @override
+  String get cloudLostText =>
+      'Somebody who is signed in to your AuthPass Cloud account did that on another device. Your vaults are still here. Open them with the master password.';
+
+  @override
   String get cloudDeviceSignOutText =>
       'The vaults and the mail in AuthPass Cloud can’t be reached from there any more. A copy of a vault can stay there, encrypted.';
 

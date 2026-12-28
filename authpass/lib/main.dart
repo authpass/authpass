@@ -495,6 +495,11 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         unawaited(_waitingPasskeys.resume());
         unawaited(_showAutofillSettings());
         unawaited(_deps.analytics.collectAutofillOutcomes());
+        unawaited(
+          _navigatorKey?.currentContext
+              ?.read<AuthPassCloudBloc>()
+              .checkSignIn(),
+        );
         if (!AndroidPopupSession.isAutofill) {
           // Its timer stands still while the app or the device sleeps.
           unawaited(PathUtils().deleteOldTempFiles());
@@ -553,6 +558,26 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
       unawaited(_openCloudLink(link));
     }
     return link != null;
+  }
+
+  /// Somebody said on another device that this one was lost. From now on, only
+  /// the master password opens the vaults.
+  Future<void> _lockLostDevice() async {
+    await _deps.kdbxBloc.closeAllFiles(clearQuickUnlock: true);
+    final context = _navigatorKey?.currentContext;
+    if (context == null || !context.mounted) {
+      return;
+    }
+    unawaited(SelectFileScreen.navigate(context));
+    final loc = AppLocalizations.of(context);
+    unawaited(
+      DialogUtils.showSimpleAlertDialog(
+        context,
+        loc.cloudLostTitle,
+        loc.cloudLostText,
+        routeAppend: 'cloudLost',
+      ),
+    );
   }
 
   /// The link can also be what starts AuthPass.
@@ -671,6 +696,8 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
               env: _deps.env,
               featureFlags: featureFlags,
               language: () => _languageTag,
+              // What AutoFill opens can't change what AuthPass has stored.
+              onLost: AndroidPopupSession.isAutofill ? null : _lockLostDevice,
             );
 
             _deps.cloudStorageBloc.availableCloudStorage

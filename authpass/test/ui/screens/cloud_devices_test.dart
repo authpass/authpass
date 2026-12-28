@@ -120,6 +120,59 @@ void main() {
     expect(find.text('This one and 1 other'), findsOneWidget);
   });
 
+  group('a lost device', () {
+    void signInWithCode() => cloud.devices[0] = FakeCloudVaults.device(
+      UserDeviceSystem.macos,
+      isCurrent: true,
+      withCode: true,
+    );
+
+    testAt('can be reported', (tester) async {
+      signInWithCode();
+      addOthers();
+      await show(tester);
+      await tap(tester, find.text(loc.cloudDevicesTitle));
+      await tap(tester, find.text('Android device'));
+      await tap(tester, find.text(loc.mailSignOut));
+      expect(cloud.lost, isEmpty);
+
+      await tap(tester, find.text('iPhone or iPad'));
+      await tap(tester, find.text(loc.cloudDeviceLost));
+      await tap(tester, find.text(loc.mailSignOut));
+      expect(cloud.lost, [UserDeviceSystem.ios]);
+      expect(cloud.devices, hasLength(1));
+      expect(find.text(loc.cloudDeviceLostDone), findsOneWidget);
+    });
+
+    testAt('needs a sign-in with a code', (tester) async {
+      addOthers();
+      await show(tester);
+      await tap(tester, find.text(loc.cloudDevicesTitle));
+      await tap(tester, find.text('iPhone or iPad'));
+      expect(find.text(loc.cloudDeviceSignOutTitle), findsOneWidget);
+      expect(find.text(loc.cloudDeviceLost), findsNothing);
+    });
+
+    testAt('is not a browser, and not all of them', (tester) async {
+      signInWithCode();
+      cloud.devices.add(
+        FakeCloudVaults.device(
+          UserDeviceSystem.web,
+          lastUsedAt: DateTime(2027, 2, 3),
+        ),
+      );
+      await show(tester);
+      await tap(tester, find.text(loc.cloudDevicesTitle));
+      await tap(tester, find.text(loc.cloudDeviceName('web')));
+      expect(find.text(loc.cloudDeviceSignOutTitle), findsOneWidget);
+      expect(find.text(loc.cloudDeviceLost), findsNothing);
+      await tap(tester, find.text('Cancel'));
+      await tap(tester, find.text(loc.cloudDevicesSignOutOthers));
+      expect(find.text(loc.cloudDevicesSignOutOthersTitle), findsOneWidget);
+      expect(find.text(loc.cloudDeviceLost), findsNothing);
+    });
+  });
+
   testAt('older sign-ins are one entry', (tester) async {
     addOthers();
     addOlder();

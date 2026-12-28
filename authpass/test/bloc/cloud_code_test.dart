@@ -44,6 +44,10 @@ class _Server {
   /// The next answer to a code waits for this.
   Future<void>? delay;
 
+  /// The keys which don't work any more, and whether the device was lost.
+  final ended = <String, bool>{};
+  bool isOffline = false;
+
   static http.Response _json(Object data, [int status = 200]) => http.Response(
     json.encode(data),
     status,
@@ -60,10 +64,25 @@ class _Server {
     requests.add(request);
     final key = request.headers['authorization']?.split(' ').last;
     final path = request.url.path;
-    if (isOld && path.startsWith('/user/signin')) {
+    if (isOffline) {
+      throw http.ClientException('offline');
+    }
+    if (isOld &&
+        (path.startsWith('/user/signin') || path == '/user/device/ended')) {
       return http.Response('Route not found', 404);
     }
+    if (path == '/user/device/ended') {
+      return switch (ended[key]) {
+        final isLost? => _json({'isLost': isLost}),
+        null => http.Response('', 401),
+      };
+    }
+    if (ended.containsKey(key)) {
+      return http.Response('', 401);
+    }
     switch (path) {
+      case '/email/status':
+        return _json({'status': key == 'link' ? 'created' : 'confirmed'});
       case '/user/register':
         return _json({
           'userUuid': '00000000-0000-4000-8000-000000000001',
@@ -173,6 +192,7 @@ void main() {
   Future<void> run(
     Future<void> Function(AuthPassCloudBloc bloc) body, {
     String? language,
+    Future<void> Function()? onLost,
   }) => withClock(
     Clock(() => now),
     () => http.runWithClient(() async {
@@ -184,6 +204,7 @@ void main() {
             ..authpassCloudUri = 'https://cloud.example.com/',
         ),
         language: () => language,
+        onLost: onLost,
       );
       await bloc.client;
       final before = server.requests.length;
@@ -421,6 +442,124 @@ void main() {
       });
     });
   }
+
+  group('reported as lost', () {
+    late int locked;
+    Future<void> lock() async => locked++;
+
+    setUp(() async {
+      locked = 0;
+      await run((bloc) async {
+        await bloc.authenticate(_alex);
+        await bloc.signInWithCode('482911');
+      }, onLost: lock);
+      expect(locked, 0);
+    });
+
+    test('it locks at the next start, once', () async {
+      server.ended[_alex] = true;
+      await run((bloc) async {
+        await pumpEventQueue();
+        expect(locked, 1);
+        expect(bloc.tokenStatus, TokenStatus.none);
+      }, onLost: lock);
+      await run((bloc) => pumpEventQueue(), onLost: lock);
+      expect(locked, 1);
+    });
+
+    test('it locks when somebody comes back to AuthPass', () async {
+      await run((bloc) async {
+        await pumpEventQueue();
+        server.ended[_alex] = true;
+        await bloc.checkSignIn();
+        await pumpEventQueue();
+        // It just asked.
+        expect(locked, 0);
+        now = now.add(const Duration(minutes: 5));
+        await bloc.checkSignIn();
+        await pumpEventQueue();
+        expect(locked, 1);
+      }, onLost: lock);
+    });
+
+    test('it locks after any refused request', () async {
+      await run((bloc) async {
+        await pumpEventQueue();
+        server.ended[_alex] = true;
+        await expectLater(bloc.loadAccountEmail(), throwsA(anything));
+        await pumpEventQueue();
+        expect(locked, 1);
+      }, onLost: lock);
+    });
+
+    test('it also locks if somebody signs out first', () async {
+      server
+        ..ended[_alex] = true
+        ..isOffline = true;
+      await run((bloc) async {
+        await pumpEventQueue();
+        await bloc.clearToken();
+        await pumpEventQueue();
+        expect(locked, 0);
+      }, onLost: lock);
+      server.isOffline = false;
+      await run((bloc) => pumpEventQueue(), onLost: lock);
+      expect(locked, 1);
+    });
+
+    test('it tries again if locking fails', () async {
+      server.ended[_alex] = true;
+      await run(
+        (bloc) => pumpEventQueue(),
+        onLost: () => throw StateError('synthetic'),
+      );
+      await run((bloc) async {
+        await pumpEventQueue();
+        expect(bloc.tokenStatus, TokenStatus.none);
+      }, onLost: lock);
+      expect(locked, 1);
+    });
+
+    for (final (description, prepare) in [
+      ('signed out elsewhere', () => server.ended[_alex] = false),
+      (
+        'an older server',
+        () {
+          server
+            ..ended[_alex] = true
+            ..isOld = true;
+        },
+      ),
+      ('a sign-in which works', () {}),
+      ('no connection', () => server.isOffline = true),
+    ]) {
+      test('$description is not that', () async {
+        prepare();
+        await run((bloc) async {
+          await pumpEventQueue();
+          expect(bloc.tokenStatus, TokenStatus.confirmed);
+        }, onLost: lock);
+        expect(locked, 0);
+      });
+    }
+
+    test('it does not ask while the link was not opened', () async {
+      server.isOld = true;
+      await run((bloc) async {
+        await bloc.clearToken();
+        await bloc.authenticate(_sam);
+        await pumpEventQueue();
+        server.requests.clear();
+        server
+          ..isOld = false
+          ..ended['link'] = true;
+        await expectLater(bloc.checkConfirmed(), throwsA(anything));
+        await pumpEventQueue();
+        expect(server.to('/user/device/ended'), isEmpty);
+      }, onLost: lock);
+      expect(locked, 0);
+    });
+  });
 
   test('hands a link to the newest page which takes it', () async {
     await run((bloc) async {

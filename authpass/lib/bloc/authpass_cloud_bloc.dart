@@ -69,18 +69,29 @@ class AuthPassCloudBlocDummy with ChangeNotifier implements AuthPassCloudBloc {
   dynamic noSuchMethod(Invocation invocation) {}
 }
 
-/// Tells the server in which language to write.
-class _LanguageClient extends http.BaseClient {
-  _LanguageClient(this._client, this._language);
+/// Tells the server in which language to write, and notices if it refuses a
+/// key.
+class _CloudClient extends http.BaseClient {
+  _CloudClient(
+    this._client, {
+    required String Function() language,
+    required void Function(http.BaseRequest request) onRefused,
+  }) : _language = language,
+       _onRefused = onRefused;
 
   final http.Client _client;
   final String Function() _language;
+  final void Function(http.BaseRequest request) _onRefused;
 
   @NonNls
   @override
-  Future<http.StreamedResponse> send(http.BaseRequest request) {
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
     request.headers['accept-language'] = _language();
-    return _client.send(request);
+    final response = await _client.send(request);
+    if (response.statusCode == 401) {
+      _onRefused(request);
+    }
+    return response;
   }
 
   @override
@@ -103,6 +114,7 @@ class AuthPassCloudBloc with ChangeNotifier {
     required this.env,
     required this.featureFlags,
     this.language,
+    this.onLost,
   }) {
     _logger.fine('Creating AuthPassCloudBloc with $featureFlags');
     _init();
@@ -113,6 +125,10 @@ class AuthPassCloudBloc with ChangeNotifier {
 
   /// The language of AuthPass, as emails and web pages have the same.
   final String? Function()? language;
+
+  /// Makes this device ask for the master password, after somebody reported it
+  /// as lost on another one. If this fails, it is called again later.
+  final Future<void> Function()? onLost;
   HttpRequestSender? _requestSender;
   AuthPassCloudClient? _client;
 
@@ -226,6 +242,89 @@ class AuthPassCloudBloc with ChangeNotifier {
     }
     await _loadToken();
     await _endSignIns();
+    await checkSignIn();
+  }
+
+  DateTime? _signInCheckedAt;
+  static const _checkSignInAfter = Duration(minutes: 5);
+
+  /// Whether the server still accepts the sign-in, as another device can have
+  /// ended it. Only matters if there is something to lock, see [onLost]. Not too
+  /// often, so this can be called each time somebody comes back to AuthPass.
+  /// Never throws.
+  Future<void> checkSignIn() async {
+    final now = clock.now();
+    final before = _signInCheckedAt;
+    if (_isDisposed ||
+        onLost == null ||
+        _storedToken == null ||
+        before != null && now.difference(before).abs() < _checkSignInAfter) {
+      return;
+    }
+    _signInCheckedAt = now;
+    try {
+      final client = await _getClient();
+      // If the server refuses it, see [_refused].
+      await client.emailStatusGet().timeout(_endTimeout);
+    } on UnexpectedResponseException catch (error) {
+      _logger.info('The sign-in was not accepted. ${error.status}');
+    } catch (error) {
+      // Offline, for example.
+      _signInCheckedAt = null;
+      _logger.fine('Unable to check the sign-in. ${error.runtimeType}');
+    }
+  }
+
+  /// The server refused the key of [request].
+  @NonNls
+  void _refused(http.BaseRequest request) {
+    final key = _storedToken?.authToken;
+    if (key != null && request.headers['authorization'] == 'Bearer $key') {
+      unawaited(_askWhetherLost(key));
+    }
+  }
+
+  /// By the key. Only one which failed is asked again.
+  final _askedWhetherLost = <String, Future<bool>>{};
+
+  /// Asks why the server doesn't accept [key] any more. If this device was
+  /// reported as lost, it does what [onLost] says and signs out. Returns whether
+  /// there is nothing left to ask.
+  Future<bool> _askWhetherLost(String key) =>
+      _askedWhetherLost[key] ??= (() async {
+        final isAnswered = await _doAskWhetherLost(key);
+        if (!isAnswered) {
+          _askedWhetherLost.remove(key)?.ignore();
+        }
+        return isAnswered;
+      })();
+
+  Future<bool> _doAskWhetherLost(String key) async {
+    final onLost = this.onLost;
+    if (onLost == null) {
+      return true;
+    }
+    try {
+      final client = await _clientWithKey(key);
+      final response = await client.userDeviceEndedGet().timeout(_endTimeout);
+      if (response case UserDeviceEndedGetResponse200(
+        body: DeviceEnded(isLost: true),
+      )) {
+        _logger.info('This device was reported as lost.');
+        await onLost();
+        if (_storedToken?.authToken == key) {
+          await _signOut();
+        }
+      }
+      return true;
+    } on UnexpectedResponseException catch (error) {
+      _logger.info('Unable to ask about the sign-in. ${error.status}');
+      // A server which doesn't know that.
+      return error.status == OpenApiHttpStatus.notFound;
+    } catch (error) {
+      _logger.warning('Unable to ask about the sign-in. ${error.runtimeType}');
+      return false;
+    }
   }
 
   /// Whoever is signed in stays [TokenStatus.confirmed] while signing in again.
@@ -345,9 +444,13 @@ class AuthPassCloudBloc with ChangeNotifier {
       return true;
     } on UnexpectedResponseException catch (error) {
       _logger.info('Unable to end a sign-in. ${error.status}');
-      return error.status == OpenApiHttpStatus.unauthorized ||
-          // A server which can't do that.
-          error.status == OpenApiHttpStatus.notFound;
+      if (error.status == OpenApiHttpStatus.unauthorized) {
+        // Somebody can sign out before AuthPass knows that this device was
+        // reported as lost.
+        return await _askWhetherLost(key);
+      }
+      // A server which can't do that.
+      return error.status == OpenApiHttpStatus.notFound;
     } catch (error) {
       _logger.info('Unable to end a sign-in. ${error.runtimeType}');
       return false;
@@ -573,8 +676,11 @@ class AuthPassCloudBloc with ChangeNotifier {
   Future<AuthPassCloudClient> _createClient() async {
     final ai = await env.getAppInfo();
     final sender = _requestSender ??= HttpRequestSender(
-      clientCreator: () =>
-          _LanguageClient(getUserAgentClient(ai), () => _languageTag),
+      clientCreator: () => _CloudClient(
+        getUserAgentClient(ai),
+        language: () => _languageTag,
+        onRefused: _refused,
+      ),
     );
     return AuthPassCloudClient(
       Uri.parse(featureFlags.authpassCloudUri!),
