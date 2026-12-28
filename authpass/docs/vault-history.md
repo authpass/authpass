@@ -14,7 +14,9 @@ The History page shows what happened in a vault, and leads back. So far it only 
 | Name and icon of a group | Only the current ones |
 | Master password | Only when it was changed last |
 
-Going back never puts something old in the trash unless the vault shows that it was there. Where moves may be missing, it stays where it is, and the message afterwards says that the vault doesn't know everything. If a group was moved more than once, nobody can tell: it goes to where it was before its last move.
+Other apps don't keep earlier moves, and neither did AuthPass before 2.0.0. The vault doesn't show whether one is missing. So going back never puts anything in the trash which already existed then, even if it seems to have been there. It stays where it is, and the preview says so. Only what was added later goes to the trash.
+
+If a move is missing, something can still end up in another group than the one it was in. The preview lists where everything goes. The message afterwards only says that the vault went back, not that it is exactly the same.
 
 An app can turn off the versions of entries. Then there is only what was added, moved and deleted.
 

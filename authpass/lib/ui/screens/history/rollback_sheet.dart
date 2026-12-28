@@ -19,24 +19,45 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 Future<void> showRollback(BuildContext context, VaultRollback rollback) async {
   final actions = GroupActions.of(context);
   final when = momentInSentence(context, rollback.time, withTime: true);
-  final agreed = await showGroupSheet<bool>(
-    context,
-    routeName: nonNls('/history/back'),
-    isTall: true,
-    builder: (context) => _RollbackSheet(rollback: rollback, when: when),
-  );
-  if (agreed == true) {
-    actions.goBack(rollback.file, rollback.time, when: when);
+  var shown = rollback;
+  while (context.mounted) {
+    final agreed = await showGroupSheet<bool>(
+      context,
+      routeName: nonNls('/history/back'),
+      isTall: true,
+      builder: (context) => _RollbackSheet(
+        rollback: shown,
+        when: when,
+        isChanged: shown != rollback,
+      ),
+    );
+    if (agreed != true) {
+      return;
+    }
+    // Another device can have changed something since this was opened.
+    final current = VaultRollback.of(rollback.file, rollback.time);
+    if (current.isSameAs(shown)) {
+      actions.goBack(current, when: when);
+      return;
+    }
+    shown = current;
   }
 }
 
 typedef _Item = ({KdbxObject object, String? detail});
 
 class _RollbackSheet extends StatelessWidget {
-  const _RollbackSheet({required this.rollback, required this.when});
+  const _RollbackSheet({
+    required this.rollback,
+    required this.when,
+    required this.isChanged,
+  });
 
   final VaultRollback rollback;
   final String when;
+
+  /// Whether the user agreed to something else before.
+  final bool isChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -58,6 +79,9 @@ class _RollbackSheet extends StatelessWidget {
       if (rollback.unplaced.isNotEmpty) ...[
         loc.rollbackUnplaced(GroupActions.countOf(loc, rollback.unplaced)),
       ],
+      if (rollback.outside.isNotEmpty) ...[
+        loc.rollbackOutside(GroupActions.countOf(loc, rollback.outside)),
+      ],
       if (rollback.deletedForGood > 0) ...[
         loc.rollbackDeletedForGood(rollback.deletedForGood),
       ],
@@ -65,6 +89,12 @@ class _RollbackSheet extends StatelessWidget {
       rollback.keepsVersions ? loc.rollbackNothingLost : loc.rollbackNoVersions,
     ];
     final content = [
+      if (isChanged) ...[
+        Padding(
+          padding: const EdgeInsets.only(bottom: 16),
+          child: Text(loc.rollbackChanged),
+        ),
+      ],
       if (warnings.isNotEmpty) ...[_Warnings(warnings)],
       ..._section(
         context,

@@ -4574,13 +4574,13 @@ abstract class AppLocalizations {
   /// Message after rollbackConfirm, with a button to undo it.
   ///
   /// In en, this message translates to:
-  /// **'The vault is as it was before {time}'**
+  /// **'The vault went back to before {time}'**
   String rollbackDone(String time);
 
   /// Message after rollbackConfirm in place of rollbackDone, if something had to stay as it is. With a button to undo it.
   ///
   /// In en, this message translates to:
-  /// **'The vault went back to before {time}, but it doesn’t know everything from then'**
+  /// **'The vault went back to before {time}, but some things stay as they are now'**
   String rollbackDonePartly(String time);
 
   /// Below what changes if the vault goes back.
@@ -4588,6 +4588,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The vault doesn’t know in which group this was, so it stays where it is: {what}'**
   String rollbackUnplaced(String what);
+
+  /// Below what changes if the vault goes back. Going back never puts older entries and groups in the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'This may have been in the trash then, but stays where it is: {what}'**
+  String rollbackOutside(String what);
+
+  /// Above what changes if the vault goes back. The user already agreed, but for example another device changed something just then, so AuthPass asks again.
+  ///
+  /// In en, this message translates to:
+  /// **'The vault has changed in the meantime. This is what goes back now.'**
+  String get rollbackChanged;
 
   /// Heading above what comes out of the trash if the vault goes back.
   ///
@@ -4607,7 +4619,7 @@ abstract class AppLocalizations {
   /// **'Move back: {what}'**
   String rollbackMoved(String what);
 
-  /// Heading above what goes to the trash if the vault goes back, because it was added later or was in there.
+  /// Heading above what goes to the trash if the vault goes back, because it was added later.
   ///
   /// In en, this message translates to:
   /// **'Into the trash: {what}'**

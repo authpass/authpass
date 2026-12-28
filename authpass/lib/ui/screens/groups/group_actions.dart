@@ -464,14 +464,13 @@ class GroupActions {
     });
   }
 
-  /// Makes the whole vault as it was right before [time]. The user agreed to
-  /// that already. [when] says the same in a sentence.
-  void goBack(KdbxFile file, DateTime time, {required String when}) {
+  /// Takes the whole vault back. The user agreed to [rollback] just now. [when]
+  /// says its time in a sentence.
+  void goBack(VaultRollback rollback, {required String when}) {
+    final file = rollback.file;
     if (!_context.mounted || !_bloc.openedFilesKdbx.contains(file)) {
       return;
     }
-    // Another device can have changed something since the user agreed.
-    final rollback = VaultRollback.of(file, time);
     final parents = {
       for (final group in rollback.trashed.whereType<KdbxGroup>()) ...{
         group: ?group.parent,

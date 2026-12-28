@@ -3230,7 +3230,7 @@
   "@rollbackConfirm": {
     "description": "Button below rollbackTitle. Makes the whole vault as it was then."
   },
-  "rollbackDone": "The vault is as it was before {time}",
+  "rollbackDone": "The vault went back to before {time}",
   "@rollbackDone": {
     "description": "Message after rollbackConfirm, with a button to undo it.",
     "placeholders": {
@@ -3241,7 +3241,7 @@
       }
     }
   },
-  "rollbackDonePartly": "The vault went back to before {time}, but it doesn’t know everything from then",
+  "rollbackDonePartly": "The vault went back to before {time}, but some things stay as they are now",
   "@rollbackDonePartly": {
     "description": "Message after rollbackConfirm in place of rollbackDone, if something had to stay as it is. With a button to undo it.",
     "placeholders": {
@@ -3262,6 +3262,21 @@
         "example": "2 entries"
       }
     }
+  },
+  "rollbackOutside": "This may have been in the trash then, but stays where it is: {what}",
+  "@rollbackOutside": {
+    "description": "Below what changes if the vault goes back. Going back never puts older entries and groups in the trash.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "description": "A number of entries and groups",
+        "example": "2 entries"
+      }
+    }
+  },
+  "rollbackChanged": "The vault has changed in the meantime. This is what goes back now.",
+  "@rollbackChanged": {
+    "description": "Above what changes if the vault goes back. The user already agreed, but for example another device changed something just then, so AuthPass asks again."
   },
   "rollbackRestored": "Out of the trash: {what}",
   "@rollbackRestored": {
@@ -3298,7 +3313,7 @@
   },
   "rollbackTrashed": "Into the trash: {what}",
   "@rollbackTrashed": {
-    "description": "Heading above what goes to the trash if the vault goes back, because it was added later or was in there.",
+    "description": "Heading above what goes to the trash if the vault goes back, because it was added later.",
     "placeholders": {
       "what": {
         "type": "String",

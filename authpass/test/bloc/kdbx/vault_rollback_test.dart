@@ -7,6 +7,8 @@ import 'package:authpass/bloc/kdbx/vault_rollback.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
+// ignore: implementation_imports
+import 'package:kdbx/src/kdbx_object.dart' show KdbxObjectInternal;
 
 import '../../util/kdbx3_fixture.dart';
 
@@ -107,7 +109,8 @@ void main() {
     final change = at(7, () => before(5).apply());
     expect(before(5).isEmpty, isTrue);
     // It still knows what was in between.
-    expect(before(7).trashed, [mail]);
+    expect(before(7).trashed, isEmpty);
+    expect(before(7).outside, [mail]);
     expect(before(7).moved, [(object: tickets, to: museum)]);
 
     at(8, change.undo);
@@ -250,6 +253,27 @@ void main() {
     expect(rollback.isComplete, isFalse);
   });
 
+  test('an entry gets back into a group whose own place is unknown', () {
+    final bank = at(1, () => add(work, 'Bank'));
+    at(3, () => TreeChange.trash([bank]));
+    KdbxGroup create(String name) => file.createGroup(parent: root, name: name);
+    at(4, () => TreeChange.move([work], create('First')));
+    at(5, () {
+      final second = create('Second');
+      TreeChange.move([work], second);
+      TreeChange.trash([second]);
+    });
+    final rollback = before(2);
+    expect(rollback.restored.toSet(), {
+      (object: work, to: root),
+      (object: bank, to: work),
+    });
+    at(6, rollback.apply);
+    expect(bank.parent, work);
+    expect(bank.isInRecycleBin(), isFalse);
+    expect(rollback.isComplete, isFalse);
+  });
+
   test('a group which was deleted before the one around it comes back', () {
     final projects = file.createGroup(parent: work, name: 'Projects');
     at(1, () => projects.times.creationTime.set(day(1)));
@@ -291,6 +315,8 @@ void main() {
     for (var seed = 0; seed < 400; seed++) {
       final random = Random(seed);
       T any<T>(List<T> of) => of[random.nextInt(of.length)];
+      // Other apps don't keep earlier moves.
+      final hasOtherApp = seed.isOdd;
       withClock(Clock.fixed(start), () {
         file = KdbxFormat().create(kdbx3FixtureCredentials(), 'Vault');
         file
@@ -308,95 +334,140 @@ void main() {
       Map<KdbxObject, KdbxGroup> places() => {
         for (final object in all()) ...{object: object.parent!},
       };
+      Map<KdbxEntry, String?> passwords() => {
+        for (final entry in all().whereType<KdbxEntry>()) ...{
+          entry: password(entry),
+        },
+      };
       Set<KdbxObject> inTrash() => {
         for (final object in all()) ...{
           if (object.isInRecycleBin()) ...{object},
         },
       };
 
-      final then = <int, (Map<KdbxObject, KdbxGroup>, Set<KdbxObject>)>{};
-      for (var i = 1; i <= 14; i++) {
-        then[i] = (places(), inTrash());
-        at(i, () {
-          final group = any(root.getAllGroups().toList());
-          final objects = all();
-          switch (random.nextInt(6)) {
-            case 0:
-              file.createGroup(parent: group, name: 'g$i');
-            case 1:
-              add(group, 'e$i');
-            case 2 when objects.isNotEmpty:
-              TreeChange.trash([any(objects)]);
-            case 3 when objects.isNotEmpty:
-              TreeChange.restore([any(objects)]);
-            case _ when objects.isNotEmpty:
-              TreeChange.move([any(objects)], group);
-          }
-        });
-      }
-      final to = 1 + random.nextInt(14);
-      final (formerPlaces, formerTrash) = then[to]!;
-      final now = (places(), inTrash());
-      // A vault only knows the last move of a group.
       final states = [
-        for (final (places, _) in then.values) ...[places],
-        now.$1,
+        for (var i = 1; i <= 14; i++) ...[
+          () {
+            final state = (
+              places: places(),
+              trash: inTrash(),
+              passwords: passwords(),
+            );
+            at(i, () {
+              final group = any(root.getAllGroups().toList());
+              final objects = all();
+              switch (random.nextInt(9)) {
+                case 0:
+                  file.createGroup(parent: group, name: 'g$i');
+                case 1:
+                  add(group, 'e$i');
+                case 2 when objects.isNotEmpty:
+                  TreeChange.trash([any(objects)]);
+                case 3 when objects.isNotEmpty:
+                  TreeChange.restore([any(objects)]);
+                case 4 || 5:
+                  if (objects.whereType<KdbxEntry>().toList() case final entries
+                      when entries.isNotEmpty) {
+                    setPassword(any(entries), 'of day $i');
+                  }
+                case 6 when random.nextInt(4) == 0 && objects.isNotEmpty:
+                  if (any(objects) case final KdbxEntry entry) {
+                    file.deletePermanently(entry);
+                  }
+                case _ when objects.isNotEmpty:
+                  final object = any(objects);
+                  if (!hasOtherApp) {
+                    TreeChange.move([object], group);
+                  } else if (object != group &&
+                      !(object is KdbxGroup && group.isInGroup(object))) {
+                    file.move(object, group);
+                  }
+              }
+            });
+            return state;
+          }(),
+        ],
       ];
-      final isAllKnown = now.$1.keys.whereType<KdbxGroup>().every((group) {
-        var moves = 0;
-        for (var i = 1; i < states.length; i++) {
-          final before = states[i - 1][group];
-          if (before != null && before != states[i][group]) {
-            moves++;
-          }
-        }
-        return moves < 2;
-      });
-      exact += isAllKnown ? 1 : 0;
+      final to = 1 + random.nextInt(14);
+      final then = states[to - 1];
+      final now = (
+        places: places(),
+        trash: inTrash(),
+        passwords: passwords(),
+      );
+      // A vault only knows the last move of a group, and some of an entry.
+      final isAllKnown =
+          !hasOtherApp &&
+          now.places.keys.every((object) {
+            final all = [
+              for (final state in [...states, now]) ...[?state.places[object]],
+            ];
+            var moves = 0;
+            for (var i = 1; i < all.length; i++) {
+              moves += all[i] == all[i - 1] ? 0 : 1;
+            }
+            return moves < (object is KdbxGroup ? 2 : 6);
+          });
       final rollback = before(to);
       final reason = 'seed $seed';
       final change = at(20, rollback.apply);
 
+      final after = places();
       final trash = inTrash();
-      for (final MapEntry(key: object, value: parent) in formerPlaces.entries) {
-        expect(object.isInTree, isTrue, reason: reason);
-        // Nothing gets into the trash which wasn't there.
-        if (trash.contains(object)) {
-          expect(
-            formerTrash.contains(object) || now.$2.contains(object),
-            isTrue,
-            reason: reason,
-          );
-        }
-        if (rollback.isComplete && isAllKnown) {
+      expect(after.keys.toSet(), now.places.keys.toSet(), reason: reason);
+      // Only what is new gets into the trash.
+      for (final object in trash.difference(now.trash)) {
+        expect(then.places.keys, isNot(contains(object)), reason: reason);
+      }
+      if (rollback.isComplete && isAllKnown) {
+        exact++;
+        for (final MapEntry(key: object, value: parent) in after.entries) {
           expect(
             trash.contains(object),
-            formerTrash.contains(object),
+            then.trash.contains(object) || !then.places.containsKey(object),
             reason: reason,
           );
           if (!trash.contains(object)) {
-            expect(object.parent, parent, reason: reason);
+            expect(parent, then.places[object], reason: reason);
           }
         }
       }
-      for (final object in trash.difference(now.$2)) {
-        final isListed = rollback.trashed.any(
-          (it) => it == object || it is KdbxGroup && object.isInGroup(it),
-        );
-        expect(isListed, isTrue, reason: reason);
+      for (final MapEntry(key: entry, value: text) in passwords().entries) {
+        final isOutside = !trash.contains(entry);
+        if (then.passwords.containsKey(entry) && isOutside) {
+          expect(text, then.passwords[entry], reason: reason);
+        } else {
+          expect(text, now.passwords[entry], reason: reason);
+        }
       }
+      // The preview says all of it.
+      expect(
+        {
+          for (final MapEntry(key: object, value: parent) in after.entries) ...{
+            if (parent != now.places[object]) ...{object},
+          },
+        },
+        {
+          ...rollback.restored.map((move) => move.object),
+          ...rollback.moved.map((move) => move.object),
+          ...rollback.trashed,
+        },
+        reason: reason,
+      );
       for (final (:object, :to) in [
         ...rollback.restored,
         ...rollback.moved,
       ]) {
         expect(object.parent, to, reason: reason);
+        expect(trash, isNot(contains(object)), reason: reason);
       }
       expect(rollback.trashed.every(trash.contains), isTrue, reason: reason);
 
       expect(at(21, change.undo), isTrue, reason: reason);
-      expect(places(), now.$1, reason: reason);
+      expect(places(), now.places, reason: reason);
+      expect(passwords(), now.passwords, reason: reason);
     }
-    expect(exact, greaterThan(100));
+    expect(exact, greaterThan(40));
   });
 
   test('undo brings back a version which had to make room', () {
@@ -480,48 +551,72 @@ void main() {
     expect(work.parent, root);
   });
 
-  test('what was in the trash goes there again', () {
+  test('what seems to have been in the trash stays out of it', () {
     final bank = at(1, () => add(work, 'Bank'));
     at(2, () => TreeChange.trash([bank]));
     at(4, () => TreeChange.restore([bank]));
+    at(5, () => setPassword(bank, 'second'));
     final rollback = before(3);
-    expect(rollback.trashed, [bank]);
-    at(5, rollback.apply);
-    expect(bank.parent, file.recycleBin);
-  });
-
-  test('stays out of the trash if a move may be missing', () {
-    file.body.meta.historyMaxItems.set(2);
-    final bank = at(1, () => add(museum, 'Bank'));
-    at(2, () => TreeChange.move([bank], work));
-    at(3, () => setPassword(bank, 'second'));
-    at(4, () => setPassword(bank, 'third'));
-    // There is no room to keep that it went into the trash only then.
-    at(6, () => TreeChange.trash([bank]));
-    at(7, () => TreeChange.restore([bank]));
-    final rollback = before(5);
     expect(rollback.trashed, isEmpty);
-    expect(rollback.unplaced, [bank]);
-    at(8, rollback.apply);
+    expect(rollback.outside, [bank]);
+    at(6, rollback.apply);
     expect(bank.parent, work);
+    expect(password(bank), 'first');
     expect(rollback.isComplete, isFalse);
   });
 
-  test('what was in the trash with its group goes there again', () {
+  test('a move which another app didn’t keep puts nothing in the trash', () {
+    final bank = at(1, () => add(root, 'Bank'));
+    at(2, () => file.move(bank, work));
+    // This version has the first move, but the next one is missing.
+    at(3, () => setPassword(bank, 'second'));
+    at(5, () => file.move(bank, file.recycleBin!));
+    at(6, () => file.move(bank, work));
+    final rollback = before(4);
+    expect(rollback.isEmpty, isTrue);
+    expect(rollback.outside, [bank]);
+    at(8, rollback.apply);
+    expect(bank.parent, work);
+  });
+
+  test('nothing goes into a group which may have been in the trash', () {
+    final attic = file.createGroup(parent: root, name: 'Attic');
+    at(0, () => TreeChange.trash([attic]));
+    final mail = at(1, () => add(museum, 'Mail'));
+    at(3, () => TreeChange.move([mail], work));
+    at(4, () => TreeChange.trash([museum]));
+    // Only another app moves something within the trash.
+    at(5, () => TreeChange.move([museum], attic));
+    final rollback = before(2);
+    expect(rollback.isEmpty, isTrue);
+    expect(rollback.outside, [mail]);
+    at(6, rollback.apply);
+    expect(mail.parent, work);
+    expect(rollback.isComplete, isFalse);
+  });
+
+  test('stays where it is if its group was in the trash', () {
     final bank = at(1, () => add(work, 'Bank'));
     at(2, () => TreeChange.trash([work]));
     at(3, () => TreeChange.restore([bank]));
     expect(bank.parent, root);
     final rollback = before(3);
-    expect(rollback.trashed, [bank]);
-    expect(rollback.moved, isEmpty);
-    at(4, rollback.apply);
-    expect(bank.isInRecycleBin(), isTrue);
+    expect(rollback.isEmpty, isTrue);
+    expect(rollback.outside, [bank]);
 
     // Before that, neither was.
     at(5, () => before(2).apply());
     expect(work.parent, root);
-    expect(bank.isInRecycleBin(), isFalse);
+    expect(bank.parent, work);
+  });
+
+  test('nothing goes into one of two groups with the same id', () {
+    final bank = at(1, () => add(work, 'Bank'));
+    at(3, () => TreeChange.move([bank], root));
+    museum.forceSetUuid(work.uuid);
+    final rollback = before(2);
+    expect(rollback.isEmpty, isTrue);
+    expect(rollback.unplaced, [bank]);
   });
 
   test('leaves alone what it doesn’t know', () {

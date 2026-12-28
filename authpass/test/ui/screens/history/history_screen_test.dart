@@ -261,6 +261,30 @@ void main() {
     expect(find.byType(HistoryScreen), findsNothing);
   });
 
+  testAt('asks again if the vault changed in the meantime', (
+    tester,
+    size,
+  ) async {
+    final harness = await start(tester, size);
+    await openHistory(tester, size);
+    await tap(tester, inList(loc.historyTrashed));
+    await tester.ensureVisible(find.text(loc.rollbackAction));
+    await tap(tester, find.text(loc.rollbackAction));
+    expect(find.text(loc.rollbackChanged), findsNothing);
+
+    final group = entry(harness, 'Bank').parent!;
+    final added = KdbxEntry.create(harness.bloc.openedFilesKdbx.single, group);
+    group.addEntry(added);
+    added.setString(KdbxKeyCommon.TITLE, PlainValue('Library'));
+    await tap(tester, find.text(loc.rollbackConfirm));
+    expect(find.text(loc.rollbackChanged), findsOneWidget);
+    expect(added.isInRecycleBin(), isFalse);
+
+    await tap(tester, find.text(loc.rollbackConfirm));
+    expect(find.text(loc.rollbackConfirm), findsNothing);
+    expect(added.isInRecycleBin(), isTrue);
+  });
+
   testAt('goes back step by step', sizes: [phone], (tester, size) async {
     await start(tester, size);
     await openHistory(tester, size);

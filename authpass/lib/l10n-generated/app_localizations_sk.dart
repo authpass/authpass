@@ -2820,18 +2820,27 @@ class AppLocalizationsSk extends AppLocalizations {
 
   @override
   String rollbackDone(String time) {
-    return 'The vault is as it was before $time';
+    return 'The vault went back to before $time';
   }
 
   @override
   String rollbackDonePartly(String time) {
-    return 'The vault went back to before $time, but it doesn’t know everything from then';
+    return 'The vault went back to before $time, but some things stay as they are now';
   }
 
   @override
   String rollbackUnplaced(String what) {
     return 'The vault doesn’t know in which group this was, so it stays where it is: $what';
   }
+
+  @override
+  String rollbackOutside(String what) {
+    return 'This may have been in the trash then, but stays where it is: $what';
+  }
+
+  @override
+  String get rollbackChanged =>
+      'The vault has changed in the meantime. This is what goes back now.';
 
   @override
   String rollbackRestored(String what) {

@@ -407,20 +407,6 @@ extension EntryVersions on KdbxEntry {
     history.add(copyAsVersion());
   }
 
-  /// Whether there was no room for some moves, so that others don't follow each
-  /// other. Nobody can see that if another app didn't keep them.
-  bool get mayMissMoves {
-    final max = file.body.meta.historyMaxItems.get();
-    if (max != null && max >= 0 && history.length >= max) {
-      return true;
-    }
-    final sameTime = <DateTime, int>{};
-    for (final version in history) {
-      sameTime.update(version.versionTime, (it) => it + 1, ifAbsent: () => 1);
-    }
-    return sameTime.values.any((count) => count >= _maxMoves);
-  }
-
   bool _hasVersion(KdbxEntry version) => history.any(
     (other) =>
         other == version ||
