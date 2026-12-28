@@ -12,18 +12,20 @@ Each one is merged before the next one that needs it. Users see nothing new unti
 number 9, apart from number 8. Until then the switch exists only as a stored setting
 without a screen, so 2.0.0 can be released at any time in between.
 
-| | Pull request | Needs | Size |
-| --- | --- | --- | --- |
-| 0 | [Save requests in the plugin](#0-the-plugin) (`autofill_service`) | | S |
-| 1 | [Writing to the vault](#1-writing-to-the-vault), only Dart | | M |
-| 2 | [Share the passkey code](#2-share-the-passkey-code) | | M |
-| 3 | [Recognize forms](#3-recognize-forms-and-ask) and ask to save | 0 | M |
-| 4 | [Save a new login](#4-save-a-new-login) with an open vault | 1, 2, 3 | L |
-| 5 | [Closed and several vaults](#5-closed-and-several-vaults) | 4 | L |
-| 6 | [Update a password](#6-update-a-password) | 5 | M |
-| 7 | [Undo and Edit](#7-undo-and-edit) | 6 | M |
-| 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S |
-| 9 | [Turn it on](#9-turn-it-on) | all | S |
+| | Pull request | Needs | Size | On GitHub |
+| --- | --- | --- | --- | --- |
+| 0 | [Save requests in the plugin](#0-the-plugin) (`autofill_service`) | | S | [autofill_service#6](https://github.com/authpass/autofill_service/pull/6), merged |
+| 1 | [Writing to the vault](#1-writing-to-the-vault), only Dart | | M | [#712](https://github.com/authpass/authpass/pull/712), merged |
+| 2 | [Share the passkey code](#2-share-the-passkey-code) | | M | [#714](https://github.com/authpass/authpass/pull/714), merged |
+| 3 | [Recognize forms](#3-recognize-forms-and-ask) and ask to save | 0 | M | [#717](https://github.com/authpass/authpass/pull/717), merged |
+| 4 | [Save a new login](#4-save-a-new-login) with an open vault | 1, 2, 3 | L | [#720](https://github.com/authpass/authpass/pull/720) |
+| 5 | [Closed and several vaults](#5-closed-and-several-vaults) | 4 | L | [#728](https://github.com/authpass/authpass/pull/728) |
+| 6 | [Update a password](#6-update-a-password) | 5 | M | |
+| 7 | [Undo and Edit](#7-undo-and-edit) | 6 | M | |
+| 8 | [Rows that look the same](#8-rows-that-look-the-same) | | S | |
+| 9 | [Turn it on](#9-turn-it-on) | all | S | |
+
+The list for all platforms is [issue #716](https://github.com/authpass/authpass/issues/716).
 
 Numbers 0, 1, 2 and 8 don't depend on each other.
 
@@ -358,7 +360,11 @@ logins and a vault on the phone:
 Android's own dialog can be tapped while it still slides in. Such a tap can hit beside it,
 and then Android drops the login without telling AuthPass.
 
-**Not tested on a phone:** a cloud vault, several vaults, the other browsers, the
+On 2026-12-28 also with "Don't keep activities": Android destroyed the windows after
+Home, and unlocking in AuthPass brought the save window back. Two saves at once had a
+task each, and closing one left the other alone.
+
+**Not tested on a phone:** a cloud vault, the other browsers, the
 keyboard's suggestions, a release build, and whether TalkBack reads "Saved to *vault*".
 
 Two reviews on 2026-12-27 found, among other things, a window that Android removed, the
@@ -425,9 +431,28 @@ Limits:
 
 **Tested** in Robolectric for Android 12 and 14 with the real windows, but without
 Flutter, and in Dart with a made-up storage. Each rule was removed once, and a test
-failed. **Nothing of number 5 was tried on a phone.** Try there: unlocking with the
-master password and with Quick Unlock, the keyboard in the question on top of the unlock
-window, a file picker in it, a cloud vault, several vaults, and the lock.
+failed.
+
+**Tested on the Galaxy A54** with Android 17 on 2026-12-28, with a debug build and two
+vaults on the phone. AuthPass wasn't running before each save:
+
+- a wrong and the right master password, Back out of the unlock window, "Unlock"
+- saved, already saved, another password, no username, turning the phone
+- the lock after a minute: typing extended it, and the half-typed username was kept
+- a question left with Home, then unlocking in AuthPass: the same question again, and the
+  login saved through AuthPass
+- a vault file that can't be written: the failure, the unchanged file, "Another vault"
+- no login twice in the end
+
+This showed that the unlock window opened a second time after "Another vault" and Back.
+Fixed, and tried again.
+
+If somebody turns on Quick Unlock while unlocking in AuthPass, Android's fingerprint
+question appears on top of the save window that comes back. Nothing gets lost, but it is
+one question too many at once.
+
+**Not tested on a phone:** Quick Unlock in the unlock window, turning the screen off, a
+key file, a cloud vault, and AuthPass opened in the middle of a write.
 
 ## 6. Update a password
 
