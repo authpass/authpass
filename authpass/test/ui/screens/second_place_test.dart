@@ -48,6 +48,9 @@ class _Account extends FakeMailCloud {
   @override
   DateTime? tokenCreatedAt;
 
+  @override
+  Object? signInMarker;
+
   final sentTo = <String>[];
   bool linkWasOpened = false;
   int cleared = 0;
@@ -926,6 +929,81 @@ void main() {
         await waitFor(tester, find.text(loc.placeCompleteTitle));
         expect(storage.saves, 1);
         expect(storage.savedTo, 'there 0');
+      });
+    });
+
+    testWidgets('trying again finds a vault which got a number, too', (
+      tester,
+    ) async {
+      await atTime(() async {
+        await addOther(tester, 'Personal.kdbx');
+        await save(tester, isFirst: false);
+        await waitFor(tester, question);
+        storage.losesAnswer = true;
+        await tapText(tester, loc.placeExistsKeep(1));
+        await waitFor(tester, find.text(loc.placeFailedTitle));
+        await tapText(tester, loc.placeTryAgain);
+        await waitFor(tester, find.text(loc.placeCompleteTitle));
+        expect(storage.saves, 1);
+        expect(storage.savedTo, 'there 1');
+      });
+    });
+
+    testWidgets('it asks again if there is another one by now', (tester) async {
+      await atTime(() async {
+        await addOther(tester, 'Family.kdbx');
+        await save(tester);
+        await waitFor(tester, question);
+        await addOther(tester, 'Personal.kdbx');
+        await tapText(tester, loc.placeExistsKeep(1));
+        await waitFor(tester, find.text(loc.placeExistsTitle(2)));
+        expect(storage.saves, 0);
+        await tapText(tester, loc.placeExistsKeep(2));
+        await waitFor(tester, find.text(loc.placeCompleteTitle));
+        expect(storage.name, 'Personal 2.kdbx');
+      });
+    });
+
+    testWidgets('the question is forgotten after signing in again', (
+      tester,
+    ) async {
+      await atTime(() async {
+        await addOther(tester, 'Personal.kdbx');
+        account.signInMarker = Object();
+        final gate = storage.listGate = Completer<void>();
+        await save(tester);
+        await tester.binding.handlePopRoute();
+        await move(tester);
+        gate.complete();
+        await waitFor(tester, find.text(loc.placeExistsMessage));
+        account.signInMarker = Object();
+        await tapText(tester, loc.placeShow);
+        expect(question, findsNothing);
+        expect(find.text(loc.placeUseCloud), findsOneWidget);
+      });
+    });
+
+    testWidgets('two taps open one page for the password', (tester) async {
+      await atTime(() async {
+        await addOther(tester, 'Family.kdbx');
+        await save(tester);
+        await waitFor(tester, question);
+        await tester.ensureVisible(find.text(loc.placeExistsOpen));
+        await tester.pump();
+        await tester.tap(find.text(loc.placeExistsOpen));
+        await tester.tap(find.text('Family'));
+        await move(tester);
+        expect(
+          find.byType(CredentialsScreen, skipOffstage: false),
+          findsOneWidget,
+        );
+        expect(
+          analytics.onboarding.where(
+            (event) =>
+                event == (OnboardingStep.placeExists, OnboardingOutcome.done),
+          ),
+          hasLength(1),
+        );
       });
     });
 

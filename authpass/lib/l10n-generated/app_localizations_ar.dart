@@ -6271,9 +6271,9 @@ class AppLocalizationsAr extends AppLocalizations {
       device,
       {
         'phone':
-            'If you open one from there, the new vault stays only on this phone.',
+            'If you open a vault from there, the new one stays only on this phone.',
         'other':
-            'If you open one from there, the new vault stays only on this computer.',
+            'If you open a vault from there, the new one stays only on this computer.',
       },
     );
     return '$_temp0';

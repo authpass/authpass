@@ -7607,7 +7607,7 @@
       }
     }
   },
-  "placeExistsStays": "{device, select, phone{If you open one from there, the new vault stays only on this phone.} other{If you open one from there, the new vault stays only on this computer.}}",
+  "placeExistsStays": "{device, select, phone{If you open a vault from there, the new one stays only on this phone.} other{If you open a vault from there, the new one stays only on this computer.}}",
   "@placeExistsStays": {
     "description": "At the end of the page placeExistsTitle. The placeholder device is \"phone\" or \"other\", which is a computer.",
     "placeholders": {

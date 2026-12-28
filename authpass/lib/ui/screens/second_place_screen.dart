@@ -170,6 +170,8 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
       _cloudBloc.tokenStatus == TokenStatus.confirmed,
     SecondPlaceOutcome.asks =>
       _cloudBloc.tokenStatus != TokenStatus.confirmed ||
+          // Perhaps another account.
+          !identical(_cloudBloc.signInMarker, saving.there!.signInMarker) ||
           !SetupProgress.isOnlyHere(_vault.fileSource),
     SecondPlaceOutcome.failed || null => false,
   };
@@ -298,19 +300,21 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
 
   KdbxOpenedFile get _vault => _kdbxBloc.fileForKdbxFile(_kdbxFile);
 
-  /// With [next], saves it next to the vaults which are there.
-  Future<void> _saveInCloud({bool next = false}) {
+  /// With [nextTo], saves it next to these vaults. Asks again if there are
+  /// others by now.
+  Future<void> _saveInCloud({VaultsThere? nextTo}) {
     final cloud = _cloud!;
     return _saveWith(
-      () => _saveIn(cloud, next: next),
+      () => _saveIn(cloud, nextTo: nextTo),
       OnboardingOutcome.cloud,
     );
   }
 
   Future<VaultsThere?> _saveIn(
     AuthPassCloudProvider cloud, {
-    required bool next,
+    required VaultsThere? nextTo,
   }) async {
+    final signInMarker = _cloudBloc.signInMarker;
     final vaults = await cloud.listVaults();
     final name = CloudVault.nameOf(
       path.basename(_vault.fileSource.displayPath),
@@ -323,15 +327,29 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
         ],
       ],
     ];
-    if (await _join(cloud, others)) {
+    // Perhaps it already got a number, but AuthPass never heard about it.
+    final numbered = RegExp(
+      '^${RegExp.escape(name)} [0-9]+\$', // NON-NLS
+      caseSensitive: false,
+    );
+    if (await _join(cloud, [
+      ...others,
+      for (final vault in vaults) ...[
+        if (!others.contains(vault) &&
+            numbered.hasMatch(CloudVault.nameOf(vault.name))) ...[
+          vault,
+        ],
+      ],
+    ])) {
       return null;
     }
     final newName = _freeName(name, vaults);
-    if (others.isNotEmpty && !next) {
+    if (others.any((vault) => !(nextTo?.has(vault) ?? false))) {
       return VaultsThere(
         email: await _loadEmail(),
         vaults: others,
         newName: newName == name ? null : newName,
+        signInMarker: signInMarker,
       );
     }
     final databaseName = _kdbxFile.body.meta.databaseName;
@@ -369,18 +387,18 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
     return free;
   }
 
-  /// Goes on with one of [others] if it is this vault. It can be there although
+  /// Goes on with one of [vaults] if it is this vault. It can be there although
   /// AuthPass doesn't know, for example if the connection broke while saving.
   Future<bool> _join(
     AuthPassCloudProvider cloud,
-    List<FileInfo> others,
+    List<FileInfo> vaults,
   ) async {
     // Nobody saved this vault before there was one. The clocks can differ.
     final since = widget.progress.setup.createdAt.subtract(
       const Duration(days: 1),
     );
     final appData = await _kdbxBloc.appDataBloc.load();
-    for (final other in others) {
+    for (final other in vaults) {
       if (other.updatedAt.isAfter(since) &&
           await _kdbxBloc.joinIfSame(
                 _vault,
@@ -408,16 +426,28 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
 
   void _keepBoth() {
     _count(OnboardingStep.placeExists, OnboardingOutcome.cloud);
-    _saveInCloud(next: true);
+    _saveInCloud(nextTo: _saving!.there);
   }
 
+  bool _isOpening = false;
+
   /// The new vault stays here, and nobody is asked about it any more.
-  void _openThere(CloudVault vault) {
+  Future<void> _openThere(CloudVault vault) async {
+    if (_isOpening) {
+      // Tapped twice.
+      return;
+    }
+    _isOpening = true;
     _count(OnboardingStep.placeExists, OnboardingOutcome.done);
     unawaited(_putOff());
-    unawaited(
-      Navigator.of(context).push(CredentialsScreen.route(vault.source)),
-    );
+    final navigator = Navigator.of(context);
+    if (_kdbxBloc.fileForFileSource(vault.source) != null) {
+      // The list has it already.
+      navigator.pop();
+      return;
+    }
+    await navigator.push(CredentialsScreen.route(vault.source));
+    _isOpening = false;
   }
 
   Future<void> _putOff() async {

@@ -18,6 +18,7 @@ class VaultsThere {
     required this.email,
     required this.vaults,
     required this.newName,
+    required this.signInMarker,
   });
 
   /// Of the account. Null if the server doesn't tell.
@@ -28,6 +29,12 @@ class VaultsThere {
 
   /// What the new vault is called next to them, if its name is taken.
   final String? newName;
+
+  /// Whose [vaults] these are, see `AuthPassCloudBloc.signInMarker`.
+  final Object? signInMarker;
+
+  bool has(FileInfo vault) =>
+      vaults.any((other) => other.fileToken == vault.fileToken);
 }
 
 /// Saving a vault in a second place. That goes on after somebody left the page,

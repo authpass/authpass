@@ -9486,7 +9486,7 @@ abstract class AppLocalizations {
   /// At the end of the page placeExistsTitle. The placeholder device is "phone" or "other", which is a computer.
   ///
   /// In en, this message translates to:
-  /// **'{device, select, phone{If you open one from there, the new vault stays only on this phone.} other{If you open one from there, the new vault stays only on this computer.}}'**
+  /// **'{device, select, phone{If you open a vault from there, the new one stays only on this phone.} other{If you open a vault from there, the new one stays only on this computer.}}'**
   String placeExistsStays(String device);
 
   /// At the end of the page placeExistsTitle, if there is a vault with the same name. It is about the button placeExistsKeep.

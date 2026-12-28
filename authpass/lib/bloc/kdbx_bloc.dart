@@ -4512,6 +4512,9 @@ class KdbxBloc {
     final KdbxFile other;
     try {
       other = await kdbxFormat.read(content.content, file.credentials);
+    } on NotEnoughMemoryException {
+      // Then nobody knows which vault it is.
+      rethrow;
     } catch (e) {
       // Mostly another master password.
       _logger.info('Another vault. (${e.runtimeType})');
