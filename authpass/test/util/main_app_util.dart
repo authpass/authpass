@@ -73,6 +73,9 @@ class FakeMailCloud extends Fake
   @override
   final FeatureFlags featureFlags;
 
+  @override
+  String? pendingEmail;
+
   bool _signedIn;
   set signedIn(bool value) {
     _signedIn = value;
