@@ -28,6 +28,7 @@ release notes. Untagged entries go everywhere.
 * [ios, linux, macos, windows] Google Drive: a new vault shows its name, no longer a long ID.
 * [ios, linux, macos, windows] Without a connection, AuthPass says how old the copy of your vault is, and loads the current one later.
 * [ios, linux, macos, windows] The copy also opens if you are signed out or your storage has a problem.
+* [ios, linux, macos, windows] OneDrive, Dropbox, WebDAV: AuthPass asks you to sign in again when your sign-in has expired.
 * [ios, linux, macos, windows] Signing out of Dropbox, OneDrive or WebDAV also deletes the saved sign-in.
 * [ios, linux, macos, windows] Attachments you open don't stay on the device unencrypted. AuthPass deletes them after an hour, or at its next start.
 * [linux] Fill logins and one-time codes in Chrome with the AuthPass extension. Needs Chrome from google.com. Not in the Snap or Flatpak.

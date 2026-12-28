@@ -106,6 +106,7 @@ class _AutofillPageState extends State<AutofillPage> {
             demo.storageError ||
             demo.saveFailed ||
             demo.savedOnly ||
+            demo.passkeyNotice != null ||
             demo.expired);
     // Comparing the codes needs all the attention.
     final pairing = demo?.profile?.scope.isEmpty ?? false;

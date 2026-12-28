@@ -22,7 +22,8 @@
 #include "identity.h"
 
 namespace {
-constexpr size_t kMax = 1024 + 4;
+// The same as Frame.limit in the app. Passkeys need more than logins.
+constexpr size_t kMax = 16 * 1024 + 4;
 
 // The program of a running process, empty if it belongs to another user, has
 // ended or was replaced.
@@ -132,7 +133,9 @@ int main(int argc, char** argv) {
       !startedByChrome() || !silent(STDIN_FILENO) || !writeAll(app, frame, request)) {
     return 1;
   }
-  const size_t reply = readFrame(app, frame, 305000, STDIN_FILENO);
+  // AuthPass has its own limits. Saving a passkey can take minutes, and its
+  // website has to get the answer.
+  const size_t reply = readFrame(app, frame, 905000, STDIN_FILENO);
   return reply && silent(STDIN_FILENO) && startedByChrome() &&
       writeAll(STDOUT_FILENO, frame, reply) ? 0 : 1;
 }

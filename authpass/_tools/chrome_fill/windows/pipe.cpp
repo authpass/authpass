@@ -11,7 +11,8 @@
 #pragma comment(lib, "bcrypt.lib")
 
 namespace {
-constexpr DWORD kMax = 1024 + 4;
+// The same as Frame.limit in the app. Passkeys need more than logins.
+constexpr DWORD kMax = 16 * 1024 + 4;
 
 std::wstring sibling(const wchar_t* name) {
   wchar_t path[MAX_PATH];
@@ -208,7 +209,8 @@ API HANDLE listenPipe(int first) {
   HANDLE pipe = CreateNamedPipeW(name.c_str(),
       PIPE_ACCESS_DUPLEX | (first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0),
       PIPE_TYPE_BYTE | PIPE_NOWAIT | PIPE_REJECT_REMOTE_CLIENTS,
-      8, 4096, 4096, 0, nullptr);
+      // AuthPass never waits for the reader, so a whole answer has to fit.
+      8, kMax, kMax, 0, nullptr);
   return pipe == INVALID_HANDLE_VALUE ? nullptr : pipe;
 }
 
@@ -299,7 +301,7 @@ DWORD readFrame(HANDLE from, BYTE* bytes, DWORD timeout, HANDLE watch = nullptr)
       // On Windows a close with an outstanding Chrome write can surface
       // as a transport failure instead of EOF. Discard a single, bounded
       // buffered write before exiting. Never wait for more or forward it.
-      BYTE discard[4096];
+      BYTE discard[4 * kMax];
       DWORD ignored;
       if (!watch && available <= sizeof(discard)) {
         ReadFile(from, discard, available, &ignored, nullptr);
@@ -350,7 +352,9 @@ int wmain(int argc, wchar_t** argv) {
   // started may let AuthPass come forward. The server was verified above.
   AllowSetForegroundWindow(server);
   if (!writeAll(pipe, frame, request)) return 1;
-  DWORD reply = readFrame(pipe, frame, 305000, input);
+  // AuthPass has its own limits. Saving a passkey can take minutes, and its
+  // website has to get the answer.
+  DWORD reply = readFrame(pipe, frame, 905000, input);
   return reply && empty(input) && browserPipes(input, output) &&
       writeAll(output, frame, reply) ? 0 : 1;
 }

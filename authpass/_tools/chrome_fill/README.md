@@ -323,7 +323,7 @@ The [host](windows/pipe.cpp) checks both standard streams against the same
 Chrome Stable process in this session. It accepts a direct Chrome parent
 or the system command processor launched by that same Chrome process.
 The driver leaves the browser's native messaging launch policy unchanged.
-It checks the argument, limits each message to 1024 payload bytes and
+It checks the argument, limits each message to 16 KB and
 withdraws requests if Chrome disconnects. The reader and host check the
 local named pipe's peer process against the expected sibling executable.
 These path checks assume an isolated, trusted VM. They do not authenticate
@@ -671,7 +671,7 @@ same user can connect first and then turn itself into the real launcher with
 request for them needs the key from pairing.
 
 The [helper](Channel.c) relays a single length-prefixed
-message in each direction, capped at 1024 payload bytes. While the
+message in each direction, capped at 16 KB. While the
 chooser is open it monitors Chrome's pipe for disconnects and extra input.
 Only one demo Runner can own the listener at a time.
 
