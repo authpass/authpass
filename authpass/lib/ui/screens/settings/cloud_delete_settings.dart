@@ -26,6 +26,7 @@ import 'package:collection/collection.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openapi_base/openapi_base.dart';
 import 'package:provider/provider.dart';
 
 final _logger = Logger('cloud_delete_settings');
@@ -54,8 +55,14 @@ class _CloudDeleteSettingsState extends State<CloudDeleteSettings>
   /// Null until they are loaded.
   List<CloudVault>? _vaults;
 
-  /// Those with a copy on this device, by the id of their source.
-  Set<String> _copies = const {};
+  /// Whether the copy on this device has all changes, by the id of the source.
+  /// Only for those with a copy.
+  Map<String, bool> _copies = const {};
+
+  /// Count up, so that only the last answer counts.
+  int _loads = 0;
+  int _searches = 0;
+  OpenedKdbxFiles? _opened;
 
   /// Those which were saved somewhere else on this page.
   final _saved = <String>{};
@@ -68,6 +75,9 @@ class _CloudDeleteSettingsState extends State<CloudDeleteSettings>
   bool? _signedInWithCode;
 
   bool _isBusy = false;
+
+  /// Also while nobody waits for the answer any more, see [_timeout].
+  bool _isDeleting = false;
   bool _hasFailed = false;
   bool _loadFailed = false;
 
@@ -90,15 +100,20 @@ class _CloudDeleteSettingsState extends State<CloudDeleteSettings>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _bloc = context.watch<AuthPassCloudBloc>();
-    // Tells when a vault was opened, which makes a copy.
-    context.watch<OpenedKdbxFiles>();
-    if (_vaults case final vaults?) {
-      unawaited(_findCopies(vaults));
+    final opened = context.watch<OpenedKdbxFiles>();
+    if (_vaults != null && opened != _opened) {
+      // Opening a vault makes a copy, and it can have been changed.
+      unawaited(_load());
     }
+    _opened = opened;
+    _leaveIfSignedOut();
+  }
+
+  void _leaveIfSignedOut() {
     if (_bloc.tokenStatus != TokenStatus.confirmed) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         // Deleting it here also signs out, a moment before it is done.
-        if (mounted && !_isBusy && _erasedAt == null) {
+        if (mounted && !_isBusy && !_isDeleting && _erasedAt == null) {
           widget.onDone();
         }
       });
@@ -120,25 +135,35 @@ class _CloudDeleteSettingsState extends State<CloudDeleteSettings>
   }
 
   Future<void> _load() async {
+    final load = ++_loads;
     final cloud = _provider(context);
     final appData = context.read<AppData>();
+    final bloc = context.read<AuthPassCloudBloc>();
     try {
+      if (cloud == null) {
+        throw StateError('AuthPass Cloud is not available'); // NON-NLS
+      }
+      // All of them, or else something which goes away would be missing.
       final loaded = await Future.wait<Object?>([
-        context.read<AuthPassCloudBloc>().reloadAccount(),
-        cloud?.listVaults() ?? Future.value(const <FileInfo>[]),
-        cloud?.listAttachments(const []) ??
-            Future.value(const <AttachmentInfo>[]),
+        bloc.reloadAccount(),
+        bloc.mailboxList.reload(),
+        cloud.listVaults(),
+        cloud.listAttachments(const []),
       ]).timeout(_timeout);
-      final [account, files as List, attachments as List] = loaded;
-      if (account != null && mounted) {
+      final [account, mailboxes, files as List, attachments as List] = loaded;
+      if (!mounted || load != _loads) {
+        return;
+      }
+      if (account != null && mailboxes != null) {
         final vaults = [
           for (final file in files.cast<FileInfo>()) ...[
-            CloudVault(cloud!, file, appData),
+            CloudVault(cloud, file, appData),
           ],
         ];
         await _findCopies(vaults);
-        if (mounted) {
+        if (mounted && load == _loads) {
           setState(() {
+            _loadFailed = false;
             _vaults = vaults;
             _attachments = attachments
                 .cast<AttachmentInfo>()
@@ -152,11 +177,28 @@ class _CloudDeleteSettingsState extends State<CloudDeleteSettings>
     } catch (error) {
       // Without details, which can have the answer of the server.
       _logger.info('Unable to load what goes away. ${error.runtimeType}');
+      if (mounted &&
+          load == _loads &&
+          !_isDeleting &&
+          _erasedAt == null &&
+          _isRefused(error)) {
+        // The page there finds out as well, and says so.
+        widget.onDone();
+        return;
+      }
     }
-    if (mounted) {
+    if (mounted && load == _loads) {
       setState(() => _loadFailed = true);
     }
   }
+
+  /// Whether nobody is signed in any more, as far as the server knows.
+  static bool _isRefused(Object error) => switch (error) {
+    CloudSignInRequiredException() => true,
+    UnexpectedResponseException(:final status) =>
+      status == OpenApiHttpStatus.unauthorized,
+    _ => false,
+  };
 
   static AuthPassCloudProvider? _provider(BuildContext context) => context
       .read<CloudStorageBloc>()
@@ -165,14 +207,16 @@ class _CloudDeleteSettingsState extends State<CloudDeleteSettings>
       .firstOrNull;
 
   Future<void> _findCopies(List<CloudVault> vaults) async {
-    final copies = {
-      if (!AuthPassPlatform.isWeb) ...{
-        for (final vault in vaults) ...{
-          if (await vault.source.copySavedAt() != null) ...{vault.source.uuid},
-        },
-      },
-    };
-    if (mounted && !const SetEquality<String>().equals(copies, _copies)) {
+    final search = ++_searches;
+    final copies = <String, bool>{};
+    if (!AuthPassPlatform.isWeb) {
+      for (final vault in vaults) {
+        if (await vault.isCopyCurrent() case final isCurrent?) {
+          copies[vault.source.uuid] = isCurrent;
+        }
+      }
+    }
+    if (mounted && search == _searches) {
       setState(() => _copies = copies);
     }
   }
@@ -188,7 +232,7 @@ class _CloudDeleteSettingsState extends State<CloudDeleteSettings>
 
   /// One at a time.
   Future<void> _run(Future<void> Function() task) async {
-    if (_isBusy) {
+    if (_isBusy || !mounted) {
       return;
     }
     setState(() {
@@ -231,17 +275,20 @@ class _CloudDeleteSettingsState extends State<CloudDeleteSettings>
     if (code == null && !_isWithoutEmail) {
       return;
     }
+    final request = _bloc.deleteAccount(code: code);
+    _isDeleting = true;
+    unawaited(_finish(request));
     try {
-      final erasedAt = await _bloc.deleteAccount(code: code).timeout(_timeout);
-      if (mounted) {
+      if (await request.timeout(_timeout) == null) {
         _isWithoutEmail = false;
-        _erasedAt = erasedAt;
       }
     } on CloudAccountRefusedException catch (error) {
       if (mounted) {
         setState(() {
           if (error.reason == CloudAccountRefusal.deviceWithoutCode) {
             _signedInWithCode = false;
+          } else if (_isWithoutEmail) {
+            _hasFailed = true;
           } else {
             _code.refuse(error);
           }
@@ -255,12 +302,33 @@ class _CloudDeleteSettingsState extends State<CloudDeleteSettings>
     }
   });
 
+  /// The answer also counts if it comes late.
+  Future<void> _finish(Future<DateTime?> request) async {
+    DateTime? erasedAt;
+    try {
+      erasedAt = await request;
+    } catch (_) {
+      // Whoever still waits for it says so.
+    }
+    if (mounted) {
+      setState(() {
+        _isDeleting = false;
+        _erasedAt = erasedAt;
+      });
+      _leaveIfSignedOut();
+    }
+  }
+
   Future<void> _keep() => _run(() async {
     final loc = AppLocalizations.of(context);
     try {
       final account = await _bloc.keepAccount().timeout(_timeout);
       if (mounted && account != null) {
         _say(loc.cloudDeleteKept);
+      }
+    } on CloudAccountGoneException {
+      if (mounted) {
+        _say(loc.cloudDeleteKeepLate);
       }
     } catch (error) {
       _logger.warning('Unable to keep the account. ${error.runtimeType}');
@@ -302,7 +370,7 @@ class _CloudDeleteSettingsState extends State<CloudDeleteSettings>
     // The copy is only written once the vault is open, which nothing tells.
     for (var i = 0; i < 5; i++) {
       await Future<void>.delayed(const Duration(seconds: 1));
-      if (!mounted || _copies.contains(vault.source.uuid)) {
+      if (!mounted || (_copies[vault.source.uuid] ?? false)) {
         return;
       }
       await _findCopies([...?_vaults]);
@@ -358,11 +426,15 @@ class _CloudDeleteSettingsState extends State<CloudDeleteSettings>
       );
     }
     return MailBuilder(
-      builder: (context, overview) => _frame([
-        ..._what(loc, vaults, overview.addresses ?? const []),
-        const SizedBox(height: 20),
-        ..._how(loc, account),
-      ]),
+      builder: (context, overview) => switch (overview.addresses) {
+        final addresses? => _frame([
+          ..._what(loc, vaults, addresses),
+          const SizedBox(height: 20),
+          ..._how(loc, account),
+        ]),
+        // Never leaves them out. [_load] waits for them, too.
+        null => const AccountLoading(onTryAgain: null),
+      },
     );
   }
 
@@ -394,15 +466,19 @@ class _CloudDeleteSettingsState extends State<CloudDeleteSettings>
     CloudAccount account,
     AccountDeletion deletion,
   ) => [
-    AccountWaitCard(
-      title: loc.cloudDeleteWaits(accountDay(context, deletion.closesAt)),
-      texts: [
-        deletion.isCurrentDevice
-            ? loc.cloudDeleteWaitsWhy(account.email)
-            : loc.cloudAccountAskedOn(deletion.system.name),
-        loc.cloudAccountWaitsStop,
-        loc.cloudDeleteWaitsAfter,
-      ],
+    Semantics(
+      // In place of the button for it.
+      liveRegion: true,
+      child: AccountWaitCard(
+        title: loc.cloudDeleteWaits(accountDay(context, deletion.closesAt)),
+        texts: [
+          deletion.isCurrentDevice
+              ? loc.cloudDeleteWaitsWhy(account.email)
+              : loc.cloudAccountAskedOn(deletion.system.name),
+          loc.cloudDeleteWaitsStop,
+          loc.cloudDeleteWaitsAfter,
+        ],
+      ),
     ),
     const SizedBox(height: 16),
     SetupButton(label: loc.cloudDeleteKeep, busy: _isBusy, onPressed: _keep),
@@ -439,7 +515,7 @@ class _CloudDeleteSettingsState extends State<CloudDeleteSettings>
     final open = context.watch<OpenedKdbxFiles>().values;
     final copies = [
       for (final vault in vaults) ...[
-        if (_copies.contains(vault.source.uuid)) ...[vault],
+        if (_copies[vault.source.uuid] ?? false) ...[vault],
       ],
     ];
     final logins = _loginsWith(addresses);
@@ -487,20 +563,20 @@ class _CloudDeleteSettingsState extends State<CloudDeleteSettings>
     final file = open.firstWhereOrNull(
       (file) => file.fileSource == vault.source,
     );
-    if (file == null && _copies.contains(vault.source.uuid)) {
+    final isCopyCurrent = _copies[vault.source.uuid];
+    if (file == null && (isCopyCurrent ?? false)) {
       return null;
     }
+    final (title, text) = file != null
+        ? (loc.cloudDeleteSave(name), loc.cloudDeleteSaveWhy)
+        : isCopyCurrent == null
+        ? (loc.cloudDeleteOnlyThere(thisDevice, name), loc.cloudDeleteOpenIt)
+        : (loc.cloudDeleteOlder(name, thisDevice), loc.cloudDeleteOlderWhy);
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: const Icon(AppIcons.save),
-      title: Text(
-        file == null
-            ? loc.cloudDeleteOnlyThere(name)
-            : loc.cloudDeleteSave(name),
-      ),
-      subtitle: Text(
-        file == null ? loc.cloudDeleteOpenIt : loc.cloudDeleteSaveWhy,
-      ),
+      title: Text(title),
+      subtitle: Text(text),
       enabled: !_isBusy,
       onTap: () => file == null ? _open(vault) : _saveElsewhere(file),
     );

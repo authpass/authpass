@@ -44,7 +44,10 @@ class FakeCloudAccount extends FakeMailCloud {
 
   EmailChange? addressChange;
 
-  /// The address changes just before somebody stops it.
+  /// Deleting the account waits for this.
+  Future<void>? deleteDelay;
+
+  /// The address changes, or the account closes, just before somebody stops it.
   bool isTooLate = false;
   AccountDeletion? deletion;
 
@@ -171,6 +174,7 @@ class FakeCloudAccount extends FakeMailCloud {
 
   @override
   Future<DateTime?> deleteAccount({TypedCloudCode? code}) async {
+    await deleteDelay;
     if (changeError case final error?) {
       throw error;
     }
@@ -194,6 +198,10 @@ class FakeCloudAccount extends FakeMailCloud {
   Future<CloudAccount?> keepAccount() async {
     if (changeError case final error?) {
       throw error;
+    }
+    if (isTooLate) {
+      signedIn = false;
+      throw const CloudAccountGoneException();
     }
     deletion = null;
     notifyListeners();
@@ -324,5 +332,13 @@ class FakeCloudVaults extends AuthPassCloudProvider {
   @override
   Future<FileContent> loadEntity(CloudStorageEntity file) async => FileContent(
     content ?? (throw StorageUnreachableException(displayName, 'synthetic')),
+    {
+      'name': file.name,
+      'fileToken': file.id,
+      'versionToken': contentVersion,
+    },
   );
+
+  /// Another one than in [vaults] is an older version.
+  String contentVersion = 'synthetic';
 }

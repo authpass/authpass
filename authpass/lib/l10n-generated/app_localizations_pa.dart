@@ -7266,9 +7266,32 @@ class AppLocalizationsPa extends AppLocalizations {
   }
 
   @override
-  String cloudDeleteOnlyThere(String name) {
-    return '“$name” is only in AuthPass Cloud';
+  String cloudDeleteOnlyThere(String device, String name) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'phone',
+        'other': 'computer',
+      },
+    );
+    return '“$name” isn’t on this $_temp0';
   }
+
+  @override
+  String cloudDeleteOlder(String name, String device) {
+    String _temp0 = intl.Intl.selectLogic(
+      device,
+      {
+        'phone': 'phone',
+        'other': 'computer',
+      },
+    );
+    return 'The copy of “$name” on this $_temp0 is older';
+  }
+
+  @override
+  String get cloudDeleteOlderWhy =>
+      'The vault was changed since. To keep the changes, open it first.';
 
   @override
   String get cloudDeleteOpenIt => 'To keep it, open it first.';
@@ -7292,14 +7315,14 @@ class AppLocalizationsPa extends AppLocalizations {
 
   @override
   String get cloudDeleteAgain =>
-      'For 7 days after that you can sign in and take it back. All your devices are signed out.';
+      'For 7 days after that you can sign in and take the account back. All your devices are signed out.';
 
   @override
   String get cloudDeleteCanOpen => 'I can open my email';
 
   @override
   String cloudDeleteWithout(String address) {
-    return 'Then AuthPass waits for 3 days. We write to $address, and until then it can be stopped from there and from each of your devices. After that you can’t take it back without that email.';
+    return 'Then AuthPass waits for 3 days, and writes to $address. Until then it can be stopped from that email and from each of your devices. After that you can’t take it back without that email.';
   }
 
   @override
@@ -7328,6 +7351,10 @@ class AppLocalizationsPa extends AppLocalizations {
   }
 
   @override
+  String get cloudDeleteWaitsStop =>
+      'Until then it can be stopped from your email, and from each of your devices.';
+
+  @override
   String get cloudDeleteWaitsAfter =>
       'After that you can’t take it back without that email.';
 
@@ -7340,6 +7367,10 @@ class AppLocalizationsPa extends AppLocalizations {
   @override
   String get cloudDeleteKeepFailed =>
       'That didn’t work, so the account still closes. Check your connection and try again.';
+
+  @override
+  String get cloudDeleteKeepLate =>
+      'It was probably too late. Sign in again to take the account back.';
 
   @override
   String cloudDeleteNotice(String date) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/cloud_account_code.dart';
@@ -9,6 +11,7 @@ import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/screens/settings/cloud_delete_settings.dart';
 import 'package:authpass/ui/widgets/code_field.dart';
 import 'package:authpass/ui/widgets/savefile/save_file_diag_button.dart';
+import 'package:authpass/utils/platform.dart';
 import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
@@ -181,9 +184,15 @@ void main() {
     expect(find.text(loc.cloudDeleteMail(1)), findsOneWidget);
     expect(find.text(loc.cloudDeleteLogins(1)), findsOneWidget);
     expect(find.text(loc.cloudDeleteStays), findsNothing);
-    expect(find.text(loc.cloudDeleteOnlyThere('Personal')), findsOneWidget);
+    expect(
+      find.text(loc.cloudDeleteOnlyThere(thisDevice, 'Personal')),
+      findsOneWidget,
+    );
 
-    await tap(tester, find.text(loc.cloudDeleteOnlyThere('Garden club')));
+    await tap(
+      tester,
+      find.text(loc.cloudDeleteOnlyThere(thisDevice, 'Garden club')),
+    );
     expect(find.byType(CredentialsScreen), findsOneWidget);
   });
 
@@ -197,7 +206,10 @@ void main() {
     expect(find.text(loc.cloudDeleteStays), findsOneWidget);
     expect(find.textContaining('The copy of “Personal”'), findsOneWidget);
     expect(find.textContaining('The copy of “Garden'), findsNothing);
-    expect(find.text(loc.cloudDeleteOnlyThere('Garden club')), findsOneWidget);
+    expect(
+      find.text(loc.cloudDeleteOnlyThere(thisDevice, 'Garden club')),
+      findsOneWidget,
+    );
 
     await tap(tester, find.text(loc.cloudDeleteSave('Personal')));
     expect(find.byType(SaveFileAsDialogButton), findsNothing);
@@ -218,19 +230,75 @@ void main() {
     );
   });
 
-  testAt('nothing is left to do for a closed vault with a copy', (
-    tester,
-  ) async {
-    cloud.add('Personal.kdbx', now);
-    await show(tester, open: 1);
+  Future<void> closePersonal(WidgetTester tester) async {
     final opened = harness.bloc.openedFilesWithSources.firstWhere(
       (file) => file.key.displayName == 'Personal',
     );
     await tester.runAsync(() => harness.bloc.close(opened.value));
     await settle(tester);
+  }
+
+  testAt('an old copy is not enough', (tester) async {
+    cloud
+      ..add('Personal.kdbx', now)
+      ..contentVersion = 'older';
+    await show(tester, open: 1);
+    expect(find.text(loc.cloudDeleteStays), findsNothing);
+    await closePersonal(tester);
+    expect(find.text(loc.cloudDeleteStays), findsNothing);
+    final older = find.text(loc.cloudDeleteOlder('Personal', thisDevice));
+    expect(older, findsOneWidget);
+    await tap(tester, older);
+    expect(find.byType(CredentialsScreen), findsOneWidget);
+  });
+
+  testAt('never leaves out what could not be loaded', (tester) async {
+    account
+      ..addMailbox('Shop')
+      ..offline = true;
+    await show(tester);
+    expect(find.text(loc.cloudAccountFailed), findsOneWidget);
+    expect(find.text(loc.cloudDeleteSend), findsNothing);
+    account.offline = false;
+    await tap(tester, find.text(loc.cloudAccountFailed));
+    expect(find.text(loc.cloudDeleteMail(1)), findsOneWidget);
+  });
+
+  testAt('a late answer still says that it is deleted', (tester) async {
+    final delay = Completer<void>();
+    await show(tester);
+    await tap(tester, find.text(loc.cloudDeleteSend));
+    await type(tester, FakeCloudAccount.code);
+    account.deleteDelay = delay.future;
+    await tap(tester, delete);
+    await tester.pump(const Duration(seconds: 31));
+    expect(find.text(loc.cloudAddressFailed), findsOneWidget);
+    delay.complete();
+    await settle(tester);
+    expect(find.text(loc.cloudDeletedTitle), findsOneWidget);
+  });
+
+  testAt('says if it was too late to keep the account', (tester) async {
+    account.deletion = FakeCloudAccount.deletionAt(now);
+    await show(tester);
+    account.isTooLate = true;
+    await tap(tester, find.text(loc.cloudDeleteKeep));
+    expect(find.text(loc.cloudDeleteKeepLate), findsOneWidget);
+    expect(page, findsNothing);
+  });
+
+  testAt('nothing is left to do for a closed vault with a copy', (
+    tester,
+  ) async {
+    cloud.add('Personal.kdbx', now);
+    await show(tester, open: 1);
+    await closePersonal(tester);
     expect(find.textContaining('The copy of “Personal”'), findsOneWidget);
     expect(find.text(loc.cloudDeleteSave('Personal')), findsNothing);
-    expect(find.text(loc.cloudDeleteOnlyThere('Personal')), findsNothing);
+    expect(
+      find.text(loc.cloudDeleteOnlyThere(thisDevice, 'Personal')),
+      findsNothing,
+    );
   });
 
   testAt('waits without the mailbox, and can be stopped', (tester) async {

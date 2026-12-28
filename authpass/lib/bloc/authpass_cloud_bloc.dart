@@ -1150,11 +1150,13 @@ class AuthPassCloudBloc with ChangeNotifier {
       case UserAccountDeletePostResponse200(:final body):
         _accountChanges++;
         if (!body.isClosed) {
-          await reloadAccount();
+          await _setWaiting(body, token);
           return null;
         }
         try {
-          await forgetLastEmail();
+          if (token != null && token == _storedToken) {
+            await forgetLastEmail();
+          }
           await _signOut(onlyKey: token?.authToken);
         } catch (error) {
           // The next request finds out that nobody is signed in.
@@ -1179,10 +1181,50 @@ class AuthPassCloudBloc with ChangeNotifier {
     }
   }
 
-  /// Stops [CloudAccount.deletion]. Returns the account after that.
+  /// Asks for the account, which has a deletion now. If that fails, the answer
+  /// says enough about it.
+  Future<void> _setWaiting(
+    AccountDeletionStarted started,
+    _StoredToken? token,
+  ) async {
+    try {
+      await reloadAccount();
+      return;
+    } catch (error) {
+      _logger.info('Unable to load the account. ${error.runtimeType}');
+    }
+    final account = _account;
+    if (account != null && token == _storedToken) {
+      _account = CloudAccount(
+        id: account.id,
+        addresses: account.addresses,
+        addressChange: account.addressChange,
+        deletion: AccountDeletion(
+          requestedAt: clock.now().toUtc(),
+          closesAt: started.closesAt,
+          system: AccountDeletionSystem.unknown,
+          isCurrentDevice: true,
+        ),
+      );
+      notifyListeners();
+    }
+  }
+
+  /// Stops [CloudAccount.deletion]. Returns the account after that. Throws a
+  /// [CloudAccountGoneException] and signs out if the server doesn't know this
+  /// device any more, probably because the account is closed already.
   Future<CloudAccount?> keepAccount() async {
     final client = await _getClient();
-    await client.userAccountDeleteCancelPost().requireSuccess();
+    final token = _storedToken;
+    try {
+      await client.userAccountDeleteCancelPost().requireSuccess();
+    } on UnexpectedResponseException catch (error) {
+      if (error.status != OpenApiHttpStatus.unauthorized) {
+        rethrow;
+      }
+      await _signOut(onlyKey: token?.authToken);
+      throw const CloudAccountGoneException();
+    }
     _accountChanges++;
     return await reloadAccount();
   }

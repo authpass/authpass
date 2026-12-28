@@ -189,6 +189,21 @@ try {
       const found = await evaluate(`(login => login && [login.step, newLoginOptions(login)])(inspectLogin())`);
       assert.deepEqual(found && [found[0], JSON.parse(found[1])], expected && ['new-login', expected], name);
     }
+    // The public pages to try AuthPass on. They lead to each other.
+    for (const [path, other, expected] of [
+      ['/autofill-test.html', '/autofill-test-sign-up.html', 'both'],
+      ['/autofill-test-sign-up.html', '/autofill-test.html', 'new-login'],
+    ]) {
+      await page('Page.navigate', { url: origin + path });
+      for (let i = 0; !await evaluate(`location.pathname === '${path}' && document.readyState === 'complete'`); i++) {
+        assert(i < 200, 'Missing page');
+        await delay(25);
+      }
+      assert(await evaluate(`!document.scripts.length && !document.querySelector('input[name]') &&
+        document.querySelector('meta[http-equiv]').content.includes("form-action 'none'") &&
+        [...document.links].map(it => it.href).join() === '${origin + other}'`), path);
+      assert.equal(await evaluate(source + '; inspectLogin().step'), expected, path);
+    }
     // Which one gets the login is up to the person, but a page with a login
     // form asks for one as before.
     for (const [name, fields, expected] of [

@@ -64,6 +64,8 @@ class _Server {
   /// Nothing is left of it.
   bool isErased = false;
 
+  bool userFails = false;
+
   /// Nobody could be warned about deleting it.
   bool deletionIsFull = false;
 
@@ -204,6 +206,8 @@ class _Server {
         }
       case '/user/account/delete/cancel':
         deletion = null;
+      case '/user' when userFails:
+        return http.Response('', 500);
       case '/user':
         final body = _user(key);
         await userDelay;
@@ -705,6 +709,38 @@ void main() {
           DateTime.utc(2026, 5, 7, 15),
         );
         expect((await bloc.keepAccount())!.deletion, isNull);
+      });
+    });
+
+    test(
+      'knows that it waits, also if the account can not be loaded',
+      () async {
+        await runSignedIn((bloc) async {
+          await bloc.loadAccount();
+          server.userFails = true;
+          expect(await bloc.deleteAccount(), isNull);
+          expect(
+            bloc.account!.deletion!.closesAt,
+            DateTime.utc(2026, 5, 7, 15),
+          );
+          // The server doesn't tell anything about a closed account.
+          now = DateTime.utc(2026, 5, 7, 15);
+          expect(bloc.account!.deletion, isNull);
+        });
+      },
+    );
+
+    test('signs out if it is too late to keep the account', () async {
+      await runSignedIn((bloc) async {
+        await bloc.deleteAccount();
+        server.ended[_alex] = false;
+        await expectLater(
+          bloc.keepAccount(),
+          throwsA(isA<CloudAccountGoneException>()),
+        );
+        expect(bloc.tokenStatus, TokenStatus.none);
+        // For taking it back.
+        expect(await bloc.loadLastEmail(), _alex);
       });
     });
 

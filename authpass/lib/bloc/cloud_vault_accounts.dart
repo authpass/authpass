@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
 import 'package:biometric_storage/biometric_storage.dart';
+import 'package:clock/clock.dart';
 import 'package:logging/logging.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:synchronized/synchronized.dart';
@@ -15,8 +16,8 @@ class CloudAccount {
     required this.id,
     required this.addresses,
     this.addressChange,
-    this.deletion,
-  });
+    AccountDeletion? deletion,
+  }) : _deletion = deletion;
 
   /// Stays the same if the address changes. Null if the server doesn't tell.
   final String? id;
@@ -27,8 +28,14 @@ class CloudAccount {
   /// The address which it gets after some days, unless somebody stops that.
   final EmailChange? addressChange;
 
-  /// It is closed after some days, unless somebody stops that.
-  final AccountDeletion? deletion;
+  final AccountDeletion? _deletion;
+
+  /// It is closed after some days, unless somebody stops that. Null once these
+  /// are over, as the server doesn't tell anything about a closed account.
+  AccountDeletion? get deletion => switch (_deletion) {
+    final deletion? when clock.now().isBefore(deletion.closesAt) => deletion,
+    _ => null,
+  };
 
   /// All [addresses], for showing them.
   String get email => addresses.join(', '); // NON-NLS

@@ -7,7 +7,6 @@ import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:flutter/services.dart';
-import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -259,7 +258,7 @@ class _QuestionState extends State<_Question> {
       for (final match in _request.matches) ...[
         _choice(
           AppIcons.user,
-          title: _username(match.$2.username, match.$1, loc),
+          title: WindowsPasskeys.nameOf(match.$1, _request.site),
           subtitle: context
               .read<KdbxBloc>()
               .fileForKdbxFile(match.$1.file)
@@ -270,18 +269,6 @@ class _QuestionState extends State<_Question> {
       ],
     ],
   ];
-
-  String _username(String username, KdbxEntry entry, AppLocalizations loc) =>
-      [
-            username,
-            OpenPasskeys.plain(entry, KdbxKeyCommon.USER_NAME),
-            OpenPasskeys.plain(entry, KdbxKeyCommon.TITLE),
-          ]
-          .map(OpenPasskeys.clean)
-          .firstWhere(
-            (text) => text.isNotEmpty,
-            orElse: () => _request.site,
-          );
 
   List<Widget> _vaults(AppLocalizations loc) => [
     if (_request.vaults.isEmpty) ...[
