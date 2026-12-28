@@ -221,6 +221,33 @@ void main() {
     expect(file.isDirty, isFalse);
   });
 
+  test('a temporary folder is gone once its file was used', () async {
+    late io.Directory folder;
+    final result = await FileSourceLocal.createFileInNewTempDirectory(
+      'copy.kdbx',
+      (file) async {
+        await file.writeAsString('synthetic');
+        folder = file.parent;
+        return 'written';
+      },
+    );
+
+    expect(result, 'written');
+    expect(folder.existsSync(), isFalse);
+  });
+
+  test('a temporary folder which is already gone is no error', () async {
+    final result = await FileSourceLocal.createFileInNewTempDirectory(
+      'copy.kdbx',
+      (file) async {
+        await file.parent.delete(recursive: true);
+        return 'written';
+      },
+    );
+
+    expect(result, 'written');
+  });
+
   group('the next save', () {
     late KdbxFile file;
 

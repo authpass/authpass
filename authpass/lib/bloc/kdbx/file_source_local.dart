@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -552,15 +551,12 @@ class FileSourceLocal extends FileSource {
     try {
       return await callback(tempFile);
     } finally {
-      unawaited(
-        tempDir.delete(recursive: true).catchError((
-          Object error,
-          StackTrace stackTrace,
-        ) {
-          _logger.warning('Error while deleting temp dir.', error, stackTrace);
-          throw error;
-        }),
-      );
+      try {
+        await tempDir.delete(recursive: true);
+      } on FileSystemException catch (error, stackTrace) {
+        // The file was used by now, so this is no reason to fail.
+        _logger.warning('Error while deleting temp dir.', error, stackTrace);
+      }
     }
   }
 
