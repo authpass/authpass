@@ -447,7 +447,8 @@ class Demo extends ChangeNotifier {
 
   void releaseSession() {
     busy = false;
-    if (_reloaded) {
+    // While a passkey is still being saved, the end of that decides.
+    if (_reloaded && !writing) {
       _reloaded = false;
       if (!locked && checkFiles()) {
         lock();
@@ -1104,7 +1105,7 @@ class Demo extends ChangeNotifier {
   PasskeyNotice? _passkeyNotice;
   NewPasskeyPrompt? _noticeOf;
 
-  /// It came while the next request was already waiting, which must not hide it.
+  /// Nobody could read it yet, so the next request must not hide it.
   bool _noticeIsNew = false;
 
   void tellPasskey(PasskeyNotice notice, NewPasskeyPrompt prompt) {
@@ -1114,7 +1115,7 @@ class Demo extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Another request arrived, which replaces the notice once it opens.
+  /// The settings with the notice were in front. The next request replaces it.
   void passkeyNoticeSeen() => _noticeIsNew = false;
 
   /// The website got the passkey of [prompt], maybe with a second try.

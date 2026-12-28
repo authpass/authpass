@@ -284,9 +284,6 @@ Future<void> handle(
         generation != demo.generation) {
       return;
     }
-    if (step != 'status') {
-      demo.passkeyNoticeSeen();
-    }
     // A passkey has a window for that, see [PasskeyPrompt.answer].
     if (step != 'status' &&
         !PasskeyPrompt.steps.contains(step) &&
