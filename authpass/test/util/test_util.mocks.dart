@@ -24,11 +24,11 @@ import 'package:authpass/bloc/kdbx_bloc.dart' as _i6;
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart'
     as _i25;
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart' as _i5;
-import 'package:authpass/cloud_storage/cloud_storage_provider.dart' as _i22;
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart' as _i20;
 import 'package:authpass/env/_base.dart' as _i2;
-import 'package:authpass/l10n-generated/app_localizations.dart' as _i20;
+import 'package:authpass/l10n-generated/app_localizations.dart' as _i21;
 import 'package:flutter/foundation.dart' as _i11;
-import 'package:flutter_async_utils/flutter_async_utils.dart' as _i21;
+import 'package:flutter_async_utils/flutter_async_utils.dart' as _i22;
 import 'package:kdbx/kdbx.dart' as _i9;
 import 'package:mockito/mockito.dart' as _i1;
 import 'package:rxdart/rxdart.dart' as _i10;
@@ -324,16 +324,18 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
           as _i15.Stream<void>);
 
   @override
-  _i11.ValueNotifier<Map<_i16.FileSourceCloudStorage, DateTime?>>
+  _i11.ValueNotifier<Map<_i16.FileSourceCloudStorage, _i6.OfflineCopy>>
   get offlineCopies =>
       (super.noSuchMethod(
             Invocation.getter(#offlineCopies),
             returnValue:
                 _FakeValueNotifier_10<
-                  Map<_i16.FileSourceCloudStorage, DateTime?>
+                  Map<_i16.FileSourceCloudStorage, _i6.OfflineCopy>
                 >(this, Invocation.getter(#offlineCopies)),
           )
-          as _i11.ValueNotifier<Map<_i16.FileSourceCloudStorage, DateTime?>>);
+          as _i11.ValueNotifier<
+            Map<_i16.FileSourceCloudStorage, _i6.OfflineCopy>
+          >);
 
   @override
   Iterable<_i6.KdbxOpenedFile> get openedWithQuickUnlock =>
@@ -641,18 +643,23 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
   );
 
   @override
-  _i15.Future<void> addOfflineCopy(_i13.FileSource? source) =>
+  _i15.Future<void> addOfflineCopy(
+    _i13.FileSource? source,
+    _i6.OfflineReason? reason,
+  ) =>
       (super.noSuchMethod(
-            Invocation.method(#addOfflineCopy, [source]),
+            Invocation.method(#addOfflineCopy, [source, reason]),
             returnValue: _i15.Future<void>.value(),
             returnValueForMissingStub: _i15.Future<void>.value(),
           )
           as _i15.Future<void>);
 
   @override
-  _i15.Future<_i6.OfflineLoadResult> loadOfflineCopies() =>
+  _i15.Future<_i6.OfflineLoadResult> loadOfflineCopies({
+    _i20.CloudStorageProvider? regained,
+  }) =>
       (super.noSuchMethod(
-            Invocation.method(#loadOfflineCopies, []),
+            Invocation.method(#loadOfflineCopies, [], {#regained: regained}),
             returnValue: _i15.Future<_i6.OfflineLoadResult>.value(
               _i6.OfflineLoadResult.done,
             ),
@@ -686,8 +693,8 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
 
   @override
   _i15.Future<int> reopenQuickUnlock(
-    _i20.AppLocalizations? loc, [
-    _i21.TaskProgress? progress,
+    _i21.AppLocalizations? loc, [
+    _i22.TaskProgress? progress,
   ]) =>
       (super.noSuchMethod(
             Invocation.method(#reopenQuickUnlock, [loc, progress]),
@@ -720,7 +727,7 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
     required String? password,
     required String? databaseName,
     bool? openAfterCreate = false,
-    _i22.CloudStorageSaveTarget? target,
+    _i20.CloudStorageSaveTarget? target,
     void Function(_i9.KdbxFile)? fill,
   }) =>
       (super.noSuchMethod(
@@ -1005,8 +1012,8 @@ class MockKdbxBloc extends _i1.Mock implements _i6.KdbxBloc {
   @override
   _i15.Future<_i6.KdbxOpenedFile> saveAsNewFile(
     _i6.KdbxOpenedFile? oldFile,
-    _i22.CloudStorageSelectorSaveResult? createFileInfo,
-    _i22.CloudStorageProvider? cs,
+    _i20.CloudStorageSelectorSaveResult? createFileInfo,
+    _i20.CloudStorageProvider? cs,
   ) =>
       (super.noSuchMethod(
             Invocation.method(#saveAsNewFile, [oldFile, createFileInfo, cs]),

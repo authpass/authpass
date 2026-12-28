@@ -1578,7 +1578,7 @@ class _PasswordListContentState extends State<PasswordListContent>
     // Whoever searches or went to a group wants to see what is there.
     final showSuggestions = !picking && !_isSearching && _place is AllEntries;
     final offlineCopies = _isReadOnly || _isSearching
-        ? const <FileSourceCloudStorage, DateTime?>{}
+        ? const <FileSourceCloudStorage, OfflineCopy>{}
         : _kdbxBloc.offlineCopies.value;
     // Otherwise it is beside the list.
     final setupCard = showSuggestions && widget.layout == MainLayout.phone
