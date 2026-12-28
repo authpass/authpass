@@ -13,6 +13,7 @@ import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx/tree_change.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
@@ -1200,15 +1201,14 @@ class _EntryDetailsState extends State<EntryDetails> {
       path.extension(fileName),
       bytes.lengthInBytes,
     );
-    try {
-      await attachmentProvider.attachFile(
+    await _withAttachment(
+      navigator,
+      () => attachmentProvider.attachFile(
         entry: entry,
         fileName: fileName,
         bytes: bytes,
-      );
-    } on StorageUnreachableException catch (e) {
-      await _showNoConnection(navigator, e);
-    }
+      ),
+    );
   }
 
   Future<OtpAuth?> _askForTotpSecret(BuildContext context) async {
@@ -1278,19 +1278,65 @@ class _EntryDetailsState extends State<EntryDetails> {
   }
 }
 
+/// Runs [action] with an attachment which can be in AuthPass Cloud. If that is
+/// not possible right now, says why and returns null. Asks for a missing
+/// sign-in and then tries again.
+///
 /// Takes the [navigator], as the form or the sheet can be closed by now.
-Future<void> _showNoConnection(
+Future<T?> _withAttachment<T>(
   NavigatorState navigator,
-  StorageUnreachableException error,
+  Future<T> Function() action,
 ) async {
-  if (!navigator.mounted) {
-    return;
+  var signedIn = false;
+  while (true) {
+    try {
+      return await action();
+    } on StorageUnreachableException catch (e) {
+      if (!navigator.mounted) {
+        return null;
+      }
+      final context = navigator.context;
+      await DialogUtils.showNoConnection(
+        context,
+        AppLocalizations.of(context).noConnectionText(e.storageName),
+      );
+      return null;
+    } on AttachmentUnavailableException catch (e) {
+      if (!navigator.mounted) {
+        return null;
+      }
+      final context = navigator.context;
+      final loc = AppLocalizations.of(context);
+      await DialogUtils.showSimpleAlertDialog(
+        context,
+        loc.attachmentUnavailableTitle,
+        switch (e.problem) {
+          AttachmentProblem.missing => loc.attachmentMissing,
+          AttachmentProblem.changed => loc.attachmentChanged,
+          AttachmentProblem.unknownFormat => loc.attachmentUnknownFormat,
+        },
+        routeAppend: 'attachmentUnavailable',
+      );
+      return null;
+    } on CloudSignInRequiredException {
+      if (signedIn) {
+        rethrow;
+      }
+      if (!navigator.mounted) {
+        return null;
+      }
+      final context = navigator.context;
+      final loc = AppLocalizations.of(context);
+      signedIn = await DialogUtils.signInToCloud(
+        context,
+        title: loc.attachmentSignInTitle,
+        content: loc.attachmentSignInBody,
+      );
+      if (!signedIn) {
+        return null;
+      }
+    }
   }
-  final context = navigator.context;
-  await DialogUtils.showNoConnection(
-    context,
-    AppLocalizations.of(context).noConnectionText(error.storageName),
-  );
 }
 
 /// An attachment in a list. Tapping it shows what can be done with it.
@@ -1339,17 +1385,13 @@ class AttachmentBottomSheet extends StatelessWidget {
   final KdbxEntry entry;
   final MapEntry<KdbxKey, KdbxBinary> attachment;
 
-  /// Returns null if there is no connection to load it, and says so.
+  /// Returns null if it can't be loaded, and says why.
   Future<Uint8List?> _read(BuildContext context) async {
     final kdbxBloc = context.read<KdbxBloc>();
-    final navigator = Navigator.of(context);
-    final provider = await kdbxBloc.attachmentProviderForFileSource(entry.file);
-    try {
-      return await provider.readAttachmentBytes(entry.file, attachment.value);
-    } on StorageUnreachableException catch (e) {
-      await _showNoConnection(navigator, e);
-      return null;
-    }
+    return await _withAttachment(
+      Navigator.of(context),
+      () => kdbxBloc.readAttachment(attachment.value),
+    );
   }
 
   @override
