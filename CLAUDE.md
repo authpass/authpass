@@ -137,6 +137,8 @@ A request which reads or writes a vault goes through `provider.reach` (`lib/util
 
 An attachment in AuthPass Cloud is only a reference with its key in the vault. Read every attachment with `KdbxBloc.readAttachment`, as the setting and the place of the vault only decide where new ones go. The server must not learn their names. Each save notes them in the custom data of the vault (`cloudAttachmentKeyPrefix`), so that they are still known after an attachment was removed.
 
+After opening and after each save, `KdbxBloc` tells AuthPass Cloud which attachments that version of the vault has (`VaultAttachments`), only by their ids. The server then knows what nobody needs any more, and never deletes the others. `CloudAttachmentsSettings` lists them. `CloudAttachment.combine` puts together what the server and the open vaults know: what an open vault uses always counts as in use.
+
 ### Analytics
 
 Native analytics use a small allowlist in `lib/bloc/analytics.dart`. Declare events on `AnalyticsEvents` and regenerate `analytics.g.dart`. Only reviewed events and fixed outcomes are sent to Matomo. Never forward the parameter map, raw routes or exception text. See [analytics](docs/analytics.md) for the release dimensions and test instructions.

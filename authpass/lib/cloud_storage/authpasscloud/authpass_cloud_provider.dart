@@ -10,7 +10,7 @@ import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
-import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/bloc/kdbx/vault_attachments.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/constants.dart';
@@ -360,7 +360,12 @@ class AuthPassCloudProvider extends CloudStorageProvider
 
     final response = await _requireSignIn(
       () => client
-          .filecloudAttachmentPost(encrypted, fileToken: fileToken)
+          .filecloudAttachmentPost(
+            encrypted,
+            fileToken: fileToken,
+            // Until [tellAttachments] knows of a saved version with it.
+            unsaved: true,
+          )
           .requireSuccess(),
     );
     _logger.fine('Successfully uploaded file.');
@@ -429,42 +434,73 @@ class AuthPassCloudProvider extends CloudStorageProvider
     return _gzipDecode(compressed);
   }
 
-  Future<void> openedFile(KdbxBloc bloc, KdbxOpenedFile openedFile) async {
-    final fileSource = openedFile.fileSource;
-    if (fileSource is! FileSourceCloudStorage) {
-      return;
-    }
-    final entity = CloudStorageEntity.fromSimpleFileInfo(fileSource.fileInfo);
-
-    final attachments = openedFile.kdbxFile.ctx.binariesIterable
-        .map((e) {
-          final info = bloc.attachmentInfo(e);
-          if (info == null) {
-            return null;
-          }
-          return info.attachmentId;
-        })
-        .nonNulls
-        .toList();
-    if (attachments.isNotEmpty) {
-      final client = await _client;
-      try {
-        await client
-            .filecloudAttachmentTouchPost(
-              AttachmentTouch(
-                file: FileId(fileToken: entity.id),
-                attachmentTokens: attachments,
-              ),
-            )
-            .requireSuccess();
-        _logger.info('Touched ${attachments.length} attachments.');
-      } catch (e, stackTrace) {
-        _logger.severe('Unable to touch attachments.', e, stackTrace);
-      }
-    } else {
-      _logger.info('No attachments.');
-    }
+  /// Tells which attachments [content] has, the version of a vault which was
+  /// just loaded or saved. Returns the ids of those which no longer exist.
+  Future<List<String>> tellAttachments(
+    FileSourceCloudStorage vault,
+    FileContent content,
+    VaultAttachments attachments,
+  ) async {
+    final client = await _client;
+    final result = await client
+        .filecloudAttachmentUsagePost(
+          AttachmentUsage(
+            file: FileId(fileToken: fileTokenOf(vault)),
+            versionToken: _FileMetadata.fromJson(
+              content.metadata!,
+            ).versionToken,
+            inUse: attachments.inUse.keys.toList(),
+            earlierVersions: attachments.earlier.keys.toList(),
+            remembered: attachments.remembered.keys.toList(),
+          ),
+        )
+        .requireSuccess();
+    return result.missingTokens;
   }
+
+  /// All attachments of the user. The names of vaults which others have shared
+  /// are only known for [fileTokens].
+  Future<List<AttachmentInfo>> listAttachments(
+    List<String> fileTokens,
+  ) async {
+    final client = await _client;
+    final result = await _requireSignIn(
+      () => client
+          .filecloudAttachmentListPost(
+            FilecloudAttachmentListPostSchema(fileTokens: fileTokens),
+          )
+          .requireSuccess(),
+    );
+    return result.attachments;
+  }
+
+  /// Returns those which are deleted. A vault can still need the others.
+  Future<Set<String>> deleteAttachments(Iterable<String> ids) async {
+    final client = await _client;
+    final result = await _requireSignIn(
+      () => client
+          .filecloudAttachmentDeletePost(
+            AttachmentTokens(attachmentTokens: ids.toList()),
+          )
+          .requireSuccess(),
+    );
+    return result.attachmentTokens.toSet();
+  }
+
+  /// Brings back what [deleteAttachments] has deleted.
+  Future<void> restoreAttachments(Iterable<String> ids) async {
+    final client = await _client;
+    await _requireSignIn(
+      () => client
+          .filecloudAttachmentRestorePost(
+            AttachmentTokens(attachmentTokens: ids.toList()),
+          )
+          .requireSuccess(),
+    );
+  }
+
+  static String fileTokenOf(FileSourceCloudStorage vault) =>
+      CloudStorageEntity.fromSimpleFileInfo(vault.fileInfo).id;
 
   Future<AuthPassCloudClient> get _client => _authPassCloudBloc.client;
 }
@@ -500,6 +536,26 @@ class AuthPassExternalAttachment {
   factory AuthPassExternalAttachment.fromJson(Map<String, dynamic> json) =>
       _$AuthPassExternalAttachmentFromJson(json);
   Map<String, dynamic> toJson() => _$AuthPassExternalAttachmentToJson(this);
+
+  /// Returns null if the content of the attachment is in the vault.
+  static AuthPassExternalAttachment? of(KdbxBinary binary) {
+    final bytes = binary.value;
+    final start = prefixIdentifierBytes.length;
+    if (bytes.length < start ||
+        !ByteUtils.eq(bytes.sublist(0, start), prefixIdentifierBytes)) {
+      return null;
+    }
+    try {
+      return AuthPassExternalAttachment.fromJson(
+        json.decode(utf8.decode(bytes.sublist(start))) as Map<String, dynamic>,
+      );
+    } catch (e) {
+      // Another file which only starts the same. Without the message, as it can
+      // quote the key.
+      _logger.warning('Not a valid cloud attachment. (${e.runtimeType})');
+      return null;
+    }
+  }
 
   @JsonKey(name: 'id')
   final String attachmentId;
