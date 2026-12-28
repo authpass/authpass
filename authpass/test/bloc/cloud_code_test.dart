@@ -56,6 +56,16 @@ class _Server {
   /// What the account has instead of the one of its key.
   String? address;
   Map<String, Object?>? change;
+  Map<String, Object?>? deletion;
+
+  /// Whether the account was deleted, and can still come back.
+  bool isDeleted = false;
+
+  /// Nothing is left of it.
+  bool isErased = false;
+
+  /// Nobody could be warned about deleting it.
+  bool deletionIsFull = false;
 
   /// The next answers about the account wait for this.
   Future<void>? userDelay;
@@ -65,6 +75,7 @@ class _Server {
       {'address': address ?? key, 'confirmedAt': '2026-01-01T00:00:00.000Z'},
     ],
     'emailChange': ?change,
+    'deletion': ?deletion,
   });
 
   static http.Response _json(Object data, [int status = 200]) => http.Response(
@@ -145,7 +156,54 @@ class _Server {
               : _refused('ended');
         }
         waiting.remove(body['secret']);
-        return _json({'authToken': signIn.email, 'isNewAccount': false});
+        return _json({
+          'authToken': signIn.email,
+          'isNewAccount': false,
+          if (isDeleted && body['asksAboutDeleted'] == true) ...{
+            'deletedAccount': {
+              'deletedAt': '2026-05-04T14:00:00.000Z',
+              'erasedAt': '2026-05-11T15:00:00.000Z',
+              'vaultCount': 2,
+              'mailboxCount': 1,
+            },
+          },
+        });
+      case '/user/account/restore' || '/user/account/erase' when isErased:
+        return http.Response('', 401);
+      case '/user/account/restore':
+        isDeleted = false;
+      case '/user/account/erase':
+        isErased = true;
+      case '/user/account/delete':
+        final body = json.decode(request.body) as Map<String, dynamic>;
+        switch (body['code']) {
+          case null when deletionIsFull:
+            return _json({'nextAt': '2026-05-04T18:00:00.000Z'}, 429);
+          case null:
+            deletion = {
+              'requestedAt': '2026-05-04T15:00:00.000Z',
+              'closesAt': '2026-05-07T15:00:00.000Z',
+              'system': 'macos',
+              'isCurrentDevice': true,
+            };
+            return _json({
+              'isClosed': false,
+              'closesAt': '2026-05-07T15:00:00.000Z',
+              'erasedAt': '2026-05-14T15:00:00.000Z',
+            });
+          case '482911':
+            isDeleted = true;
+            ended[key!] = false;
+            return _json({
+              'isClosed': true,
+              'closesAt': '2026-05-04T15:00:00.000Z',
+              'erasedAt': '2026-05-11T15:00:00.000Z',
+            });
+          case _:
+            return _refused('wrongCode', 3);
+        }
+      case '/user/account/delete/cancel':
+        deletion = null;
       case '/user':
         final body = _user(key);
         await userDelay;
@@ -601,6 +659,55 @@ void main() {
       });
     });
 
+    test('deletes the account, and forgets it here', () async {
+      await runSignedIn((bloc) async {
+        final sent = await bloc.sendAccountCode(
+          AccountCodeRequestPurpose.deleteAccount,
+        );
+        await expectLater(
+          bloc.deleteAccount(code: (sent: sent, code: '123456')),
+          throwsA(
+            isA<CloudAccountRefusedException>().having(
+              (error) => error.triesLeft,
+              'triesLeft',
+              3,
+            ),
+          ),
+        );
+        expect(bloc.tokenStatus, TokenStatus.confirmed);
+        expect(
+          await bloc.deleteAccount(code: (sent: sent, code: '482911')),
+          DateTime.utc(2026, 5, 11, 15),
+        );
+        expect(bloc.tokenStatus, TokenStatus.none);
+        expect(await bloc.loadLastEmail(), isNull);
+      });
+    });
+
+    test('deletes it later without a code, unless it is stopped', () async {
+      await runSignedIn((bloc) async {
+        server.deletionIsFull = true;
+        await expectLater(
+          bloc.deleteAccount(),
+          throwsA(
+            isA<EmailRefusedException>().having(
+              (error) => error.reason,
+              'reason',
+              EmailRefusal.tooMany,
+            ),
+          ),
+        );
+        server.deletionIsFull = false;
+        expect(await bloc.deleteAccount(), isNull);
+        expect(bloc.tokenStatus, TokenStatus.confirmed);
+        expect(
+          bloc.account!.deletion!.closesAt,
+          DateTime.utc(2026, 5, 7, 15),
+        );
+        expect((await bloc.keepAccount())!.deletion, isNull);
+      });
+    });
+
     test('an answer from before the change does not count', () async {
       await runSignedIn((bloc) async {
         final typed = await codes(bloc);
@@ -801,6 +908,59 @@ void main() {
         expect(server.to('/user/device/ended'), isEmpty);
       }, onLost: lock);
       expect(locked, 0);
+    });
+  });
+
+  group('a deleted account', () {
+    Future<void> signIn(
+      Future<void> Function(AuthPassCloudBloc, DeletedCloudAccount) body,
+    ) async {
+      server.isDeleted = true;
+      await run((bloc) async {
+        await bloc.authenticate(_alex);
+        final deleted = await bloc.signInWithCode('482911');
+        expect(deleted!.vaults, 2);
+        expect(deleted.mailAddresses, 1);
+        expect(deleted.erasedAt, DateTime.utc(2026, 5, 11, 15));
+        // Nobody is signed in before they decided.
+        expect(bloc.tokenStatus, TokenStatus.none);
+        await body(bloc, deleted);
+      });
+    }
+
+    test('can come back', () async {
+      await signIn((bloc, deleted) async {
+        await bloc.takeBack(deleted);
+        expect(bloc.tokenStatus, TokenStatus.confirmed);
+        expect(server.isDeleted, isFalse);
+        expect(
+          server.to('/user/account/restore').single.headers['authorization'],
+          endsWith(_alex),
+        );
+      });
+      await run((bloc) async {
+        expect(bloc.tokenStatus, TokenStatus.confirmed);
+      });
+    });
+
+    test('can be erased, once', () async {
+      await signIn((bloc, deleted) async {
+        await bloc.eraseDeleted(deleted);
+        expect(server.isErased, isTrue);
+        expect(bloc.tokenStatus, TokenStatus.none);
+        await expectLater(
+          bloc.takeBack(deleted),
+          throwsA(isA<CloudAccountGoneException>()),
+        );
+        expect(bloc.tokenStatus, TokenStatus.none);
+      });
+    });
+
+    test('nothing is stored while nobody decided', () async {
+      await signIn((bloc, deleted) async {});
+      await run((bloc) async {
+        expect(bloc.tokenStatus, TokenStatus.none);
+      });
     });
   });
 

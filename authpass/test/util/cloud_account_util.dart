@@ -8,11 +8,13 @@ import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/utils/path_util.dart';
 import 'package:authpass_cloud_shared/authpass_cloud_shared.dart';
 import 'package:clock/clock.dart';
 import 'package:openapi_base/openapi_base.dart' show ApiUuid;
 
 import 'main_app_util.dart';
+import 'offline_storage_util.dart';
 import 'test_util.dart';
 
 const fakeCloudEmail = 'alex@example.com';
@@ -42,6 +44,10 @@ class FakeCloudAccount extends FakeMailCloud {
 
   EmailChange? addressChange;
 
+  /// The address changes just before somebody stops it.
+  bool isTooLate = false;
+  AccountDeletion? deletion;
+
   @override
   CloudAccount? get account => switch (email) {
     final email? when _knowsEmail && tokenStatus == TokenStatus.confirmed =>
@@ -49,6 +55,7 @@ class FakeCloudAccount extends FakeMailCloud {
         id: null,
         addresses: [email],
         addressChange: addressChange,
+        deletion: deletion,
       ),
     _ => null,
   };
@@ -144,7 +151,51 @@ class FakeCloudAccount extends FakeMailCloud {
     if (changeError case final error?) {
       throw error;
     }
+    if (isTooLate) {
+      email = addressChange!.address;
+    }
     addressChange = null;
+    notifyListeners();
+    return account;
+  }
+
+  static AccountDeletion deletionAt(
+    DateTime requestedAt, {
+    bool isCurrentDevice = false,
+  }) => AccountDeletion(
+    requestedAt: requestedAt,
+    closesAt: requestedAt.add(const Duration(days: 3)),
+    system: AccountDeletionSystem.android,
+    isCurrentDevice: isCurrentDevice,
+  );
+
+  @override
+  Future<DateTime?> deleteAccount({TypedCloudCode? code}) async {
+    if (changeError case final error?) {
+      throw error;
+    }
+    if (code == null) {
+      deletion = deletionAt(clock.now(), isCurrentDevice: true);
+      notifyListeners();
+      return null;
+    }
+    if (code.code != FakeCloudAccount.code) {
+      throw const CloudAccountRefusedException(
+        CloudAccountRefusal.wrongCode,
+        triesLeft: 4,
+      );
+    }
+    lastEmail = null;
+    signedIn = false;
+    return clock.now().add(const Duration(days: 7));
+  }
+
+  @override
+  Future<CloudAccount?> keepAccount() async {
+    if (changeError case final error?) {
+      throw error;
+    }
+    deletion = null;
     notifyListeners();
     return account;
   }
@@ -165,7 +216,16 @@ class FakeCloudVaults extends AuthPassCloudProvider {
     authPassCloudBloc = account;
   }
 
+  @override
+  final PathUtil pathUtil = MemoryPaths();
+
   List<FileInfo> vaults = [];
+  List<AttachmentInfo> attachments = [];
+
+  @override
+  Future<List<AttachmentInfo>> listAttachments(
+    Iterable<String> tokens,
+  ) async => attachments;
   Object? error;
 
   /// The next answers wait for this.

@@ -8794,6 +8794,15 @@
       }
     }
   },
+  "cloudAddressTooLate": "It was too late. The address of your account is {address} now.",
+  "@cloudAddressTooLate": {
+    "description": "Message after the button cloudAddressKeep or cloudAccountStop, if the address changed just before that.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
   "cloudAddressKeepFailed": "That didn’t work, so the address still changes. Check your connection and try again.",
   "@cloudAddressKeepFailed": {
     "description": "Message after the button cloudAddressKeep or cloudAccountStop, if it failed."
@@ -8849,7 +8858,249 @@
   },
   "cloudAccountDeleteHow": "On a page in your browser",
   "@cloudAccountDeleteHow": {
-    "description": "Below cloudAccountDelete: a tap opens the page where the account can be deleted."
+    "description": "On the page cloudAccountDelete, button below cloudDeleteWithoutCode: opens a web page where the account can be deleted."
+  },
+  "cloudDeleteGoes": "This goes away",
+  "@cloudDeleteGoes": {
+    "description": "On the page cloudAccountDelete of the settings: above a list, for example of cloudDeleteVaults and cloudDeleteMail."
+  },
+  "cloudDeleteStays": "This stays",
+  "@cloudDeleteStays": {
+    "description": "On the page cloudAccountDelete of the settings: above a list of cloudDeleteCopy."
+  },
+  "cloudDeleteAccount": "Your account at AuthPass Cloud",
+  "@cloudDeleteAccount": {
+    "description": "On the page cloudAccountDelete of the settings: below cloudDeleteGoes, if there is nothing in the account."
+  },
+  "cloudDeleteVaults": "{count, plural, =1{1 vault in AuthPass Cloud, also for the people you share it with} other{{count} vaults in AuthPass Cloud, also for the people you share them with}}",
+  "@cloudDeleteVaults": {
+    "description": "On the page cloudAccountDelete of the settings: below cloudDeleteGoes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudDeleteAttachments": "{count, plural, =1{1 attachment in AuthPass Cloud. Save it somewhere else if you need it.} other{{count} attachments in AuthPass Cloud. Save those you need somewhere else.}}",
+  "@cloudDeleteAttachments": {
+    "description": "On the page cloudAccountDelete of the settings: below cloudDeleteGoes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudDeleteMail": "{count, plural, =1{1 mail address and its mail} other{{count} mail addresses and their mail}}",
+  "@cloudDeleteMail": {
+    "description": "On the page cloudAccountDelete of the settings: below cloudDeleteGoes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudDeleteLogins": "{count, plural, =1{1 of your logins uses a mail address which goes away. Change it first.} other{{count} of your logins use a mail address which goes away. Change those first.}}",
+  "@cloudDeleteLogins": {
+    "description": "On the page cloudAccountDelete of the settings: below cloudDeleteMail.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudDeleteCopy": "The copy of “{name}” on this {device, select, phone{phone} other{computer}}. It still opens.",
+  "@cloudDeleteCopy": {
+    "description": "On the page cloudAccountDelete of the settings: below cloudDeleteStays. The name is the one of a vault.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "device": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleteOnlyThere": "“{name}” is only in AuthPass Cloud",
+  "@cloudDeleteOnlyThere": {
+    "description": "On the page cloudAccountDelete of the settings: entry for a vault without a copy on this device. A tap opens the vault.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleteOpenIt": "To keep it, open it first.",
+  "@cloudDeleteOpenIt": {
+    "description": "On the page cloudAccountDelete of the settings: below cloudDeleteOnlyThere."
+  },
+  "cloudDeleteSave": "Save “{name}” somewhere else",
+  "@cloudDeleteSave": {
+    "description": "On the page cloudAccountDelete of the settings: entry for a vault which is open. A tap leads to choosing a place.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleteSaveWhy": "Otherwise you can’t save changes to it any more.",
+  "@cloudDeleteSaveWhy": {
+    "description": "On the page cloudAccountDelete of the settings: below cloudDeleteSave."
+  },
+  "cloudDeleteSendText": "AuthPass sends a code to {address}, to be sure that it is you.",
+  "@cloudDeleteSendText": {
+    "description": "On the page cloudAccountDelete of the settings: above the button cloudDeleteSend.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleteSend": "Send the code",
+  "@cloudDeleteSend": {
+    "description": "On the page cloudAccountDelete of the settings: button which sends the email."
+  },
+  "cloudDeleteAgain": "For 7 days after that you can sign in and take it back. All your devices are signed out.",
+  "@cloudDeleteAgain": {
+    "description": "On the page cloudAccountDelete of the settings: last text, below the main button cloudAccountDelete."
+  },
+  "cloudDeleteCanOpen": "I can open my email",
+  "@cloudDeleteCanOpen": {
+    "description": "On the page cloudAccountDelete of the settings: button which takes back cloudCodeNoEmail."
+  },
+  "cloudDeleteWithout": "Then AuthPass waits for 3 days. We write to {address}, and until then it can be stopped from there and from each of your devices. After that you can’t take it back without that email.",
+  "@cloudDeleteWithout": {
+    "description": "On the page cloudAccountDelete of the settings: after the button cloudCodeNoEmail.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleteWithoutCode": "This device can’t do that without the code from the email, as it signed in with an old link.",
+  "@cloudDeleteWithoutCode": {
+    "description": "On the page cloudAccountDelete of the settings: in place of cloudDeleteWithout, on a device which signed in with an old version of AuthPass."
+  },
+  "cloudDeleteLater": "Delete it in 3 days",
+  "@cloudDeleteLater": {
+    "description": "On the page cloudAccountDelete of the settings: main button after cloudCodeNoEmail."
+  },
+  "cloudDeletedTitle": "Your account is deleted",
+  "@cloudDeletedTitle": {
+    "description": "Title in place of the page cloudAccountDelete, after that worked."
+  },
+  "cloudDeletedText": "On {date} it is erased. Before that day you can sign in and take it back.",
+  "@cloudDeletedText": {
+    "description": "Below cloudDeletedTitle. The date is for example “Sun, Jan 3”.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleteWaits": "The account closes on {date}",
+  "@cloudDeleteWaits": {
+    "description": "Title on the page cloudAccountDelete, and below the entry which leads there, while the deletion waits. The date is for example “Wed, Dec 30”.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleteWaitsWhy": "You couldn’t open your email, so AuthPass waits for 3 days. We wrote to {address}.",
+  "@cloudDeleteWaitsWhy": {
+    "description": "Below cloudDeleteWaits, on the device where somebody asked for it.",
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudDeleteWaitsAfter": "After that you can’t take it back without that email.",
+  "@cloudDeleteWaitsAfter": {
+    "description": "After cloudAccountWaitsStop, below cloudDeleteWaits."
+  },
+  "cloudDeleteKeep": "Keep the account",
+  "@cloudDeleteKeep": {
+    "description": "Button below cloudDeleteWaits."
+  },
+  "cloudDeleteKept": "Your account stays.",
+  "@cloudDeleteKept": {
+    "description": "Message after the button cloudDeleteKeep or cloudAccountStop."
+  },
+  "cloudDeleteKeepFailed": "That didn’t work, so the account still closes. Check your connection and try again.",
+  "@cloudDeleteKeepFailed": {
+    "description": "Message after the button cloudDeleteKeep or cloudAccountStop, if it failed."
+  },
+  "cloudDeleteNotice": "Your AuthPass Cloud account closes on {date}, with its vaults and mail addresses.",
+  "@cloudDeleteNotice": {
+    "description": "Note above the logins, at the start of the page with all entries. cloudAccountAskedOn or cloudAccountAskedHere comes after it.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudBackTitle": "This account is deleted",
+  "@cloudBackTitle": {
+    "description": "Page after signing in to an account which was deleted: title."
+  },
+  "cloudBackGoneTitle": "Something changed meanwhile",
+  "@cloudBackGoneTitle": {
+    "description": "Page after signing in to an account which was deleted: title, above cloudBackGone."
+  },
+  "cloudBackText": "On {date} it is erased. Before that day you can have it back.",
+  "@cloudBackText": {
+    "description": "Page after signing in to an account which was deleted: below the title. The date is for example “Sun, Jan 3”.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudBackVaults": "{count, plural, =1{1 vault} other{{count} vaults}}",
+  "@cloudBackVaults": {
+    "description": "Page after signing in to an account which was deleted: what is still in the account.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cloudBackTake": "Take it back",
+  "@cloudBackTake": {
+    "description": "Page after signing in to an account which was deleted: main button."
+  },
+  "cloudBackLeave": "Leave it deleted",
+  "@cloudBackLeave": {
+    "description": "Page after signing in to an account which was deleted: button which closes the page."
+  },
+  "cloudBackErase": "Erase it now",
+  "@cloudBackErase": {
+    "description": "Page after signing in to an account which was deleted: button for somebody who doesn’t want to wait. Asks with cloudBackEraseTitle."
+  },
+  "cloudBackEraseTitle": "Erase the account for good?",
+  "@cloudBackEraseTitle": {
+    "description": "Title of a question after the button cloudBackErase."
+  },
+  "cloudBackEraseText": "Nobody can bring back its vaults and mail addresses then.",
+  "@cloudBackEraseText": {
+    "description": "Below cloudBackEraseTitle."
+  },
+  "cloudBackErased": "The account is erased",
+  "@cloudBackErased": {
+    "description": "Title of the page after cloudBackErase."
+  },
+  "cloudBackErasedText": "You can start again with the same address.",
+  "@cloudBackErasedText": {
+    "description": "Below cloudBackErased."
+  },
+  "cloudBackStart": "Start again",
+  "@cloudBackStart": {
+    "description": "Button below cloudBackErasedText and cloudBackGone. Leads to signing in."
+  },
+  "cloudBackGone": "This account isn’t deleted any more, or it was erased already. Sign in again to see which.",
+  "@cloudBackGone": {
+    "description": "Page after signing in to an account which was deleted: text in place of cloudBackText, if a button didn’t work because something changed meanwhile."
   },
   "placeSaving": "Your vault is on its way",
   "@placeSaving": {

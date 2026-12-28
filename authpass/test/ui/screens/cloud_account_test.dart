@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/authpass_cloud_bloc.dart';
@@ -13,7 +14,6 @@ import 'package:authpass/ui/screens/preferences.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/screens/settings/cloud_account_settings.dart';
 import 'package:clock/clock.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
@@ -287,33 +287,6 @@ void main() {
     expect(account.tokenStatus, TokenStatus.none);
     expect(account.lastEmail, fakeCloudEmail);
     expect(find.text(loc.cloudAccountEnded), findsOneWidget);
-  });
-
-  testAt('deleting leads right to the web page', (tester) async {
-    account.lastEmail = fakeCloudEmail;
-    const launcher = MethodChannel('plugins.flutter.io/url_launcher');
-    final messenger = tester.binding.defaultBinaryMessenger;
-    final opened = <Object?>[];
-    messenger.setMockMethodCallHandler(launcher, (call) async {
-      if (call.method == 'launch') {
-        opened.add((call.arguments as Map)['url']);
-      }
-      return true;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(launcher, null));
-    await show(tester);
-    await tap(tester, find.text(cloudName));
-    await tap(tester, find.text(loc.cloudAccountDelete));
-    expect(opened, ['https://cloud.example.com/user/delete']);
-
-    // Back from there, it is gone, and nobody signs in to it again.
-    expect(account.lastEmail, fakeCloudEmail);
-    cloud.error = CloudSignInRequiredException();
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pumpAndSettle();
-    expect(account.tokenStatus, TokenStatus.none);
-    expect(account.lastEmail, isNull);
   });
 
   testAt('is not there without AuthPass Cloud', (tester) async {

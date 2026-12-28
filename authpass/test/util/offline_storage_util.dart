@@ -18,7 +18,8 @@ import 'package:kdbx/kdbx.dart';
 import 'kdbx4_upgrade_util.dart';
 import 'setup_util.dart';
 
-class _Paths extends Fake implements PathUtil {
+/// Without files of the system, which never answer in a widget test.
+class MemoryPaths extends Fake implements PathUtil {
   final _files = MemoryFileSystem();
 
   @override
@@ -130,7 +131,7 @@ class OfflineStorage extends Fake implements CloudStorageProvider {
   FileSourceIcon get displayIcon => FileSourceIcon.webDav;
 
   @override
-  final PathUtil pathUtil = _Paths();
+  final PathUtil pathUtil = MemoryPaths();
 
   @override
   Object? signInMarker = Object();

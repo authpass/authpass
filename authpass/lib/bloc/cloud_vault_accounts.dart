@@ -15,6 +15,7 @@ class CloudAccount {
     required this.id,
     required this.addresses,
     this.addressChange,
+    this.deletion,
   });
 
   /// Stays the same if the address changes. Null if the server doesn't tell.
@@ -25,6 +26,9 @@ class CloudAccount {
 
   /// The address which it gets after some days, unless somebody stops that.
   final EmailChange? addressChange;
+
+  /// It is closed after some days, unless somebody stops that.
+  final AccountDeletion? deletion;
 
   /// All [addresses], for showing them.
   String get email => addresses.join(', '); // NON-NLS

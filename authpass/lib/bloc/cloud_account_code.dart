@@ -18,6 +18,43 @@ class CloudAccountCode {
   bool get hasRunOut => !clock.now().isBefore(expiresAt);
 }
 
+/// Somebody signed in to an account which was deleted. It is still there for some
+/// days, and only comes back if they want that.
+class DeletedCloudAccount {
+  const DeletedCloudAccount({
+    required this.key,
+    required this.signedInAt,
+    required this.email,
+    required this.erasedAt,
+    required this.vaults,
+    required this.mailAddresses,
+  });
+
+  /// Only good for deciding about the account. Must never be logged.
+  final String key;
+
+  /// When the email for signing in was sent.
+  final DateTime signedInAt;
+
+  /// Personal data, must never be logged.
+  final String? email;
+
+  /// Nothing is left of it after that.
+  final DateTime erasedAt;
+  final int vaults;
+  final int mailAddresses;
+}
+
+/// A deleted account can't be taken back or erased any more, as that happened
+/// already.
+class CloudAccountGoneException implements Exception {
+  const CloudAccountGoneException();
+
+  @NonNls
+  @override
+  String toString() => 'CloudAccountGoneException{}';
+}
+
 /// What somebody typed, and the request it belongs to.
 typedef TypedCloudCode = ({CloudAccountCode sent, String code});
 

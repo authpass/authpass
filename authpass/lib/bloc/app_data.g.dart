@@ -621,6 +621,14 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
           serializers.serialize(value, specifiedType: const FullType(DateTime)),
         );
     }
+    value = object.accountDeletionSeenAt;
+    if (value != null) {
+      result
+        ..add('accountDeletionSeenAt')
+        ..add(
+          serializers.serialize(value, specifiedType: const FullType(DateTime)),
+        );
+    }
     value = object.dismissedOwnMailAddress;
     if (value != null) {
       result
@@ -833,6 +841,14 @@ class _$AppDataSerializer implements StructuredSerializer<AppData> {
           break;
         case 'accountChangeSeenAt':
           result.accountChangeSeenAt =
+              serializers.deserialize(
+                    value,
+                    specifiedType: const FullType(DateTime),
+                  )
+                  as DateTime?;
+          break;
+        case 'accountDeletionSeenAt':
+          result.accountDeletionSeenAt =
               serializers.deserialize(
                     value,
                     specifiedType: const FullType(DateTime),
@@ -1495,6 +1511,8 @@ class _$AppData extends AppData {
   @override
   final DateTime? accountChangeSeenAt;
   @override
+  final DateTime? accountDeletionSeenAt;
+  @override
   final bool? dismissedOwnMailAddress;
   @override
   final double? themeVisualDensity;
@@ -1537,6 +1555,7 @@ class _$AppData extends AppData {
     this.dismissedPasskeySuggestion,
     this.dismissedSaveLogins,
     this.accountChangeSeenAt,
+    this.accountDeletionSeenAt,
     this.dismissedOwnMailAddress,
     this.themeVisualDensity,
     this.themeFontSizeFactor,
@@ -1575,6 +1594,7 @@ class _$AppData extends AppData {
         dismissedPasskeySuggestion == other.dismissedPasskeySuggestion &&
         dismissedSaveLogins == other.dismissedSaveLogins &&
         accountChangeSeenAt == other.accountChangeSeenAt &&
+        accountDeletionSeenAt == other.accountDeletionSeenAt &&
         dismissedOwnMailAddress == other.dismissedOwnMailAddress &&
         themeVisualDensity == other.themeVisualDensity &&
         themeFontSizeFactor == other.themeFontSizeFactor &&
@@ -1605,6 +1625,7 @@ class _$AppData extends AppData {
     _$hash = $jc(_$hash, dismissedPasskeySuggestion.hashCode);
     _$hash = $jc(_$hash, dismissedSaveLogins.hashCode);
     _$hash = $jc(_$hash, accountChangeSeenAt.hashCode);
+    _$hash = $jc(_$hash, accountDeletionSeenAt.hashCode);
     _$hash = $jc(_$hash, dismissedOwnMailAddress.hashCode);
     _$hash = $jc(_$hash, themeVisualDensity.hashCode);
     _$hash = $jc(_$hash, themeFontSizeFactor.hashCode);
@@ -1640,6 +1661,7 @@ class _$AppData extends AppData {
           ..add('dismissedPasskeySuggestion', dismissedPasskeySuggestion)
           ..add('dismissedSaveLogins', dismissedSaveLogins)
           ..add('accountChangeSeenAt', accountChangeSeenAt)
+          ..add('accountDeletionSeenAt', accountDeletionSeenAt)
           ..add('dismissedOwnMailAddress', dismissedOwnMailAddress)
           ..add('themeVisualDensity', themeVisualDensity)
           ..add('themeFontSizeFactor', themeFontSizeFactor)
@@ -1724,6 +1746,11 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
   set accountChangeSeenAt(DateTime? accountChangeSeenAt) =>
       _$this._accountChangeSeenAt = accountChangeSeenAt;
 
+  DateTime? _accountDeletionSeenAt;
+  DateTime? get accountDeletionSeenAt => _$this._accountDeletionSeenAt;
+  set accountDeletionSeenAt(DateTime? accountDeletionSeenAt) =>
+      _$this._accountDeletionSeenAt = accountDeletionSeenAt;
+
   bool? _dismissedOwnMailAddress;
   bool? get dismissedOwnMailAddress => _$this._dismissedOwnMailAddress;
   set dismissedOwnMailAddress(bool? dismissedOwnMailAddress) =>
@@ -1806,6 +1833,7 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
       _dismissedPasskeySuggestion = $v.dismissedPasskeySuggestion;
       _dismissedSaveLogins = $v.dismissedSaveLogins;
       _accountChangeSeenAt = $v.accountChangeSeenAt;
+      _accountDeletionSeenAt = $v.accountDeletionSeenAt;
       _dismissedOwnMailAddress = $v.dismissedOwnMailAddress;
       _themeVisualDensity = $v.themeVisualDensity;
       _themeFontSizeFactor = $v.themeFontSizeFactor;
@@ -1856,6 +1884,7 @@ class AppDataBuilder implements Builder<AppData, AppDataBuilder> {
             dismissedPasskeySuggestion: dismissedPasskeySuggestion,
             dismissedSaveLogins: dismissedSaveLogins,
             accountChangeSeenAt: accountChangeSeenAt,
+            accountDeletionSeenAt: accountDeletionSeenAt,
             dismissedOwnMailAddress: dismissedOwnMailAddress,
             themeVisualDensity: themeVisualDensity,
             themeFontSizeFactor: themeFontSizeFactor,

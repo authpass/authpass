@@ -790,8 +790,10 @@ class AuthPassCloudBloc with ChangeNotifier {
   }
 
   /// Signs in with the [code] from the last email. Throws a
-  /// [CloudCodeRefusedException] if AuthPass Cloud doesn't take it.
-  Future<void> signInWithCode(String code) async {
+  /// [CloudCodeRefusedException] if AuthPass Cloud doesn't take it. If the
+  /// account was deleted, nobody is signed in yet, and it returns what is left
+  /// of it, see [takeBack] and [eraseDeleted].
+  Future<DeletedCloudAccount?> signInWithCode(String code) async {
     await _loadToken();
     final waiting = _codes.waiting;
     if (waiting == null) {
@@ -799,7 +801,7 @@ class AuthPassCloudBloc with ChangeNotifier {
     }
     final client = await _createClient();
     final response = await client.userSigninCodePost(
-      SignInCode(secret: waiting.secret, code: code),
+      SignInCode(secret: waiting.secret, code: code, asksAboutDeleted: true),
     );
     switch (response) {
       case UserSigninCodePostResponse200(:final body):
@@ -809,6 +811,17 @@ class AuthPassCloudBloc with ChangeNotifier {
           // See [tokenCreatedAt].
           createdAt: waiting.sentAt,
         );
+        final deleted = switch (body.deletedAccount) {
+          final account? => DeletedCloudAccount(
+            key: body.authToken,
+            signedInAt: waiting.sentAt,
+            email: waiting.email,
+            erasedAt: account.erasedAt,
+            vaults: account.vaultCount,
+            mailAddresses: account.mailboxCount,
+          ),
+          null => null,
+        };
         await _tokenLock.synchronized(() async {
           if (_codes.waiting?.linkId != waiting.linkId) {
             // Somebody gave it up meanwhile.
@@ -816,8 +829,14 @@ class AuthPassCloudBloc with ChangeNotifier {
             throw const CloudCodeRefusedException(CloudCodeRefusal.ended);
           }
           await _codes.use(waiting);
-          await _signedIn(token, waiting.email);
+          if (deleted == null) {
+            await _signedIn(token, waiting.email);
+          } else {
+            // Nobody waits for the code any more.
+            notifyListeners();
+          }
         });
+        return deleted;
       case UserSigninCodePostResponse403(:final body):
         final reason = switch (body.reason) {
           SignInRefusedReason.wrongCode => CloudCodeRefusal.wrong,
@@ -829,6 +848,36 @@ class AuthPassCloudBloc with ChangeNotifier {
           notifyListeners();
         }
         throw CloudCodeRefusedException(reason, triesLeft: body.triesLeft);
+    }
+  }
+
+  /// Takes a deleted account back, and signs in to it. Whoever is signed in stays
+  /// so until then. Throws a [CloudAccountGoneException] if it is too late.
+  Future<void> takeBack(DeletedCloudAccount account) async {
+    final client = await _clientWithKey(account.key);
+    _requireThere(await client.userAccountRestorePost());
+    await _tokenLock.synchronized(
+      () => _signedIn(
+        _StoredToken(
+          authToken: account.key,
+          isConfirmed: true,
+          createdAt: account.signedInAt,
+        ),
+        account.email,
+      ),
+    );
+  }
+
+  /// Erases a deleted account for good, so that its address can start anew.
+  /// Throws a [CloudAccountGoneException] if there is nothing to erase.
+  Future<void> eraseDeleted(DeletedCloudAccount account) async {
+    final client = await _clientWithKey(account.key);
+    _requireThere(await client.userAccountErasePost());
+  }
+
+  static void _requireThere(OpenApiResponse response) {
+    if (response.status == OpenApiHttpStatus.unauthorized) {
+      throw const CloudAccountGoneException();
     }
   }
 
@@ -961,6 +1010,7 @@ class AuthPassCloudBloc with ChangeNotifier {
         for (final email in user.emails) ...[email.address],
       ],
       addressChange: user.emailChange,
+      deletion: user.deletion,
     );
     final email = account.addresses.first;
     unawaited(_rememberEmail(email));
@@ -1079,6 +1129,60 @@ class AuthPassCloudBloc with ChangeNotifier {
   Future<CloudAccount?> keepAddress() async {
     final client = await _getClient();
     await client.userEmailChangeCancelPost().requireSuccess();
+    _accountChanges++;
+    return await reloadAccount();
+  }
+
+  /// Deletes the account with a [code] from [sendAccountCode]. Every device is
+  /// signed out then, this one too. Until the time it returns, whoever signs in
+  /// can take the account back.
+  ///
+  /// Without the code it returns null and waits for some days first, see
+  /// [CloudAccount.deletion]. Throws a [CloudAccountRefusedException] or an
+  /// [EmailRefusedException] if AuthPass Cloud doesn't do it.
+  Future<DateTime?> deleteAccount({TypedCloudCode? code}) async {
+    final client = await _getClient();
+    final token = _storedToken;
+    final response = await client.userAccountDeletePost(
+      AccountDeletionRequest(secret: code?.sent.secret, code: code?.code),
+    );
+    switch (response) {
+      case UserAccountDeletePostResponse200(:final body):
+        _accountChanges++;
+        if (!body.isClosed) {
+          await reloadAccount();
+          return null;
+        }
+        try {
+          await forgetLastEmail();
+          await _signOut(onlyKey: token?.authToken);
+        } catch (error) {
+          // The next request finds out that nobody is signed in.
+          _logger.warning('Unable to forget the sign-in. ${error.runtimeType}');
+        }
+        return body.erasedAt;
+      case UserAccountDeletePostResponse403(:final body):
+        throw CloudAccountRefusedException(
+          switch (body.reason) {
+            AccountDeletionRefusedReason.wrongCode =>
+              CloudAccountRefusal.wrongCode,
+            AccountDeletionRefusedReason.expired => CloudAccountRefusal.expired,
+            AccountDeletionRefusedReason.ended => CloudAccountRefusal.ended,
+            AccountDeletionRefusedReason.deviceWithoutCode =>
+              CloudAccountRefusal.deviceWithoutCode,
+          },
+          isCurrentAddress: true,
+          triesLeft: body.triesLeft,
+        );
+      case UserAccountDeletePostResponse429(:final body):
+        throw EmailRefusedException(EmailRefusal.tooMany, nextAt: body.nextAt);
+    }
+  }
+
+  /// Stops [CloudAccount.deletion]. Returns the account after that.
+  Future<CloudAccount?> keepAccount() async {
+    final client = await _getClient();
+    await client.userAccountDeleteCancelPost().requireSuccess();
     _accountChanges++;
     return await reloadAccount();
   }

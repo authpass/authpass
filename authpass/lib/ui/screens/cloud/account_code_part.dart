@@ -46,6 +46,9 @@ class AccountCodeInput {
     final before = sent;
     try {
       final code = await send(before).timeout(_timeout);
+      if (_isDisposed) {
+        return;
+      }
       if (code.secret != before?.secret) {
         text.clear();
       }
@@ -60,7 +63,23 @@ class AccountCodeInput {
 
   static const _timeout = Duration(seconds: 30);
 
+  /// AuthPass Cloud didn't take the code. Another try replaces it.
+  void refuse(CloudAccountRefusedException error) {
+    refused = error;
+    wasSentAgain = false;
+    if (!_hasEnded) {
+      text.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: text.text.length,
+      );
+      focus.requestFocus();
+    }
+  }
+
+  bool _isDisposed = false;
+
   void dispose() {
+    _isDisposed = true;
     text.dispose();
     focus.dispose();
   }
@@ -114,9 +133,13 @@ class AccountCodePart extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          loc.cloudAccountCodeFrom(address),
-          style: theme.textTheme.titleSmall,
+        ExcludeSemantics(
+          // The field says it, too.
+          excluding: sent != null && !input._hasEnded,
+          child: Text(
+            loc.cloudAccountCodeFrom(address),
+            style: theme.textTheme.titleSmall,
+          ),
         ),
         const SizedBox(height: 8),
         if (sent != null && !input._hasEnded) ...[
