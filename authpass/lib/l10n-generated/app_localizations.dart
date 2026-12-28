@@ -2701,11 +2701,41 @@ abstract class AppLocalizations {
   /// **'This login is already saved.'**
   String get saveLoginSame;
 
-  /// Android window when somebody wants to save a login, and the vault has the same account with a different password.
+  /// Android window when somebody wants to save a login, and the vault has the same account with a different password. Below are the title, username and vault of that entry, and the button saveLoginUpdate.
   ///
   /// In en, this message translates to:
   /// **'This account is already saved with another password.'**
   String get saveLoginKnown;
+
+  /// Like saveLoginKnown, but the vaults have several entries for this account. Each is listed below with its own button saveLoginUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is saved more than once, with other passwords. Which one do you want to update?'**
+  String get saveLoginKnownSeveral;
+
+  /// Button in the Android window that saves a login. It replaces the password of the entry shown above.
+  ///
+  /// In en, this message translates to:
+  /// **'Update password'**
+  String get saveLoginUpdate;
+
+  /// Android window after somebody saved a login or updated its password, and then took that back.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone'**
+  String get saveLoginUndone;
+
+  /// Android window after a login was saved, when taking that back failed. It can have worked although an error was reported. Below are the title, username and vault of the login.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t undo this. Check this login in your vault.'**
+  String get saveLoginUndoFailed;
+
+  /// Like saveLoginUndoFailed, if somebody changed the login after it was saved, for example on another device.
+  ///
+  /// In en, this message translates to:
+  /// **'This login was changed meanwhile, so AuthPass left it as it is.'**
+  String get saveLoginUndoChanged;
 
   /// Android window above a field for the username. The login is saved without it if the user chooses saveLoginWithout.
   ///

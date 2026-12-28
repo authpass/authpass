@@ -2,6 +2,7 @@ import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/autofill/login_writer.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:kdbx/kdbx.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 /// Answers the native window that saves a login which somebody typed into an app
@@ -9,7 +10,8 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 /// into the open vaults and writes them.
 ///
 /// Every answer has the texts for the window, in the language of the user, and a
-/// fixed outcome. Never anything of an entry or an exception.
+/// fixed outcome. Never anything of an exception. Only the question about a known
+/// account has something of an entry: its title and username, never a password.
 class AndroidLoginSaves {
   AndroidLoginSaves(this._bloc, {this.loadFirst = false});
 
@@ -19,6 +21,11 @@ class AndroidLoginSaves {
   /// this device, so nothing may be decided before the current version is here.
   final bool loadFirst;
 
+  /// The last one for each login, by the random id of the save. It knows the
+  /// entries which the window shows, and what Undo needs. If it is gone, the user
+  /// is asked again, and nothing can be undone.
+  final _writers = <String, LoginWriter>{};
+
   @NonNls
   Future<Map<String, Object>> handle(
     String method,
@@ -26,27 +33,51 @@ class AndroidLoginSaves {
     AppLocalizations loc,
   ) async {
     try {
-      final writer = LoginWriter(_bloc);
+      final id = args['save'] as String?;
+      final last = const {'loginUpdate', 'loginUndo'}.contains(method)
+          ? _writers.remove(id)
+          : null;
+      final writer = last ?? LoginWriter(_bloc);
       final answer = switch (method) {
         'loginCheck' => await _check(
           writer,
           _typed(args),
           loc,
           args['vault'] as String?,
+          load: loadFirst || args['load'] == true,
         ),
         'loginSave' => _answer(
           await writer.save(_typed(args), vault: args['vault'] as String),
           loc,
         ),
+        'loginUpdate' => _answer(
+          await writer.update(_typed(args), handle: args['handle'] as String),
+          loc,
+        ),
+        'loginUndo' => _undone(await writer.undo(), loc),
         // Only the texts, when the native side already knows what is wrong.
         _ => const <String, Object>{},
       };
+      final outcome = answer['outcome'];
+      if (id != null &&
+          (outcome == 'known' ||
+              outcome == 'saved' ||
+              last != null && outcome == 'failed')) {
+        _writers[id] = writer;
+      }
       return {...answer, 'texts': texts(loc)};
     } catch (_) {
       // The exception can contain the login.
       return {..._failed(SavedEntryProblem.failed, loc), 'texts': texts(loc)};
     }
   }
+
+  /// The window for a save closed. Without an [id], all vaults did.
+  void forget([String? id]) =>
+      id == null ? _writers.clear() : _writers.remove(id);
+
+  /// What the save with this [id] has stored, if its vault is still open.
+  KdbxEntry? savedEntry(String? id) => _writers[id]?.savedEntry;
 
   @NonNls
   static TypedLogin _typed(Map<String, dynamic> args) => TypedLogin(
@@ -60,9 +91,10 @@ class AndroidLoginSaves {
     LoginWriter writer,
     TypedLogin login,
     AppLocalizations loc,
-    String? vault,
-  ) async {
-    if (loadFirst) {
+    String? vault, {
+    required bool load,
+  }) async {
+    if (load) {
       await writer.load();
     }
     final answer = writer.check(login);
@@ -96,16 +128,55 @@ class AndroidLoginSaves {
     LoginAnswer answer,
     AppLocalizations loc,
   ) => switch (answer) {
-    LoginIsSaved() => {'outcome': 'saved'},
+    LoginIsSaved(:final entry) => {
+      'outcome': 'saved',
+      'account': _account(entry),
+    },
     LoginIsSame() => {'outcome': 'same', 'message': loc.saveLoginSame},
-    LoginIsKnown() => {'outcome': 'known', 'message': loc.saveLoginKnown},
+    // Without a username it can be another account, so this is still known.
+    LoginIsKnown(:final problem?) => {
+      'outcome': 'known',
+      'message': '${loc.saveLoginKnown} ${_failed(problem, loc)['message']}',
+    },
+    LoginIsKnown(:final entries) => {
+      'outcome': 'known',
+      'accounts': [
+        // The others can't be changed now.
+        for (final entry in entries.where((e) => e.problem == null)) ...[
+          _account(entry),
+        ],
+      ],
+    },
     LoginIsRefused() => {
       'outcome': 'refused',
       'message': loc.saveLoginRefused,
     },
     LoginFailed(:final problem) => _failed(problem, loc),
-    // Only a check says so, see [_check].
-    LoginIsNew() => _failed(SavedEntryProblem.failed, loc),
+    // The entry to update was deleted. The window checks again, see [_check].
+    LoginIsNew() => {'outcome': 'new'},
+  };
+
+  @NonNls
+  static Map<String, Object> _account(KnownLogin entry) => {
+    'handle': entry.handle,
+    'title': entry.title,
+    'username': entry.username,
+    'vault': {'id': entry.vaultId, 'name': entry.vault},
+  };
+
+  /// The window has its own text if there is no message.
+  @NonNls
+  static Map<String, Object> _undone(
+    SavedEntryProblem? problem,
+    AppLocalizations loc,
+  ) => switch (problem) {
+    null => {'outcome': 'undone'},
+    SavedEntryProblem.failed => {'outcome': 'failed'},
+    SavedEntryProblem.changed => {
+      'outcome': 'changed',
+      'message': loc.saveLoginUndoChanged,
+    },
+    _ => _failed(problem, loc),
   };
 
   @NonNls
@@ -150,6 +221,15 @@ class AndroidLoginSaves {
     'error': loc.saveLoginError,
     'lost': loc.saveLoginLost('{time}'),
     'late': loc.saveLoginLate('{time}'),
+    'known': loc.saveLoginKnown,
+    'several': loc.saveLoginKnownSeveral,
+    'update': loc.saveLoginUpdate,
+    'undo': loc.undoButtonLabel,
+    'edit': loc.editAction,
+    'undone': loc.saveLoginUndone,
+    'undo_failed': loc.saveLoginUndoFailed,
+    'entry': loc.fieldTitle,
+    'place': loc.entryVault,
     'website': loc.fieldWebsite,
     'app': loc.autofillRequester,
     'close': loc.close,
