@@ -40,7 +40,8 @@ abstract class PathUtils implements PathUtil {
     @NonNls required String fileName,
   });
 
-  /// Deletes old files of [saveToTempDirectory]. Called when AuthPass starts.
+  /// Deletes old files of [saveToTempDirectory]. Called when AuthPass starts or
+  /// is used again.
   Future<void> deleteOldTempFiles();
 
   Directory _namespaced(Directory base, {String? subNamespace}) {

@@ -28,8 +28,34 @@ void main() {
       ('..', 'attachment'),
       ('../..', 'attachment'),
       ('. .', 'attachment'),
+      ('notes.txt. .', 'notes.txt'),
+      ('CON', '_CON'),
+      ('nul.txt', '_nul.txt'),
+      ('Aux .tar.gz', '_Aux .tar.gz'),
+      ('COM1', '_COM1'),
+      ('lpt².txt', '_lpt².txt'),
+      ('con. ', '_con'),
+      ('folder/prn.pdf', '_prn.pdf'),
+      ('console.log', 'console.log'),
+      ('com10.txt', 'com10.txt'),
+      ('contract.con', 'contract.con'),
     ]) {
       test(json.encode(name), () => expect(safeFileName(name), expected));
+    }
+
+    for (final (description, name, expected) in [
+      ('a long name', '${'a' * 300}.pdf', '${'a' * 96}.pdf'),
+      ('100 characters', '${'a' * 96}.pdf', '${'a' * 96}.pdf'),
+      ('no extension', 'a' * 300, 'a' * 100),
+      ('a long extension', 'a.${'b' * 300}', 'a.${'b' * 98}'),
+      // Three bytes each.
+      ('Japanese', '${'あ' * 100}.pdf', '${'あ' * 78}.pdf'),
+      // Two halves each in Dart, which have to stay together.
+      ('emoji', 'a${'🔑' * 100}.pdf', 'a${'🔑' * 47}.pdf'),
+      ('a hidden extension', 'a.pdf${' ' * 300}.exe', 'a.pdf.exe'),
+      ('spaces at the start', '${' ' * 300}a', 'attachment'),
+    ]) {
+      test('shortens $description', () => expect(safeFileName(name), expected));
     }
 
     for (final name in ['/', r'\', r'C:\', '//', 'folder/', r'folder\']) {
@@ -66,6 +92,18 @@ void main() {
       expect(file.basename, 'planted.txt');
       expect(file.parent.parent.path, root.childDirectory('opened').path);
       expect(await file.readAsBytes(), content);
+    });
+
+    test('takes a name which is too long for the disk', () async {
+      for (final name in ['${'a' * 300}.pdf', '${'🔑' * 300}.pdf']) {
+        final file = await files.write(
+          content,
+          dirPrefix: 'open',
+          fileName: name,
+        );
+        expect(file.basename, endsWith('.pdf'));
+        expect(await file.readAsBytes(), content);
+      }
     });
 
     test('keeps two files with the same name apart', () async {
@@ -178,6 +216,23 @@ void main() {
         expect(old.existsSync(), isTrue);
         async.elapse(const Duration(minutes: 31));
         expect(old.existsSync(), isFalse);
+        expect(async.pendingTimers, isEmpty);
+      });
+    });
+
+    test('on time, even if AuthPass is used again before that', () {
+      run((async) {
+        final files = create();
+        final file = write(async, files, 'a.txt');
+        for (var i = 0; i < 3; i++) {
+          async.elapse(const Duration(minutes: 19));
+          files.deleteOld();
+          async.flushMicrotasks();
+          expect(file.existsSync(), isTrue);
+          expect(async.pendingTimers, hasLength(1));
+        }
+        async.elapse(const Duration(minutes: 4));
+        expect(file.existsSync(), isFalse);
         expect(async.pendingTimers, isEmpty);
       });
     });
