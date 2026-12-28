@@ -391,6 +391,11 @@ class AppLocalizationsUk extends AppLocalizations {
       'unlock access to the paired vaults for Chrome';
 
   @override
+  String chromeUnlockForReason(String origin) {
+    return 'unlock the paired vaults for $origin';
+  }
+
+  @override
   String get chromeDatabase => 'Vault';
 
   @override

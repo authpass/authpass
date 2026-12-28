@@ -182,6 +182,10 @@ void main() {
   late GlobalKey<NavigatorState> navigator;
   late List<String> calls;
 
+  /// How the system answers the next checks. Without any, it agrees.
+  late List<Completer<bool>> checks;
+  late List<String> reasons;
+
   Future<Request> open(
     WidgetTester tester, {
     String site = origin,
@@ -189,6 +193,8 @@ void main() {
     Duration settle = const Duration(milliseconds: 500),
   }) async {
     calls = [];
+    checks = [];
+    reasons = [];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       demoChannel,
       (call) async => switch ((calls..add(call.method)).last) {
@@ -199,7 +205,10 @@ void main() {
           'files': 'pin',
           'configured': 'true',
         },
-        'authenticate' => true,
+        'authenticate' => await () async {
+          reasons.add(call.arguments as String);
+          return checks.isEmpty || await checks.removeAt(0).future;
+        }(),
         'elapsed' => 0,
         'verify' => true,
         'seal' => (call.arguments as Map<Object?, Object?>)['reply'],
@@ -859,8 +868,10 @@ void main() {
     String step, {
     String? site,
     List<String>? above,
+    Future<void>? leave,
   }) async {
     final input = StreamController<List<int>>();
+    unawaited(leave?.then((_) => input.close()));
     Map<String, dynamic>? answer;
     final body = jsonEncode({
       'run': 'run',
@@ -1146,10 +1157,12 @@ void main() {
       // A locked session asks in the settings, then gives back the vault.
       visible.value = false;
       demo.lock();
+      final check = Completer<bool>();
+      checks = [check];
       final third = ask('both', site: origin);
       await until(() => demo.requestedUnlock);
       expect(visible.value, isTrue);
-      expect(await demo.unlock(), isTrue);
+      check.complete(true);
       await until(() => demo.pending != null);
       expect(visible.value, isFalse);
       demo.pending!.choose(bare);
@@ -1157,6 +1170,137 @@ void main() {
       await until(() => calls.contains('dismiss'));
       expect(visible.value, isFalse);
     });
+  });
+
+  testWidgets('a click in Chrome asks to unlock without another click', (
+    tester,
+  ) async {
+    await open(tester);
+    demo.pending = null;
+    demo.lock();
+    await tester.pumpAndSettle();
+    calls.clear();
+    reasons.clear();
+    final first = Completer<bool>();
+    checks = [first];
+
+    Map<String, dynamic>? answer;
+    var finished = false;
+    unawaited(
+      ask('both', site: origin).then((value) {
+        answer = value;
+        finished = true;
+      }),
+    );
+    await settle(tester, () => reasons.isNotEmpty);
+    // It names the website that asks.
+    expect(reasons, [loc.chromeUnlockForReason(origin)]);
+    expect(demo.requestedUnlock, isTrue);
+    expect(demo.pending, isNull);
+
+    // Whoever declines can still go on with the button. It asks only once by
+    // itself.
+    first.complete(false);
+    await settle(tester, () => !demo.profile!.presence.checking);
+    await tester.pumpAndSettle();
+    expect(demo.requestedUnlock, isTrue);
+    expect(finished, isFalse);
+    expect(reasons, hasLength(1));
+    unawaited(demo.unlock());
+    await settle(tester, () => demo.pending != null);
+    expect(reasons, [
+      for (var i = 0; i < 2; i++) ...[
+        loc.chromeUnlockForReason(origin),
+      ],
+    ]);
+    demo.pending!.choose(match);
+    await settle(tester, () => finished);
+    expect(answer, {'username': 'match@example.com', 'password': 'demo'});
+  });
+
+  /// Requests a login while access is locked.
+  Future<({bool Function() finished, void Function() leave})> requestLocked(
+    WidgetTester tester,
+  ) async {
+    var finished = false;
+    final leave = Completer<void>();
+    unawaited(
+      ask('both', site: origin, leave: leave.future).then((_) {
+        finished = true;
+      }),
+    );
+    await settle(
+      tester,
+      () => demo.requestedUnlock || demo.pending != null || finished,
+    );
+    return (finished: () => finished, leave: leave.complete);
+  }
+
+  testWidgets('AuthPass asks by itself only once in a while', (tester) async {
+    await open(tester);
+    demo.pending = null;
+    demo.lock();
+    reasons.clear();
+    var now = DateTime(2026);
+    await withClock(Clock(() => now), () async {
+      // Whoever leaves the website takes the question along.
+      final question = Completer<bool>();
+      checks = [question];
+      var request = await requestLocked(tester);
+      await settle(tester, () => reasons.isNotEmpty);
+      request.leave();
+      await settle(tester, request.finished);
+      expect(calls, contains('cancelAuthentication'));
+      expect(demo.locked, isTrue);
+      expect(reasons, hasLength(1));
+
+      // The next click only opens the page with the button, even if the system
+      // takes its time to end the question.
+      now = now.add(const Duration(seconds: 29));
+      request = await requestLocked(tester);
+      await tester.pumpAndSettle();
+      expect(reasons, hasLength(1));
+      request.leave();
+      await settle(tester, request.finished);
+      question.complete(false);
+      await tester.pumpAndSettle();
+
+      now = now.add(const Duration(seconds: 30));
+      checks = [];
+      request = await requestLocked(tester);
+      await settle(tester, () => demo.pending != null);
+      expect(reasons, hasLength(2));
+      demo.cancel(demo.pending!);
+      await settle(tester, request.finished);
+
+      // An approval ends the wait.
+      demo.lock();
+      request = await requestLocked(tester);
+      await settle(tester, () => demo.pending != null);
+      expect(reasons, hasLength(3));
+      demo.cancel(demo.pending!);
+      await settle(tester, request.finished);
+    });
+  });
+
+  testWidgets('a request that is over never asks', (tester) async {
+    await open(tester);
+    demo.pending = null;
+    demo.lock();
+    reasons.clear();
+    final over = demo.requestUnlock(origin);
+    demo.lock();
+    expect(await over, isFalse);
+    await demo.unlockFor(over);
+    expect(reasons, isEmpty);
+
+    // Nor for the one that follows it.
+    final next = demo.requestUnlock(origin);
+    await demo.unlockFor(over);
+    expect(reasons, isEmpty);
+    await demo.unlockFor(next);
+    expect(await next, isTrue);
+    expect(reasons, [loc.chromeUnlockForReason(origin)]);
   });
 
   testWidgets('a website is saved for a login of the same domain', (
@@ -1218,13 +1362,15 @@ void main() {
           expect(calls, isNot(contains('dismiss')));
 
           // The next request takes it away and gives back the vault.
+          final check = Completer<bool>();
+          checks = [check];
           final next = ask('both', site: origin);
           await until(() => demo.requestedUnlock);
           expect(visible.value, isTrue);
-          expect(await demo.unlock(), isTrue);
+          check.complete(true);
+          await until(() => demo.pending != null);
           expect(demo.savedOnly, isFalse);
           expect(demo.saveFailed, isFalse);
-          await until(() => demo.pending != null);
           demo.pending!.choose(match);
           expect(await next, {
             'username': 'match@example.com',

@@ -784,6 +784,12 @@ abstract class AppLocalizations {
   /// **'unlock access to the paired vaults for Chrome'**
   String get chromeUnlockReason;
 
+  /// What the system asks to confirm with Touch ID or Windows Hello, right after a click on AuthPass's button on a website. On a Mac it comes after 'AuthPass is trying to'.
+  ///
+  /// In en, this message translates to:
+  /// **'unlock the paired vaults for {origin}'**
+  String chromeUnlockForReason(String origin);
+
   /// Device verification for a Chrome fill for database
   ///
   /// In en, this message translates to:
