@@ -264,8 +264,8 @@ window would take the others along when it closes.
 | The window is closed while checking or saving | It goes on as long as there is nothing to ask. The result is reported |
 | The window opens again for a finished save | It closes without a message |
 
-Both windows have a `taskAffinity` of their own, so that they can't end up on top of
-AuthPass itself.
+The window has an empty `taskAffinity`, so that it never joins the task of AuthPass
+itself.
 
 It must be among the recent apps, so no `excludeFromRecents`. Android removes a hidden
 task once somebody goes home and opens another app, such as AuthPass to unlock the
@@ -366,7 +366,8 @@ wrong vault after "Try again", saves that didn't wait, and a missing username th
 never asked for. A third one found that the window came back too early, and not at all
 after the lock of a vault with unsaved edits. Copilot then found that an unsaved entry
 counted as saved, that a second try could take another vault, and that windows could
-share a task. These fixes weren't tried on a phone.
+share a task. A last review found the same for an entry that was only typed into a
+read-only vault.
 
 ## 5. Closed and several vaults
 

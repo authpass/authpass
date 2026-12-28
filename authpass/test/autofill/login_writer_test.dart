@@ -789,7 +789,14 @@ void main() {
       (entry) => entry.getString(KdbxKeyCommon.PASSWORD)?.getText() == 'old',
     )..setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString('typed'));
     expect(writer.check(typed()), failed(SavedEntryProblem.unsavedEdits));
+    // Nobody can save it there, so there is nothing to wait for either.
+    harness.source.readOnly = true;
+    expect(writer.check(typed()), failed(SavedEntryProblem.readOnly));
+    expect(writer.hasOthers, isFalse);
+    harness.source.readOnly = false;
     await harness.bloc.saveFile(entry.file);
+    expect(writer.check(typed()), isA<LoginIsSame>());
+    harness.source.readOnly = true;
     expect(writer.check(typed()), isA<LoginIsSame>());
   });
 
