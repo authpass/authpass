@@ -64,12 +64,14 @@ Future<void> saveChangedFiles(BuildContext context) async {
     final needsCloudSignIn =
         error is CloudSignInRequiredException ||
         error is StorageAccessRequiredException &&
+            error is! StorageOtherAccountException &&
             error.source.provider is AuthPassCloudProvider;
     if (declinedSignIn && needsCloudSignIn) {
       // The same answer applies to all vaults in AuthPass Cloud.
       continue;
     }
     if (error is StorageAccessRequiredException &&
+        error is! StorageOtherAccountException &&
         declinedStorages.contains(error.source.provider)) {
       continue;
     }
@@ -84,6 +86,7 @@ Future<void> saveChangedFiles(BuildContext context) async {
     }
     declinedSignIn |= needsCloudSignIn;
     if (error is StorageAccessRequiredException &&
+        error is! StorageOtherAccountException &&
         error.source.provider is! CloudStorageFileChooser) {
       // One sign-in is enough for all vaults there.
       declinedStorages.add(error.source.provider);

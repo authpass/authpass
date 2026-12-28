@@ -4213,6 +4213,64 @@ class AppLocalizationsUk extends AppLocalizations {
   String get offlineServerStill => 'The problem is still there.';
 
   @override
+  String get cloudOtherAccountTitle => 'This vault is in another account';
+
+  @override
+  String cloudOtherAccountOwner(String owner) {
+    return 'It belongs to the account last known as $owner.';
+  }
+
+  @override
+  String get cloudOtherAccountUnknownTitle =>
+      'This vault is not in your account';
+
+  @override
+  String get cloudOtherAccountUnknown =>
+      'Another account can have it, or somebody deleted it.';
+
+  @override
+  String cloudOtherAccountGoneTitle(String storage) {
+    return 'This vault is no longer in $storage';
+  }
+
+  @override
+  String get cloudOtherAccountGone =>
+      'It was in your account, so somebody probably deleted it there.';
+
+  @override
+  String cloudOtherAccountSignedInAs(String account) {
+    return 'You are signed in as $account.';
+  }
+
+  @override
+  String get cloudOtherAccountNotSaved => 'Your change was not saved.';
+
+  @override
+  String get cloudOtherAccountSignIn => 'Sign in to another account';
+
+  @override
+  String cloudOtherAccountSignInAs(String owner) {
+    return 'Sign in as $owner';
+  }
+
+  @override
+  String get cloudOtherAccountOpenCopy => 'Open the copy on this device';
+
+  @override
+  String get cloudOtherAccountKeepCopy => 'Keep using the copy';
+
+  @override
+  String offlineOtherAccount(String storage) {
+    return 'Your account at $storage doesn’t have this vault.';
+  }
+
+  @override
+  String get offlineOtherAccountSaving => 'Changes can’t be saved there now.';
+
+  @override
+  String get offlineOtherAccountButton => 'What to do';
+
+  @override
   String offlineSignedOut(String storage) {
     return 'You are not signed in to $storage.';
   }
