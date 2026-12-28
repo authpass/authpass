@@ -623,6 +623,144 @@
       }
     }
   },
+  "chromePasskeyReason": "sign in to {site} with a passkey",
+  "@chromePasskeyReason": {
+    "description": "Reason in the Windows Hello prompt before a passkey is used for a website in Chrome. Like chromeFillReason.",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "chromePasskeyAsks": "Sign in with a passkey",
+  "@chromePasskeyAsks": {
+    "description": "Title above the address of the website that asks for a passkey in Chrome"
+  },
+  "chromePasskeyFor": "Asks for a passkey of {domain}",
+  "@chromePasskeyFor": {
+    "description": "Below the address of the website that asks for a passkey, if the passkey belongs to its parent domain, such as example.com for login.example.com",
+    "placeholders": {
+      "domain": {
+        "type": "String"
+      }
+    }
+  },
+  "chromePasskeyOffer": "Do you want to use a passkey from AuthPass? Another one can be in Chrome, on your phone or on a security key.",
+  "@chromePasskeyOffer": {
+    "description": "A website in Chrome asks for a passkey. Above the buttons chromePasskeyUse and chromePasskeyOther. Must not say whether AuthPass has a passkey for the website."
+  },
+  "chromePasskeyUse": "Use AuthPass",
+  "@chromePasskeyUse": {
+    "description": "Button to sign in to a website in Chrome with a passkey from AuthPass"
+  },
+  "chromePasskeyOther": "Use another passkey",
+  "@chromePasskeyOther": {
+    "description": "Button to sign in to a website in Chrome with a passkey that is not in AuthPass. Chrome asks for it then."
+  },
+  "chromePasskeyAlways": "Always use Chrome on this website",
+  "@chromePasskeyAlways": {
+    "description": "Button in the window that asks for a passkey. AuthPass does not ask on this website any more, and Chrome handles its passkeys."
+  },
+  "chromePasskeyChoose": "Which passkey do you want to use?",
+  "@chromePasskeyChoose": {
+    "description": "Above the list of passkeys for the website in Chrome"
+  },
+  "chromePasskeyNone": "AuthPass has no passkey for this website in the vaults that Chrome can use.",
+  "@chromePasskeyNone": {
+    "description": "Instead of the list of passkeys for the website in Chrome, if there is none"
+  },
+  "chromePasskeyCreatedOn": "Created on {site}",
+  "@chromePasskeyCreatedOn": {
+    "description": "In the list of passkeys for a website in Chrome, if the passkey was created on another address of the same domain",
+    "placeholders": {
+      "site": {
+        "type": "String"
+      }
+    }
+  },
+  "chromePasskeyLook": "The passkey of {username} wasn’t created on this website. Compare the addresses and only continue if you trust this one.",
+  "@chromePasskeyLook": {
+    "description": "Warning before a passkey is used on another address of the same domain. Above chromePasskeyBelongsTo and chromeThisWebsite.",
+    "placeholders": {
+      "username": {
+        "type": "String"
+      }
+    }
+  },
+  "chromePasskeyBelongsTo": "Passkey of",
+  "@chromePasskeyBelongsTo": {
+    "description": "Label above the address where a passkey was created, or the domain it belongs to"
+  },
+  "chromePasskeySignIn": "Sign in",
+  "@chromePasskeySignIn": {
+    "description": "Button to use a passkey on another address of the same domain, after chromePasskeyLook"
+  },
+  "chromePasskeyCreateReason": "create a passkey for {site}",
+  "@chromePasskeyCreateReason": {
+    "description": "Reason in the Windows Hello prompt before a passkey is created for a website in Chrome. Like chromePasskeyReason.",
+    "placeholders": {
+      "site": {
+        "type": "String",
+        "example": "example.com"
+      }
+    }
+  },
+  "chromePasskeyCreate": "Create a passkey",
+  "@chromePasskeyCreate": {
+    "description": "Title above the address of the website in Chrome that wants to create a passkey, and button to continue with that"
+  },
+  "chromePasskeyCreateOffer": "Do you want to save a passkey for {username} in AuthPass? You can also save it in Chrome, on your phone or on a security key.",
+  "@chromePasskeyCreateOffer": {
+    "description": "A website in Chrome wants to create a passkey for this account. Above the buttons chromePasskeyUse and chromePasskeyCreateOther.",
+    "placeholders": {
+      "username": {
+        "type": "String",
+        "example": "sam@example.com"
+      }
+    }
+  },
+  "chromePasskeyCreateOther": "Save it somewhere else",
+  "@chromePasskeyCreateOther": {
+    "description": "Button to create a passkey for a website in Chrome outside of AuthPass. Chrome asks for the place then."
+  },
+  "chromePasskeyCreateLook": "This passkey will work on every website of {domain}, not only on this one. Compare the addresses and only continue if you trust this website.",
+  "@chromePasskeyCreateLook": {
+    "description": "Warning before a passkey is created for the parent domain of a website. Above chromePasskeyBelongsTo and chromeThisWebsite.",
+    "placeholders": {
+      "domain": {
+        "type": "String",
+        "example": "example.com"
+      }
+    }
+  },
+  "chromePasskeyCreateVault": "Which vault do you want to save the passkey in?",
+  "@chromePasskeyCreateVault": {
+    "description": "Above the list of vaults for a new passkey"
+  },
+  "chromePasskeyCreateNoVault": "AuthPass can’t save a passkey in any vault that Chrome can use. A vault may have unsaved changes or be read-only.",
+  "@chromePasskeyCreateNoVault": {
+    "description": "Instead of the list of vaults for a new passkey, if there is none"
+  },
+  "chromePasskeyCreateSaving": "Saving the passkey. Stay on the website until this is done.",
+  "@chromePasskeyCreateSaving": {
+    "description": "While a new passkey is saved, which can take a while with a cloud storage"
+  },
+  "chromePasskeyCreateHide": "Keep using AuthPass",
+  "@chromePasskeyCreateHide": {
+    "description": "Button to leave the window while a new passkey is still being saved. Saving continues."
+  },
+  "chromePasskeyCreateExists": "AuthPass already has a passkey for this account. Use it to sign in, or remove it from its entry before you create a new one.",
+  "@chromePasskeyCreateExists": {
+    "description": "Instead of a new passkey for a website in Chrome"
+  },
+  "chromePasskeyCreateFailed": "AuthPass couldn’t save the passkey. Check your connection and that the vault has no unsaved changes.",
+  "@chromePasskeyCreateFailed": {
+    "description": "Instead of a new passkey for a website in Chrome. Above the button placeTryAgain."
+  },
+  "chromePasskeySavedOnly": "The new passkey is saved, but the website didn’t get it. Create it on the website again within ten minutes, and AuthPass uses the same one.",
+  "@chromePasskeySavedOnly": {
+    "description": "Browser settings: a new passkey was saved after the website in Chrome was closed or left"
+  },
   "chromeAddReason": "let Chrome also use {name}",
   "@chromeAddReason": {
     "description": "Reason in the Touch ID or Windows Hello prompt before one more database is added to the pairing. On Mac it follows 'AuthPass is trying to'.",
@@ -1571,7 +1709,27 @@
   },
   "saveLoginKnown": "This account is already saved with another password.",
   "@saveLoginKnown": {
-    "description": "Android window when somebody wants to save a login, and the vault has the same account with a different password."
+    "description": "Android window when somebody wants to save a login, and the vault has the same account with a different password. Below are the title, username and vault of that entry, and the button saveLoginUpdate."
+  },
+  "saveLoginKnownSeveral": "This account is saved more than once, with other passwords. Which one do you want to update?",
+  "@saveLoginKnownSeveral": {
+    "description": "Like saveLoginKnown, but the vaults have several entries for this account. Each is listed below with its own button saveLoginUpdate."
+  },
+  "saveLoginUpdate": "Update password",
+  "@saveLoginUpdate": {
+    "description": "Button in the Android window that saves a login. It replaces the password of the entry shown above."
+  },
+  "saveLoginUndone": "Undone",
+  "@saveLoginUndone": {
+    "description": "Android window after somebody saved a login or updated its password, and then took that back."
+  },
+  "saveLoginUndoFailed": "AuthPass couldn’t undo this. Check this login in your vault.",
+  "@saveLoginUndoFailed": {
+    "description": "Android window after a login was saved, when taking that back failed. It can have worked although an error was reported. Below are the title, username and vault of the login."
+  },
+  "saveLoginUndoChanged": "This login was changed meanwhile, so AuthPass left it as it is.",
+  "@saveLoginUndoChanged": {
+    "description": "Like saveLoginUndoFailed, if somebody changed the login after it was saved, for example on another device."
   },
   "saveLoginNoUsername": "AuthPass found no username. Without one, it can’t suggest this login in forms that ask for one.",
   "@saveLoginNoUsername": {
@@ -4049,7 +4207,7 @@
   },
   "noConnectionText": "AuthPass can’t reach {storage}. Try again when you are online.",
   "@noConnectionText": {
-    "description": "In the dialog noConnectionTitle, if the current version of a vault can’t be loaded.",
+    "description": "In the dialog noConnectionTitle, if the current version of a vault can’t be loaded, or an attachment can’t be opened or added.",
     "placeholders": {
       "storage": {
         "type": "String",

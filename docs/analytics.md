@@ -85,7 +85,7 @@ that steps are counted, and has a button to turn it off.
 | typeWords | Typing them once |
 | ownPassword | Choosing an own password instead |
 | quickUnlock | Offer to unlock with biometrics. For an own password it is a switch, so it has no `seen` |
-| newVaultPlace | Where to keep the new vault: `cloud`, `other`, or `later` for only on this device. Not counted if no storage is available |
+| newVaultPlace | Where to keep the new vault: `cloud`, `other`, or `later` for only on this device. Skipped if a cloud was chosen before, without any storage, and in the AutoFill popup |
 | firstLogin | Suggestion to save a first login |
 | autofill | Suggestion to turn on AutoFill |
 | loginForm | The short form for the first login. `other` is the form with all fields |

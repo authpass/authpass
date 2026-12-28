@@ -651,15 +651,18 @@ page offers one.
 
 ## Passkeys in Chrome
 
-Chrome on macOS passes passkey requests to system providers by design, probably
-including third-party ones ([macos.md](../autofill/macos.md#7-chrome-on-macos-s15);
-the hands-on test, spike S15, is open). Where that is not available,
+Chrome on macOS passes passkey requests to system providers, including AuthPass
+([macos.md](../autofill/macos.md#7-chrome-on-macos-s15); tested in spike S15. Whether
+anything tells Chrome profiles apart is still open). Where that is not available,
 browser-extension
 password managers step in front of the page's WebAuthn call instead;
 KeePassXC-Browser does this with KeePassXC. AuthPass's extension can do the
 same, and nearly everything it needs is already in this plan.
 [passkeys.md](../autofill/passkeys.md) sets the order across platforms,
-including the Windows system provider and Linux.
+including the Windows system provider and Linux. Its
+[section on Chrome](../autofill/passkeys.md#chrome-extension) is newer and wins
+where the two differ: parent domains, the first passkey, and when Chrome takes
+over.
 
 **How it works:**
 
@@ -806,9 +809,9 @@ existing entry.
 
 - It **never writes into an entry that already holds a passkey**: the
   `KPEX_PASSKEY_*` fields hold one, and a page that leaves out
-  `excludeCredentials` could otherwise replace your key and lock you out. It
-  goes into the matching entry for this exact origin and username only if
-  that entry has no passkey.
+  `excludeCredentials` could otherwise replace your key and lock you out.
+  Decided since: a new passkey always gets its own new entry
+  ([passkeys.md](../autofill/passkeys.md#shared-core)).
 - **One discoverable credential per relying-party id and user handle**, as
   WebAuthn models an authenticator. A username can change and the user
   handle is opaque, so the check is on the handle. When that pair already
@@ -1089,7 +1092,9 @@ scope (mode-a-trusted-fill.md, *Pairing the extension*).
   document, so the service worker can check who is asking. A real popup can
   still be clicked through desktop control, so this does not replace
   authorization.
-- **S14. Passkey interception**, before anything is built on it: does a
+- **S14. Passkey interception**: answered on 2026-12-27, it works in Chrome 159.
+  The results are in
+  [passkeys.md](../autofill/passkeys.md#chrome-extension). The question was: does a
   `world: "MAIN"`, `document_start` replacement of `navigator.credentials`
   still win in current Chrome, alone and beside other password managers'
   extensions? KeePassXC-Browser injects with a script tag instead; another

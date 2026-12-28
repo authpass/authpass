@@ -3456,6 +3456,7 @@ class KdbxBloc {
   Future<_AutofillSave> _saveAutofill(
     KdbxFile file, {
     VoidCallback? takeBack,
+    VoidCallback? onWritten,
   }) async {
     var written = false;
     try {
@@ -3467,7 +3468,10 @@ class KdbxBloc {
           file,
           allowMerge: false,
           stampSettings: false,
-          onWritten: () => written = true,
+          onWritten: () {
+            written = true;
+            onWritten?.call();
+          },
           onGivenUp: () {
             if (!written) {
               takeBack?.call();
@@ -3614,6 +3618,17 @@ class KdbxBloc {
     KdbxEntry entry,
     String password, {
     required Duration loadLimit,
+  }) => replaceSavedPassword(
+    entry,
+    ProtectedValue.fromString(password),
+    loadLimit: loadLimit,
+  );
+
+  /// Like [updateSavedPassword], also for an entry which had no password.
+  Future<SavedEntryProblem?> replaceSavedPassword(
+    KdbxEntry entry,
+    StringValue? password, {
+    required Duration loadLimit,
   }) async {
     final file = entry.file;
     final problem = savedEntryProblem(file);
@@ -3627,7 +3642,7 @@ class KdbxBloc {
     final result = await _saveAutofillField(
       entry,
       KdbxKeyCommon.PASSWORD,
-      ProtectedValue.fromString(password),
+      password,
     );
     switch (result) {
       case _AutofillSave.saved:
@@ -3728,6 +3743,58 @@ class KdbxBloc {
     return conflict ? SavedEntryProblem.changed : SavedEntryProblem.failed;
   }
 
+  /// Deletes an entry for good which [addSavedLogin] has added, and saves the
+  /// file where it lives. Never merges. The caller has to make sure that nobody
+  /// has changed the entry since.
+  ///
+  /// Returns null only once storage has acknowledged it. Otherwise the entry is
+  /// back, and nothing is left to save. After [SavedEntryProblem.changed],
+  /// [prepareSavedEntry] loads the other version.
+  Future<SavedEntryProblem?> removeSavedEntry(KdbxEntry entry) async {
+    final file = entry.file;
+    final problem = savedEntryProblem(file);
+    if (problem != null) {
+      return problem;
+    }
+    final group = entry.parent;
+    if (group == null || entry.isRemovedByMerge) {
+      return SavedEntryProblem.changed;
+    }
+    final groupData = _groupData(group);
+    var written = false;
+    var takenBack = false;
+    void takeBack() {
+      if (written || takenBack) {
+        return;
+      }
+      takenBack = true;
+      if (_openedFileFor(file) == null || entry.parent != null) {
+        return;
+      }
+      final untouched = _groupData(group) == groupData;
+      // Also drops the record of the deletion, which would delete it elsewhere.
+      file.restore(entry, into: group.isRemovedByMerge ? null : group);
+      file.markClean([
+        entry,
+        if (untouched) ...[group],
+      ]);
+    }
+
+    file.deletePermanently(entry);
+    // Another save can be waiting, and must not store this either.
+    final result = await _saveAutofill(
+      file,
+      takeBack: takeBack,
+      onWritten: () => written = true,
+    );
+    takeBack();
+    return switch (result) {
+      _AutofillSave.saved => null,
+      _AutofillSave.conflict => SavedEntryProblem.changed,
+      _AutofillSave.failed => SavedEntryProblem.failed,
+    };
+  }
+
   @NonNls
   Future<_AutofillSave> _addAutofillUrl(
     KdbxEntry entry,
@@ -3755,7 +3822,7 @@ class KdbxBloc {
   Future<_AutofillSave> _saveAutofillField(
     KdbxEntry entry,
     KdbxKey key,
-    StringValue value,
+    StringValue? value,
   ) async {
     final before = _entryData(entry);
     final previous = entry.getString(key);
@@ -4678,6 +4745,8 @@ extension KdbxFileUnsavedChanges on KdbxFile {
   bool get hasChangesToSave => dirtyObjects.isNotEmpty || body.meta.isDirty;
 }
 
+/// Throws [StorageUnreachableException] if an attachment is in AuthPass Cloud
+/// and there is no connection.
 abstract class AttachmentProvider {
   Future<Uint8List> readAttachmentBytes(KdbxFile file, KdbxBinary binary);
   Future<void> attachFile({
@@ -4749,10 +4818,12 @@ class AttachmentProviderAuthPassCloud extends AttachmentProvider {
   }) async {
     _logger.info('Lets try AuthPass Cloud Attachments.');
     try {
-      final attachmentInfo = await provider.createAttachment(
-        fileSource: fs,
-        name: fileName,
-        bytes: bytes,
+      final attachmentInfo = await provider.reach(
+        () => provider.createAttachment(
+          fileSource: fs,
+          name: fileName,
+          bytes: bytes,
+        ),
       );
       final info = [
         attachmentInfo.identifier,
@@ -4764,6 +4835,9 @@ class AttachmentProviderAuthPassCloud extends AttachmentProvider {
         bytes: utf8.encode(info),
       );
       return true;
+    } on StorageUnreachableException catch (e) {
+      _logger.info('Unable to upload attachment. ${e.details}');
+      rethrow;
     } catch (e, stackTrace) {
       _logger.severe('Error while uploading attachment.', e, stackTrace);
       rethrow;
@@ -4780,7 +4854,7 @@ class AttachmentProviderAuthPassCloud extends AttachmentProvider {
       return binary.value;
     }
 
-    return await provider.loadAttachment(info);
+    return await provider.reach(() => provider.loadAttachment(info));
   }
 }
 

@@ -898,6 +898,156 @@ abstract class AppLocalizations {
   /// **'fill a one-time code on {origin}'**
   String chromeFillCodeReason(String origin);
 
+  /// Reason in the Windows Hello prompt before a passkey is used for a website in Chrome. Like chromeFillReason.
+  ///
+  /// In en, this message translates to:
+  /// **'sign in to {site} with a passkey'**
+  String chromePasskeyReason(String site);
+
+  /// Title above the address of the website that asks for a passkey in Chrome
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with a passkey'**
+  String get chromePasskeyAsks;
+
+  /// Below the address of the website that asks for a passkey, if the passkey belongs to its parent domain, such as example.com for login.example.com
+  ///
+  /// In en, this message translates to:
+  /// **'Asks for a passkey of {domain}'**
+  String chromePasskeyFor(String domain);
+
+  /// A website in Chrome asks for a passkey. Above the buttons chromePasskeyUse and chromePasskeyOther. Must not say whether AuthPass has a passkey for the website.
+  ///
+  /// In en, this message translates to:
+  /// **'Do you want to use a passkey from AuthPass? Another one can be in Chrome, on your phone or on a security key.'**
+  String get chromePasskeyOffer;
+
+  /// Button to sign in to a website in Chrome with a passkey from AuthPass
+  ///
+  /// In en, this message translates to:
+  /// **'Use AuthPass'**
+  String get chromePasskeyUse;
+
+  /// Button to sign in to a website in Chrome with a passkey that is not in AuthPass. Chrome asks for it then.
+  ///
+  /// In en, this message translates to:
+  /// **'Use another passkey'**
+  String get chromePasskeyOther;
+
+  /// Button in the window that asks for a passkey. AuthPass does not ask on this website any more, and Chrome handles its passkeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Always use Chrome on this website'**
+  String get chromePasskeyAlways;
+
+  /// Above the list of passkeys for the website in Chrome
+  ///
+  /// In en, this message translates to:
+  /// **'Which passkey do you want to use?'**
+  String get chromePasskeyChoose;
+
+  /// Instead of the list of passkeys for the website in Chrome, if there is none
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass has no passkey for this website in the vaults that Chrome can use.'**
+  String get chromePasskeyNone;
+
+  /// In the list of passkeys for a website in Chrome, if the passkey was created on another address of the same domain
+  ///
+  /// In en, this message translates to:
+  /// **'Created on {site}'**
+  String chromePasskeyCreatedOn(String site);
+
+  /// Warning before a passkey is used on another address of the same domain. Above chromePasskeyBelongsTo and chromeThisWebsite.
+  ///
+  /// In en, this message translates to:
+  /// **'The passkey of {username} wasn’t created on this website. Compare the addresses and only continue if you trust this one.'**
+  String chromePasskeyLook(String username);
+
+  /// Label above the address where a passkey was created, or the domain it belongs to
+  ///
+  /// In en, this message translates to:
+  /// **'Passkey of'**
+  String get chromePasskeyBelongsTo;
+
+  /// Button to use a passkey on another address of the same domain, after chromePasskeyLook
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get chromePasskeySignIn;
+
+  /// Reason in the Windows Hello prompt before a passkey is created for a website in Chrome. Like chromePasskeyReason.
+  ///
+  /// In en, this message translates to:
+  /// **'create a passkey for {site}'**
+  String chromePasskeyCreateReason(String site);
+
+  /// Title above the address of the website in Chrome that wants to create a passkey, and button to continue with that
+  ///
+  /// In en, this message translates to:
+  /// **'Create a passkey'**
+  String get chromePasskeyCreate;
+
+  /// A website in Chrome wants to create a passkey for this account. Above the buttons chromePasskeyUse and chromePasskeyCreateOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Do you want to save a passkey for {username} in AuthPass? You can also save it in Chrome, on your phone or on a security key.'**
+  String chromePasskeyCreateOffer(String username);
+
+  /// Button to create a passkey for a website in Chrome outside of AuthPass. Chrome asks for the place then.
+  ///
+  /// In en, this message translates to:
+  /// **'Save it somewhere else'**
+  String get chromePasskeyCreateOther;
+
+  /// Warning before a passkey is created for the parent domain of a website. Above chromePasskeyBelongsTo and chromeThisWebsite.
+  ///
+  /// In en, this message translates to:
+  /// **'This passkey will work on every website of {domain}, not only on this one. Compare the addresses and only continue if you trust this website.'**
+  String chromePasskeyCreateLook(String domain);
+
+  /// Above the list of vaults for a new passkey
+  ///
+  /// In en, this message translates to:
+  /// **'Which vault do you want to save the passkey in?'**
+  String get chromePasskeyCreateVault;
+
+  /// Instead of the list of vaults for a new passkey, if there is none
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t save a passkey in any vault that Chrome can use. A vault may have unsaved changes or be read-only.'**
+  String get chromePasskeyCreateNoVault;
+
+  /// While a new passkey is saved, which can take a while with a cloud storage
+  ///
+  /// In en, this message translates to:
+  /// **'Saving the passkey. Stay on the website until this is done.'**
+  String get chromePasskeyCreateSaving;
+
+  /// Button to leave the window while a new passkey is still being saved. Saving continues.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep using AuthPass'**
+  String get chromePasskeyCreateHide;
+
+  /// Instead of a new passkey for a website in Chrome
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass already has a passkey for this account. Use it to sign in, or remove it from its entry before you create a new one.'**
+  String get chromePasskeyCreateExists;
+
+  /// Instead of a new passkey for a website in Chrome. Above the button placeTryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t save the passkey. Check your connection and that the vault has no unsaved changes.'**
+  String get chromePasskeyCreateFailed;
+
+  /// Browser settings: a new passkey was saved after the website in Chrome was closed or left
+  ///
+  /// In en, this message translates to:
+  /// **'The new passkey is saved, but the website didn’t get it. Create it on the website again within ten minutes, and AuthPass uses the same one.'**
+  String get chromePasskeySavedOnly;
+
   /// Reason in the Touch ID or Windows Hello prompt before one more database is added to the pairing. On Mac it follows 'AuthPass is trying to'.
   ///
   /// In en, this message translates to:
@@ -2701,11 +2851,41 @@ abstract class AppLocalizations {
   /// **'This login is already saved.'**
   String get saveLoginSame;
 
-  /// Android window when somebody wants to save a login, and the vault has the same account with a different password.
+  /// Android window when somebody wants to save a login, and the vault has the same account with a different password. Below are the title, username and vault of that entry, and the button saveLoginUpdate.
   ///
   /// In en, this message translates to:
   /// **'This account is already saved with another password.'**
   String get saveLoginKnown;
+
+  /// Like saveLoginKnown, but the vaults have several entries for this account. Each is listed below with its own button saveLoginUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is saved more than once, with other passwords. Which one do you want to update?'**
+  String get saveLoginKnownSeveral;
+
+  /// Button in the Android window that saves a login. It replaces the password of the entry shown above.
+  ///
+  /// In en, this message translates to:
+  /// **'Update password'**
+  String get saveLoginUpdate;
+
+  /// Android window after somebody saved a login or updated its password, and then took that back.
+  ///
+  /// In en, this message translates to:
+  /// **'Undone'**
+  String get saveLoginUndone;
+
+  /// Android window after a login was saved, when taking that back failed. It can have worked although an error was reported. Below are the title, username and vault of the login.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t undo this. Check this login in your vault.'**
+  String get saveLoginUndoFailed;
+
+  /// Like saveLoginUndoFailed, if somebody changed the login after it was saved, for example on another device.
+  ///
+  /// In en, this message translates to:
+  /// **'This login was changed meanwhile, so AuthPass left it as it is.'**
+  String get saveLoginUndoChanged;
 
   /// Android window above a field for the username. The login is saved without it if the user chooses saveLoginWithout.
   ///
@@ -5601,7 +5781,7 @@ abstract class AppLocalizations {
   /// **'AuthPass can’t reach {storage}, and there is no copy of “{name}” on this device. Try again when you are online.'**
   String noConnectionNoCopy(String storage, String name);
 
-  /// In the dialog noConnectionTitle, if the current version of a vault can’t be loaded.
+  /// In the dialog noConnectionTitle, if the current version of a vault can’t be loaded, or an attachment can’t be opened or added.
   ///
   /// In en, this message translates to:
   /// **'AuthPass can’t reach {storage}. Try again when you are online.'**

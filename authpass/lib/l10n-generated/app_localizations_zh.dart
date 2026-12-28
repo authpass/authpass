@@ -488,6 +488,103 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String chromePasskeyReason(String site) {
+    return 'sign in to $site with a passkey';
+  }
+
+  @override
+  String get chromePasskeyAsks => 'Sign in with a passkey';
+
+  @override
+  String chromePasskeyFor(String domain) {
+    return 'Asks for a passkey of $domain';
+  }
+
+  @override
+  String get chromePasskeyOffer =>
+      'Do you want to use a passkey from AuthPass? Another one can be in Chrome, on your phone or on a security key.';
+
+  @override
+  String get chromePasskeyUse => 'Use AuthPass';
+
+  @override
+  String get chromePasskeyOther => 'Use another passkey';
+
+  @override
+  String get chromePasskeyAlways => 'Always use Chrome on this website';
+
+  @override
+  String get chromePasskeyChoose => 'Which passkey do you want to use?';
+
+  @override
+  String get chromePasskeyNone =>
+      'AuthPass has no passkey for this website in the vaults that Chrome can use.';
+
+  @override
+  String chromePasskeyCreatedOn(String site) {
+    return 'Created on $site';
+  }
+
+  @override
+  String chromePasskeyLook(String username) {
+    return 'The passkey of $username wasn’t created on this website. Compare the addresses and only continue if you trust this one.';
+  }
+
+  @override
+  String get chromePasskeyBelongsTo => 'Passkey of';
+
+  @override
+  String get chromePasskeySignIn => 'Sign in';
+
+  @override
+  String chromePasskeyCreateReason(String site) {
+    return 'create a passkey for $site';
+  }
+
+  @override
+  String get chromePasskeyCreate => 'Create a passkey';
+
+  @override
+  String chromePasskeyCreateOffer(String username) {
+    return 'Do you want to save a passkey for $username in AuthPass? You can also save it in Chrome, on your phone or on a security key.';
+  }
+
+  @override
+  String get chromePasskeyCreateOther => 'Save it somewhere else';
+
+  @override
+  String chromePasskeyCreateLook(String domain) {
+    return 'This passkey will work on every website of $domain, not only on this one. Compare the addresses and only continue if you trust this website.';
+  }
+
+  @override
+  String get chromePasskeyCreateVault =>
+      'Which vault do you want to save the passkey in?';
+
+  @override
+  String get chromePasskeyCreateNoVault =>
+      'AuthPass can’t save a passkey in any vault that Chrome can use. A vault may have unsaved changes or be read-only.';
+
+  @override
+  String get chromePasskeyCreateSaving =>
+      'Saving the passkey. Stay on the website until this is done.';
+
+  @override
+  String get chromePasskeyCreateHide => 'Keep using AuthPass';
+
+  @override
+  String get chromePasskeyCreateExists =>
+      'AuthPass already has a passkey for this account. Use it to sign in, or remove it from its entry before you create a new one.';
+
+  @override
+  String get chromePasskeyCreateFailed =>
+      'AuthPass couldn’t save the passkey. Check your connection and that the vault has no unsaved changes.';
+
+  @override
+  String get chromePasskeySavedOnly =>
+      'The new passkey is saved, but the website didn’t get it. Create it on the website again within ten minutes, and AuthPass uses the same one.';
+
+  @override
   String chromeAddReason(String name) {
     return 'let Chrome also use $name';
   }
@@ -1557,6 +1654,24 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get saveLoginKnown =>
       'This account is already saved with another password.';
+
+  @override
+  String get saveLoginKnownSeveral =>
+      'This account is saved more than once, with other passwords. Which one do you want to update?';
+
+  @override
+  String get saveLoginUpdate => 'Update password';
+
+  @override
+  String get saveLoginUndone => 'Undone';
+
+  @override
+  String get saveLoginUndoFailed =>
+      'AuthPass couldn’t undo this. Check this login in your vault.';
+
+  @override
+  String get saveLoginUndoChanged =>
+      'This login was changed meanwhile, so AuthPass left it as it is.';
 
   @override
   String get saveLoginNoUsername =>
