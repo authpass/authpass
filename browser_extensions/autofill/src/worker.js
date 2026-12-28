@@ -222,19 +222,24 @@ function reserve(tab) {
   return request;
 }
 
-// Looks for a form in this document, and starts to fill it if bind is set.
+// Steps that fill what is saved already.
+const LOGIN_STEPS = ['both', 'username', 'password', 'code'];
+
+// Looks for a form in this document and returns its step, if any. Starts to
+// fill it if that is one of these steps.
 // Pin the execution to that document and never inject into a replacement.
-async function formIn(tab, { documentId, url }, bind) {
+async function formIn(tab, { documentId, url }, steps = []) {
   const target = { tabId: tab.id, documentIds: [documentId] };
   await chrome.scripting.executeScript({ target, files: ['fields.js'] });
   const [{ result }] = await chrome.scripting.executeScript({
     target,
-    args: [url, bind],
-    func: (expected, bind) => {
-      if (location.href !== expected) return false;
+    args: [url, steps],
+    func: (expected, steps) => {
+      if (location.href !== expected) return null;
       const login = inspectLogin();
-      if (login && bind) bindLogin(login, false, () => {});
-      return Boolean(login);
+      if (!login) return null;
+      if (steps.includes(login.step)) bindLogin(login, false, () => {});
+      return login.step;
     },
   });
   return result;
@@ -251,25 +256,31 @@ async function start(tab) {
     // activeTab belongs to this user action. It covers the origin of the top
     // page, and nothing that is embedded from elsewhere.
     request.chain = page;
-    if (await formIn(tab, page[0], true) || pending !== request) return;
+    const own = await formIn(tab, page[0], LOGIN_STEPS);
+    if (LOGIN_STEPS.includes(own) || pending !== request) return;
 
     const hosts = new Set();
     const forms = [];
+    const signUps = [];
     await Promise.all(frames.filter(it => it.frameId !== 0).map(async ({ frameId }) => {
       const chain = chainOf(frames, frameId);
       if (!chain) return;
       const [{ origin }] = chain;
       if (origin !== page[0].origin && !await fieldAllowed(origin)) {
         if (fieldPattern(origin)) hosts.add(new URL(origin).hostname);
-      } else if (await formIn(tab, chain[0], false).catch(() => false)) {
-        forms.push(chain);
+      } else {
+        const step = await formIn(tab, chain[0]).catch(() => null);
+        if (step) (step === 'new-login' ? signUps : forms).push({ chain, step });
       }
     }));
     if (pending !== request) return;
+    // A login comes before a new one, wherever it is on the page.
+    if (!forms.length) forms.push(...own ? [{ chain: page, step: own }] : signUps);
     // Don't guess between several.
     if (forms.length === 1) {
-      [request.chain] = forms;
-      if (await formIn(tab, request.chain[0], true) || pending !== request) return;
+      const [{ chain, step }] = forms;
+      request.chain = chain;
+      if (await formIn(tab, chain[0], [step]) === step || pending !== request) return;
     }
     if (!forms.length && hosts.size) {
       const [{ result }] = await chrome.scripting.executeScript({
@@ -286,7 +297,8 @@ async function start(tab) {
   }
 }
 // Why nothing was filled, until the extension page has explained it: 'no-form',
-// 'old-app', 'old-app-frame' or the hosts of embedded pages it can't look at.
+// 'old-app', 'old-app-frame', 'old-app-new-login' or the hosts of embedded pages
+// it can't look at.
 let notice = null;
 
 // Without a pairing or a form there is nothing to fill. Show the connection
@@ -310,7 +322,7 @@ chrome.runtime.onConnect.addListener(async page => {
   // A sandboxed frame has the address of its site, but not its origin.
   if (!ready(sender.tab) || !sender.documentId || sender.documentLifecycle !== 'active' ||
       !sender.origin || sender.origin !== eligibleOrigin(sender.url) ||
-      !['both', 'username', 'password', 'code'].includes(step)) {
+      !['both', 'username', 'password', 'code', 'new-login'].includes(step)) {
     page.disconnect();
     return;
   }
@@ -328,7 +340,12 @@ chrome.runtime.onConnect.addListener(async page => {
   request.origin = sender.origin;
   request.page = page;
   page.onDisconnect.addListener(() => finish(request));
+  const described = Promise.withResolvers();
   page.onMessage.addListener(ok => {
+    if (step === 'new-login' && request.options === undefined) {
+      request.options = ok;
+      return described.resolve();
+    }
     finish(request, ok === true ? '✓' : '—');
     // AuthPass can have been updated since the last time.
     if (ok === true) setTimeout(askForPasskeys, 1000);
@@ -341,11 +358,42 @@ chrome.runtime.onConnect.addListener(async page => {
     const own = request.chain?.[0];
     if (pending !== request || own?.documentId !== sender.documentId ||
         own.url !== sender.url || own.origin !== sender.origin) return finish(request);
+    if (step === 'new-login') {
+      // The page sends this right away. Without it, the request ends by itself.
+      await described.promise;
+      if (!await canSaveLogin(request)) return;
+    }
     await connect(request, step);
   } catch {
     await unanswered(request);
   }
 });
+
+// An AuthPass that doesn't know this step never gets to see it, or the user name
+// from the page.
+async function canSaveLogin(request) {
+  if (pending !== request || typeof request.options !== 'string') {
+    finish(request);
+    return false;
+  }
+  const profile = await profileStore();
+  if (!profile) {
+    await unanswered(request);
+    return false;
+  }
+  await checking?.catch(() => {});
+  // The request goes to this AuthPass or none, as another one could be older.
+  const run = request.run = await runFor(request);
+  if (pending !== request) return false;
+  checking = pairingStatus(profile, run);
+  const { newLogin } = await checking;
+  if (pending !== request) return false;
+  if (newLogin === true) return true;
+  finish(request, '!', 'Update AuthPass to save new logins from Chrome');
+  notice = 'old-app-new-login';
+  await chrome.runtime.openOptionsPage();
+  return false;
+}
 
 // Passkeys. Until the request went to AuthPass, Chrome can take over. After
 // that only if AuthPass says so: silence could mean that it signed or saved.
@@ -467,10 +515,10 @@ async function connect(request, step) {
   if (!profile) return unanswered(request);
   await checking?.catch(() => {});
   const above = request.chain.slice(1).map(({ origin }) => origin);
-  const run = await runFor(request);
+  const run = request.run ?? await runFor(request);
   if (pending !== request) return;
   const signed = await signedRequest(profile, step, request.origin, undefined, run,
-    above.length ? above : undefined);
+    above.length ? above : undefined, step === 'new-login' ? request.options : undefined);
   if (pending !== request) return;
   const host = request.host = chrome.runtime.connectNative('app.authpass.demo');
   host.onDisconnect.addListener(() => {
@@ -486,7 +534,9 @@ async function connect(request, step) {
       const current = await chrome.tabs.get(request.tab.id);
       // The same documents at the same addresses, from the form to the top.
       const chain = chainOf(await framesIn(current), request.chain[0].frameId);
-      const expected = step === 'both' ? ['username', 'password'] : [step];
+      const expected = step === 'both' ? ['username', 'password']
+        : step === 'new-login' ? [...JSON.parse(request.options).username === '' ? ['username'] : [], 'password']
+          : [step];
       if (pending !== request || !ready(current) ||
           JSON.stringify(chain) !== JSON.stringify(request.chain) ||
           Object.keys(answer).length !== expected.length ||

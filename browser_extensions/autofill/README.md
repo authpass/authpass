@@ -110,7 +110,7 @@ like a search, a code, a card number or a company are left out.
 If the username is already there and the password is empty, only the password
 is filled. The extension never changes that username and never overwrites a
 password. The request ends if the username changes. AuthPass isn't told the
-username, so choose the login that belongs to it.
+username of a login form, so choose the login that belongs to it.
 
 A form can also be in a page embedded in others, if all of them belong to the
 same site and use https. See the
@@ -124,6 +124,16 @@ A one-time code goes only into a field with `autocomplete="one-time-code"`
 that is the only field to type into in its form. A login form on the same page
 comes first. The extension declines a separate box for each digit and doesn't
 guess at fields without the marker.
+
+On a form for a new account AuthPass creates a login and fills it in, but never a
+saved one. The form needs one field with `autocomplete="new-password"`, or two if
+the password has to be repeated, and at most one field for the username. The
+extension declines it if any password field is hidden or lacks the marker, or if
+there is a `current-password` or `one-time-code` field, even a hidden one. A
+login or code form comes first, also one in another frame. If the page has the
+username already, AuthPass gets it, also from a hidden field. If a hidden
+username contradicts the one on display, the extension declines the form. See the
+[plan for saving](../../docs/agent-access/autofill-and-save.md#order-for-people).
 
 The [desktop smoke suite](../../authpass/_tools/chrome_fill/README.md#repeat-the-checks)
 uses synthetic KDBX files. It exercises separate approvals for consecutive
@@ -187,6 +197,13 @@ bridge protocol together. The build never uploads or publishes anything.
   doesn't add its scripts to any website. It asks for the status again before each
   request, as older versions refuse the longer message. The rules are in the
   [plan for passkeys](../../docs/autofill/passkeys.md#chrome-extension).
+- **New logins on sign-up forms** (extension 0.8.0) use the new request step
+  `new-login`. Its `options` have the `username`, which is empty if AuthPass should
+  fill it and missing if the form has no field for it, and the `minLength` and
+  `maxLength` of the password. The reply has the username only if it was empty.
+  AuthPass adds `newLogin: true` to the status reply. The extension asks for the
+  status before each such request, and both are for the same `run`. Without that
+  key it asks for an update of the app, and the app doesn't get the request.
 - **Starting AuthPass** (extension 0.8.0) is a message for the helper alone:
   `{"start":true}`, answered with `{"started":true}`. The helper of AuthPass
   1.10.0 closes the connection if AuthPass is closed, so everything stays as it
