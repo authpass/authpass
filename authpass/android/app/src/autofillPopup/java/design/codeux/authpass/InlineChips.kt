@@ -23,16 +23,33 @@ internal fun inlineRows(count: Int, max: Int): List<Int> = when {
 
 private val numbered = Regex("""(.+) (\(\d+\))""")
 
-/**
- * A chip is narrow. Give the masked username its own text, so that a long title
- * can't push it out and make two accounts look the same. Without a username, the
- * number that Dart adds to equal rows gets it.
- */
+/** The title, and the masked username or the number that Dart adds to equal rows. */
 internal fun chipText(label: String): Pair<String, String?> {
     val split = label.lastIndexOf(" · ")
     if (split > 0) return label.take(split) to label.substring(split + 3)
     val (title, number) = numbered.matchEntire(label)?.destructured ?: return label to null
     return title to number
+}
+
+private const val TITLE_LENGTH = 24
+
+/**
+ * What the chips for [labels] show. Android gives the title all the space it
+ * wants, and what doesn't fit after it is gone. So a long title loses its middle.
+ * Its start and end differ more often, for example in addresses.
+ */
+internal fun chipTexts(labels: List<String>): List<Pair<String, String?>> {
+    val full = labels.map(::chipText)
+    val short = full.map { (title, end) -> (if (end == null) title else shorten(title)) to end }
+    // Two accounts must not look the same because of this.
+    return if (short.toSet().size < full.toSet().size) full else short
+}
+
+private fun shorten(title: String): String {
+    if (title.codePointCount(0, title.length) <= TITLE_LENGTH) return title
+    val half = TITLE_LENGTH / 2
+    return title.substring(0, title.offsetByCodePoints(0, half)).trimEnd() + "…" +
+        title.substring(title.offsetByCodePoints(title.length, 1 - half)).trimStart()
 }
 
 /**
@@ -55,13 +72,19 @@ internal fun Context.inlineChips(
     // The last spec is for all further suggestions.
     val used = shown.indices.map { specs[minOf(it, specs.lastIndex)] }
     if (used.any { UiVersions.INLINE_UI_VERSION_1 !in UiVersions.getVersions(it.style) }) return emptyMap()
-    return shown.zip(used) { index, spec -> index to chip(rows[index], spec, attribution) }.toMap()
+    val texts = chipTexts(shown.map { rows[it].label })
+    return shown.indices.associate { shown[it] to chip(rows[shown[it]], texts[it], used[it], attribution) }
 }
 
 // The slice is what InlinePresentation takes. The library only hides its getter.
 @SuppressLint("RestrictedApi")
-private fun Context.chip(row: PopupRow, spec: InlinePresentationSpec, attribution: PendingIntent): InlinePresentation {
-    val (title, subtitle) = chipText(row.label)
+private fun Context.chip(
+    row: PopupRow,
+    text: Pair<String, String?>,
+    spec: InlinePresentationSpec,
+    attribution: PendingIntent,
+): InlinePresentation {
+    val (title, subtitle) = text
     val icon = Icon.createWithResource(this, row.icon)
     // The keyboard may color the symbols, but not the logo.
     if (row.icon == R.drawable.ic_logo) icon.setTintBlendMode(BlendMode.DST)
