@@ -6254,4 +6254,61 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get lockedTitle => 'AuthPass is locked';
+
+  @override
+  String windowsPasskeySignIn(String site) {
+    return 'Sign in to $site';
+  }
+
+  @override
+  String windowsPasskeyCreate(String site) {
+    return 'Create a passkey for $site';
+  }
+
+  @override
+  String windowsPasskeyOpen(String site) {
+    return '$site asks for a passkey. Open your vault to continue.';
+  }
+
+  @override
+  String get windowsPasskeyWait => 'Waiting for Windows Hello …';
+
+  @override
+  String get windowsPasskeyCheckFailed =>
+      'Windows Hello couldn’t check who you are. Try again.';
+
+  @override
+  String get windowsPasskeysAbout =>
+      'Use the passkeys from your vaults in browsers and apps, and save new ones in AuthPass.';
+
+  @override
+  String get windowsPasskeysOff =>
+      'Windows doesn’t use passkeys from AuthPass.';
+
+  @override
+  String get windowsPasskeysWaiting =>
+      'One step is left: turn on AuthPass in the settings of Windows.';
+
+  @override
+  String get windowsPasskeysOn =>
+      'Windows can sign in with passkeys from your vaults and save new ones.';
+
+  @override
+  String get windowsPasskeysUnknown =>
+      'Windows doesn’t say whether it uses passkeys from AuthPass.';
+
+  @override
+  String get windowsPasskeysList =>
+      'Windows keeps a list of the websites and account names of your passkeys, so it can offer them while your vaults are locked. Other programs on this computer can read it. It never contains the passkeys themselves. You can leave out a vault on its page.';
+
+  @override
+  String get windowsPasskeysRefused =>
+      'Windows didn’t accept AuthPass for passkeys. Install the latest updates of Windows and try again.';
+
+  @override
+  String get windowsPasskeysSettings => 'Open Windows settings';
+
+  @override
+  String get windowsPasskeysVault =>
+      'Windows can offer the passkeys of this vault and save new ones in it.';
 }
