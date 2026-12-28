@@ -31,6 +31,7 @@ abstract final class AppIcons {
   static const IconData decrease = Symbols.remove_rounded;
   static const IconData delete = Symbols.delete_rounded;
   static const IconData deleteForever = Symbols.delete_forever_rounded;
+  static const IconData devices = Symbols.devices_rounded;
   static const IconData download = Symbols.download_rounded;
   static const IconData drag = Symbols.drag_indicator_rounded;
   static const IconData edit = Symbols.edit_rounded;
@@ -52,6 +53,7 @@ abstract final class AppIcons {
   static const IconData generate = Symbols.casino_rounded;
   static const IconData groups = Symbols.category_rounded;
   static const IconData help = Symbols.help_rounded;
+  static const IconData history = Symbols.history_rounded;
   static const IconData hidden = Symbols.visibility_off_rounded;
   static const IconData identity = Symbols.badge_rounded;
   static const IconData history = Symbols.history_rounded;
@@ -81,6 +83,7 @@ abstract final class AppIcons {
   static const IconData people = Symbols.group_rounded;
   static const IconData memorize = Symbols.psychology_rounded;
   static const IconData paper = Symbols.edit_note_rounded;
+  static const IconData phone = Symbols.smartphone_rounded;
   static const IconData protect = Symbols.enhanced_encryption_rounded;
   static const IconData qrCode = Symbols.qr_code_rounded;
   static const IconData qrCodeScan = Symbols.qr_code_scanner_rounded;
