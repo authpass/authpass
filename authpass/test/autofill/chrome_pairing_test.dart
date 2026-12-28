@@ -212,6 +212,31 @@ void main() {
     expect(commits, 2);
   });
 
+  test('Chrome can open the page for pairing, but not start it', () async {
+    const ask = {'open': 'pairing'};
+    expect(demo.pairingAsked, isFalse);
+    expect(await send({...ask, 'more': 1}), isNull);
+    expect(await send({'open': 'vault'}), isNull);
+    expect(demo.pairingAsked, isFalse);
+    expect(await send(ask), {'run': 'run'});
+    expect(demo.pairingAsked, isTrue);
+    expect(demo.profile, isNull);
+    expect(await send({'discover': true, 'pairing': 2}), {'run': 'run'});
+    demo.pairingPageClosed();
+
+    // Nothing may cover what AuthPass asks right now.
+    demo.busy = true;
+    expect(await send(ask), isNull);
+    demo
+      ..busy = false
+      ..saving = true;
+    expect(await send(ask), isNull);
+    demo.saving = false;
+    unawaited(demo.requestUnlock());
+    expect(await send(ask), isNull);
+    expect(demo.pairingAsked, isFalse);
+  });
+
   test('an old connection cannot replace the key of a new attempt', () async {
     const ask = {'discover': true, 'pairing': 2};
     demo.start();
