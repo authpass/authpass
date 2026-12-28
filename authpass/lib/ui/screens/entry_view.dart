@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/kdbx/entry_versions.dart';
 import 'package:authpass/bloc/kdbx/tree_change.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
@@ -15,7 +16,9 @@ import 'package:authpass/ui/screens/entry_passkey.dart';
 import 'package:authpass/ui/screens/groups/group_actions.dart';
 import 'package:authpass/ui/screens/hud.dart';
 import 'package:authpass/ui/screens/password_list.dart';
+import 'package:authpass/ui/widgets/earlier_values.dart';
 import 'package:authpass/ui/widgets/entry_avatar.dart';
+import 'package:authpass/ui/widgets/entry_values.dart';
 import 'package:authpass/ui/widgets/key_shape.dart';
 import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
@@ -28,7 +31,6 @@ import 'package:authpass/utils/secret_clipboard.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_totp/kdbx_totp.dart';
 import 'package:flutter/semantics.dart';
-import 'package:intl/intl.dart' show Bidi;
 import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -259,11 +261,31 @@ class _EntryViewState extends State<EntryView> {
               !_entry.getString(key).isNullOrEmpty(),
         )
         .toList();
+    // What it was before belongs right below each value. The other codes would
+    // have the same.
     final lines = [
       // The website comes first, wherever it is stored.
-      for (final key in keys.where((key) => key == urlKey)) ...[_line(key)],
-      if (widget.vm.passkey case final passkey?) ...[_passkeyLine(passkey)],
-      for (final key in keys.where((key) => key != urlKey)) ...[_line(key)],
+      for (final key in keys.where((key) => key == urlKey)) ...[
+        _withEarlier(FieldPart(key), _line(key)),
+      ],
+      if (widget.vm.passkey case final passkey?) ...[
+        _withEarlier(const PasskeyPart(), _passkeyLine(passkey)),
+      ],
+      for (final key in keys.where((key) => key != urlKey)) ...[
+        _commonFields.isTotp(key)
+            ? _line(key)
+            : _withEarlier(FieldPart(key), _line(key)),
+      ],
+    ];
+    final removed = [
+      for (final part in EntryPart.of(_entry.versions)) ...[
+        if (!part.isIn(_entry) &&
+            part is! AttachmentPart &&
+            !_isInKey(part) &&
+            _entry.earlierValues(part).isNotEmpty) ...[
+          part,
+        ],
+      ],
     ];
     return SingleChildScrollView(
       child: SafeArea(
@@ -300,11 +322,17 @@ class _EntryViewState extends State<EntryView> {
                         ? _addWebsiteBand(urlKey)
                         : null,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 4),
+                  _earlier(FieldPart(_commonFields.password.key)),
+                  _earlier(FieldPart(_commonFields.userName.key)),
+                  _earlier(const CodePart()),
+                  if (urlInKey) ...[_earlier(FieldPart(urlKey))],
+                  const SizedBox(height: 8),
                   for (final (i, line) in lines.indexed) ...[
                     if (i > 0) ...[const _LineDivider()],
                     line,
                   ],
+                  for (final part in removed) ...[_earlier(part)],
                   ..._attachments(loc),
                   const SizedBox(height: 24),
                   _Footer(entry: _entry),
@@ -316,6 +344,30 @@ class _EntryViewState extends State<EntryView> {
       ),
     );
   }
+
+  /// Whether what [part] was before is right below the key. The title is in
+  /// neither place.
+  bool _isInKey(EntryPart part) => switch (part) {
+    CodePart() => true,
+    FieldPart(:final key) =>
+      key == _commonFields.title.key ||
+          key == _commonFields.userName.key ||
+          key == _commonFields.password.key,
+    PasskeyPart() || AttachmentPart() => false,
+  };
+
+  Widget _earlier(EntryPart part) => EarlierValues(
+    key: ValueKey(part),
+    entry: _entry,
+    part: part,
+    canChange: widget.onEdit != null,
+    showsRecent: part == FieldPart(_commonFields.password.key),
+  );
+
+  Widget _withEarlier(EntryPart part, Widget line) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [line, _earlier(part)],
+  );
 
   Widget _copyIcon(KdbxKey key) =>
       Icon(_copied == key ? AppIcons.check : AppIcons.copy, size: 20);
@@ -360,9 +412,9 @@ class _EntryViewState extends State<EntryView> {
         key,
         label,
         hidden
-            ? const _Dots(size: 20)
+            ? const HiddenValue(size: 20)
             : text != null && canCopy && isProtected
-            ? _SecretText(
+            ? SecretText(
                 text,
                 style: const TextStyle(
                   fontSize: 17,
@@ -476,8 +528,8 @@ class _EntryViewState extends State<EntryView> {
           url
               .replaceFirst(_scheme, CharConstants.empty)
               .replaceFirst(_trailingSlash, CharConstants.empty),
-          textDirection: _directionOf(url),
-          textAlign: _alignOf(context),
+          textDirection: valueDirection(url),
+          textAlign: valueAlign(context),
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
@@ -537,20 +589,20 @@ class _EntryViewState extends State<EntryView> {
     final isUrl = key == _commonFields.url.key;
     final Widget value;
     if (isProtected) {
-      value = _revealed.contains(key) ? _SecretText(text) : const _Dots();
+      value = _revealed.contains(key) ? SecretText(text) : const HiddenValue();
     } else if (key == _notesKey || text.contains(CharConstants.newLine)) {
       // Often only a part of it is needed.
       value = SelectableText(
         text,
-        textDirection: _directionOf(text),
-        textAlign: _alignOf(context),
+        textDirection: valueDirection(text),
+        textAlign: valueAlign(context),
         style: _Line.valueStyle(context),
       );
     } else {
       value = Text(
         text,
-        textDirection: _directionOf(text),
-        textAlign: _alignOf(context),
+        textDirection: valueDirection(text),
+        textAlign: valueAlign(context),
       );
     }
     return _withMenu(
@@ -598,8 +650,8 @@ class _EntryViewState extends State<EntryView> {
           if (passkey.username.isNotEmpty) ...[
             Text(
               passkey.username,
-              textDirection: _directionOf(passkey.username),
-              textAlign: _alignOf(context),
+              textDirection: valueDirection(passkey.username),
+              textAlign: valueAlign(context),
             ),
           ],
         ],
@@ -865,23 +917,6 @@ class _LineDivider extends StatelessWidget {
       const Divider(height: 1, indent: 20, endIndent: 12);
 }
 
-/// In place of a hidden value. Says nothing about how long it is.
-class _Dots extends StatelessWidget {
-  const _Dots({this.size});
-
-  final double? size;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    nonNls('•') * 12,
-    maxLines: 1,
-    softWrap: false,
-    overflow: TextOverflow.clip,
-    semanticsLabel: AppLocalizations.of(context).entryValueHidden,
-    style: AuthPassTheme.monoStyle.copyWith(fontSize: size, height: 1.1),
-  );
-}
-
 /// As large as it fits in one line, so that a mail address does not break in
 /// the middle of a word. What is still too long gets more lines.
 class _FittedText extends StatelessWidget {
@@ -904,8 +939,8 @@ class _FittedText extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) => Text(
       text,
-      textDirection: _directionOf(text),
-      textAlign: _alignOf(context),
+      textDirection: valueDirection(text),
+      textAlign: valueAlign(context),
       style: _style.copyWith(
         fontSize: _sizes.firstWhere(
           (size) => _widthOf(context, size) <= constraints.maxWidth,
@@ -929,43 +964,13 @@ class _FittedText extends StatelessWidget {
                   : null,
             ),
       ),
-      textDirection: _directionOf(text),
+      textDirection: valueDirection(text),
       textScaler: MediaQuery.textScalerOf(context),
     )..layout();
     final width = painter.width;
     painter.dispose();
     return width;
   }
-}
-
-/// Where a value begins. This depends on what it says and not on the language
-/// of the app. Otherwise a mark at its end would move to the front, as soon as
-/// the two are written in opposite directions.
-TextDirection _directionOf(String text) =>
-    Bidi.startsWithRtl(text) ? TextDirection.rtl : TextDirection.ltr;
-
-/// All values stay on the side of their labels.
-TextAlign _alignOf(BuildContext context) =>
-    switch (Directionality.of(context)) {
-      TextDirection.ltr => TextAlign.left,
-      TextDirection.rtl => TextAlign.right,
-    };
-
-/// A revealed value. Its characters are always in the order in which they are
-/// typed, whatever they are.
-class _SecretText extends StatelessWidget {
-  const _SecretText(this.text, {this.style});
-
-  final String text;
-  final TextStyle? style;
-
-  @override
-  Widget build(BuildContext context) => Text(
-    text,
-    textDirection: TextDirection.ltr,
-    textAlign: _alignOf(context),
-    style: AuthPassTheme.monoStyle.merge(style),
-  );
 }
 
 /// What makes the whole band look like something to tap.

@@ -2572,6 +2572,124 @@ class AppLocalizationsHe extends AppLocalizations {
   String get entryVault => 'Vault';
 
   @override
+  String earlierPassword(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count earlier passwords',
+      one: 'Earlier password',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String earlierUserName(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count earlier user names',
+      one: 'Earlier user name',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String earlierCode(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count earlier one-time codes (TOTP)',
+      one: 'Earlier one-time code (TOTP)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String earlierPasskey(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count earlier passkeys',
+      one: 'Earlier passkey',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String earlierValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count earlier values',
+      one: 'Earlier value',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String earlierRemoved(String field) {
+    return '$field, removed';
+  }
+
+  @override
+  String earlierMore(int count) {
+    return '$count more';
+  }
+
+  @override
+  String get earlierLess => 'Show less';
+
+  @override
+  String earlierUntil(String time) {
+    return 'Until $time';
+  }
+
+  @override
+  String earlierPasswordUntil(String time) {
+    return 'Password until $time';
+  }
+
+  @override
+  String timeToday(String time) {
+    return 'today, $time';
+  }
+
+  @override
+  String timeYesterday(String time) {
+    return 'yesterday, $time';
+  }
+
+  @override
+  String earlierCodeSince(String time) {
+    return 'Set up $time';
+  }
+
+  @override
+  String get earlierCodeSetup => 'An earlier setup';
+
+  @override
+  String get earlierUseAgain => 'Use again';
+
+  @override
+  String get earlierPasswordBack => 'The old password is back';
+
+  @override
+  String get earlierCodeBack => 'The old one-time code (TOTP) is back';
+
+  @override
+  String get earlierPasskeyBack => 'The passkey is back';
+
+  @override
+  String earlierValueBack(String field) {
+    return '“$field” has its old value again';
+  }
+
+  @override
+  String earlierAttachmentBack(String name) {
+    return '“$name” is attached again';
+  }
+
+  @override
   String get entryChanged => 'Changed';
 
   @override

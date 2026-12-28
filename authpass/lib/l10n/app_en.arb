@@ -2908,6 +2908,167 @@
   "@entryVault": {
     "description": "Label before the name of the vault which an entry is in."
   },
+  "earlierPassword": "{count, plural, =1{Earlier password} other{{count} earlier passwords}}",
+  "@earlierPassword": {
+    "description": "Below the password of an entry. A tap shows the passwords which it had before.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "earlierUserName": "{count, plural, =1{Earlier user name} other{{count} earlier user names}}",
+  "@earlierUserName": {
+    "description": "Below the password of an entry. A tap shows the user names which it had before.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "earlierCode": "{count, plural, =1{Earlier one-time code (TOTP)} other{{count} earlier one-time codes (TOTP)}}",
+  "@earlierCode": {
+    "description": "In an entry whose one-time code was set up again or removed. A tap shows when that was, but not the old code.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "earlierPasskey": "{count, plural, =1{Earlier passkey} other{{count} earlier passkeys}}",
+  "@earlierPasskey": {
+    "description": "In an entry whose passkey was replaced or removed. A tap shows the passkeys which it had before.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "earlierValue": "{count, plural, =1{Earlier value} other{{count} earlier values}}",
+  "@earlierValue": {
+    "description": "Right below a field of an entry, for example the notes. A tap shows what was in there before.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "earlierRemoved": "{field}, removed",
+  "@earlierRemoved": {
+    "description": "In place of a field which an entry has no more. A tap shows what was in there before.",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "example": "Support PIN"
+      }
+    }
+  },
+  "earlierMore": "{count} more",
+  "@earlierMore": {
+    "description": "Below the last password which an entry had before. A tap shows the ones before that.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "earlierLess": "Show less",
+  "@earlierLess": {
+    "description": "Hides the passwords again which earlierMore showed."
+  },
+  "earlierUntil": "Until {time}",
+  "@earlierUntil": {
+    "description": "Above a value which an entry had before.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "timeToday, timeYesterday or a date",
+        "example": "today, 08:47"
+      }
+    }
+  },
+  "earlierPasswordUntil": "Password until {time}",
+  "@earlierPasswordUntil": {
+    "description": "Above the last password of an entry, right below the current one, if it was changed in the last few days.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "timeToday, timeYesterday or a date",
+        "example": "today, 08:47"
+      }
+    }
+  },
+  "timeToday": "today, {time}",
+  "@timeToday": {
+    "description": "Within a sentence, for example “Until today, 08:47”.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "08:47"
+      }
+    }
+  },
+  "timeYesterday": "yesterday, {time}",
+  "@timeYesterday": {
+    "description": "Within a sentence, for example “Until yesterday, 21:05”.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "21:05"
+      }
+    }
+  },
+  "earlierCodeSince": "Set up {time}",
+  "@earlierCodeSince": {
+    "description": "In place of an earlier one-time code of an entry, as the code itself changes all the time.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "description": "timeToday, timeYesterday or a date",
+        "example": "11 May 2026"
+      }
+    }
+  },
+  "earlierCodeSetup": "An earlier setup",
+  "@earlierCodeSetup": {
+    "description": "In place of an earlier one-time code of an entry, if nobody knows when it was set up."
+  },
+  "earlierUseAgain": "Use again",
+  "@earlierUseAgain": {
+    "description": "Button beside a value which an entry had before. Replaces the current value with it."
+  },
+  "earlierPasswordBack": "The old password is back",
+  "@earlierPasswordBack": {
+    "description": "Message after an earlier password of an entry replaced the current one."
+  },
+  "earlierCodeBack": "The old one-time code (TOTP) is back",
+  "@earlierCodeBack": {
+    "description": "Message after an earlier setup of the one-time code of an entry replaced the current one."
+  },
+  "earlierPasskeyBack": "The passkey is back",
+  "@earlierPasskeyBack": {
+    "description": "Message after an entry got a passkey again which it had before."
+  },
+  "earlierValueBack": "“{field}” has its old value again",
+  "@earlierValueBack": {
+    "description": "Message after an earlier value of a field of an entry replaced the current one.",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "example": "Support PIN"
+      }
+    }
+  },
+  "earlierAttachmentBack": "“{name}” is attached again",
+  "@earlierAttachmentBack": {
+    "description": "Message after an entry got a file again which was attached to it before.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "ticket.pdf"
+      }
+    }
+  },
   "entryChanged": "Changed",
   "@entryChanged": {
     "description": "Label before the date and time of the last change of an entry."

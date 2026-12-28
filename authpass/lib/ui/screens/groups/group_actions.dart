@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/kdbx/entry_versions.dart';
 import 'package:authpass/bloc/kdbx/tree_change.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -421,6 +422,36 @@ class GroupActions {
     }
     _finishSelection(objects);
     _say(deleted ? message : _loc.changeImpossible);
+  }
+
+  // Older versions
+
+  /// Makes [part] of [entry] what it was in [version]. The [name] is that of
+  /// a field.
+  void useAgain(
+    KdbxEntry entry,
+    KdbxEntry version,
+    EntryPart part, {
+    required String name,
+  }) {
+    if (!entry.isInTree) {
+      _say(_loc.changeImpossible);
+      return;
+    }
+    final change = _try(
+      entry.file,
+      () => TreeChange.useAgain(entry, version, [part]),
+    );
+    if (change == null || change.isEmpty) {
+      return;
+    }
+    _done(change, switch (part) {
+      FieldPart(key: KdbxKeyCommon.PASSWORD) => _loc.earlierPasswordBack,
+      CodePart() => _loc.earlierCodeBack,
+      PasskeyPart() => _loc.earlierPasskeyBack,
+      AttachmentPart() => _loc.earlierAttachmentBack(name),
+      _ => _loc.earlierValueBack(name),
+    });
   }
 
   // A single group

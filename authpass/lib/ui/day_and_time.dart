@@ -1,3 +1,4 @@
+import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:clock/clock.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,3 +21,20 @@ String formatTime(BuildContext context, DateTime date) =>
       TimeOfDay.fromDateTime(date.toLocal()),
       alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
     );
+
+/// When something happened, within a sentence. Only says the time if it was
+/// today or yesterday.
+String momentInSentence(BuildContext context, DateTime date) {
+  final loc = AppLocalizations.of(context);
+  final material = MaterialLocalizations.of(context);
+  final local = date.toLocal();
+  return switch (daysAgo(date)) {
+    // The clock of another device can be ahead.
+    <= 0 => loc.timeToday(formatTime(context, date)),
+    1 => loc.timeYesterday(formatTime(context, date)),
+    _ =>
+      local.year == clock.now().toLocal().year
+          ? material.formatShortMonthDay(local)
+          : material.formatShortDate(local),
+  };
+}

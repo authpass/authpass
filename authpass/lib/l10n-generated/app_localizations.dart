@@ -4271,6 +4271,126 @@ abstract class AppLocalizations {
   /// **'Vault'**
   String get entryVault;
 
+  /// Below the password of an entry. A tap shows the passwords which it had before.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Earlier password} other{{count} earlier passwords}}'**
+  String earlierPassword(int count);
+
+  /// Below the password of an entry. A tap shows the user names which it had before.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Earlier user name} other{{count} earlier user names}}'**
+  String earlierUserName(int count);
+
+  /// In an entry whose one-time code was set up again or removed. A tap shows when that was, but not the old code.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Earlier one-time code (TOTP)} other{{count} earlier one-time codes (TOTP)}}'**
+  String earlierCode(int count);
+
+  /// In an entry whose passkey was replaced or removed. A tap shows the passkeys which it had before.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Earlier passkey} other{{count} earlier passkeys}}'**
+  String earlierPasskey(int count);
+
+  /// Right below a field of an entry, for example the notes. A tap shows what was in there before.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Earlier value} other{{count} earlier values}}'**
+  String earlierValue(int count);
+
+  /// In place of a field which an entry has no more. A tap shows what was in there before.
+  ///
+  /// In en, this message translates to:
+  /// **'{field}, removed'**
+  String earlierRemoved(String field);
+
+  /// Below the last password which an entry had before. A tap shows the ones before that.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more'**
+  String earlierMore(int count);
+
+  /// Hides the passwords again which earlierMore showed.
+  ///
+  /// In en, this message translates to:
+  /// **'Show less'**
+  String get earlierLess;
+
+  /// Above a value which an entry had before.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {time}'**
+  String earlierUntil(String time);
+
+  /// Above the last password of an entry, right below the current one, if it was changed in the last few days.
+  ///
+  /// In en, this message translates to:
+  /// **'Password until {time}'**
+  String earlierPasswordUntil(String time);
+
+  /// Within a sentence, for example “Until today, 08:47”.
+  ///
+  /// In en, this message translates to:
+  /// **'today, {time}'**
+  String timeToday(String time);
+
+  /// Within a sentence, for example “Until yesterday, 21:05”.
+  ///
+  /// In en, this message translates to:
+  /// **'yesterday, {time}'**
+  String timeYesterday(String time);
+
+  /// In place of an earlier one-time code of an entry, as the code itself changes all the time.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up {time}'**
+  String earlierCodeSince(String time);
+
+  /// In place of an earlier one-time code of an entry, if nobody knows when it was set up.
+  ///
+  /// In en, this message translates to:
+  /// **'An earlier setup'**
+  String get earlierCodeSetup;
+
+  /// Button beside a value which an entry had before. Replaces the current value with it.
+  ///
+  /// In en, this message translates to:
+  /// **'Use again'**
+  String get earlierUseAgain;
+
+  /// Message after an earlier password of an entry replaced the current one.
+  ///
+  /// In en, this message translates to:
+  /// **'The old password is back'**
+  String get earlierPasswordBack;
+
+  /// Message after an earlier setup of the one-time code of an entry replaced the current one.
+  ///
+  /// In en, this message translates to:
+  /// **'The old one-time code (TOTP) is back'**
+  String get earlierCodeBack;
+
+  /// Message after an entry got a passkey again which it had before.
+  ///
+  /// In en, this message translates to:
+  /// **'The passkey is back'**
+  String get earlierPasskeyBack;
+
+  /// Message after an earlier value of a field of an entry replaced the current one.
+  ///
+  /// In en, this message translates to:
+  /// **'“{field}” has its old value again'**
+  String earlierValueBack(String field);
+
+  /// Message after an entry got a file again which was attached to it before.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” is attached again'**
+  String earlierAttachmentBack(String name);
+
   /// Label before the date and time of the last change of an entry.
   ///
   /// In en, this message translates to:
