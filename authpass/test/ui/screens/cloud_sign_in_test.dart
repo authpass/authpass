@@ -134,6 +134,26 @@ void main() {
         (tester) => withClock(Clock(() => now), () => body(tester)),
       );
 
+  testAt('has the address from the last time', (tester) async {
+    account.lastEmail = 'alex@example.com';
+    await show(tester);
+    await tester.tap(find.text(loc.cloudEmailSend));
+    await tester.pump();
+    expect(account.sentTo, ['alex@example.com']);
+  });
+
+  testAt('typing replaces the address from the last time', (tester) async {
+    account.lastEmail = 'alex@example.com';
+    await show(tester);
+    final field = tester.widget<EditableText>(find.byType(EditableText));
+    expect(
+      field.controller.selection.textInside(field.controller.text),
+      'alex@example.com',
+    );
+    await send(tester, 'sam@example.com');
+    expect(account.sentTo, ['sam@example.com']);
+  });
+
   testAt('closes once the link was opened', (tester) async {
     await show(tester);
     await send(tester, ' alex@example.com ');

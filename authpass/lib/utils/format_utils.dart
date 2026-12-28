@@ -8,11 +8,15 @@ final _logger = Logger('format_utils');
 class FormatUtils {
   FormatUtils({
     required String locale,
-  }) : _dateFormatFull = DateFormat.yMd(locale).add_Hms() {
+  }) : _dateFormatFull = DateFormat.yMd(locale).add_Hms(),
+       _dayFormat = DateFormat.yMMMd(locale) {
     _logger.finer('Initialized with locale $locale');
   }
 
   final DateFormat _dateFormatFull;
+  final DateFormat _dayFormat;
+
+  String formatDay(DateTime dateTime) => _dayFormat.format(dateTime.toLocal());
 
   String formatDateFull(DateTime dateTime) =>
       _dateFormatFull.format(dateTime.toLocal());

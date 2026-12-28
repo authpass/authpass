@@ -139,9 +139,13 @@ everywhere.onclick = async () => {
 };
 later.onclick = answered;
 
-// The link that starts AuthPass only exists on a Mac.
+// The link that starts AuthPass only exists on a Mac, where it also works before
+// Chrome knows the helper.
 const mac = chrome.runtime.getPlatformInfo().then(({ os }) => os === 'mac', () => false);
 let reachable = false;
+// Whether the helper is there, and an attempt to start AuthPass with it failed.
+let helper = false;
+let failed = false;
 
 // Waits until somebody chooses Pair Chrome in AuthPass, which only works there.
 // Ends if anything else happens here.
@@ -171,11 +175,37 @@ async function pairIfOffered() {
   if (offer?.commitment && mine === turn) await pair();
 }
 
+// Returns whether AuthPass answers now.
+async function startHere() {
+  const mine = ++turn;
+  openApp.disabled = retry.disabled = true;
+  get.hidden = true;
+  show('checking', 'Connection', 'Starting AuthPass…', '');
+  let started = false;
+  try {
+    await startApp();
+    started = true;
+    await startedRun(() => mine === turn);
+    return reachable = mine === turn;
+  } catch {
+    if (mine !== turn) return false;
+    const useLink = !started && await mac;
+    // Chrome asks first. The page itself stays open.
+    if (useLink) location.href = 'authpass://open/autofill';
+    failed = true;
+    await restore();
+    if (useLink && !reachable && mine === turn) void waitForPairing();
+    return false;
+  } finally {
+    openApp.disabled = false;
+    if (!pairing) retry.disabled = false;
+  }
+}
+
 openApp.onclick = async () => {
   if (!reachable) {
-    // Chrome asks first. The page itself stays open.
-    location.href = 'authpass://open/autofill';
-    return waitForPairing();
+    if (!await startHere()) return;
+    if (await profileStore().catch(() => {})) return restore();
   }
   openApp.disabled = true;
   // The click can also be what brings somebody back to this page, which may
@@ -203,24 +233,35 @@ openApp.onclick = async () => {
   }
 };
 
+let checks = 0;
+let pairing = false;
 // A local key alone does not mean the app still authorizes this profile.
 async function restore() {
+  const mine = ++checks;
+  const before = turn;
+  // Another check or pairing began meanwhile, and shows something newer.
+  const over = () => mine !== checks || before !== turn;
   retry.disabled = button.disabled = true;
   openApp.hidden = button.hidden = link.hidden = get.hidden = embedded.hidden = true;
   show('checking', 'Connection', 'Checking AuthPass…', '');
   try {
     reachable = false;
     const run = await discoverRun();
+    if (over()) return;
     reachable = true;
+    failed = false;
     const profile = await profileStore();
+    if (over()) return;
     if (profile) {
       try {
         const status = await pairingStatus(profile, run);
         void learned(status);
         await sitesShown;
+        if (over()) return;
         connected(status.locked);
         return await explain();
       } catch {
+        if (over()) return;
         // A stored key can outlive a disconnected or reset pairing.
         show('attention', 'Connection unconfirmed', 'Check your pairing',
           'Finish any open request in AuthPass, then check again. If you disconnected, open AuthPass and choose Pair Chrome.');
@@ -231,25 +272,33 @@ async function restore() {
     }
     openApp.hidden = button.hidden = false;
   } catch (error) {
+    if (over()) return;
     if (error instanceof IncompatibleBridge) {
       updateApp();
     } else {
+      // Chrome says something else if it can't find or start the helper.
+      helper = /has exited|communicating/.test(error?.message);
       // Someone who has paired before only needs to start AuthPass.
       const paired = Boolean(await profileStore().catch(() => {}));
+      const onMac = await mac;
+      if (over()) return;
       show('attention', 'Not connected', 'Can’t reach AuthPass', paired
         ? 'Open AuthPass, then come back here. If it’s already open, look at Settings → AutoFill there (Preferences → Chrome autofill in version 1.10.0).'
         : 'Open AuthPass and choose Pair Chrome there. It’s in Settings → AutoFill (Preferences → Chrome autofill in version 1.10.0). Don’t have it yet? Get AuthPass.');
       get.hidden = paired;
-      openApp.hidden = !await mac;
+      openApp.hidden = !onMac && (!helper || failed);
     }
   } finally {
-    button.disabled = button.hidden;
-    retry.disabled = false;
+    if (mine === checks && !pairing) {
+      button.disabled = button.hidden;
+      retry.disabled = false;
+    }
   }
 }
 
 async function pair() {
   turn++;
+  pairing = true;
   openApp.hidden = true;
   retry.disabled = button.disabled = true;
   try {
@@ -269,6 +318,7 @@ async function pair() {
     button.hidden = false;
     button.disabled = false;
   } finally {
+    pairing = false;
     code.textContent = '';
     retry.hidden = !everywhere.hidden;
     retry.disabled = false;

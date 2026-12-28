@@ -21,6 +21,7 @@ import android.view.autofill.AutofillId
 import android.view.autofill.AutofillValue
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -276,6 +277,112 @@ class SavePlanTest : PopupWindow() {
         }
         assertNull(app.popupPlan(webForm(input("text", "username"), input("password", "current-password", "onetimepasscode"))))
         assertRefused(webForm(input("email", "email"), input("password", "new-password", "passcode")))
+    }
+
+    @Test
+    fun aPasscodeThatIsSentIsNoLogin() {
+        for (name in listOf("smsPasscode", "smspasscode", "email_passcode", "passcode-email", "security-passcode",
+            "verificationPasscode", "otpPasscode", "oneTimePasscode")) {
+            for (hint in listOf("", "password", "current-password", "one-time-code")) {
+                val form = webForm(input("password", hint, name))
+                assertNull("$name $hint", app.popupPlan(form))
+                assertRefused(form)
+            }
+        }
+    }
+
+    @Test
+    fun aPasscodeNextToACardNumberHasToBeALogin() {
+        fun offers(vararg fields: Field) = app.popupPlan(webForm(*fields)) != null
+        val passcode = input("password", name = "passcode")
+        assertFalse(offers(input("text", name = "cardnumber"), passcode))
+        assertFalse(offers(input("text", name = "cvv"), passcode))
+        assertTrue(offers(input("text", "username", "cardnumber"), passcode))
+        assertTrue(offers(input("text", name = "cardnumber"), input("password", "current-password", "passcode")))
+        assertTrue(offers(input("text", name = "customer"), passcode))
+    }
+
+    /** Firefox passes the attributes of the page on. Its hints are its own: always
+     * "password" for a masked field, and a guess for the username before it. */
+    private fun firefoxInput(type: String, hint: String?, name: String, autocomplete: String? = null) = field(
+        hint, secret = type == "password", tag = "input",
+        attributes = mapOf("type" to type, "name" to name) + autocomplete?.let { mapOf("autocomplete" to it) }.orEmpty(),
+    )
+
+    @Test
+    fun aGuessOfTheBrowserMakesNoLoginOfACard() {
+        fun offers(vararg fields: Field) = app.popupPlan(webForm(*fields)) != null
+        val passcode = firefoxInput("password", "password", "passcode")
+        for (hint in listOf(null, "username")) {
+            assertFalse("$hint", offers(firefoxInput("text", hint, "cardnumber"), passcode))
+            assertFalse("$hint", offers(firefoxInput("text", hint, "number", "cc-number"), passcode))
+        }
+        assertFalse(offers(firefoxInput("email", null, "email"), firefoxInput("text", null, "cvv"), passcode))
+        assertFalse(offers(input("text", name = "number", prediction = "CREDIT_CARD_NUMBER"), passcode))
+        assertTrue(offers(firefoxInput("text", "username", "cardnumber", "username"), passcode))
+        assertTrue(offers(firefoxInput("text", "username", "cardnumber"),
+            firefoxInput("password", "password", "passcode", "current-password")))
+        assertTrue(offers(firefoxInput("text", "username", "customer"), passcode))
+        // Chrome only has the hints of the page.
+        assertTrue(offers(field("username", tag = "input", attributes = mapOf("type" to "text",
+            "name" to "cardnumber", "computed-autofill-hints" to "")), passcode))
+        // The other form is a payment.
+        val login = listOf(firefoxInput("text", "username", "customer"), passcode)
+        assertNotNull(app.popupPlan(webForms("login" to login, "pay" to listOf(firefoxInput("text", null, "cardnumber")))))
+        assertNull(app.popupPlan(webForms("search" to listOf(firefoxInput("text", null, "q", "username")),
+            "pay" to listOf(firefoxInput("text", null, "cardnumber"), passcode))))
+    }
+
+    @Test
+    fun wordsForACodeCanBeAnywhereInAPasscodeField() {
+        fun offers(hint: String?, vararg texts: Pair<String, String>) = app.popupPlan(webForm(field(
+            hint, secret = true, tag = "input", attributes = mapOf("type" to "password") + texts,
+        ))) != null
+        for (hint in listOf("password", "current-password")) {
+            for (text in listOf("placeholder" to "Sent via SMS", "placeholder" to "From your email", "id" to "sms-field",
+                "label" to "SMS passcode", "label" to "Enter the code we sent by SMS", "label" to "Email passcode",
+                "label" to "Verification")) {
+                assertFalse("$hint $text", offers(hint, "name" to "passcode", text))
+            }
+            assertFalse(offers(hint, "name" to "field1", "label" to "SMS passcode"))
+            // Chrome takes the text around a field if it has no label.
+            for (text in listOf("placeholder" to "Your passcode", "label" to "Passcode", "label" to "Email address",
+                "label" to "Security", "id" to "login")) {
+                assertTrue("$hint $text", offers(hint, "name" to "passcode", text))
+            }
+            assertTrue(offers(hint, "name" to "password", "label" to "Sign in with SMS"))
+        }
+    }
+
+    @Test
+    fun anUnrelatedFormCannotAuthorizeAFormlessCardPasscode() {
+        val card = firefoxInput("text", null, "cardnumber", "cc-number")
+        val passcode = firefoxInput("password", "password", "passcode")
+        val login = parent(node("form", mapOf("name" to "login")),
+            listOf(firefoxInput("text", "username", "user", "username").node))
+        fun pageWith(vararg children: AssistStructure.ViewNode) = screen(CHROME,
+            parent(node("html", emptyMap()), children.toList()).also {
+                `when`(it.webDomain).thenReturn(SITE)
+                `when`(it.webScheme).thenReturn("https")
+            })
+        assertNull(app.popupPlan(pageWith(card.node, passcode.node)))
+        val withLogin = pageWith(login, card.node, passcode.node)
+        assertRefused(withLogin)
+        assertNull(app.popupPlan(withLogin))
+    }
+
+    @Test
+    fun aSeparatePaymentDoesNotBlockAFormlessLogin() {
+        val user = firefoxInput("text", "username", "customer")
+        val passcode = firefoxInput("password", "password", "passcode")
+        val payment = parent(node("form", mapOf("name" to "payment")),
+            listOf(firefoxInput("text", null, "cardnumber", "cc-number").node))
+        val page = screen(CHROME,
+            parent(node("html", emptyMap()), listOf(payment, user.node, passcode.node)).also {
+                `when`(it.webDomain).thenReturn(SITE)
+                `when`(it.webScheme).thenReturn("https")
+            })
+        assertEquals(passcode.id, app.popupPlan(page)?.password)
     }
 
     @Test

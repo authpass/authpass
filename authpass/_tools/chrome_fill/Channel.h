@@ -11,5 +11,6 @@ enum { kFrameLimit = 16384, kFrameMax = 4 + kFrameLimit };
 size_t readFrame(int from, uint8_t *bytes, int timeout, int watch);
 bool writeAll(int to, const uint8_t *bytes, size_t size);
 
-// Passes on one request from Chrome and its answer.
-bool relay(int app);
+// Passes on one request from Chrome and its answer. The app is negative if it
+// doesn't answer. Then only the request to start it does something.
+bool relay(int app, bool (*start)(void));
