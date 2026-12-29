@@ -10,6 +10,9 @@ import { withSample } from './sample.mjs';
 const [chrome, scratch] = process.argv.slice(2);
 const root = await mkdtemp(join(resolve(scratch), 'fields-test-'));
 const source = await readFile(join(import.meta.dirname, '../../../browser_extensions/autofill/src/fields.js'), 'utf8');
+const maskedCodes = (await readFile(join(import.meta.dirname,
+  '../../android/app/src/test/resources/autofill-password-fields.txt'), 'utf8')).trim().split(/\r?\n/);
+assert(maskedCodes.length && maskedCodes.every(name => /^[a-z0-9_-]+$/i.test(name)));
 
 const boxes = '<input inputmode="numeric">'.repeat(6);
 const split = '<input autocomplete="one-time-code" maxlength="1">' + '<input maxlength="1">'.repeat(5);
@@ -108,8 +111,11 @@ const pages = [
     split.replace('autocomplete="one-time-code"', 'name="otp0"') + "'", 'code'],
   ['change and confirm password', '/', "form.innerHTML = '" + changing + "'", 'save-login'],
   ['mismatched confirmation', '/', "form.innerHTML = '" + changing + "'; form.elements[2].value='other'", false],
-  ...['otp', 'smsPasscode', 'securityCode', 'cvv', 'oneTimePassword', 'mfa', 'code'].map(name =>
-    ['masked ' + name, '/', "form.elements[1].name = '" + name + "'", false]),
+  ...maskedCodes.flatMap(name => [
+    ['masked ' + name, '/', "form.elements[1].name = '" + name + "'", false],
+    ['no save for ' + name, '/', "form.elements[1].name = '" + name +
+      "'; form.elements[0].value='sam'; form.elements[1].value='x'", false],
+  ]),
   ['passcode as password', '/', "form.elements[1].name='passcode'", 'both'],
   ['passcode with SMS hint', '/', "form.elements[1].name='passcode'; form.elements[1].placeholder='Sent via SMS'", false],
   ['never save passcode', '/', "form.elements[1].name='passcode'; form.elements[0].value='sam'; form.elements[1].value='x'", false],

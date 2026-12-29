@@ -190,7 +190,7 @@ function inspectLogin(requested = false) {
     const all = [...document.querySelectorAll('input')].filter(f => f.form === password.form);
     const secrets = [password, current, confirmation].filter(Boolean);
     if (all.some(f => (f.type === 'password' && !secrets.includes(f)) ||
-        token(f, 'one-time-code') || clues(f).card ||
+        token(f, 'one-time-code') || clues(f).card || clues(f).otp ||
         (f !== username && (token(f, 'username') || token(f, 'email') || usernameHint(f)) &&
           f.value && f.value !== username?.value))) return;
     if (secrets.some(f => !usable(f) || f.type !== 'password' || clues(f).unsafe ||
@@ -213,7 +213,7 @@ function inspectLogin(requested = false) {
     // Also what the page hides or disables. A current password means that an
     // account gets another one, which must not become a second login.
     const all = [...document.querySelectorAll('input, textarea, select')].filter(field => field.form === form);
-    if (all.some(f => token(f, 'one-time-code') || clues(f).card)) return;
+    if (all.some(f => token(f, 'one-time-code') || clues(f).card || clues(f).otp)) return;
     const old = all.filter(f => token(f, 'current-password'));
     if (old.length > 1) return;
     const [current] = old;
@@ -250,7 +250,10 @@ function inspectLogin(requested = false) {
       [username] = names;
     }
     const [password, confirmation] = passwords;
-    if (current || password.value) return typed(password, username, current, confirmation, true);
+    if (current || password.value) {
+      if (password.value.length < least || password.value.length > maxLength) return;
+      return typed(password, username, current, confirmation, true);
+    }
     const found = { password, confirmation, minLength, maxLength, step: 'new-login' };
     if (!username?.value) return username && !usable(username) ? undefined : { ...found, username };
     // AuthPass shows and saves this name. Nothing in it may mislead there.
