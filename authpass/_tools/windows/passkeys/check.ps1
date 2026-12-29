@@ -73,6 +73,11 @@ Invoke-Tool (Join-Path $Work 'provider_test.exe') @()
 $manifest = [xml](Get-Content -Raw (Join-Path $App 'AppxManifest.xml'))
 $name = $manifest.Package.Identity.Name
 $publisher = $manifest.Package.Identity.Publisher
+$id = $manifest.Package.Applications.Application.Id
+. "$PSScriptRoot\browser.ps1"
+$key = 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo'
+if (Test-Path $key) { throw 'Expected no existing browser registration' }
+Add-BrowserProbe $App $manifest $Work
 
 $certificate = New-SelfSignedCertificate -Type Custom -Subject $publisher `
   -KeyUsage DigitalSignature -CertStoreLocation 'Cert:\CurrentUser\My' `
@@ -82,12 +87,32 @@ $public = Join-Path $Work 'test.cer'
 Export-Certificate -Cert $certificate -FilePath $public | Out-Null
 Import-Certificate -FilePath $public -CertStoreLocation 'Cert:\LocalMachine\TrustedPeople' | Out-Null
 
-try {
+function Install-TestPackage {
+  $manifest.Save("$App\AppxManifest.xml")
   $file = Join-Path $Work 'authpass.msix'
   Invoke-Tool $makeappx @('pack', '/o', '/d', $App, '/p', $file)
   Invoke-Tool $signtool @('sign', '/fd', 'SHA256', '/sha1', $certificate.Thumbprint, $file)
   Add-AppxPackage -Path $file
+}
+
+try {
+  Install-TestPackage
   $package = Get-AppxPackage $name
+  Invoke-BrowserProbe $package $Work first
+  $old = Join-Path $package.InstallLocation 'app.authpass.demo.json'
+  if ((Get-Item $key).GetValue('') -ne $old) { throw 'Registration invisible outside MSIX' }
+  $manifest.Package.Identity.Version = '2.0.2.0'
+  Install-TestPackage
+  $package = Get-AppxPackage $name
+  $current = Join-Path $package.InstallLocation 'app.authpass.demo.json'
+  if ($current -eq $old) { throw 'Expected an updated package' }
+  # A different installation took over the public key. Leave it alone.
+  Set-Item -Path $key -Value 'other'
+  Invoke-BrowserProbe $package $Work other
+  if ((Get-Item $key).GetValue('') -ne 'other') { throw 'Replaced a different registration' }
+  Set-Item -Path $key -Value $old
+  Invoke-BrowserProbe $package $Work upgrade
+  if ((Get-Item $key).GetValue('') -ne $current) { throw 'Registration still points at old MSIX' }
 
   Write-Host '=== Windows starts AuthPass'
   if ((Get-App).Count -ne 0) { throw 'AuthPass runs already' }
@@ -99,7 +124,6 @@ try {
   Write-Host 'No window, and it ended by itself'
 
   Write-Host '=== AuthPass runs already'
-  $id = $manifest.Package.Applications.Application.Id
   Start-Process "shell:AppsFolder\$($package.PackageFamilyName)!$id"
   Wait-For 'AuthPass opens its window' 60 { (Get-App | Where-Object { $_.MainWindowHandle -ne 0 }).Count -eq 1 }
   Start-Sleep -Seconds 10
@@ -112,6 +136,12 @@ try {
   $picture = New-Object Drawing.Bitmap $screen.Width, $screen.Height
   [Drawing.Graphics]::FromImage($picture).CopyFromScreen($screen.Location, [Drawing.Point]::Empty, $screen.Size)
   $picture.Save((Join-Path $Work 'authpass.png'))
+
+  $edge = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+  if (!(Test-Path $edge)) { $edge = 'C:\Program Files\Microsoft\Edge\Application\msedge.exe' }
+  Invoke-Tool node.exe @("$PSScriptRoot\..\..\chrome_fill\windows\check_release.mjs", $edge, $Work)
+  Invoke-BrowserProbe $package $Work remove
+  if ((Get-Item $key).GetValue('')) { throw 'Registration still visible after removal' }
 } catch {
   Get-WinEvent -FilterHashtable @{ LogName = 'Application', 'System'; Level = 1, 2, 3; StartTime = (Get-Date).AddMinutes(-5) } -ErrorAction SilentlyContinue |
     Where-Object { $_.Message -match 'authpass|bf919d9e' } | Select-Object -First 8 |
@@ -120,5 +150,6 @@ try {
 } finally {
   Get-App | Where-Object { $_.Path -like "*$name*" } | Stop-Process -Force
   Get-AppxPackage $name | Remove-AppxPackage
+  if ((Test-Path $key) -and !(Get-Item $key).ValueCount) { Remove-Item $key }
   Get-Item "Cert:\LocalMachine\TrustedPeople\$($certificate.Thumbprint)", "Cert:\CurrentUser\My\$($certificate.Thumbprint)" -ErrorAction SilentlyContinue | Remove-Item
 }
