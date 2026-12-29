@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
 
+import '../desktop_browser.dart';
 import '../frame.dart';
 import '../main.dart' show DemoConnection;
 import '../pairing.dart';
@@ -45,8 +46,11 @@ Future<void> initialize() async {
   if (smoke) {
     // The disposable runner refuses to start with an existing registration.
     // Test the same registration and removal operations as Preferences.
+    final firefox = DesktopBrowser.firefox.available;
+    final register = firefox ? registerFirefoxHost : registerHost;
+    final status = firefox ? firefoxHostStatus : hostStatus;
     for (final remove in [0, 0, 1, 1, 0]) {
-      if (registerHost(remove) != 1 || hostStatus() != (remove == 1 ? 3 : 1)) {
+      if (register(remove) != 1 || status() != (remove == 1 ? 3 : 1)) {
         exit(66);
       }
     }
@@ -101,7 +105,7 @@ final _close = _library
 
 const _tick = Duration(milliseconds: 10);
 
-Future<Stream<DemoConnection>> bind() async {
+Future<Stream<DemoConnection>> bind(Demo demo) async {
   var listener = _listen(1);
   if (listener == nullptr) {
     return const Stream.empty();
@@ -118,14 +122,16 @@ Future<Stream<DemoConnection>> bind() async {
           _close(pipe);
           return null;
         }
-        return _connection(pipe);
+        return _connection(pipe, demo);
       })
       .takeWhile((_) => listener != nullptr)
       .where((connection) => connection != null)
       .cast<DemoConnection>();
 }
 
-DemoConnection _connection(_Handle pipe) {
+DemoConnection _connection(_Handle pipe, Demo demo) {
+  bool trusted() =>
+      _trusted(pipe) == (demo.browser == DesktopBrowser.firefox ? 2 : 1);
   final buffer = malloc<Uint8>(Frame.limit + 4);
   // Cancelling must stop polling even when the host never writes again.
   // An async* loop waiting to yield the next frame would deadlock on cancel.
@@ -136,10 +142,12 @@ DemoConnection _connection(_Handle pipe) {
 
   return DemoConnection(
     input,
-    () async => _trusted(pipe) == 1,
-    () => _trusted(pipe) == 1,
+    () async => trusted(),
+    trusted,
     (bytes) async {
-      if (sessionEpoch() != _epoch || bytes.length > Frame.limit + 4) {
+      if (!trusted() ||
+          sessionEpoch() != _epoch ||
+          bytes.length > Frame.limit + 4) {
         throw const FormatException();
       }
       buffer.asTypedList(bytes.length).setAll(0, bytes);

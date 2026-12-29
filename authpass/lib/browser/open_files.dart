@@ -12,6 +12,7 @@ import 'package:authpass_passkey/passkey.dart';
 import 'package:kdbx/kdbx.dart';
 
 import 'database.dart';
+import 'desktop_browser.dart';
 import 'presence.dart' show browserStrings;
 import 'sample_files.dart';
 
@@ -350,7 +351,10 @@ class OpenFiles implements ChromeFiles {
 
   @override
   bool canSave(KdbxFile file) =>
-      samples == null && bloc.canAddAutofillLink(file);
+      (samples == null ||
+          (DesktopBrowser.firefox.available &&
+              _open.any((item) => item.item.kdbxFile == file))) &&
+      bloc.canAddAutofillLink(file);
 
   @override
   Future<bool> addWebsite(KdbxEntry entry, String origin) =>
@@ -374,6 +378,9 @@ class OpenFiles implements ChromeFiles {
         password: password,
         isNew: isNew,
       );
+      if (entry != null) {
+        _rememberSample(file);
+      }
       return entry;
     } finally {
       if (samples == null) {
@@ -410,6 +417,12 @@ class OpenFiles implements ChromeFiles {
       proceed: proceed,
       respond: respond,
     );
+    _rememberSample(file);
+    return result;
+  }
+
+  // Only accept new sample bytes written by AuthPass in this process.
+  void _rememberSample(KdbxFile file) {
     if (samples case final pinned?) {
       for (final item in bloc.openedFiles.values) {
         if (item.kdbxFile == file) {
@@ -417,7 +430,6 @@ class OpenFiles implements ChromeFiles {
         }
       }
     }
-    return result;
   }
 
   @override

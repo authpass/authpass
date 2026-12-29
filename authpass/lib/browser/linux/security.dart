@@ -13,6 +13,7 @@ import '../local_channel.dart';
 final directory = p.dirname(Platform.resolvedExecutable);
 
 final helper = p.join(directory, 'authpass-bridge'); // NON-NLS
+final _firefoxHelper = p.join(directory, 'authpass-firefox'); // NON-NLS
 
 /// Tells copies of AuthPass apart. A moved or second copy must not inherit the
 /// pairing of the first. The same as in host.cpp.
@@ -49,14 +50,15 @@ final String? socketPath = () {
 /// Reading the link fails for a program of another user, and for one that
 /// ended. After an update it no longer matches until AuthPass is restarted.
 @NonNls
-bool isHelper(Socket socket) {
+bool isHelper(Socket socket, {required bool firefox}) {
   try {
     // SOL_SOCKET, SO_PEERCRED and sizeof(struct ucred).
     final credentials = socket.getRawOption(
       RawSocketOption(1, 17, Uint8List(12)),
     );
     final pid = ByteData.sublistView(credentials).getInt32(0, Endian.host);
-    return pid > 0 && Link('/proc/$pid/exe').targetSync() == helper;
+    final expected = firefox ? _firefoxHelper : helper;
+    return pid > 0 && Link('/proc/$pid/exe').targetSync() == expected;
   } on IOException {
     return false;
   }

@@ -25,6 +25,32 @@ void main() {
     return HostRegistration(directory.path, {'HOME': root.path});
   }
 
+  test('Firefox uses only the Mozilla path and its own executable', () {
+    final chrome = install('a')..update(0);
+    final firefox = HostRegistration(chrome.directory, {
+      'HOME': root.path,
+      'CHROME_CONFIG_HOME': p.join(root.path, 'elsewhere'),
+    }, DesktopBrowser.firefox);
+    expect(firefox.update(0), 0);
+    final helper = File(p.join(chrome.directory, 'authpass-firefox'));
+    helper.createSync();
+    expect(firefox.update(0), 1);
+    expect(
+      firefox.file.path,
+      p.join(
+        root.path,
+        '.mozilla/native-messaging-hosts/app.authpass.demo.json',
+      ),
+    );
+    final manifest = jsonDecode(firefox.file.readAsStringSync()) as Map;
+    expect(manifest['path'], helper.path);
+    expect(manifest['allowed_extensions'], ['autofill@authpass.app']);
+    expect(manifest.containsKey('allowed_origins'), isFalse);
+    expect(firefox.update(1), 1);
+    expect(firefox.status(), 3);
+    expect(chrome.status(), 1);
+  });
+
   test('registers Edge and Brave independently of Chrome', () {
     final chrome = install('a');
     final edge = HostRegistration(
