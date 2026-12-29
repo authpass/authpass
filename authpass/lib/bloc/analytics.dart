@@ -264,7 +264,7 @@ class Analytics {
   String? _welcome;
   bool _onboarding = false;
   // Only reviewed labels, while the initial preference check is in flight.
-  final _startupEvents = <(String, String, String?, int?)>[];
+  final _startupEvents = <(String, String, String?, int?, String?)>[];
 
   @NonNls
   static Future<bool> _checkTestLab() async {
@@ -337,8 +337,9 @@ class Analytics {
       if (!fromAutoFill && step != null) {
         _send('onboarding', 'stopped', step.name);
       }
-      for (final (category, action, outcome, count) in _startupEvents) {
-        _send(category, action, outcome, count);
+      for (final (category, action, outcome, count, version)
+          in _startupEvents) {
+        _send(category, action, outcome, count, version);
       }
     } catch (_) {
       // Analytics failures must never enter the application's error reporter.
@@ -590,8 +591,29 @@ class Analytics {
   }
 
   @NonNls
-  void trackIntegration(IntegrationAction action, IntegrationResult result) =>
-      _send('autofill', action.name, result.name, 1);
+  void trackIntegration(
+    IntegrationAction action,
+    IntegrationResult result, {
+    String? chromeVersion,
+  }) {
+    // Keep the extension version on this action only. An older store build
+    // doesn't supply one, even if a previous request did.
+    final version = switch (action) {
+      IntegrationAction.chromeFill ||
+      IntegrationAction.chromeCode ||
+      IntegrationAction.chromeSave ||
+      IntegrationAction.chromePasskeySign ||
+      IntegrationAction.chromePasskeyCreate =>
+        chromeVersion != null && _chromeVersion.hasMatch(chromeVersion)
+            ? chromeVersion
+            : 'unknown',
+      _ => null,
+    };
+    _send('autofill', action.name, result.name, 1, version);
+  }
+
+  @NonNls
+  static final _chromeVersion = RegExp(r'^\d{1,5}\.\d{1,5}\.\d{1,5}$');
 
   @NonNls
   void trackStorage(StorageOperation operation, StorageBackend backend) =>
@@ -659,11 +681,17 @@ class Analytics {
   }
 
   @NonNls
-  void _send(String category, String action, [String? outcome, int? count]) {
+  void _send(
+    String category,
+    String action, [
+    String? outcome,
+    int? count,
+    String? chromeVersion,
+  ]) {
     final client = _client;
     if (client == null) {
       if (_starting && _startupEvents.length < 24) {
-        _startupEvents.add((category, action, outcome, count));
+        _startupEvents.add((category, action, outcome, count, chromeVersion));
       }
       return;
     }
@@ -674,6 +702,7 @@ class Analytics {
         'e_a': action,
         if (outcome != null) ...{'e_n': outcome},
         if (count != null) ...{'e_v': count.toString()},
+        if (chromeVersion != null) ...{'dimension13': chromeVersion},
       }),
     );
   }

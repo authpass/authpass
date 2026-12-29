@@ -181,6 +181,12 @@ bridge protocol together. The build never uploads or publishes anything.
   extension protects people and 0.5.2 cannot pair with the new app.
   Connections that are already paired keep working in both directions,
   because later requests did not change.
+- **Extension version** (0.8.1) is optional on signed fill, new-login and
+  passkey requests. Store clients send `version` only after a sealed status
+  reply with `extensionVersion: true` for the same app run. They omit it if
+  it would exceed the helper's frame limit. Manual installs keep using
+  `manual` for update reminders. Neither value grants a capability.
+  See [usage statistics](../../docs/analytics.md#chrome-extension-version).
 - **One-time codes** (extension 0.7.0) use a new request step, `code`. The app
   answers with the current code only. AuthPass 1.10.0 closes the connection
   on a step it doesn't know. Newer versions add `codes: true` to the status

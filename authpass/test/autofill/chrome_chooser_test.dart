@@ -50,6 +50,7 @@ class _Files implements ChromeFiles {
 
   final KdbxFile file;
   bool rejectWrite = false;
+  String? savedWithVersion;
 
   /// Runs while a save is in progress.
   void Function()? during;
@@ -119,11 +120,13 @@ class _Files implements ChromeFiles {
   @override
   Future<KdbxEntry?> createLogin(
     KdbxFile file, {
+    required String? clientVersion,
     required String origin,
     required String username,
     required String password,
     required bool Function() isNew,
   }) async {
+    savedWithVersion = clientVersion;
     if (newer case final bytes?) {
       expect((await file.prepareRefresh(bytes)).apply(), isNotNull);
     }
@@ -884,6 +887,7 @@ void main() {
   var count = 0;
   Future<Map<String, dynamic>?> ask(
     String step, {
+    String? version,
     String? site,
     List<String>? above,
     Object? options,
@@ -898,6 +902,7 @@ void main() {
       'origin': site ?? demo.origin,
       'step': step,
       'nonce': '${count++}'.padLeft(36, '0'),
+      'version': ?version,
       'above': ?above,
       if (options != null) ...{'options': jsonEncode(options)},
     });
@@ -930,7 +935,12 @@ void main() {
       await tester.pumpAndSettle();
       answer = null;
       unawaited(
-        ask('both', site: origin, above: above).then((it) => answer = it),
+        ask(
+          'both',
+          site: origin,
+          above: above,
+          version: '0.8.1',
+        ).then((it) => answer = it),
       );
       await settle(tester, () => demo.pending != null);
       await tester.pump(const Duration(milliseconds: 500));
@@ -950,6 +960,7 @@ void main() {
     expect(analytics.answers, [
       (IntegrationAction.chromeFill, IntegrationResult.submitted),
     ]);
+    expect(analytics.versions, ['0.8.1']);
 
     // Chrome shows the address of the page around it, so name the receiver.
     final host = Uri.parse(origin).host;
@@ -1488,7 +1499,12 @@ void main() {
         // That already ended the session.
         await until(() => demo.locked);
         expect(await demo.unlock(), isTrue);
-        final answer = ask('new-login', site: site, options: {'username': ''});
+        final answer = ask(
+          'new-login',
+          site: site,
+          options: {'username': ''},
+          version: '0.8.1',
+        );
         await until(() => demo.pending != null);
         await demo.createLogin(
           demo.pending!,
@@ -1497,6 +1513,7 @@ void main() {
           password: 'pw',
         );
         expect(await answer, isNull);
+        expect(files.savedWithVersion, '0.8.1');
         expect(demo.locked, isTrue);
         expect(demo.savedForForm, isTrue);
         // That would say to ask again.
@@ -1608,6 +1625,7 @@ void main() {
         'codes': true,
         'frames': true,
         'newLogin': true,
+        'extensionVersion': true,
       });
       // The next step waits for the save instead of being dropped.
       final second = ask('both', site: origin);

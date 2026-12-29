@@ -3,9 +3,9 @@
 Copy each field below into the [dashboard](https://chrome.google.com/webstore/devconsole)
 item `ihihmaghjcnhlgihikkiopeikigoicli`. The title and short description
 come from [the manifest](../manifest.json) when you upload the ZIP.
-These fields are for version 0.8.0, which adds passkeys and new logins on
-sign-up forms. It was submitted on 2026-12-28. The store has 0.7.0 until 0.8.0
-is approved and published.
+Version 0.8.0 was published on 2026-12-29. Version 0.8.1 adds the extension
+version to requests to compatible desktop apps. Review the updated privacy
+notice before submission. No new Chrome permissions are needed.
 
 ## Store listing tab
 

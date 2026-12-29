@@ -6,9 +6,16 @@ class RecordingAnalytics extends Fake implements Analytics {
   final settings = <UsageSetting, bool?>{};
 
   @override
-  void trackIntegration(IntegrationAction action, IntegrationResult result) {
+  void trackIntegration(
+    IntegrationAction action,
+    IntegrationResult result, {
+    String? chromeVersion,
+  }) {
     answers.add((action, result));
+    versions.add(chromeVersion);
   }
+
+  final versions = <String?>[];
 
   @override
   void trackSetting(UsageSetting setting, bool? state) {

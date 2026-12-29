@@ -383,6 +383,8 @@ async function testWorker(manifest = readManifest()) {
       return profile.passkeys;
     },
     IncompatibleBridge: class extends Error {},
+    manualVersion: Promise.resolve(undefined),
+    versionSupport: undefined,
     discoverRun: async () => {
       profile.runs++;
       if (profile.closed) throw Error();
@@ -734,6 +736,29 @@ test('a new request waits until AuthPass has answered whether it is still paired
     await ended;
     assert.deepEqual(await (await next)(), { username: 'sam', password: 'demo' });
     assert.equal(signed.length, 1);
+    assert.equal(profile.opened, 0);
+  }
+});
+
+test('a cancelled version check must finish before the next fill', async () => {
+  for (const answer of ['resolve', 'reject']) {
+    const { asks, navigate, profile, signed, answered } = await signUpWorker();
+    const status = Promise.withResolvers();
+    profile.status = status.promise;
+    const first = asks(0, 'field:username');
+    await new Promise(setImmediate);
+    assert.equal(profile.askedFor, 'run');
+    navigate(0);
+    profile.status = { paired: true, locked: false, extensionVersion: true };
+    const login = { username: 'sam', password: 'demo' };
+    const next = answered('both', login);
+    await new Promise(setImmediate);
+    assert.equal(profile.runs, 1);
+    assert.equal(signed.length, 0);
+    status[answer](profile.status);
+    await first;
+    assert.deepEqual(await next, login);
+    assert.deepEqual(signed.map(it => it.step), ['both']);
     assert.equal(profile.opened, 0);
   }
 });
@@ -1608,7 +1633,7 @@ test('the pairing page opens AuthPass and waits for somebody to start pairing th
   assert.equal(older.title(), 'Connect to AuthPass');
 });
 
-test('only an extension installed by hand sends its version', async () => {
+test('only an extension installed by hand sends its version to an older app', async () => {
   const source = await readFile(join(import.meta.dirname, '../src/profile.js'), 'utf8');
   const body = async (getSelf, above = '') => JSON.parse(await runInNewContext(source + `
     signedRequest({ app: 'app', signing }, 'both', 'https://example.com', 'nonce', 'run'${above}).then(r => r.body)`, {
@@ -1622,4 +1647,63 @@ test('only an extension installed by hand sends its version', async () => {
     { ...usual, manual: readManifest().version });
   assert.deepEqual(await body(async () => ({ installType: 'normal' }), ', ["https://www.example.com"]'),
     { ...usual, above: ['https://www.example.com'] });
+});
+
+test('store version is signed only for actions on a compatible app run', async () => {
+  const source = await readFile(join(import.meta.dirname, '../src/profile.js'), 'utf8');
+  const probes = [];
+  const signed = [];
+  const { request, check } = runInNewContext(source + `
+    const profile = { app: 'app' };
+    ({
+      request: (step, run, options) => signedRequest(profile, step, DEMO_ORIGIN, 'nonce', run, undefined, options),
+      check: run => pairingStatus(profile, run),
+    })
+  `, {
+    TextEncoder, TextDecoder, btoa, atob, DEMO_ORIGIN: 'https://example.com',
+    crypto: { randomUUID: () => 'status-nonce', subtle: {
+      sign: async (_, key, bytes) => { signed.push(new TextDecoder().decode(bytes)); return new ArrayBuffer(64); },
+      decrypt: async () => new TextEncoder().encode(JSON.stringify({
+        paired: true, locked: false, extensionVersion: probes.at(-1) === 'new',
+      })),
+    } },
+    chrome: { runtime: {
+      getManifest: readManifest,
+      sendNativeMessage: async (_, message) => {
+        const probe = JSON.parse(message.body);
+        probes.push(probe.run);
+        if (probe.run === 'offline') throw Error();
+        return { sealed: btoa('synthetic reply') };
+      },
+    } },
+  });
+  const body = async (step, run = 'new') => {
+    const result = await request(step, run);
+    assert.equal(result.body, signed.at(-1));
+    return JSON.parse(result.body);
+  };
+  assert(!('version' in await body('both')));
+  await check('new');
+  for (const step of ['both', 'password', 'username', 'new-login', 'code', 'passkey-get', 'passkey-create']) {
+    const message = await body(step);
+    assert.equal(message.version, readManifest().version);
+    assert(!('manual' in message));
+  }
+  assert.deepEqual(probes, ['new']);
+  const size = value => new TextEncoder().encode(JSON.stringify(value)).length;
+  const empty = await request('passkey-get', 'new', '');
+  const large = await request('passkey-get', 'new', 'x'.repeat(16 * 1024 + 1 - size(empty)));
+  assert(size(large) <= 16 * 1024);
+  assert(!('version' in JSON.parse(large.body)));
+  for (const step of ['pair', 'stored', 'status']) assert(!('version' in await body(step)));
+  assert(!('version' in await body('both', 'older')));
+  await check('older');
+  assert(!('version' in await body('code', 'older')));
+  await assert.rejects(check('offline'));
+  assert(!('version' in await body('both', 'offline')));
+  assert.deepEqual(probes, ['new', 'older', 'offline']);
+  for (const probe of signed.map(s => JSON.parse(s)).filter(m => m.step === 'status')) {
+    assert(!('version' in probe));
+    assert.equal(probe.origin, 'https://example.com');
+  }
 });

@@ -114,23 +114,38 @@ const manualVersion = Promise.resolve(chrome.management?.getSelf()).then(
   self => self?.installType === 'development' ? chrome.runtime.getManifest().version : undefined,
   () => undefined);
 
+// Old apps reject extra fields. Only a verified status for this run can
+// enable the version on a store install. Never cache it across app restarts.
+let versionSupport;
+
 // The origins above an embedded page go along only if there are any. AuthPass
 // 1.10.0 and earlier refuse such a request.
 async function signedRequest(profile, step, origin = DEMO_ORIGIN, nonce = crypto.randomUUID(), run, above, options) {
-  const body = JSON.stringify({
-    run: run ?? await discoverRun(), app: profile.app, origin, step, nonce,
-    manual: await manualVersion, above, options,
-  });
+  run ??= await discoverRun();
+  const manual = await manualVersion;
+  const action = !['pair', 'stored', 'status'].includes(step);
+  const version = !manual && action && versionSupport?.run === run && versionSupport.enabled
+    ? chrome.runtime.getManifest().version : undefined;
+  const fields = { run, app: profile.app, origin, step, nonce, manual, version, above, options };
+  let body = JSON.stringify(fields);
+  // Keep the entire 16 KiB helper frame available to valid requests. The
+  // signature takes 88 base64 characters including padding.
+  if (version && bytes(JSON.stringify({ body, signature: 'x'.repeat(88) })).length > 16 * 1024) {
+    delete fields.version;
+    body = JSON.stringify(fields);
+  }
   const signature = await crypto.subtle.sign('Ed25519', profile.signing, bytes(body));
   return { body, signature: encode(signature) };
 }
 
 // Rejects unless AuthPass still recognizes this pairing.
 async function pairingStatus(profile, run) {
+  run ??= await discoverRun();
   const request = await signedRequest(profile, 'status', DEMO_ORIGIN, crypto.randomUUID(), run);
   const reply = await chrome.runtime.sendNativeMessage('app.authpass.demo', request);
   const status = await openReply(profile, request, reply);
   if (status.paired !== true || typeof status.locked !== 'boolean') throw Error();
+  versionSupport = { run, enabled: status.extensionVersion === true };
   return status;
 }
 

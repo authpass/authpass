@@ -1,8 +1,8 @@
 importScripts('site.js', 'fields.js', 'profile.js');
 
 let pending;
-// AuthPass answers one request at a time and drops any other. This is our own
-// question after an unanswered request, which the next request waits for.
+// AuthPass answers one request at a time. Even if the user leaves the page,
+// the next request must wait for an outstanding status check to finish.
 let checking;
 let nextFieldPrompt = 0;
 
@@ -144,6 +144,7 @@ async function askForPasskeys() {
   if (pending) return;
   try {
     const profile = await profileStore();
+    await checking?.catch(() => {});
     if (!profile || pending) return;
     checking = pairingStatus(profile);
     await learnPasskeys(await checking);
@@ -514,8 +515,16 @@ async function connect(request, step) {
   const profile = await profileStore();
   if (!profile) return unanswered(request);
   await checking?.catch(() => {});
+  if (pending !== request) return;
   const above = request.chain.slice(1).map(({ origin }) => origin);
   const run = request.run ?? await runFor(request);
+  // A new login already checked the status for this run. For other fills
+  // an unavailable version just means using the original request format.
+  if (versionSupport?.run !== run && !await manualVersion) {
+    if (pending !== request) return;
+    checking = pairingStatus(profile, run);
+    await checking.catch(() => {});
+  }
   if (pending !== request) return;
   const signed = await signedRequest(profile, step, request.origin, undefined, run,
     above.length ? above : undefined, step === 'new-login' ? request.options : undefined);
