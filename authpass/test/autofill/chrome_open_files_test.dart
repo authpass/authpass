@@ -728,7 +728,7 @@ void main() {
       expect(demo.profile!.browser.name, 'edge');
     });
 
-    testWidgets('Firefox uses its own registration only in the Mac preview', (
+    testWidgets('Firefox uses its own registration only in the preview', (
       tester,
     ) async {
       final targets = <String>[];
@@ -739,8 +739,7 @@ void main() {
       await tester.ensureVisible(find.text('Chrome'));
       await tester.tap(find.text('Chrome'));
       await tester.pumpAndSettle();
-      if (!Platform.isMacOS ||
-          !const bool.fromEnvironment('AUTHPASS_FIREFOX_PREVIEW')) {
+      if (!const bool.fromEnvironment('AUTHPASS_FIREFOX_PREVIEW')) {
         expect(find.text('Firefox'), findsNothing);
         return;
       }

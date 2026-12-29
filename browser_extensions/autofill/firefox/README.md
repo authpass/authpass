@@ -1,6 +1,6 @@
 # Firefox desktop preview
 
-This is a temporary add-on for the interactive AuthPass Mac test kit.
+This is a temporary add-on for the AuthPass desktop test kits.
 Use a disposable Firefox profile and synthetic vaults. The preview has no
 Mozilla signature. A temporary add-on can claim the same ID, so install
 only a build you made yourself. Firefox removes temporary installations
@@ -15,11 +15,20 @@ scratch directory in `out`. The output directory must be new.
 node browser_extensions/autofill/firefox/package.mjs "$out/firefox"
 ```
 
-1. Build the [interactive Mac kit](../../../authpass/_tools/chrome_fill/README.md#install-the-demo)
-   on Apple Silicon with macOS 15 or later. Follow the build instructions
-   through opening AuthPass. Skip the Chrome sample command. Only the
-   interactive kit enables Firefox. The release and simulated-authentication
-   launchers reject Firefox arguments.
+1. Build the interactive kit for your system. Firefox is opt-in. The
+   regular releases do not include these Firefox helpers.
+   - On Apple Silicon with macOS 15 or later, follow the
+     [interactive Mac kit](../../../authpass/_tools/chrome_fill/README.md#install-the-demo)
+     through opening AuthPass. Skip the Chrome sample command.
+   - On Windows x64, use the [Windows build prerequisites](../../../authpass/_tools/chrome_fill/README.md#windows-preview-with-open-databases)
+     and run `_tools\chrome_fill\windows\preview.ps1 -Work $work -FirefoxPreview`
+     from `authpass/` in PowerShell. Install Firefox Stable in
+     `C:\Program Files\Mozilla Firefox`. Windows Hello must be available.
+   - On Linux x64, follow the [keyring and polkit setup](../../../authpass/_tools/chrome_fill/README.md#linux).
+     Run `_tools/chrome_fill/linux/preview.sh "$out/kit" --firefox-preview`
+     from `authpass/`, then open `$out/kit/authpass/authpass`. Use Mozilla's
+     unpacked Firefox in `/opt/firefox`, owned by root. Snap, Flatpak and
+     distribution-specific paths are unsupported.
 2. In Mozilla-signed Firefox Stable, open `about:debugging#/runtime/this-firefox`,
    choose **Load Temporary Add-on** and select `$out/firefox/manifest.json`.
    Keep the pairing page open. The manifest requires Firefox 153 or later.
@@ -27,8 +36,9 @@ node browser_extensions/autofill/firefox/package.mjs "$out/firefox"
 3. Open a test vault in AuthPass. In **Settings → AutoFill**, select
    **Firefox** and choose **Pair browser**. One profile can be paired at a
    time. Use a separate test account if you have an existing pairing.
-   Select or create `~/Library/Application Support/Mozilla/NativeMessagingHosts`
-   in the Mac folder picker. This registration applies to the OS user.
+   On Mac, select or create `~/Library/Application Support/Mozilla/NativeMessagingHosts`
+   in the folder picker. Windows and Linux register automatically when
+   pairing. Registration applies to the OS user.
 4. Click **Compare codes** in Firefox within 90 seconds. Compare the code
    with AuthPass, choose a test vault and confirm only if they match.
 5. On a top-level HTTPS sign-in page, click AuthPass in the extensions
@@ -39,7 +49,7 @@ node browser_extensions/autofill/firefox/package.mjs "$out/firefox"
 6. Disconnect in AuthPass and remove the registration before deleting the
    kit. Removing the temporary add-on alone leaves the app's grant in place.
 
-## Checks
+## Browser-only checks
 
 From the repository root, run the first check with Node 22 or later. For
 the second, use an isolated test environment with OpenSSL. Set `firefox`
@@ -81,12 +91,50 @@ replies across tab, document, history, form and back-navigation changes.
 The new-login check verifies the request and form fill. No vault is opened
 or saved, and the real desktop app and helper are never launched.
 
+## Real app checks
+
+Use only a disposable account without an existing Mozilla registration.
+These builds simulate OS approvals, open both generated KDBX files in
+AuthPass and allow a test write to the selected sample. Never distribute
+them. Use a new kit for each run. Firefox must be installed as above.
+
+On Linux, use the unprivileged test user `fxtest`, a graphical desktop with
+an unlocked keyring and D-Bus, and a fresh scratch directory. From `authpass/`
+
+```sh
+_tools/chrome_fill/linux/preview.sh "$out/kit" --smoke --firefox-preview
+mkdir "$out/evidence"
+AUTHPASS_FIREFOX_SMOKE=1 node ../browser_extensions/autofill/firefox/check.mjs \
+  /opt/firefox/firefox "$out" "$out/evidence" "$out/kit/authpass"
+dart _tools/chrome_fill/check_saved_login.dart "$out/kit/authpass"
+```
+
+On a disposable Windows VM with Mozilla-signed Firefox installed machine-wide,
+use the [source build controller](../../../authpass/_tools/windows/vm/README.md#source-and-custom-scenarios)
+with `--revision`, a reviewed `--patch` for unpublished changes, and
+`--scenario "$PWD/browser_extensions/autofill/firefox/scenario.ps1"`.
+This builds the profile kit and runs the same driver and vault verifier.
+
+The driver uses Firefox's own native host lookup. It checks refusal of
+direct calls, comparison of the two rendered codes, grant scope, individual
+and combined fills, the current OTP, cancellation, save and disconnect.
+The verifier reopens both files independently to check the saved entry.
+
+Firefox 162.0.2 passed this scenario on Windows Server 2025 x64 and
+Ubuntu 24.04 x64 with X11. The tests use a fresh headless Firefox profile,
+a real toolbar click, the platform helper and the Flutter app. Automation
+compares the codes and operates the chooser. Windows Hello and polkit
+are simulated. The shared sample site mentions a button in a field.
+Use the toolbar in Firefox.
+
 Run the app tests from `authpass/` with the preview flag and again without
 it to check the selector, locked restore and existing browser paths.
 
 ```sh
-flutter test --dart-define=AUTHPASS_FIREFOX_PREVIEW=true test/autofill/chrome_open_files_test.dart test/autofill/chrome_pairing_test.dart
-flutter test test/autofill/chrome_open_files_test.dart test/autofill/chrome_pairing_test.dart
+for enabled in true false; do
+  flutter test --dart-define=AUTHPASS_FIREFOX_PREVIEW=$enabled \
+    test/autofill/chrome_{open_files,pairing,linux,windows,codes,new_login}_test.dart
+done
 ```
 
 ## Boundaries and remaining checks
@@ -106,18 +154,26 @@ flutter test test/autofill/chrome_open_files_test.dart test/autofill/chrome_pair
   cannot establish that navigation had not already begun before the click
   if Firefox has not signalled it yet. Review lifecycle races, long
   approvals, prerender and back-forward cache behavior before release.
-- The [native host](../../../authpass/_tools/chrome_fill/Host.swift) permits
+- The [Mac native host](../../../authpass/_tools/chrome_fill/Host.swift) permits
   only `autofill@authpass.app` using Mozilla's
   [native messaging format](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/Native_messaging).
   The helper requires the exact per-user manifest path, ID and signed
   Firefox parent. The app acknowledges the selected browser family on
   its authenticated socket. The separate bookmark leaves Chromium
   registration alone.
-- Verify the signed, sandboxed helper and Runner together with the actual
+- The preview builds separate Firefox and Chromium executables. The app
+  checks the connected executable against the selected browser family.
+  Windows uses `HKCU\Software\Mozilla\NativeMessagingHosts\app.authpass.demo`.
+  The helper checks the manifest path, add-on ID, process ancestry, session
+  and both pipe owners. Linux uses `~/.mozilla/native-messaging-hosts/app.authpass.demo.json`.
+  The helper checks the manifest path, ID and running parent executable.
+  The socket peers check each other's executable paths. These path checks
+  rely on the integrity of the installed software and the desktop account.
+- Verify the signed, sandboxed Mac helper and Runner together with the actual
   folder picker, device authentication, lock, restart, disconnect, saved
   vault contents and recovery. Confirm the minimum Firefox version and
   review Mozilla's signing, permission and privacy requirements before
-  distribution. Windows and Linux still need their own registration and
-  parent checks. Embedded forms, field buttons, passkeys, agent fills,
+  distribution. Test real Windows Hello and polkit approval, session lock,
+  updates and recovery before release. Embedded forms, field buttons, passkeys, agent fills,
   automatic step chaining and capture of submitted passwords are outside
   this preview.

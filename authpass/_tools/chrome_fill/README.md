@@ -95,9 +95,10 @@ HTTPS sign-in page. The Mac build uses a sandboxed Flutter app and the signed
 
 ## Install the demo
 
-For the [Firefox preview](../../../browser_extensions/autofill/firefox/README.md),
-use the interactive Mac build below and follow the Firefox instructions
-for loading the add-on and registering the helper.
+The [Firefox preview](../../../browser_extensions/autofill/firefox/README.md)
+uses the interactive Mac build below or the Windows and Linux preview
+scripts with an explicit Firefox flag. Follow the Firefox instructions for
+loading the add-on, registering the helper and running real-app checks.
 
 Use Apple Silicon, macOS 15 or later, Xcode, the project's Flutter SDK,
 CocoaPods, Ruby with the xcodeproj gem, Node 22 or later, OpenSSL and an

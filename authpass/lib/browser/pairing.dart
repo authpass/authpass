@@ -187,6 +187,10 @@ class Profile {
       return null;
     }
     final step = data['step'];
+    if (browser == DesktopBrowser.firefox &&
+        (data.containsKey('above') || _passkeys.contains(step))) {
+      return null;
+    }
     final site = data['origin'];
     final asks = _fills.contains(step) || _passkeys.contains(step);
     final version = data['version'];

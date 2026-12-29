@@ -92,6 +92,9 @@ Future<void> _serve(
     // On a Mac, the system asks AuthPass itself.
     passkeys: Platform.isWindows || Platform.isLinux,
   );
+  if (smoke && !Platform.isMacOS && DesktopBrowser.firefox.available) {
+    demo.browser = DesktopBrowser.firefox;
+  }
   final Stream<DemoConnection> server;
   try {
     server = await bind(demo);
@@ -387,13 +390,13 @@ Future<void> handle(
         'paired': true,
         'locked': demo.locked,
         'codes': true,
-        'frames': true,
         'newLogin': true,
         if (profile.browser != DesktopBrowser.firefox) ...{
+          'frames': true,
           'extensionVersion': true,
         },
         // Without this, the extension leaves passkeys to Chrome.
-        if (demo.passkeys) ...{
+        if (demo.passkeys && profile.browser != DesktopBrowser.firefox) ...{
           'passkeys': ['get', 'create'],
         },
       };

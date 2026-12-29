@@ -3,7 +3,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { gzipSync } from 'node:zlib';
 
 if (process.argv.length !== 3) throw Error('Usage: node windows_scenario.mjs NEW_SCENARIO.ps1');
 const files = [
@@ -14,9 +13,9 @@ const files = [
   'authpass/_tools/chrome_fill/sample.mjs', 'authpass/_tools/chrome_fill/fixture.html',
   'authpass/web/autofill-test.html', 'authpass/web/autofill-test-sign-up.html',
 ];
-const archive = gzipSync(execFileSync('tar', ['-cf', '-', ...files], {
+const archive = execFileSync('tar', ['-cJf', '-', ...files], {
   cwd: join(import.meta.dirname, '../../..'), env: { ...process.env, COPYFILE_DISABLE: '1' },
-}), { level: 9 });
+});
 const template = readFileSync(join(import.meta.dirname, 'windows.ps1'), 'utf8');
 const parts = template.split('@ARCHIVE@');
 if (parts.length !== 2) throw Error('Expected one archive placeholder');

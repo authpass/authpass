@@ -11,13 +11,16 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { assemble } from './package.mjs';
 import { withSample } from '../../../authpass/_tools/chrome_fill/sample.mjs';
 
-const [firefox, scratch, evidence] = process.argv.slice(2);
+const [firefox, scratch, evidence, kit] = process.argv.slice(2);
 const windows = process.platform === 'win32';
 const linux = process.platform === 'linux';
 if (!firefox || !scratch || (!windows && !linux && process.platform !== 'darwin')) {
   throw Error('Usage: node check.mjs FIREFOX SCRATCH [EVIDENCE]');
 }
-if (windows && (process.env.USERNAME !== 'AuthPassTest' || !process.env.AUTHPASS_FIREFOX_FIXTURE)) {
+if (kit && (process.env.AUTHPASS_FIREFOX_SMOKE !== '1' || !(linux || windows))) {
+  throw Error('Real app tests require the isolated smoke environment');
+}
+if (windows && (process.env.USERNAME !== 'AuthPassTest' || (!kit && !process.env.AUTHPASS_FIREFOX_FIXTURE))) {
   throw Error('Use the disposable Windows scenario');
 }
 const dir = windows ? resolve(scratch, 'firefox-test') : mkdtempSync(resolve(scratch, 'firefox-'));
@@ -157,6 +160,19 @@ function buildHost() {
   return path;
 }
 
+async function installFixture() {
+  host.listen(0, '127.0.0.1');
+  await once(host, 'listening');
+  writeFileSync(join(dir, 'endpoint.json'), JSON.stringify({ token, port: host.address().port }));
+  const path = buildHost();
+  writeFileSync(join(dir, 'fixture.mjs'), readFileSync(join(import.meta.dirname, 'fixture.mjs')));
+  const folder = join(dir, linux ? 'native-messaging-hosts' : 'NativeMessagingHosts');
+  mkdirSync(folder);
+  const manifest = { name: 'app.authpass.demo', description: 'Synthetic fixture', type: 'stdio', path, allowed_extensions: [id] };
+  writeFileSync(join(folder, 'app.authpass.demo.json'), JSON.stringify(manifest));
+}
+
+let desktop;
 async function check(_, resolver) {
   const port = resolver[0].match(/127\.0\.0\.1:(\d+)/)[1];
   origin = 'https://login.example.com:' + port;
@@ -167,15 +183,7 @@ async function check(_, resolver) {
     'browser.startup.page': 0, 'signon.rememberSignons': false, 'browser.startup.firstrunSkipsHomepage': true };
   writeFileSync(join(profile, 'user.js'), Object.entries(prefs).map(([name, value]) =>
     'user_pref(' + JSON.stringify(name) + ', ' + JSON.stringify(value) + ');').join('\n'));
-  host.listen(0, '127.0.0.1');
-  await once(host, 'listening');
-  writeFileSync(join(dir, 'endpoint.json'), JSON.stringify({ token, port: host.address().port }));
-  const path = buildHost();
-  writeFileSync(join(dir, 'fixture.mjs'), readFileSync(join(import.meta.dirname, 'fixture.mjs')));
-  const folder = join(dir, linux ? 'native-messaging-hosts' : 'NativeMessagingHosts');
-  mkdirSync(folder);
-  const manifest = { name: 'app.authpass.demo', description: 'Synthetic fixture', type: 'stdio', path, allowed_extensions: [id] };
-  writeFileSync(join(folder, 'app.authpass.demo.json'), JSON.stringify(manifest));
+  if (!kit) await installFixture();
 
   const child = spawn(firefox, ['-headless', '-no-remote', '-profile', profile,
     '--marionette', '--remote-allow-system-access', 'about:blank'], {
@@ -203,7 +211,7 @@ async function check(_, resolver) {
     const info = await send('WebDriver:NewSession', { acceptInsecureCerts: true });
     assert(info.capabilities.acceptInsecureCerts);
     console.log('Firefox', info.capabilities.browserVersion);
-    if (!windows) {
+    if (!windows && !kit) {
       await send('Marionette:SetContext', { value: 'chrome' });
       await evaluate(`
       for (const key of ['XREUserNativeManifests', 'XRESysNativeManifests']) {
@@ -217,19 +225,25 @@ async function check(_, resolver) {
     }
     assert.equal((await send('Addon:Install', { path: extension, temporary: true })).value, id);
     await until('compare button', () => evaluate('return document.querySelector("#pair")?.disabled === false'));
+    if (desktop) await desktop.begin();
     await evaluate('document.querySelector("#pair").click()');
-    await until('comparison', async () => comparison &&
-      await evaluate('return document.querySelector("output").textContent.replace(" ", "")') === comparison);
-    approved = true;
+    const readCode = () => evaluate('return document.querySelector("output").textContent.replace(" ", "")');
+    if (desktop) {
+      await desktop.compare(await until('comparison', readCode));
+    } else {
+      await until('comparison', async () => comparison && await readCode() === comparison);
+      approved = true;
+    }
     await until('pairing receipt', () => evaluate('return document.querySelector("#state").dataset.state === "connected"'));
     console.log('Verified pairing, code and signed storage receipt');
     await screenshot('connected');
     const [setup] = await send('WebDriver:GetWindowHandles');
     const { handle } = await send('WebDriver:NewWindow', { type: 'tab' });
     await send('WebDriver:SwitchToWindow', { handle });
-    async function click(path) {
+    async function click(path, prepare) {
       await send('WebDriver:Navigate', { url: origin + path });
       await evaluate('return document.fonts.ready.then(() => true)');
+      if (prepare) await evaluate(prepare);
       if (path === '/') console.log('Initial inputs', await evaluate(`return [...document.querySelectorAll('input')]
         .map(f => [f.type, f.autocomplete, !f.value, f.checkVisibility()])`));
       await send('Marionette:SetContext', { value: 'chrome' });
@@ -240,7 +254,14 @@ async function check(_, resolver) {
       await send('WebDriver:ElementClick', { id: Object.values(button.value)[0] });
       await send('Marionette:SetContext', { value: 'content' });
     }
-    const empty = () => evaluate('return [...document.querySelectorAll("input")].every(field => !field.value)');
+    // The code fixture also contains hidden, pre-populated anti-CSRF fields.
+    const empty = () => evaluate(`return [...document.querySelectorAll('input:not([type=hidden])')]
+      .every(field => !field.value)`);
+    if (desktop) {
+      await desktop.exercise({ click, empty, evaluate, screenshot, until, send });
+      await send('Marionette:Quit', { flags: ['eForceQuit'] });
+      return;
+    }
     for (const [path, step, expected] of [['/', 'both', ['sample', 'synthetic-only']],
       ['/username', 'username', ['sample']], ['/password', 'password', ['synthetic-only']],
       ['/code', 'code', ['123456']], ['/autofill-test-sign-up.html', 'new-login', ['sample', 'synthetic-only', 'synthetic-only']]]) {
@@ -301,8 +322,14 @@ async function check(_, resolver) {
 }
 
 try {
-  await withSample(dir, true, check);
+  if (kit) {
+    const { launch } = await import('./desktop.mjs');
+    desktop = launch(resolve(kit), dir);
+    await desktop.ready();
+  }
+  await withSample(dir, true, check, kit ? 8443 : 0);
 } finally {
-  host.close();
+  await desktop?.close();
+  if (host.listening) host.close();
   rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
 }

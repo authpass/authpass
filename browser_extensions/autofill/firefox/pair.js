@@ -30,7 +30,7 @@ async function check(pair) {
   } catch {
     button.hidden = false;
     show('attention', 'Connection unconfirmed', 'Check your pairing',
-      'Open the Mac preview, select Firefox and choose Pair browser. Compare the codes again if needed.');
+      'Open the desktop preview, select Firefox and choose Pair browser. Compare the codes again if needed.');
   } finally {
     code.textContent = '';
     retry.hidden = false;

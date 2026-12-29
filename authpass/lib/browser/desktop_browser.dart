@@ -18,21 +18,21 @@ enum DesktopBrowser {
 
   bool get available =>
       this != firefox ||
-      (Platform.isMacOS &&
+      ((Platform.isMacOS || Platform.isLinux || Platform.isWindows) &&
           const bool.fromEnvironment('AUTHPASS_FIREFOX_PREVIEW')); // NON-NLS
 
   String get linuxExecutable => switch (this) {
     chrome => '/opt/google/chrome/chrome', // NON-NLS
     edge => '/opt/microsoft/msedge/msedge', // NON-NLS
     brave => '/opt/brave.com/brave/brave', // NON-NLS
-    firefox => throw UnsupportedError(label),
+    firefox => '/opt/firefox/firefox', // NON-NLS
   };
 
   String get linuxProfile => switch (this) {
     chrome => 'google-chrome', // NON-NLS
     edge => 'microsoft-edge', // NON-NLS
     brave => 'BraveSoftware/Brave-Browser', // NON-NLS
-    firefox => throw UnsupportedError(label),
+    firefox => '.mozilla', // NON-NLS
   };
 
   String get windowsExecutable => switch (this) {
@@ -44,7 +44,7 @@ enum DesktopBrowser {
           : r'C:\Program Files\Microsoft\Edge\Application\msedge.exe', // NON-NLS
     brave =>
       r'C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe', // NON-NLS
-    firefox => throw UnsupportedError(label),
+    firefox => r'C:\Program Files\Mozilla Firefox\firefox.exe', // NON-NLS
   };
 
   static const _edge =

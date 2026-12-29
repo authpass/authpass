@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "AuthPass for Firefox (Preview)",
   "version": "0.1.0",
-  "description": "Fill a login or one-time code with the AuthPass desktop preview for Mac.",
+  "description": "Fill a login or one-time code with the AuthPass desktop preview.",
   "browser_specific_settings": {
     "gecko": {
       "id": "autofill@authpass.app",

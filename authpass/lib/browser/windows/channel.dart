@@ -20,10 +20,14 @@ class _Windows implements DesktopSystem {
 
   @override
   int registerHost(int operation, DesktopBrowser browser) =>
-      native.registerHost(operation);
+      browser == DesktopBrowser.firefox
+      ? native.registerFirefoxHost(operation)
+      : native.registerHost(operation);
 
   @override
-  int hostStatus(DesktopBrowser browser) => native.hostStatus();
+  int hostStatus(DesktopBrowser browser) => browser == DesktopBrowser.firefox
+      ? native.firefoxHostStatus()
+      : native.hostStatus();
 
   @NonNls
   @override

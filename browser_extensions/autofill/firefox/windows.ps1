@@ -5,8 +5,8 @@ $key = 'HKCU:\Software\Mozilla\NativeMessagingHosts\app.authpass.demo'
 if (Test-Path $key) { throw 'Existing Mozilla registration' }
 $env:PATH = "$work;C:\Program Files\Git\usr\bin;$env:PATH"
 Phase 'Extracting Firefox preview and synthetic driver'
-[IO.File]::WriteAllBytes("$work\preview.tar.gz", [Convert]::FromBase64String('@ARCHIVE@'))
-& "$env:SystemRoot\System32\tar.exe" -xzf "$work\preview.tar.gz" -C $work
+[IO.File]::WriteAllBytes("$work\preview.tar.xz", [Convert]::FromBase64String('@ARCHIVE@'))
+& "$env:SystemRoot\System32\tar.exe" -xf "$work\preview.tar.xz" -C $work
 if ($LASTEXITCODE) { throw 'Could not extract test files' }
 function Download($url, $name, $sha) {
     curl.exe -fsSL --retry 2 --max-time 120 -o "$work\$name" $url

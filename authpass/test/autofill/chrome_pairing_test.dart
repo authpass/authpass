@@ -482,6 +482,24 @@ void main() {
     },
   );
 
+  test('Firefox refuses frame and passkey requests after pairing', () async {
+    demo.browser = DesktopBrowser.firefox;
+    final profile = await pair(Database.personal);
+    for (final fields in [
+      {
+        'above': [origin],
+      },
+      {'step': 'passkey-get', 'options': '{}'},
+      {'step': 'passkey-create', 'options': '{}'},
+    ]) {
+      expect(
+        await profile.authorize(jsonEncode({...request, ...fields}), 'valid'),
+        isNull,
+      );
+    }
+    expect(await profile.authorize(jsonEncode(request), 'valid'), 'both');
+  });
+
   for (final browser in DesktopBrowser.values) {
     test('restores the selected ${browser.name} profile locked', () async {
       demo.browser = browser;
