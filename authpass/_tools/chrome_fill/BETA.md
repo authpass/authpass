@@ -1,27 +1,28 @@
-# Try AuthPass for Chrome
+# Try AuthPass browser autofill
 
 ## Windows desktop beta
 
 Download the [latest Windows installer](https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe)
 or [portable ZIP](https://data.authpass.app/data/artifacts/AuthPass-portable-latest.zip).
-Use Windows 11 x64 with Windows Hello, machine-installed Chrome Stable
+Use Windows 11 x64 with Windows Hello, a machine-wide stable browser
 and a separate test user. The installer is unsigned, so SmartScreen shows
 a warning. Choose **More info → Run anyway**. If you choose the ZIP,
 extract the whole folder before opening AuthPass and keep it in place.
 
-These downloads include the Chrome helper. You’ll need the beta extension
-separately. Create a test database and save a login for
+With a build that has the browser selector, choose Chrome, Microsoft Edge or
+Brave. Earlier builds support Chrome only. Install the same AuthPass extension
+from the Chrome Web Store in the chosen browser. Create a test database and save a login for
 `https://web.authpass.app/autofill-test.html` with username
 `sam@example.invalid` and a made-up password. Keep the database open.
 
 Open **Settings → AutoFill** (**Preferences → Chrome autofill** in 1.10.0). Choose
-**Pair Chrome** in AuthPass and **Compare codes** in the extension options.
+**Pair browser** (formerly **Pair Chrome**) and **Compare codes** in the extension options.
 If the codes match, select only the test database and approve with Windows Hello.
 The extension then asks whether to show AuthPass in login fields on all
 websites. Choose either. You can change it on the same page later.
 Other HTTPS sites are allowed by default, so open the
 [test page](https://web.authpass.app/autofill-test.html) and click AuthPass
-in the Chrome toolbar. Verify `https://web.authpass.app` before choosing
+in the browser toolbar. Verify `https://web.authpass.app` before choosing
 the test login. Check both fields, then click **Clear fields**. With
 AuthPass 2.0.0 and extension 0.8.0 or later, follow the link to the sign-up
 form, create a login there and use it on the first page.

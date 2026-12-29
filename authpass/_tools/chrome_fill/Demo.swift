@@ -218,6 +218,9 @@ func registerChromePreview(registry: FlutterPluginRegistry) {
     }
     channel.setMethodCallHandler { call, result in
         let args = call.arguments as? [String: String] ?? [:]
+#if !P24_SMOKE
+        let browser = ChromeHost.Browser(rawValue: call.arguments as? String ?? "chrome")
+#endif
         switch call.method {
 #if P24_SMOKE
         case "smoke":
@@ -242,14 +245,18 @@ func registerChromePreview(registry: FlutterPluginRegistry) {
             result(false)
             return
         case "registerHost", "chooseHost", "repairHost", "removeHost":
-            result(ChromeHost.update(
+            guard let browser else { result("failed"); return }
+            result(ChromeHost.update(browser,
                 remove: call.method == "removeHost", repair: call.method == "repairHost",
                 explained: call.method == "chooseHost"))
             return
 #endif
         case "openGuide":
 #if !P24_SMOKE
-            ChromeHost.openGuide()
+            guard let browser, ChromeHost.openGuide(browser) else {
+                result(FlutterError(code: "browser", message: nil, details: nil))
+                return
+            }
 #endif
             result(nil)
             return
@@ -257,7 +264,8 @@ func registerChromePreview(registry: FlutterPluginRegistry) {
 #if P24_SMOKE
             result("installed")
 #else
-            result(ChromeHost.status().rawValue)
+            guard let browser else { result("blocked"); return }
+            result(ChromeHost.status(browser).rawValue)
 #endif
             return
         case "takeLink":

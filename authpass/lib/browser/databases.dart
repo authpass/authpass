@@ -334,7 +334,7 @@ class _DatabaseListState extends State<DatabaseList> {
 
   String _chrome(String status) => AppLocalizations.of(
     context,
-  ).autofillPlaceStatus('Chrome', status); // NON-NLS
+  ).autofillPlaceStatus(widget.demo!.browser.label, status);
 }
 
 /// Where AutoFill offers a database, or why it doesn't.
