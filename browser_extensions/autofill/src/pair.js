@@ -11,13 +11,33 @@ const everywhere = document.querySelector('#everywhere');
 const later = document.querySelector('#later');
 const title = document.querySelector('h1');
 const state = document.querySelector('#state');
-document.querySelector('#version').textContent = 'Chrome · ' + chrome.runtime.getManifest().version;
+// Presentation only. The native host independently verifies its caller.
+function browserName(agent) {
+  const brands = agent?.userAgentData?.brands ?? [];
+  if (brands.some(b => b.brand === 'Microsoft Edge') || /\bEdg\//.test(agent?.userAgent)) return 'Microsoft Edge';
+  if (agent?.brave?.isBrave || brands.some(b => b.brand === 'Brave')) return 'Brave';
+  return 'Chrome';
+}
+const browser = browserName(globalThis.navigator);
+document.querySelector('#version').textContent = browser + ' · ' + chrome.runtime.getManifest().version;
+if (browser !== 'Chrome') {
+  document.title = 'AuthPass for ' + browser;
+  for (const label of document.querySelectorAll('[data-browser]')) label.textContent = browser;
+  for (const previous of document.querySelectorAll('[data-legacy]')) previous.hidden = true;
+  const edge = browser === 'Microsoft Edge';
+  pin.textContent = edge
+    ? 'Open Extensions in the Edge toolbar and choose Show in toolbar next to AuthPass.'
+    : 'Open Extensions in the Brave toolbar and pin AuthPass.';
+  document.querySelector('#folder').textContent = edge ? 'Microsoft Edge' : 'Google Chrome (also used by Brave)';
+}
 
 function show(kind, label, heading, detail) {
   state.dataset.state = kind;
   state.textContent = label;
-  title.textContent = heading;
-  message.textContent = detail;
+  title.textContent = heading.replace('Pair Chrome', 'Pair ' + browser);
+  message.textContent = browser === 'Chrome' ? detail : detail
+    .replace(' (Preferences → Chrome autofill in version 1.10.0)', '')
+    .replaceAll('Chrome', browser);
 }
 
 function updateApp() {
@@ -81,8 +101,12 @@ async function explain() {
   const notice = await chrome.runtime.sendMessage('notice').catch(() => {});
   if (notice) embedded.hidden = true;
   if (notice === 'no-form') {
-    show('connected', 'Connected to AuthPass', 'No empty sign-in form found',
-      'If the password or code is already filled in, clear it and click AuthPass again. Some sign-in pages aren’t supported yet, such as those with a separate box for each digit of a code.');
+    show('connected', 'Connected to AuthPass', 'No supported form found',
+      'To fill a code, clear all its boxes first. To save a login, type the username and password before clicking AuthPass.');
+  } else if (notice === 'old-app-save') {
+    show('connected', 'Connected to AuthPass', 'Update AuthPass to save passwords',
+      'The desktop app needs an update to save or change passwords you type on a website. Your password stayed in the browser.');
+    get.hidden = false;
   } else if (notice === 'old-app') {
     show('connected', 'Connected to AuthPass', 'Update AuthPass to fill one-time codes',
       'Your version of the AuthPass app can only fill usernames and passwords. After the update, click AuthPass on the page again.');
@@ -419,7 +443,7 @@ async function changeSite(pattern, add) {
     }
     return true;
   } catch {
-    siteStatus.textContent = 'Could not update the button. Check site access in Chrome and try again.';
+    siteStatus.textContent = 'Could not update the button. Check site access in ' + browser + ' and try again.';
     return false;
   } finally {
     await showSites();

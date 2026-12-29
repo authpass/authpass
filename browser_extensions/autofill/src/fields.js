@@ -69,6 +69,25 @@ function unusableHosts() {
   return [...usable].filter(([host, it]) => host && !it).map(([host]) => host);
 }
 
+// AutoFill rule: password-fields (docs/autofill/rules.md). Keep the same
+// distinctions as PopupPlan.kt, including clues split across name and label.
+function clues(field) {
+  const text = [field.id, field.name, field.placeholder, field.getAttribute('aria-label'),
+    ...Array.from(field.labels ?? [], label => label.textContent),
+    ...Array.from(field.ariaLabelledByElements ?? [], label => label.textContent)]
+    .join(' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+  const flat = text.replace(/[^a-z0-9]/g, '');
+  const passcode = flat.includes('passcode');
+  const card = /(?:^|[^a-z])(?:cvv|cvc|csc)\d*(?:[^a-z]|$)/.test(text) ||
+    /cardnumber|creditcard|cardverification|cardsecurity/.test(flat) ||
+    /(?:^|\s)cc-/.test(field.autocomplete);
+  const otp = /(?:^|[^a-z])(?:otp|totp|mfa|2fa|tan)(?:[^a-z]|$)/.test(text) ||
+    /onetime|(?:verification|confirmation|authenticator|authentication|auth|login|security|sms|email|twofactor)code/.test(flat);
+  const unsafe = card || otp || /(?:^|[^a-z])code(?:[^a-z]|$)/.test(text) ||
+    (passcode && /sms|email|security|verif|confirmation|onetime/.test(flat));
+  return { unsafe, passcode, card, otp };
+}
+
 function inspectLogin(requested = false) {
   // Chrome also hides a page while another window covers it, as AuthPass
   // does during a request. Only starting one needs a visible page.
@@ -110,9 +129,12 @@ function inspectLogin(requested = false) {
     // AutoFill rule: password-fields (docs/autofill/rules.md)
     if (password) {
       const purpose = password.getAttribute('autocomplete')?.trim() || '';
-      if (purpose && !/^(?:on|off|(?:section-\S+\s+)?current-password(?:\s+webauthn)?)$/i.test(purpose)) {
+      if (clues(password).unsafe ||
+          (purpose && !/^(?:on|off|(?:section-\S+\s+)?current-password(?:\s+webauthn)?)$/i.test(purpose))) {
         return;
       }
+      if (inputs.some(f => clues(f).card) &&
+          !inputs.some(f => token(f, 'username') || token(f, 'current-password'))) return;
     }
     let [username] = users;
     if (!username && password?.form) {
@@ -124,12 +146,18 @@ function inspectLogin(requested = false) {
         [username] = identifiers;
       }
     }
+    if (username && clues(username).card) username = undefined;
+    if (!username && !password) return;
+    if (password?.value && !password.matches(':autofill')) {
+      return typed(password, username);
+    }
     return { username, password, step: password ? username ? 'both' : 'password' : 'username' };
   }
 
-  // Only a single field that the page marks itself, alone in its form.
+  // AutoFill rule: code-fields. Never guess from a short numeric field alone.
   function findCode() {
-    const marked = [...groups.values()].filter(group => group.some(f => token(f, 'one-time-code')));
+    const marked = [...groups.values()].filter(group => group.some(f =>
+      token(f, 'one-time-code') || clues(f).otp));
     if (marked.length !== 1) return;
     const [{ form }] = marked[0];
     // Many pages have a box for each digit, and mark only the first or enable
@@ -141,10 +169,39 @@ function inspectLogin(requested = false) {
     // The marker can also be on a checkbox or button beside another field.
     // Some sites use it to keep password managers away from other fields, so a
     // masked one is not for a code.
-    if (!code || others.length || !token(code, 'one-time-code') || !usable(code) ||
-        !['text', 'tel', 'number'].includes(code.type) ||
-        (code.maxLength >= 0 && code.maxLength < 6)) return;
-    return { code, step: 'code' };
+    if (!code || !(token(code, 'one-time-code') || clues(code).otp)) return;
+    const digits = [code, ...others];
+    if (marked[0].some(f => token(f, 'one-time-code') && !digits.includes(f))) return;
+    if (!digits.every(f => usable(f) && !f.value && !clues(f).card &&
+        ['text', 'tel', 'number'].includes(f.type) &&
+        /^(?:on|off|(?:section-\S+\s+)?one-time-code)?$/i.test(f.getAttribute('autocomplete')?.trim() ?? ''))) return;
+    if (digits.length === 1) {
+      if (code.maxLength < 0 || code.maxLength >= 6) return { code, step: 'code' };
+      return;
+    }
+    if (digits.length < 6 || digits.length > 10 || !digits.every(f =>
+        f.maxLength === 1 && f.type !== 'number' && f.minLength <= 1)) return;
+    return { code, others, step: 'code' };
+  }
+
+  // Only send on an explicit request. A change form may identify the
+  // account by the old password instead of a visible username.
+  function typed(password, username, current, confirmation, signup = false) {
+    const all = [...document.querySelectorAll('input')].filter(f => f.form === password.form);
+    const secrets = [password, current, confirmation].filter(Boolean);
+    if (all.some(f => (f.type === 'password' && !secrets.includes(f)) ||
+        token(f, 'one-time-code') || clues(f).card ||
+        (f !== username && (token(f, 'username') || token(f, 'email') || usernameHint(f)) &&
+          f.value && f.value !== username?.value))) return;
+    if (secrets.some(f => !usable(f) || f.type !== 'password' || clues(f).unsafe ||
+        clues(f).passcode || !f.value || f.value.length > 1024 ||
+        (f.maxLength >= 0 && f.maxLength < 6))) return;
+    if (confirmation && confirmation.value !== password.value) return;
+    if (password.matches(':autofill') || username && !usable(username)) return;
+    const name = username?.value ?? '';
+    if (!name.trim() && !current || name.length > 100 || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(name)) return;
+    return { username, password, current, confirmation, name,
+      replace: !signup && !current, step: 'save-login' };
   }
 
   // A form for a new account or password, by the page's own markers. Nothing
@@ -156,13 +213,16 @@ function inspectLogin(requested = false) {
     // Also what the page hides or disables. A current password means that an
     // account gets another one, which must not become a second login.
     const all = [...document.querySelectorAll('input, textarea, select')].filter(field => field.form === form);
-    if (all.some(f => token(f, 'current-password') || token(f, 'one-time-code'))) return;
+    if (all.some(f => token(f, 'one-time-code') || clues(f).card)) return;
+    const old = all.filter(f => token(f, 'current-password'));
+    if (old.length > 1) return;
+    const [current] = old;
     // A hidden password may be the current one or a confirmation. Don't save
     // unless we can fill them all. Chrome can also conceal a filled value.
-    const passwords = all.filter(f => f.type === 'password' || token(f, 'new-password'));
-    if (passwords.length > 2 ||
+    const passwords = all.filter(f => f !== current && (f.type === 'password' || token(f, 'new-password')));
+    if (!passwords.length || passwords.length > 2 ||
         !passwords.every(f => f.type === 'password' && token(f, 'new-password') &&
-          usable(f) && !f.matches(':autofill'))) return;
+          !clues(f).unsafe && !clues(f).passcode && usable(f) && !f.matches(':autofill'))) return;
     const lengths = passwords.map(f => f.maxLength).filter(length => length >= 0);
     const maxLength = lengths.length ? Math.min(...lengths) : undefined;
     // That is a PIN.
@@ -190,6 +250,7 @@ function inspectLogin(requested = false) {
       [username] = names;
     }
     const [password, confirmation] = passwords;
+    if (current || password.value) return typed(password, username, current, confirmation, true);
     const found = { password, confirmation, minLength, maxLength, step: 'new-login' };
     if (!username?.value) return username && !usable(username) ? undefined : { ...found, username };
     // AuthPass shows and saves this name. Nothing in it may mislead there.
@@ -202,16 +263,17 @@ function inspectLogin(requested = false) {
   let found = candidates.length ? findLogin() : findCode() ?? findNewLogin();
   // Many sites fill in or remember the user name and only want the password.
   // Leave that name alone, but keep an eye on it: it decides the account.
-  if (found?.password && found.username?.value) {
+  if (found?.password && found.step !== 'save-login' && found.username?.value &&
+      !found.password.matches(':autofill')) {
     const { username: known, password } = found;
     // Chrome may have filled in the password that belongs to this name. It
     // hides that until somebody uses the page, so the field only looks empty.
-    if (password.matches(':autofill')) return false;
     found = { known, name: known.value, password, step: 'password' };
   }
   // Until somebody uses the page, a whole login that Chrome filled in looks
   // empty too. Whoever clicks AuthPass there wants its login instead.
-  if (!found || loginFields(found).some(field => field.value)) return false;
+  if (!found || found.step !== 'save-login' && loginFields(found).some(field => field.value &&
+      !field.matches(':autofill'))) return false;
   const [{ form }] = loginFields(found);
 
   // Stay narrower than P23 until there is UI for risky destinations.
@@ -240,8 +302,12 @@ function inspectLogin(requested = false) {
 }
 
 // The fields to fill.
-function loginFields({ username, password, confirmation, code }) {
-  return [username, password, confirmation, code].filter(Boolean);
+function loginFields({ username, password, confirmation, current, code, others = [] }) {
+  return [username, password, confirmation, current, code, ...others].filter(Boolean);
+}
+
+function saveOptions({ name, password, current, replace }) {
+  return JSON.stringify({ username: name, password: password.value, current: current?.value, replace });
 }
 
 // What AuthPass has to know about a form for a new login. The user name is
@@ -255,11 +321,12 @@ function newLoginOptions({ username, name, minLength, maxLength }) {
 function watchLogin(login) {
   const { username, password, confirmation, code, known, name, minLength, maxLength, form, url, original } = login;
   const bound = [...loginFields(login), known, form, ...original.map(r => r.button)].filter(Boolean);
+  const values = loginFields(login).map(f => f.value);
   const containsBound = parent => bound.some(node => Node.prototype.contains.call(parent, node));
   const sensitive = new Set([
     'id', 'name', 'type', 'autocomplete', 'value', 'readonly', 'disabled', 'hidden', 'inert',
     'form', 'method', 'action', 'enctype', 'target', 'formmethod', 'formaction', 'formenctype',
-    'formtarget',
+    'formtarget', 'maxlength', 'minlength', 'placeholder', 'aria-label', 'aria-labelledby',
   ]);
   function invalidates(record) {
     const { target, attributeName } = record;
@@ -279,7 +346,9 @@ function watchLogin(login) {
   return records => {
     if (records.some(invalidates)) return false;
     const current = inspectLogin(true);
-    return current && current.url === url && current.form === form &&
+    return current && current.step === login.step && current.url === url && current.form === form &&
+      loginFields(current).length === values.length &&
+      loginFields(current).every((f, i) => f === bound[i] && f.value === values[i]) &&
       current.username === username && current.password === password && current.code === code &&
       current.confirmation === confirmation &&
       current.minLength === minLength && current.maxLength === maxLength &&
@@ -319,11 +388,18 @@ function bindLogin(login, fromField, onEnd) {
   port.onMessage.addListener(answer => {
     if (!active) return;
     try {
-      if (!stillBound(observer.takeRecords()) ||
+      if (!stillBound(observer.takeRecords())) return;
+      if (step === 'save-login' && answer.saved === true) {
+        port.postMessage(true);
+        return;
+      }
+      if (step === 'save-login' && !login.replace ||
           Boolean(username) !== (typeof answer.username === 'string') ||
           Boolean(password) !== (typeof answer.password === 'string') ||
           Boolean(code) !== (typeof answer.code === 'string') ||
-          (code?.maxLength >= 0 && answer.code.length > code.maxLength) ||
+          (code && (!/^\d{6,10}$/.test(answer.code) || (login.others
+            ? answer.code.length !== fields.length
+            : code.maxLength >= 0 && answer.code.length > code.maxLength))) ||
           (maxLength !== undefined && answer.password.length > maxLength)) return;
       // Set every field before dispatching any page code. Never submit.
       removeEventListener('input', edited, true);
@@ -331,7 +407,8 @@ function bindLogin(login, fromField, onEnd) {
       if (username) set.call(username, answer.username);
       if (password) set.call(password, answer.password);
       if (confirmation) set.call(confirmation, answer.password);
-      if (code) set.call(code, answer.code);
+      if (login.others) fields.forEach((f, i) => set.call(f, answer.code[i]));
+      else if (code) set.call(code, answer.code);
       for (const field of fields) {
         field.dispatchEvent(new Event('input', { bubbles: true }));
         field.dispatchEvent(new Event('change', { bubbles: true }));
@@ -342,4 +419,5 @@ function bindLogin(login, fromField, onEnd) {
     }
   });
   if (step === 'new-login') port.postMessage(newLoginOptions(login));
+  if (step === 'save-login') port.postMessage(saveOptions(login));
 }

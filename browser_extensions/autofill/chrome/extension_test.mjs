@@ -382,6 +382,12 @@ async function testWorker(manifest = readManifest()) {
       if (change) Object.assign(profile.passkeys, change(profile.passkeys));
       return profile.passkeys;
     },
+    sealLogin: async (key, origin, options) => {
+      assert.equal(origin, 'https://login.example.com:8443');
+      assert.equal(key, 'key');
+      assert.equal(JSON.parse(options).password, 'synthetic');
+      return 'sealed';
+    },
     IncompatibleBridge: class extends Error {},
     manualVersion: Promise.resolve(undefined),
     versionSupport: undefined,
@@ -983,6 +989,38 @@ async function signUpWorker(status) {
   it.profile.status = { paired: true, locked: false, ...status };
   return it;
 }
+
+test('typed logins never reach an older app or the relay in clear', async () => {
+  const typed = JSON.stringify({ username: 'sam', password: 'synthetic', replace: true });
+  const older = await signUpWorker({ newLogin: true });
+  await older.asks(0, 'field:save-login', {}, typed);
+  assert.deepEqual(older.signed, []);
+  assert.equal(older.ask('notice'), 'old-app-save');
+  for (const replace of [false, true]) {
+    for (const reply of [{ saved: true }, { username: 'sam', password: 'other' }]) {
+      const { asks, signed, profile } = await signUpWorker({ saveKey: 'key' });
+      const deliver = await asks(0, 'field:save-login', {}, JSON.stringify({ ...JSON.parse(typed), replace }));
+      assert.deepEqual(signed, [{ step: 'save-login', origin: 'https://login.example.com:8443',
+        above: undefined, options: 'sealed' }]);
+      profile.answer = reply;
+      assert.deepEqual(JSON.parse(JSON.stringify(await deliver() ?? null)), reply.saved || replace ? reply : null);
+    }
+  }
+});
+
+test('the save payload is encrypted and bound to the exact origin', async () => {
+  const source = await readFile(join(import.meta.dirname, '../src/profile.js'), 'utf8');
+  const seal = runInNewContext(source + '; sealLogin', { crypto, TextEncoder, atob, btoa, chrome: {} });
+  const raw = crypto.getRandomValues(new Uint8Array(32));
+  const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+  const site = 'https://example.com:8443';
+  const data = Buffer.from(await seal(Buffer.from(raw).toString('base64'), site, 'synthetic'), 'base64');
+  const open = origin => crypto.subtle.decrypt({
+    name: 'AES-GCM', iv: data.subarray(0, 12), additionalData: Buffer.from(origin),
+  }, key, data.subarray(12));
+  assert.equal(Buffer.from(await open(site)).toString(), 'synthetic');
+  await assert.rejects(open('https://example.com'));
+});
 
 test('a new login goes to AuthPass with what the page says about it', async () => {
   const login = { username: 'sam', password: 'demo' };

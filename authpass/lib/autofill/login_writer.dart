@@ -2,6 +2,7 @@ import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/autofill/open_passkeys.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:autofill_shared/credential_matcher.dart';
 import 'package:flutter/foundation.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
@@ -11,13 +12,57 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 @immutable
 class TypedLogin {
   TypedLogin({
-    required this.request,
+    required AndroidAutofillRequest request,
     required String username,
     required this.password,
-  }) : username = OpenPasskeys.oneLine(username);
+  }) : username = OpenPasskeys.oneLine(username),
+       newLink = request.newLink,
+       newTitle = request.newTitle,
+       _matches = request.isSavedFor,
+       _browser = false,
+       _current = null;
 
-  /// The native side verified which app or website this was.
-  final AndroidAutofillRequest request;
+  /// The browser supplies an exact origin, including nonstandard ports.
+  /// Never expand this to related domains, www aliases or schemeless URLs.
+  @NonNls
+  TypedLogin.browser({
+    required String origin,
+    required this.username,
+    required this.password,
+    String? current,
+  }) : newLink = origin,
+       newTitle = Uri.parse(origin).host,
+       _browser = true,
+       _current = current,
+       _matches = ((entry) => entry.autofillUrls.any((url) {
+         final uri = Uri.tryParse(url);
+         return uri != null &&
+             uri.scheme == 'https' && // NON-NLS
+             uri.host.isNotEmpty &&
+             uri.userInfo.isEmpty &&
+             uri.origin == origin;
+       }));
+
+  final String? newLink;
+  final String? newTitle;
+  final bool Function(KdbxEntry) _matches;
+  final bool _browser;
+  final String? _current;
+  bool get change => _current != null;
+
+  bool matches(KdbxEntry entry) {
+    if (!_matches(entry)) {
+      return false;
+    }
+    final name = OpenPasskeys.plain(entry, KdbxKeyCommon.USER_NAME);
+    if (!_browser) {
+      return OpenPasskeys.oneLine(name) == username;
+    }
+    final stored = OpenPasskeys.plain(entry, KdbxKeyCommon.PASSWORD);
+    return stored != null &&
+        stored.isNotEmpty &&
+        (username.isNotEmpty ? name == username : change && stored == _current);
+  }
 
   /// Can be empty, if the form has no username or it wasn't recognized.
   final String username;
@@ -102,9 +147,19 @@ class KnownLogin {
 ///
 /// Never log or throw anything that contains a login or an entry.
 class LoginWriter {
-  LoginWriter(this._bloc);
+  LoginWriter(this._bloc, {this.within, this.proceed});
 
   final KdbxBloc _bloc;
+
+  /// Desktop grants may cover only some of the open vaults.
+  final Set<KdbxFile>? within;
+
+  /// Recheck after each download, before changing anything.
+  final bool Function()? proceed;
+
+  Iterable<KdbxFile> get _eligible => AndroidAutofillRequest.eligibleVaults(
+    _bloc,
+  ).where((file) => within?.contains(file) ?? true);
 
   // An entry is only named by its ids, so that nothing here keeps a closed vault
   // in memory.
@@ -116,9 +171,7 @@ class LoginWriter {
   final _old = <String, SavedEntryProblem>{};
 
   /// The open vaults which can take a new login.
-  Iterable<KdbxFile> vaults() => AndroidAutofillRequest.eligibleVaults(
-    _bloc,
-  ).where(_bloc.canAddSavedEntry);
+  Iterable<KdbxFile> vaults() => _eligible.where(_bloc.canAddSavedEntry);
 
   String id(KdbxFile file) => _bloc.fileForKdbxFile(file).openedFile.uuid;
 
@@ -140,7 +193,7 @@ class LoginWriter {
   Future<void> load() async {
     _old.clear();
     await Future.wait([
-      for (final file in AndroidAutofillRequest.eligibleVaults(_bloc)) ...[
+      for (final file in _eligible) ...[
         _load(file),
       ],
     ]);
@@ -158,7 +211,7 @@ class LoginWriter {
   /// Looks for [login] in all open vaults, also in those which can't be written.
   /// It would otherwise be saved a second time in another vault.
   LoginAnswer check(TypedLogin login) {
-    if (login.request.newLink == null) {
+    if (login.newLink == null) {
       return const LoginIsRefused();
     }
     final found = _find(login).toList();
@@ -202,9 +255,9 @@ class LoginWriter {
   /// for one account hide each other in the suggestions. If the file changes once
   /// more before the write, it starts over instead of merging.
   Future<LoginAnswer> save(TypedLogin login, {required String vault}) async {
-    final link = login.request.newLink;
-    final title = login.request.newTitle;
-    if (link == null || title == null) {
+    final link = login.newLink;
+    final title = login.newTitle;
+    if (link == null || title == null || login.change) {
       return const LoginIsRefused();
     }
     final file = _vault(vault);
@@ -222,6 +275,9 @@ class LoginWriter {
         return now;
       }
       late final KdbxEntry created;
+      if (proceed?.call() == false) {
+        return const LoginIsRefused();
+      }
       final problem = await _bloc.addSavedLogin(file, (entry) {
         created = entry
           ..setString(KdbxKeyCommon.TITLE, PlainValue(title))
@@ -271,6 +327,9 @@ class LoginWriter {
     }
     final name = _name(file);
     final password = entry.getString(KdbxKeyCommon.PASSWORD);
+    if (proceed?.call() == false) {
+      return const LoginIsRefused();
+    }
     final problem = await _bloc.updateSavedPassword(
       entry,
       login.password,
@@ -311,6 +370,9 @@ class LoginWriter {
       }
       if (entry == null || !saved.isUnchanged(entry)) {
         return SavedEntryProblem.changed;
+      }
+      if (proceed?.call() == false) {
+        return SavedEntryProblem.failed;
       }
       final problem = saved.before == null
           ? await _bloc.removeSavedEntry(entry)
@@ -365,9 +427,9 @@ class LoginWriter {
 
   /// Whether a vault is left out of [vaults] only for now. The user may want the
   /// login there, so another one must not be taken without asking.
-  bool get hasOthers => AndroidAutofillRequest.eligibleVaults(
-    _bloc,
-  ).any((file) => _onlyForNow.contains(_bloc.savedEntryProblem(file)));
+  bool get hasOthers => _eligible.any(
+    (file) => _onlyForNow.contains(_bloc.savedEntryProblem(file)),
+  );
 
   /// Only this part has a time limit, see [OpenPasskeys.refreshLimit].
   Future<SavedEntryProblem?> _prepare(KdbxFile file) => _bloc
@@ -377,23 +439,17 @@ class LoginWriter {
         onTimeout: () => SavedEntryProblem.unreachable,
       );
 
-  KdbxFile? _vault(String vault) => AndroidAutofillRequest.eligibleVaults(
-    _bloc,
-  ).where((file) => id(file) == vault).firstOrNull;
+  KdbxFile? _vault(String vault) =>
+      _eligible.where((file) => id(file) == vault).firstOrNull;
 
-  Iterable<KdbxEntry> _find(TypedLogin login) =>
-      AndroidAutofillRequest.eligibleVaults(_bloc)
-          .expand((file) => file.body.rootGroup.getAllEntries())
-          .where(
-            (entry) =>
-                !entry.isRemovedByMerge &&
-                !entry.isInRecycleBin() &&
-                login.request.isSavedFor(entry) &&
-                OpenPasskeys.oneLine(
-                      OpenPasskeys.plain(entry, KdbxKeyCommon.USER_NAME),
-                    ) ==
-                    login.username,
-          );
+  Iterable<KdbxEntry> _find(TypedLogin login) => _eligible
+      .expand((file) => file.body.rootGroup.getAllEntries())
+      .where(
+        (entry) =>
+            !entry.isRemovedByMerge &&
+            !entry.isInRecycleBin() &&
+            login.matches(entry),
+      );
 
   String _name(KdbxFile file) =>
       _bloc.fileForKdbxFile(file).fileSource.displayName;

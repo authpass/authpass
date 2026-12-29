@@ -50,7 +50,7 @@
       <input id="user_otp_attempt" name="user[otp_attempt]" type="text" autocomplete="one-time-code" inputmode="numeric" value="">
       <button>Verify code</button>`;
   }
-  // The extension must leave these alone for now.
+  // Only an exact six-digit code belongs here.
   if (location.pathname === '/digits') {
     form.innerHTML = '<input inputmode="numeric" maxlength="1">'.repeat(6) + '<button>Verify code</button>';
     form.elements[0].autocomplete = 'one-time-code';
