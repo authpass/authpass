@@ -588,8 +588,8 @@ void main() {
       expect(visible.value, isFalse);
       // Also while locked.
       expect(demo.locked, isTrue);
-      await tester.ensureVisible(find.text('Disconnect Chrome'));
-      await tester.tap(find.text('Disconnect Chrome'));
+      await tester.ensureVisible(find.text('Disconnect browser'));
+      await tester.tap(find.text('Disconnect browser'));
       expect(calls, contains('forget'));
     });
 
@@ -619,7 +619,7 @@ void main() {
       await request('0.4.0');
       expect(update, findsOneWidget);
       // Chrome access stays usable.
-      expect(find.text('Disconnect Chrome'), findsOneWidget);
+      expect(find.text('Disconnect browser'), findsOneWidget);
       await request(extensionVersion);
       expect(update, findsNothing);
     });
@@ -637,7 +637,7 @@ void main() {
       unawaited(demo.requestUnlock('https://a-long-website-name.example.com'));
       // An overflow fails the test.
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Disconnect Chrome'));
+      await tester.ensureVisible(find.text('Disconnect browser'));
       demo.lock();
       await tester.pumpAndSettle();
     });
@@ -650,6 +650,7 @@ void main() {
       WidgetTester tester,
       Map<String, String> replies, {
       int databases = 1,
+      List<String>? targets,
     }) async {
       final bloc = _Bloc();
       for (var i = 0; i < databases; i++) {
@@ -669,6 +670,9 @@ void main() {
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(demoChannel, (call) async {
         calls.add(call.method);
+        if (targets != null && call.arguments is String) {
+          targets.add('${call.method}:${call.arguments}');
+        }
         if (call.method == 'openGuide' || call.method == 'forget') {
           return call.method == 'forget' ? replies['forget'] != 'failed' : null;
         }
@@ -695,10 +699,34 @@ void main() {
     }
 
     Future<void> pair(WidgetTester tester) async {
-      await tester.ensureVisible(find.text('Pair Chrome'));
-      await tester.tap(find.text('Pair Chrome'));
+      await tester.ensureVisible(find.text('Pair browser'));
+      await tester.tap(find.text('Pair browser'));
       await tester.pumpAndSettle();
     }
+
+    testWidgets('switching browsers reads only, then pairs the selected one', (
+      tester,
+    ) async {
+      final targets = <String>[];
+      final (demo, _) = await open(tester, {
+        'hostStatus': 'missing',
+        'registerHost': 'installed',
+      }, targets: targets);
+      await tester.ensureVisible(find.text('Chrome'));
+      await tester.tap(find.text('Chrome'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Microsoft Edge').last);
+      await tester.pumpAndSettle();
+      expect(targets, ['hostStatus:chrome', 'hostStatus:edge']);
+      await pair(tester);
+      expect(targets.skip(2), [
+        'hostStatus:edge',
+        'registerHost:edge',
+        'openGuide:edge',
+        'hostStatus:edge',
+      ]);
+      expect(demo.profile!.browser.name, 'edge');
+    });
 
     testWidgets('starts at once with a registered helper', (tester) async {
       final (demo, calls) = await open(tester, {'hostStatus': 'installed'});
@@ -751,7 +779,7 @@ void main() {
         'hostStatus': 'missing',
         'registerHost': 'folder',
       });
-      await tester.ensureVisible(find.text('Pair Chrome'));
+      await tester.ensureVisible(find.text('Pair browser'));
       await pair(tester);
       // An overflow fails the test.
       expect(find.byType(FolderPicture), findsOneWidget);

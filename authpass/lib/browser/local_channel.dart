@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
+import 'desktop_browser.dart';
+
 /// Where the keys of the pairing are kept.
 abstract class PairingStore {
   /// Null if there is no pairing. Throws if it can't be read.
@@ -21,13 +23,13 @@ abstract class PairingStore {
 abstract class DesktopSystem {
   /// 0 registers, 1 removes only this copy, 2 repairs a stale registration.
   /// Returns 1 if that worked and 2 if the registration is stale.
-  FutureOr<int> registerHost(int operation);
+  FutureOr<int> registerHost(int operation, DesktopBrowser browser);
 
   /// 1 is this copy, 2 a stale one, 3 none. 0 is an error or another copy.
-  FutureOr<int> hostStatus();
+  FutureOr<int> hostStatus(DesktopBrowser browser);
 
-  /// Opens the page that continues in Chrome.
-  Future<void> openGuide();
+  /// Opens the page in the browser chosen for pairing.
+  Future<void> openGuide(DesktopBrowser browser);
 
   /// Whether the user can be asked, 1 if so.
   Future<int> canVerify();
@@ -84,21 +86,28 @@ class LocalChannel extends MethodChannel {
 
   @NonNls
   Future<Object?> _call(String method, Object? args) async {
+    DesktopBrowser browser() => DesktopBrowser.values.byName(
+      args as String? ?? DesktopBrowser.chrome.name,
+    );
     switch (method) {
       case 'smoke':
         return simulated;
       case 'registerHost':
-        return switch (await system.registerHost(0)) {
+        return switch (await system.registerHost(0, browser())) {
           1 => 'installed',
           2 => 'stale',
           _ => 'failed',
         };
       case 'repairHost':
-        return await system.registerHost(2) == 1 ? 'installed' : 'failed';
+        return await system.registerHost(2, browser()) == 1
+            ? 'installed'
+            : 'failed';
       case 'removeHost':
-        return await system.registerHost(1) == 1 ? 'removed' : 'failed';
+        return await system.registerHost(1, browser()) == 1
+            ? 'removed'
+            : 'failed';
       case 'hostStatus':
-        return switch (await system.hostStatus()) {
+        return switch (await system.hostStatus(browser())) {
           1 => 'installed',
           2 => 'stale',
           3 => 'missing',
@@ -107,7 +116,7 @@ class LocalChannel extends MethodChannel {
       case 'openGuide':
         // Test kits are not release builds and use their own Chrome profile.
         if (!simulated && kReleaseMode) {
-          await system.openGuide();
+          await system.openGuide(browser());
         }
         return null;
       case 'configured':

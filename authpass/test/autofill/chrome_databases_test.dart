@@ -606,7 +606,7 @@ void main() {
       expect(await demo.add(demo.addable.single), isTrue);
       expect(
         prompts.single,
-        'let Chrome also use Private · vault.kdbx · WebDAV',
+        'let your browser also use Private · vault.kdbx · WebDAV',
       );
       expect(labels(), ['Private · vault.kdbx · WebDAV']);
     });
@@ -873,7 +873,7 @@ void main() {
         ..open(other, local('2', 'other.kdbx'));
       expect(demo.locked, isTrue);
       expect(await demo.add(demo.addable.single), isTrue);
-      expect(prompts.single, 'let Chrome also use Other · other.kdbx');
+      expect(prompts.single, 'let your browser also use Other · other.kdbx');
       expect(demo.states.values, [DatabaseState.closed, DatabaseState.ready]);
       // The approval was not for unlocking.
       expect(demo.locked, isTrue);
@@ -1060,7 +1060,7 @@ void main() {
       expect(find.byType(ui.Switch), findsNWidgets(2));
 
       await tap(tester, find.text('Unlock'));
-      expect(find.text('Chrome can use 1 of 2 vaults.'), findsOneWidget);
+      expect(find.text('Your browser can use 1 of 2 vaults.'), findsOneWidget);
       expect(find.text('Chrome · Not open in AuthPass'), findsOneWidget);
       // Also of databases that the unlocked session doesn't watch.
       family.body.meta.databaseName.set('Renamed');
@@ -1163,7 +1163,7 @@ void main() {
       expect(find.byType(ui.Switch), findsNWidgets(2));
       expect(find.textContaining('Chrome · '), findsNothing);
       expect(find.text('Add…'), findsNothing);
-      expect(find.text('Connect a Chrome profile'), findsOneWidget);
+      expect(find.text('Connect a browser profile'), findsOneWidget);
       // There is nothing to list.
       bloc
         ..shut(home)
@@ -1175,10 +1175,10 @@ void main() {
     testWidgets('come second while Chrome waits', (tester) async {
       await show(tester);
       double top(String text) => tester.getTopLeft(find.text(text)).dy;
-      expect(top('Vaults'), lessThan(top('Chrome access locked')));
+      expect(top('Vaults'), lessThan(top('Browser access locked')));
       unawaited(demo.requestUnlock());
       await tester.pumpAndSettle();
-      expect(top('Vaults'), greaterThan(top('Chrome access locked')));
+      expect(top('Vaults'), greaterThan(top('Browser access locked')));
     });
 
     testWidgets('add and remove with the keyboard', (tester) async {
@@ -1208,7 +1208,7 @@ void main() {
       }
 
       await press('Add Family · family.kdbx');
-      expect(prompts, ['let Chrome also use Family · family.kdbx']);
+      expect(prompts, ['let your browser also use Family · family.kdbx']);
       expect(demo.states, hasLength(3));
       expect(find.text('Add…'), findsNothing);
       await press('Remove Work · work.kdbx');
@@ -1223,23 +1223,23 @@ void main() {
     testWidgets('ask before removing the last one', (tester) async {
       await show(tester);
       await tap(tester, button('Remove Work · work.kdbx'));
-      expect(find.text('Disconnect Chrome?'), findsNothing);
+      expect(find.text('Disconnect the browser?'), findsNothing);
       // The second half of a double-click hits the next row.
       await tap(tester, button('Remove Personal · personal.kdbx'));
-      expect(find.text('Disconnect Chrome?'), findsNothing);
+      expect(find.text('Disconnect the browser?'), findsNothing);
       await tester.pump(const Duration(milliseconds: 500));
       await tap(tester, button('Remove Personal · personal.kdbx'));
-      expect(find.text('Disconnect Chrome?'), findsOneWidget);
+      expect(find.text('Disconnect the browser?'), findsOneWidget);
       await tap(tester, find.text('Cancel'));
       expect(demo.states, hasLength(1));
       await tap(tester, button('Remove Personal · personal.kdbx'));
       await tap(
         tester,
-        find.widgetWithText(ui.FilledButton, 'Disconnect Chrome'),
+        find.widgetWithText(ui.FilledButton, 'Disconnect browser'),
       );
       expect(demo.profile, isNull);
       expect(stored, isEmpty);
-      expect(find.text('Connect a Chrome profile'), findsOneWidget);
+      expect(find.text('Connect a browser profile'), findsOneWidget);
     });
 
     testWidgets('say once that adding was not approved', (tester) async {
@@ -1275,7 +1275,7 @@ void main() {
       await tap(tester, button('Remove Family · family.kdbx'));
       await tester.pump(const Duration(milliseconds: 500));
       await tap(tester, button('Remove Personal · personal.kdbx'));
-      expect(find.text('Disconnect Chrome?'), findsOneWidget);
+      expect(find.text('Disconnect the browser?'), findsOneWidget);
     });
   });
 

@@ -18,13 +18,14 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chromeInstalled =>
-      'Helper registered. You can use AuthPass in Chrome again.';
+      'Helper registered. You can use AuthPass in your browser again.';
 
   @override
   String get chromeRemoved => 'Helper registration removed.';
 
   @override
-  String get chromeAskLinux => 'Ask for your password before filling in Chrome';
+  String get chromeAskLinux =>
+      'Ask for your password before filling in your browser';
 
   @override
   String get chromeResetLinux =>
@@ -36,19 +37,19 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chromeNotFoundLinux =>
-      'AuthPass couldn’t open Chrome. It needs Google Chrome from google.com/chrome, not a Snap or Flatpak.';
+      'Install the stable browser from its publisher’s Linux package. Snap and Flatpak aren’t supported.';
 
   @override
   String get chromeRepairDetailsLinux =>
-      'Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all your Chrome profiles?';
+      'The registered helper is missing. Use this copy of AuthPass for all your profiles in this browser?';
 
   @override
   String get chromeAskWindows =>
-      'Ask for Windows Hello before filling in Chrome';
+      'Ask for Windows Hello before filling in your browser';
 
   @override
   String get chromeAskMac =>
-      'Ask for Touch ID, Apple Watch or your Mac password before filling in Chrome';
+      'Ask for Touch ID, Apple Watch or your Mac password before filling in your browser';
 
   @override
   String get chromeBetweenChecks =>
@@ -59,7 +60,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chromeReopen =>
-      'Reopen and save your paired vaults in AuthPass before unlocking Chrome access.';
+      'Reopen and save your paired vaults in AuthPass before unlocking browser access.';
 
   @override
   String get chromePairingUnavailable => 'Pairing unavailable';
@@ -76,32 +77,31 @@ class AppLocalizationsUk extends AppLocalizations {
   String get chromeReset => 'Reset pairing';
 
   @override
-  String get chromeDisconnecting => 'Disconnecting Chrome…';
+  String get chromeDisconnecting => 'Disconnecting browser…';
 
   @override
-  String get chromeConnect => 'Connect a Chrome profile';
+  String get chromeConnect => 'Connect a browser profile';
 
   @override
-  String get chromeConnectInfo =>
-      'AuthPass then fills in your logins on websites.';
+  String get chromeConnectInfo => 'You can pair one profile at a time.';
 
   @override
-  String get chromeAddExtension => 'Add the AuthPass extension to Chrome';
+  String get chromeAddExtension => 'Add the AuthPass extension';
 
   @override
   String get chromeAddExtensionInfo =>
-      'Chrome opens the AuthPass page, which leads you through it.';
+      'Use the Chrome Web Store for all three browsers.';
 
   @override
-  String get chromePairStep => 'Pair Chrome with AuthPass';
+  String get chromePairStep => 'Pair the browser with AuthPass';
 
   @override
   String get chromePairStepInfo =>
-      'Both show the same code. Compare it, then choose the vaults Chrome may use.';
+      'Compare the codes in AuthPass and the selected browser. Then choose which vaults to share.';
 
   @override
   String get chromeAfterStart =>
-      'If AuthPass is closed, a click on its button in Chrome starts it. The vault has to be open, and you unlock Chrome access after each start.';
+      'Click AuthPass in the browser to start the app. Open a vault and unlock browser access after each start.';
 
   @override
   String get chromeGetExtension => 'Get the extension';
@@ -122,22 +122,24 @@ class AppLocalizationsUk extends AppLocalizations {
       'Turn AutoFill on for a vault in the list first.';
 
   @override
-  String get chromePair => 'Pair Chrome';
+  String get chromePair => 'Pair browser';
 
   @override
   String get chromePairingExpired =>
-      'Pairing took too long. Choose Pair Chrome to try again.';
+      'Pairing took too long. Choose Pair browser to try again.';
 
   @override
-  String get chromePaired => 'Chrome paired';
+  String browserPaired(String browser) {
+    return '$browser paired';
+  }
 
   @override
   String get chromeField =>
-      'Click AuthPass in the Chrome toolbar or in a login field on a site you’ve enabled.';
+      'Click AuthPass in the browser toolbar or in a login field on a site you’ve enabled.';
 
   @override
   String get chromeDisconnectInfo =>
-      'After disconnecting, Chrome can’t use any vault until you pair it again.';
+      'After disconnecting, your browser can’t use any vault until you pair it again.';
 
   @override
   String get autofillPageTitle => 'AutoFill';
@@ -147,10 +149,10 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get autofillPageMacChrome =>
-      'Fill logins in Safari, other apps and Chrome.';
+      'Fill logins in Safari, other apps, Chrome, Edge and Brave.';
 
   @override
-  String get autofillPageChrome => 'Fill logins in Chrome.';
+  String get autofillPageChrome => 'Fill logins in Chrome, Edge or Brave.';
 
   @override
   String get autofillDatabases => 'Vaults';
@@ -214,20 +216,20 @@ class AppLocalizationsUk extends AppLocalizations {
   }
 
   @override
-  String get chromeRemoveLastTitle => 'Disconnect Chrome?';
+  String get chromeRemoveLastTitle => 'Disconnect the browser?';
 
   @override
   String chromeRemoveLastDetails(String name) {
-    return 'Chrome may use only “$name”. If you remove it, AuthPass disconnects Chrome. To use Chrome again, you have to pair it again.';
+    return 'Your browser may use only “$name”. If you remove it, AuthPass disconnects your browser. To use your browser again, you have to pair it again.';
   }
 
   @override
   String get chromeWaitingForStorage =>
-      'Waiting for Chrome to save the pairing';
+      'Waiting for your browser to save the pairing';
 
   @override
   String get chromeStorageHint =>
-      'If Chrome cannot save, cancel and try again.';
+      'If your browser cannot save, cancel and try again.';
 
   @override
   String get chromeConfirmPairing => 'Confirm pairing in AuthPass';
@@ -245,52 +247,56 @@ class AppLocalizationsUk extends AppLocalizations {
   String get chromeCodesMatch => 'Codes match · Pair';
 
   @override
-  String get chromeWaiting => 'Waiting for Chrome';
+  String get chromeWaiting => 'Waiting for the browser';
 
   @override
   String get chromeCompareHint =>
-      'Click Compare codes in Chrome within 90 seconds.';
+      'Click Compare codes in your browser within 90 seconds.';
 
   @override
   String get chromeCompareFind =>
-      'Can’t find it? Right-click the AuthPass icon in Chrome’s toolbar and choose Options.';
+      'Can’t find it? Right-click the AuthPass icon in your browser’s toolbar and choose Options.';
 
   @override
   String get chromeNotFoundWindows =>
-      'AuthPass couldn’t open Chrome. It needs Google Chrome installed for all users, in C:\\Program Files.';
+      'AuthPass couldn’t open this browser. Install its stable version for all Windows users.';
+
+  @override
+  String get browserNotFoundMac =>
+      'AuthPass couldn’t open this browser. Check that the stable version is installed on your Mac.';
 
   @override
   String get chromeFolderTitle => 'One click in the next window';
 
   @override
   String get chromeFolderDetails =>
-      'Your Mac will show Chrome’s NativeMessagingHosts folder. Don’t change anything, just click Register helper. You only do this once.';
+      'Your Mac will show your browser’s NativeMessagingHosts folder. Don’t change anything, just click Register helper. You only do this once.';
 
   @override
   String get chromeOtherCopy =>
-      'Chrome is set up for another copy of AuthPass. To use this one, choose Register helper.';
+      'Your browser is set up for another copy of AuthPass. To use this one, choose Register helper.';
 
   @override
   String get chromeOtherCopyBlocked =>
-      'Chrome is set up for another copy of AuthPass, and this one can’t replace it. In the other copy, disconnect Chrome and choose Remove registration. Then come back here.';
+      'Another copy of AuthPass manages this browser. In that copy, disconnect the browser and choose Remove registration first.';
 
   @override
   String get chromeHelperMissing =>
-      'Chrome can’t reach AuthPass any more. Choose Register helper to fix this.';
+      'Your browser can’t reach AuthPass any more. Choose Register helper to fix this.';
 
   @override
   String get chromeExtensionOutdated =>
-      'Your AuthPass extension in Chrome is out of date. Chrome doesn’t update it, because it was installed by hand.';
+      'Your AuthPass extension in your browser is out of date. Your browser doesn’t update it, because it was installed by hand.';
 
   @override
   String get chromeExtensionTooOld =>
-      'This version of the AuthPass extension can’t pair with AuthPass any more. Update it in Chrome, then start pairing again.';
+      'This version of the AuthPass extension can’t pair with AuthPass any more. Update it in your browser, then start pairing again.';
 
   @override
   String get chromeUpdateExtension => 'Update the extension';
 
   @override
-  String get chromeLocked => 'Chrome access locked';
+  String get chromeLocked => 'Browser access locked';
 
   @override
   String get chromeOpening => 'Opening vaults…';
@@ -299,10 +305,10 @@ class AppLocalizationsUk extends AppLocalizations {
   String get chromeUnlock => 'Unlock';
 
   @override
-  String get chromeLock => 'Lock Chrome access';
+  String get chromeLock => 'Lock browser access';
 
   @override
-  String get chromeDisconnect => 'Disconnect Chrome';
+  String get chromeDisconnect => 'Disconnect browser';
 
   @override
   String get chromeFinishing => 'Waiting for AuthPass to finish…';
@@ -321,7 +327,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chromeNoCodes =>
-      'None of the logins you share with Chrome has a one-time code that AuthPass can fill in.';
+      'None of the logins you share with your browser has a one-time code that AuthPass can fill in.';
 
   @override
   String get chromeSearch => 'Search all logins';
@@ -331,7 +337,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chromeNewLoginDetails =>
-      'AuthPass saves this login for the website, then fills it in Chrome.';
+      'AuthPass saves this login for the website, then fills it in your browser.';
 
   @override
   String get chromeSaveFill => 'Save and fill';
@@ -345,7 +351,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chromeSavedOnly =>
-      'The new login is saved, but not filled in, because Chrome access was locked meanwhile. Click AuthPass in Chrome again to fill it in.';
+      'The new login is saved, but not filled in, because browser access was locked meanwhile. Click AuthPass in your browser again to fill it in.';
 
   @override
   String get chromeSavedNotFilled =>
@@ -385,7 +391,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chromeNewLoginNoVault =>
-      'AuthPass can’t save a login in any vault that Chrome can use. A vault may have unsaved changes or be read-only.';
+      'AuthPass can’t save a login in any vault that your browser can use. A vault may have unsaved changes or be read-only.';
 
   @override
   String chromeElsewhere(String username) {
@@ -428,7 +434,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chromeUnlockReason =>
-      'unlock access to the paired vaults for Chrome';
+      'unlock access to the paired vaults for your browser';
 
   @override
   String chromeUnlockForReason(String origin) {
@@ -443,8 +449,8 @@ class AppLocalizationsUk extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       total,
       locale: localeName,
-      other: 'Chrome can use $ready of $total vaults.',
-      one: 'Chrome can use its vault.',
+      other: 'Your browser can use $ready of $total vaults.',
+      one: 'Your browser can use its vault.',
     );
     return '$_temp0';
   }
@@ -465,32 +471,32 @@ class AppLocalizationsUk extends AppLocalizations {
       total,
       locale: localeName,
       other:
-          'Chrome can’t use any of its vaults right now. The list of vaults shows why.',
+          'Your browser can’t use any of its vaults right now. The list of vaults shows why.',
       one:
-          'Chrome can’t use its vault right now. The list of vaults shows why.',
+          'Your browser can’t use its vault right now. The list of vaults shows why.',
     );
     return '$_temp0';
   }
 
   @override
   String chromeOpenPairedFor(String origin) {
-    return 'Chrome is waiting for a login for $origin. You’ll continue here afterwards.';
+    return 'Your browser is waiting for a login for $origin. You’ll continue here afterwards.';
   }
 
   @override
   String get chromeOpenDatabase => 'Open vault';
 
   @override
-  String get chromeFillBoth => 'Fill a login in Chrome';
+  String get chromeFillBoth => 'Fill a login in your browser';
 
   @override
-  String get chromeFillUser => 'Fill a username in Chrome';
+  String get chromeFillUser => 'Fill a username in your browser';
 
   @override
-  String get chromeFillPassword => 'Fill a password in Chrome';
+  String get chromeFillPassword => 'Fill a password in your browser';
 
   @override
-  String get chromeFillCode => 'Fill a one-time code in Chrome';
+  String get chromeFillCode => 'Fill a one-time code in your browser';
 
   @override
   String chromeFillEmbedded(String page) {
@@ -509,17 +515,17 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String chromePairReason(String names, String frequency) {
-    return 'pair Chrome with $names. Ask before filling: $frequency.';
+    return 'pair your browser with $names. Ask before filling: $frequency.';
   }
 
   @override
   String chromeTurnOffReason(String warning) {
-    return 'turn off authentication for Chrome fills. $warning';
+    return 'turn off authentication for browser fills. $warning';
   }
 
   @override
   String chromeReduceReason(String frequency) {
-    return 'reduce authentication for Chrome to “$frequency”';
+    return 'reduce authentication for your browser to “$frequency”';
   }
 
   @override
@@ -557,7 +563,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chromePasskeyOffer =>
-      'Do you want to use a passkey from AuthPass? Another one can be in Chrome, on your phone or on a security key.';
+      'Do you want to use a passkey from AuthPass? Another one can be in your browser, on your phone or on a security key.';
 
   @override
   String get chromePasskeyUse => 'Use AuthPass';
@@ -566,14 +572,14 @@ class AppLocalizationsUk extends AppLocalizations {
   String get chromePasskeyOther => 'Use another passkey';
 
   @override
-  String get chromePasskeyAlways => 'Always use Chrome on this website';
+  String get chromePasskeyAlways => 'Always use the browser on this website';
 
   @override
   String get chromePasskeyChoose => 'Which passkey do you want to use?';
 
   @override
   String get chromePasskeyNone =>
-      'AuthPass has no passkey for this website in the vaults that Chrome can use.';
+      'AuthPass has no passkey for this website in the vaults that your browser can use.';
 
   @override
   String chromePasskeyCreatedOn(String site) {
@@ -601,7 +607,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String chromePasskeyCreateOffer(String username) {
-    return 'Do you want to save a passkey for $username in AuthPass? You can also save it in Chrome, on your phone or on a security key.';
+    return 'Do you want to save a passkey for $username in AuthPass? You can also save it in your browser, on your phone or on a security key.';
   }
 
   @override
@@ -618,7 +624,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chromePasskeyCreateNoVault =>
-      'AuthPass can’t save a passkey in any vault that Chrome can use. A vault may have unsaved changes or be read-only.';
+      'AuthPass can’t save a passkey in any vault that your browser can use. A vault may have unsaved changes or be read-only.';
 
   @override
   String get chromePasskeyCreateSaving =>
@@ -641,7 +647,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String chromeAddReason(String name) {
-    return 'let Chrome also use $name';
+    return 'let your browser also use $name';
   }
 
   @override
@@ -654,7 +660,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chromeOtherSitesInfo =>
-      'On by default. You check the website and choose each login in AuthPass. While this is off, Chrome can’t fill logins on websites. Disconnecting Chrome restores the default.';
+      'On by default. You check the website and choose each login in AuthPass. While this is off, your browser can’t fill logins on websites. Disconnecting your browser restores the default.';
 
   @override
   String get chromeRegistrationFailed =>
@@ -665,19 +671,19 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get chromeRepairDetails =>
-      'Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all Chrome profiles of this Windows user?';
+      'The registered helper is missing. Use this copy of AuthPass for Chrome, Edge and Brave for this Windows user?';
 
   @override
   String get chromeRepairDetailsMac =>
-      'Chrome is set up to use another copy of AuthPass. Use this copy for all Chrome profiles of this Mac user?';
+      'Another copy of AuthPass is registered. Use this copy for all profiles of this browser on this Mac?';
 
   @override
   String get chromeUnavailable =>
-      'Chrome autofill requires Windows x64 or an Apple Silicon Mac with macOS 15 or later. If your device is supported, restart AuthPass and try again.';
+      'Browser autofill requires Windows x64 or an Apple Silicon Mac with macOS 15 or later. If your device is supported, restart AuthPass and try again.';
 
   @override
   String get chromeUnavailableLinux =>
-      'Chrome autofill couldn’t start. If AuthPass is already open in another window, use that one. Chrome autofill also needs a desktop that tells AuthPass when the screen is locked, such as GNOME, KDE Plasma, Cinnamon, MATE or Xfce. If you use one of them, restart AuthPass and try again.';
+      'Browser autofill couldn’t start. If AuthPass is already open in another window, use that one. Browser autofill also needs a desktop that tells AuthPass when the screen is locked, such as GNOME, KDE Plasma, Cinnamon, MATE or Xfce. If you use one of them, restart AuthPass and try again.';
 
   @override
   String get chromeBack => 'Back to AuthPass';
@@ -687,7 +693,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get shareUsageStatisticsDetails =>
-      'Matomo counts installations, setup steps, storage choices, AutoFill settings, Chrome pairing, fills, saves, passkey use and errors. Chrome requests include the extension version when known. Reports include a random ID saved here, app version and build, distribution, release track, OS version, processor architecture, device type, manufacturer and model family when known. On Linux they include the distribution and desktop. Vault contents, file names, sites, account details and error messages stay private. Turning this off stops reports and deletes the local ID.';
+      'Matomo counts installations, setup steps, storage choices, AutoFill settings, browser pairing, fills, saves, passkey use and errors. Browser requests include the extension version when known. Reports include a random ID saved here, app version and build, distribution, release track, OS version, processor architecture, device type, manufacturer and model family when known. On Linux they include the distribution and desktop. Vault contents, file names, sites, account details and error messages stay private. Turning this off stops reports and deletes the local ID.';
 
   @override
   String get usagePreferenceSaveFailed =>
@@ -4572,15 +4578,15 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get databaseAutofillChrome =>
-      'Fill this vault’s entries in Chrome, if you allow it under Settings › AutoFill.';
+      'Fill this vault’s entries in your browser, if you allow it under Settings › AutoFill.';
 
   @override
   String get databaseAutofillAlsoChrome =>
-      'This switch also applies to Chrome.';
+      'This switch also applies to the browser extension.';
 
   @override
   String get databaseAutofillOnlyChrome =>
-      'Applies to Chrome only. Safari and other apps need KDBX 4. Upgrade this vault below to use it there, too.';
+      'Applies only to the browser extension. Safari and other apps need KDBX 4. Upgrade this vault below to use it there, too.';
 
   @override
   String get databaseAutofillSystemHint =>
@@ -6211,9 +6217,9 @@ class AppLocalizationsUk extends AppLocalizations {
       place,
       {
         'phone': 'Your phone asks once which app may fill in passwords.',
-        'both': 'Your Mac and Chrome each ask once.',
+        'both': 'Your Mac and your browser each ask once.',
         'mac': 'Your Mac asks once which app may fill in passwords.',
-        'other': 'Chrome needs one extension for that.',
+        'other': 'Your browser needs the AuthPass extension.',
       },
     );
     return '$_temp0';
@@ -6237,9 +6243,9 @@ class AppLocalizationsUk extends AppLocalizations {
       place,
       {
         'phone': 'Choose AuthPass',
-        'both': 'Turn it on for Safari, or connect Chrome',
+        'both': 'Turn it on for Safari, or connect a browser',
         'mac': 'Turn it on for Safari and other apps',
-        'other': 'Connect Chrome',
+        'other': 'Connect a browser',
       },
     );
     return '$_temp0';

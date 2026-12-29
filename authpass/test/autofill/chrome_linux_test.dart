@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:authpass/browser/desktop_browser.dart';
 import 'package:authpass/browser/linux/registration.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -23,6 +24,36 @@ void main() {
     );
     return HostRegistration(directory.path, {'HOME': root.path});
   }
+
+  test('registers Edge and Brave independently of Chrome', () {
+    final chrome = install('a');
+    final edge = HostRegistration(
+      chrome.directory,
+      chrome.environment,
+      DesktopBrowser.edge,
+    );
+    final brave = HostRegistration(
+      chrome.directory,
+      chrome.environment,
+      DesktopBrowser.brave,
+    );
+    expect(
+      edge.file.path,
+      endsWith('/microsoft-edge/NativeMessagingHosts/app.authpass.demo.json'),
+    );
+    expect(
+      brave.file.path,
+      endsWith(
+        '/BraveSoftware/Brave-Browser/NativeMessagingHosts/app.authpass.demo.json',
+      ),
+    );
+    expect(edge.update(0), 1);
+    expect(brave.update(0), 1);
+    expect(edge.update(1), 1);
+    expect(edge.status(), 3);
+    expect(brave.status(), 1);
+    expect(chrome.status(), 3);
+  });
 
   test('registers and removes itself', () {
     final host = install('a');
