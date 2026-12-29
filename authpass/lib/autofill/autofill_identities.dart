@@ -35,6 +35,11 @@ class AutofillIdentities {
   Future<Map<String, Object?>?> collectOutcomes(bool enabled) =>
       _channel.invokeMapMethod<String, Object?>('collectOutcomes', enabled);
 
+  /// Private to the app and excluded from backup on both Apple platforms.
+  @NonNls
+  Future<String?> analyticsDirectory(String parent) =>
+      _channel.invokeMethod<String>('analyticsDirectory', parent);
+
   /// The app group which this iOS build shares with its extension, or null if it
   /// has none. It comes from the build and not from the `Env`, because
   /// development builds have their own, whichever `Env` they use.

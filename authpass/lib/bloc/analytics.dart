@@ -1,20 +1,23 @@
 import 'dart:async';
-import 'dart:io' show File, PathNotFoundException;
+import 'dart:io'
+    show Directory, File, FileSystemException, PathNotFoundException;
+import 'dart:math' show Random;
 
 import 'package:analytics_event/analytics_event.dart';
 import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/autofill/autofill_identities.dart';
+import 'package:authpass/bloc/analytics_device.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/utils/linux_system.dart';
 import 'package:authpass/utils/path_utils.dart';
 import 'package:authpass/utils/platform.dart';
-import 'package:authpass/utils/uuid_util.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
@@ -89,6 +92,22 @@ class AnalyticsPreference {
 
   final File? _override;
   late final Future<File> _marker = _resolve();
+  late final Future<Directory> _folder = _visitorFolder();
+
+  @NonNls
+  Future<Directory> _visitorFolder() async {
+    final parent = (await _marker).parent.path;
+    if (_override == null &&
+        (AuthPassPlatform.isIOS || AuthPassPlatform.isMacOS)) {
+      // The app sets the backup exclusion before we write anything.
+      final path = await AutofillIdentities().analyticsDirectory(parent);
+      if (path == null) {
+        throw const FileSystemException();
+      }
+      return Directory(path);
+    }
+    return Directory(p.join(parent, 'analytics'));
+  }
 
   @NonNls
   Future<File> _resolve() async =>
@@ -106,12 +125,86 @@ class AnalyticsPreference {
     }
   }
 
+  // Publish a complete, nonempty directory. A concurrent engine cannot
+  // replace it by renaming its own directory over it, even in one process.
+  @NonNls
+  Future<String?> visitorId({bool create = false}) async {
+    if (!await isEnabled()) {
+      if (create) {
+        // Finish an opt-out interrupted after the marker was written.
+        try {
+          await _forgetVisitor(onlyIfDisabled: true);
+        } on FileSystemException {
+          // Stay disabled and retry at the next startup.
+        }
+      }
+      return null;
+    }
+    final folder = await _folder;
+    final current = Directory(p.join(folder.path, 'current'));
+    final file = File(p.join(current.path, 'id'));
+    String id;
+    try {
+      id = String.fromCharCodes(await file.readAsBytes());
+    } on PathNotFoundException {
+      if (!create) {
+        return null;
+      }
+      await folder.create(recursive: true);
+      final pending = await folder.createTemp();
+      try {
+        final random = Random.secure();
+        final value = List.generate(
+          8,
+          (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+        ).join();
+        await File(p.join(pending.path, 'id')).writeAsString(value);
+        try {
+          await pending.rename(current.path);
+        } on FileSystemException {
+          // Another engine may have published first. Read its ID below.
+        }
+      } finally {
+        if (pending.existsSync()) {
+          await pending.delete(recursive: true);
+        }
+      }
+      id = String.fromCharCodes(await file.readAsBytes());
+      if (!await isEnabled()) {
+        await _forgetVisitor(onlyIfDisabled: true);
+        return null;
+      }
+    }
+    return RegExp(r'^[0-9a-f]{16}$').hasMatch(id) ? id : null;
+  }
+
+  @NonNls
+  Future<void> _forgetVisitor({bool onlyIfDisabled = false}) async {
+    final current = Directory(p.join((await _folder).path, 'current'));
+    // Another engine might have re-enabled while the platform found the folder.
+    if (onlyIfDisabled && await isEnabled()) {
+      return;
+    }
+    try {
+      await File(p.join(current.path, 'id')).delete();
+      await current.delete();
+    } on PathNotFoundException {
+      // A profile may have opted out before its first report.
+    }
+  }
+
   Future<void> save(bool enabled) async {
     final marker = await _marker;
     if (!enabled) {
       await marker.create(recursive: true);
+      await _forgetVisitor(onlyIfDisabled: true);
       return;
     }
+    if (await visitorId() != null) {
+      return;
+    }
+    // Discard a malformed ID or finish an interrupted opt-out first.
+    await _forgetVisitor();
     try {
       await marker.delete();
     } on PathNotFoundException {
@@ -129,9 +222,11 @@ class Analytics {
     http.Client Function()? clientFactory,
     Future<bool> Function()? isTestLab,
     AnalyticsPreference? preference,
+    Future<AnalyticsDevice> Function()? device,
     AutofillCollector? autofillCollector,
     MethodChannel? androidChannel,
   }) : _preference = preference ?? AnalyticsPreference(),
+       _device = device ?? AnalyticsDevice.current,
        _android = androidChannel ?? (AuthPassPlatform.isAndroid ? _misc : null),
        _collect =
            autofillCollector ??
@@ -147,6 +242,7 @@ class Analytics {
 
   final Env env;
   final AnalyticsPreference _preference;
+  final Future<AnalyticsDevice> Function() _device;
   final AutofillCollector? _collect;
   final MethodChannel? _android;
   late final int _build;
@@ -211,7 +307,7 @@ class Analytics {
           ),
         },
       };
-      _setEnabled(await _preference.isEnabled());
+      await _enableIfAllowed();
       final previous = data.lastBuildId;
       _send(
         'app',
@@ -243,30 +339,37 @@ class Analytics {
     }
   }
 
+  Future<void> _enableIfAllowed() async {
+    final id = await _preference.visitorId(create: true);
+    if (id != null) {
+      _base.addAll((await _device()).dimensions);
+    }
+    _setVisitor(id);
+  }
+
   @NonNls
-  void _setEnabled(bool value) {
+  void _setVisitor(String? visitor, {bool optingOut = false}) {
     _client?.close();
     _client = null;
-    if (value) {
-      // A fresh in-memory Matomo visitor per process or re-enable. No disk ID.
-      _base['_id'] = UuidUtil.createUuid().replaceAll('-', '').substring(0, 16);
+    if (visitor != null) {
+      _base['_id'] = visitor;
       _client = _clientFactory();
     } else {
       _lastAutofillState = null;
       _base.remove('_id');
     }
-    enabled.value = value;
-    unawaited(collectAutofillOutcomes());
+    enabled.value = visitor != null;
+    unawaited(collectAutofillOutcomes(optingOut: optingOut));
   }
 
   Future<void> setEnabled(bool value) async {
     if (enabled.value == null) {
       return;
     }
-    _setEnabled(false);
+    _setVisitor(null, optingOut: !value);
     await _preference.save(value);
     if (value) {
-      _setEnabled(true);
+      await _enableIfAllowed();
     } else if (_android != null && _client == null) {
       // A second engine may have resumed while the marker was being saved.
       await collectAutofillOutcomes();
@@ -343,14 +446,14 @@ class Analytics {
   // Check the shared opt-out before local collection as well as transmission.
   // A picker can outlive a preference change in the launcher engine.
   Future<bool> _canReport(http.Client client) async {
-    final allowed = await _preference.isEnabled().catchError(
-      (Object _) => false,
-    );
+    // Another engine may have opted out and back in since the last event.
+    final id = await _preference.visitorId().catchError((Object _) => null);
+    final allowed = id != null && id == _base['_id']; // NON-NLS
     if (!identical(_client, client)) {
       return false;
     }
     if (!allowed) {
-      _setEnabled(false);
+      _setVisitor(null);
     }
     return allowed;
   }
@@ -376,7 +479,7 @@ class Analytics {
   /// Drain aggregate counters once on launch/resume. Disabling reporting
   /// removes the shared file, including any pending counts.
   @NonNls
-  Future<void> collectAutofillOutcomes() async {
+  Future<void> collectAutofillOutcomes({bool optingOut = false}) async {
     final collect = _collect;
     final client = _client;
     final android = _android;
@@ -386,6 +489,16 @@ class Analytics {
     try {
       if (client != null && !await _canReport(client)) {
         return;
+      }
+      if (client == null && !optingOut) {
+        // A disabled picker can outlive an off/on cycle in the launcher.
+        // It must neither drain nor delete the new visitor's counters.
+        final current = await _preference.visitorId().catchError(
+          (Object _) => null,
+        );
+        if (current != null || _client != null) {
+          return;
+        }
       }
       final totals = collect != null
           ? await collect(client != null)
