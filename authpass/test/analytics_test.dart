@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/analytics_device.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/env/development.dart';
@@ -45,6 +46,15 @@ class _Preference implements AnalyticsPreference {
   final writes = <bool>[];
   Completer<void>? gate;
   Completer<bool>? readGate;
+  int generation = 1;
+
+  @override
+  Future<String?> visitorId({bool create = false}) async {
+    if (!await isEnabled()) {
+      return null;
+    }
+    return generation.toRadixString(16).padLeft(16, '0');
+  }
 
   @override
   Future<bool> isEnabled() async => readGate?.future ?? enabled;
@@ -57,6 +67,9 @@ class _Preference implements AnalyticsPreference {
       failNext = false;
       throw StateError('disk full');
     }
+    if (!value) {
+      generation++;
+    }
     enabled = value;
   }
 }
@@ -68,11 +81,20 @@ void main() {
     Env? env,
     Future<bool> Function()? lab,
     AnalyticsPreference? store,
+    Future<AnalyticsDevice> Function()? device,
     AutofillCollector? collect,
     MethodChannel? android,
   }) => Analytics(
     env: env ?? _Release(),
     preference: store ?? preference,
+    device:
+        device ??
+        () async => AnalyticsDevice.android(
+          manufacturer: 'Samsung',
+          model: 'SM-A546B',
+          release: '17',
+          shortestSide: 390,
+        ),
     autofillCollector: collect,
     androidChannel: android,
     isTestLab: lab,
@@ -180,6 +202,11 @@ void main() {
       final fields = hit.bodyFields;
       expect(fields['dimension2'], '2385');
       expect(fields['dimension3'], '1.9.14');
+      expect(fields['dimension9'], '17');
+      expect(fields['dimension10'], 'samsung');
+      expect(fields['dimension11'], 'Galaxy A54');
+      expect(fields['dimension12'], 'phone');
+      expect(fields.toString(), isNot(contains('SM-A546B')));
       expect(fields['_id'], matches(RegExp(r'^[a-f0-9]{16}$')));
       expect(
         fields.keys,
@@ -194,8 +221,9 @@ void main() {
             'e_c',
             'e_a',
             'e_n',
-            for (var i = 1; i <= 6; i++) 'dimension$i',
+            for (var i = 1; i <= 6; i++) ...['dimension$i'],
             if (Platform.isLinux) ...['dimension7', 'dimension8'],
+            for (var i = 9; i <= 12; i++) ...['dimension$i'],
           ]),
         ),
       );
@@ -328,6 +356,156 @@ void main() {
       track: 'private',
     );
     expect(unknown.values, isNot(contains('private')));
+  });
+
+  test('device dimensions keep only recognized, coarse values', () {
+    final phone = AnalyticsDevice.apple(
+      version: '18.7.12',
+      modelName: 'iPhone XR',
+      mac: false,
+    );
+    expect(phone.dimensions.values, ['18.7', 'apple', 'iPhone XR', 'phone']);
+    expect(
+      AnalyticsDevice.apple(
+        version: '27.0',
+        modelName: 'iPad Air 11-inch',
+        mac: false,
+      ).type,
+      'tablet',
+    );
+    expect(
+      AnalyticsDevice.apple(
+        version: '27.0',
+        modelName: 'MacBook Pro (private)',
+        mac: true,
+      ).family,
+      'MacBook Pro',
+    );
+    final tablet = AnalyticsDevice.android(
+      manufacturer: 'private',
+      release: '17-private',
+      model: 'private',
+      shortestSide: 650,
+    );
+    expect(tablet.dimensions.values, ['unknown', 'other', 'other', 'tablet']);
+    expect(
+      AnalyticsDevice.android(
+        manufacturer: 'google',
+        release: '16',
+        model: 'Pixel 9 private',
+        shortestSide: null,
+      ).dimensions.values,
+      ['16', 'google', 'other', 'unknown'],
+    );
+    expect(
+      AnalyticsDevice.apple(
+        version: 'private',
+        modelName: 'iPhone 16 private',
+        mac: false,
+      ).dimensions.values,
+      ['unknown', 'apple', 'iPhone', 'phone'],
+    );
+  });
+
+  test(
+    'concurrent engines share an ID across launches until opt-out',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('visitor-');
+      addTearDown(() => directory.delete(recursive: true));
+      final marker = File('${directory.path}/analytics-disabled');
+      AnalyticsPreference store() => AnalyticsPreference(marker: marker);
+      final ids = await Future.wait(
+        List.generate(8, (_) => store().visitorId(create: true)),
+      );
+      final id = ids.toSet().single;
+      expect(id, matches(RegExp(r'^[0-9a-f]{16}$')));
+      final sent = Completer<void>();
+      final picker = Analytics(
+        env: _Release(),
+        preference: store(),
+        device: () async => AnalyticsDevice.apple(
+          version: '18.7',
+          modelName: 'iPhone XR',
+          mac: false,
+        ),
+        clientFactory: () => MockClient((request) async {
+          hits.add(request);
+          sent.complete();
+          return http.Response('', 204);
+        }),
+      );
+      await picker.start(AppData((b) => b..lastBuildId = 2371));
+      await sent.future;
+      expect(hits.single.bodyFields['_id'], id);
+      await store().save(false);
+      expect(await store().visitorId(create: true), isNull);
+      expect(
+        File('${directory.path}/analytics/current/id').existsSync(),
+        isFalse,
+      );
+      await store().save(true);
+      final next = await store().visitorId(create: true);
+      expect(next, isNotNull);
+      expect(next, isNot(id));
+      final stopped = Completer<void>();
+      picker.enabled.addListener(() => stopped.complete());
+      picker.events.trackSave();
+      await stopped.future;
+      expect(hits, hasLength(1));
+    },
+  );
+
+  test('disabled startup finishes an interrupted visitor deletion', () async {
+    final directory = await Directory.systemTemp.createTemp('visitor-');
+    addTearDown(() => directory.delete(recursive: true));
+    final marker = File('${directory.path}/analytics-disabled');
+    final store = AnalyticsPreference(marker: marker);
+    expect(await store.visitorId(create: true), isNotNull);
+    await marker.create();
+    await create(store: AnalyticsPreference(marker: marker)).start(AppData());
+    expect(
+      File('${directory.path}/analytics/current/id').existsSync(),
+      isFalse,
+    );
+    expect(marker.existsSync(), isTrue);
+    expect(hits, isEmpty);
+  });
+
+  test('a corrupt ID stays local and explicit re-enable replaces it', () async {
+    final directory = await Directory.systemTemp.createTemp('visitor-');
+    addTearDown(() => directory.delete(recursive: true));
+    final store = AnalyticsPreference(
+      marker: File('${directory.path}/analytics-disabled'),
+    );
+    final file = File('${directory.path}/analytics/current/id');
+    await file.create(recursive: true);
+    await file.writeAsBytes([0xff, 0x00]);
+    final app = create(store: store);
+    await app.start(AppData());
+    expect(app.enabled.value, isFalse);
+    expect(hits, isEmpty);
+    await app.setEnabled(true);
+    expect(await store.visitorId(), matches(RegExp(r'^[0-9a-f]{16}$')));
+    expect(app.enabled.value, isTrue);
+  });
+
+  test('an existing opt-out skips device collection and ID creation', () async {
+    final directory = await Directory.systemTemp.createTemp('visitor-');
+    addTearDown(() => directory.delete(recursive: true));
+    final marker = await File('${directory.path}/analytics-disabled').create();
+    var reads = 0;
+    final app = create(
+      store: AnalyticsPreference(marker: marker),
+      device: () async {
+        reads++;
+        throw StateError('unexpected access');
+      },
+    );
+    await app.start(AppData());
+    expect(app.enabled.value, isFalse);
+    expect(reads, 0);
+    expect(directory.listSync(), hasLength(1));
+    expect(hits, isEmpty);
   });
 
   test('a stale profile write cannot undo another engine’s opt-out', () async {
@@ -470,6 +648,46 @@ void main() {
     },
   );
 
+  for (final resumeWhileOff in [false, true]) {
+    test(
+      'a stale picker leaves new counters alone (resumed while off: $resumeWhileOff)',
+      () async {
+        const channel = MethodChannel('app.authpass/misc');
+        final messenger = TestWidgetsFlutterBinding.ensureInitialized()
+            .defaultBinaryMessenger;
+        final calls = <MethodCall>[];
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          return null;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+        final app = create(android: channel);
+        final picker = create(android: channel);
+        await app.start(AppData());
+        await picker.start(AppData());
+        await pumpEventQueue();
+        await app.setEnabled(false);
+        if (resumeWhileOff) {
+          await picker.collectAutofillOutcomes();
+          await pumpEventQueue();
+        }
+        await app.setEnabled(true);
+        await pumpEventQueue();
+        expect(calls.last.arguments, {'build': 2385, 'enabled': true});
+        calls.clear();
+        hits.clear();
+        picker.events.trackSave();
+        await pumpEventQueue();
+        await picker.collectAutofillOutcomes();
+        picker.trackAutofillOutcome(AutofillOutcome.submitted);
+        await pumpEventQueue();
+        expect(picker.enabled.value, isFalse);
+        expect(hits, isEmpty);
+        expect(calls, isEmpty);
+      },
+    );
+  }
+
   test('a stale picker checks opt-out even without a resume', () async {
     const channel = MethodChannel('app.authpass/misc');
     final messenger =
@@ -522,6 +740,8 @@ void main() {
     final resume = a.collectAutofillOutcomes();
     gate.completeError(const FileSystemException('unreadable'));
     await resume;
+    // The disabled collector rechecks the shared visitor before clearing.
+    await pumpEventQueue();
     expect(calls, [true, false]);
     expect(a.enabled.value, isFalse);
     expect(hits.single.bodyFields['e_a'], 'launch');

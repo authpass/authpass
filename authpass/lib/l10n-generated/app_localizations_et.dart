@@ -687,7 +687,7 @@ class AppLocalizationsEt extends AppLocalizations {
 
   @override
   String get shareUsageStatisticsDetails =>
-      'Send app version, platform, distribution and basic feature and error counts to AuthPass via Matomo. On Linux, this includes the name of the Linux distribution and desktop. Vault contents, file names and error messages are excluded.';
+      'AuthPass uses Matomo to count installations, feature use and errors. Reports include a random ID saved on this device, app version and build, distribution, release track, OS version, processor architecture, device type, manufacturer and model family when known. On Linux they include the distribution and desktop. Vault contents, file names and error messages stay private. Turning this off stops reports and deletes the local ID.';
 
   @override
   String get usagePreferenceSaveFailed =>
@@ -6110,7 +6110,7 @@ class AppLocalizationsEt extends AppLocalizations {
 
   @override
   String get setupStatistics =>
-      'AuthPass counts which steps people use, never what is in your vault.';
+      'AuthPass shares usage counts, device details and a random ID saved on this device with Matomo. Your vault contents stay private.';
 
   @override
   String get setupStatisticsOff => 'Turn off';
