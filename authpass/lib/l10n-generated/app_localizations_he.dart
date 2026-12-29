@@ -89,8 +89,20 @@ class AppLocalizationsHe extends AppLocalizations {
   String get chromeAddExtension => 'Add the AuthPass extension';
 
   @override
+  String get firefoxPreviewInstall =>
+      'In a test profile, open about:debugging, choose This Firefox and load the AuthPass preview manifest as a temporary add-on. Use only test vaults.';
+
+  @override
+  String get firefoxFill =>
+      'Click AuthPass in the Firefox toolbar on a sign-in page.';
+
+  @override
+  String get firefoxCompare =>
+      'Click AuthPass in the Firefox toolbar to open the pairing page.';
+
+  @override
   String get chromeAddExtensionInfo =>
-      'Use the Chrome Web Store for all three browsers.';
+      'Use the Chrome Web Store for Chrome, Microsoft Edge or Brave.';
 
   @override
   String get chromePairStep => 'Pair the browser with AuthPass';

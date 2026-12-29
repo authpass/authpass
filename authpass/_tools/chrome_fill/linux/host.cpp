@@ -121,12 +121,24 @@ bool startApp(const std::string& folder, const std::string& socket) {
 // administrator can create a file with such a name in its folder.
 bool startedByBrowser() {
   const auto parent = program(getppid());
+#ifdef AUTHPASS_FIREFOX
+  // The supported Mozilla installation and its ancestors must be owned
+  // by root. Reject renamed, replaced and user-writable binaries.
+  if (parent != "/opt/firefox/firefox" && parent != "/opt/firefox/firefox-bin") return false;
+  for (const char* path : {"/opt", "/opt/firefox", parent.c_str()}) {
+    struct stat info {};
+    if (lstat(path, &info) != 0 || info.st_uid != 0 || (info.st_mode & 022) ||
+        S_ISLNK(info.st_mode)) return false;
+  }
+  return true;
+#else
   // Match DesktopBrowser.linuxExecutable. No user-writable installations.
   for (const char* path : {kChrome, "/opt/microsoft/msedge/msedge",
                            "/opt/brave.com/brave/brave"}) {
     if (parent == path || parent == std::string(path) + " (deleted)") return true;
   }
   return false;
+#endif
 }
 
 // Chrome sends nothing more while it waits. More input or a closed port both
@@ -183,7 +195,14 @@ bool writeAll(int to, const unsigned char* bytes, size_t size) {
 }  // namespace
 
 int main(int argc, char** argv) {
+#ifdef AUTHPASS_FIREFOX
+  const char* home = getenv("HOME");
+  if (argc != 3 || !home || *home != '/' ||
+      std::string(home) + "/.mozilla/native-messaging-hosts/app.authpass.demo.json" != argv[1] ||
+      strcmp(argv[2], "autofill@authpass.app") != 0) return 64;
+#else
   if (argc != 2 || strcmp(argv[1], kOrigin) != 0) return 64;
+#endif
   if (!startedByBrowser()) return 77;
   signal(SIGPIPE, SIG_IGN);
   unsigned char frame[kMax];

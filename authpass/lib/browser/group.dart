@@ -45,11 +45,13 @@ Future<ServerSocket> bindGroupSocket() async {
   return ServerSocket.bind(address, 0);
 }
 
-Future<bool> acceptLauncher(Socket client) async {
+Future<bool> acceptLauncher(Socket client, {bool firefox = false}) async {
   if (!trustedPeer(client)) {
     return false;
   }
-  client.add([0]);
+  // The trusted launcher checks this against its verified parent before
+  // forwarding anything. Older launchers accept only Chromium's zero.
+  client.add([firefox ? 1 : 0]);
   await client.flush();
   return true;
 }

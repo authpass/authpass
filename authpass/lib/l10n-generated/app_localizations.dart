@@ -268,10 +268,28 @@ abstract class AppLocalizations {
   /// **'Add the AuthPass extension'**
   String get chromeAddExtension;
 
+  /// First step in the Mac preview. This Firefox is a section of Firefox’s debugging page.
+  ///
+  /// In en, this message translates to:
+  /// **'In a test profile, open about:debugging, choose This Firefox and load the AuthPass preview manifest as a temporary add-on. Use only test vaults.'**
+  String get firefoxPreviewInstall;
+
+  /// How to fill after pairing the Firefox preview. It has no buttons inside fields.
+  ///
+  /// In en, this message translates to:
+  /// **'Click AuthPass in the Firefox toolbar on a sign-in page.'**
+  String get firefoxFill;
+
+  /// Where to find Compare codes when waiting for a Firefox pairing.
+  ///
+  /// In en, this message translates to:
+  /// **'Click AuthPass in the Firefox toolbar to open the pairing page.'**
+  String get firefoxCompare;
+
   /// Explains the first step to connect Chrome, “Add the AuthPass extension to Chrome”
   ///
   /// In en, this message translates to:
-  /// **'Use the Chrome Web Store for all three browsers.'**
+  /// **'Use the Chrome Web Store for Chrome, Microsoft Edge or Brave.'**
   String get chromeAddExtensionInfo;
 
   /// Title of the second of two steps to connect Chrome. Next to it is the button “Pair Chrome”

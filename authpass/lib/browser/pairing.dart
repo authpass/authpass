@@ -198,6 +198,12 @@ class Profile {
       return null;
     }
     final step = data['step'];
+    if (browser == DesktopBrowser.firefox &&
+        (data.containsKey('above') ||
+            _passkeys.contains(step) ||
+            step == SaveChannel.step)) {
+      return null;
+    }
     final site = data['origin'];
     final asks = _fills.contains(step) || _passkeys.contains(step);
     final version = data['version'];
@@ -598,7 +604,13 @@ class Demo extends ChangeNotifier {
         throw const FormatException();
       }
       _otherSites = otherSites;
-      browser = DesktopBrowser.values.byName(saved['browser'] ?? 'chrome');
+      final selected = DesktopBrowser.values.byName(
+        saved['browser'] ?? 'chrome',
+      );
+      if (!selected.available) {
+        throw const FormatException();
+      }
+      browser = selected;
       profile =
           Profile(
               run,

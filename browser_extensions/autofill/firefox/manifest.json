@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "AuthPass for Firefox (Preview)",
+  "version": "0.1.0",
+  "description": "Fill a login or one-time code with the AuthPass desktop preview.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "autofill@authpass.app",
+      "strict_min_version": "153.0",
+      "data_collection_permissions": { "required": ["none"] }
+    }
+  },
+  "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" },
+  "permissions": ["activeTab", "scripting", "webNavigation", "nativeMessaging"],
+  "incognito": "not_allowed",
+  "background": { "scripts": ["background.js"] },
+  "options_ui": { "page": "pair.html", "open_in_tab": true },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; frame-ancestors 'none'"
+  },
+  "action": {
+    "default_title": "AuthPass · Fill a login or open settings",
+    "default_icon": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png" }
+  }
+}
