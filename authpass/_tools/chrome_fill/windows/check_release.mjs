@@ -22,9 +22,15 @@ await withChrome(chrome, work, async (_, product, { send, attach }) => {
       const session = await attach(worker.targetId);
       if (start) {
         const reply = await session('Runtime.evaluate', {
-          expression: 'startApp().then(() => true)',
+          expression: 'typeof startApp === "function" && startApp().then(() => true)',
           awaitPromise: true, returnByValue: true,
         });
+        // Edge can announce the service worker before its script runs.
+        // Only wait for readiness. Never retry a failed launch.
+        if (reply.result.value === false) {
+          await delay(100);
+          continue;
+        }
         assert.equal(reply.result.value, true, 'Browser could not start AuthPass');
         start = false;
         console.log(product + ' launched AuthPass');

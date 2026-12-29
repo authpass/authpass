@@ -21,6 +21,12 @@ Brave. On Windows 11, **Pair browser** registers the manifest next to the
 installed executable. Windows 10 keeps browser setup hidden because the
 browser cannot see the registration there.
 
+The package declares `authpass-bridge.exe` as an app execution alias under
+AuthPass. Windows can deny a browser access to an undeclared executable,
+and a separate hidden application requires a Store waiver. The browser
+still starts the exact executable next to the manifest. It never searches
+the user's PATH for the alias.
+
 Open AuthPass once after each update. This updates the path if the last
 registration still belongs to this package. The package family identifies
 the saved pairing across upgrades. Each connection still checks the exact

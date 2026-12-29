@@ -72,24 +72,31 @@ String addBrowserRegistration(String manifest) {
       '<rescap:Capability Name="unvirtualizedResources" />',
     ).rootElement.copy(),
   );
-  // Windows can deny CreateProcess from outside the package for an
-  // undeclared EXE. Give the bridge its own hidden entry, without copying
-  // the vault file association or passkey COM server.
+  // Windows can deny an external launch of an undeclared EXE. Declare the
+  // bridge under AuthPass. A separate hidden app requires a Store waiver.
   final app = applications.single.findElements('Application').single;
+  final extensions = app.findElements('Extensions');
   final visuals = app.childElements.where(
     (element) => element.name.qualified == 'uap:VisualElements',
   );
-  if (app.getAttribute('Executable') != 'authpass.exe' || visuals.length != 1) {
+  if (app.getAttribute('Executable') != 'authpass.exe' ||
+      visuals.length != 1 ||
+      extensions.length != 1 ||
+      package.getAttribute('xmlns:desktop') == null ||
+      package.getAttribute('xmlns:uap3') == null ||
+      manifest.contains('windows.appExecutionAlias')) {
     throw const FormatException('Unexpected AuthPass application');
   }
-  final helper = XmlDocument.parse(
-    '<Application Id="browser" Executable="authpass-bridge.exe" '
-    'EntryPoint="Windows.FullTrustApplication" />',
-  ).rootElement.copy();
-  helper.children.add(
-    visuals.single.copy()..setAttribute('AppListEntry', 'none'),
+  extensions.single.children.add(
+    XmlDocument.parse(
+      '<uap3:Extension Category="windows.appExecutionAlias" '
+      'EntryPoint="Windows.FullTrustApplication" Executable="authpass-bridge.exe">'
+      '<uap3:AppExecutionAlias>'
+      '<desktop:ExecutionAlias Alias="authpass-bridge.exe" />'
+      '</uap3:AppExecutionAlias>'
+      '</uap3:Extension>',
+    ).rootElement.copy(),
   );
-  applications.single.children.add(helper);
   return document.toXmlString();
 }
 
