@@ -1,4 +1,4 @@
-# Chrome autofill in AuthPass
+# Browser autofill in AuthPass
 
 ## Desktop releases
 
@@ -9,14 +9,23 @@ covers a regular install. Use only synthetic logins during testing.
 
 Open **Settings → AutoFill** or use **Ctrl+Shift+Y** on Windows
 or **⇧⌘Y** on Mac. Installation does not register a host, pair a profile
-or share databases. **Pair Chrome** first registers the helper for the
+or share databases. Choose Chrome, Microsoft Edge or Brave and install
+[AuthPass from the Chrome Web Store](https://chromewebstore.google.com/detail/ihihmaghjcnhlgihikkiopeikigoicli)
+in that browser. Extension 0.8.0 still says Chrome in its instructions.
+AuthPass pairs one profile at a time. Disconnect before switching browsers.
+The selector chooses where to register and open the guide. The matching
+codes identify the actual profile, so compare them in the intended window.
+**Pair browser** first registers the helper for the
 current OS user if needed. Opening the settings only reads the registration.
-**Register helper** appears only while a paired Chrome can't reach this copy. If it belongs to another copy, AuthPass asks
+**Register helper** appears only while a paired browser can't reach this copy.
+If it belongs to another copy, AuthPass asks
 before replacing it. Pairing requires device authentication and explicit database
 selection. Access starts locked after an app restart. Disconnect before
 removing registration or switching installations.
 
-- Windows x64 requires machine-installed Chrome Stable and Windows Hello.
+- Windows x64 requires a machine-wide stable browser and Windows Hello.
+  The three browsers can read Chrome's native messaging registry key.
+  A browser-specific registration or administrator policy may override it.
   Use the [latest beta installer](https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe)
   or [portable ZIP](https://data.authpass.app/data/artifacts/AuthPass-portable-latest.zip).
   See the [Windows beta guide](BETA.md#windows-desktop-beta) for build numbers
@@ -25,7 +34,7 @@ removing registration or switching installations.
   MSVC and writes its manifest beside AuthPass. The installer removes
   the current user's registration only if it still points at this install.
   Other users and portable users should remove registration in the app.
-  If you moved a registered portable folder, select **Pair Chrome**
+  If you moved a registered portable folder, select **Pair browser**
   at the new location and confirm **Repair registration**. AuthPass checks
   for its own registration marker and that both old files are missing on
   a connected local drive. An intact second installation keeps its registration.
@@ -34,15 +43,17 @@ removing registration or switching installations.
   The Microsoft Store (MSIX) build omits Chrome integration pending
   verification of registry access from outside the package.
 - On Apple Silicon with macOS 15 or later, select or create
-  `~/Library/Application Support/Google/Chrome/NativeMessagingHosts`
-  when prompted. AuthPass remembers that folder as a security-scoped bookmark
+  `~/Library/Application Support/Google/Chrome/NativeMessagingHosts` for Chrome
+  and Brave, or `~/Library/Application Support/Microsoft Edge/NativeMessagingHosts`
+  for Edge. [Brave uses Chrome's folder on Mac](https://github.com/brave/brave-core/blob/master/app/brave_main_delegate.cc).
+  AuthPass remembers each folder as a separate security-scoped bookmark
   and does not ask again. The [archive build](../build-macos.sh) stages a signed
   helper for App Group `64ZPC769JY.authpass.chrome` before Xcode seals
   the app. Build on Apple Silicon with macOS 15+, Node 22+ and the release
   signing keychain. [Checks](check_release.py) verify the archive, the
   unpacked Mac App Store package and the timestamped Developer ID export.
   The rest of the app retains its existing system requirements.
-- Linux x64 requires Google Chrome from google.com and polkit, see
+- Linux x64 requires the publisher's stable desktop package and polkit, see
   [Linux](#linux).
 
 All platforms use the [registered public key](../../../browser_extensions/autofill/README.md#registered-identity)
@@ -322,9 +333,16 @@ has verified that installation and startup left the registry untouched.
 Inspect `installed.png` and `chrome.png`. A successful probe does not test
 Windows Hello approval. Repeat pairing on an enrolled machine.
 
+On a disposable Windows desktop with all three browsers and Node 22 on PATH,
+run [check_browsers.ps1](windows/check_browsers.ps1) with `-Work` pointing
+to a fresh directory after `flutter pub get`. It builds the desktop app
+with the development entry point, registers the release helper and probes
+discovery in fresh browser profiles with the pinned 0.8.0 sources and store ID.
+This tests the bridge without opening a vault or approving a Windows Hello prompt.
+
 The [host](windows/pipe.cpp) checks both standard streams against the same
-Chrome Stable process in this session. It accepts a direct Chrome parent
-or the system command processor launched by that same Chrome process.
+supported browser process in this session. It accepts a direct browser parent
+or the system command processor launched by that same browser process.
 The driver leaves the browser's native messaging launch policy unchanged.
 It checks the argument, limits each message to 16 KB and
 withdraws requests if Chrome disconnects. The reader and host check the
@@ -340,8 +358,14 @@ cancellation on an enrolled Windows device before release.
 
 ### Linux
 
-It needs x64, Google Chrome from google.com (`/opt/google/chrome/chrome`, not a
-Snap or Flatpak), polkit and a keyring such as GNOME Keyring.
+It needs x64, polkit and a keyring such as GNOME Keyring. Use a vendor package
+with one of the following paths. Snap and Flatpak layouts are unsupported.
+
+| Browser | Executable | Profile directory under `~/.config` |
+| --- | --- | --- |
+| Chrome | `/opt/google/chrome/chrome` | `google-chrome` |
+| Microsoft Edge | `/opt/microsoft/msedge/msedge` | `microsoft-edge` |
+| Brave | `/opt/brave.com/brave/brave` | `BraveSoftware/Brave-Browser` |
 
 The [release build](../release.sh) puts the helper and the polkit policy next
 to the app. The .deb installs the policy as well, see
@@ -669,8 +693,10 @@ over its private pipe. Node serves the loopback page and coordinates tests.
 Chrome starts `authpass-bridge` for each request.
 
 Before connecting, the chooser launcher checks the live direct parent against
-Chrome Stable's signing identifier (`com.google.Chrome`), Apple Developer ID
-certificate chain and Google team (`EQHXZ8M8AV`). It checks the same parent
+the Apple Developer ID certificate chain and a matching stable identifier and
+team pair. Chrome uses `com.google.Chrome` / `EQHXZ8M8AV`, Edge uses
+`com.microsoft.edgemac` / `UBF8T346G9` and Brave uses `com.brave.Browser` /
+`KL8N8XSYF4`. It checks the same parent
 again after the socket handshake. The standalone S1 ping build alone permits
 direct launches.
 

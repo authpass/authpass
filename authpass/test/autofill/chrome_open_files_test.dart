@@ -723,6 +723,7 @@ void main() {
         'hostStatus:edge',
         'registerHost:edge',
         'openGuide:edge',
+        'hostStatus:edge',
       ]);
       expect(demo.profile!.browser.name, 'edge');
     });

@@ -1,4 +1,4 @@
-// Only Chrome launches this program. It passes one message to AuthPass and
+// Only a supported browser launches this helper. It passes a message to AuthPass and
 // one answer back. Linked statically, so that nothing can be preloaded.
 //
 // Other programs of the same user can still get around the checks, for example
@@ -119,7 +119,7 @@ bool startApp(const std::string& folder, const std::string& socket) {
 
 // After an update, Linux calls the browser that still runs deleted. Only the
 // administrator can create a file with such a name in its folder.
-bool startedByChrome() {
+bool startedByBrowser() {
   const auto parent = program(getppid());
   // Match DesktopBrowser.linuxExecutable. No user-writable installations.
   for (const char* path : {kChrome, "/opt/microsoft/msedge/msedge",
@@ -184,7 +184,7 @@ bool writeAll(int to, const unsigned char* bytes, size_t size) {
 
 int main(int argc, char** argv) {
   if (argc != 2 || strcmp(argv[1], kOrigin) != 0) return 64;
-  if (!startedByChrome()) return 77;
+  if (!startedByBrowser()) return 77;
   signal(SIGPIPE, SIG_IGN);
   unsigned char frame[kMax];
   const size_t request = readFrame(STDIN_FILENO, frame, 3000);
@@ -196,7 +196,7 @@ int main(int argc, char** argv) {
   address.sun_family = AF_UNIX;
   if (path.empty() || path.size() >= sizeof(address.sun_path)) return 1;
   if (isStart(frame, request)) {
-    if (!startedByChrome() || !silent(STDIN_FILENO) || !startApp(folder, path)) return 1;
+    if (!startedByBrowser() || !silent(STDIN_FILENO) || !startApp(folder, path)) return 1;
     const uint32_t length = sizeof(kStarted) - 1;
     memcpy(frame, &length, 4);
     memcpy(frame + 4, kStarted, length);
@@ -211,12 +211,12 @@ int main(int argc, char** argv) {
   socklen_t size = sizeof(server);
   if (getsockopt(app, SOL_SOCKET, SO_PEERCRED, &server, &size) != 0 ||
       server.uid != getuid() || program(server.pid) != folder + "/authpass" ||
-      !startedByChrome() || !silent(STDIN_FILENO) || !writeAll(app, frame, request)) {
+      !startedByBrowser() || !silent(STDIN_FILENO) || !writeAll(app, frame, request)) {
     return 1;
   }
   // AuthPass has its own limits. Saving a passkey can take minutes, and its
   // website has to get the answer.
   const size_t reply = readFrame(app, frame, 905000, STDIN_FILENO);
-  return reply && silent(STDIN_FILENO) && startedByChrome() &&
+  return reply && silent(STDIN_FILENO) && startedByBrowser() &&
       writeAll(STDOUT_FILENO, frame, reply) ? 0 : 1;
 }

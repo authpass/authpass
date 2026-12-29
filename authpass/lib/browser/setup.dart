@@ -205,26 +205,24 @@ class _SetupState extends State<Setup> {
     }
   }
 
-  /// Opens the page in Chrome that continues there. Returns whether pairing
+  /// Opens the guide in the selected browser. Returns whether pairing
   /// can go on.
   Future<bool> _openGuide() async {
     try {
       await _host<void>('openGuide'); // NON-NLS
     } on Exception catch (_) {
-      // The helper accepts the same Chrome only. Waiting would be in vain.
-      if (!Platform.isMacOS) {
-        if (mounted) {
-          setState(() {
-            installationFailed = true;
-            final loc = AppLocalizations.of(context);
-            installation = Platform.isLinux
-                ? loc.chromeNotFoundLinux
-                : loc.chromeNotFoundWindows;
-          });
-        }
-        return false;
+      if (mounted) {
+        setState(() {
+          installationFailed = true;
+          final loc = AppLocalizations.of(context);
+          installation = Platform.isLinux
+              ? loc.chromeNotFoundLinux
+              : Platform.isMacOS
+              ? loc.browserNotFoundMac
+              : loc.chromeNotFoundWindows;
+        });
       }
-      // The waiting text also says how to get there by hand.
+      return false;
     }
     return true;
   }
@@ -399,26 +397,36 @@ class _SetupState extends State<Setup> {
         details: loc.chromeConnectInfo,
         action: smoke
             ? null
-            : DropdownButton<DesktopBrowser>(
-                value: browser,
-                items: [
-                  for (final target in DesktopBrowser.values) ...[
-                    DropdownMenuItem(value: target, child: Text(target.label)),
+            : SizedBox(
+                width: MediaQuery.textScalerOf(context).scale(168),
+                child: DropdownButton<DesktopBrowser>(
+                  isExpanded: true,
+                  value: browser,
+                  items: [
+                    for (final target in DesktopBrowser.values) ...[
+                      DropdownMenuItem(
+                        value: target,
+                        child: Text(
+                          target.label,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
-                onChanged: changingHost
-                    ? null
-                    : (target) {
-                        if (target == null || target == browser) {
-                          return;
-                        }
-                        setState(() {
-                          demo.browser = target;
-                          installation = null;
-                          hostStatus = null;
-                        });
-                        unawaited(_checkHost());
-                      },
+                  onChanged: changingHost
+                      ? null
+                      : (target) {
+                          if (target == null || target == browser) {
+                            return;
+                          }
+                          setState(() {
+                            demo.browser = target;
+                            installation = null;
+                            hostStatus = null;
+                          });
+                          unawaited(_checkHost());
+                        },
+                ),
               ),
       ),
       SettingsCard(

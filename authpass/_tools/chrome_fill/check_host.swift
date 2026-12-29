@@ -14,6 +14,13 @@ struct CheckHost {
         let demo = ChromeHost.Destination.demo(beside: profile.deletingLastPathComponent())
         let regular = ChromeHost.Destination.chrome(home: profile)
         precondition(regular.folder.path == profile.path + "/Library/Application Support/Google/Chrome/NativeMessagingHosts")
+        let edge = ChromeHost.Browser.edge.destination(home: profile)
+        let brave = ChromeHost.Browser.brave.destination(home: profile)
+        precondition(edge.folder.path == profile.path + "/Library/Application Support/Microsoft Edge/NativeMessagingHosts")
+        precondition(brave.folder == regular.folder)
+        precondition(ChromeHost.Browser.chrome.bookmarkKey == ChromeHost.Browser.brave.bookmarkKey)
+        precondition(ChromeHost.Browser.chrome.bookmarkKey != ChromeHost.Browser.edge.bookmarkKey)
+        try manager.createDirectory(at: edge.folder, withIntermediateDirectories: true)
         let other = ChromeHost.Destination.chrome(home: profile.appendingPathComponent("other"))
         try manager.createDirectory(at: other.folder, withIntermediateDirectories: true)
         try manager.createDirectory(at: regular.folder.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -26,9 +33,12 @@ struct CheckHost {
         try reject(host, regular, demo.folder)
         try reject(host, regular, other.folder)
         try reject(host, regular, profile)
+        try reject(host, edge, regular.folder)
+        try reject(host, regular, edge.folder)
+        try check(host, edge)
         try check(host, regular)
         try check(host, demo)
-        print("Verified both host locations, removal, repair and folder checks")
+        print("Verified Chrome, Edge and Brave host locations, removal, repair and folder checks")
     }
 
     static func reject(_ host: ChromeHost, _ destination: ChromeHost.Destination, _ wrong: URL) throws {

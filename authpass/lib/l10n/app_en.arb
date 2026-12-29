@@ -80,9 +80,9 @@
   "@chromeConnect": {
     "description": "Chrome autofill setup in AuthPass preferences for connect"
   },
-  "chromeConnectInfo": "AuthPass then fills in your logins on websites.",
+  "chromeConnectInfo": "You can pair one profile at a time.",
   "@chromeConnectInfo": {
-    "description": "Below the title “Connect a Chrome profile”"
+    "description": "Below the browser selector in the AutoFill settings. Only one browser profile can be paired at once."
   },
   "chromeAddExtension": "Add the AuthPass extension",
   "@chromeAddExtension": {
@@ -96,7 +96,7 @@
   "@chromePairStep": {
     "description": "Title of the second of two steps to connect Chrome. Next to it is the button “Pair Chrome”"
   },
-  "chromePairStepInfo": "Both show the same code. Compare it, then choose the vaults your browser may use.",
+  "chromePairStepInfo": "Compare the codes in AuthPass and the selected browser. Then choose which vaults to share.",
   "@chromePairStepInfo": {
     "description": "Explains the second step to connect Chrome, “Pair Chrome with AuthPass”. Both means Chrome and AuthPass"
   },
@@ -305,6 +305,10 @@
   "chromeNotFoundWindows": "AuthPass couldn’t open this browser. Install its stable version for all Windows users.",
   "@chromeNotFoundWindows": {
     "description": "Shown on Windows if Chrome could not be started to continue the pairing"
+  },
+  "browserNotFoundMac": "AuthPass couldn’t open this browser. Check that the stable version is installed on your Mac.",
+  "@browserNotFoundMac": {
+    "description": "Shown when macOS cannot open the browser selected for pairing."
   },
   "chromeFolderTitle": "One click in the next window",
   "@chromeFolderTitle": {

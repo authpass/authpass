@@ -256,10 +256,10 @@ abstract class AppLocalizations {
   /// **'Connect a browser profile'**
   String get chromeConnect;
 
-  /// Below the title “Connect a Chrome profile”
+  /// Below the browser selector in the AutoFill settings. Only one browser profile can be paired at once.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass then fills in your logins on websites.'**
+  /// **'You can pair one profile at a time.'**
   String get chromeConnectInfo;
 
   /// Title of the first of two steps to connect Chrome. Next to it is the button “Get the extension”
@@ -283,7 +283,7 @@ abstract class AppLocalizations {
   /// Explains the second step to connect Chrome, “Pair Chrome with AuthPass”. Both means Chrome and AuthPass
   ///
   /// In en, this message translates to:
-  /// **'Both show the same code. Compare it, then choose the vaults your browser may use.'**
+  /// **'Compare the codes in AuthPass and the selected browser. Then choose which vaults to share.'**
   String get chromePairStepInfo;
 
   /// Note in the Chrome part of the AutoFill page. “Its button” is the one of AuthPass, in a login field or in Chrome’s toolbar. “After each start” means of AuthPass
@@ -555,6 +555,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'AuthPass couldn’t open this browser. Install its stable version for all Windows users.'**
   String get chromeNotFoundWindows;
+
+  /// Shown when macOS cannot open the browser selected for pairing.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t open this browser. Check that the stable version is installed on your Mac.'**
+  String get browserNotFoundMac;
 
   /// Title of the dialog shown before the macOS folder picker opens
   ///

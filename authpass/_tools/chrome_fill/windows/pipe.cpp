@@ -1,4 +1,4 @@
-// Only Chrome launches the EXE. The DLL runs in AuthPass.
+// Only a supported browser launches the EXE. The DLL runs in AuthPass.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <bcrypt.h>

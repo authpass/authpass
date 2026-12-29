@@ -30,7 +30,7 @@ static bool checkCode(NSDictionary *attributes, NSString *role, NSString *identi
             status = errSecCSReqFailed;
         }
     } else {
-        // Chrome has its own Developer ID requirement, unrelated to AuthPass.
+        // Each browser has its own Developer ID requirement.
         SecRequirementRef requirement = NULL;
         status = SecRequirementCreateWithString((__bridge CFStringRef)identity,
                                                 kSecCSDefaultFlags, &requirement);
@@ -79,12 +79,14 @@ bool s1CheckRunner(int fd) {
 #ifndef S1_PING_ONLY
 bool s1CheckChrome(pid_t parent) {
     // Only the direct, live parent. Recheck after lookup to reject reparenting.
-    NSString *rule = @"identifier \"com.google.Chrome\" and anchor apple generic "
+    NSString *rule = @"anchor apple generic "
         "and certificate 1[field.1.2.840.113635.100.6.2.6] "
         "and certificate leaf[field.1.2.840.113635.100.6.1.13] "
-        "and certificate leaf[subject.OU] = \"EQHXZ8M8AV\"";
+        "and ((identifier \"com.google.Chrome\" and certificate leaf[subject.OU] = \"EQHXZ8M8AV\") "
+        "or (identifier \"com.microsoft.edgemac\" and certificate leaf[subject.OU] = \"UBF8T346G9\") "
+        "or (identifier \"com.brave.Browser\" and certificate leaf[subject.OU] = \"KL8N8XSYF4\"))";
     return parent > 1 && getppid() == parent &&
-        checkCode(@{(__bridge NSString *)kSecGuestAttributePid: @(parent)}, @"Chrome", rule, nil) &&
+        checkCode(@{(__bridge NSString *)kSecGuestAttributePid: @(parent)}, @"browser", rule, nil) &&
         getppid() == parent;
 }
 #endif

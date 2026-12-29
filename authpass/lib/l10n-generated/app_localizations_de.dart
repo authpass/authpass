@@ -83,8 +83,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get chromeConnect => 'Connect a browser profile';
 
   @override
-  String get chromeConnectInfo =>
-      'AuthPass then fills in your logins on websites.';
+  String get chromeConnectInfo => 'You can pair one profile at a time.';
 
   @override
   String get chromeAddExtension => 'Add the AuthPass extension';
@@ -98,7 +97,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get chromePairStepInfo =>
-      'Both show the same code. Compare it, then choose the vaults your browser may use.';
+      'Compare the codes in AuthPass and the selected browser. Then choose which vaults to share.';
 
   @override
   String get chromeAfterStart =>
@@ -261,6 +260,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get chromeNotFoundWindows =>
       'AuthPass couldn’t open this browser. Install its stable version for all Windows users.';
+
+  @override
+  String get browserNotFoundMac =>
+      'AuthPass couldn’t open this browser. Check that the stable version is installed on your Mac.';
 
   @override
   String get chromeFolderTitle => 'One click in the next window';
