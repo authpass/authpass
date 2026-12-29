@@ -67,12 +67,13 @@ if (embeddable() && !chrome.extension.inIncognitoContext &&
     if (!(target instanceof HTMLInputElement)) return hide();
     const login = inspectLogin();
     if (!login || !loginFields(login).includes(target)) return hide();
+    button.title = login.code ? 'Choose a one-time code in AuthPass'
+      : login.step === 'save-login' ? 'Save or update this login in AuthPass'
+      : login.step === 'new-login' ? 'Create a login in AuthPass' : 'Choose a login in AuthPass';
+    button.setAttribute('aria-label', button.title);
     if (field === target && button.isConnected) return position();
     hide();
     field = target;
-    button.title = login.code ? 'Choose a one-time code in AuthPass'
-      : login.step === 'new-login' ? 'Create a login in AuthPass' : 'Choose a login in AuthPass';
-    button.setAttribute('aria-label', button.title);
     position();
     if (!field) return;
     // Keep Tab order and avoid nesting a second control inside a label.
@@ -100,7 +101,7 @@ if (embeddable() && !chrome.extension.inIncognitoContext &&
   button.addEventListener('focus', () => { button.style.outline = '2px solid #525abb'; });
   button.addEventListener('blur', () => { button.style.outline = ''; });
   // A framework may finish mounting a form after auto-focusing its first
-  // input. Only watch while an empty field has focus. Escape stops the
+  // input. Only watch while a field has focus. Escape stops the
   // observer too, so background rendering cannot reopen a dismissed offer.
   const changes = new MutationObserver(() => {
     if (field && !button.isConnected) return hide();
@@ -109,7 +110,7 @@ if (embeddable() && !chrome.extension.inIncognitoContext &&
   function focus(target) {
     changes.disconnect();
     if (target instanceof HTMLInputElement &&
-        ['text', 'email', 'tel', 'password', 'number'].includes(target.type) && !target.value && !busy) {
+        ['text', 'email', 'tel', 'password', 'number'].includes(target.type) && !busy) {
       changes.observe(document, {
         childList: true, subtree: true, attributes: true,
         attributeFilter: ['autocomplete', 'disabled', 'readonly', 'type', 'name', 'hidden', 'form', 'method', 'action'],
@@ -129,7 +130,7 @@ if (embeddable() && !chrome.extension.inIncognitoContext &&
   }, capture);
   document.addEventListener('input', event => {
     const target = event.target;
-    if (target === document.activeElement && target instanceof HTMLInputElement && !target.value) {
+    if (target === document.activeElement && target instanceof HTMLInputElement) {
       focus(target);
     } else {
       changes.disconnect();

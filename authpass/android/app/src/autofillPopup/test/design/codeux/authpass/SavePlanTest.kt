@@ -280,9 +280,12 @@ class SavePlanTest : PopupWindow() {
     }
 
     @Test
-    fun aPasscodeThatIsSentIsNoLogin() {
-        for (name in listOf("smsPasscode", "smspasscode", "email_passcode", "passcode-email", "security-passcode",
-            "verificationPasscode", "otpPasscode", "oneTimePasscode")) {
+    fun maskedCodesAreNotPasswordsInAndroidOrTheBrowserExtension() {
+        // AutoFill rule: password-fields. Shared with check_fields.mjs.
+        val names = requireNotNull(javaClass.getResourceAsStream("/autofill-password-fields.txt"))
+            .bufferedReader().use { it.readLines() }
+        check(names.isNotEmpty())
+        for (name in names) {
             for (hint in listOf("", "password", "current-password", "one-time-code")) {
                 val form = webForm(input("password", hint, name))
                 assertNull("$name $hint", app.popupPlan(form))

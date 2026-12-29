@@ -88,8 +88,10 @@ async function withExtension(name, hosts, args, run) {
         return { step };
       };
       // The extension also asks for this a second after each fill.
-      pairingStatus = async () => ({ paired: true, locked: false, newLogin: true });
-      openReply = async (_, { step }) => step === 'code' ? { code: '012345' } : { username: 'sam', password: 'demo' };
+      pairingStatus = async () => ({ paired: true, locked: false, newLogin: true,
+        saveKey: encode(new Uint8Array(32)) });
+      openReply = async (_, { step }) => step === 'save-login' ? { saved: true }
+        : step === 'code' ? { code: '012345' } : { username: 'sam', password: 'demo' };
       chrome.runtime.connectNative = () => ({
         onDisconnect: { addListener() {} }, postMessage() {}, disconnect() {},
         onMessage: { addListener(receive) { globalThis.answer = () => receive({}); } },
@@ -231,6 +233,28 @@ async function everywhere({ worker, tab, visit, start, read, values, product }) 
   await until('end of the sign-up form', idle);
   assert.equal((await values()).trim(), 'sam,demo,demo');
   console.log('Asked for a new login on a sign-up form and filled both passwords');
+
+  await visit(inside(top));
+  await tab('Runtime.evaluate', { expression: `document.body.innerHTML =
+    '<form method="post"><input autocomplete="username" value="sam">' +
+    '<input type="password" value="synthetic"></form>'` });
+  await start();
+  await until('encrypted save', () => worker('asked.length'));
+  const [save] = await worker('asked');
+  assert.equal(save.step, 'save-login');
+  assert.equal(save.origin, top);
+  assert(!save.options.includes('synthetic'));
+  const data = Buffer.from(save.options, 'base64');
+  const key = await crypto.subtle.importKey('raw', new Uint8Array(32), 'AES-GCM', false, ['decrypt']);
+  const clear = await crypto.subtle.decrypt({
+    name: 'AES-GCM', iv: data.subarray(0, 12), additionalData: Buffer.from(top),
+  }, key, data.subarray(12));
+  assert.deepEqual(JSON.parse(Buffer.from(clear).toString()),
+    { username: 'sam', password: 'synthetic', replace: true });
+  await worker('answer()');
+  await until('save confirmation', idle);
+  assert.equal((await values()).trim(), 'sam,synthetic');
+  console.log('Encrypted the typed login and left the completed form alone');
 
   const nested = page(top, page(sso, accounts + '/'));
   const go = (index, change) => worker(`chrome.webNavigation.getAllFrames({ tabId: pending.tab.id }).then(frames =>

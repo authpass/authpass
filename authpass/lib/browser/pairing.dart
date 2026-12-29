@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:authpass/autofill/login_writer.dart';
 import 'package:authpass/autofill/open_passkeys.dart';
 import 'package:authpass_passkey/new_passkey_request.dart';
 import 'package:authpass_passkey/passkey.dart';
@@ -15,27 +16,36 @@ import 'codes.dart';
 import 'database.dart';
 import 'desktop_browser.dart';
 import 'new_login.dart';
+import 'open_files.dart';
 import 'passkeys.dart';
 import 'presence.dart';
 import 'sample_files.dart';
+import 'typed_login.dart';
 
 export 'database.dart' show Database, DatabaseState;
 
 /// The extension that belongs to this app. Has to match its manifest.
 @NonNls
-const extensionVersion = '0.8.1';
+const extensionVersion = '0.9.0';
 @NonNls
 final _version = RegExp(r'^\d{1,5}\.\d{1,5}\.\d{1,5}$');
 
 /// The steps that ask a person to choose or create something to fill.
 @NonNls
-const _fills = ['both', 'username', 'password', 'code', NewLoginForm.step];
+const _fills = [
+  'both',
+  'username',
+  'password',
+  'code',
+  NewLoginForm.step,
+  SaveChannel.step,
+];
 
 /// The steps for passkeys.
 const _passkeys = PasskeyPrompt.steps;
 
 /// The steps with `options`.
-const _described = {..._passkeys, NewLoginForm.step};
+const _described = {..._passkeys, NewLoginForm.step, SaveChannel.step};
 
 // Each instance belongs to one app-initiated attempt. A later pairing gets
 // fresh keys and a new instance, even when it chooses the same databases.
@@ -48,6 +58,7 @@ class Profile {
     this.browser = DesktopBrowser.chrome,
   }) : presence = MacPresence(configured, restored: restored);
 
+  final saves = SaveChannel();
   final DesktopBrowser browser;
 
   final MacPresence presence;
@@ -324,7 +335,17 @@ class Profile {
 }
 
 class Request {
-  Request(this.origin, this.step, this.entries, {this.top, this.form});
+  Request(
+    this.origin,
+    this.step,
+    this.entries, {
+    this.top,
+    this.form,
+    this.typed,
+  });
+
+  final BrowserLogin? typed;
+  bool saved = false;
 
   final String origin;
 
@@ -1219,6 +1240,7 @@ class Demo extends ChangeNotifier {
 
   bool allows(Profile session, KdbxEntry entry) =>
       profile == session &&
+      (pending?.typed?.replace ?? true) &&
       (pending?.form == null || identical(pending?._created, entry)) &&
       checkFiles() &&
       session
@@ -1460,6 +1482,54 @@ class Demo extends ChangeNotifier {
     origin: request.origin,
     username: username,
   ).firstOrNull;
+
+  bool get canReceiveLogin => _files is OpenFiles && _files.samples == null;
+
+  LoginWriter writerFor(Request request) {
+    final before = generation;
+    return LoginWriter(
+      (_files as OpenFiles).bloc,
+      within: databases.values.toSet(),
+      proceed: () =>
+          before == generation &&
+          _pending == request &&
+          !request.cancelled &&
+          !request.choice.isCompleted &&
+          _files.current(databases) &&
+          allowsSite(request.origin),
+    );
+  }
+
+  /// New entries, updates and undo all need a fresh system check. A
+  /// confirmation for a fill can never authorize a write.
+  Future<T?> writeLogin<T extends Object>(
+    Request request,
+    KdbxFile file,
+    Future<T?> Function() write,
+  ) async {
+    final session = profile;
+    final before = generation;
+    bool active() =>
+        session != null &&
+        session == profile &&
+        before == generation &&
+        request.typed != null &&
+        request == pending &&
+        !request.cancelled &&
+        !request.choice.isCompleted &&
+        databases.containsValue(file) &&
+        canReceiveLogin &&
+        canSave(file) &&
+        allowsSite(request.origin);
+    if (!active() ||
+        !await session!.presence.always(
+          browserStrings.browserWriteReason(request.origin),
+        ) ||
+        !active()) {
+      return null;
+    }
+    return _save(file, (_) => write());
+  }
 
   /// Saves a new login, after asking the system. Returns null without asking if
   /// there is a [savedLogin], or if the website doesn't take the [password].
