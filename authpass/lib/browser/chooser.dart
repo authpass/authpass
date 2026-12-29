@@ -65,6 +65,7 @@ class _ChooserState extends State<Chooser> {
   bool _undoFailed = false;
   bool _undone = false;
   bool _changed = false;
+  bool _showTypedPassword = false;
 
   /// The system didn't confirm who is there, so nothing was saved.
   bool _refused = false;
@@ -284,6 +285,7 @@ class _ChooserState extends State<Chooser> {
     setState(() {
       _saving = true;
       _changed = _refused = _undoFailed = false;
+      _showTypedPassword = false;
     });
     final login = _request.typed!.login;
     final result = await widget.demo.writeLogin<LoginAnswer>(
@@ -347,6 +349,36 @@ class _ChooserState extends State<Chooser> {
     final writable = demo.writable;
     return [
       if (_changed) ...[Text(loc.saveLoginChanged)],
+      if (_answer is LoginIsKnown ||
+          _answer is LoginIsNew && !login.change) ...[
+        // Only the proposed value from the page. Never reveal a vault
+        // password or the current password of a change form here.
+        SecretTextField(
+          child: TextFormField(
+            initialValue: login.password,
+            readOnly: true,
+            obscureText: !_showTypedPassword,
+            contextMenuBuilder: SecretTextField.contextMenu,
+            enableSuggestions: false,
+            autocorrect: false,
+            style: AuthPassTheme.monoStyle,
+            decoration: InputDecoration(
+              border: const OutlineInputBorder(),
+              labelText: loc.fieldPassword,
+              helperText: loc.chromeNewLoginFromPage,
+              suffixIcon: IconButton(
+                tooltip: loc.passwordPlainText,
+                isSelected: _showTypedPassword,
+                icon: const Icon(AppIcons.visible),
+                selectedIcon: const Icon(AppIcons.hidden),
+                onPressed: () =>
+                    setState(() => _showTypedPassword = !_showTypedPassword),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
       if (_answer is LoginIsSame) ...[
         Text(loc.saveLoginSame),
       ] else if (_answer case LoginIsKnown(:final entries)) ...[
@@ -624,7 +656,7 @@ class _ChooserState extends State<Chooser> {
                 fit: StackFit.expand,
                 children: [
                   // Going back returns to the same search.
-                  if (_form == null) ...[
+                  if (_form == null && !_offer) ...[
                     Offstage(
                       offstage: page != null,
                       child: ExcludeFocus(

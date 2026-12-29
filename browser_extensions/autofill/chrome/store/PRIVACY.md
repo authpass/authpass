@@ -1,4 +1,4 @@
-# Privacy in the AuthPass extension for Chrome
+# Privacy in the AuthPass extension for Chrome, Microsoft Edge and Brave
 
 This Chrome extension fills logins from the AuthPass desktop app for Mac,
 Windows and Linux. AuthPass offers logins only from databases you open there
@@ -23,7 +23,7 @@ websites. You can decline, change this later in the extension options, or
 add only individual HTTPS hosts there. Chrome asks for your permission
 each time.
 
-Where you allow it, the extension checks each HTTPS page for empty sign-in
+Where you allow it, the extension checks each HTTPS page for sign-in
 fields automatically. This check stays in the page. The extension sends
 nothing about it to AuthPass and does not check your accounts until you
 click the button. Chrome stores the permission in your profile. It covers
@@ -36,7 +36,7 @@ and the types of fields to AuthPass on the same computer. After you choose
 an account, the app returns only the requested login fields. The extension
 puts those details in the form. Like any filled fields, they are visible to
 the page and to anyone with access to it. The extension never submits the form.
-From version 0.8.1, the extension includes its version in fill and passkey
+From version 0.9.0, the extension includes its version in fill, save and passkey
 requests when the desktop app supports it. Copies installed by hand also
 tell the app their version so it can remind you to update.
 
@@ -67,8 +67,17 @@ proof that signs you in, or the public key of a new passkey. You can always choo
 handle passkeys on a website. The extension keeps the names of those websites in
 your Chrome profile, and you can remove them in its options.
 
-If a website already filled in your username on a login form, the extension fills
-only the password. It doesn't tell AuthPass that username.
+If a website already filled in your username and the password field is empty,
+the extension asks for only the password. It doesn't send that username.
+
+From version 0.9.0, clicking AuthPass or using its shortcut on a completed
+login, sign-up or password-change form can also request a save. The extension
+sends the username and password, including the current and new passwords on
+a change form, encrypted to your paired AuthPass app on the same computer.
+The app compares them with logins saved for that exact website in the vaults
+you paired. You decide whether to save or update and confirm on your device.
+The extension keeps no saved copy. It never requests a save just because you
+submit a form.
 
 Also from version 0.8.0, the extension can create a login on a form that asks
 for a new password, such as a sign-up. When you request it there, the extension
@@ -82,8 +91,8 @@ Chrome. You still choose each login yourself. To stop filling on websites,
 turn off **Fill logins on websites** in AuthPass. The app saves your choice
 and keeps it when you quit. Disconnecting Chrome restores the default.
 
-When you choose **Pair Chrome**, AuthPass opens a help page on
-authpass.app in Chrome. That site can check whether this extension is
+When you choose **Pair browser**, AuthPass opens a help page on
+authpass.app in your selected browser. That site can check whether this extension is
 installed and open its pairing page. No other website can.
 
 In AuthPass you can also save a new login for the page, or remember its
@@ -112,7 +121,7 @@ with the passkey you choose, or to save a login in your own database when you as
 
 ## Disconnect and remove
 
-Choose **Disconnect Chrome** in AuthPass to revoke access. This can
+Choose **Disconnect browser** in AuthPass to revoke access. This can
 leave unusable pairing keys in the Chrome profile. Choose **Remove registration**
 in AuthPass to remove the helper's registration. The helper is available
 to all Chrome profiles of that computer user. Only the paired profile can
