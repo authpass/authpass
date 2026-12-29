@@ -124,11 +124,6 @@ async function signedRequest(profile, step, origin = DEMO_ORIGIN, nonce = crypto
   run ??= await discoverRun();
   const manual = await manualVersion;
   const action = !['pair', 'stored', 'status'].includes(step);
-  if (!manual && action && versionSupport?.run !== run) {
-    // Login and code requests do not otherwise need a status check. If it
-    // fails, keep their original wire format. Never retry a fill.
-    await pairingStatus(profile, run).catch(() => {});
-  }
   const version = !manual && action && versionSupport?.run === run && versionSupport.enabled
     ? chrome.runtime.getManifest().version : undefined;
   const fields = { run, app: profile.app, origin, step, nonce, manual, version, above, options };

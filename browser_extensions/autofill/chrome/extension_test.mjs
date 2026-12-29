@@ -383,6 +383,8 @@ async function testWorker(manifest = readManifest()) {
       return profile.passkeys;
     },
     IncompatibleBridge: class extends Error {},
+    manualVersion: Promise.resolve(undefined),
+    versionSupport: undefined,
     discoverRun: async () => {
       profile.runs++;
       if (profile.closed) throw Error();
@@ -734,6 +736,29 @@ test('a new request waits until AuthPass has answered whether it is still paired
     await ended;
     assert.deepEqual(await (await next)(), { username: 'sam', password: 'demo' });
     assert.equal(signed.length, 1);
+    assert.equal(profile.opened, 0);
+  }
+});
+
+test('a cancelled version check must finish before the next fill', async () => {
+  for (const answer of ['resolve', 'reject']) {
+    const { asks, navigate, profile, signed, answered } = await signUpWorker();
+    const status = Promise.withResolvers();
+    profile.status = status.promise;
+    const first = asks(0, 'field:username');
+    await new Promise(setImmediate);
+    assert.equal(profile.askedFor, 'run');
+    navigate(0);
+    profile.status = { paired: true, locked: false, extensionVersion: true };
+    const login = { username: 'sam', password: 'demo' };
+    const next = answered('both', login);
+    await new Promise(setImmediate);
+    assert.equal(profile.runs, 1);
+    assert.equal(signed.length, 0);
+    status[answer](profile.status);
+    await first;
+    assert.deepEqual(await next, login);
+    assert.deepEqual(signed.map(it => it.step), ['both']);
     assert.equal(profile.opened, 0);
   }
 });
@@ -1628,8 +1653,12 @@ test('store version is signed only for actions on a compatible app run', async (
   const source = await readFile(join(import.meta.dirname, '../src/profile.js'), 'utf8');
   const probes = [];
   const signed = [];
-  const request = runInNewContext(source + `
-    async (step, run, options) => signedRequest({ app: 'app' }, step, DEMO_ORIGIN, 'nonce', run, undefined, options)
+  const { request, check } = runInNewContext(source + `
+    const profile = { app: 'app' };
+    ({
+      request: (step, run, options) => signedRequest(profile, step, DEMO_ORIGIN, 'nonce', run, undefined, options),
+      check: run => pairingStatus(profile, run),
+    })
   `, {
     TextEncoder, TextDecoder, btoa, atob, DEMO_ORIGIN: 'https://example.com',
     crypto: { randomUUID: () => 'status-nonce', subtle: {
@@ -1653,6 +1682,8 @@ test('store version is signed only for actions on a compatible app run', async (
     assert.equal(result.body, signed.at(-1));
     return JSON.parse(result.body);
   };
+  assert(!('version' in await body('both')));
+  await check('new');
   for (const step of ['both', 'password', 'username', 'new-login', 'code', 'passkey-get', 'passkey-create']) {
     const message = await body(step);
     assert.equal(message.version, readManifest().version);
@@ -1666,7 +1697,9 @@ test('store version is signed only for actions on a compatible app run', async (
   assert(!('version' in JSON.parse(large.body)));
   for (const step of ['pair', 'stored', 'status']) assert(!('version' in await body(step)));
   assert(!('version' in await body('both', 'older')));
+  await check('older');
   assert(!('version' in await body('code', 'older')));
+  await assert.rejects(check('offline'));
   assert(!('version' in await body('both', 'offline')));
   assert.deepEqual(probes, ['new', 'older', 'offline']);
   for (const probe of signed.map(s => JSON.parse(s)).filter(m => m.step === 'status')) {
