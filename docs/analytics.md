@@ -251,6 +251,25 @@ older builds. Opt-out removes the cache. Contention, cache eviction,
 picker shutdown and interrupted writes can lose observations. Report
 dates reflect collection time.
 
+### Chrome extension version
+
+Site 2 has **Chrome extension version** configured as custom dimension
+**13** in the **Action** scope, with no extraction rule. Use the same ID
+and scope on other instances. Visit dimensions 1–12 describe the app.
+
+Filter category `autofill` by `chromeFill`, `chromeCode`, `chromeSave`,
+`chromePasskeyCreate` or `chromePasskeySign`. Break down the outcomes by
+dimension 13. For example, count `chromeFill` events named `submitted`
+for a version to see how often AuthPass returned credentials. A website
+may still reject them. Count `chromeSave` with `saved` separately.
+
+The version comes from the signed request. Store versions through 0.8.0
+omit it. Manual installs can already supply it. A missing version on a
+new app is `unknown`, including a request too large for the optional field.
+Older app builds have no dimension. Pairing state and status checks cannot
+identify the version used for an action. No visit-wide value is carried
+over to other events.
+
 ## Saved logins
 
 In Matomo Events, filter category `autofill` and action `save`. Android sends

@@ -391,12 +391,44 @@ void main() {
       expect(profile.outdated, isFalse);
       expect(await pair({'manual': '0.10.0'}), 'pair');
       expect(profile.outdated, isFalse);
-      // Chrome updates copies from its store. Those don't send a version.
+      // Older store clients don't send a version.
       expect(await pair({'manual': '0.4.0'}), 'pair');
       expect(await pair(), 'pair');
       expect(profile.outdated, isFalse);
     },
   );
+
+  test('only authorized browser actions supply a store version', () async {
+    final profile = await pair(Database.work);
+    var nonce = 0;
+    Future<String?> ask(
+      Map<String, Object?> fields, [
+      String signature = 'valid',
+    ]) => profile.authorize(
+      jsonEncode({
+        ...request,
+        'nonce': '${nonce++}'.padLeft(36, '0'),
+        ...fields,
+      }),
+      signature,
+    );
+
+    expect(await ask({'manual': '0.6.0'}), 'both');
+    expect(profile.clientVersion, '0.6.0');
+    expect(profile.outdated, isTrue);
+    expect(await ask({'version': '0.8.1'}, 'invalid'), isNull);
+    expect(await ask({'version': '0.8.1', 'manual': '0.7.0'}), isNull);
+    expect(await ask({'version': '0.8.1', 'step': 'status'}), isNull);
+    for (final invalid in [null, 8, '', '0.8', '0.8.1\n', '0.8.1-private']) {
+      expect(await ask({'version': invalid}), isNull);
+    }
+    expect(profile.clientVersion, '0.6.0');
+    expect(await ask({'version': '0.7.0'}), 'both');
+    expect(profile.outdated, isFalse);
+    expect(profile.clientVersion, '0.7.0');
+    expect(await ask({}), 'both');
+    expect(profile.clientVersion, isNull);
+  });
 
   test(
     'no fill before approval and no replacement of a pending offer',

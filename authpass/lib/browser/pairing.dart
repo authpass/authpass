@@ -22,7 +22,7 @@ export 'database.dart' show Database, DatabaseState;
 
 /// The extension that belongs to this app. Has to match its manifest.
 @NonNls
-const extensionVersion = '0.8.0';
+const extensionVersion = '0.8.1';
 @NonNls
 final _version = RegExp(r'^\d{1,5}\.\d{1,5}\.\d{1,5}$');
 
@@ -58,9 +58,13 @@ class Profile {
   Set<Database> _scope = const {};
   Set<Database> get scope => _scope;
 
-  /// The version of an extension that somebody installed by hand. Copies from
-  /// the Chrome Web Store don't send it, since Chrome updates those itself.
+  /// Only a manual installation needs a reminder to update.
   String? _manual;
+
+  /// Version from the last authorized request, if the client provided one.
+  /// The copy from the store used to omit it. Never infer it from the app.
+  String? get clientVersion => _clientVersion;
+  String? _clientVersion;
 
   @NonNls
   bool get outdated {
@@ -158,7 +162,13 @@ class Profile {
     final data = jsonDecode(body);
     if (data is! Map<String, dynamic> ||
         data.length !=
-            5 + ['manual', 'above', 'options'].where(data.containsKey).length ||
+            5 +
+                [
+                  'manual',
+                  'version',
+                  'above',
+                  'options',
+                ].where(data.containsKey).length ||
         data['run'] != run ||
         data['app'] != app) {
       return null;
@@ -171,6 +181,14 @@ class Profile {
     final step = data['step'];
     final site = data['origin'];
     final asks = _fills.contains(step) || _passkeys.contains(step);
+    final version = data['version'];
+    if (data.containsKey('version') &&
+        (!asks ||
+            manual != null ||
+            version is! String ||
+            !_version.hasMatch(version))) {
+      return null;
+    }
     if (_described.contains(step)
         ? data['options'] is! String
         : data.containsKey('options')) {
@@ -203,7 +221,6 @@ class Profile {
     // A verified request denied by the current site preference must not
     // become usable if the person later enables other sites.
     _used.add(nonce);
-    _manual = manual as String?;
     // Chrome can still take over a passkey for a site that isn't allowed, so
     // the caller decides about that.
     if (site != origin &&
@@ -211,6 +228,8 @@ class Profile {
         allowSite?.call(site) != true) {
       return null;
     }
+    _manual = manual as String?;
+    _clientVersion = _manual ?? version as String?;
     return step as String;
   }
 
@@ -1461,6 +1480,7 @@ class Demo extends ChangeNotifier {
       file,
       (file) => _files.createLogin(
         file,
+        clientVersion: session.clientVersion,
         origin: request.origin,
         username: username,
         password: password,

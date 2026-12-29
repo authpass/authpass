@@ -1183,7 +1183,7 @@ abstract class AppLocalizations {
   /// Describes which data the optional app analytics include and exclude
   ///
   /// In en, this message translates to:
-  /// **'Matomo counts installations, setup steps, storage choices, AutoFill settings, Chrome pairing, fills, saves, passkey use and errors. Reports include a random ID saved here, app version and build, distribution, release track, OS version, processor architecture, device type, manufacturer and model family when known. On Linux they include the distribution and desktop. Vault contents, file names, sites, account details and error messages stay private. Turning this off stops reports and deletes the local ID.'**
+  /// **'Matomo counts installations, setup steps, storage choices, AutoFill settings, Chrome pairing, fills, saves, passkey use and errors. Chrome requests include the extension version when known. Reports include a random ID saved here, app version and build, distribution, release track, OS version, processor architecture, device type, manufacturer and model family when known. On Linux they include the distribution and desktop. Vault contents, file names, sites, account details and error messages stay private. Turning this off stops reports and deletes the local ID.'**
   String get shareUsageStatisticsDetails;
 
   /// The analytics switch could not be saved to local storage

@@ -179,6 +179,7 @@ Future<void> handle(
   Analytics? analytics,
 }) async {
   IntegrationAction? action;
+  String? clientVersion;
   var outcome = IntegrationResult.failed;
   final profile = demo.profile;
   final generation = demo.generation;
@@ -333,6 +334,7 @@ Future<void> handle(
       return;
     }
     // Only count authorized requests, never bridge probes or status polls.
+    clientVersion = profile.clientVersion;
     action = switch (step) {
       PasskeyPrompt.signIn => IntegrationAction.chromePasskeySign,
       PasskeyPrompt.create => IntegrationAction.chromePasskeyCreate,
@@ -381,6 +383,7 @@ Future<void> handle(
         'codes': true,
         'frames': true,
         'newLogin': true,
+        'extensionVersion': true,
         // Without this, the extension leaves passkeys to Chrome.
         if (demo.passkeys) ...{
           'passkeys': ['get', 'create'],
@@ -573,7 +576,11 @@ Future<void> handle(
     // Drop malformed, timed out and disconnected requests without logging input.
   } finally {
     if (action != null) {
-      analytics?.trackIntegration(action, outcome);
+      analytics?.trackIntegration(
+        action,
+        outcome,
+        chromeVersion: clientVersion,
+      );
     }
     if (pairing && !delivered && demo.profile == profile) {
       await demo.forget();
