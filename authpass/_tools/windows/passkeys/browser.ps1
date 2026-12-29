@@ -43,7 +43,8 @@ static class Probe {
 "@
   $provider = New-Object Microsoft.CSharp.CSharpCodeProvider
   $options = New-Object System.CodeDom.Compiler.CompilerParameters
-  $options.CompilerOptions = '/platform:x64'
+  # VerifyVersionInfoW must see the same supported OS list as the Flutter runner.
+  $options.CompilerOptions = '/platform:x64 /win32manifest:"' + $runner + '\runner.exe.manifest"'
   $options.GenerateExecutable = $true
   $options.OutputAssembly = "$app\probe.exe"
   $result = $provider.CompileAssemblyFromSource($options, $code)

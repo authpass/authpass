@@ -139,7 +139,13 @@ try {
 
   $edge = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
   if (!(Test-Path $edge)) { $edge = 'C:\Program Files\Microsoft\Edge\Application\msedge.exe' }
-  Invoke-Tool node.exe @("$PSScriptRoot\..\..\chrome_fill\windows\check_release.mjs", $edge, $Work)
+  $discovery = "$PSScriptRoot\..\..\chrome_fill\windows\check_release.mjs"
+  Invoke-Tool node.exe @($discovery, $edge, $Work)
+  Get-App | Where-Object { $_.Path -eq "$($package.InstallLocation)\authpass.exe" } | Stop-Process -Force
+  Wait-For 'AuthPass closes before browser launch' 15 { (Get-App).Count -eq 0 }
+  New-Item -ItemType Directory -Force "$Work\cold" | Out-Null
+  Invoke-Tool node.exe @($discovery, $edge, "$Work\cold", '--start')
+  if ((Get-App).Count -ne 1) { throw 'Expected one AuthPass after browser launch' }
   Invoke-BrowserProbe $package $Work remove
   if ((Get-Item $key).GetValue('')) { throw 'Registration still visible after removal' }
 } catch {
