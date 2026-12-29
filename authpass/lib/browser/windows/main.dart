@@ -15,6 +15,21 @@ import 'security.dart';
 
 int _epoch = 0;
 
+// Keep the vault usable without browser controls on older Windows builds
+// and when the packaged helper is missing or cannot load.
+final storeReady = _prepareStore();
+
+bool _prepareStore() {
+  try {
+    final prepare = library.lookupFunction<Int32 Function(), int Function()>(
+      'prepareStore', // NON-NLS
+    );
+    return prepare() == 1;
+  } on Object {
+    return false;
+  }
+}
+
 Future<void> initialize() async {
   if (!Platform.isWindows || startMonitor() != 1) {
     throw const FormatException();
