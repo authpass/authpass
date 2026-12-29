@@ -2,9 +2,10 @@
 
 The product lives in `browser_extensions/autofill/` alongside the desktop
 app in this repository. [src](src) contains the UI, artwork and JavaScript.
-It currently uses Chrome APIs. [chrome](chrome) owns the manifest, packaging,
-tests and [store materials](chrome/store/README.md). Add sibling browser
-directories when another target exists. Put a different extension alongside
+The [Chrome target](chrome) owns its manifest, packaging, tests and
+[store materials](chrome/store/README.md). The [Firefox preview](firefox/README.md)
+shares pairing and form inspection with Chrome and uses the interactive
+Mac test kit. Put a different extension alongside
 `autofill/`. The [desktop integration](../../authpass/lib/browser)
 ships in both Mac exports, in the Windows installer and portable ZIP, and in
 the .deb and tarball for Linux.

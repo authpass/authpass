@@ -20,7 +20,9 @@ cd "$stage/authpass"
 flutter pub get --offline --enforce-lockfile
 conditions=AUTHPASS_CHROME_PREVIEW
 simulate=false
+firefox=true
 if [[ $mode == --chooser-smoke ]]; then
+  firefox=false
   conditions+=" P24_SMOKE"
   simulate=true
 fi
@@ -38,6 +40,7 @@ plutil -remove CFBundleURLTypes macos/Runner/Info.plist
 plutil -remove GIDClientID macos/Runner/Info.plist
 flutter build macos --release --no-pub --config-only \
   --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST="$simulate" \
+  --dart-define=AUTHPASS_FIREFOX_PREVIEW="$firefox" \
   --dart-define="$(printf %s "$pins" | base64 -D)" -t lib/env/development.dart
 cd macos
 pod install --deployment

@@ -81,9 +81,9 @@ Future<void> _listen(
   final files = OpenFiles(bloc, samples: samples);
   await _serve(
     Platform.isWindows
-        ? windows.bind
+        ? (_) => windows.bind()
         : Platform.isLinux
-        ? linux.bind
+        ? (_) => linux.bind()
         : _bindMac,
     files: files,
     visible: visible,

@@ -8,23 +8,31 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 enum DesktopBrowser {
   chrome('Chrome'), // NON-NLS
   edge('Microsoft Edge'), // NON-NLS
-  brave('Brave') // NON-NLS
+  brave('Brave'), // NON-NLS
+  firefox('Firefox') // NON-NLS
   ;
 
   const DesktopBrowser(this.label);
 
   final String label;
 
+  bool get available =>
+      this != firefox ||
+      (Platform.isMacOS &&
+          const bool.fromEnvironment('AUTHPASS_FIREFOX_PREVIEW')); // NON-NLS
+
   String get linuxExecutable => switch (this) {
     chrome => '/opt/google/chrome/chrome', // NON-NLS
     edge => '/opt/microsoft/msedge/msedge', // NON-NLS
     brave => '/opt/brave.com/brave/brave', // NON-NLS
+    firefox => throw UnsupportedError(label),
   };
 
   String get linuxProfile => switch (this) {
     chrome => 'google-chrome', // NON-NLS
     edge => 'microsoft-edge', // NON-NLS
     brave => 'BraveSoftware/Brave-Browser', // NON-NLS
+    firefox => throw UnsupportedError(label),
   };
 
   String get windowsExecutable => switch (this) {
@@ -36,6 +44,7 @@ enum DesktopBrowser {
           : r'C:\Program Files\Microsoft\Edge\Application\msedge.exe', // NON-NLS
     brave =>
       r'C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe', // NON-NLS
+    firefox => throw UnsupportedError(label),
   };
 
   static const _edge =

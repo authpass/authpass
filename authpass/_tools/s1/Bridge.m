@@ -2,18 +2,32 @@
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <unistd.h>
+#include <pwd.h>
 
 #include "../chrome_fill/Channel.h"
 
 extern const char *s1Socket(void);
 extern bool s1CheckRunner(int fd);
 #ifndef S1_PING_ONLY
-extern bool s1CheckChrome(pid_t parent);
+extern bool s1CheckBrowser(pid_t parent, bool firefox);
+#endif
+
+#ifdef S1_FIREFOX_PREVIEW
+// Firefox supplies the full manifest path and the add-on ID. These arguments
+// select which signed parent to require. They don't authenticate the caller.
+static bool firefoxArguments(int argc, char **argv) {
+    if (argc != 3 || strcmp(argv[2], "autofill@authpass.app")) return false;
+    struct passwd *user = getpwuid(getuid());
+    if (!user || !user->pw_dir) return false;
+    NSString *expected = [@(user->pw_dir) stringByAppendingPathComponent:
+        @"Library/Application Support/Mozilla/NativeMessagingHosts/app.authpass.demo.json"];
+    return expected && !strcmp(argv[1], expected.fileSystemRepresentation);
+}
 #endif
 
 // Both sides check each other on this socket. Never reopen it or retry a
 // lost request.
-static int openChannel(void) {
+static int openChannel(bool firefox) {
     struct sockaddr_un address = {.sun_family = AF_UNIX};
     const char *path = s1Socket();
     if (!path) return -1;
@@ -30,7 +44,7 @@ static int openChannel(void) {
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &deadline, sizeof(deadline)) ||
         setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &deadline, sizeof(deadline)) ||
         connect(fd, (struct sockaddr *)&address, address.sun_len) ||
-        read(fd, &ack, 1) != 1 || ack != 0 || !s1CheckRunner(fd)) {
+        read(fd, &ack, 1) != 1 || ack != (firefox ? 1 : 0) || !s1CheckRunner(fd)) {
         close(fd);
         return -1;
     }
@@ -78,7 +92,11 @@ static int ping(int fd) {
 
 int main(int argc, char **argv) {
     @autoreleasepool {
-        if (argc < 2 || strcmp(argv[1], S1_ORIGIN)) {
+        bool firefox = false;
+#ifdef S1_FIREFOX_PREVIEW
+        firefox = firefoxArguments(argc, argv);
+#endif
+        if (!firefox && (argc < 2 || strcmp(argv[1], S1_ORIGIN))) {
             return 64;
         }
         // Chrome executes the binary directly, bypassing Launch Services.
@@ -89,13 +107,13 @@ int main(int argc, char **argv) {
         }
 #ifndef S1_PING_ONLY
         pid_t parent = getppid();
-        if (!s1CheckChrome(parent)) return 77;
+        if (!s1CheckBrowser(parent, firefox)) return 77;
 #endif
-        int fd = openChannel();
+        int fd = openChannel(firefox);
 #ifndef S1_PING_ONLY
-        // The socket handshake can block. Require the same live Chrome
+        // The socket handshake can block. Require the same live browser
         // parent before reading its request.
-        if (!s1CheckChrome(parent)) return 77;
+        if (!s1CheckBrowser(parent, firefox)) return 77;
         return relay(fd < 3 ? -1 : fd, startApp) ? 0 : 1;
 #else
         return ping(fd);

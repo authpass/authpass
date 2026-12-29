@@ -493,6 +493,11 @@ void main() {
       demo.dispose();
       demo = Demo('again', origin, files, configured: true);
       await demo.restore();
+      if (!browser.available) {
+        expect(demo.storageError, isTrue);
+        expect(demo.profile, isNull);
+        return;
+      }
       expect(demo.browser, browser);
       expect(demo.profile!.browser, browser);
       expect(demo.locked, isTrue);

@@ -95,6 +95,10 @@ HTTPS sign-in page. The Mac build uses a sandboxed Flutter app and the signed
 
 ## Install the demo
 
+For the [Firefox preview](../../../browser_extensions/autofill/firefox/README.md),
+use the interactive Mac build below and follow the Firefox instructions
+for loading the add-on and registering the helper.
+
 Use Apple Silicon, macOS 15 or later, Xcode, the project's Flutter SDK,
 CocoaPods, Ruby with the xcodeproj gem, Node 22 or later, OpenSSL and an
 existing Developer ID Application identity for team `64ZPC769JY`. Set
@@ -696,7 +700,9 @@ Before connecting, the chooser launcher checks the live direct parent against
 the Apple Developer ID certificate chain and a matching stable identifier and
 team pair. Chrome uses `com.google.Chrome` / `EQHXZ8M8AV`, Edge uses
 `com.microsoft.edgemac` / `UBF8T346G9` and Brave uses `com.brave.Browser` /
-`KL8N8XSYF4`. It checks the same parent
+`KL8N8XSYF4`. The interactive Mac kit also accepts Firefox with
+`org.mozilla.firefox` / `43AQ936H96` only for Mozilla's manifest path and
+the preview add-on ID. The launcher checks the same parent
 again after the socket handshake. The standalone S1 ping build alone permits
 direct launches.
 

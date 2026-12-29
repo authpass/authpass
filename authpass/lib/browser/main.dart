@@ -19,6 +19,7 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 import 'package:uuid/uuid.dart';
 
 import 'codes.dart';
+import 'desktop_browser.dart';
 import 'frame.dart';
 import 'group.dart';
 import 'linux/main.dart' as linux;
@@ -41,12 +42,15 @@ bool get _headed =>
 
 // Check the signed Mac launcher on the same connection, before and after the
 // first frame.
-Future<Stream<DemoConnection>> _bindMac() async {
+Future<Stream<DemoConnection>> _bindMac(Demo demo) async {
   final server = await bindGroupSocket();
   return server.map(
     (socket) => DemoConnection(
       socket,
-      () => acceptLauncher(socket),
+      () => acceptLauncher(
+        socket,
+        firefox: demo.browser == DesktopBrowser.firefox,
+      ),
       () => trustedPeer(socket),
       (bytes) async {
         socket.add(bytes);
@@ -67,7 +71,7 @@ class DemoConnection {
 }
 
 Future<void> _serve(
-  Future<Stream<DemoConnection>> Function() bind, {
+  Future<Stream<DemoConnection>> Function(Demo) bind, {
   required OpenFiles files,
   required PreviewVisibility visible,
   required SimpleJsonPersistenceWithDefault<AppData> preferences,
@@ -90,7 +94,7 @@ Future<void> _serve(
   );
   final Stream<DemoConnection> server;
   try {
-    server = await bind();
+    server = await bind(demo);
   } on Object {
     return;
   }
@@ -148,7 +152,9 @@ Future<void> _serve(
           socket,
           demo,
           visible,
-          analytics: smoke ? null : files.bloc.analytics,
+          analytics: smoke || demo.browser == DesktopBrowser.firefox
+              ? null
+              : files.bloc.analytics,
         ),
       );
     }
@@ -383,7 +389,9 @@ Future<void> handle(
         'codes': true,
         'frames': true,
         'newLogin': true,
-        'extensionVersion': true,
+        if (profile.browser != DesktopBrowser.firefox) ...{
+          'extensionVersion': true,
+        },
         // Without this, the extension leaves passkeys to Chrome.
         if (demo.passkeys) ...{
           'passkeys': ['get', 'create'],

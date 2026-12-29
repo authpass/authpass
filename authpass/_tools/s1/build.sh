@@ -64,6 +64,9 @@ elif [[ ${2:-} == --chooser* ]]; then
   mkdir -p "$out/demo-profile/NativeMessagingHosts"
   if [[ $2 == --chooser-smoke ]]; then
     swiftc -target "$target" ../chrome_fill/{Host,check_host}.swift -o "$out/check-host"
+  else
+    # Only the interactive preview accepts the unsigned Firefox add-on.
+    launcher+=(-DS1_FIREFOX_PREVIEW)
   fi
   pins=$(cd "$package" && dart _tools/chrome_fill/generate.dart "$contents/Resources")
   bash ../chrome_fill/mac_runner.sh "$out" "$bundle" "$2" "$pins"

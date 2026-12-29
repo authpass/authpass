@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AuthPass for Firefox</title>
+  <link rel="icon" href="icon32.png">
+  <link rel="stylesheet" href="pair.css">
+</head>
+<body>
+  <header>
+    <img src="icon48.png" width="40" height="40" alt="">
+    AuthPass
+    <small id="version"></small>
+  </header>
+  <main>
+    <section aria-labelledby="heading">
+      <div class="content">
+        <div aria-live="polite">
+          <div class="label" id="state">Connection</div>
+          <h1 id="heading">Checking AuthPass…</h1>
+          <output aria-label="Pairing code"></output>
+          <p id="status"></p>
+        </div>
+        <div class="actions">
+          <button id="pair" disabled>Compare codes</button>
+          <button id="retry" disabled>Check connection</button>
+        </div>
+      </div>
+      <div class="art" aria-hidden="true">
+        <div class="window">
+          <i></i><i></i><i></i>
+          <div class="input"></div>
+          <div class="input password">••••••••</div>
+          <div class="submit"></div>
+        </div>
+        <div class="key"><img src="icon128.png" width="100" height="100" alt=""></div>
+      </div>
+    </section>
+    <aside aria-labelledby="instructions">
+      <h2 id="instructions">Try a test vault</h2>
+      <p>Use a disposable Firefox profile and made-up logins only. This preview needs the AuthPass Mac test build.</p>
+      <ol>
+        <li><b>Open a vault in AuthPass</b>In Settings → AutoFill, select Firefox and choose Pair browser.
+          If asked, select or create Mozilla’s NativeMessagingHosts folder.</li>
+        <li><b>Compare codes</b>Click Compare codes above. Only confirm in AuthPass if both codes match.</li>
+        <li><b>Fill a login</b>On an HTTPS sign-in page, click AuthPass in the toolbar.
+          Check the site in AuthPass. For a one-time code, click the toolbar button again.</li>
+      </ol>
+    </aside>
+  </main>
+  <footer>
+    <details>
+      <summary>Privacy</summary>
+      <p>Pairing keys stay in this profile. When you click, the extension sends the site origin and
+        requested fields to the local app. To create a login it also sends the form’s existing username
+        and password length limits. It never submits the form.</p>
+    </details>
+  </footer>
+  <script src="pair.js"></script>
+</body>
+</html>

@@ -577,7 +577,13 @@ class Demo extends ChangeNotifier {
         throw const FormatException();
       }
       _otherSites = otherSites;
-      browser = DesktopBrowser.values.byName(saved['browser'] ?? 'chrome');
+      final selected = DesktopBrowser.values.byName(
+        saved['browser'] ?? 'chrome',
+      );
+      if (!selected.available) {
+        throw const FormatException();
+      }
+      browser = selected;
       profile =
           Profile(
               run,
