@@ -180,6 +180,14 @@ void main() {
     });
 
     for (final (url, expected) in [
+      (
+        'HTTPS://Example.COM/account?code=private#token',
+        'https://example.com/',
+      ),
+      (
+        'example.com:8080/a?next=https://other.example',
+        'http://example.com:8080/',
+      ),
       ('https://alex:secret@example.com/a?b=c#d', 'https://example.com/'),
       ('https://alex@example.com/a', 'https://example.com/'),
       ('alex:secret@example.com/a', 'http://example.com/'),
@@ -200,6 +208,23 @@ void main() {
         expect(website(url), expected);
       });
     }
+
+    test('only web addresses can be used to request an icon', () {
+      for (final value in [
+        'private-note',
+        'a private note.example',
+        'https://private%20note.example/path',
+        'https:///private',
+        'https://example.com:65536/',
+        'file:///home/example.txt',
+        'otpauth://totp/example?secret=private',
+        'androidapp://app.example',
+        'custom.example://account',
+        'https://example..com/',
+      ]) {
+        expect(website(value), isNull, reason: value);
+      }
+    });
 
     // Not valid like this, but people do paste it.
     for (final url in [

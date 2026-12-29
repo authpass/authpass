@@ -217,10 +217,10 @@ void main() {
     );
   }
 
-  testWidgets('the request for a website icon has no login', (tester) async {
+  testWidgets('the icon request contains only the web origin', (tester) async {
     entry.setString(
       EntryViewModel.websiteKey,
-      PlainValue('https://alex:secret@example.com:8443/a?b=c'),
+      PlainValue('https://alex:secret@example.com:8443/a?b=c#private'),
     );
     await pumpIcon(
       tester,
@@ -233,6 +233,19 @@ void main() {
     expect(Uri.parse(image.imageUrl).queryParameters, {
       'url': 'https://example.com:8443/',
     });
+  });
+
+  testWidgets('pasted text uses the fallback without a request', (
+    tester,
+  ) async {
+    entry.setString(EntryViewModel.websiteKey, PlainValue('private note'));
+    await pumpIcon(
+      tester,
+      SelectedIcon.fromObject(entry),
+      fetchWebsiteIcons: true,
+    );
+    expect(find.byType(CachedNetworkImage), findsNothing);
+    expect(find.byType(IconSelectorFormField), findsOneWidget);
   });
 
   for (final (fetchWebsiteIcons, description) in [
