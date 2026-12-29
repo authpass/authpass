@@ -5,7 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../_tools/windows/passkeys/manifest.dart';
 
 const _manifest = '''
-<Package xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10">
+<Package xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+    xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+    IgnorableNamespaces="uap3 desktop">
+  <Properties><DisplayName>AuthPass</DisplayName></Properties>
+  <Capabilities><rescap:Capability Name="runFullTrust" /></Capabilities>
   <Applications>
     <Application Id="authpass" Executable="authpass.exe">
       <Extensions>
@@ -16,6 +20,35 @@ const _manifest = '''
 </Package>''';
 
 void main() {
+  test('exposes just the browser key and preserves passkeys', () {
+    final changed = addBrowserRegistration(addPasskeyProvider(_manifest));
+    expect(changed, contains('Arguments="-PasskeyProvider"'));
+    expect(changed, contains('uap3 desktop virtualization'));
+    expect(changed, contains('Name="runFullTrust"'));
+    expect(changed, contains('Name="unvirtualizedResources"'));
+    expect(changed, isNot(contains('FileSystemWriteVirtualization')));
+    expect(
+      RegExp(
+        '<virtualization:ExcludedKey>([^<]+)</virtualization:ExcludedKey>',
+      ).allMatches(changed).map((match) => match[1]),
+      [
+        r'HKEY_CURRENT_USER\Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo',
+      ],
+    );
+    expect(() => addBrowserRegistration(changed), throwsFormatException);
+  });
+
+  test('rejects unexpected Store packaging changes', () {
+    for (final other in [
+      _manifest.replaceAll('Properties>', 'Other>'),
+      _manifest.replaceAll('Capabilities>', 'Other>'),
+      _manifest.replaceAll('xmlns:rescap', 'xmlns:other'),
+      _manifest.replaceAll('runFullTrust', 'unvirtualizedResources'),
+    ]) {
+      expect(() => addBrowserRegistration(other), throwsFormatException);
+    }
+  });
+
   test('adds the provider next to the other extensions', () {
     final changed = addPasskeyProvider(_manifest);
     expect(changed, contains('windows.fileTypeAssociation'));
