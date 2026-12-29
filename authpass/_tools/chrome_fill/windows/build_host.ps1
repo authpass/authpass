@@ -1,14 +1,19 @@
 param(
     [Parameter(Mandatory)][string]$Build,
     [string]$PreviewOrigin,
-    [switch]$Msix
+    [switch]$Msix,
+    [switch]$FirefoxPreview
 )
 $ErrorActionPreference = 'Stop'
+if ($FirefoxPreview -and !$PreviewOrigin) { throw 'Firefox requires a preview kit' }
+$firefoxCommand = if ($FirefoxPreview) {
+    'cl /nologo /EHsc /std:c++17 /W4 /WX /I. /DAUTHPASS_FIREFOX "' + "$PSScriptRoot\pipe.cpp" + '" /Fe:authpass-firefox.exe user32.lib || exit /b 1'
+}
 $build = (Resolve-Path -LiteralPath $Build).Path
 if (!(Test-Path -LiteralPath "$build\authpass.exe")) { throw 'Missing AuthPass executable' }
 $chrome = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
 $store = 'Chrome'
-$flags = ''
+$flags = if ($FirefoxPreview) { '/DAUTHPASS_FIREFOX' } else { '' }
 if ($Msix) {
     if ($PreviewOrigin) { throw 'MSIX requires the published extension identity' }
     $store = 'ChromeMSIX'
@@ -51,6 +56,7 @@ constexpr wchar_t kStore[] = LR"(Software\AuthPass\$store\$id)";
 call "$vs\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
 cl /nologo /EHsc /std:c++17 /W4 /WX /I. $flags /DDEMO_SERVER /LD "$cpp" "$security" /Fe:demo_pipe.dll /link windowsapp.lib crypt32.lib advapi32.lib user32.lib wtsapi32.lib || exit /b 1
 cl /nologo /EHsc /std:c++17 /W4 /WX /I. "$cpp" /Fe:authpass-bridge.exe user32.lib || exit /b 1
+$firefoxCommand
 "@ | Set-Content build.cmd -Encoding ASCII
     cmd.exe /d /c 'build.cmd > native.log 2>&1'
     if ($LASTEXITCODE) {
@@ -58,6 +64,7 @@ cl /nologo /EHsc /std:c++17 /W4 /WX /I. "$cpp" /Fe:authpass-bridge.exe user32.li
         throw 'Native build failed'
     }
     Move-Item demo_pipe.dll,authpass-bridge.exe -Destination $build -Force
+    if ($FirefoxPreview) { Move-Item authpass-firefox.exe -Destination $build -Force }
 } finally {
     Pop-Location
 }
@@ -70,3 +77,13 @@ $manifest = "$build\$name.json"
     type = 'stdio'
     allowed_origins = @($origin)
 } | ConvertTo-Json | ForEach-Object { [IO.File]::WriteAllText($manifest, $_) }
+if ($FirefoxPreview) {
+    $file = "$build\$name.firefox.json"
+    @{
+        name = $name
+        description = 'AuthPass for Firefox'
+        path = 'authpass-firefox.exe'
+        type = 'stdio'
+        allowed_extensions = @('autofill@authpass.app')
+    } | ConvertTo-Json | ForEach-Object { [IO.File]::WriteAllText($file, $_) }
+}

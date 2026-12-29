@@ -23,7 +23,7 @@ export function embed(req, res) {
   res.end('<!doctype html><title>Sample</title><body style="margin:0">' + frames.join(''));
 }
 
-export async function withSample(build, test, run) {
+export async function withSample(build, test, run, listenPort = 0) {
   const dir = await mkdtemp(resolve(build, 'site-'));
   let server;
   try {
@@ -47,7 +47,7 @@ export async function withSample(build, test, run) {
       });
       res.end(reviewer.get(req.url) ?? html);
     });
-    server.listen(0, '127.0.0.1');
+    server.listen(listenPort, '127.0.0.1');
     await once(server, 'listening');
     const port = String(server.address().port);
     await run('https://login.example.com:8443', [

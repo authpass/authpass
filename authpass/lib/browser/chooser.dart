@@ -785,6 +785,7 @@ class _NewLoginState extends State<NewLogin> {
           onBack: widget.onBack,
           canGoBack: form == null,
           main: FilledButton(
+            key: smokeKey('save-login'), // NON-NLS
             onPressed: ready ? submit : null,
             child: Text(loc.chromeSaveFill),
           ),

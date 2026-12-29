@@ -24,12 +24,24 @@ class HostRegistration {
   @NonNls
   static const _name = 'app.authpass.demo.json';
 
-  @NonNls
-  String get _helper => p.join(directory, 'authpass-bridge');
+  bool get _firefox => browser == DesktopBrowser.firefox;
 
-  /// Chromium-based browsers look here for their default profiles.
+  @NonNls
+  String get _helper =>
+      p.join(directory, _firefox ? 'authpass-firefox' : 'authpass-bridge');
+
+  /// The selected browser's per-user native messaging manifest.
   @NonNls
   File get file {
+    if (_firefox) {
+      final home = environment['HOME'];
+      if (home == null || !p.isAbsolute(home)) {
+        throw const FormatException();
+      }
+      return File(
+        p.join(home, browser.linuxProfile, 'native-messaging-hosts', _name),
+      );
+    }
     final configuration = [
       environment['CHROME_CONFIG_HOME'],
       environment['XDG_CONFIG_HOME'],
@@ -48,13 +60,36 @@ class HostRegistration {
   @NonNls
   int status() {
     try {
-      if (FileSystemEntity.typeSync(file.path) ==
-          FileSystemEntityType.notFound) {
+      final type = FileSystemEntity.typeSync(file.path, followLinks: !_firefox);
+      if (type == FileSystemEntityType.notFound) {
         return 3;
       }
+      if (type != FileSystemEntityType.file) {
+        return 0;
+      }
       final data = jsonDecode(file.readAsStringSync());
-      final path = data is Map<String, dynamic> ? data['path'] : null;
+      if (data is! Map<String, dynamic>) {
+        return 0;
+      }
+      if (_firefox) {
+        final ours = switch (data) {
+          {
+            'name': 'app.authpass.demo',
+            'type': 'stdio',
+            'allowed_extensions': ['autofill@authpass.app'],
+          } =>
+            !data.containsKey('allowed_origins'),
+          _ => false,
+        };
+        if (!ours) {
+          return 0;
+        }
+      }
+      final path = data['path'];
       if (path is! String || !p.isAbsolute(path)) {
+        return 0;
+      }
+      if (_firefox && p.basename(path) != 'authpass-firefox') {
         return 0;
       }
       if (path == _helper) {
@@ -90,13 +125,19 @@ class HostRegistration {
       if (status == 2 && operation != 2) {
         return 2;
       }
-      final manifest =
-          jsonDecode(File(p.join(directory, _name)).readAsStringSync())
-              as Map<String, dynamic>;
-      // Chrome needs an absolute path on Linux.
+      final manifest = _firefox
+          ? <String, dynamic>{
+              'name': 'app.authpass.demo',
+              'description': 'AuthPass for Firefox',
+              'type': 'stdio',
+              'allowed_extensions': ['autofill@authpass.app'],
+            }
+          : jsonDecode(File(p.join(directory, _name)).readAsStringSync())
+                as Map<String, dynamic>;
+      // Both browser families need an absolute path on Linux.
       manifest['path'] = _helper;
       file.parent.createSync(recursive: true);
-      // Chrome must never find half of it.
+      // The browser must never find half of it.
       File('${file.path}.$pid')
         ..writeAsStringSync(jsonEncode(manifest), flush: true)
         ..renameSync(file.path);

@@ -7,6 +7,7 @@ struct ChromeHost {
     let helper: URL
     let origin: String
     static let name = "app.authpass.demo"
+    static let firefoxID = "autofill@authpass.app"
 
     init(bundle: URL) throws {
         let contents = bundle.appendingPathComponent("Contents")
@@ -23,24 +24,33 @@ struct ChromeHost {
     }
 
     enum Browser: String {
-        case chrome, edge, brave
+        case chrome, edge, brave, firefox
 
         var bundleID: String {
             switch self {
             case .chrome: return "com.google.Chrome"
             case .edge: return "com.microsoft.edgemac"
             case .brave: return "com.brave.Browser"
+            case .firefox: return "org.mozilla.firefox"
             }
         }
 
         // On macOS Brave uses Chrome's native messaging directory. Preserve
         // the existing bookmark and never use that grant for Edge.
         var bookmarkKey: String {
-            self == .edge ? "edgeHostFolderBookmark" : "chromeHostFolderBookmark"
+            switch self {
+            case .firefox: return "firefoxHostFolderBookmark"
+            case .edge: return "edgeHostFolderBookmark"
+            case .chrome, .brave: return "chromeHostFolderBookmark"
+            }
         }
 
         func destination(home: URL) -> Destination {
-            self == .edge ? .edge(home: home) : .chrome(home: home)
+            switch self {
+            case .firefox: return .firefox(home: home)
+            case .edge: return .edge(home: home)
+            case .chrome, .brave: return .chrome(home: home)
+            }
         }
     }
 
@@ -48,6 +58,12 @@ struct ChromeHost {
         case demo(beside: URL)
         case chrome(home: URL)
         case edge(home: URL)
+        case firefox(home: URL)
+
+        var firefox: Bool {
+            if case .firefox = self { return true }
+            return false
+        }
 
         var folder: URL {
             switch self {
@@ -59,6 +75,9 @@ struct ChromeHost {
             case .edge(let home):
                 return home.appendingPathComponent(
                     "Library/Application Support/Microsoft Edge/NativeMessagingHosts", isDirectory: true)
+            case .firefox(let home):
+                return home.appendingPathComponent(
+                    "Library/Application Support/Mozilla/NativeMessagingHosts", isDirectory: true)
             }
         }
     }
@@ -70,7 +89,8 @@ struct ChromeHost {
     }
 
     // Read only. Never write here, the app checks this at launch.
-    func status(in folder: URL) -> Status {
+    func status(in destination: Destination) -> Status {
+        let folder = destination.folder
         let target = folder.appendingPathComponent(Self.name + ".json")
         // Ask the volume itself about case aliases and dangling symlinks.
         let attributes: [FileAttributeKey: Any]
@@ -85,9 +105,15 @@ struct ChromeHost {
               let data = try? Data(contentsOf: target),
               let previous = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               previous["name"] as? String == Self.name,
-              previous["allowed_origins"] as? [String] == [origin],
               previous["type"] as? String == "stdio",
               let path = previous["path"] as? String else { return .blocked }
+        if destination.firefox {
+            guard previous["allowed_extensions"] as? [String] == [Self.firefoxID],
+                  previous["allowed_origins"] == nil else { return .blocked }
+        } else {
+            guard previous["allowed_origins"] as? [String] == [origin],
+                  previous["allowed_extensions"] == nil else { return .blocked }
+        }
         return path == helper.path ? .installed : .stale
     }
 
@@ -99,10 +125,11 @@ struct ChromeHost {
         }
         let target = folder.appendingPathComponent(Self.name + ".json")
         let manifest: [String: Any] = [
-            "name": Self.name, "description": "AuthPass Chrome autofill", "type": "stdio",
-            "path": helper.path, "allowed_origins": [origin]
+            "name": Self.name, "description": "AuthPass browser autofill", "type": "stdio",
+            "path": helper.path,
+            (destination.firefox ? "allowed_extensions" : "allowed_origins"): [destination.firefox ? Self.firefoxID : origin]
         ]
-        let current = status(in: folder)
+        let current = status(in: destination)
         guard current != .blocked, !remove || current != .stale else {
             throw CocoaError(.fileWriteFileExists)
         }
@@ -135,7 +162,7 @@ struct ChromeHost {
 #if AUTHPASS_CHROME_RELEASE
         let destinations = [browser.destination(home: home)]
 #else
-        let destinations = [
+        let destinations = browser == .firefox ? [browser.destination(home: home)] : [
             Destination.demo(beside: Bundle.main.bundleURL.deletingLastPathComponent()),
             browser.destination(home: home)
         ]
@@ -148,10 +175,10 @@ struct ChromeHost {
     // Without a confirmed folder the sandbox hides any existing file, so
     // report it as missing. Registering then shows the picker.
     static func status(_ browser: Browser) -> Status {
-        guard let (folder, _) = savedFolder(browser) else { return .missing }
+        guard let (folder, destination) = savedFolder(browser) else { return .missing }
         defer { folder.stopAccessingSecurityScopedResource() }
         guard let host = try? ChromeHost(bundle: Bundle.main.bundleURL) else { return .blocked }
-        return host.status(in: folder)
+        return host.status(in: destination)
     }
 
     // Reuse the confirmed folder when possible. Only a request from the
@@ -173,7 +200,7 @@ struct ChromeHost {
         do {
             let host = try ChromeHost(bundle: Bundle.main.bundleURL)
             // Ask before taking over another copy's registration.
-            if !remove, !repair, folder.path == destination.folder.path, host.status(in: folder) == .stale {
+            if !remove, !repair, folder.path == destination.folder.path, host.status(in: destination) == .stale {
                 return Status.stale.rawValue
             }
             try host.register(in: folder, destination: destination, remove: remove)
@@ -189,6 +216,7 @@ struct ChromeHost {
 
     // Open the pairing page in the selected browser, independent of the default.
     static func openGuide(_ browser: Browser) -> Bool {
+        guard browser != .firefox else { return false }
 #if AUTHPASS_CHROME_RELEASE
         guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: browser.bundleID),
               let page = URL(string: "https://authpass.app/docs/chrome-autofill/") else { return false }
@@ -229,7 +257,8 @@ struct ChromeHost {
         alert.addButton(withTitle: "Test profile")
         alert.addButton(withTitle: "Selected browser")
         alert.addButton(withTitle: "Cancel")
-        switch alert.runModal() {
+        // Firefox has no native messaging directory inside a test profile.
+        switch browser == .firefox ? .alertSecondButtonReturn : alert.runModal() {
         case .alertFirstButtonReturn:
             break
         case .alertSecondButtonReturn:
