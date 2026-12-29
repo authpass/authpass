@@ -3,9 +3,9 @@
 Copy each field below into the [dashboard](https://chrome.google.com/webstore/devconsole)
 item `ihihmaghjcnhlgihikkiopeikigoicli`. The title and short description
 come from [the manifest](../manifest.json) when you upload the ZIP.
-Version 0.8.0 was published on 2026-12-29. Version 0.8.1 adds the extension
-version to requests to compatible desktop apps. Review the updated privacy
-notice before submission. No new Chrome permissions are needed.
+Version 0.8.0 was published on 2026-12-29. Before submitting 0.9.0, ship the
+companion app with save support, publish the revised privacy notice and update
+the dashboard answers below. No new Chrome permissions are needed.
 
 ## Store listing tab
 
@@ -21,6 +21,8 @@ HOW IT WORKS
 
 GOOD TO KNOW
 • Several accounts on one website? Pick the right one each time.
+• Already typed a login or changed a password? Click AuthPass before submitting the form to save or update it. Confirm in the latest desktop app.
+• Fill one-time codes even when the website has a separate box for each digit.
 • No match? Search all your logins, or save a new one and fill it right away.
 • Want a button right in the login fields? Turn it on for all websites or just the ones you pick.
 • Does the website ask for a one-time code next? Click AuthPass again to fill it. This needs AuthPass 2.0.0 or later.
@@ -30,7 +32,7 @@ GOOD TO KNOW
 
 WHAT YOU NEED
 • The AuthPass desktop app, version 1.10.0 or later. Download and setup: https://authpass.app/docs/chrome-autofill/#download
-• Windows 11 with Windows Hello, and Chrome installed for all users. AuthPass from the Microsoft Store can’t connect to Chrome yet.
+• Windows 11 with Windows Hello and your browser installed for all users. Use the latest desktop app and choose Chrome, Microsoft Edge or Brave under Settings → AutoFill.
 • Or an Apple Silicon Mac with macOS 15 or later.
 • Or Linux x64 with AuthPass 2.0.0 or later, and Chrome from google.com/chrome. Install AuthPass from its apt repository, not from the Snap Store or Flathub: https://authpass.app/docs/install/linux-installation/
 
@@ -61,13 +63,13 @@ Sign in to or sign up for the website in the current tab with what the user choo
 **nativeMessaging justification**
 
 ```text
-Logins are stored in the AuthPass desktop app, not in the extension. Native messaging connects the extension to that app on the same computer to pair, check the connection and request the login or one-time code the user chooses. On a sign-up form, it sends the username that is already in the form and how short or long the password may be, so that the app can save a new login when the user asks for one. It also passes on a website’s request for a passkey and returns the answer that AuthPass made after asking the user: a signature, or the public key of a new passkey. The private key never leaves the app.
+Native messaging connects the extension to the AuthPass desktop app on the same computer to pair, check the connection and request a login or one-time code. On a sign-up form it sends the existing username and password length limits. When the user clicks AuthPass on a completed form it sends the username and passwords, including the old and new passwords on a change form, encrypted to the paired app for confirmation. The extension also passes on passkey requests and returns the signature or public key the user approves. The private key never leaves the app.
 ```
 
 **activeTab justification**
 
 ```text
-When the user clicks the toolbar button or presses the shortcut, the extension needs temporary access to the current tab to find its sign-in form, sign-up form or one-time code field and fill what the user chooses.
+When the user clicks the toolbar button or presses the shortcut, the extension needs temporary access to find and fill a login, sign-up form or code, or send a completed login or password change to the local app for approval.
 ```
 
 **scripting justification**
@@ -92,7 +94,7 @@ Used to identify the document that asked for a login and to cancel the request i
 | Category | Why |
 | --- | --- |
 | Personally identifiable information | A username filled into a form can be an email address. So can one that is already in a sign-up form, which goes to the local app when the user asks for a new login. |
-| Authentication information | The username and password or the current one-time code the user chooses, the answer to a website's request for a passkey, and local pairing keys. Never the key that creates the codes, or the private key of a passkey. |
+| Authentication information | Usernames and passwords, including typed logins and old and new passwords for updates, the current one-time code, a passkey response and local pairing keys. Never the key that creates the codes or the private key of a passkey. |
 | Web history | The origin of the page goes to the local app when the user requests a login, and for a form in an embedded page also the origins of the pages around it. The same goes for a website that asks for a passkey. The extension only stores the websites where the user prefers Chrome for passkeys. AuthPass saves it in the user's own database only when they create a login or remember the website. |
 | Website content | The extension looks for sign-in forms, sign-up forms and one-time code fields on the current page, and on every page the user allows for the button in login fields. |
 

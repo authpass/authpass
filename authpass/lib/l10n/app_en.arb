@@ -678,6 +678,23 @@
       }
     }
   },
+  "browserWriteReason": "change saved logins for {origin}",
+  "@browserWriteReason": {
+    "description": "System verification for a browser login save, update or undo. The origin is a full HTTPS origin.",
+    "placeholders": {"origin": {"type": "String"}}
+  },
+  "browserChooseInstead": "Fill a saved login instead",
+  "@browserChooseInstead": {
+    "description": "Leave the browser save prompt and pick a login to replace the typed values."
+  },
+  "browserCheckUpdate": "Replace the password with the one from this page? You can undo this here if the website rejects it.",
+  "@browserCheckUpdate": {
+    "description": "Explanation above the exact matches for a password typed in a browser."
+  },
+  "browserChangeMissing": "No matching login to update for this exact website. Check the account and open the correct vault.",
+  "@browserChangeMissing": {
+    "description": "Change-password form without an exact matching login in a paired vault."
+  },
   "chromeSaveReason": "save a new login for {origin}",
   "@chromeSaveReason": {
     "description": "Device verification before a new login for a website in Chrome is saved. Like chromeFillReason.",
