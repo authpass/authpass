@@ -90,6 +90,27 @@ let newPasskeyTests: [(String, @MainActor () async throws -> Void)] = [
     await window.model.create()
     precondition(window.app.saved[0].vault == two && window.results == ["created"])
   }),
+  ("the only database that can take it is named if others are open", {
+    let window = Window(FakeApp(OpenVaults(isOpen: true, vaults: [one], hasToAsk: true)))
+    await window.model.start()
+    precondition(window.model.content == .form && window.model.vault == one)
+    precondition(window.prompts.isEmpty && window.app.saved.isEmpty)
+    await window.model.create()
+    precondition(window.app.saved[0].vault == one && window.results == ["created"])
+  }),
+  ("only an explicit false can skip the vault question", {
+    var answer: [String: Any] = ["isOpen": true, "vaults": [["id": one.id, "name": one.name]]]
+    for choice: Any? in [nil, "false", 0, true] {
+      answer["choose"] = choice
+      let window = Window(FakeApp(try OpenVaults.decode(answer)))
+      await window.model.start()
+      precondition(window.model.content == .form && window.model.vault == one)
+      precondition(window.prompts.isEmpty && window.app.saved.isEmpty)
+    }
+    answer["choose"] = false
+    let decoded = try OpenVaults.decode(answer)
+    precondition(decoded == ready)
+  }),
   ("the window waits for AuthPass and then does not surprise with Touch ID", {
     let app = FakeApp(.none, .none, OpenVaults(isOpen: true, vaults: []), ready)
     let window = Window(app)

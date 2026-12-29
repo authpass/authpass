@@ -192,10 +192,7 @@ final class AutofillSheetModel: ObservableObject {
   /// Only those of the site. A passkey can never sign in anywhere else.
   private func matchingPasskeys(_ text: String) async throws -> [EntryRow] {
     guard let passkey else { return [] }
-    let words = text.split(whereSeparator: \.isWhitespace)
-    return try await request.passkeys(for: passkey).filter { row in
-      words.allSatisfy { "\(row.label) \(row.username)".localizedCaseInsensitiveContains($0) }
-    }
+    return try await request.passkeys(for: passkey, search: text)
   }
 
   private func run(_ step: Int, _ action: () async throws -> Void) async {

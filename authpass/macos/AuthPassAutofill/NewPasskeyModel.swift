@@ -30,8 +30,26 @@ struct OpenVaults: Equatable {
   /// Whether any database is open, also one which cannot take a passkey.
   let isOpen: Bool
   let vaults: [OpenVault]
+  /// Several may be open, even if only one can take a passkey right now.
+  var hasToAsk = false
 
   static let none = OpenVaults(isOpen: false, vaults: [])
+
+  static func decode(_ answer: [String: Any]) throws -> OpenVaults {
+    guard let isOpen = answer["isOpen"] as? Bool, let rows = answer["vaults"] as? [[String: Any]]
+    else { throw AutofillProblem.failed }
+    let vaults = try rows.map { row in
+      guard let id = row["id"] as? String, let name = row["name"] as? String else {
+        throw AutofillProblem.failed
+      }
+      return OpenVault(id: id, name: name)
+    }
+    // Older apps only listed writable vaults. Ask unless the app explicitly
+    // says there is no other choice, even among vaults with pending edits.
+    let choose = answer["choose"] as? NSNumber
+    let canSkip = choose.map { CFGetTypeID($0) == CFBooleanGetTypeID() && !$0.boolValue } ?? false
+    return OpenVaults(isOpen: isOpen, vaults: vaults, hasToAsk: !canSkip)
+  }
 }
 
 struct CreatedPasskey: Equatable {
@@ -114,7 +132,7 @@ final class NewPasskeyModel: ObservableObject {
 
   /// Waits until a database can take the passkey.
   func start() async {
-    var hadToWait = false
+    var hasToShowForm = false
     await run { [self] in
       content = .working
       guard passkey.algorithms.contains(NewPasskey.algorithm) else {
@@ -139,19 +157,22 @@ final class NewPasskeyModel: ObservableObject {
         if isFinished { return }
         if !open.vaults.isEmpty {
           vaults = open.vaults
+          if open.hasToAsk { hasToShowForm = true }
           vault = vaults.first { $0.id == vault?.id } ?? vaults[0]
           content = .form
           return
         }
         content = .waiting(isOpen: open.isOpen)
-        hadToWait = true
+        hasToShowForm = true
         await pause()
         if isFinished { return }
       }
     }
     // Nothing to choose, and the user has just chosen AuthPass. After a wait
-    // the user may still be in the other window, so do not surprise them.
-    if content == .form, vaults.count == 1, !hadToWait {
+    // the user may still be in the other window, so do not surprise them. If
+    // another database is open too, this one may not be the one they expect.
+    // AutoFill rule: passkey-vault (docs/autofill/rules.md)
+    if content == .form, vaults.count == 1, !hasToShowForm {
       await create()
     }
   }

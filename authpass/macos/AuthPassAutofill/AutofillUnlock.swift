@@ -182,6 +182,8 @@ struct EntryRow: Identifiable, Equatable {
   let id: ID
   let label: String
   let username: String
+  /// It has one, but the user protected it in the vault.
+  let isUsernameHidden: Bool
   let database: String
   let matchesSite: Bool
   /// Of a passkey. Signing must not use any other.
@@ -197,6 +199,7 @@ struct EntryRow: Identifiable, Equatable {
     id = ID(entry: EntryID(file: file, entry: entry), isPasskey: isPasskey)
     label = fields["label"] as? String ?? ""
     username = fields["username"] as? String ?? ""
+    isUsernameHidden = fields["usernameHidden"] as? Bool ?? false
     database = fields["fileName"] as? String ?? ""
     matchesSite = fields["quality"] is String
   }
@@ -519,8 +522,10 @@ final class AutofillRequest {
     complete(credential)
   }
 
-  func passkeys(for query: PasskeyQuery) async throws -> [EntryRow] {
-    try await rows("matchPasskeys", query.arguments, arePasskeys: true)
+  func passkeys(for query: PasskeyQuery, search: String) async throws -> [EntryRow] {
+    var arguments = query.arguments
+    arguments["query"] = search
+    return try await rows("matchPasskeys", arguments, arePasskeys: true)
   }
 
   /// Signs in, only after a Touch ID for this very request. Hands over the

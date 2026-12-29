@@ -21,7 +21,8 @@ final _logger = Logger('autofill_identities');
 /// Only a domain, a username and an opaque record id leave the app, and for a
 /// passkey also its credential id and user handle, which the system needs to
 /// find the right one. The password and the private key stay in the vault and
-/// are read by the extension when a row is actually picked.
+/// are read by the extension when a row is actually picked. So does a username
+/// which is protected in the vault: the title or the website stands in for it.
 class AutofillIdentities {
   AutofillIdentities({MethodChannel? channel})
     : _channel = channel ?? const MethodChannel(_channelName);
@@ -106,12 +107,15 @@ class AutofillIdentities {
         if (entry.isInRecycleBin()) {
           continue;
         }
-        final user = entry.getString(KdbxKeyCommon.USER_NAME)?.getText() ?? '';
+        // AutoFill rule: protected-names (docs/autofill/rules.md)
+        final user = entry.hasHiddenUsername
+            ? entry.shownTitle
+            : entry.shownUsername ?? ''; // NON-NLS
         if (!KdbxPasskey.isWithoutPassword(entry)) {
           for (final host in _hostsOf(entry)) {
             identities.add({
               'serviceIdentifier': host, // NON-NLS
-              'user': user, // NON-NLS
+              'user': user ?? host, // NON-NLS
               'recordIdentifier': recordIdentifier(
                 file.key,
                 entry.uuid.uuid,
@@ -119,13 +123,13 @@ class AutofillIdentities {
             });
           }
         }
-        final passkey = _passkeyIdentity(file.key, entry, user);
+        final passkey = _passkeyIdentity(file.key, entry);
         if (passkey != null) {
           passkeys.add(passkey);
         }
       }
       for (final entry in waiting[file.key] ?? const <KdbxEntry>[]) {
-        final passkey = _passkeyIdentity(file.key, entry, '');
+        final passkey = _passkeyIdentity(file.key, entry);
         if (passkey != null && !WaitingPasskey.isIn(file.value, entry)) {
           passkeys.add(passkey);
         }
@@ -153,7 +157,6 @@ class AutofillIdentities {
   static Map<String, Object>? _passkeyIdentity(
     String fileUuid,
     KdbxEntry entry,
-    String user,
   ) {
     final Passkey? passkey;
     try {
@@ -167,7 +170,10 @@ class AutofillIdentities {
     }
     return {
       'relyingParty': passkey.relyingParty,
-      'user': passkey.username.isEmpty ? user : passkey.username,
+      'user': KdbxPasskey.suggestionName(
+        entry,
+        fallback: entry.shownTitle ?? passkey.relyingParty,
+      ),
       'credentialId': passkey.credentialId,
       'userHandle': passkey.userHandle,
       'recordIdentifier': recordIdentifier(fileUuid, entry.uuid.uuid),

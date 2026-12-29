@@ -35,6 +35,12 @@ class OpenPasskeys {
     _bloc,
   ).where(_bloc.canAddSavedEntry);
 
+  /// Whether the user has to choose, even if [vaults] has only one. A personal
+  /// vault with unsaved edits must not silently redirect a new passkey to the
+  /// only writable vault, which might be shared.
+  // AutoFill rule: passkey-vault (docs/autofill/rules.md)
+  bool get hasToAsk => AndroidAutofillRequest.eligibleVaults(_bloc).length > 1;
+
   String id(KdbxFile file) => _bloc.fileForKdbxFile(file).openedFile.uuid;
 
   Iterable<(KdbxEntry, Passkey)> find(String rpId) =>

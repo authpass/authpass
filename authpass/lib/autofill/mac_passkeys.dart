@@ -59,6 +59,7 @@ class MacPasskeys {
     final copies = await _copies();
     return {
       'isOpen': _bloc.openedFiles.length > 0,
+      'choose': _open.hasToAsk,
       'vaults': [
         for (final file in _open.vaults()) ...[
           if (copies.contains(_open.id(file))) ...[

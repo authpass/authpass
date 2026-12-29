@@ -8,6 +8,7 @@ import 'package:authpass_passkey/passkey.dart';
 import 'package:authpass_passkey/waiting_passkey.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:kdbx/kdbx.dart';
+import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 /// Channel the native credential provider talks to. Same name on iOS and
 /// macOS.
@@ -160,9 +161,9 @@ class AutofillVaultService {
         .map(
           (entry) => {
             'uuid': entry.uuid.uuid,
-            'label': entry.label,
-            'username': entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
-            'url': entry.getString(KdbxKeyCommon.URL)?.getText(),
+            'label': entry.pickerLabel,
+            'username': entry.shownUsername,
+            'url': entry.shownUrl,
           },
         )
         .toList();
@@ -364,37 +365,51 @@ class AutofillVaultService {
     'fileUuid': candidate.fileUuid,
     'fileName': candidate.fileName,
     'uuid': candidate.entry.uuid.uuid,
-    'label': candidate.entry.label,
-    'username': candidate.entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
+    'label': candidate.entry.pickerLabel,
+    'username': candidate.entry.shownUsername,
+    // The window must not say that there is none.
+    if (candidate.entry.hasHiddenUsername) ...{'usernameHidden': true},
     'quality': _matcher.matchBest(requests, candidate.entry.autofillUrls)?.name,
   };
+
+  // The keyboard and vault may encode the same accent differently. Avoid
+  // loading the normalization tables for ASCII-only searches.
+  String _searchText(String text) {
+    final lower = text.toLowerCase();
+    return lower.codeUnits.every((unit) => unit < 128)
+        ? lower
+        : unorm.nfc(lower);
+  }
+
+  List<String> _words(String query) => _searchText(
+    query,
+  ).split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
 
   /// Entries containing every word of the query, those for this site first.
   ///
   /// For a person looking for an entry that does not match the site, or an app
   /// that does not say who it is. An empty query lists everything.
   List<Map<String, Object?>> _searchEntries(Map<String, Object?> args) {
-    final words = (args['query']! as String)
-        .toLowerCase()
-        .split(RegExp(r'\s+'))
-        .where((word) => word.isNotEmpty)
-        .toList();
+    final words = _words(args['query']! as String);
     final limit = args['limit'] as int? ?? 200;
     final requests = _requests(args);
 
     bool contains(KdbxEntry entry) {
+      if (words.isEmpty) {
+        return true;
+      }
       final text = [
-        entry.label ?? '',
+        entry.shownTitle ?? '',
         entry.getString(KdbxKeyCommon.USER_NAME)?.getText() ?? '',
         ...entry.autofillUrls,
-      ].join('\n').toLowerCase();
-      return words.every(text.contains);
+      ].join('\n');
+      return words.every(_searchText(text).contains);
     }
 
     final found = [
       for (final candidate in _candidates()) ...[
         if (contains(candidate.entry)) ...[
-          (label: candidate.entry.label ?? '', candidate: candidate),
+          (label: candidate.entry.pickerLabel ?? '', candidate: candidate),
         ],
       ],
     ]..sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
@@ -442,20 +457,34 @@ class AutofillVaultService {
   }
 
   /// The passkeys that can answer this sign-in, without anything secret.
-  List<Map<String, Object?>> _matchPasskeys(Map<String, Object?> args) => [
-    for (final (candidate, passkey) in _passkeys(args)) ...[
-      {
+  List<Map<String, Object?>> _matchPasskeys(Map<String, Object?> args) {
+    final words = _words(args['query'] as String? ?? '');
+    final rows = <Map<String, Object?>>[];
+    for (final (candidate, passkey) in _passkeys(args)) {
+      // Search the account here so a hidden name never crosses the channel.
+      final entry = candidate.entry;
+      final label = entry.pickerLabel ?? passkey.relyingParty;
+      if (words.isNotEmpty) {
+        final account = passkey.username.isNotEmpty
+            ? passkey.username
+            : entry.getString(KdbxKeyCommon.USER_NAME)?.getText() ?? '';
+        final text = _searchText('$label\n$account');
+        if (!words.every(text.contains)) {
+          continue;
+        }
+      }
+      rows.add({
         'fileUuid': candidate.fileUuid,
         'fileName': candidate.fileName,
-        'uuid': candidate.entry.uuid.uuid,
-        'label': candidate.entry.label,
-        'username': passkey.username.isNotEmpty
-            ? passkey.username
-            : candidate.entry.getString(KdbxKeyCommon.USER_NAME)?.getText(),
+        'uuid': entry.uuid.uuid,
+        'label': label,
+        'username': KdbxPasskey.shownUsername(entry),
+        if (KdbxPasskey.hasHiddenUsername(entry)) ...{'usernameHidden': true},
         'credentialId': passkey.credentialId,
-      },
-    ],
-  ];
+      });
+    }
+    return rows;
+  }
 
   /// Signs in with the passkey of one entry.
   ///
@@ -531,11 +560,13 @@ class AutofillVaultService {
         if (!request.isSameAccount(passkey)) {
           continue;
         }
-        if (!KdbxPasskey.isRetry(
-          candidate.entry,
-          origin: _createdAt,
-          now: DateTime.now(),
-        )) {
+        // AutoFill rule: passkey-retry (docs/autofill/rules.md)
+        if (candidate.fileUuid != args['fileUuid'] ||
+            !KdbxPasskey.isRetry(
+              candidate.entry,
+              origin: _createdAt,
+              now: DateTime.now(),
+            )) {
           throw PlatformException(code: AutofillErrors.exists);
         }
         return await _created(passkey, candidate.fileUuid, candidate.entry);
@@ -573,7 +604,10 @@ class AutofillVaultService {
   ) async => {
     'fileUuid': fileUuid,
     'uuid': entry.uuid.uuid,
-    'username': passkey.username,
+    'username': KdbxPasskey.suggestionName(
+      entry,
+      fallback: entry.shownTitle ?? passkey.relyingParty,
+    ),
     'credentialId': passkey.credentialId,
     'attestationObject': (await passkey.register(
       userVerified: true,
@@ -626,6 +660,18 @@ class AutofillVaultService {
       'username': entry.getString(KdbxKeyCommon.USER_NAME)?.getText() ?? '',
       'password': entry.getString(KdbxKeyCommon.PASSWORD)?.getText() ?? '',
     };
+  }
+}
+
+// AutoFill rule: protected-names (docs/autofill/rules.md)
+extension _PickerFields on KdbxEntry {
+  // KdbxEntry.label can stringify a protected value as its digest.
+  String? get pickerLabel => shownTitle ?? shownUrl;
+
+  String? get shownUrl {
+    final url = getString(KdbxKeyCommon.URL);
+    final text = url is PlainValue ? url.getText() : null;
+    return text == null || text.trim().isEmpty ? null : text;
   }
 }
 

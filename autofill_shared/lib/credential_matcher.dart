@@ -304,6 +304,26 @@ extension CredentialMatcherEntry on KdbxEntry {
   /// Values are returned as stored; [CredentialMatcher] does the normalising.
   Iterable<String> get autofillUrls => _autofillUrls(includeProtected: true);
 
+  /// The title for a list or suggestion, or null if it is empty or protected.
+  // AutoFill rule: protected-names (docs/autofill/rules.md)
+  String? get shownTitle => _shown(KdbxKeyCommon.TITLE);
+
+  /// Like [shownTitle]. See [hasHiddenUsername] for why it is null.
+  // AutoFill rule: protected-names (docs/autofill/rules.md)
+  String? get shownUsername => _shown(KdbxKeyCommon.USER_NAME);
+
+  /// Whether there is a username that must not be shown.
+  bool get hasHiddenUsername => switch (getString(KdbxKeyCommon.USER_NAME)) {
+    final ProtectedValue value => value.valueLength > 0,
+    _ => false,
+  };
+
+  String? _shown(KdbxKey key) {
+    final value = getString(key);
+    final text = value is PlainValue ? value.getText() : null;
+    return text == null || text.trim().isEmpty ? null : text;
+  }
+
   /// URL fields suitable for previews without decrypting protected values.
   Iterable<String> get unprotectedAutofillUrls =>
       _autofillUrls(includeProtected: false);
