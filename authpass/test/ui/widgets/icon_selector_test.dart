@@ -235,18 +235,23 @@ void main() {
     });
   });
 
-  testWidgets('pasted text uses the fallback without a request', (
-    tester,
-  ) async {
-    entry.setString(EntryViewModel.websiteKey, PlainValue('private note'));
-    await pumpIcon(
+  for (final (description, value) in [
+    ('pasted text', 'private note'),
+    ('an overflowing port', 'https://example.com:99999999999999999999'),
+  ]) {
+    testWidgets('$description uses the fallback without a request', (
       tester,
-      SelectedIcon.fromObject(entry),
-      fetchWebsiteIcons: true,
-    );
-    expect(find.byType(CachedNetworkImage), findsNothing);
-    expect(find.byType(IconSelectorFormField), findsOneWidget);
-  });
+    ) async {
+      entry.setString(EntryViewModel.websiteKey, PlainValue(value));
+      await pumpIcon(
+        tester,
+        SelectedIcon.fromObject(entry),
+        fetchWebsiteIcons: true,
+      );
+      expect(find.byType(CachedNetworkImage), findsNothing);
+      expect(find.byType(IconSelectorFormField), findsOneWidget);
+    });
+  }
 
   for (final (fetchWebsiteIcons, description) in [
     (true, 'in the box of a website icon which failed to load'),

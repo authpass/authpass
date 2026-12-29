@@ -148,27 +148,32 @@ class EntryViewModel implements Comparable<EntryViewModel> {
     }
     // An entry can list several sites. Only the first supplies the icon.
     final first = url.split(_newline).first;
-    final uri = Uri.tryParse(_scheme.hasMatch(first) ? first : 'http://$first');
-    if (uri == null ||
-        (uri.scheme != 'http' && uri.scheme != 'https') ||
-        uri.port < 1 ||
-        uri.port > 65535) {
-      return null;
-    }
-
-    // Uri also accepts pasted notes as escaped hosts. Only send a dotted
-    // hostname or a parsed IPv6 literal without a local zone identifier.
-    final host = uri.host;
-    if (host.contains(':')) {
-      if (host.contains('%')) {
+    try {
+      final uri = Uri.parse(_scheme.hasMatch(first) ? first : 'http://$first');
+      if (uri.scheme != 'http' && uri.scheme != 'https') {
         return null;
       }
-    } else if (host.length > 253 ||
-        !host.contains('.') ||
-        !host.split('.').every(_hostLabel.hasMatch)) {
+      final port = uri.port;
+      if (port < 1 || port > 65535 || !_isIconHost(uri.host)) {
+        return null;
+      }
+      return '${uri.origin}/';
+    } on FormatException {
+      // Uri can defer parsing an overflowing port until it is read.
       return null;
     }
-    return '${uri.origin}/';
+  }
+
+  // Uri also accepts pasted notes as escaped hosts. Only send a dotted
+  // hostname or a parsed IPv6 literal without a local zone identifier.
+  @NonNls
+  static bool _isIconHost(String host) {
+    if (host.contains(':')) {
+      return !host.contains('%');
+    }
+    return host.length <= 253 &&
+        host.contains('.') &&
+        host.split('.').every(_hostLabel.hasMatch);
   }
 
   @override
