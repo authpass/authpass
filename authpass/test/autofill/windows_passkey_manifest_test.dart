@@ -6,6 +6,8 @@ import '../../_tools/windows/passkeys/manifest.dart';
 
 const _manifest = '''
 <Package xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
+    xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+    xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
     xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
     IgnorableNamespaces="uap3 desktop">
   <Properties><DisplayName>AuthPass</DisplayName></Properties>
@@ -27,8 +29,17 @@ void main() {
     expect(changed, contains('uap3 desktop virtualization'));
     expect(changed, contains('Name="runFullTrust"'));
     expect(changed, contains('Name="unvirtualizedResources"'));
-    expect(changed, contains('Executable="authpass-bridge.exe"'));
-    expect(changed, contains('AppListEntry="none"'));
+    expect(
+      changed,
+      contains(
+        '<uap3:Extension Category="windows.appExecutionAlias" '
+        'EntryPoint="Windows.FullTrustApplication" Executable="authpass-bridge.exe">'
+        '<uap3:AppExecutionAlias>'
+        '<desktop:ExecutionAlias Alias="authpass-bridge.exe"',
+      ),
+    );
+    expect('<Application '.allMatches(changed), hasLength(1));
+    expect(changed, isNot(contains('AppListEntry="none"')));
     expect('windows.comServer'.allMatches(changed), hasLength(1));
     expect('windows.fileTypeAssociation'.allMatches(changed), hasLength(1));
     expect(changed, isNot(contains('FileSystemWriteVirtualization')));
@@ -48,6 +59,13 @@ void main() {
       _manifest.replaceAll('Properties>', 'Other>'),
       _manifest.replaceAll('Capabilities>', 'Other>'),
       _manifest.replaceAll('uap:VisualElements', 'uap:Other'),
+      _manifest.replaceAll('xmlns:desktop', 'xmlns:other'),
+      _manifest.replaceAll('xmlns:uap3', 'xmlns:other'),
+      _manifest.replaceAll('Extensions>', 'Other>'),
+      _manifest.replaceAll(
+        'windows.fileTypeAssociation',
+        'windows.appExecutionAlias',
+      ),
       _manifest.replaceAll('xmlns:rescap', 'xmlns:other'),
       _manifest.replaceAll('runFullTrust', 'unvirtualizedResources'),
     ]) {
