@@ -63,10 +63,18 @@ void main() {
     final valid =
         jsonDecode(host.file.readAsStringSync()) as Map<String, dynamic>;
     for (final manifest in [
-      for (final key in ['name', 'type', 'allowed_extensions']) ...[
+      for (final key in [
+        'name',
+        'description',
+        'path',
+        'type',
+        'allowed_extensions',
+      ]) ...[
         {...valid}..remove(key),
       ],
       {...valid, 'name': 'another.host'},
+      {...valid, 'description': 42},
+      {...valid, 'unknown': true},
       {...valid, 'type': 'unknown'},
       {...valid, 'allowed_extensions': 'autofill@authpass.app'},
       {

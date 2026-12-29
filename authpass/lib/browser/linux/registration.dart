@@ -75,10 +75,12 @@ class HostRegistration {
         final ours = switch (data) {
           {
             'name': 'app.authpass.demo',
+            'description': String(),
+            'path': String(),
             'type': 'stdio',
             'allowed_extensions': ['autofill@authpass.app'],
           } =>
-            !data.containsKey('allowed_origins'),
+            data.length == 5,
           _ => false,
         };
         if (!ours) {
