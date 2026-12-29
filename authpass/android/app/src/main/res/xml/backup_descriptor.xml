@@ -16,4 +16,7 @@
     <exclude
         domain="root"
         path="app_flutter/cloud_storage_cache" />
+    <exclude
+        domain="root"
+        path="app_flutter/analytics" />
 </full-backup-content>

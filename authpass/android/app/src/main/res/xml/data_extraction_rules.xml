@@ -14,6 +14,9 @@
         <exclude
             domain="root"
             path="app_flutter/cloud_storage_cache" />
+        <exclude
+            domain="root"
+            path="app_flutter/analytics" />
     </cloud-backup>
     <device-transfer>
         <exclude
@@ -28,5 +31,8 @@
         <exclude
             domain="root"
             path="app_flutter/cloud_storage_cache" />
+        <exclude
+            domain="root"
+            path="app_flutter/analytics" />
     </device-transfer>
 </data-extraction-rules>

@@ -1,15 +1,21 @@
 # AuthPass usage statistics
 
 Native releases with a Matomo endpoint use site 2 on stats.codeux.dev. In
-Preferences, **Share usage statistics** is on by default for new and existing
-profiles. Turning it off closes the sender immediately. Turning it back on
-requires a successful settings write and starts a fresh session. Only mobile
-AutoFill keeps local aggregate counts between launches, as described below.
+**Settings → Security and privacy**, **Share usage statistics** is on by
+default. Existing opt-outs are preserved. Turning it off closes the sender
+immediately and deletes the local visitor ID. Turning it back on requires a
+successful settings write and creates a new ID. Previous reports remain.
 A failed settings write leaves the sender off
 for this session and shows a retry button. The profile stores its opt-out
-in a separate `analytics-disabled` file. Each sender checks this marker
-before transmission so another engine cannot undo an opt-out by saving
-an older settings snapshot.
+in a separate `analytics-disabled` file. Each sender checks this marker and
+the current visitor ID before transmission so a stale AutoFill engine cannot
+resume sending under an old ID.
+
+Matomo's `_id` is 16 lowercase hex digits from eight random bytes. The app
+stores it in `analytics/current/id` under the profile, separately from
+vaults and account data. Android backup and device transfer rules exclude
+the directory. Apple builds mark it as excluded from backup. The app never
+sends a Matomo account user ID (`uid`).
 
 Web, F-Droid, development, Test Driver, Firebase Test Lab and the iOS
 simulator do not report. The iOS credential provider sends no analytics
@@ -19,8 +25,8 @@ is the last thing the website measures. Do not join website and app users.
 
 ## Visit dimensions
 
-The IDs below are configured for the native app. Older releases already
-supply dimension 1. Adding a dimension does not populate historical visits.
+The native app expects these visit IDs. Adding a dimension does not populate
+historical visits.
 
 | ID | Name | Value |
 | --- | --- | --- |
@@ -32,10 +38,22 @@ supply dimension 1. Adding a dimension does not populate historical visits.
 | 6 | Architecture | CPU family reported by the Dart runtime, or unknown |
 | 7 | Linux distribution | Known `ID` from os-release, other or unknown. Linux only |
 | 8 | Linux desktop | Known name from `XDG_CURRENT_DESKTOP`, other or unknown. Linux only |
+| 9 | OS version | Major or major.minor when available, unknown on Linux |
+| 10 | Device manufacturer | Apple or a known Android maker, other or unknown |
+| 11 | Device family | Recognized label such as Galaxy A54 or iPhone XR, other or unknown |
+| 12 | Device type | phone, tablet, desktop or unknown |
 
-Dimensions 7 and 8 are new in 2.0.0. Create them for site 2 with the scope
-"visit", in this order, and check that Matomo gives them the IDs 7 and 8.
-Matomo ignores them until then. They show which systems to test. The lists in
+Site 2 has all twelve visit dimensions configured. For a separate instance
+with only eight slots, an administrator can [expand Matomo's database schema](https://matomo.org/faq/how-to/faq_21121/)
+once with `./console customdimensions:add-custom-dimension --scope=visit --count=4`.
+Configure the four active visit dimensions in order and verify the IDs.
+
+The device labels in `authpass/lib/bloc/analytics_device.dart` exclude names
+chosen by users, serial numbers, hardware identifiers and raw build strings.
+Android estimates phone or tablet from the shortest display side (600 dp
+or more counts as a tablet). Foldables can change class.
+
+Dimensions 7 and 8 show which Linux systems to test. The lists in
 `authpass/lib/utils/linux_system.dart` are fixed. A name outside of them is
 reported as other, because a rare system could point to one person. Versions
 of the distribution or desktop are never sent. A Flatpak reads the file of the
@@ -57,9 +75,12 @@ deduced from these values.
 Use Events → app → launch for first recorded launches, upgrades, downgrades
 and repeat starts. The comparison uses the profile's previous build number.
 A reset profile can look new. Android AutoFill picker requests can start
-a separate Flutter engine and count as launches. The random visit ID is
-local to each analytics instance, so
-visitor counts are unsuitable for counting unique people or retention.
+a separate Flutter engine and count as launches. For builds with persistent
+IDs, use unique visitors over the whole reporting period to estimate active
+installations. One person can have several installations. Clearing app data
+or opting out and back in starts a new ID. Copying an entire desktop profile
+can copy the ID. Earlier builds used a fresh ID on every start, so separate
+those builds when comparing visitor counts.
 
 * Onboarding records a choice. Vault creation and opening record success.
   An unlock attempt, a Quick Unlock attempt and a file open are different
@@ -142,7 +163,20 @@ next start. It is only written while statistics are shared, and discarded
 if they are off by then. The words, the strength of a
 password and the name of the vault are never part of an event.
 
-## AutoFill handoffs
+## AutoFill adoption and handoffs
+
+For each platform and build, compare installations observed with
+`autofill → provider → enabled` to those with any provider observation.
+An installation can report both enabled and disabled during the same period.
+Count it once in the denominator. The state is sampled on Android and iOS
+when the app checks the provider. A setup request only means the user asked
+to turn it on. To measure use, count installations with at least one
+`autofill → handoff → submitted` event during the period.
+
+Chrome pairing and fills, macOS system fills and Windows passkey use have
+no dedicated events. A mirror update prepares a local copy. It cannot tell
+you if someone filled anything. The iOS picker combines passwords and
+passkey assertions in the same counters.
 
 In Matomo Events, filter category `autofill` and action `handoff`. Group by
 event name and segment by platform and build. **Sum event values** (`e_v`).
@@ -151,7 +185,7 @@ platform because Android starts counting at selection and iOS at picker open.
 
 | Event name | Android | iOS |
 | --- | --- | --- |
-| submitted | Plugin returned a dataset to Android | Provider called completeRequest with a credential |
+| submitted | Plugin returned a dataset to Android | Provider returned a credential or passkey assertion |
 | cancelled | Sharing declined or dialog dismissed | Picker cancelled or biometric prompt declined |
 | unavailable | Selection went stale or plugin returned false | Missing or changing mirror, or biometrics unavailable |
 | noMatch | See the separate match event | No matching entries |
@@ -161,8 +195,7 @@ For a handoff rate among actionable attempts, divide submitted by the sum of
 submitted, unavailable and failed. Show cancellations and empty results
 separately. Do not add Android's existing selected event to submissions.
 Neither system tells AuthPass whether the destination accepted a password.
-Abandoned requests and process exits can go unobserved. The macOS Chrome
-prototype uses synthetic accounts and does not report to production.
+Abandoned requests and process exits can go unobserved.
 
 The app creates a private Android cache or a shared iOS App Group cache
 when reporting is enabled. Android counts each selection attempt once.
