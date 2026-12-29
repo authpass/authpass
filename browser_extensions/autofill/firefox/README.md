@@ -177,3 +177,53 @@ done
   updates and recovery before release. Embedded forms, field buttons, passkeys, agent fills,
   automatic step chaining and capture of submitted passwords are outside
   this preview.
+
+## Desktop passkeys
+
+The site must start a WebAuthn request. Clicking the password toolbar
+button cannot start a sign-in on the site's behalf. For the first two
+platforms below, Firefox can delegate the request to the operating system.
+Leave the add-on out of the passkey flow, even when it is paired for
+passwords. The system provider has its own vault permissions and verification.
+
+| Platform | Route to validate |
+|---|---|
+| macOS | [Firefox uses Authentication Services](https://github.com/mozilla-firefox/firefox/blob/main/dom/webauthn/MacOSWebAuthnService.mm). Enable the existing AuthPass AutoFill provider and repeat the [Chrome test](../../../docs/autofill/macos.md#7-chrome-on-macos-s15) in Firefox. AuthPass supports sign-in from macOS 14 and creation from 15. |
+| Windows 11 | [Firefox uses Windows WebAuthn](https://github.com/mozilla-firefox/firefox/blob/main/dom/webauthn/WinWebAuthnService.cpp). Use the [packaged AuthPass provider](../../../docs/autofill/passkeys.md#windows) on an updated Windows 11 machine with Hello. The current installer and portable preview lack package identity. The [Server 2025 test VM](../../../authpass/_tools/windows/passkeys/README.md) cannot exercise this API. |
+| Linux | Track [Firefox's portal integration](https://bugzilla.mozilla.org/show_bug.cgi?id=1983767) and [third-party provider support](https://github.com/linux-credentials/credentialsd/issues/26). Both are needed for a system route to vaults. |
+
+**Acceptance test.** Use a fresh Firefox profile without extensions,
+a synthetic vault and a local test site that verifies WebAuthn responses.
+Create a passkey in AuthPass, reopen the vault, sign in both with and
+without an allow list and verify the site accepts the assertion. Check
+duplicate exclusion, a different relying party, cancellation, a locked
+vault and a declined device check. Repeat with the Firefox add-on paired.
+Expect only one provider prompt and no passkey messages to the native
+messaging helper. The AWS password tests above did not cover this.
+
+### Extension fallback for Linux and unpackaged Windows
+
+Firefox has [no dedicated passkey provider API for add-ons](https://bugzilla.mozilla.org/show_bug.cgi?id=2067055#c8).
+The [Chrome implementation](../../../docs/autofill/passkeys.md#chrome-extension)
+intercepts `navigator.credentials.get` and `create` at document start.
+Porting that would require optional access to each approved HTTPS site,
+a reload and a script in the page. The current toolbar grant is temporary.
+Treat every message from the page as untrusted.
+
+The blocker is checking the site's **effective Permissions Policy**.
+[Firefox checks both operations internally](https://github.com/mozilla-firefox/firefox/blob/main/dom/credentialmanagement/CredentialsContainer.cpp).
+The [document API](https://github.com/mozilla-firefox/firefox/blob/main/dom/webidl/Document.webidl)
+is [disabled by default in Firefox 162.0.2](https://github.com/mozilla-firefox/firefox/blob/FIREFOX_162_0_2_RELEASE/modules/libpref/init/StaticPrefList.yaml#L4756-L4760).
+[AuthPass's isolated script](../src/passkeys.js) requires an explicit
+allow decision. A top-level page can itself be denied. Neither a site's
+own assertion nor a missing API proves permission. Leave requests with
+Firefox and keep the app's Firefox passkey capability off.
+
+Before enabling any fallback, prove from the isolated script that separate
+allow and deny cases for both operations are distinguishable on stock
+Firefox. Then test sign-in first. Require a trusted gesture, browser-supplied
+origin and current top document, the app's relying-party checks and fresh
+device verification. Abort on navigation, loss of the port or a background
+restart. After AuthPass accepts a request, only an explicit handoff can
+start the browser flow. Add creation after testing slow saves and lost
+replies so a retry cannot silently create a second passkey.
