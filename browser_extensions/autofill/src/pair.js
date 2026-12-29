@@ -19,6 +19,8 @@ function browserName(agent) {
   return 'Chrome';
 }
 const browser = browserName(globalThis.navigator);
+const pairHere = 'In AuthPass, open Settings → AutoFill, select ' + browser + ' and choose Pair browser.';
+const legacy = browser === 'Chrome' ? ' In older versions, choose Pair Chrome.' : '';
 document.querySelector('#version').textContent = browser + ' · ' + chrome.runtime.getManifest().version;
 if (browser !== 'Chrome') {
   document.title = 'AuthPass for ' + browser;
@@ -34,10 +36,8 @@ if (browser !== 'Chrome') {
 function show(kind, label, heading, detail) {
   state.dataset.state = kind;
   state.textContent = label;
-  title.textContent = heading.replace('Pair Chrome', 'Pair ' + browser);
-  message.textContent = browser === 'Chrome' ? detail : detail
-    .replace(' (Preferences → Chrome autofill in version 1.10.0)', '')
-    .replaceAll('Chrome', browser);
+  title.textContent = heading;
+  message.textContent = detail;
 }
 
 function updateApp() {
@@ -123,7 +123,7 @@ async function explain() {
     const hosts = notice.hosts.join(', ');
     show('connected', 'Connected to AuthPass', 'Look for the sign-in form in an embedded page?',
       'AuthPass found no empty sign-in form on the page itself. If the password is already filled in, clear it and click AuthPass again. The page also embeds ' + hosts +
-      '. To look there, AuthPass needs access in Chrome. Its button then appears in login fields there, too.');
+      '. To look there, AuthPass needs access in ' + browser + '. Its button then appears in login fields there, too.');
     link.hidden = true;
     embedded.hidden = false;
     embedded.onclick = async () => {
@@ -147,7 +147,8 @@ function askEverywhere() {
   button.hidden = retry.hidden = link.hidden = true;
   everywhere.hidden = later.hidden = false;
   show('connected', 'Connected to AuthPass', 'Show AuthPass in login fields?',
-    'A button can appear when you click into an empty login field on any website. Chrome will ask to let AuthPass read and change your data on all websites, because it has to look for sign-in forms there. The toolbar works either way.');
+    'A button can appear when you click into a login field on any website. ' + browser +
+    ' will ask to let AuthPass read and change your data on all websites, because it has to look for sign-in forms there. The toolbar works either way.');
 }
 
 function answered() {
@@ -244,8 +245,8 @@ openApp.onclick = async () => {
     if (mine !== turn) return;
     if (typeof run !== 'string') throw Error();
     openApp.hidden = button.hidden = true;
-    show('setup', 'Set up autofill', 'Choose Pair Chrome in AuthPass',
-      'The code to compare then appears here by itself.');
+    show('setup', 'Set up autofill', 'Choose Pair browser in AuthPass',
+      'Select ' + browser + ' first. The code to compare then appears here by itself.' + legacy);
     void waitForPairing();
   } catch {
     // Somebody may have closed it since the last look.
@@ -255,7 +256,7 @@ openApp.onclick = async () => {
     // Older versions can't, and others not while they ask something.
     openApp.hidden = true;
     show('setup', 'Set up autofill', 'Continue in AuthPass',
-      'Finish any open request there. Then choose Settings → AutoFill → Pair Chrome (Preferences → Chrome autofill in version 1.10.0), and click Compare codes here.');
+      'Finish any open request there. ' + pairHere + legacy + ' Then click Compare codes here.');
   } finally {
     openApp.disabled = false;
   }
@@ -292,11 +293,11 @@ async function restore() {
         if (over()) return;
         // A stored key can outlive a disconnected or reset pairing.
         show('attention', 'Connection unconfirmed', 'Check your pairing',
-          'Finish any open request in AuthPass, then check again. If you disconnected, open AuthPass and choose Pair Chrome.');
+          'Finish any open request in AuthPass, then check again. If you disconnected, pair again. ' + pairHere);
       }
     } else {
       show('setup', 'Set up autofill', 'Connect to AuthPass',
-        'Open AuthPass and choose Pair Chrome there. Then compare the codes in both.');
+        pairHere + legacy + ' Then compare the codes in both windows.');
     }
     openApp.hidden = button.hidden = false;
   } catch (error) {
@@ -311,8 +312,8 @@ async function restore() {
       const onMac = await mac;
       if (over()) return;
       show('attention', 'Not connected', 'Can’t reach AuthPass', paired
-        ? 'Open AuthPass, then come back here. If it’s already open, look at Settings → AutoFill there (Preferences → Chrome autofill in version 1.10.0).'
-        : 'Open AuthPass and choose Pair Chrome there. It’s in Settings → AutoFill (Preferences → Chrome autofill in version 1.10.0). Don’t have it yet? Get AuthPass.');
+        ? 'Open AuthPass, then come back here. If it’s already open, check that ' + browser + ' is selected in Settings → AutoFill.'
+        : pairHere + legacy + ' If you don’t see your browser, update the desktop app.');
       get.hidden = paired;
       openApp.hidden = !onMac && (!helper || failed);
     }
@@ -340,7 +341,7 @@ async function pair() {
       updateApp();
     } else {
       show('attention', 'Not connected', 'Try pairing again',
-        'AuthPass wasn’t waiting for Chrome, or pairing was cancelled or took longer than 90 seconds. Open AuthPass and choose Pair Chrome again.');
+        'AuthPass wasn’t waiting for ' + browser + ', or pairing was cancelled or took longer than 90 seconds. ' + pairHere);
       openApp.hidden = false;
     }
     button.hidden = false;

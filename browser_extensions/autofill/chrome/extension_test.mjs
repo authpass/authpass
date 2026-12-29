@@ -1526,7 +1526,7 @@ test('the pairing page opens AuthPass and waits for somebody to start pairing th
   const it = await open('win', app);
   assert.deepEqual([it.title(), it.shown('#open'), it.shown('#pair')], ['Connect to AuthPass', true, true]);
   await it.click('#open');
-  assert.deepEqual([it.title(), it.sent, it.shown('#open')], ['Choose Pair Chrome in AuthPass', ['open'], false]);
+  assert.deepEqual([it.title(), it.sent, it.shown('#open')], ['Choose Pair browser in AuthPass', ['open'], false]);
   await it.second();
   await it.second();
   assert.deepEqual(it.sent, ['open', 'discover,pairing', 'discover,pairing']);
@@ -1615,7 +1615,7 @@ test('the pairing page opens AuthPass and waits for somebody to start pairing th
     assert.equal(it.title(), 'Starting AuthPass…');
     alive = true;
     await it.second();
-    assert.deepEqual([it.title(), it.sent.at(-1)], ['Choose Pair Chrome in AuthPass', 'open']);
+    assert.deepEqual([it.title(), it.sent.at(-1)], ['Choose Pair browser in AuthPass', 'open']);
     assert.equal(it.page.location.href, undefined);
   }
 

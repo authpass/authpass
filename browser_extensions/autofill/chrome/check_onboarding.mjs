@@ -38,7 +38,7 @@ try {
         const [title, version, help, ...labels] = result.value;
         assert.equal(title, 'AuthPass for ' + name);
         assert.equal(version, name + ' · ' + manifest.version);
-        assert(help.includes('Pair ' + name));
+        assert(help.includes('select ' + name + ' and choose Pair browser'));
         assert(labels.length > 4 && labels.every(label => label === name));
         console.log(product + ' verified ' + name + ' pairing instructions');
         return;
