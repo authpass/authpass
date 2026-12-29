@@ -7,6 +7,7 @@ import 'package:kdbx/kdbx.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 import 'chooser.dart';
+import 'desktop_browser.dart';
 import 'pairing.dart';
 import 'presence.dart';
 
@@ -75,6 +76,21 @@ Future<void> startDriver(
   var pointer = 0;
   final commands = utf8.decoder.bind(stdin).transform(const LineSplitter());
   await for (final command in commands) {
+    // Test both real helpers against the same running Linux app. Change the
+    // selection only before pairing, as in the interactive browser picker.
+    if (smoke &&
+        Platform.isLinux &&
+        DesktopBrowser.firefox.available &&
+        (command == 'select-chrome' || command == 'select-firefox')) {
+      if (demo.profile != null || demo.busy || demo.saving || !demo.locked) {
+        exit(9);
+      }
+      demo.browser = command == 'select-chrome'
+          ? DesktopBrowser.chrome
+          : DesktopBrowser.firefox;
+      stdout.writeln(command);
+      continue;
+    }
     if (command == 'enable-fixture' || command == 'disable-fixture') {
       final enabled = command == 'enable-fixture';
       for (var i = 0; i < 100 && demo.busy; i++) {

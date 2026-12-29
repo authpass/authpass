@@ -15,7 +15,7 @@ export async function until(label, probe) {
 }
 
 // The code of a sample login, see generate.dart. An earlier one has steps < 0.
-function sampleCode(period, digits, steps = 0) {
+export function sampleCode(period, digits, steps = 0) {
   const counter = Buffer.alloc(8);
   counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 1000 / period) + steps));
   const hash = createHmac('sha1', '12345678901234567890').update(counter).digest();

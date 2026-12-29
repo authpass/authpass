@@ -728,6 +728,37 @@ void main() {
       expect(demo.profile!.browser.name, 'edge');
     });
 
+    testWidgets('Firefox uses its own registration only in the preview', (
+      tester,
+    ) async {
+      final targets = <String>[];
+      final (demo, _) = await open(tester, {
+        'hostStatus': 'missing',
+        'registerHost': 'installed',
+      }, targets: targets);
+      await tester.ensureVisible(find.text('Chrome'));
+      await tester.tap(find.text('Chrome'));
+      await tester.pumpAndSettle();
+      if (!const bool.fromEnvironment('AUTHPASS_FIREFOX_PREVIEW')) {
+        expect(find.text('Firefox'), findsNothing);
+        return;
+      }
+      await tester.tap(find.text('Firefox').last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('about:debugging'), findsOneWidget);
+      expect(find.textContaining('Chrome Web Store'), findsNothing);
+      await pair(tester);
+      expect(targets, [
+        'hostStatus:chrome',
+        'hostStatus:firefox',
+        'hostStatus:firefox',
+        'registerHost:firefox',
+        'hostStatus:firefox',
+      ]);
+      expect(demo.profile!.browser.name, 'firefox');
+      expect(find.textContaining('Firefox toolbar'), findsOneWidget);
+    });
+
     testWidgets('starts at once with a registered helper', (tester) async {
       final (demo, calls) = await open(tester, {'hostStatus': 'installed'});
       await pair(tester);

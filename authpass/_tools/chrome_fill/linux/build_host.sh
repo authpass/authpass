@@ -16,6 +16,11 @@ constexpr char kChrome[] = "/opt/google/chrome/chrome";
 H
 ${CXX:-clang++} -std=c++17 -O2 -Wall -Wextra -Werror -static -s -I"$work" "$here/host.cpp" -o "$build/authpass-bridge"
 # AuthPass writes a copy with the absolute path to the folder of Chrome.
+if [[ ${3:-} == --firefox-preview ]]; then
+  test -n "${2:-}" || exit 1
+  ${CXX:-clang++} -std=c++17 -O2 -Wall -Wextra -Werror -static -s -I"$work" \
+    -DAUTHPASS_FIREFOX "$here/host.cpp" -o "$build/authpass-firefox"
+fi
 cat > "$build/app.authpass.demo.json" <<J
 {
   "name": "app.authpass.demo",

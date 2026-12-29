@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
+import '../desktop_browser.dart';
 import '../local_channel.dart';
 import '../main.dart' show DemoConnection;
 import '../pairing.dart';
@@ -28,9 +29,12 @@ Future<void> initialize() async {
   if (smoke) {
     // The runner starts with an empty configuration folder. Test the same
     // registration and removal as in the settings.
+    final browser = DesktopBrowser.firefox.available
+        ? DesktopBrowser.firefox
+        : DesktopBrowser.chrome;
     for (final remove in [0, 0, 1, 1, 0]) {
-      if (_system.registerHost(remove) != 1 ||
-          _system.hostStatus() != (remove == 1 ? 3 : 1)) {
+      if (_system.registerHost(remove, browser) != 1 ||
+          _system.hostStatus(browser) != (remove == 1 ? 3 : 1)) {
         exit(66);
       }
     }
@@ -49,7 +53,9 @@ late final RandomAccessFile _lock;
 /// Only programs of the same user can reach the socket. Each connection is
 /// checked again, see [isHelper].
 @NonNls
-Future<Stream<DemoConnection>> bind() async {
+Future<Stream<DemoConnection>> bind(Demo demo) async {
+  bool trusted(Socket socket) =>
+      isHelper(socket, firefox: demo.browser == DesktopBrowser.firefox);
   final path = socketPath;
   if (path == null) {
     throw const FormatException();
@@ -67,9 +73,20 @@ Future<Stream<DemoConnection>> bind() async {
   return server.map(
     (socket) => DemoConnection(
       socket.map(Uint8List.fromList),
-      () async => isHelper(socket),
-      () => isHelper(socket),
+      () async {
+        final accepted = trusted(socket);
+        if (smoke &&
+            !accepted &&
+            isHelper(socket, firefox: demo.browser != DesktopBrowser.firefox)) {
+          stdout.writeln('rejected-other-helper');
+        }
+        return accepted;
+      },
+      () => trusted(socket),
       (bytes) async {
+        if (!trusted(socket)) {
+          throw const FormatException();
+        }
         socket.add(bytes);
         await socket.flush();
       },

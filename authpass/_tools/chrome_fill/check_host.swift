@@ -16,6 +16,12 @@ struct CheckHost {
         precondition(regular.folder.path == profile.path + "/Library/Application Support/Google/Chrome/NativeMessagingHosts")
         let edge = ChromeHost.Browser.edge.destination(home: profile)
         let brave = ChromeHost.Browser.brave.destination(home: profile)
+        let firefox = ChromeHost.Browser.firefox.destination(home: profile)
+        precondition(firefox.folder.path == profile.path + "/Library/Application Support/Mozilla/NativeMessagingHosts")
+        for browser in [ChromeHost.Browser.chrome, .edge, .brave] {
+            precondition(browser.bookmarkKey != ChromeHost.Browser.firefox.bookmarkKey)
+        }
+        try manager.createDirectory(at: firefox.folder, withIntermediateDirectories: true)
         precondition(edge.folder.path == profile.path + "/Library/Application Support/Microsoft Edge/NativeMessagingHosts")
         precondition(brave.folder == regular.folder)
         precondition(ChromeHost.Browser.chrome.bookmarkKey == ChromeHost.Browser.brave.bookmarkKey)
@@ -35,10 +41,13 @@ struct CheckHost {
         try reject(host, regular, profile)
         try reject(host, edge, regular.folder)
         try reject(host, regular, edge.folder)
+        try reject(host, firefox, regular.folder)
+        try reject(host, regular, firefox.folder)
+        try check(host, firefox)
         try check(host, edge)
         try check(host, regular)
         try check(host, demo)
-        print("Verified Chrome, Edge and Brave host locations, removal, repair and folder checks")
+        print("Verified Chrome, Edge, Brave and Firefox host locations, removal, repair and folder checks")
     }
 
     static func reject(_ host: ChromeHost, _ destination: ChromeHost.Destination, _ wrong: URL) throws {
@@ -66,9 +75,9 @@ struct CheckHost {
             }
         }
         precondition(!manager.fileExists(atPath: manifest.path))
-        precondition(host.status(in: folder) == .missing)
+        precondition(host.status(in: destination) == .missing)
         try manager.createSymbolicLink(at: manifest, withDestinationURL: folder.appendingPathComponent("absent"))
-        precondition(host.status(in: folder) == .blocked)
+        precondition(host.status(in: destination) == .blocked)
         try rejectExisting()
         try manager.removeItem(at: manifest)
         let foreign = Data("{}".utf8)
@@ -76,7 +85,7 @@ struct CheckHost {
         for existing in [manifest, variant] {
             try foreign.write(to: existing, options: .withoutOverwriting)
             if manager.fileExists(atPath: manifest.path) {
-                precondition(host.status(in: folder) == .blocked)
+                precondition(host.status(in: destination) == .blocked)
                 try rejectExisting()
             }
             let preserved = try Data(contentsOf: existing)
@@ -86,16 +95,28 @@ struct CheckHost {
         try register(remove: true)
         try register(remove: false)
         try register(remove: false)
-        precondition(host.status(in: folder) == .installed)
+        precondition(host.status(in: destination) == .installed)
         let installed = try JSONSerialization.jsonObject(with: Data(contentsOf: manifest)) as? [String: Any]
         precondition(installed?["path"] as? String == host.helper.path)
-        precondition(installed?["allowed_origins"] as? [String] == [host.origin])
+        if destination.firefox {
+            precondition(installed?["allowed_extensions"] as? [String] == ["autofill@authpass.app"])
+            precondition(installed?["allowed_origins"] == nil)
+            for ids in [["other@example.com"], [ChromeHost.firefoxID, "other@example.com"]] {
+                var foreign = installed!
+                foreign["allowed_extensions"] = ids
+                try JSONSerialization.data(withJSONObject: foreign).write(to: manifest)
+                try rejectExisting()
+            }
+        } else {
+            precondition(installed?["allowed_origins"] as? [String] == [host.origin])
+            precondition(installed?["allowed_extensions"] == nil)
+        }
         var moved = installed!
         moved["path"] = folder.appendingPathComponent("another-copy").path
         let previous = try JSONSerialization.data(withJSONObject: moved)
         try previous.write(to: manifest)
         // Another copy's file is reported, never replaced by looking at it.
-        precondition(host.status(in: folder) == .stale)
+        precondition(host.status(in: destination) == .stale)
         do {
             try register(remove: true)
             fatalError("Removed another installation")
@@ -103,7 +124,7 @@ struct CheckHost {
         let unchanged = try Data(contentsOf: manifest)
         precondition(unchanged == previous)
         try register(remove: false)
-        precondition(host.status(in: folder) == .installed)
+        precondition(host.status(in: destination) == .installed)
         try register(remove: true)
         precondition(!manager.fileExists(atPath: manifest.path))
         if case .demo = destination {

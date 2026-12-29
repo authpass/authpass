@@ -200,7 +200,7 @@ class _SetupState extends State<Setup> {
         return;
       }
     }
-    if (await _openGuide() && mounted) {
+    if ((browser == DesktopBrowser.firefox || await _openGuide()) && mounted) {
       widget.demo.start();
     }
   }
@@ -403,7 +403,9 @@ class _SetupState extends State<Setup> {
                   isExpanded: true,
                   value: browser,
                   items: [
-                    for (final target in DesktopBrowser.values) ...[
+                    for (final target in DesktopBrowser.values.where(
+                      (target) => target.available,
+                    )) ...[
                       DropdownMenuItem(
                         value: target,
                         child: Text(
@@ -434,12 +436,18 @@ class _SetupState extends State<Setup> {
           _Step(
             1,
             title: loc.chromeAddExtension,
-            details: loc.chromeAddExtensionInfo,
-            action: OutlinedButton.icon(
-              onPressed: changingHost ? null : () => unawaited(_openGuide()),
-              icon: const Icon(AppIcons.open),
-              label: Text(loc.chromeGetExtension),
-            ),
+            details: browser == DesktopBrowser.firefox
+                ? loc.firefoxPreviewInstall
+                : loc.chromeAddExtensionInfo,
+            action: browser == DesktopBrowser.firefox
+                ? const SizedBox.shrink()
+                : OutlinedButton.icon(
+                    onPressed: changingHost
+                        ? null
+                        : () => unawaited(_openGuide()),
+                    icon: const Icon(AppIcons.open),
+                    label: Text(loc.chromeGetExtension),
+                  ),
           ),
           _Step(
             2,
@@ -508,7 +516,9 @@ class _SetupState extends State<Setup> {
           label: Text(loc.chromeLock),
         ),
       ),
-      Text(loc.chromeField),
+      Text(
+        browser == DesktopBrowser.firefox ? loc.firefoxFill : loc.chromeField,
+      ),
       Hint(loc.chromeAfterStart),
       SettingsCard(
         children: [
@@ -632,7 +642,11 @@ class _SetupState extends State<Setup> {
           child: const ComparePicture(),
         ),
       ),
-      Hint(loc.chromeCompareFind),
+      Hint(
+        browser == DesktopBrowser.firefox
+            ? loc.firefoxCompare
+            : loc.chromeCompareFind,
+      ),
     ],
     PageActions(
       children: [
