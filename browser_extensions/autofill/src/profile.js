@@ -139,14 +139,29 @@ async function signedRequest(profile, step, origin = DEMO_ORIGIN, nonce = crypto
 }
 
 // Rejects unless AuthPass still recognizes this pairing.
-async function pairingStatus(profile, run) {
+async function pairingStatus(profile, run, forSave = false) {
   run ??= await discoverRun();
   const request = await signedRequest(profile, 'status', DEMO_ORIGIN, crypto.randomUUID(), run);
   const reply = await chrome.runtime.sendNativeMessage('app.authpass.demo', request);
   const status = await openReply(profile, request, reply);
   if (status.paired !== true || typeof status.locked !== 'boolean') throw Error();
   versionSupport = { run, enabled: status.extensionVersion === true };
+  if (!forSave) delete status.saveKey;
   return status;
+}
+
+// The signed envelope is visible to the native relay. Use a single-use key
+// delivered inside the paired app's sealed status. Existing pairs have a
+// decrypt-only reply key, so saving never needs to export or replace it.
+async function sealLogin(saveKey, origin, options) {
+  const raw = decode(saveKey);
+  if (raw.length !== 32) throw Error();
+  const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = await crypto.subtle.encrypt({
+    name: 'AES-GCM', iv, additionalData: bytes(origin),
+  }, key, bytes(options));
+  return encode(new Uint8Array([...iv, ...new Uint8Array(ciphertext)]));
 }
 
 async function openReply(profile, request, reply) {

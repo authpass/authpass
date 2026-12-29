@@ -82,6 +82,66 @@ void main() {
   String handleOf(LoginAnswer answer) =>
       (answer as LoginIsKnown).entries.single.handle;
 
+  test(
+    'browser update requires a paired vault, exact HTTPS origin and account',
+    () async {
+      TypedLogin fromPage(
+        String origin, {
+        String username = 'anna',
+        String? current,
+      }) => TypedLogin.browser(
+        origin: origin,
+        username: username,
+        password: 'updated',
+        current: current,
+      );
+      expect(await save(), isA<LoginIsSaved>());
+      for (final other in [
+        'https://www.shop.example.net',
+        'https://shop.example.net:8443',
+        'https://example.net',
+      ]) {
+        expect(writer.check(fromPage(other)), isA<LoginIsNew>());
+      }
+      expect(
+        writer.check(fromPage(site, username: ' anna ')),
+        isA<LoginIsNew>(),
+      );
+      final otherVault = LoginWriter(harness.bloc, within: {});
+      expect(otherVault.vaults(), isEmpty);
+      expect(otherVault.check(fromPage(site)), isA<LoginIsNew>());
+      final unknown = fromPage(site, username: '', current: 'different');
+      expect(writer.check(unknown), isA<LoginIsNew>());
+      expect(await save(unknown), isA<LoginIsRefused>());
+      final login = fromPage(site, username: '', current: 'typed');
+      final handle = handleOf(writer.check(login));
+      expect(await writer.update(login, handle: handle), isA<LoginIsSaved>());
+      final changed = (await stored()).single;
+      expect(text(changed, KdbxKeyCommon.PASSWORD), 'updated');
+      expect(text(changed.history.last, KdbxKeyCommon.PASSWORD), 'typed');
+      expect(await writer.undo(), isNull);
+      expect(text((await stored()).single, KdbxKeyCommon.PASSWORD), 'typed');
+    },
+  );
+
+  test(
+    'a cancelled browser request cannot save after loading the vault',
+    () async {
+      writer = LoginWriter(
+        harness.bloc,
+        within: {harness.file},
+        proceed: () => false,
+      );
+      final login = TypedLogin.browser(
+        origin: site,
+        username: 'anna',
+        password: 'typed',
+      );
+      expect(await save(login), isA<LoginIsRefused>());
+      expect(await stored(), isEmpty);
+    },
+  );
+
   test('saves what was typed for a website', () async {
     const password = '  päss wörd\u200b ';
     expect(writer.vaults(), [harness.file]);

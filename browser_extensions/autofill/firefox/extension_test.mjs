@@ -81,6 +81,27 @@ test('Firefox recognizes exact form markers even with an empty autocomplete prop
   assert.equal(token(field('section-login username', 'section-login username')), 'section-login username');
 });
 
+test('Firefox refuses typed saves, prefilled fields and split or inferred codes before connecting', () => {
+  const url = new URL('https://login.example.com/start');
+  const window = { origin: url.origin };
+  const code = { getAttribute: () => 'one-time-code', value: '' };
+  for (const login of [
+    { step: 'save-login', password: { value: 'sample' } },
+    { step: 'password', password: { value: 'sample' } },
+    { step: 'code', code, others: [{ value: '' }] },
+    { step: 'code', code: { getAttribute: () => null, autocomplete: '', value: '' } },
+  ]) {
+    const fill = runInNewContext(read('content.js') + '\nfirefoxLogin', {
+      location: url, window, top: window,
+      document: { readyState: 'complete', visibilityState: 'visible' },
+      inspectLogin: () => login,
+      loginFields: form => [form.password ?? form.code],
+      watchLogin() { assert.fail('Unexpected form binding'); },
+    });
+    assert.equal(fill(url.href, 'test'), false);
+  }
+});
+
 // Exercise missing metadata that the real browser won't let a page forge.
 function fixture() {
   const event = () => ({ addListener(handler) { this.fire = handler; } });

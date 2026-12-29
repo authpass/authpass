@@ -18,7 +18,12 @@ function firefoxLogin(url, token) {
   const login = inspectLogin();
   if (!login) return false;
   const { username, password, confirmation, code, maxLength, step } = login;
+  // The shared detector also recognizes typed saves and split or inferred
+  // codes. Firefox only fills empty fields and a single explicitly marked code.
+  if (step === 'save-login' || (code && (login.others?.length ||
+      !firefoxAutocomplete(code).toLowerCase().split(/\s+/).includes('one-time-code')))) return false;
   const fields = loginFields(login);
+  if (fields.some(field => field.value)) return false;
   const stillBound = watchLogin(login);
   const page = browser.runtime.connect({ name: token });
   let active = true;

@@ -970,6 +970,30 @@ abstract class AppLocalizations {
   /// **'fill in and remember {origin}'**
   String chromeRememberReason(String origin);
 
+  /// System verification for a browser login save, update or undo. The origin is a full HTTPS origin.
+  ///
+  /// In en, this message translates to:
+  /// **'change saved logins for {origin}'**
+  String browserWriteReason(String origin);
+
+  /// Leave the browser save prompt and pick a login to replace the typed values.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill a saved login instead'**
+  String get browserChooseInstead;
+
+  /// Explanation above the exact matches for a password typed in a browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the password with the one from this page? You can undo this here if the website rejects it.'**
+  String get browserCheckUpdate;
+
+  /// Change-password form without an exact matching login in a paired vault.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching login to update for this exact website. Check the account and open the correct vault.'**
+  String get browserChangeMissing;
+
   /// Device verification before a new login for a website in Chrome is saved. Like chromeFillReason.
   ///
   /// In en, this message translates to:

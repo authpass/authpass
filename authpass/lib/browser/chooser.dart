@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:authpass/autofill/login_writer.dart';
 import 'package:authpass/autofill/open_passkeys.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -22,6 +23,7 @@ import 'new_login.dart';
 import 'pairing.dart';
 import 'sample_files.dart';
 import 'smoke.dart';
+import 'typed_login.dart';
 
 /// Lets a person pick the login for one request from Chrome, in the same list
 /// they use in AuthPass.
@@ -57,6 +59,13 @@ class _ChooserState extends State<Chooser> {
   late final Timer _settling;
   bool _remember = false;
   bool _saving = false;
+  late bool _offer = _request.typed != null;
+  late final _writer = widget.demo.writerFor(_request);
+  late LoginAnswer _answer = _writer.check(_request.typed!.login);
+  bool _undoFailed = false;
+  bool _undone = false;
+  bool _changed = false;
+  bool _showTypedPassword = false;
 
   /// The system didn't confirm who is there, so nothing was saved.
   bool _refused = false;
@@ -84,7 +93,7 @@ class _ChooserState extends State<Chooser> {
   }
 
   void _focusSearch() {
-    if (_form != null) {
+    if (_form != null || _offer) {
       // There is no list. The shortcut must not reach the one behind this.
       return;
     }
@@ -179,7 +188,7 @@ class _ChooserState extends State<Chooser> {
         (username.isNullOrEmpty() ? entry.label : username) ??
         CharConstants.empty;
     final related = _quality(entry) != null;
-    final sites = savedSites(entry).take(3).join('\n');
+    final sites = savedSites(entry).take(3).join('\n'); // NON-NLS
     final embedded = related && _embeddedIn != null;
     // Never for a login of another website, because this one could be an
     // imitation. The question about an embedded page has to come every time.
@@ -265,12 +274,191 @@ class _ChooserState extends State<Chooser> {
     });
   }
 
+  Future<void> _write(
+    KdbxFile file, {
+    KnownLogin? update,
+    bool undo = false,
+  }) async {
+    if (!_settled || _saving || !_offer || _request.cancelled) {
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _changed = _refused = _undoFailed = false;
+      _showTypedPassword = false;
+    });
+    final login = _request.typed!.login;
+    final result = await widget.demo.writeLogin<LoginAnswer>(
+      _request,
+      file,
+      () async {
+        if (undo) {
+          return await _writer.undo() == null ? const LoginIsNew() : null;
+        }
+        if (update != null) {
+          return _writer.update(login, handle: update.handle);
+        }
+        return _writer.save(login, vault: _writer.id(file));
+      },
+    );
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _saving = false;
+      if (undo) {
+        _undoFailed = result == null;
+        _undone = !_undoFailed;
+        _request.saved = !_undone;
+      } else if (result == null) {
+        _refused = !widget.demo.saveFailed;
+      } else {
+        _request.saved = result is LoginIsSaved;
+        _changed = !_request.saved && result is! LoginFailed;
+        _answer = result is LoginFailed || result is LoginIsRefused
+            ? _writer.check(login)
+            : result;
+        if (result is LoginFailed || result is LoginIsRefused) {
+          widget.demo.saveFailed = true;
+        }
+      }
+    });
+  }
+
+  List<Widget> _savePage(AppLocalizations loc, BrowserLogin typed) {
+    if (_saving) {
+      return [Text(loc.saveLoginSaving)];
+    }
+    if (_undone) {
+      return [Text(loc.saveLoginUndone)];
+    }
+    if (_answer case LoginIsSaved(:final entry)) {
+      return [
+        Text(loc.saveLoginSaved(entry.vault)),
+        if (_undoFailed) ...[Text(loc.saveLoginUndoFailed)],
+        if (_writer.savedEntry case final saved?) ...[
+          TextButton(
+            onPressed: () => _write(saved.file, undo: true),
+            child: Text(loc.undoButtonLabel),
+          ),
+        ],
+      ];
+    }
+    final login = typed.login;
+    final demo = widget.demo;
+    final writable = demo.writable;
+    return [
+      if (_changed) ...[Text(loc.saveLoginChanged)],
+      if (_answer is LoginIsKnown ||
+          _answer is LoginIsNew && !login.change) ...[
+        // Only the proposed value from the page. Never reveal a vault
+        // password or the current password of a change form here.
+        SecretTextField(
+          child: TextFormField(
+            initialValue: login.password,
+            readOnly: true,
+            obscureText: !_showTypedPassword,
+            contextMenuBuilder: SecretTextField.contextMenu,
+            enableSuggestions: false,
+            autocorrect: false,
+            style: AuthPassTheme.monoStyle,
+            decoration: InputDecoration(
+              border: const OutlineInputBorder(),
+              labelText: loc.fieldPassword,
+              helperText: loc.chromeNewLoginFromPage,
+              suffixIcon: IconButton(
+                tooltip: loc.passwordPlainText,
+                isSelected: _showTypedPassword,
+                icon: const Icon(AppIcons.visible),
+                selectedIcon: const Icon(AppIcons.hidden),
+                onPressed: () =>
+                    setState(() => _showTypedPassword = !_showTypedPassword),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (_answer is LoginIsSame) ...[
+        Text(loc.saveLoginSame),
+      ] else if (_answer case LoginIsKnown(:final entries)) ...[
+        Text(loc.browserCheckUpdate),
+        for (final account in entries) ...[
+          Card.outlined(
+            child: ListTile(
+              title: Text(
+                [
+                  account.title,
+                  account.username,
+                ].where((s) => s.isNotEmpty).join(' · '), // NON-NLS
+              ),
+              subtitle: Text(account.vault),
+              trailing: TextButton(
+                onPressed: account.problem != null
+                    ? null
+                    : () {
+                        final file = demo.databases.values
+                            .where((f) => _writer.id(f) == account.vaultId)
+                            .singleOrNull;
+                        if (file != null) {
+                          unawaited(_write(file, update: account));
+                        }
+                      },
+                child: Text(loc.saveLoginUpdate),
+              ),
+            ),
+          ),
+        ],
+        if (entries.every((e) => e.problem != null)) ...[
+          Text(loc.chromeNewLoginNoVault),
+        ],
+      ] else if (login.change) ...[
+        Text(loc.browserChangeMissing),
+      ] else if (_answer is LoginIsNew && writable.isNotEmpty) ...[
+        ListTile(
+          title: Text(login.username),
+          subtitle: Text(loc.chromeNewLoginFromPage),
+        ),
+        Text(loc.saveLoginVault),
+        for (final db in writable) ...[
+          ListTile(
+            title: Text(demo.label(db)),
+            trailing: FilledButton(
+              onPressed: () => _write(demo.databases[db]!),
+              child: Text(loc.saveLoginStore),
+            ),
+          ),
+        ],
+      ] else ...[
+        Text(loc.chromeNewLoginNoVault),
+      ],
+      if (demo.saveFailed) ...[
+        TextButton(
+          onPressed: () => copySecret(login.password),
+          child: Text(loc.saveLoginCopy),
+        ),
+      ],
+      if (typed.replace) ...[
+        TextButton(
+          onPressed: () {
+            setState(() => _offer = false);
+            _focusSearch();
+          },
+          child: Text(loc.browserChooseInstead),
+        ),
+      ],
+    ];
+  }
+
   /// What to show instead of the list, if anything.
   List<Widget>? _page(AppLocalizations loc) {
     if (_request.choice.isCompleted) {
       return [
         Text(_request.waiting ? loc.chromeNextCode : loc.chromeFinishing),
       ];
+    }
+    if (_offer) {
+      return _savePage(loc, _request.typed!);
     }
     if (_confirming case final entry?) {
       return _confirm(loc, entry);
@@ -327,6 +515,7 @@ class _ChooserState extends State<Chooser> {
       'password' => loc.chromeFillPassword, // NON-NLS
       'code' => loc.chromeFillCode, // NON-NLS
       NewLoginForm.step => loc.chromeNewLoginFor,
+      SaveChannel.step => _offer ? loc.saveLoginTitle : loc.chromeFillBoth,
       _ => throw StateError(_request.step),
     };
     final problem = widget.demo.saveFailed
@@ -395,7 +584,10 @@ class _ChooserState extends State<Chooser> {
       spacing: 8,
       children: [
         // A new login would have no code to fill.
-        if (listing && !_request.code && widget.demo.writable.isNotEmpty) ...[
+        if (listing &&
+            !_request.code &&
+            _request.typed == null &&
+            widget.demo.writable.isNotEmpty) ...[
           OutlinedButton.icon(
             onPressed: () => setState(() => _creating = true),
             icon: const Icon(AppIcons.add),
@@ -408,8 +600,14 @@ class _ChooserState extends State<Chooser> {
           // can while the system asks who is there.
           onPressed: _saving && widget.demo.writing
               ? null
-              : () => widget.demo.cancel(_request),
-          child: Text(loc.cancel),
+              : () {
+                  if (_request.saved && !_request.choice.isCompleted) {
+                    _request.choice.complete(null);
+                  } else {
+                    widget.demo.cancel(_request);
+                  }
+                },
+          child: Text(_request.saved || _undone ? loc.close : loc.cancel),
         ),
       ],
     );
@@ -458,7 +656,7 @@ class _ChooserState extends State<Chooser> {
                 fit: StackFit.expand,
                 children: [
                   // Going back returns to the same search.
-                  if (_form == null) ...[
+                  if (_form == null && !_offer) ...[
                     Offstage(
                       offstage: page != null,
                       child: ExcludeFocus(

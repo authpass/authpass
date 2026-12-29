@@ -172,7 +172,7 @@ anything, start AuthPass or enable remote debugging.
    Try **One-time code** too. **personal** has a normal code. The one of
    **work** changes every 15 seconds. If you choose it in its last five
    seconds, AuthPass says that it waits for the next one. **Separate digits**
-   should stay empty.
+   should fill all six boxes for **personal** and stay empty for an eight-digit code.
 6. Click **Lock browser access** or quit and reopen just the app. After
    restarting, reopen at least one paired file and return to
    **AutoFill**. The others say **Not open in AuthPass** there.

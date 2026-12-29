@@ -10,8 +10,14 @@ import { withSample } from './sample.mjs';
 const [chrome, scratch] = process.argv.slice(2);
 const root = await mkdtemp(join(resolve(scratch), 'fields-test-'));
 const source = await readFile(join(import.meta.dirname, '../../../browser_extensions/autofill/src/fields.js'), 'utf8');
+const maskedCodes = (await readFile(join(import.meta.dirname,
+  '../../android/app/src/test/resources/autofill-password-fields.txt'), 'utf8')).trim().split(/\r?\n/);
+assert(maskedCodes.length && maskedCodes.every(name => /^[a-z0-9_-]+$/i.test(name)));
 
 const boxes = '<input inputmode="numeric">'.repeat(6);
+const split = '<input autocomplete="one-time-code" maxlength="1">' + '<input maxlength="1">'.repeat(5);
+const changing = '<input type="password" autocomplete="current-password" value="old">' +
+  '<input type="password" autocomplete="new-password" value="updated">'.repeat(2);
 const code = '<input id="code" autocomplete="one-time-code">';
 const login = '<form method="post"><input autocomplete="username"><input type="password"></form>';
 const bank = (name = 'type="text" name="dn" id="lof5" maxlength="17"') =>
@@ -94,7 +100,29 @@ const pages = [
   ['a user name on display', '/code', `form.insertAdjacentHTML('afterbegin', '<input readonly value="sam">')`, 'code'],
   ['another form beside it', '/code', `document.body.insertAdjacentHTML('beforeend', '<form><input type="search"></form>')`, 'code'],
   ['a field beside a menu', '/code', `form.insertAdjacentHTML('beforeend', '<select><option>English</select>')`, 'code'],
-  ['no marker', '/code', `field.removeAttribute('autocomplete')`, false],
+  ['OTP name and label without marker', '/code', "field.removeAttribute('autocomplete')", 'code'],
+  ['no OTP hint', '/code', "form.innerHTML = '<input inputmode=numeric maxlength=6>'", false],
+  ['unmarked authenticator code', '/code', "form.innerHTML = '<input name=authenticatorCode>'", 'code'],
+  ['unmarked security code on card', '/code', "form.innerHTML = '<input name=cardSecurityCode>'", false],
+  ['split OTP', '/code', "form.innerHTML = '" + split + "'", 'code'],
+  ['partly filled split OTP', '/code', "form.innerHTML = '" + split + "'; form.elements[1].value='2'", false],
+  ['disabled digit', '/code', "form.innerHTML = '" + split + "'; form.elements[4].disabled=true", false],
+  ...['disabled', 'readonly'].map(lock => [
+    'two filled ' + lock + ' digits in an eight-box code', '/code',
+    "form.innerHTML = '" + split + `<input maxlength="1" value="2" ${lock}>`.repeat(2) + "'", false,
+  ]),
+  ['split OTP without autocomplete', '/code', "form.innerHTML = '" +
+    split.replace('autocomplete="one-time-code"', 'name="otp0"') + "'", 'code'],
+  ['change and confirm password', '/', "form.innerHTML = '" + changing + "'", 'save-login'],
+  ['mismatched confirmation', '/', "form.innerHTML = '" + changing + "'; form.elements[2].value='other'", false],
+  ...maskedCodes.flatMap(name => [
+    ['masked ' + name, '/', "form.elements[1].name = '" + name + "'", false],
+    ['no save for ' + name, '/', "form.elements[1].name = '" + name +
+      "'; form.elements[0].value='sam'; form.elements[1].value='x'", false],
+  ]),
+  ['passcode as password', '/', "form.elements[1].name='passcode'", 'both'],
+  ['passcode with SMS hint', '/', "form.elements[1].name='passcode'; form.elements[1].placeholder='Sent via SMS'", false],
+  ['never save passcode', '/', "form.elements[1].name='passcode'; form.elements[0].value='sam'; form.elements[1].value='x'", false],
   ['a marker only on a checkbox', '/code', `field.removeAttribute('autocomplete');
     form.insertAdjacentHTML('beforeend', '<input type="checkbox" autocomplete="one-time-code">')`, false],
   ['a field beside a text area', '/code', `form.insertAdjacentHTML('beforeend', '<textarea></textarea>')`, false],
@@ -103,7 +131,7 @@ const pages = [
   ['a hidden field', '/code', `field.style.display = 'none'`, false],
   ['a masked field', '/code', `field.type = 'password'`, false],
   ['a field for a single digit', '/code', `field.maxLength = 1`, false],
-  ['a box for each digit', '/digits', '', false],
+  ['a box for each digit', '/digits', '', 'code'],
   ['boxes that are all marked', '/code', `form.innerHTML = '${code}'.repeat(6)`, false],
   ['boxes with only the first marked', '/code',
     `form.innerHTML = '${boxes}'; form.elements[0].autocomplete = 'one-time-code'`, false],
@@ -128,7 +156,9 @@ const pages = [
   ['a field too short for a name', '/', bank('name="dn" maxlength="4"'), 'password'],
   ['a short field for digits', '/', bank('name="dn" inputmode="numeric" maxlength="6"'), 'password'],
   ['a number for digits', '/', bank('name="dn" inputmode="numeric" maxlength="8"'), 'both'],
-  ...['q', 's', 'ctl00$txtKeyword', 'verification', 'smsTan', 'two_factor', 'cardnumber', 'website', 'workspace',
+  ['card without login marker', '/', bank('name="cardnumber"'), false],
+  ['card with explicit login marker', '/', bank('name="cardnumber"') + "; form.querySelector('#pin').autocomplete='current-password'", 'password'],
+  ...['q', 's', 'ctl00$txtKeyword', 'verification', 'smsTan', 'two_factor', 'website', 'workspace',
     'confirm', 'title', 'one-time-code', 'otp'].map(name =>
     ['a field called ' + name, '/', bank(`name="${name}"`), 'password']),
   ...['Kundennummer', 'account', 'verfueger', 'standort', 'j_id12:33'].map(name =>
@@ -154,7 +184,7 @@ const pages = [
     const { matches } = field;
     field.matches = it => it === ':autofill' || matches.call(field, it);
   }`, 'both'],
-  ['a filled user name and password', '/', `form.elements[0].value = 'sam'; form.elements[1].value = 'x'`, false],
+  ['a filled user name and password', '/', "form.elements[0].value = 'sam'; form.elements[1].value = 'x'", 'save-login'],
 ];
 
 try {
@@ -234,6 +264,16 @@ try {
       })()`);
     }
     const answer = (...args) => fill('/code', ...args);
+    const digits = "form.innerHTML = '" + split + "'";
+    assert.equal(await answer({ code: '012345' }, '', digits), 'field:code,0,1,2,3,4,5,true,6,6,0');
+    for (const [value, edit] of [['01234567', ''], ['012345', 'form.elements[2].replaceWith(form.elements[2].cloneNode())'],
+      ['012345', 'form.elements[1].maxLength = 2; form.elements[1].maxLength = 1']]) {
+      assert.equal(await answer({ code: value }, edit, digits), 'field:code,,,,,,,false,0,0,0');
+    }
+    const typed = "form.elements[0].value='sam'; form.elements[1].value='typed'";
+    assert.equal(await fill('/', { saved: true }, '', typed), 'field:save-login,sam,typed,true,0,0,0');
+    assert.equal(await fill('/', { username: 'other', password: 'stored' }, '', typed),
+      'field:save-login,other,stored,true,2,2,0');
     assert.equal(await answer({ code: '012345' }), 'field:code,012345,true,1,1,0');
     assert.equal(await answer({ code: '012345' }, '', `field.type = 'number'`), 'field:code,012345,true,1,1,0');
     const nothing = 'field:code,,false,0,0,0';

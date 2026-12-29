@@ -109,9 +109,9 @@ nothing else to fill in but this field and then one password. Fields that look
 like a search, a code, a card number or a company are left out.
 
 If the username is already there and the password is empty, only the password
-is filled. The extension never changes that username and never overwrites a
-password. The request ends if the username changes. AuthPass isn't told the
-username of a login form, so choose the login that belongs to it.
+is filled. The request ends if the username changes. When the username and
+password are both filled, a click offers to save or update the login instead.
+On an ordinary login form you can explicitly switch to filling a saved login.
 
 A form can also be in a page embedded in others, if all of them belong to the
 same site and use https. See the
@@ -121,10 +121,10 @@ AuthPass, run
 `node authpass/_tools/chrome_fill/check_frames.mjs "$chrome" "$out"`. The
 decision about shared hosts is in AuthPass and has its tests there.
 
-A one-time code goes only into a field with `autocomplete="one-time-code"`
-that is the only field to type into in its form. A login form on the same page
-comes first. The extension declines a separate box for each digit and doesn't
-guess at fields without the marker.
+A one-time code needs a marker or a recognizable OTP name or label. A login
+form on the same page comes first. The code must fit a single empty field or
+exactly match the number of empty single-digit boxes. See the shared
+[AutoFill rules](../../docs/autofill/rules.md#code-fields).
 
 On a form for a new account AuthPass creates a login and fills it in, but never a
 saved one. The form needs one field with `autocomplete="new-password"`, or two if
@@ -182,7 +182,14 @@ bridge protocol together. The build never uploads or publishes anything.
   extension protects people and 0.5.2 cannot pair with the new app.
   Connections that are already paired keep working in both directions,
   because later requests did not change.
-- **Extension version** (0.8.1) is optional on signed fill, new-login and
+- **Save on click** (0.9.0) needs a fresh `saveKey` in the sealed status.
+  The signed `save-login` request carries base64 of the 12-byte nonce,
+  AES-256-GCM ciphertext and 16-byte tag in `options`. The additional data
+  is the UTF-8 frame origin. Inside are the username, password, optional
+  current password for changes and a flag for whether a fill can be chosen
+  instead. Saving returns only `{"saved":true}`. Changing a password never
+  fills a saved one. A website gets no save event or automatic submission.
+- **Extension version** (0.9.0) is optional on signed fill, new-login and
   passkey requests. Store clients send `version` only after a sealed status
   reply with `extensionVersion: true` for the same app run. They omit it if
   it would exceed the helper's frame limit. Manual installs keep using

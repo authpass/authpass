@@ -487,12 +487,10 @@ What it doesn't do:
 - A website can refuse the username or password after the login was saved. Asking
   again then names the saved login, whose password can be copied from AuthPass.
 
-**Step 2. Save on click.** The person types a login and clicks the AuthPass
-button or uses the shortcut before submitting. Today the button in the field
-disappears once there is text in it, and the toolbar says that it found no login
-form, because the extension only accepts empty fields. The button has to stay.
-Few people will think of clicking before they submit, so this step helps less
-than the third one. It comes first because it needs no new permission.
+**Step 2. Save on click.** Extension 0.9.0. The person types a login and clicks
+the AuthPass button or uses the shortcut before submitting. A compatible app
+returns a single-use key in its sealed status reply. The extension encrypts the
+login before the signed request leaves the browser. Older apps get no password.
 
 - AuthPass opens with "Save this login", and a way to choose a saved login
   instead. If the page has a login that Chrome filled in, choosing comes first,
@@ -500,9 +498,9 @@ than the third one. It comes first because it needs no new permission.
 - A new login is saved after the presence check. With the same username at this
   exact origin, the only choices are **Update password** and cancel. A second
   entry would only be hard to tell from the first one.
-- This includes forms to change a password. The rules for the candidates are
-  those of the list above. Android leaves these forms for later, because it can't
-  let the person choose among candidates with so little to go by.
+- On marked change forms, match the exact username or, when absent, the old
+  password. Never infer the account from the last fill. If no entry matches,
+  the change form cannot create a new entry. Android leaves these forms for later.
 - No new permission is needed. The click gives access to the page, though not to
   a sign-in frame from another host (*Embedded sign-in forms*).
 
@@ -525,10 +523,9 @@ an older app never gets the username from the page.
   only for a request, or when the form is submitted, and keeps no copy.
   [PRIVACY.md](../../browser_extensions/autofill/chrome/store/PRIVACY.md) and the
   answers in the Chrome Web Store have to say so before the release.
-- Changing the password of an entry is new in `KdbxBloc`. It is built once, for
-  [Android](../autofill/android-save-plan.md#writing-to-the-vault), with the old
-  password in the history, without merging, and taken back if saving fails. These
-  steps wait for that part, or it is built first.
+- The browser and [Android](../autofill/android-save-plan.md#writing-to-the-vault)
+  share `LoginWriter` and `KdbxBloc`. A password update preserves the old
+  password in history where enabled, avoids merging and rolls back on failure.
 - An update is saved before the website accepted the new password. So it needs an
   undo, which puts the old one back from the history.
 - If a login couldn't be saved, say so and keep it on screen, to try again or to

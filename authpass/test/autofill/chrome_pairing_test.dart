@@ -482,7 +482,7 @@ void main() {
     },
   );
 
-  test('Firefox refuses frame and passkey requests after pairing', () async {
+  test('Firefox refuses frames, passkeys and typed login saves', () async {
     demo.browser = DesktopBrowser.firefox;
     final profile = await pair(Database.personal);
     for (final fields in [
@@ -491,6 +491,7 @@ void main() {
       },
       {'step': 'passkey-get', 'options': '{}'},
       {'step': 'passkey-create', 'options': '{}'},
+      {'step': 'save-login', 'options': '{}'},
     ]) {
       expect(
         await profile.authorize(jsonEncode({...request, ...fields}), 'valid'),
