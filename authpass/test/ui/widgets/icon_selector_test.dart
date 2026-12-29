@@ -217,10 +217,10 @@ void main() {
     );
   }
 
-  testWidgets('the request for a website icon has no login', (tester) async {
+  testWidgets('the icon request contains only the web origin', (tester) async {
     entry.setString(
       EntryViewModel.websiteKey,
-      PlainValue('https://alex:secret@example.com:8443/a?b=c'),
+      PlainValue('https://alex:secret@example.com:8443/a?b=c#private'),
     );
     await pumpIcon(
       tester,
@@ -234,6 +234,24 @@ void main() {
       'url': 'https://example.com:8443/',
     });
   });
+
+  for (final (description, value) in [
+    ('pasted text', 'private note'),
+    ('an overflowing port', 'https://example.com:99999999999999999999'),
+  ]) {
+    testWidgets('$description uses the fallback without a request', (
+      tester,
+    ) async {
+      entry.setString(EntryViewModel.websiteKey, PlainValue(value));
+      await pumpIcon(
+        tester,
+        SelectedIcon.fromObject(entry),
+        fetchWebsiteIcons: true,
+      );
+      expect(find.byType(CachedNetworkImage), findsNothing);
+      expect(find.byType(IconSelectorFormField), findsOneWidget);
+    });
+  }
 
   for (final (fetchWebsiteIcons, description) in [
     (true, 'in the box of a website icon which failed to load'),

@@ -122,13 +122,19 @@ class EntryViewModel implements Comparable<EntryViewModel> {
       .toList(growable: false);
   late final Map<KdbxKey, String> usualFields = EntrySearch.usualFields(entry);
 
-  static final hasSchemaRegexp = RegExp(r'^https?://');
-  static final hasNewline = RegExp('[\r\n]');
+  @NonNls
+  static final _scheme = RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://');
+  @NonNls
+  static final _hostLabel = RegExp(
+    r'^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$',
+  );
+  static final _newline = RegExp('[\r\n]'); // NON-NLS
 
   // Reload can detach an entry while its editor is opening.
   static List<String> _createGroupNames(KdbxGroup? group) =>
       group?.breadcrumbs.map((e) => e.name.get()!).toList() ?? const [];
 
+  @NonNls
   String? _normalizeUrl() {
     // Renaming a protected field to URL must never send the secret to the
     // website icon service, even when it happens to look like a hostname.
@@ -140,20 +146,34 @@ class EntryViewModel implements Comparable<EntryViewModel> {
     if (url == null || url.isEmpty) {
       return null;
     }
+    // An entry can list several sites. Only the first supplies the icon.
+    final first = url.split(_newline).first;
     try {
-      // If the url contains newlines, just take the first line.
-      var urlToParse = url.split(hasNewline).first;
-      if (!url.startsWith(hasSchemaRegexp)) {
-        urlToParse = 'http://$urlToParse'; // NON-NLS
+      final uri = Uri.parse(_scheme.hasMatch(first) ? first : 'http://$first');
+      if (uri.scheme != 'http' && uri.scheme != 'https') {
+        return null;
       }
-      // An address can contain a login, which resolving alone would keep.
-      final parsed = Uri.parse(urlToParse).replace(
-        userInfo: CharConstants.empty,
-      );
-      return parsed.resolve('/').toString(); // NON-NLS
-    } catch (e) {
+      final port = uri.port;
+      if (port < 1 || port > 65535 || !_isIconHost(uri.host)) {
+        return null;
+      }
+      return '${uri.origin}/';
+    } on FormatException {
+      // Uri can defer parsing an overflowing port until it is read.
       return null;
     }
+  }
+
+  // Uri also accepts pasted notes as escaped hosts. Only send a dotted
+  // hostname or a parsed IPv6 literal without a local zone identifier.
+  @NonNls
+  static bool _isIconHost(String host) {
+    if (host.contains(':')) {
+      return !host.contains('%');
+    }
+    return host.length <= 253 &&
+        host.contains('.') &&
+        host.split('.').every(_hostLabel.hasMatch);
   }
 
   @override
@@ -2935,8 +2955,6 @@ class EntryIcon extends StatelessWidget {
   final Widget Function(Widget image)? frame;
   final Widget Function(BuildContext context) fallback;
 
-  static final newLineRegexp = RegExp(r'[\r\n]');
-
   @override
   Widget build(BuildContext context) {
     final env = context.watch<Env>();
@@ -2946,15 +2964,8 @@ class EntryIcon extends StatelessWidget {
       return fallback(context);
     }
 
-    final url = vm.website?.trim();
-
+    final url = vm.website;
     if (url == null) {
-      return fallback(context);
-    }
-
-    if (url.contains(newLineRegexp)) {
-      // If the url field contains a new line, it's definitely not a URL.
-      // So to avoid spilling secrets over the network, ignore it altogether.
       return fallback(context);
     }
 
