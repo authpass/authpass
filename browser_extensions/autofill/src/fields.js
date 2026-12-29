@@ -84,7 +84,7 @@ function clues(field) {
   const otp = /(?:^|[^a-z])(?:otp|totp|mfa|2fa|tan)(?:[^a-z]|$)/.test(text) ||
     /onetime|(?:verification|confirmation|authenticator|authentication|auth|login|security|sms|email|twofactor)code/.test(flat);
   const unsafe = card || otp || /(?:^|[^a-z])code(?:[^a-z]|$)/.test(text) ||
-    (passcode && /sms|email|security|verif|confirmation|onetime/.test(flat));
+    (passcode && /sms|mail|security|verif|confirmation|onetime/.test(flat));
   return { unsafe, passcode, card, otp };
 }
 
@@ -161,10 +161,10 @@ function inspectLogin(requested = false) {
     if (marked.length !== 1) return;
     const [{ form }] = marked[0];
     // Many pages have a box for each digit, and mark only the first or enable
-    // them one by one. Never fill a part of those. An empty field that is
-    // still disabled can be such a box, one with a value just shows something.
+    // them one by one. Count even locked, filled digit boxes so the check
+    // below rejects partial codes. Ignore a username shown for reference.
     const [code, ...others] = [...document.querySelectorAll('input, textarea')].filter(field =>
-      field.form === form && visible(field) && (usable(field) || !field.value) &&
+      field.form === form && visible(field) && (field.maxLength === 1 || usable(field) || !field.value) &&
       !['checkbox', 'radio', 'submit', 'button', 'image', 'reset'].includes(field.type));
     // The marker can also be on a checkbox or button beside another field.
     // Some sites use it to keep password managers away from other fields, so a

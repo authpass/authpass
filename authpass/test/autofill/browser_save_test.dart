@@ -178,6 +178,8 @@ void main() {
         {'password': ''},
         {'username': ''},
         {'username': 'sam\u202e'},
+        {'username': '{rEf:U@T:example}'},
+        {'password': 'prefix{ReF:P@T:example}'},
         {'current': 'prior'},
         {'extra': true},
         {'password': 'x' * 1025},

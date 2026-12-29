@@ -4,6 +4,8 @@ import 'package:authpass/autofill/login_writer.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
+import 'sample_files.dart' show isFillable;
+
 /// One key per sealed status reply. A newer status or a failed attempt
 /// invalidates the last one. No password crosses the native relay in clear.
 @NonNls
@@ -52,9 +54,10 @@ class SaveChannel {
       if (name is! String ||
           name.length > 100 ||
           RegExp(r'[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]', unicode: true).hasMatch(name) ||
-          name.isNotEmpty && name.trim().isEmpty ||
+          name.isNotEmpty && (name.trim().isEmpty || !isFillable(name)) ||
           password is! String ||
           !_valid(password) ||
+          !isFillable(password) ||
           replace is! bool ||
           (current != null &&
               (current is! String || !_valid(current) || replace)) ||

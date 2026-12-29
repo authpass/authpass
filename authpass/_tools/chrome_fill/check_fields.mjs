@@ -107,6 +107,10 @@ const pages = [
   ['split OTP', '/code', "form.innerHTML = '" + split + "'", 'code'],
   ['partly filled split OTP', '/code', "form.innerHTML = '" + split + "'; form.elements[1].value='2'", false],
   ['disabled digit', '/code', "form.innerHTML = '" + split + "'; form.elements[4].disabled=true", false],
+  ...['disabled', 'readonly'].map(lock => [
+    'two filled ' + lock + ' digits in an eight-box code', '/code',
+    "form.innerHTML = '" + split + `<input maxlength="1" value="2" ${lock}>`.repeat(2) + "'", false,
+  ]),
   ['split OTP without autocomplete', '/code', "form.innerHTML = '" +
     split.replace('autocomplete="one-time-code"', 'name="otp0"') + "'", 'code'],
   ['change and confirm password', '/', "form.innerHTML = '" + changing + "'", 'save-login'],
