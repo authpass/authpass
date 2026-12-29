@@ -18,7 +18,7 @@ the directory. Apple builds mark it as excluded from backup. The app never
 sends a Matomo account user ID (`uid`).
 
 Web, F-Droid, development, Test Driver, Firebase Test Lab and the iOS
-simulator do not report. The iOS credential provider sends no analytics
+simulator do not report. Apple credential providers send no analytics
 over the network.
 The public website uses its own site 6. A click through to the web vault
 is the last thing the website measures. Do not join website and app users.
@@ -95,17 +95,21 @@ those builds when comparing visitor counts.
   mirror result describes preparation of the extension's local copy.
   Neither confirms a successful login or a fill by the extension.
 * Timings are ranges. Error events contain the reporting source only.
-  Offline requests and events during initialization can be lost. There
-  is no retry queue. Only a pending startup duration is held during setup.
+  At startup the sender holds up to 24 allowlisted events in memory until
+  the preference check finishes. It discards these on opt-out or failure.
+  Offline requests can be lost. There is no retry queue.
 
 ## Steps of the first vault
 
-Filter category `onboarding`. Only a profile without any vault is counted,
-so somebody who adds a second vault does not show up. The start screen says
-that steps are counted, and has a button to turn it off.
+Filter category `onboarding`. The start screen says that steps are counted
+and has a button to turn it off. For a first-vault funnel use the following
+events in order, within the same reporting installation.
 
 | Action | Page |
 | --- | --- |
+| welcome | The launcher showed onboarding with no vault history, once per start. `new` means no previous build recorded, `returning` means there was one. Opening the tour from an existing profile and starting a picker are excluded. |
+| onboardingNew, onboardingExisting | Chose to create or open a vault. People can go back and try both. These events also occur on later tours. |
+| firstVault | First success after welcome. `created` is a completed write, `opened` is opening an existing vault. Opening the vault just created adds no second success. |
 | words | Five suggested words |
 | typeWords | Typing them once |
 | ownPassword | Choosing an own password instead |
@@ -142,8 +146,18 @@ that steps are counted, and has a button to turn it off.
 | failed | Sending the email, the code from it, saving or printing didn't work, or the password typed from memory was wrong |
 | never | Does not want to practise any more |
 
-To see where people leave, compare `seen` with `done` for each step, and
-look at `stopped`.
+Start with distinct installations with `welcome → new` in the same build
+range. Separate platforms, exclude development and `playstoredev`, and keep
+unknown release tracks separate from beta. Compare each group with the
+subset reaching the next step within a fixed window, for example seven days.
+Allow the whole window to pass. For the create path, include both `typeWords`
+done or doneWithHelp and the alternative `ownPassword` done. For existing
+vaults, compare storage choice, unlock and first open. Report switches
+between paths separately. A same-visit comparison misses later returns.
+
+The last step in `stopped` is only visible when the app launches again.
+An absent event may also mean an opt-out or missed request. A setup prompt
+marked `later` is an explicit deferral. It does not imply the user left.
 
 The suggestions after creating the vault have `seen` once, `later` if somebody
 put them off, and `done` however it was done. A week and four weeks after
@@ -163,20 +177,51 @@ next start. It is only written while statistics are shared, and discarded
 if they are off by then. The words, the strength of a
 password and the name of the vault are never part of an event.
 
+## Storage integrations
+
+Filter category `storage`. Compare `choose` on the Open vault page with
+`open` after a successful unlock. Recent files and Quick Unlock can open
+without a choice. `create` records where the first write went and `saveAs`
+records a successful change of destination. A vault can start locally
+and later move to a cloud service. Count distinct installations by backend
+for adoption, allowing for more than one backend per installation.
+
+Names are limited to `authPassCloud`, `googleDrive`, `oneDrive`, `dropbox`,
+`webDav`, `url`, `localOrPicker` and `other`. The system picker may expose
+synced files. No URI, folder, server, filename or account is inspected for
+classification. An offline copy counts under its configured provider.
+
 ## AutoFill adoption and handoffs
 
 For each platform and build, compare installations observed with
 `autofill → provider → enabled` to those with any provider observation.
 An installation can report both enabled and disabled during the same period.
-Count it once in the denominator. The state is sampled on Android and iOS
+Count it once in the denominator. The state is sampled on Android, iOS and macOS
 when the app checks the provider. A setup request only means the user asked
 to turn it on. To measure use, count installations with at least one
 `autofill → handoff → submitted` event during the period.
 
-Chrome pairing and fills, macOS system fills and Windows passkey use have
-no dedicated events. A mirror update prepares a local copy. It cannot tell
-you if someone filled anything. The iOS picker combines passwords and
-passkey assertions in the same counters.
+| Action in `autofill` | What it measures |
+| --- | --- |
+| chromePaired | A restored or changed desktop pairing. Pairing can remain after an extension was removed. |
+| passkeyProvider | Android or Windows provider enabled or disabled. Windows waiting for activation counts as disabled. |
+| offerSave | Android save prompt switch. Undecided is effectively off. |
+| inlineSuggestions, previews | Android settings observed when the settings page refreshes. |
+| chromeFill, chromeCode | A desktop login or code request from the paired browser. Status checks are excluded. |
+| chromeSave | The desktop app saved a new browser login or the save failed. |
+| chromePasskeyCreate, chromePasskeySign | Browser passkey requests on Windows and Linux. A hand-back to the browser is unavailable. |
+| passwordFill | Apple password submission. |
+| passkeyCreate, passkeySign | Native passkey registration or assertion on Apple, Android and Windows. |
+
+Use the platform dimension to split operating systems. `submitted` means
+the app produced a response for the caller. Windows can also report
+`savedOnly` when a registration was saved but the caller stopped waiting.
+Available outcomes vary. Android passkey counts begin at the native
+request to create or sign, after the chooser. Apple pickers can offer
+passwords and passkeys together, so failed selections need not have a type.
+On Apple, submitted password fills and passkey assertions also contribute
+to the existing `handoff` total. Never add the breakdown to the total.
+Registration is separate. A mirror update only prepares a local copy.
 
 In Matomo Events, filter category `autofill` and action `handoff`. Group by
 event name and segment by platform and build. **Sum event values** (`e_v`).
@@ -197,9 +242,9 @@ separately. Do not add Android's existing selected event to submissions.
 Neither system tells AuthPass whether the destination accepted a password.
 Abandoned requests and process exits can go unobserved.
 
-The app creates a private Android cache or a shared iOS App Group cache
+The app creates a private Android cache or a shared Apple App Group cache
 when reporting is enabled. Android counts each selection attempt once.
-iOS increments at most one counter per picker. Each outcome is capped at
+iOS counts the first terminal picker outcome. Each outcome is capped at
 255. The counters exclude services, entries, error details, timestamps
 and request IDs. The app drains counts on launch or resume and discards
 older builds. Opt-out removes the cache. Contention, cache eviction,
