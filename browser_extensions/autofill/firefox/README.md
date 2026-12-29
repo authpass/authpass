@@ -41,9 +41,12 @@ node browser_extensions/autofill/firefox/package.mjs "$out/firefox"
 
 ## Checks
 
-From the repository root, set `firefox` to the executable inside a signed
-Firefox Stable app bundle. The first check needs only Node. The second
-also requires the Mac build tools, OpenSSL and an isolated test environment.
+From the repository root, run the first check with Node 22 or later. For
+the second, use an isolated test environment with OpenSSL. Set `firefox`
+to the executable inside a signed Firefox Stable app bundle on Mac (also
+requires the Mac build tools), or to Mozilla's unpacked Firefox binary on
+Linux. On Linux, run as an unprivileged user with a short, space-free
+path to Node and an executable scratch directory.
 
 ```sh
 node browser_extensions/autofill/firefox/extension_test.mjs "$out"
@@ -51,14 +54,32 @@ node browser_extensions/autofill/firefox/check.mjs "$firefox" "$out"
 ```
 
 The browser check starts its own headless Firefox with Marionette system
-access and a fresh profile. Only this process redirects native manifest
-lookup into scratch, maps login.example.com to loopback and accepts the test
-server's self-signed certificate. The fixture checks the live parent with
-[the launcher's signing rule](../../../authpass/_tools/s1/Peer.m). A synthetic
-endpoint verifies pairing, the signed receipt and requests, and seals sample
-answers. The check clicks the real toolbar and delays replies across tab,
-document, history, form and back-navigation changes. No vault or actual
-AuthPass registration is used.
+access and a fresh profile. It maps login.example.com to loopback and
+accepts the test server's self-signed certificate. On Mac and Linux it
+redirects Firefox's native manifest lookup into scratch. Pass an existing
+empty directory as a third argument to capture the connected page and
+masked login form.
+
+For Windows, generate a self-contained scenario on the development machine.
+
+```sh
+node browser_extensions/autofill/firefox/windows_scenario.mjs "$out/firefox.ps1"
+```
+
+Use the [disposable Windows runner](../../../authpass/_tools/windows/vm/README.md#source-and-custom-scenarios)
+with `--scenario "$out/firefox.ps1"` only on an authorized test VM with
+Git for Windows installed. It downloads Firefox, Node and 7zr, checks
+the Mozilla signatures and tool hashes, and uses the limited AuthPassTest
+account. It refuses an existing per-user Mozilla registration for the demo
+host and removes its test registration on exit. Run scenarios serially.
+
+The fixture checks the manifest path and add-on ID. Only the Mac check
+verifies the live parent with [the launcher's signing rule](../../../authpass/_tools/s1/Peer.m).
+A synthetic endpoint verifies pairing, the signed receipt and requests,
+and seals sample answers. The check clicks the real toolbar and delays
+replies across tab, document, history, form and back-navigation changes.
+The new-login check verifies the request and form fill. No vault is opened
+or saved, and the real desktop app and helper are never launched.
 
 Run the app tests from `authpass/` with the preview flag and again without
 it to check the selector, locked restore and existing browser paths.
@@ -73,7 +94,7 @@ flutter test test/autofill/chrome_open_files_test.dart test/autofill/chrome_pair
 - The Firefox build uses the existing profile and site code, the comparison
   function from the pairing page and the shared form inspector. The packager
   checks its source boundaries and adapts the token reader for Firefox's
-  empty autocomplete property on code fields. Recheck these when changing
+  empty autocomplete property on login and code fields. Recheck these when changing
   the Chrome sources. The Chrome package is independent.
 - Firefox lacks the [Chrome lifecycle signals](../../../docs/agent-access/mode-a-trusted-fill.md#other-browsers).
   The event page requires an active non-private tab in the last active

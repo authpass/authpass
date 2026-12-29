@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 
 const [manifest, id] = process.argv.slice(2);
-if (manifest !== join(import.meta.dirname, 'NativeMessagingHosts/app.authpass.demo.json') ||
+const folder = process.platform === 'linux' ? 'native-messaging-hosts' : 'NativeMessagingHosts';
+if (manifest !== join(import.meta.dirname, folder, 'app.authpass.demo.json') ||
     id !== 'autofill@authpass.app') process.exit(64);
 const { port, token } = JSON.parse(readFileSync(join(import.meta.dirname, 'endpoint.json')));
 let buffer = Buffer.alloc(0);

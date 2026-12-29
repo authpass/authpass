@@ -26,6 +26,19 @@ test('the preview has no standing website access or testing code', t => {
   assert.deepEqual(manifest.background, { scripts: ['background.js'] });
 });
 
+test('Firefox recognizes exact form markers even with an empty autocomplete property', () => {
+  const token = runInNewContext(read('content.js') + '\nfirefoxAutocomplete');
+  const field = (attribute, autocomplete = '') => ({ autocomplete,
+    getAttribute(name) { assert.equal(name, 'autocomplete'); return attribute; } });
+  for (const marker of ['username', 'new-password', 'current-password', 'one-time-code']) {
+    assert.equal(token(field(' ' + marker.toUpperCase() + ' ')), marker);
+  }
+  for (const marker of [null, 'off', 'username one-time-code', 'not-username', 'name']) {
+    assert.equal(token(field(marker)), '');
+  }
+  assert.equal(token(field('section-login username', 'section-login username')), 'section-login username');
+});
+
 // Exercise missing metadata that the real browser won't let a page forge.
 function fixture() {
   const event = () => ({ addListener(handler) { this.fire = handler; } });

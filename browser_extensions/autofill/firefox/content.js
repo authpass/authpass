@@ -1,6 +1,9 @@
 function firefoxAutocomplete(field) {
   const marker = field.getAttribute('autocomplete')?.trim().toLowerCase();
-  return marker === 'one-time-code' ? marker : field.autocomplete;
+  // Some Firefox builds expose an empty property even for a single
+  // recognized token. Accept only the explicit, unambiguous markers.
+  return ['username', 'new-password', 'current-password', 'one-time-code'].includes(marker)
+    ? marker : field.autocomplete;
 }
 
 // Isolated world, loaded only into the clicked top document. A pagehide

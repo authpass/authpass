@@ -1,6 +1,5 @@
-// macOS only. Launch a new headless Firefox, never attach to a user's session.
-// Marionette's browser context redirects native host lookup into this run's
-// private directory before installing the temporary add-on.
+// Always launch a new Firefox with a disposable profile. Windows uses a
+// temporary registration on the dedicated AuthPassTest desktop only.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomUUID, randomBytes, createCipheriv, hkdfSync } from 'node:crypto';
@@ -12,9 +11,17 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { assemble } from './package.mjs';
 import { withSample } from '../../../authpass/_tools/chrome_fill/sample.mjs';
 
-const [firefox, scratch] = process.argv.slice(2);
-if (!firefox || !scratch || process.platform !== 'darwin') throw Error('Usage: node check.mjs FIREFOX SCRATCH');
-const dir = mkdtempSync(resolve(scratch, 'firefox-'));
+const [firefox, scratch, evidence] = process.argv.slice(2);
+const windows = process.platform === 'win32';
+const linux = process.platform === 'linux';
+if (!firefox || !scratch || (!windows && !linux && process.platform !== 'darwin')) {
+  throw Error('Usage: node check.mjs FIREFOX SCRATCH [EVIDENCE]');
+}
+if (windows && (process.env.USERNAME !== 'AuthPassTest' || !process.env.AUTHPASS_FIREFOX_FIXTURE)) {
+  throw Error('Use the disposable Windows scenario');
+}
+const dir = windows ? resolve(scratch, 'firefox-test') : mkdtempSync(resolve(scratch, 'firefox-'));
+if (windows) mkdirSync(dir);
 const profile = join(dir, 'profile');
 const extension = join(dir, 'extension');
 const id = 'autofill@authpass.app';
@@ -68,6 +75,7 @@ async function answer(request) {
   if (data.step === 'status') return seal({ paired, locked: false, codes: true, newLogin: true });
   assert(data.origin === origin && !data.above);
   actions.push(data.step);
+  console.log('Verified request', data.step);
   if (delay) await delay.promise;
   if (data.step === 'code') return seal({ code: '123456' });
   if (data.step === 'username') return seal({ username: 'sample' });
@@ -131,6 +139,12 @@ async function session(pipe) {
 }
 
 function buildHost() {
+  if (windows) return process.env.AUTHPASS_FIREFOX_FIXTURE;
+  if (linux) {
+    const path = join(dir, 'native-fixture');
+    writeFileSync(path, '#!' + process.execPath + '\nimport("./fixture.mjs");\n', { mode: 0o700 });
+    return path;
+  }
   const tools = join(import.meta.dirname, '../../../authpass/_tools/s1');
   const target = ['-target', 'arm64-apple-macosx15.0'];
   const compile = (file, object, ...flags) => execFileSync('clang',
@@ -158,9 +172,10 @@ async function check(_, resolver) {
   writeFileSync(join(dir, 'endpoint.json'), JSON.stringify({ token, port: host.address().port }));
   const path = buildHost();
   writeFileSync(join(dir, 'fixture.mjs'), readFileSync(join(import.meta.dirname, 'fixture.mjs')));
-  mkdirSync(join(dir, 'NativeMessagingHosts'));
+  const folder = join(dir, linux ? 'native-messaging-hosts' : 'NativeMessagingHosts');
+  mkdirSync(folder);
   const manifest = { name: 'app.authpass.demo', description: 'Synthetic fixture', type: 'stdio', path, allowed_extensions: [id] };
-  writeFileSync(join(dir, 'NativeMessagingHosts/app.authpass.demo.json'), JSON.stringify(manifest));
+  writeFileSync(join(folder, 'app.authpass.demo.json'), JSON.stringify(manifest));
 
   const child = spawn(firefox, ['-headless', '-no-remote', '-profile', profile,
     '--marionette', '--remote-allow-system-access', 'about:blank'], {
@@ -180,11 +195,17 @@ async function check(_, resolver) {
     pipe.setTimeout(20000, () => pipe.destroy());
     const send = await session(pipe);
     const evaluate = async (script, ...args) => (await send('WebDriver:ExecuteScript', { script, args })).value;
+    async function screenshot(name) {
+      if (!evidence) return;
+      const { value } = await send('WebDriver:TakeScreenshot', { full: true });
+      writeFileSync(join(evidence, name + '.png'), Buffer.from(value, 'base64'), { flag: 'wx' });
+    }
     const info = await send('WebDriver:NewSession', { acceptInsecureCerts: true });
     assert(info.capabilities.acceptInsecureCerts);
     console.log('Firefox', info.capabilities.browserVersion);
-    await send('Marionette:SetContext', { value: 'chrome' });
-    await evaluate(`
+    if (!windows) {
+      await send('Marionette:SetContext', { value: 'chrome' });
+      await evaluate(`
       for (const key of ['XREUserNativeManifests', 'XRESysNativeManifests']) {
         const folder = Cc['@mozilla.org/file/local;1'].createInstance(Ci.nsIFile);
         folder.initWithPath(arguments[0]);
@@ -192,7 +213,8 @@ async function check(_, resolver) {
         Services.dirsvc.set(key, folder);
         if (!Services.dirsvc.get(key, Ci.nsIFile).equals(folder)) throw Error('Native directory mismatch');
       }`, dir);
-    await send('Marionette:SetContext', { value: 'content' });
+      await send('Marionette:SetContext', { value: 'content' });
+    }
     assert.equal((await send('Addon:Install', { path: extension, temporary: true })).value, id);
     await until('compare button', () => evaluate('return document.querySelector("#pair")?.disabled === false'));
     await evaluate('document.querySelector("#pair").click()');
@@ -201,11 +223,15 @@ async function check(_, resolver) {
     approved = true;
     await until('pairing receipt', () => evaluate('return document.querySelector("#state").dataset.state === "connected"'));
     console.log('Verified pairing, code and signed storage receipt');
+    await screenshot('connected');
     const [setup] = await send('WebDriver:GetWindowHandles');
     const { handle } = await send('WebDriver:NewWindow', { type: 'tab' });
     await send('WebDriver:SwitchToWindow', { handle });
     async function click(path) {
       await send('WebDriver:Navigate', { url: origin + path });
+      await evaluate('return document.fonts.ready.then(() => true)');
+      if (path === '/') console.log('Initial inputs', await evaluate(`return [...document.querySelectorAll('input')]
+        .map(f => [f.type, f.autocomplete, !f.value, f.checkVisibility()])`));
       await send('Marionette:SetContext', { value: 'chrome' });
       await evaluate(`CustomizableUI.addWidgetToArea("autofill_authpass_app-browser-action", "nav-bar")`);
       const button = await send('WebDriver:FindElement', {
@@ -219,9 +245,15 @@ async function check(_, resolver) {
       ['/username', 'username', ['sample']], ['/password', 'password', ['synthetic-only']],
       ['/code', 'code', ['123456']], ['/autofill-test-sign-up.html', 'new-login', ['sample', 'synthetic-only', 'synthetic-only']]]) {
       await click(path);
-      await until(step, () => evaluate(`return [...document.querySelectorAll('input:not([type=hidden])')]
-        .map(it => it.value).join('|') === arguments[0].join('|')`, expected));
+      try {
+        await until(step, () => evaluate(`return [...document.querySelectorAll('input:not([type=hidden])')]
+          .map(it => it.value).join('|') === arguments[0].join('|')`, expected));
+      } catch (error) {
+        console.log('Document state', await evaluate('return [document.visibilityState, document.readyState]'));
+        throw error;
+      }
       assert.equal(actions.at(-1), step);
+      if (step === 'both') await screenshot('login');
       console.log('Verified', step);
     }
     await click('/digits');
@@ -272,5 +304,5 @@ try {
   await withSample(dir, true, check);
 } finally {
   host.close();
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
 }

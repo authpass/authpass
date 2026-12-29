@@ -16,7 +16,7 @@ function comparison() {
   return page.slice(start, end);
 }
 
-// Firefox 162 exposes an empty autocomplete property for one-time-code.
+// Firefox 162 can expose an empty autocomplete property for form markers.
 // Change only the token reader in the Firefox copy. Keep the shared form
 // checks, including the second inspection just before writing.
 function fields() {
