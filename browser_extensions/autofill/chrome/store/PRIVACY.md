@@ -36,8 +36,9 @@ and the types of fields to AuthPass on the same computer. After you choose
 an account, the app returns only the requested login fields. The extension
 puts those details in the form. Like any filled fields, they are visible to
 the page and to anyone with access to it. The extension never submits the form.
-If you installed the extension by hand instead of from the Chrome Web Store,
-it also tells the app its version, so the app can say when it is out of date.
+From version 0.8.1, the extension includes its version in fill and passkey
+requests when the desktop app supports it. Copies installed by hand also
+tell the app their version so it can remind you to update.
 
 From version 0.7.0, the extension can also fill the current one-time code
 for a page that asks for one. You choose the entry in AuthPass in the same
@@ -91,8 +92,15 @@ choose it. It saves the page’s origin, and for a new login the username and
 password you see there, in your own database. If you keep that database in cloud
 storage, they sync there with it.
 
-The extension does not keep a password database, send data to AuthPass
-servers, use analytics, or share or sell your information to third parties.
+## Usage statistics in the desktop app
+
+The extension keeps no password database and sends no analytics directly.
+If **Share usage statistics** is on in the desktop app, the app reports
+Chrome pairing state and the outcomes of fill, save and passkey requests
+to AuthPass's Matomo server. Those outcomes include the extension version
+when known. Reports exclude sites, usernames, passwords, codes and passkey
+data. You can turn reporting off in **Settings → Security and privacy**.
+See the [app privacy policy](https://authpass.app/legal/privacy-policy/).
 
 ## Limited use
 

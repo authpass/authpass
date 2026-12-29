@@ -302,12 +302,62 @@ void main() {
     analytics.trackIntegration(
       IntegrationAction.chromeFill,
       IntegrationResult.submitted,
+      chromeVersion: '0.8.1',
     );
     await ready;
     await analytics.setEnabled(true);
     analytics.events.trackOpenFile();
     await pumpEventQueue();
     expect(hits.single.bodyFields['e_a'], 'openFile');
+    expect(hits.single.bodyFields, isNot(contains('dimension13')));
+  });
+
+  test('the extension version belongs only to its Chrome action', () async {
+    final analytics = create();
+    final ready = analytics.start(AppData());
+    analytics.trackIntegration(
+      IntegrationAction.chromeFill,
+      IntegrationResult.submitted,
+      chromeVersion: '0.8.1',
+    );
+    await ready;
+    analytics.trackSetting(UsageSetting.chromePaired, true);
+    for (final action in [
+      IntegrationAction.chromeCode,
+      IntegrationAction.chromeSave,
+      IntegrationAction.chromePasskeyCreate,
+      IntegrationAction.chromePasskeySign,
+      IntegrationAction.passwordFill,
+    ]) {
+      analytics.trackIntegration(
+        action,
+        IntegrationResult.failed,
+        chromeVersion: '1.2.34',
+      );
+    }
+    for (final version in [null, 'private', '0.8.1\n', '123456.1.1']) {
+      analytics.trackIntegration(
+        IntegrationAction.chromeFill,
+        IntegrationResult.cancelled,
+        chromeVersion: version,
+      );
+    }
+    await pumpEventQueue();
+    expect(
+      hits.map((hit) => (hit.bodyFields['e_a'], hit.bodyFields['dimension13'])),
+      [
+        ('launch', null),
+        ('chromeFill', '0.8.1'),
+        ('chromePaired', null),
+        ('chromeCode', '1.2.34'),
+        ('chromeSave', '1.2.34'),
+        ('chromePasskeyCreate', '1.2.34'),
+        ('chromePasskeySign', '1.2.34'),
+        ('passwordFill', null),
+        ...List.filled(4, ('chromeFill', 'unknown')),
+      ],
+    );
+    expect(hits.map((hit) => hit.body).join(), isNot(contains('private')));
   });
 
   test(
