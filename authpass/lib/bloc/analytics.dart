@@ -130,6 +130,14 @@ class AnalyticsPreference {
   @NonNls
   Future<String?> visitorId({bool create = false}) async {
     if (!await isEnabled()) {
+      if (create) {
+        // Finish an opt-out interrupted after the marker was written.
+        try {
+          await _forgetVisitor(onlyIfDisabled: true);
+        } on FileSystemException {
+          // Stay disabled and retry at the next startup.
+        }
+      }
       return null;
     }
     final folder = await _folder;
@@ -163,7 +171,7 @@ class AnalyticsPreference {
       }
       id = String.fromCharCodes(await file.readAsBytes());
       if (!await isEnabled()) {
-        await _forgetVisitor();
+        await _forgetVisitor(onlyIfDisabled: true);
         return null;
       }
     }
@@ -171,8 +179,12 @@ class AnalyticsPreference {
   }
 
   @NonNls
-  Future<void> _forgetVisitor() async {
+  Future<void> _forgetVisitor({bool onlyIfDisabled = false}) async {
     final current = Directory(p.join((await _folder).path, 'current'));
+    // Another engine might have re-enabled while the platform found the folder.
+    if (onlyIfDisabled && await isEnabled()) {
+      return;
+    }
     try {
       await File(p.join(current.path, 'id')).delete();
       await current.delete();
@@ -185,7 +197,7 @@ class AnalyticsPreference {
     final marker = await _marker;
     if (!enabled) {
       await marker.create(recursive: true);
-      await _forgetVisitor();
+      await _forgetVisitor(onlyIfDisabled: true);
       return;
     }
     if (await visitorId() != null) {
@@ -336,7 +348,7 @@ class Analytics {
   }
 
   @NonNls
-  void _setVisitor(String? visitor) {
+  void _setVisitor(String? visitor, {bool optingOut = false}) {
     _client?.close();
     _client = null;
     if (visitor != null) {
@@ -347,14 +359,14 @@ class Analytics {
       _base.remove('_id');
     }
     enabled.value = visitor != null;
-    unawaited(collectAutofillOutcomes());
+    unawaited(collectAutofillOutcomes(optingOut: optingOut));
   }
 
   Future<void> setEnabled(bool value) async {
     if (enabled.value == null) {
       return;
     }
-    _setVisitor(null);
+    _setVisitor(null, optingOut: !value);
     await _preference.save(value);
     if (value) {
       await _enableIfAllowed();
@@ -467,7 +479,7 @@ class Analytics {
   /// Drain aggregate counters once on launch/resume. Disabling reporting
   /// removes the shared file, including any pending counts.
   @NonNls
-  Future<void> collectAutofillOutcomes() async {
+  Future<void> collectAutofillOutcomes({bool optingOut = false}) async {
     final collect = _collect;
     final client = _client;
     final android = _android;
@@ -477,6 +489,16 @@ class Analytics {
     try {
       if (client != null && !await _canReport(client)) {
         return;
+      }
+      if (client == null && !optingOut) {
+        // A disabled picker can outlive an off/on cycle in the launcher.
+        // It must neither drain nor delete the new visitor's counters.
+        final current = await _preference.visitorId().catchError(
+          (Object _) => null,
+        );
+        if (current != null || _client != null) {
+          return;
+        }
       }
       final totals = collect != null
           ? await collect(client != null)

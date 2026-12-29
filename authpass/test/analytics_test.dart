@@ -455,6 +455,22 @@ void main() {
     },
   );
 
+  test('disabled startup finishes an interrupted visitor deletion', () async {
+    final directory = await Directory.systemTemp.createTemp('visitor-');
+    addTearDown(() => directory.delete(recursive: true));
+    final marker = File('${directory.path}/analytics-disabled');
+    final store = AnalyticsPreference(marker: marker);
+    expect(await store.visitorId(create: true), isNotNull);
+    await marker.create();
+    await create(store: AnalyticsPreference(marker: marker)).start(AppData());
+    expect(
+      File('${directory.path}/analytics/current/id').existsSync(),
+      isFalse,
+    );
+    expect(marker.existsSync(), isTrue);
+    expect(hits, isEmpty);
+  });
+
   test('a corrupt ID stays local and explicit re-enable replaces it', () async {
     final directory = await Directory.systemTemp.createTemp('visitor-');
     addTearDown(() => directory.delete(recursive: true));
@@ -632,6 +648,46 @@ void main() {
     },
   );
 
+  for (final resumeWhileOff in [false, true]) {
+    test(
+      'a stale picker leaves new counters alone (resumed while off: $resumeWhileOff)',
+      () async {
+        const channel = MethodChannel('app.authpass/misc');
+        final messenger = TestWidgetsFlutterBinding.ensureInitialized()
+            .defaultBinaryMessenger;
+        final calls = <MethodCall>[];
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          return null;
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+        final app = create(android: channel);
+        final picker = create(android: channel);
+        await app.start(AppData());
+        await picker.start(AppData());
+        await pumpEventQueue();
+        await app.setEnabled(false);
+        if (resumeWhileOff) {
+          await picker.collectAutofillOutcomes();
+          await pumpEventQueue();
+        }
+        await app.setEnabled(true);
+        await pumpEventQueue();
+        expect(calls.last.arguments, {'build': 2385, 'enabled': true});
+        calls.clear();
+        hits.clear();
+        picker.events.trackSave();
+        await pumpEventQueue();
+        await picker.collectAutofillOutcomes();
+        picker.trackAutofillOutcome(AutofillOutcome.submitted);
+        await pumpEventQueue();
+        expect(picker.enabled.value, isFalse);
+        expect(hits, isEmpty);
+        expect(calls, isEmpty);
+      },
+    );
+  }
+
   test('a stale picker checks opt-out even without a resume', () async {
     const channel = MethodChannel('app.authpass/misc');
     final messenger =
@@ -684,6 +740,8 @@ void main() {
     final resume = a.collectAutofillOutcomes();
     gate.completeError(const FileSystemException('unreadable'));
     await resume;
+    // The disabled collector rechecks the shared visitor before clearing.
+    await pumpEventQueue();
     expect(calls, [true, false]);
     expect(a.enabled.value, isFalse);
     expect(hits.single.bodyFields['e_a'], 'launch');
