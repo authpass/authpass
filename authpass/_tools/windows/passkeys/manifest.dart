@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:xml/xml.dart';
+
 /// Has to be the same as `kProvider` in windows/runner/passkey_provider.h.
 const passkeyProviderClass = 'bf919d9e-6a6e-4c78-b68e-d9d0f364744a';
 
@@ -30,8 +32,70 @@ String addPasskeyProvider(String manifest) {
         ''');
 }
 
+/// Browsers outside the package must be able to read this one registration.
+/// Leave the pairing data and all file writes virtualized.
+String addBrowserRegistration(String manifest) {
+  const namespace =
+      'http://schemas.microsoft.com/appx/manifest/virtualization/windows10';
+  const host =
+      r'HKEY_CURRENT_USER\Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo';
+  final document = XmlDocument.parse(manifest);
+  final package = document.rootElement;
+  final properties = package.findElements('Properties');
+  final capabilities = package.findElements('Capabilities');
+  final applications = package.findElements('Applications');
+  final ignored = package.getAttribute('IgnorableNamespaces');
+  if (package.name.local != 'Package' ||
+      properties.length != 1 ||
+      capabilities.length != 1 ||
+      applications.length != 1 ||
+      applications.single.findElements('Application').length != 1 ||
+      ignored == null ||
+      package.getAttribute('xmlns:rescap') == null ||
+      manifest.contains('RegistryWriteVirtualization') ||
+      manifest.contains('unvirtualizedResources') ||
+      manifest.contains('xmlns:virtualization=')) {
+    throw const FormatException('Unexpected MSIX virtualization settings');
+  }
+  package.setAttribute('xmlns:virtualization', namespace);
+  package.setAttribute('IgnorableNamespaces', '$ignored virtualization');
+  properties.single.children.add(
+    XmlDocument.parse('''
+      <virtualization:RegistryWriteVirtualization>
+        <virtualization:ExcludedKeys>
+          <virtualization:ExcludedKey>$host</virtualization:ExcludedKey>
+        </virtualization:ExcludedKeys>
+      </virtualization:RegistryWriteVirtualization>''').rootElement.copy(),
+  );
+  capabilities.single.children.add(
+    XmlDocument.parse(
+      '<rescap:Capability Name="unvirtualizedResources" />',
+    ).rootElement.copy(),
+  );
+  // Windows can deny CreateProcess from outside the package for an
+  // undeclared EXE. Give the bridge its own hidden entry, without copying
+  // the vault file association or passkey COM server.
+  final app = applications.single.findElements('Application').single;
+  final visuals = app.childElements.where(
+    (element) => element.name.qualified == 'uap:VisualElements',
+  );
+  if (app.getAttribute('Executable') != 'authpass.exe' || visuals.length != 1) {
+    throw const FormatException('Unexpected AuthPass application');
+  }
+  final helper = XmlDocument.parse(
+    '<Application Id="browser" Executable="authpass-bridge.exe" '
+    'EntryPoint="Windows.FullTrustApplication" />',
+  ).rootElement.copy();
+  helper.children.add(
+    visuals.single.copy()..setAttribute('AppListEntry', 'none'),
+  );
+  applications.single.children.add(helper);
+  return document.toXmlString();
+}
+
 void main(List<String> args) {
   final file = File(args.single);
-  file.writeAsStringSync(addPasskeyProvider(file.readAsStringSync()));
-  stdout.writeln('Added the passkey provider to ${file.path}');
+  final manifest = addPasskeyProvider(file.readAsStringSync());
+  file.writeAsStringSync(addBrowserRegistration(manifest));
+  stdout.writeln('Added passkeys and browser registration to ${file.path}');
 }
