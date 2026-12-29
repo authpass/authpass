@@ -25,6 +25,13 @@ final registerHost = library
     .lookupFunction<Int32 Function(Int32), int Function(int)>(
       'registerHost', // NON-NLS
     ); // NON-NLS
+final firefoxHostStatus = library.lookupFunction<_Query, _Int>(
+  'firefoxHostStatus', // NON-NLS
+);
+final registerFirefoxHost = library
+    .lookupFunction<Int32 Function(Int32), int Function(int)>(
+      'registerFirefoxHost', // NON-NLS
+    );
 final sessionEpoch = library.lookupFunction<_Query, _Int>(
   'sessionEpoch', // NON-NLS
 );

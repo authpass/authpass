@@ -16,6 +16,8 @@
 namespace {
 // The same as Frame.limit in the app. Passkeys need more than logins.
 constexpr DWORD kMax = 16 * 1024 + 4;
+constexpr auto kFirefoxFile = L"app.authpass.demo.firefox.json";
+constexpr auto kFirefoxBridge = L"authpass-firefox.exe";
 
 std::wstring sibling(const wchar_t* name) {
   wchar_t path[MAX_PATH];
@@ -130,14 +132,16 @@ bool missing(const std::wstring& path) {
   return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
 }
 
-bool stale(HKEY key, const std::wstring& old) {
+bool stale(HKEY key, const std::wstring& old, bool firefox) {
   std::wstring recorded;
   if (!readPath(key, owner, recorded) || recorded != old ||
       old.size() < 4 || old.substr(1, 2) != L":\\" ||
-      old.substr(old.rfind(L'\\') + 1) != L"app.authpass.demo.json") return false;
+      old.substr(old.rfind(L'\\') + 1) !=
+          (firefox ? kFirefoxFile : L"app.authpass.demo.json")) return false;
   const UINT drive = GetDriveTypeW(old.substr(0, 3).c_str());
   if (drive != DRIVE_FIXED && drive != DRIVE_REMOVABLE) return false;
-  return missing(old) && missing(old.substr(0, old.rfind(L'\\') + 1) + L"authpass-bridge.exe");
+  return missing(old) && missing(old.substr(0, old.rfind(L'\\') + 1) +
+                                (firefox ? kFirefoxBridge : L"authpass-bridge.exe"));
 }
 
 bool writeHost(HKEY key, const std::wstring& file) {
@@ -153,7 +157,7 @@ bool writeHost(HKEY key, const std::wstring& file) {
 #endif
 }
 
-int updateHost(HKEY key, const std::wstring& file, int operation) {
+int updateHost(HKEY key, const std::wstring& file, int operation, bool firefox) {
   std::wstring previous;
   if (!readPath(key, nullptr, previous)) return 0;
   if (operation == 1) {
@@ -167,7 +171,7 @@ int updateHost(HKEY key, const std::wstring& file, int operation) {
   }
   if (!previous.empty() && previous != file) {
     // Recheck the marker and both files after the user confirms repair.
-    if (!stale(key, previous)) return 0;
+    if (!stale(key, previous, firefox)) return 0;
     if (operation != 2) return 2;
   } else if (operation == 2) {
     return 0;
@@ -175,6 +179,7 @@ int updateHost(HKEY key, const std::wstring& file, int operation) {
   return writeHost(key, file) ? 1 : 0;
 }
 constexpr auto kHostKey = LR"(Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo)";
+constexpr auto kMozillaKey = LR"(Software\Mozilla\NativeMessagingHosts\app.authpass.demo)";
 }  // namespace
 
 #ifdef AUTHPASS_MSIX
@@ -208,13 +213,15 @@ API int prepareStore() {
 }
 #endif
 
+namespace {
 // Read only. 1 is this copy, 2 a stale copy that registerHost can repair,
 // 3 no registration. 0 covers errors and an intact second installation.
-API int hostStatus() {
-  const auto file = sibling(L"app.authpass.demo.json");
+int statusOfHost(bool firefox) {
+  const auto file = sibling(firefox ? kFirefoxFile : L"app.authpass.demo.json");
   if (file.empty()) return 0;
   HKEY key{};
-  const auto status = RegOpenKeyExW(HKEY_CURRENT_USER, kHostKey, 0, KEY_QUERY_VALUE, &key);
+  const auto status = RegOpenKeyExW(HKEY_CURRENT_USER, firefox ? kMozillaKey : kHostKey,
+                                    0, KEY_QUERY_VALUE, &key);
   if (status == ERROR_FILE_NOT_FOUND) return 3;
   if (status != ERROR_SUCCESS) return 0;
   std::wstring previous;
@@ -224,7 +231,7 @@ API int hostStatus() {
       result = 3;
     } else if (previous == file) {
       result = 1;
-    } else if (stale(key, previous)) {
+    } else if (stale(key, previous, firefox)) {
       result = 2;
     }
   }
@@ -233,30 +240,41 @@ API int hostStatus() {
 }
 
 // 0 registers, 1 removes only this copy, 2 confirms a stale registration.
-API int registerHost(int operation) {
+int changeHost(int operation, bool firefox) {
   if (operation < 0 || operation > 2) return 0;
   const bool remove = operation == 1;
-  const auto file = sibling(L"app.authpass.demo.json");
+  const auto file = sibling(firefox ? kFirefoxFile : L"app.authpass.demo.json");
+  const auto bridge = sibling(firefox ? kFirefoxBridge : L"authpass-bridge.exe");
+  const auto path = firefox ? kMozillaKey : kHostKey;
   if (file.empty() || (!remove &&
       (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES ||
-       GetFileAttributesW(sibling(L"authpass-bridge.exe").c_str()) == INVALID_FILE_ATTRIBUTES))) {
+       GetFileAttributesW(bridge.c_str()) == INVALID_FILE_ATTRIBUTES))) {
     return 0;
   }
   HKEY key{};
   DWORD disposition{};
   constexpr REGSAM access = KEY_QUERY_VALUE | KEY_SET_VALUE;
   if (remove) {
-    auto status = RegOpenKeyExW(HKEY_CURRENT_USER, kHostKey, 0, access, &key);
+    auto status = RegOpenKeyExW(HKEY_CURRENT_USER, path, 0, access, &key);
     if (status == ERROR_FILE_NOT_FOUND) return 1;
     if (status != ERROR_SUCCESS) return 0;
-  } else if (RegCreateKeyExW(HKEY_CURRENT_USER, kHostKey, 0, nullptr, 0, access,
+  } else if (RegCreateKeyExW(HKEY_CURRENT_USER, path, 0, nullptr, 0, access,
                              nullptr, &key, &disposition) != ERROR_SUCCESS) {
     return 0;
   }
-  const int result = updateHost(key, file, operation);
+  const int result = updateHost(key, file, operation, firefox);
   RegCloseKey(key);
   return result;
 }
+
+}  // namespace
+
+API int hostStatus() { return statusOfHost(false); }
+API int registerHost(int operation) { return changeHost(operation, false); }
+#ifdef AUTHPASS_FIREFOX
+API int firefoxHostStatus() { return statusOfHost(true); }
+API int registerFirefoxHost(int operation) { return changeHost(operation, true); }
+#endif
 
 API HANDLE listenPipe(int first) {
   static const auto name = pipeName();
@@ -271,8 +289,11 @@ API HANDLE listenPipe(int first) {
 
 API int trustedClient(HANDLE pipe) {
   ULONG pid;
-  return GetNamedPipeClientProcessId(pipe, &pid) &&
-      matches(pid, sibling(L"authpass-bridge.exe"));
+  if (!GetNamedPipeClientProcessId(pipe, &pid)) return 0;
+#ifdef AUTHPASS_FIREFOX
+  if (matches(pid, sibling(kFirefoxBridge))) return 2;
+#endif
+  return matches(pid, sibling(L"authpass-bridge.exe")) ? 1 : 0;
 }
 
 API int acceptPipe(HANDLE pipe) {
@@ -325,10 +346,14 @@ DWORD parentId(DWORD pid) {
 // Only system-wide stable installs. Never search PATH or accept a browser
 // by filename alone. Keep in sync with DesktopBrowser.windowsExecutable.
 bool trustedBrowser(DWORD pid) {
+#ifdef AUTHPASS_FIREFOX
+  return matches(pid, LR"(C:\Program Files\Mozilla Firefox\firefox.exe)", true);
+#else
   return matches(pid, kChrome, true) ||
       matches(pid, LR"(C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe)", true) ||
       matches(pid, LR"(C:\Program Files\Microsoft\Edge\Application\msedge.exe)", true) ||
       matches(pid, LR"(C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe)", true);
+#endif
 }
 
 // The browser owns both named pipe servers even when its launch policy uses
@@ -445,6 +470,11 @@ DWORD readFrame(HANDLE from, BYTE* bytes, DWORD timeout, HANDLE watch = nullptr)
 }  // namespace
 
 int wmain(int argc, wchar_t** argv) {
+#ifdef AUTHPASS_FIREFOX
+  const auto manifest = sibling(kFirefoxFile);
+  if (argc != 3 || manifest.empty() || manifest != argv[1] ||
+      wcscmp(argv[2], L"autofill@authpass.app")) return 64;
+#else
   if ((argc != 2 && argc != 3) || wcscmp(argv[1], kOrigin)) return 64;
   if (argc == 3) {
     std::wstring arg(argv[2]);
@@ -452,6 +482,7 @@ int wmain(int argc, wchar_t** argv) {
     if (arg.rfind(prefix, 0) != 0 || arg.size() == prefix.size() ||
         arg.find_first_not_of(L"0123456789", prefix.size()) != std::wstring::npos) return 64;
   }
+#endif
   HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
   HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
   if (!browserPipes(input, output)) return 77;

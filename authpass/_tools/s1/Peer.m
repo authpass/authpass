@@ -77,14 +77,22 @@ bool s1CheckRunner(int fd) {
 }
 
 #ifndef S1_PING_ONLY
-bool s1CheckChrome(pid_t parent) {
+bool s1CheckBrowser(pid_t parent, bool firefox) {
     // Only the direct, live parent. Recheck after lookup to reject reparenting.
     NSString *rule = @"anchor apple generic "
         "and certificate 1[field.1.2.840.113635.100.6.2.6] "
-        "and certificate leaf[field.1.2.840.113635.100.6.1.13] "
-        "and ((identifier \"com.google.Chrome\" and certificate leaf[subject.OU] = \"EQHXZ8M8AV\") "
+        "and certificate leaf[field.1.2.840.113635.100.6.1.13] and ";
+    NSString *browser = @"((identifier \"com.google.Chrome\" and certificate leaf[subject.OU] = \"EQHXZ8M8AV\") "
         "or (identifier \"com.microsoft.edgemac\" and certificate leaf[subject.OU] = \"UBF8T346G9\") "
         "or (identifier \"com.brave.Browser\" and certificate leaf[subject.OU] = \"KL8N8XSYF4\"))";
+    if (firefox) {
+#ifdef S1_FIREFOX_PREVIEW
+        browser = @"(identifier \"org.mozilla.firefox\" and certificate leaf[subject.OU] = \"43AQ936H96\")";
+#else
+        return false;
+#endif
+    }
+    rule = [rule stringByAppendingString:browser];
     return parent > 1 && getppid() == parent &&
         checkCode(@{(__bridge NSString *)kSecGuestAttributePid: @(parent)}, @"browser", rule, nil) &&
         getppid() == parent;

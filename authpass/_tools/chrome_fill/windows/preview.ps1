@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory)][string]$Work,
     [string]$SmokeOutput,
-    [switch]$BuildOnly
+    [switch]$BuildOnly,
+    [switch]$FirefoxPreview
 )
 $ErrorActionPreference = 'Stop'
 $source = (Resolve-Path "$PSScriptRoot\..\..\..\..").Path
@@ -11,15 +12,22 @@ if (!$SmokeOutput) {
 } elseif ($env:USERNAME -ne 'AuthPassTest') {
     throw 'Simulated authentication requires the isolated test account'
 }
-$chrome = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
-$sig = Get-AuthenticodeSignature $chrome
-if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notlike '*CN=Google LLC,*') {
-    throw 'Expected machine-installed Google Chrome Stable'
+if ($FirefoxPreview) {
+    $sig = Get-AuthenticodeSignature 'C:\Program Files\Mozilla Firefox\firefox.exe'
+    if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notlike '*CN=Mozilla Corporation,*') {
+        throw 'Expected machine-installed Firefox Stable'
+    }
+} else {
+    $chrome = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+    $sig = Get-AuthenticodeSignature $chrome
+    if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notlike '*CN=Google LLC,*') {
+        throw 'Expected machine-installed Google Chrome Stable'
+    }
 }
 $node = if ($SmokeOutput) { "$work\node.exe" } else { (Get-Command node.exe).Source }
 $mode = if ($SmokeOutput) { '--chooser-smoke' } else { '--chooser' }
 $simulate = if ($SmokeOutput) { 'true' } else { 'false' }
-Write-Host 'Building Windows Chrome preview'
+Write-Host 'Building Windows browser preview'
 Set-Location "$source\authpass"
 $assets = "$work\Resources"
 New-Item -ItemType Directory $assets | Out-Null
@@ -31,7 +39,8 @@ if ($define -notmatch '^DEMO_FILES=[A-Za-z0-9+/]{43}=:[A-Za-z0-9+/]{43}=$') { th
 # separately so even an interrupted build cannot replace that app.
 $development = 'build\windows\x64\runner\Debug\data\flutter_assets\kernel_blob.bin'
 if ($SmokeOutput) { $before = (Get-FileHash $development).Hash }
-flutter.bat build windows --profile --no-pub --dart-define=AUTHPASS_PORTABLE=true --dart-define=AUTHPASS_WIN_AUTOUPDATE=false --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST=$simulate --dart-define=$define -t lib/env/development.dart > "$work\chooser.log"
+$preview = $FirefoxPreview.IsPresent.ToString().ToLowerInvariant()
+flutter.bat build windows --profile --no-pub --dart-define=AUTHPASS_PORTABLE=true --dart-define=AUTHPASS_WIN_AUTOUPDATE=false --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST=$simulate --dart-define=AUTHPASS_FIREFOX_PREVIEW=$preview --dart-define=$define -t lib/env/development.dart > "$work\chooser.log"
 if ($LASTEXITCODE) {
     Get-Content "$work\chooser.log" -Tail 18
     throw 'Chooser build failed'
@@ -47,10 +56,20 @@ if ($LASTEXITCODE -or !($origin -cmatch '^chrome-extension://([a-p]{32})/$')) {
 }
 $id = $Matches[1]
 
-& "$PSScriptRoot\build_host.ps1" -Build $build -PreviewOrigin $origin
+& "$PSScriptRoot\build_host.ps1" -Build $build -PreviewOrigin $origin -FirefoxPreview:$FirefoxPreview
 Set-Location $work
 $name = 'app.authpass.demo'
 $manifest = "$build\$name.json"
+if ($FirefoxPreview) {
+    if ($SmokeOutput) {
+        & "$source\browser_extensions\autofill\firefox\desktop.ps1" -Build $build -Work $work -OutputDir $SmokeOutput
+    } else {
+        & $node "$source\browser_extensions\autofill\firefox\package.mjs" "$work\portable\firefox"
+        if ($LASTEXITCODE) { throw 'Firefox package failed' }
+        if (!$BuildOnly) { Start-Process "$build\authpass.exe" -WorkingDirectory $build }
+    }
+    return
+}
 
 if (!$SmokeOutput) {
     $kit = "$work\portable"
