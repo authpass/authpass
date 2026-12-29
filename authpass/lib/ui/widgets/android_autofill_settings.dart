@@ -1,10 +1,12 @@
 import 'package:authpass/autofill/android_passkey_switch.dart';
 import 'package:authpass/autofill/android_popup.dart';
+import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:autofill_service/autofill_service.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 /// Android and Chrome have independent switches. Refresh both on return from
 /// Settings, even if Android reports cancellation or Chrome reports nothing.
@@ -80,6 +82,13 @@ class _AndroidAutofillSettingsState extends State<AndroidAutofillSettings> {
     }
     if (!mounted || revision != _revision) {
       return;
+    }
+    if (AndroidPopupSession.isLauncher) {
+      context.read<Analytics?>()
+        ?..trackSetting(UsageSetting.inlineSuggestions, inline)
+        ..trackSetting(UsageSetting.previews, previews)
+        ..trackSetting(UsageSetting.offerSave, offerSave ?? false)
+        ..trackSetting(UsageSetting.passkeyProvider, passkeys);
     }
     setState(() {
       _checking = false;

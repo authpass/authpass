@@ -6,6 +6,12 @@ import Foundation
 struct AutofillOutcomes {
   enum Outcome: String, CaseIterable {
     case submitted, cancelled, unavailable, noMatch, failed
+    case password = "passwordFill.submitted"
+    case assertion = "passkeySign.submitted"
+    case registration = "passkeyCreate.submitted"
+    case registrationCancelled = "passkeyCreate.cancelled"
+    case registrationUnavailable = "passkeyCreate.unavailable"
+    case registrationFailed = "passkeyCreate.failed"
   }
 
   /// A failure screen also has a Cancel button. Count the first outcome only.
@@ -27,15 +33,22 @@ struct AutofillOutcomes {
 
   // Only released builds count. The debug app has an app group of its own.
   static func canUseSharedCache(_ bundleID: String?) -> Bool {
-    bundleID == "design.codeux.authpass.ios" ||
+    bundleID == "design.codeux.authpass" ||
+      bundleID == "design.codeux.authpass.autofill" ||
+      bundleID == "design.codeux.authpass.ios" ||
       bundleID == "design.codeux.authpass.ios.autofill"
   }
 
   static var shared: Self? {
-    guard canUseSharedCache(Bundle.main.bundleIdentifier),
-      let group = Bundle.main.object(forInfoDictionaryKey: "AuthPassAppGroup") as? String,
+    guard let group = Bundle.main.object(forInfoDictionaryKey: "AuthPassAppGroup") as? String,
       let container = FileManager.default.containerURL(
-        forSecurityApplicationGroupIdentifier: group),
+        forSecurityApplicationGroupIdentifier: group)
+    else { return nil }
+    return shared(in: container)
+  }
+
+  static func shared(in container: URL) -> Self? {
+    guard canUseSharedCache(Bundle.main.bundleIdentifier),
       let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
       !build.isEmpty
     else { return nil }
@@ -84,9 +97,16 @@ struct AutofillOutcomes {
 
   func record(_ outcome: Outcome) {
     _ = modify(create: false) { counts in
-      let value = counts.totals[outcome.rawValue, default: 0]
-      if value < UInt8.max {
-        counts.totals[outcome.rawValue] = value + 1
+      func increment(_ key: Outcome) {
+        let value = counts.totals[key.rawValue, default: 0]
+        if value < UInt8.max {
+          counts.totals[key.rawValue] = value + 1
+        }
+      }
+      increment(outcome)
+      // Keep the historical handoff total alongside its breakdown.
+      if outcome == .password || outcome == .assertion {
+        increment(.submitted)
       }
     }
   }

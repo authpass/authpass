@@ -24,6 +24,8 @@
 		031A5607549B93B5F88D68DA /* Requester.swift in Sources */ = {isa = PBXBuildFile; fileRef = 436D289775EBA7730B57EB56 /* Requester.swift */; };
 		0C44E4F7CA710521858F8906 /* AppConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 940BCA0E9F07BB57F0E558CE /* AppConnection.swift */; };
 		191C86471980041E365823B2 /* AutofillIdentityChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17BEE38407157A66A3948B27 /* AutofillIdentityChannel.swift */; };
+		F1144BA45A1144E5AE502B23 /* AutofillOutcomes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87DC2ABF71DD432A8F0E49FB /* AutofillOutcomes.swift */; };
+		3167838B38824D35AB8BBCE0 /* AutofillOutcomes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87DC2ABF71DD432A8F0E49FB /* AutofillOutcomes.swift */; };
 		214C0BB9330DE06CA6BA0579 /* CredentialProviderViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDA5EED373A82C7057C9737B /* CredentialProviderViewController.swift */; };
 		24C8787486EF999265EAE536 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CFC85C8DBBD2F982F81DB637 /* Pods_Runner.framework */; };
 		307F7EB6A4DFF35FDFFF4BA6 /* AutofillSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC82256E2FA36E30B359641B /* AutofillSheet.swift */; };
@@ -108,6 +110,7 @@
 /* Begin PBXFileReference section */
 		03B740B041F0EDC35418C833 /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
 		17BEE38407157A66A3948B27 /* AutofillIdentityChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AutofillIdentityChannel.swift; path = ../../ios/Runner/AutofillIdentityChannel.swift; sourceTree = "<group>"; };
+		87DC2ABF71DD432A8F0E49FB /* AutofillOutcomes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AutofillOutcomes.swift; path = ../../ios/Runner/AutofillOutcomes.swift; sourceTree = "<group>"; };
 		19E7CB87F52C76B802154094 /* LocalSocket.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LocalSocket.swift; path = ../Shared/LocalSocket.swift; sourceTree = "<group>"; };
 		1AD5467E050B651A89249B04 /* AutofillSystem.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillSystem.swift; sourceTree = "<group>"; };
 		1E6809158EEDC75DBD589A10 /* AutofillUnlock.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillUnlock.swift; sourceTree = "<group>"; };
@@ -255,6 +258,7 @@
 				33CC11242044D66E0003C045 /* Resources */,
 				33BA886A226E78AF003329D5 /* Configs */,
 				17BEE38407157A66A3948B27 /* AutofillIdentityChannel.swift */,
+				87DC2ABF71DD432A8F0E49FB /* AutofillOutcomes.swift */,
 				7D9B44FB875BA02921BF6462 /* PasskeyListener.swift */,
 				D7C34EB52E7705056FC69719 /* LocalSocket.swift */,
 				E31FEFB303FFF8E242C44C50 /* PeerCheck.swift */,
@@ -563,6 +567,7 @@
 				33CC10F12044A3C60003C045 /* AppDelegate.swift in Sources */,
 				335BBD1B22A9A15E00E9071D /* GeneratedPluginRegistrant.swift in Sources */,
 				191C86471980041E365823B2 /* AutofillIdentityChannel.swift in Sources */,
+				F1144BA45A1144E5AE502B23 /* AutofillOutcomes.swift in Sources */,
 				44B8D0721B5FE9DC8EA8DA21 /* PasskeyListener.swift in Sources */,
 				7B4A013D0FB81D3EBECAC3A2 /* LocalSocket.swift in Sources */,
 				673071CCFB10C66179F0E156 /* PeerCheck.swift in Sources */,
@@ -587,6 +592,7 @@
 				031A5607549B93B5F88D68DA /* Requester.swift in Sources */,
 				7AF0B978FD0E1DFE2281EFA9 /* TouchIDPresence.swift in Sources */,
 				8046E35E07B79C392633CB82 /* AutofillEngine.swift in Sources */,
+				3167838B38824D35AB8BBCE0 /* AutofillOutcomes.swift in Sources */,
 				CE94A7FA4328AF1804B080FC /* LocalSocket.swift in Sources */,
 				36D1F0A643E90B691280230D /* PeerCheck.swift in Sources */,
 				56732DC8D6CAC1EFD47252AB /* SecureConversation.swift in Sources */,
