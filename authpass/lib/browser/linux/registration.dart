@@ -4,10 +4,18 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
-/// Tells Chrome where the helper is. Chrome reads a file with a fixed name, so
+import '../desktop_browser.dart';
+
+/// Tells the selected browser where the helper is. It reads a fixed name, so
 /// only one copy of AuthPass can be registered.
 class HostRegistration {
-  HostRegistration(this.directory, this.environment);
+  HostRegistration(
+    this.directory,
+    this.environment, [
+    this.browser = DesktopBrowser.chrome,
+  ]);
+
+  final DesktopBrowser browser;
 
   /// Of this copy of AuthPass.
   final String directory;
@@ -19,7 +27,7 @@ class HostRegistration {
   @NonNls
   String get _helper => p.join(directory, 'authpass-bridge');
 
-  /// Chrome looks here for its default profiles.
+  /// Chromium-based browsers look here for their default profiles.
   @NonNls
   File get file {
     final configuration = [
@@ -29,7 +37,7 @@ class HostRegistration {
     return File(
       p.join(
         configuration ?? p.join(environment['HOME']!, '.config'),
-        'google-chrome',
+        browser.linuxProfile,
         'NativeMessagingHosts',
         _name,
       ),

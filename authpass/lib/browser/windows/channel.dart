@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
+import '../desktop_browser.dart';
 import '../local_channel.dart';
 import 'security.dart' as native;
 
@@ -18,17 +19,17 @@ class _Windows implements DesktopSystem {
   const _Windows();
 
   @override
-  int registerHost(int operation) => native.registerHost(operation);
+  int registerHost(int operation, DesktopBrowser browser) =>
+      native.registerHost(operation);
 
   @override
-  int hostStatus() => native.hostStatus();
+  int hostStatus(DesktopBrowser browser) => native.hostStatus();
 
   @NonNls
   @override
-  Future<void> openGuide() async {
-    // The same Chrome that the helper accepts, see build_host.ps1.
+  Future<void> openGuide(DesktopBrowser browser) async {
     await Process.start(
-      r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+      browser.windowsExecutable,
       ['https://authpass.app/docs/chrome-autofill/'],
       mode: ProcessStartMode.detached,
     );

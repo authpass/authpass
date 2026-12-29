@@ -728,7 +728,9 @@ The texts in the Chrome Web Store and the privacy notice changed with extension 
 which has these parts. See the
 [store notes](../../browser_extensions/autofill/chrome/store/README.md).
 
-Edge and Brave need their own registration of the desktop helper and their own tests.
+The [desktop helper](../../authpass/_tools/chrome_fill/README.md) supports
+Edge and Brave using the same Chrome Web Store extension. Test passkey
+creation and sign-in in each browser separately.
 Firefox needs a separate extension build.
 
 ## Linux

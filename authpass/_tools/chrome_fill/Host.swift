@@ -22,9 +22,32 @@ struct ChromeHost {
         origin = "chrome-extension://" + String(id) + "/"
     }
 
+    enum Browser: String {
+        case chrome, edge, brave
+
+        var bundleID: String {
+            switch self {
+            case .chrome: return "com.google.Chrome"
+            case .edge: return "com.microsoft.edgemac"
+            case .brave: return "com.brave.Browser"
+            }
+        }
+
+        // On macOS Brave uses Chrome's native messaging directory. Preserve
+        // the existing bookmark and never use that grant for Edge.
+        var bookmarkKey: String {
+            self == .edge ? "edgeHostFolderBookmark" : "chromeHostFolderBookmark"
+        }
+
+        func destination(home: URL) -> Destination {
+            self == .edge ? .edge(home: home) : .chrome(home: home)
+        }
+    }
+
     enum Destination {
         case demo(beside: URL)
         case chrome(home: URL)
+        case edge(home: URL)
 
         var folder: URL {
             switch self {
@@ -33,6 +56,9 @@ struct ChromeHost {
             case .chrome(let home):
                 return home.appendingPathComponent(
                     "Library/Application Support/Google/Chrome/NativeMessagingHosts", isDirectory: true)
+            case .edge(let home):
+                return home.appendingPathComponent(
+                    "Library/Application Support/Microsoft Edge/NativeMessagingHosts", isDirectory: true)
             }
         }
     }
@@ -88,32 +114,30 @@ struct ChromeHost {
         }
     }
 
-    private static let bookmarkKey = "chromeHostFolderBookmark"
-
     // Save the folder the person confirmed so later updates and removal
     // reuse that grant instead of showing the picker again.
-    private static func saveBookmark(for folder: URL) {
+    private static func saveBookmark(for folder: URL, browser: Browser) {
         guard let data = try? folder.bookmarkData(
             options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
         else { return }
-        UserDefaults.standard.set(data, forKey: bookmarkKey)
+        UserDefaults.standard.set(data, forKey: browser.bookmarkKey)
     }
 
     // The caller must stop accessing the returned folder.
-    private static func savedFolder() -> (folder: URL, destination: Destination)? {
+    private static func savedFolder(_ browser: Browser) -> (folder: URL, destination: Destination)? {
         var stale = false
         guard let home = accountHome(),
-              let data = UserDefaults.standard.data(forKey: bookmarkKey),
+              let data = UserDefaults.standard.data(forKey: browser.bookmarkKey),
               let folder = try? URL(
                 resolvingBookmarkData: data, options: .withSecurityScope,
                 relativeTo: nil, bookmarkDataIsStale: &stale),
               !stale else { return nil }
 #if AUTHPASS_CHROME_RELEASE
-        let destinations = [Destination.chrome(home: home)]
+        let destinations = [browser.destination(home: home)]
 #else
         let destinations = [
             Destination.demo(beside: Bundle.main.bundleURL.deletingLastPathComponent()),
-            Destination.chrome(home: home)
+            browser.destination(home: home)
         ]
 #endif
         guard let destination = destinations.first(where: { $0.folder.path == folder.path }),
@@ -123,8 +147,8 @@ struct ChromeHost {
 
     // Without a confirmed folder the sandbox hides any existing file, so
     // report it as missing. Registering then shows the picker.
-    static func status() -> Status {
-        guard let (folder, _) = savedFolder() else { return .missing }
+    static func status(_ browser: Browser) -> Status {
+        guard let (folder, _) = savedFolder(browser) else { return .missing }
         defer { folder.stopAccessingSecurityScopedResource() }
         guard let host = try? ChromeHost(bundle: Bundle.main.bundleURL) else { return .blocked }
         return host.status(in: folder)
@@ -134,18 +158,18 @@ struct ChromeHost {
     // person may call this, because it can open the folder picker. The
     // first registration returns "folder" instead, so the app can explain
     // the picker before asking again with explained set.
-    static func update(remove: Bool, repair: Bool = false, explained: Bool = false) -> String {
-        guard let (folder, destination) = savedFolder() else {
+    static func update(_ browser: Browser, remove: Bool, repair: Bool = false, explained: Bool = false) -> String {
+        guard let (folder, destination) = savedFolder(browser) else {
 #if AUTHPASS_CHROME_RELEASE
             if !remove, !repair, !explained { return "folder" }
 #endif
-            return chooseFolder(remove: remove, repair: repair)
+            return chooseFolder(browser, remove: remove, repair: repair)
         }
         defer { folder.stopAccessingSecurityScopedResource() }
-        return apply(in: folder, destination: destination, remove: remove, repair: repair)
+        return apply(in: folder, destination: destination, browser: browser, remove: remove, repair: repair)
     }
 
-    private static func apply(in folder: URL, destination: Destination, remove: Bool, repair: Bool) -> String {
+    private static func apply(in folder: URL, destination: Destination, browser: Browser, remove: Bool, repair: Bool) -> String {
         do {
             let host = try ChromeHost(bundle: Bundle.main.bundleURL)
             // Ask before taking over another copy's registration.
@@ -158,19 +182,19 @@ struct ChromeHost {
         }
 #if !AUTHPASS_CHROME_RELEASE
         // Test kits offer two locations. Ask again after a removal.
-        if remove { UserDefaults.standard.removeObject(forKey: bookmarkKey) }
+        if remove { UserDefaults.standard.removeObject(forKey: browser.bookmarkKey) }
 #endif
         return remove ? "removed" : "installed"
     }
 
-    // Open the pairing page in Chrome itself, whatever the default browser
-    // is. Chrome picks the profile. Test kits use their own Chrome profile.
-    static func openGuide() {
+    // Open the pairing page in the selected browser, independent of the default.
+    static func openGuide(_ browser: Browser) -> Bool {
 #if AUTHPASS_CHROME_RELEASE
-        guard let chrome = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.Chrome"),
-              let page = URL(string: "https://authpass.app/docs/chrome-autofill/") else { return }
-        NSWorkspace.shared.open([page], withApplicationAt: chrome, configuration: NSWorkspace.OpenConfiguration())
+        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: browser.bundleID),
+              let page = URL(string: "https://authpass.app/docs/chrome-autofill/") else { return false }
+        NSWorkspace.shared.open([page], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
 #endif
+        return true
     }
 
     // The sandbox redirects NSHomeDirectory to the app container. Use the
@@ -186,10 +210,10 @@ struct ChromeHost {
         }
     }
 
-    private static func chooseFolder(remove: Bool, repair: Bool) -> String {
+    private static func chooseFolder(_ browser: Browser, remove: Bool, repair: Bool) -> String {
 #if AUTHPASS_CHROME_RELEASE
         guard let home = accountHome() else { return "failed" }
-        let destination = Destination.chrome(home: home)
+        let destination = browser.destination(home: home)
         let message = remove
             ? "Click Remove registration to continue."
             : "Click Register helper to continue."
@@ -198,20 +222,20 @@ struct ChromeHost {
         var message = "Select the test profile’s NativeMessagingHosts folder."
 #if !P24_SMOKE
         let alert = NSAlert()
-        alert.messageText = remove ? "Where should AuthPass remove the helper?" : "Which Chrome do you want to connect?"
+        alert.messageText = remove ? "Where should AuthPass remove the helper?" : "Which profile do you want to connect?"
         alert.informativeText = remove
-            ? "Removing the helper from Google Chrome affects all Chrome profiles for this Mac user. Disconnect Chrome in AuthPass to revoke pairing."
-            : "Google Chrome makes the helper available to all Chrome profiles for this Mac user. Only a paired profile can request logins. Use the test profile for the sample page."
+            ? "Removing the helper affects every profile that uses this registration. Disconnect the browser in AuthPass to revoke pairing."
+            : "Only a paired profile can request logins. Use the test profile for the sample page."
         alert.addButton(withTitle: "Test profile")
-        alert.addButton(withTitle: "Google Chrome")
+        alert.addButton(withTitle: "Selected browser")
         alert.addButton(withTitle: "Cancel")
         switch alert.runModal() {
         case .alertFirstButtonReturn:
             break
         case .alertSecondButtonReturn:
             guard let home = accountHome() else { return "failed" }
-            destination = .chrome(home: home)
-            message = "Select NativeMessagingHosts in Library/Application Support/Google/Chrome. If missing, create that folder inside Chrome."
+            destination = browser.destination(home: home)
+            message = "Select the NativeMessagingHosts folder for the selected browser."
         default:
             return "cancelled"
         }
@@ -225,7 +249,7 @@ struct ChromeHost {
         panel.message = message
         panel.prompt = remove ? "Remove registration" : "Register helper"
         guard panel.runModal() == .OK, let folder = panel.url else { return "cancelled" }
-        if folder.path == destination.folder.path { saveBookmark(for: folder) }
-        return apply(in: folder, destination: destination, remove: remove, repair: repair)
+        if folder.path == destination.folder.path { saveBookmark(for: folder, browser: browser) }
+        return apply(in: folder, destination: destination, browser: browser, remove: remove, repair: repair)
     }
 }

@@ -13,6 +13,7 @@ import 'package:uuid/uuid.dart';
 
 import 'codes.dart';
 import 'database.dart';
+import 'desktop_browser.dart';
 import 'new_login.dart';
 import 'passkeys.dart';
 import 'presence.dart';
@@ -39,8 +40,15 @@ const _described = {..._passkeys, NewLoginForm.step};
 // Each instance belongs to one app-initiated attempt. A later pairing gets
 // fresh keys and a new instance, even when it chooses the same databases.
 class Profile {
-  Profile(this.run, this.origin, bool configured, {Frequency? restored})
-    : presence = MacPresence(configured, restored: restored);
+  Profile(
+    this.run,
+    this.origin,
+    bool configured, {
+    Frequency? restored,
+    this.browser = DesktopBrowser.chrome,
+  }) : presence = MacPresence(configured, restored: restored);
+
+  final DesktopBrowser browser;
 
   final MacPresence presence;
   final String run;
@@ -282,6 +290,7 @@ class Profile {
         'files': files.identity(databases),
         'scope': databases.map((db) => db.name).join(','),
         'frequency': presence.frequency.name,
+        if (browser != DesktopBrowser.chrome) ...{'browser': browser.name},
         'configured': presence.configured.toString(),
         'otherSites': otherSites.toString(),
         'databases': ?_details(databases),
@@ -471,6 +480,7 @@ class Demo extends ChangeNotifier {
   bool fileError = false;
   final bool configured;
   Profile? profile;
+  DesktopBrowser browser = DesktopBrowser.chrome;
 
   /// Whether both sides compared the code and vaults were chosen. That stays
   /// after a restart.
@@ -555,7 +565,11 @@ class Demo extends ChangeNotifier {
         'false' => false,
         _ => throw const FormatException(),
       };
-      final added = const ['otherSites', 'databases'].where(saved.containsKey);
+      final added = const [
+        'otherSites',
+        'databases',
+        'browser',
+      ].where(saved.containsKey);
       if (saved.length != 5 + added.length ||
           saved['files'] != _files.identity(scope) ||
           saved['app']!.isEmpty ||
@@ -563,9 +577,17 @@ class Demo extends ChangeNotifier {
         throw const FormatException();
       }
       _otherSites = otherSites;
-      profile = Profile(run, origin, configured, restored: frequency)
-        ..app = saved['app']
-        .._scope = Set.unmodifiable(scope);
+      browser = DesktopBrowser.values.byName(saved['browser'] ?? 'chrome');
+      profile =
+          Profile(
+              run,
+              origin,
+              configured,
+              restored: frequency,
+              browser: browser,
+            )
+            ..app = saved['app']
+            .._scope = Set.unmodifiable(scope);
     } on Object {
       storageError = true;
     }
@@ -1125,7 +1147,7 @@ class Demo extends ChangeNotifier {
     if (profile != null || saving || storageError || !configured) {
       return;
     }
-    profile = Profile(run, origin, configured);
+    profile = Profile(run, origin, configured, browser: browser);
     expired = false;
     _limit();
     notifyListeners();

@@ -5,6 +5,7 @@ import 'package:dbus/dbus.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:window_manager/window_manager.dart';
 
+import '../desktop_browser.dart';
 import '../local_channel.dart';
 import 'registration.dart';
 import 'security.dart';
@@ -22,10 +23,6 @@ class LinuxSystem implements DesktopSystem {
 
   /// Which process polkit decides about.
   final String Function() subject;
-
-  /// The same Chrome that the helper accepts, see build_host.sh.
-  @NonNls
-  static const _chrome = '/opt/google/chrome/chrome';
 
   /// See app.authpass.policy.
   @NonNls
@@ -57,18 +54,23 @@ class LinuxSystem implements DesktopSystem {
   @override
   void notifyLock() => onLocked?.call();
 
-  final _registration = HostRegistration(directory, Platform.environment);
+  HostRegistration _registration(DesktopBrowser browser) =>
+      HostRegistration(directory, Platform.environment, browser);
 
   @override
-  int hostStatus() => _registration.status();
+  int hostStatus([DesktopBrowser browser = DesktopBrowser.chrome]) =>
+      _registration(browser).status();
 
   @override
-  int registerHost(int operation) => _registration.update(operation);
+  int registerHost(
+    int operation, [
+    DesktopBrowser browser = DesktopBrowser.chrome,
+  ]) => _registration(browser).update(operation);
 
   @NonNls
   @override
-  Future<void> openGuide() async {
-    await Process.start(_chrome, [
+  Future<void> openGuide(DesktopBrowser browser) async {
+    await Process.start(browser.linuxExecutable, [
       'https://authpass.app/docs/chrome-autofill/',
     ], mode: ProcessStartMode.detached);
   }

@@ -8,7 +8,7 @@
   "@chromeRemove": {
     "description": "Chrome autofill setup in AuthPass preferences for remove"
   },
-  "chromeInstalled": "Helper registered. You can use AuthPass in Chrome again.",
+  "chromeInstalled": "Helper registered. You can use AuthPass in your browser again.",
   "@chromeInstalled": {
     "description": "Shown after repairing the connection of an already paired Chrome"
   },
@@ -16,7 +16,7 @@
   "@chromeRemoved": {
     "description": "Chrome autofill setup in AuthPass preferences for removed"
   },
-  "chromeAskLinux": "Ask for your password before filling in Chrome",
+  "chromeAskLinux": "Ask for your password before filling in your browser",
   "@chromeAskLinux": {
     "description": "Like chromeAskWindows, on Linux. The password is the one of the user account on the computer."
   },
@@ -28,19 +28,19 @@
   "@chromePolkitUnavailable": {
     "description": "Like chromeHelloUnavailable, on Linux. Polkit is the name of the program which asks for the password."
   },
-  "chromeNotFoundLinux": "AuthPass couldn’t open Chrome. It needs Google Chrome from google.com/chrome, not a Snap or Flatpak.",
+  "chromeNotFoundLinux": "Install the stable browser from its publisher’s Linux package. Snap and Flatpak aren’t supported.",
   "@chromeNotFoundLinux": {
     "description": "Like chromeNotFoundWindows, on Linux. Snap and Flatpak are package formats."
   },
-  "chromeRepairDetailsLinux": "Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all your Chrome profiles?",
+  "chromeRepairDetailsLinux": "The registered helper is missing. Use this copy of AuthPass for all your profiles in this browser?",
   "@chromeRepairDetailsLinux": {
     "description": "Like chromeRepairDetails, on Linux."
   },
-  "chromeAskWindows": "Ask for Windows Hello before filling in Chrome",
+  "chromeAskWindows": "Ask for Windows Hello before filling in your browser",
   "@chromeAskWindows": {
     "description": "Chrome autofill setup in AuthPass preferences for ask windows"
   },
-  "chromeAskMac": "Ask for Touch ID, Apple Watch or your Mac password before filling in Chrome",
+  "chromeAskMac": "Ask for Touch ID, Apple Watch or your Mac password before filling in your browser",
   "@chromeAskMac": {
     "description": "Chrome autofill setup in AuthPass preferences for ask mac. The password is used only on a Mac with neither Touch ID nor a paired Watch."
   },
@@ -52,7 +52,7 @@
   "@chromeFailed": {
     "description": "Chrome autofill setup in AuthPass preferences for failed"
   },
-  "chromeReopen": "Reopen and save your paired vaults in AuthPass before unlocking Chrome access.",
+  "chromeReopen": "Reopen and save your paired vaults in AuthPass before unlocking browser access.",
   "@chromeReopen": {
     "description": "Chrome autofill setup in AuthPass preferences for reopen"
   },
@@ -72,35 +72,35 @@
   "@chromeReset": {
     "description": "Chrome autofill setup in AuthPass preferences for reset"
   },
-  "chromeDisconnecting": "Disconnecting Chrome…",
+  "chromeDisconnecting": "Disconnecting browser…",
   "@chromeDisconnecting": {
     "description": "Chrome autofill setup in AuthPass preferences for disconnecting"
   },
-  "chromeConnect": "Connect a Chrome profile",
+  "chromeConnect": "Connect a browser profile",
   "@chromeConnect": {
     "description": "Chrome autofill setup in AuthPass preferences for connect"
   },
-  "chromeConnectInfo": "AuthPass then fills in your logins on websites.",
+  "chromeConnectInfo": "You can pair one profile at a time.",
   "@chromeConnectInfo": {
-    "description": "Below the title “Connect a Chrome profile”"
+    "description": "Below the browser selector in the AutoFill settings. Only one browser profile can be paired at once."
   },
-  "chromeAddExtension": "Add the AuthPass extension to Chrome",
+  "chromeAddExtension": "Add the AuthPass extension",
   "@chromeAddExtension": {
     "description": "Title of the first of two steps to connect Chrome. Next to it is the button “Get the extension”"
   },
-  "chromeAddExtensionInfo": "Chrome opens the AuthPass page, which leads you through it.",
+  "chromeAddExtensionInfo": "Use the Chrome Web Store for all three browsers.",
   "@chromeAddExtensionInfo": {
     "description": "Explains the first step to connect Chrome, “Add the AuthPass extension to Chrome”"
   },
-  "chromePairStep": "Pair Chrome with AuthPass",
+  "chromePairStep": "Pair the browser with AuthPass",
   "@chromePairStep": {
     "description": "Title of the second of two steps to connect Chrome. Next to it is the button “Pair Chrome”"
   },
-  "chromePairStepInfo": "Both show the same code. Compare it, then choose the vaults Chrome may use.",
+  "chromePairStepInfo": "Compare the codes in AuthPass and the selected browser. Then choose which vaults to share.",
   "@chromePairStepInfo": {
     "description": "Explains the second step to connect Chrome, “Pair Chrome with AuthPass”. Both means Chrome and AuthPass"
   },
-  "chromeAfterStart": "If AuthPass is closed, a click on its button in Chrome starts it. The vault has to be open, and you unlock Chrome access after each start.",
+  "chromeAfterStart": "Click AuthPass in the browser to start the app. Open a vault and unlock browser access after each start.",
   "@chromeAfterStart": {
     "description": "Note in the Chrome part of the AutoFill page. “Its button” is the one of AuthPass, in a login field or in Chrome’s toolbar. “After each start” means of AuthPass"
   },
@@ -124,23 +124,26 @@
   "@chromeTurnOnFirst": {
     "description": "Shown instead of chromeOpenFirst if databases are open, but AutoFill is turned off for all of them. The list is on the same page"
   },
-  "chromePair": "Pair Chrome",
+  "chromePair": "Pair browser",
   "@chromePair": {
     "description": "Chrome autofill setup in AuthPass preferences for pair"
   },
-  "chromePairingExpired": "Pairing took too long. Choose Pair Chrome to try again.",
+  "chromePairingExpired": "Pairing took too long. Choose Pair browser to try again.",
   "@chromePairingExpired": {
     "description": "Shown after nobody finished pairing Chrome within the time limit"
   },
-  "chromePaired": "Chrome paired",
-  "@chromePaired": {
-    "description": "Chrome autofill setup in AuthPass preferences for paired"
+  "browserPaired": "{browser} paired",
+  "@browserPaired": {
+    "description": "Title showing the browser selected for the paired profile.",
+    "placeholders": {
+      "browser": { "type": "String", "example": "Microsoft Edge" }
+    }
   },
-  "chromeField": "Click AuthPass in the Chrome toolbar or in a login field on a site you’ve enabled.",
+  "chromeField": "Click AuthPass in the browser toolbar or in a login field on a site you’ve enabled.",
   "@chromeField": {
     "description": "Chrome autofill setup in AuthPass preferences for field"
   },
-  "chromeDisconnectInfo": "After disconnecting, Chrome can’t use any vault until you pair it again.",
+  "chromeDisconnectInfo": "After disconnecting, your browser can’t use any vault until you pair it again.",
   "@chromeDisconnectInfo": {
     "description": "Next to the button “Disconnect Chrome”"
   },
@@ -152,11 +155,11 @@
   "@autofillPageMac": {
     "description": "Explanation under the preference “AutoFill” on a Mac that can’t connect Chrome"
   },
-  "autofillPageMacChrome": "Fill logins in Safari, other apps and Chrome.",
+  "autofillPageMacChrome": "Fill logins in Safari, other apps, Chrome, Edge and Brave.",
   "@autofillPageMacChrome": {
     "description": "Explanation under the preference “AutoFill” on a Mac"
   },
-  "autofillPageChrome": "Fill logins in Chrome.",
+  "autofillPageChrome": "Fill logins in Chrome, Edge or Brave.",
   "@autofillPageChrome": {
     "description": "Explanation under the preference “AutoFill” on Windows"
   },
@@ -246,11 +249,11 @@
       }
     }
   },
-  "chromeRemoveLastTitle": "Disconnect Chrome?",
+  "chromeRemoveLastTitle": "Disconnect the browser?",
   "@chromeRemoveLastTitle": {
     "description": "Title of the question before removing the only database Chrome may use"
   },
-  "chromeRemoveLastDetails": "Chrome may use only “{name}”. If you remove it, AuthPass disconnects Chrome. To use Chrome again, you have to pair it again.",
+  "chromeRemoveLastDetails": "Your browser may use only “{name}”. If you remove it, AuthPass disconnects your browser. To use your browser again, you have to pair it again.",
   "@chromeRemoveLastDetails": {
     "description": "Question before removing the only database Chrome may use. The buttons are “Cancel” and “Disconnect Chrome”",
     "placeholders": {
@@ -259,11 +262,11 @@
       }
     }
   },
-  "chromeWaitingForStorage": "Waiting for Chrome to save the pairing",
+  "chromeWaitingForStorage": "Waiting for your browser to save the pairing",
   "@chromeWaitingForStorage": {
     "description": "Chrome autofill setup in AuthPass preferences for waiting for storage"
   },
-  "chromeStorageHint": "If Chrome cannot save, cancel and try again.",
+  "chromeStorageHint": "If your browser cannot save, cancel and try again.",
   "@chromeStorageHint": {
     "description": "Chrome autofill setup in AuthPass preferences for storage hint"
   },
@@ -287,47 +290,51 @@
   "@chromeCodesMatch": {
     "description": "Chrome autofill setup in AuthPass preferences for codes match"
   },
-  "chromeWaiting": "Waiting for Chrome",
+  "chromeWaiting": "Waiting for the browser",
   "@chromeWaiting": {
     "description": "Chrome autofill setup in AuthPass preferences for waiting"
   },
-  "chromeCompareHint": "Click Compare codes in Chrome within 90 seconds.",
+  "chromeCompareHint": "Click Compare codes in your browser within 90 seconds.",
   "@chromeCompareHint": {
     "description": "Chrome autofill setup in AuthPass preferences for compare hint"
   },
-  "chromeCompareFind": "Can’t find it? Right-click the AuthPass icon in Chrome’s toolbar and choose Options.",
+  "chromeCompareFind": "Can’t find it? Right-click the AuthPass icon in your browser’s toolbar and choose Options.",
   "@chromeCompareFind": {
     "description": "Where to find the Compare codes button. AuthPass also opens a help page in Chrome. Options is an entry in Chrome’s own menu."
   },
-  "chromeNotFoundWindows": "AuthPass couldn’t open Chrome. It needs Google Chrome installed for all users, in C:\\Program Files.",
+  "chromeNotFoundWindows": "AuthPass couldn’t open this browser. Install its stable version for all Windows users.",
   "@chromeNotFoundWindows": {
     "description": "Shown on Windows if Chrome could not be started to continue the pairing"
+  },
+  "browserNotFoundMac": "AuthPass couldn’t open this browser. Check that the stable version is installed on your Mac.",
+  "@browserNotFoundMac": {
+    "description": "Shown when macOS cannot open the browser selected for pairing."
   },
   "chromeFolderTitle": "One click in the next window",
   "@chromeFolderTitle": {
     "description": "Title of the dialog shown before the macOS folder picker opens"
   },
-  "chromeFolderDetails": "Your Mac will show Chrome’s NativeMessagingHosts folder. Don’t change anything, just click Register helper. You only do this once.",
+  "chromeFolderDetails": "Your Mac will show your browser’s NativeMessagingHosts folder. Don’t change anything, just click Register helper. You only do this once.",
   "@chromeFolderDetails": {
     "description": "Explains the macOS folder picker. The button in the picker is always the English text Register helper."
   },
-  "chromeOtherCopy": "Chrome is set up for another copy of AuthPass. To use this one, choose Register helper.",
+  "chromeOtherCopy": "Your browser is set up for another copy of AuthPass. To use this one, choose Register helper.",
   "@chromeOtherCopy": {
     "description": "Shown if another AuthPass copy registered the native messaging helper of a paired Chrome"
   },
-  "chromeOtherCopyBlocked": "Chrome is set up for another copy of AuthPass, and this one can’t replace it. In the other copy, disconnect Chrome and choose Remove registration. Then come back here.",
+  "chromeOtherCopyBlocked": "Another copy of AuthPass manages this browser. In that copy, disconnect the browser and choose Remove registration first.",
   "@chromeOtherCopyBlocked": {
     "description": "Shown if another AuthPass copy registered the native messaging helper of a paired Chrome and only that copy can remove it"
   },
-  "chromeHelperMissing": "Chrome can’t reach AuthPass any more. Choose Register helper to fix this.",
+  "chromeHelperMissing": "Your browser can’t reach AuthPass any more. Choose Register helper to fix this.",
   "@chromeHelperMissing": {
     "description": "Shown if the native messaging helper of a paired Chrome is not registered"
   },
-  "chromeExtensionOutdated": "Your AuthPass extension in Chrome is out of date. Chrome doesn’t update it, because it was installed by hand.",
+  "chromeExtensionOutdated": "Your AuthPass extension in your browser is out of date. Your browser doesn’t update it, because it was installed by hand.",
   "@chromeExtensionOutdated": {
     "description": "Shown in the Chrome autofill settings if somebody installed the Chrome extension from a file instead of the Chrome Web Store and it is older than AuthPass expects. Below it is the button “Update the extension”"
   },
-  "chromeExtensionTooOld": "This version of the AuthPass extension can’t pair with AuthPass any more. Update it in Chrome, then start pairing again.",
+  "chromeExtensionTooOld": "This version of the AuthPass extension can’t pair with AuthPass any more. Update it in your browser, then start pairing again.",
   "@chromeExtensionTooOld": {
     "description": "Shown while AuthPass waits for Chrome, if an old version of the Chrome extension tried to pair. Below the message is the button “Update the extension”"
   },
@@ -335,7 +342,7 @@
   "@chromeUpdateExtension": {
     "description": "Button that opens a web page explaining how to replace a Chrome extension that was installed by hand, or how to move to the version in the Chrome Web Store"
   },
-  "chromeLocked": "Chrome access locked",
+  "chromeLocked": "Browser access locked",
   "@chromeLocked": {
     "description": "Chrome autofill setup in AuthPass preferences for locked"
   },
@@ -347,11 +354,11 @@
   "@chromeUnlock": {
     "description": "Chrome autofill setup in AuthPass preferences for unlock"
   },
-  "chromeLock": "Lock Chrome access",
+  "chromeLock": "Lock browser access",
   "@chromeLock": {
     "description": "Chrome account chooser after a site requests a login for lock"
   },
-  "chromeDisconnect": "Disconnect Chrome",
+  "chromeDisconnect": "Disconnect browser",
   "@chromeDisconnect": {
     "description": "Chrome account chooser after a site requests a login for disconnect"
   },
@@ -371,7 +378,7 @@
   "@chromeNoCodeHere": {
     "description": "Chrome account chooser: shown above the list of all logins with a one-time code when none of them is saved for the website"
   },
-  "chromeNoCodes": "None of the logins you share with Chrome has a one-time code that AuthPass can fill in.",
+  "chromeNoCodes": "None of the logins you share with your browser has a one-time code that AuthPass can fill in.",
   "@chromeNoCodes": {
     "description": "Chrome account chooser: shown above an empty list when a website asks for a one-time code"
   },
@@ -383,7 +390,7 @@
   "@chromeNewLogin": {
     "description": "Chrome account chooser: button to save a new login for the website"
   },
-  "chromeNewLoginDetails": "AuthPass saves this login for the website, then fills it in Chrome.",
+  "chromeNewLoginDetails": "AuthPass saves this login for the website, then fills it in your browser.",
   "@chromeNewLoginDetails": {
     "description": "Chrome account chooser: explanation above the user name and password fields"
   },
@@ -399,7 +406,7 @@
   "@chromeSaveFailed": {
     "description": "Chrome account chooser: shown after saving a new login or a remembered website failed"
   },
-  "chromeSavedOnly": "The new login is saved, but not filled in, because Chrome access was locked meanwhile. Click AuthPass in Chrome again to fill it in.",
+  "chromeSavedOnly": "The new login is saved, but not filled in, because browser access was locked meanwhile. Click AuthPass in your browser again to fill it in.",
   "@chromeSavedOnly": {
     "description": "Chrome autofill setup in AuthPass preferences: shown if a new login was saved, but the database also changed on another device. Chrome access is locked then and needs another approval."
   },
@@ -437,7 +444,7 @@
   "@chromeNewLoginExists": {
     "description": "Below the username of a new login for a website in Chrome. Above the title of the login that is already saved, and the name of its vault."
   },
-  "chromeNewLoginNoVault": "AuthPass can’t save a login in any vault that Chrome can use. A vault may have unsaved changes or be read-only.",
+  "chromeNewLoginNoVault": "AuthPass can’t save a login in any vault that your browser can use. A vault may have unsaved changes or be read-only.",
   "@chromeNewLoginNoVault": {
     "description": "Instead of the fields for a new login for a sign-up form in Chrome"
   },
@@ -494,7 +501,7 @@
   "@chromeNeverWarning": {
     "description": "Device verification for a Chrome fill for never warning"
   },
-  "chromeUnlockReason": "unlock access to the paired vaults for Chrome",
+  "chromeUnlockReason": "unlock access to the paired vaults for your browser",
   "@chromeUnlockReason": {
     "description": "Device verification for a Chrome fill for unlock reason"
   },
@@ -512,7 +519,7 @@
   "@chromeDatabase": {
     "description": "Device verification for a Chrome fill for database"
   },
-  "chromeUsing": "{total, plural, =1{Chrome can use its vault.} other{Chrome can use {ready} of {total} vaults.}}",
+  "chromeUsing": "{total, plural, =1{Your browser can use its vault.} other{Your browser can use {ready} of {total} vaults.}}",
   "@chromeUsing": {
     "description": "Below the title “Chrome paired”. The list of databases on the same page shows why Chrome can’t use the other databases",
     "placeholders": {
@@ -545,7 +552,7 @@
       }
     }
   },
-  "chromeOpenPaired": "{total, plural, =1{Chrome can’t use its vault right now. The list of vaults shows why.} other{Chrome can’t use any of its vaults right now. The list of vaults shows why.}}",
+  "chromeOpenPaired": "{total, plural, =1{Your browser can’t use its vault right now. The list of vaults shows why.} other{Your browser can’t use any of its vaults right now. The list of vaults shows why.}}",
   "@chromeOpenPaired": {
     "description": "Shown instead of the unlock button. The list of databases on the same page shows for each one for example “Not open in AuthPass” or “Save your changes in AuthPass first”",
     "placeholders": {
@@ -554,7 +561,7 @@
       }
     }
   },
-  "chromeOpenPairedFor": "Chrome is waiting for a login for {origin}. You’ll continue here afterwards.",
+  "chromeOpenPairedFor": "Your browser is waiting for a login for {origin}. You’ll continue here afterwards.",
   "@chromeOpenPairedFor": {
     "description": "Shown while a database paired with Chrome is closed and a website asks for a login",
     "placeholders": {
@@ -567,19 +574,19 @@
   "@chromeOpenDatabase": {
     "description": "Button that leads to the databases in AuthPass"
   },
-  "chromeFillBoth": "Fill a login in Chrome",
+  "chromeFillBoth": "Fill a login in your browser",
   "@chromeFillBoth": {
     "description": "Title above the address of the website that asks for a username and password"
   },
-  "chromeFillUser": "Fill a username in Chrome",
+  "chromeFillUser": "Fill a username in your browser",
   "@chromeFillUser": {
     "description": "Title above the address of the website that asks for a username"
   },
-  "chromeFillPassword": "Fill a password in Chrome",
+  "chromeFillPassword": "Fill a password in your browser",
   "@chromeFillPassword": {
     "description": "Title above the address of the website that asks for a password"
   },
-  "chromeFillCode": "Fill a one-time code in Chrome",
+  "chromeFillCode": "Fill a one-time code in your browser",
   "@chromeFillCode": {
     "description": "Title above the address of the website that asks for a one-time code, also known as TOTP or 2FA code"
   },
@@ -623,7 +630,7 @@
       }
     }
   },
-  "chromePairReason": "pair Chrome with {names}. Ask before filling: {frequency}.",
+  "chromePairReason": "pair your browser with {names}. Ask before filling: {frequency}.",
   "@chromePairReason": {
     "description": "Device verification for a Chrome fill for pair reason",
     "placeholders": {
@@ -635,7 +642,7 @@
       }
     }
   },
-  "chromeTurnOffReason": "turn off authentication for Chrome fills. {warning}",
+  "chromeTurnOffReason": "turn off authentication for browser fills. {warning}",
   "@chromeTurnOffReason": {
     "description": "Device verification for a Chrome fill for turn off reason",
     "placeholders": {
@@ -644,7 +651,7 @@
       }
     }
   },
-  "chromeReduceReason": "reduce authentication for Chrome to “{frequency}”",
+  "chromeReduceReason": "reduce authentication for your browser to “{frequency}”",
   "@chromeReduceReason": {
     "description": "Device verification for a Chrome fill for reduce reason",
     "placeholders": {
@@ -711,7 +718,7 @@
       }
     }
   },
-  "chromePasskeyOffer": "Do you want to use a passkey from AuthPass? Another one can be in Chrome, on your phone or on a security key.",
+  "chromePasskeyOffer": "Do you want to use a passkey from AuthPass? Another one can be in your browser, on your phone or on a security key.",
   "@chromePasskeyOffer": {
     "description": "A website in Chrome asks for a passkey. Above the buttons chromePasskeyUse and chromePasskeyOther. Must not say whether AuthPass has a passkey for the website."
   },
@@ -723,7 +730,7 @@
   "@chromePasskeyOther": {
     "description": "Button to sign in to a website in Chrome with a passkey that is not in AuthPass. Chrome asks for it then."
   },
-  "chromePasskeyAlways": "Always use Chrome on this website",
+  "chromePasskeyAlways": "Always use the browser on this website",
   "@chromePasskeyAlways": {
     "description": "Button in the window that asks for a passkey. AuthPass does not ask on this website any more, and Chrome handles its passkeys."
   },
@@ -731,7 +738,7 @@
   "@chromePasskeyChoose": {
     "description": "Above the list of passkeys for the website in Chrome"
   },
-  "chromePasskeyNone": "AuthPass has no passkey for this website in the vaults that Chrome can use.",
+  "chromePasskeyNone": "AuthPass has no passkey for this website in the vaults that your browser can use.",
   "@chromePasskeyNone": {
     "description": "Instead of the list of passkeys for the website in Chrome, if there is none"
   },
@@ -775,7 +782,7 @@
   "@chromePasskeyCreate": {
     "description": "Title above the address of the website in Chrome that wants to create a passkey, and button to continue with that"
   },
-  "chromePasskeyCreateOffer": "Do you want to save a passkey for {username} in AuthPass? You can also save it in Chrome, on your phone or on a security key.",
+  "chromePasskeyCreateOffer": "Do you want to save a passkey for {username} in AuthPass? You can also save it in your browser, on your phone or on a security key.",
   "@chromePasskeyCreateOffer": {
     "description": "A website in Chrome wants to create a passkey for this account. Above the buttons chromePasskeyUse and chromePasskeyCreateOther.",
     "placeholders": {
@@ -803,7 +810,7 @@
   "@chromePasskeyCreateVault": {
     "description": "Above the list of vaults for a new passkey"
   },
-  "chromePasskeyCreateNoVault": "AuthPass can’t save a passkey in any vault that Chrome can use. A vault may have unsaved changes or be read-only.",
+  "chromePasskeyCreateNoVault": "AuthPass can’t save a passkey in any vault that your browser can use. A vault may have unsaved changes or be read-only.",
   "@chromePasskeyCreateNoVault": {
     "description": "Instead of the list of vaults for a new passkey, if there is none"
   },
@@ -827,7 +834,7 @@
   "@chromePasskeySavedOnly": {
     "description": "Browser settings: a new passkey was saved after the website in Chrome was closed or left"
   },
-  "chromeAddReason": "let Chrome also use {name}",
+  "chromeAddReason": "let your browser also use {name}",
   "@chromeAddReason": {
     "description": "Reason in the Touch ID or Windows Hello prompt before one more database is added to the pairing. On Mac it follows 'AuthPass is trying to'.",
     "placeholders": {
@@ -849,7 +856,7 @@
   "@chromeOtherSites": {
     "description": "Saved site access for the paired Chrome profile"
   },
-  "chromeOtherSitesInfo": "On by default. You check the website and choose each login in AuthPass. While this is off, Chrome can’t fill logins on websites. Disconnecting Chrome restores the default.",
+  "chromeOtherSitesInfo": "On by default. You check the website and choose each login in AuthPass. While this is off, your browser can’t fill logins on websites. Disconnecting your browser restores the default.",
   "@chromeOtherSitesInfo": {
     "description": "Explains the switch that lets the paired Chrome profile ask for logins on websites"
   },
@@ -861,19 +868,19 @@
   "@chromeRepair": {
     "description": "Chrome helper registration repair dialog title and confirmation button"
   },
-  "chromeRepairDetails": "Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all Chrome profiles of this Windows user?",
+  "chromeRepairDetails": "The registered helper is missing. Use this copy of AuthPass for Chrome, Edge and Brave for this Windows user?",
   "@chromeRepairDetails": {
     "description": "Ask before replacing a missing Windows native messaging helper after moving AuthPass"
   },
-  "chromeRepairDetailsMac": "Chrome is set up to use another copy of AuthPass. Use this copy for all Chrome profiles of this Mac user?",
+  "chromeRepairDetailsMac": "Another copy of AuthPass is registered. Use this copy for all profiles of this browser on this Mac?",
   "@chromeRepairDetailsMac": {
     "description": "Ask before replacing the native messaging helper of another AuthPass copy on macOS"
   },
-  "chromeUnavailable": "Chrome autofill requires Windows x64 or an Apple Silicon Mac with macOS 15 or later. If your device is supported, restart AuthPass and try again.",
+  "chromeUnavailable": "Browser autofill requires Windows x64 or an Apple Silicon Mac with macOS 15 or later. If your device is supported, restart AuthPass and try again.",
   "@chromeUnavailable": {
     "description": "Displayed when the local Chrome bridge cannot start or stops"
   },
-  "chromeUnavailableLinux": "Chrome autofill couldn’t start. If AuthPass is already open in another window, use that one. Chrome autofill also needs a desktop that tells AuthPass when the screen is locked, such as GNOME, KDE Plasma, Cinnamon, MATE or Xfce. If you use one of them, restart AuthPass and try again.",
+  "chromeUnavailableLinux": "Browser autofill couldn’t start. If AuthPass is already open in another window, use that one. Browser autofill also needs a desktop that tells AuthPass when the screen is locked, such as GNOME, KDE Plasma, Cinnamon, MATE or Xfce. If you use one of them, restart AuthPass and try again.",
   "@chromeUnavailableLinux": {
     "description": "Like chromeUnavailable, on Linux. The names are desktop environments."
   },
@@ -885,7 +892,7 @@
   "@shareUsageStatistics": {
     "description": "Preference for sending app statistics to AuthPass"
   },
-  "shareUsageStatisticsDetails": "Matomo counts installations, setup steps, storage choices, AutoFill settings, Chrome pairing, fills, saves, passkey use and errors. Chrome requests include the extension version when known. Reports include a random ID saved here, app version and build, distribution, release track, OS version, processor architecture, device type, manufacturer and model family when known. On Linux they include the distribution and desktop. Vault contents, file names, sites, account details and error messages stay private. Turning this off stops reports and deletes the local ID.",
+  "shareUsageStatisticsDetails": "Matomo counts installations, setup steps, storage choices, AutoFill settings, browser pairing, fills, saves, passkey use and errors. Browser requests include the extension version when known. Reports include a random ID saved here, app version and build, distribution, release track, OS version, processor architecture, device type, manufacturer and model family when known. On Linux they include the distribution and desktop. Vault contents, file names, sites, account details and error messages stay private. Turning this off stops reports and deletes the local ID.",
   "@shareUsageStatisticsDetails": {
     "description": "Describes which data the optional app analytics include and exclude"
   },
@@ -5615,15 +5622,15 @@
   "@databaseAutofillNeedsKdbx4": {
     "description": "Shown instead of the AutoFill switch for kdbx3 databases, which cannot be mirrored for the extension."
   },
-  "databaseAutofillChrome": "Fill this vault’s entries in Chrome, if you allow it under Settings › AutoFill.",
+  "databaseAutofillChrome": "Fill this vault’s entries in your browser, if you allow it under Settings › AutoFill.",
   "@databaseAutofillChrome": {
     "description": "Explains the AutoFill switch of a database where only Chrome uses it, for example on Windows. “AutoFill” is autofillPageTitle"
   },
-  "databaseAutofillAlsoChrome": "This switch also applies to Chrome.",
+  "databaseAutofillAlsoChrome": "This switch also applies to the browser extension.",
   "@databaseAutofillAlsoChrome": {
     "description": "Shown on a Mac after databaseAutofillCopyWarning or databaseAutofillSubtitle"
   },
-  "databaseAutofillOnlyChrome": "Applies to Chrome only. Safari and other apps need KDBX 4. Upgrade this vault below to use it there, too.",
+  "databaseAutofillOnlyChrome": "Applies only to the browser extension. Safari and other apps need KDBX 4. Upgrade this vault below to use it there, too.",
   "@databaseAutofillOnlyChrome": {
     "description": "Explains the AutoFill switch of a kdbx3 database on a Mac, where Chrome can use it, but Safari and other apps can’t"
   },
@@ -7772,7 +7779,7 @@
   "@autofillSetupTitle": {
     "description": "Title of the page which leads to turning on AutoFill, after the first login was saved."
   },
-  "autofillSetupLead": "{place, select, phone{Your phone asks once which app may fill in passwords.} both{Your Mac and Chrome each ask once.} mac{Your Mac asks once which app may fill in passwords.} other{Chrome needs one extension for that.}}",
+  "autofillSetupLead": "{place, select, phone{Your phone asks once which app may fill in passwords.} both{Your Mac and your browser each ask once.} mac{Your Mac asks once which app may fill in passwords.} other{Your browser needs the AuthPass extension.}}",
   "@autofillSetupLead": {
     "description": "Below autofillSetupTitle. The place is what can fill in on this device: a phone, a Mac together with Chrome, only a Mac, or only Chrome.",
     "placeholders": {
@@ -7790,7 +7797,7 @@
       }
     }
   },
-  "autofillSetupChoose": "{place, select, phone{Choose AuthPass} both{Turn it on for Safari, or connect Chrome} mac{Turn it on for Safari and other apps} other{Connect Chrome}}",
+  "autofillSetupChoose": "{place, select, phone{Choose AuthPass} both{Turn it on for Safari, or connect a browser} mac{Turn it on for Safari and other apps} other{Connect a browser}}",
   "@autofillSetupChoose": {
     "description": "Second of three numbered steps below autofillSetupLead.",
     "placeholders": {

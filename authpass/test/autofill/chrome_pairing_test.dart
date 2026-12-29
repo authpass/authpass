@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:authpass/browser/desktop_browser.dart';
 import 'package:authpass/browser/frame.dart';
 import 'package:authpass/browser/main.dart' show DemoConnection, handle;
 import 'package:authpass/browser/pairing.dart';
@@ -480,6 +481,23 @@ void main() {
       expect(demo.allows(next, next.candidates(demo.databases).first), isTrue);
     },
   );
+
+  for (final browser in DesktopBrowser.values) {
+    test('restores the selected ${browser.name} profile locked', () async {
+      demo.browser = browser;
+      await pair(Database.work);
+      expect(
+        stored!['browser'],
+        browser == DesktopBrowser.chrome ? null : browser.name,
+      );
+      demo.dispose();
+      demo = Demo('again', origin, files, configured: true);
+      await demo.restore();
+      expect(demo.browser, browser);
+      expect(demo.profile!.browser, browser);
+      expect(demo.locked, isTrue);
+    });
+  }
 
   test(
     'restore only the acknowledged grant and require a fresh unlock',
