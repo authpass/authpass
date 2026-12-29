@@ -143,7 +143,8 @@ class KnownLogin {
   final SavedEntryProblem? problem;
 }
 
-/// Saves a login from another app into the open vaults.
+// AutoFill rule: typed-login (docs/autofill/rules.md)
+/// Saves a login from Android or a paired browser into an eligible vault.
 ///
 /// Never log or throw anything that contains a login or an entry.
 class LoginWriter {
