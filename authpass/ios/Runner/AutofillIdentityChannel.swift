@@ -51,6 +51,8 @@ enum AutofillIdentityChannel {
       case "collectOutcomes":
         result(AutofillOutcomes.shared?.collect(enabled: call.arguments as? Bool == true) ?? [:])
       #endif
+      case "analyticsDirectory":
+        result(analyticsDirectory(parent: call.arguments as? String))
       case "openSettings":
         openSettings(result: result)
       case "isSupported":
@@ -66,6 +68,22 @@ enum AutofillIdentityChannel {
       default:
         result(FlutterMethodNotImplemented)
       }
+    }
+  }
+
+  // Keep the visitor ID out of backups and out of the shared AutoFill group.
+  private static func analyticsDirectory(parent: String?) -> String? {
+    guard let parent else { return nil }
+    do {
+      var folder = URL(fileURLWithPath: parent, isDirectory: true)
+        .appendingPathComponent("analytics", isDirectory: true)
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      var values = URLResourceValues()
+      values.isExcludedFromBackup = true
+      try folder.setResourceValues(values)
+      return folder.path
+    } catch {
+      return nil
     }
   }
 
