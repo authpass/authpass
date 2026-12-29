@@ -10,6 +10,9 @@ struct AutofillOutcomesTests {
     precondition(!AutofillOutcomes.canUseSharedCache("design.codeux.authpass.ios.debug"))
     precondition(!AutofillOutcomes.canUseSharedCache("design.codeux.authpass.ios.debug.autofill"))
     precondition(!AutofillOutcomes.canUseSharedCache(nil))
+    precondition(AutofillOutcomes.canUseSharedCache("design.codeux.authpass"))
+    precondition(AutofillOutcomes.canUseSharedCache("design.codeux.authpass.autofill"))
+    precondition(!AutofillOutcomes.canUseSharedCache("design.codeux.authpass.debug.autofill"))
 
     let file = URL(fileURLWithPath: CommandLine.arguments[1])
       .appendingPathComponent(UUID().uuidString)
@@ -27,6 +30,14 @@ struct AutofillOutcomesTests {
     provider.record(.submitted)
     provider.record(.submitted)
     precondition(app.collect(enabled: true) == ["noMatch": 1, "submitted": 2])
+    provider.record(.password)
+    provider.record(.assertion)
+    provider.record(.registration)
+    provider.record(.registrationCancelled)
+    precondition(app.collect(enabled: true) == [
+      "submitted": 2, "passwordFill.submitted": 1, "passkeySign.submitted": 1,
+      "passkeyCreate.submitted": 1, "passkeyCreate.cancelled": 1,
+    ])
     precondition(app.collect(enabled: true).isEmpty)
 
     for _ in 1...260 {

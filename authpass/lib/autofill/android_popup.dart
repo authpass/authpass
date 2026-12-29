@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/autofill/android_passkeys.dart';
 import 'package:authpass/autofill/android_saves.dart';
+import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -316,6 +317,12 @@ class AndroidPopupSession {
   // choosing a password, and neither request may disturb the other.
   @NonNls
   Future<Object?> _handlePasskey(MethodCall call) async {
+    final action = switch (call.method) {
+      'passkeyCreate' => IntegrationAction.passkeyCreate,
+      'passkeySign' => IntegrationAction.passkeySign,
+      _ => null,
+    };
+    var result = IntegrationResult.failed;
     try {
       if (call.method == 'passkeyVaults') {
         return _passkeys.vaults();
@@ -323,29 +330,41 @@ class AndroidPopupSession {
       final args = call.arguments as Map<Object?, Object?>;
       final request = args['request'] as String;
       if (call.method == 'passkeyCreate') {
-        return await _passkeys.create(
+        final answer = await _passkeys.create(
           request,
           site: args['site'] as String,
           vault: args['vault'] as String,
           createdAt: args['createdAt'] as String,
           origin: args['origin'] as String?,
         );
+        if (answer.containsKey('response')) {
+          result = IntegrationResult.submitted;
+        }
+        return answer;
       }
       if (call.method == 'passkeyMatches') {
         final rows = _passkeys.matches(request);
         // Without an answer, Android offers to unlock another vault.
         return rows.isEmpty && await _passkeys.hasClosedVault() ? null : rows;
       }
-      return await _passkeys.sign(
+      final answer = await _passkeys.sign(
         request,
         args['id'] as String,
         site: args['site'] as String,
         clientDataHash: args['hash'] as Uint8List?,
         origin: args['origin'] as String?,
       );
+      result = answer == null
+          ? IntegrationResult.unavailable
+          : IntegrationResult.submitted;
+      return answer;
     } catch (_) {
       // Never forward an entry-bearing exception through the channel.
       return null;
+    } finally {
+      if (action != null) {
+        _bloc.analytics.trackIntegration(action, result);
+      }
     }
   }
 

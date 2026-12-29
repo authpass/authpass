@@ -16,7 +16,10 @@ import '../util/kdbx3_fixture.dart';
 import '../util/kdbx4_upgrade_util.dart';
 import '../util/main_app_util.dart';
 
-class _Provider extends Fake implements CloudStorageProvider {}
+class _Provider extends Fake implements CloudStorageProvider {
+  @override
+  String get id => 'AuthPassCloudProvider';
+}
 
 /// A vault in AuthPass Cloud, as far as saving is concerned.
 class _CloudFileSource extends UpgradeFileSource

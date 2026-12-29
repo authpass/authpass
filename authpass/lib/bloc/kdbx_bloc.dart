@@ -800,6 +800,7 @@ class KdbxBloc {
   /// off. Null changes nothing: we could not ask.
   @visibleForTesting
   Future<void> followMacAutofillSwitch(bool? isOn) async {
+    analytics.trackAutofillState(isOn);
     if (isOn == null || isOn == _macAutofillOn) {
       return;
     }
@@ -1659,6 +1660,7 @@ class KdbxBloc {
       }),
     );
     analytics.events.trackOpenFile();
+    analytics.trackStorage(StorageOperation.open, StorageBackend.of(file));
 
     try {
       if (addToQuickUnlock) {
@@ -3515,6 +3517,10 @@ class KdbxBloc {
       fileSource = entity;
     }
     analytics.events.trackCreateFile();
+    analytics.trackStorage(
+      StorageOperation.create,
+      StorageBackend.of(fileSource),
+    );
     // The upload can finish after a lock. Keep the newly created file,
     // but do not start a fresh unlock with the pre-lock password.
     if (openAfterCreate && epoch == _unlockEpoch) {
@@ -4919,6 +4925,7 @@ class KdbxBloc {
     _declinedSaves.remove(oldSource);
     // What is open now is what was just saved.
     _forgetOfflineCopy(oldSource);
+    analytics.trackStorage(StorageOperation.saveAs, StorageBackend.of(output));
     return newFile;
   }
 

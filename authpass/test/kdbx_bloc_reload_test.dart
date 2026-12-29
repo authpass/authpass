@@ -82,6 +82,9 @@ class _FakeAnalytics extends Fake implements Analytics {
   final AnalyticsEvents events = _FakeAnalyticsEvents();
 
   @override
+  void trackStorage(StorageOperation operation, StorageBackend backend) {}
+
+  @override
   void trackTiming(
     String variableName,
     int timeMs, {

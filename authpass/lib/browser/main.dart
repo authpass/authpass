@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -142,7 +143,14 @@ Future<void> _serve(
   }
   try {
     await for (final socket in server) {
-      unawaited(handle(socket, demo, visible));
+      unawaited(
+        handle(
+          socket,
+          demo,
+          visible,
+          analytics: smoke ? null : files.bloc.analytics,
+        ),
+      );
     }
   } finally {
     demo.lock();
@@ -167,8 +175,11 @@ bool _isRefusal(Map<String, Object> reply) =>
 Future<void> handle(
   DemoConnection socket,
   Demo demo,
-  PreviewVisibility visible,
-) async {
+  PreviewVisibility visible, {
+  Analytics? analytics,
+}) async {
+  IntegrationAction? action;
+  var outcome = IntegrationResult.failed;
   final profile = demo.profile;
   final generation = demo.generation;
   var reserved = false;
@@ -321,6 +332,17 @@ Future<void> handle(
         generation != demo.generation) {
       return;
     }
+    // Only count authorized requests, never bridge probes or status polls.
+    action = switch (step) {
+      PasskeyPrompt.signIn => IntegrationAction.chromePasskeySign,
+      PasskeyPrompt.create => IntegrationAction.chromePasskeyCreate,
+      'code' => IntegrationAction.chromeCode,
+      'username' ||
+      'password' ||
+      'both' ||
+      NewLoginForm.step => IntegrationAction.chromeFill,
+      _ => null,
+    };
     // A passkey has a window for that, see [PasskeyPrompt.answer].
     if (step != 'status' &&
         !PasskeyPrompt.steps.contains(step) &&
@@ -535,6 +557,13 @@ Future<void> handle(
     }
     await socket.send(Frame.encode({'sealed': sealed}));
     delivered = true;
+    outcome = switch (reply) {
+      {'use': _} => IntegrationResult.unavailable,
+      {'error': 'NotAllowedError'} => IntegrationResult.cancelled,
+      {'error': _} => IntegrationResult.failed,
+      _ when reply.isEmpty => IntegrationResult.cancelled,
+      _ => IntegrationResult.submitted,
+    };
     if (paired && _headed && visible.value) {
       // Chrome has one more question.
       await demoChannel.invokeMethod<void>('dismiss');
@@ -543,6 +572,9 @@ Future<void> handle(
   } on Exception {
     // Drop malformed, timed out and disconnected requests without logging input.
   } finally {
+    if (action != null) {
+      analytics?.trackIntegration(action, outcome);
+    }
     if (pairing && !delivered && demo.profile == profile) {
       await demo.forget();
     }

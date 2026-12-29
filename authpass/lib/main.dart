@@ -205,8 +205,9 @@ Future<void> startApp(Env env) async {
   deps.kdbxBloc.delegate = KdbxBlocDelegateHandler(navigatorKey);
   final appData = await deps.appDataBloc.store.load();
   analytics = deps.analytics;
-  unawaited(deps.analytics.start(appData));
-  if (appData.onboardingStep != null) {
+  final fromAutoFill = AndroidPopupSession.isAutofill;
+  unawaited(deps.analytics.start(appData, fromAutoFill: fromAutoFill));
+  if (!fromAutoFill && appData.onboardingStep != null) {
     // The start above reports it, once.
     unawaited(
       deps.appDataBloc.update((builder, _) => builder.onboardingStep = null),

@@ -37,6 +37,7 @@ import 'package:provider/provider.dart';
 
 import '../util/test_util.dart';
 import '../util/test_util.mocks.dart';
+import 'recording_analytics.dart';
 
 // A request must not record anything, so nothing here is implemented.
 class _Analytics extends Fake implements Analytics {}
@@ -179,6 +180,7 @@ void main() {
   late KdbxFile file;
   late _Files files;
   late Demo demo;
+  late RecordingAnalytics analytics;
   late KdbxEntry match;
   late KdbxEntry shop;
   late KdbxEntry bare;
@@ -198,6 +200,7 @@ void main() {
     Duration settle = const Duration(milliseconds: 500),
   }) async {
     calls = [];
+    analytics = RecordingAnalytics();
     checks = [];
     reasons = [];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -913,6 +916,7 @@ void main() {
       ),
       demo,
       visible,
+      analytics: analytics,
     );
     await input.close();
     return answer;
@@ -943,6 +947,9 @@ void main() {
     await tester.tap(find.text('match@example.com'));
     await settle(tester, () => answer != null);
     expect(answer!['username'], 'match@example.com');
+    expect(analytics.answers, [
+      (IntegrationAction.chromeFill, IntegrationResult.submitted),
+    ]);
 
     // Chrome shows the address of the page around it, so name the receiver.
     final host = Uri.parse(origin).host;

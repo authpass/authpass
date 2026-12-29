@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:authpass/autofill/android_passkeys.dart';
 import 'package:authpass/autofill/android_popup.dart';
+import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
@@ -22,6 +23,7 @@ import 'package:rxdart/rxdart.dart';
 
 import '../util/test_util.dart';
 import '../util/test_util.mocks.dart';
+import 'recording_analytics.dart';
 
 class _AppDataBloc extends Fake implements AppDataBloc {
   List<OpenedFile> files = [];
@@ -459,6 +461,8 @@ void main() {
     }
 
     test('answers without telling why something failed', () async {
+      final analytics = RecordingAnalytics();
+      when(bloc.analytics).thenReturn(analytics);
       final session = AndroidPopupSession(bloc);
       addTearDown(session.dispose);
       add(create());
@@ -497,6 +501,15 @@ void main() {
         isNull,
       );
       expect(await invoke('passkeyMatches', null), isNull);
+      expect(analytics.answers.take(2), [
+        (IntegrationAction.passkeySign, IntegrationResult.submitted),
+        (IntegrationAction.passkeySign, IntegrationResult.submitted),
+      ]);
+      expect(analytics.answers, hasLength(5));
+      expect(analytics.answers.last, (
+        IntegrationAction.passkeyCreate,
+        IntegrationResult.failed,
+      ));
     });
 
     testWidgets('unlocking for a passkey never opens the password list', (

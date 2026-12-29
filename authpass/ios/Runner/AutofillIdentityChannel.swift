@@ -44,6 +44,9 @@ enum AutofillIdentityChannel {
       #if os(macOS)
       case "macAutofill":
         result(macAutofill())
+      case "collectOutcomes":
+        let cache = provider.flatMap { AutofillOutcomes.shared(in: $0.folder) }
+        result(cache?.collect(enabled: call.arguments as? Bool == true) ?? [:])
       #else
       case "appGroup":
         // The one this build was signed for, see Flutter/Autofill.xcconfig.

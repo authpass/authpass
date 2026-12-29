@@ -25,8 +25,9 @@ SHARED_DIR = '../ios/AuthPassAutofill'
 SHARED_SOURCES = %w[AutofillEngine.swift].freeze
 # Compiled into the extension and into the app, which talk to each other.
 CONNECTION_DIR = 'Shared'
-# The app's own side of AutoFill. The first one comes from the iOS app.
-APP_SOURCES = %w[../ios/Runner/AutofillIdentityChannel.swift Runner/PasskeyListener.swift].freeze
+# The app also compiles the iOS channel and shares the counters with the extension.
+OUTCOMES = '../ios/Runner/AutofillOutcomes.swift'
+APP_SOURCES = ['../ios/Runner/AutofillIdentityChannel.swift', OUTCOMES, 'Runner/PasskeyListener.swift'].freeze
 
 project = Xcodeproj::Project.open('Runner.xcodeproj')
 app = project.targets.find { |t| t.name == 'Runner' } or raise 'Runner target not found'
@@ -158,7 +159,9 @@ end
     file.remove_from_project
   end
   inside = path.delete_prefix('Runner/')
-  app.source_build_phase.add_file_reference(runner.new_reference(inside == path ? "../#{path}" : inside))
+  reference = runner.new_reference(inside == path ? "../#{path}" : inside)
+  app.source_build_phase.add_file_reference(reference)
+  target.source_build_phase.add_file_reference(reference) if path == OUTCOMES
 end
 
 # --- embed into the app ------------------------------------------------------------

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/autofill/open_passkeys.dart';
+import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass_passkey/kdbx_passkey.dart';
@@ -63,6 +64,8 @@ class WindowsPasskeyRequest {
   }) : _clientDataHash = clientDataHash,
        _accepted = accepted,
        _newPasskey = newPasskey;
+
+  bool _delivered = false;
 
   /// Throws if something is missing.
   @NonNls
@@ -233,6 +236,12 @@ class WindowsPasskeys extends ChangeNotifier {
       orElse: () => WindowsPasskeyState.unknown,
     );
     if (_state != before) {
+      if (_state != WindowsPasskeyState.unknown) {
+        _bloc.analytics.trackSetting(
+          UsageSetting.passkeyProvider,
+          _state == WindowsPasskeyState.on,
+        );
+      }
       notifyListeners();
       if (_state == WindowsPasskeyState.waiting ||
           _bloc.openedFiles.length > 0) {
@@ -398,8 +407,16 @@ class WindowsPasskeys extends ChangeNotifier {
     choose(true);
     _request = request;
     unawaited(_quietly('show'));
+    var outcome = IntegrationResult.failed;
     try {
       final reason = await (request.isNew ? _create(request) : _sign(request));
+      outcome = switch (reason) {
+        null when request._delivered => IntegrationResult.submitted,
+        null when request.isNew => IntegrationResult.savedOnly,
+        'cancelled' => IntegrationResult.cancelled,
+        'notFound' => IntegrationResult.unavailable,
+        _ => IntegrationResult.failed,
+      };
       if (reason != null) {
         await _quietly('refuse', {'id': request._id, 'reason': reason});
       }
@@ -411,6 +428,12 @@ class WindowsPasskeys extends ChangeNotifier {
       _logger.warning('Unable to answer Windows. ${e.runtimeType}');
       await _quietly('refuse', {'id': request._id, 'reason': 'failed'});
     } finally {
+      _bloc.analytics.trackIntegration(
+        request.isNew
+            ? IntegrationAction.passkeyCreate
+            : IntegrationAction.passkeySign,
+        outcome,
+      );
       if (_request == request) {
         _request = null;
         notifyListeners();
@@ -598,14 +621,16 @@ class WindowsPasskeys extends ChangeNotifier {
       if (request.cancelled) {
         break;
       }
-      await _quietly('finish', {
-        'id': request._id,
-        'authenticatorData': assertion.authenticatorData,
-        'signature': assertion.signature,
-        'credentialId': passkey.credentialId,
-        'userHandle': passkey.userHandle,
-        'username': nameOf(entry, request.site),
-      });
+      request._delivered =
+          await _quietly('finish', {
+            'id': request._id,
+            'authenticatorData': assertion.authenticatorData,
+            'signature': assertion.signature,
+            'credentialId': passkey.credentialId,
+            'userHandle': passkey.userHandle,
+            'username': nameOf(entry, request.site),
+          }) ==
+          true;
       return null;
     }
     return request._matches.isEmpty && _bloc.openedFiles.length > 0
@@ -655,7 +680,8 @@ class WindowsPasskeys extends ChangeNotifier {
         },
       );
       if (answer != null) {
-        if (await _quietly('finish', answer) != true && _request == request) {
+        request._delivered = await _quietly('finish', answer) == true;
+        if (!request._delivered && _request == request) {
           // Windows stopped waiting. The site can ask again, and gets this one.
           await _tell(request, WindowsPasskeyStage.savedOnly);
         }
