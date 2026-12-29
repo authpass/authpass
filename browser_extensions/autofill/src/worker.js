@@ -224,7 +224,7 @@ function reserve(tab) {
 }
 
 // Steps that fill what is saved already.
-const LOGIN_STEPS = ['both', 'username', 'password', 'code'];
+const LOGIN_STEPS = ['both', 'username', 'password', 'code', 'save-login'];
 
 // Looks for a form in this document and returns its step, if any. Starts to
 // fill it if that is one of these steps.
@@ -323,7 +323,7 @@ chrome.runtime.onConnect.addListener(async page => {
   // A sandboxed frame has the address of its site, but not its origin.
   if (!ready(sender.tab) || !sender.documentId || sender.documentLifecycle !== 'active' ||
       !sender.origin || sender.origin !== eligibleOrigin(sender.url) ||
-      !['both', 'username', 'password', 'code', 'new-login'].includes(step)) {
+      ![...LOGIN_STEPS, 'new-login'].includes(step)) {
     page.disconnect();
     return;
   }
@@ -343,7 +343,7 @@ chrome.runtime.onConnect.addListener(async page => {
   page.onDisconnect.addListener(() => finish(request));
   const described = Promise.withResolvers();
   page.onMessage.addListener(ok => {
-    if (step === 'new-login' && request.options === undefined) {
+    if ((step === 'new-login' || step === 'save-login') && request.options === undefined) {
       request.options = ok;
       return described.resolve();
     }
@@ -359,7 +359,7 @@ chrome.runtime.onConnect.addListener(async page => {
     const own = request.chain?.[0];
     if (pending !== request || own?.documentId !== sender.documentId ||
         own.url !== sender.url || own.origin !== sender.origin) return finish(request);
-    if (step === 'new-login') {
+    if (step === 'new-login' || step === 'save-login') {
       // The page sends this right away. Without it, the request ends by itself.
       await described.promise;
       if (!await canSaveLogin(request)) return;
@@ -386,12 +386,20 @@ async function canSaveLogin(request) {
   // The request goes to this AuthPass or none, as another one could be older.
   const run = request.run = await runFor(request);
   if (pending !== request) return false;
-  checking = pairingStatus(profile, run);
-  const { newLogin } = await checking;
+  const typed = request.step === 'save-login';
+  checking = pairingStatus(profile, run, typed);
+  const { newLogin, saveKey } = await checking;
   if (pending !== request) return false;
-  if (newLogin === true) return true;
+  if (!typed && newLogin === true) return true;
+  if (typed && typeof saveKey === 'string') {
+    const options = request.options;
+    delete request.options;
+    request.replace = JSON.parse(options).replace === true;
+    request.options = await sealLogin(saveKey, request.origin, options);
+    return pending === request;
+  }
   finish(request, '!', 'Update AuthPass to save new logins from Chrome');
-  notice = 'old-app-new-login';
+  notice = typed ? 'old-app-save' : 'old-app-new-login';
   await chrome.runtime.openOptionsPage();
   return false;
 }
@@ -527,7 +535,7 @@ async function connect(request, step) {
   }
   if (pending !== request) return;
   const signed = await signedRequest(profile, step, request.origin, undefined, run,
-    above.length ? above : undefined, step === 'new-login' ? request.options : undefined);
+    above.length ? above : undefined, request.options);
   if (pending !== request) return;
   const host = request.host = chrome.runtime.connectNative('app.authpass.demo');
   host.onDisconnect.addListener(() => {
@@ -543,7 +551,12 @@ async function connect(request, step) {
       const current = await chrome.tabs.get(request.tab.id);
       // The same documents at the same addresses, from the form to the top.
       const chain = chainOf(await framesIn(current), request.chain[0].frameId);
-      const expected = step === 'both' ? ['username', 'password']
+      if (step === 'save-login' && answer.saved === true && Object.keys(answer).length === 1) {
+        if (pending === request) page.postMessage({ saved: true });
+        return;
+      }
+      if (step === 'save-login' && !request.replace) return finish(request);
+      const expected = step === 'both' || step === 'save-login' ? ['username', 'password']
         : step === 'new-login' ? [...JSON.parse(request.options).username === '' ? ['username'] : [], 'password']
           : [step];
       if (pending !== request || !ready(current) ||

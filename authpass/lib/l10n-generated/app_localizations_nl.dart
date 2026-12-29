@@ -539,6 +539,22 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String browserWriteReason(String origin) {
+    return 'change saved logins for $origin';
+  }
+
+  @override
+  String get browserChooseInstead => 'Fill a saved login instead';
+
+  @override
+  String get browserCheckUpdate =>
+      'Replace the password with the one from this page? You can undo this here if the website rejects it.';
+
+  @override
+  String get browserChangeMissing =>
+      'No matching login to update for this exact website. Check the account and open the correct vault.';
+
+  @override
   String chromeSaveReason(String origin) {
     return 'save a new login for $origin';
   }

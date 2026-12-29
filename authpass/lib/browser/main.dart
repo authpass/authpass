@@ -32,6 +32,7 @@ import 'request_screen.dart';
 import 'sample_files.dart';
 import 'settings.dart';
 import 'smoke.dart';
+import 'typed_login.dart';
 import 'windows/main.dart' as windows;
 
 part 'desktop.dart';
@@ -339,6 +340,7 @@ Future<void> handle(
       PasskeyPrompt.signIn => IntegrationAction.chromePasskeySign,
       PasskeyPrompt.create => IntegrationAction.chromePasskeyCreate,
       'code' => IntegrationAction.chromeCode,
+      SaveChannel.step => IntegrationAction.chromeSave,
       'username' ||
       'password' ||
       'both' ||
@@ -383,6 +385,7 @@ Future<void> handle(
         'codes': true,
         'frames': true,
         'newLogin': true,
+        if (demo.canReceiveLogin) ...{'saveKey': await profile.saves.offer()},
         'extensionVersion': true,
         // Without this, the extension leaves passkeys to Chrome.
         if (demo.passkeys) ...{
@@ -442,6 +445,16 @@ Future<void> handle(
       final data = jsonDecode(body) as Map<String, dynamic>;
       final site = data['origin'] as String;
       final above = data['above'] as List<dynamic>?;
+      final typed = step == SaveChannel.step && demo.canReceiveLogin
+          ? await profile.saves.open(site, data['options'] as String)
+          : null;
+      if (step == SaveChannel.step &&
+          (typed == null ||
+              closed ||
+              demo.profile != profile ||
+              generation != demo.generation)) {
+        return;
+      }
       final form = step == NewLoginForm.step
           ? NewLoginForm.parse(data['options'] as String)
           : null;
@@ -480,6 +493,7 @@ Future<void> handle(
             : const [],
         top: above?.last as String?,
         form: form,
+        typed: typed,
       );
       active = request;
       asked = true;
@@ -509,7 +523,9 @@ Future<void> handle(
           return;
         }
       }
-      if (entry != null && request.code) {
+      if (typed != null && request.saved) {
+        reply = {'saved': true};
+      } else if (entry != null && request.code) {
         // Only after the approval, which can take longer than a code lasts.
         await demo.waitForCode(request, entry);
         if (closed ||
@@ -561,6 +577,7 @@ Future<void> handle(
     await socket.send(Frame.encode({'sealed': sealed}));
     delivered = true;
     outcome = switch (reply) {
+      {'saved': true} => IntegrationResult.saved,
       {'use': _} => IntegrationResult.unavailable,
       {'error': 'NotAllowedError'} => IntegrationResult.cancelled,
       {'error': _} => IntegrationResult.failed,

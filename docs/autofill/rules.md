@@ -18,7 +18,7 @@ places. A gap stays in the table until it is closed.
 
 **Never fill a password into a field for a code or a card, even if it is
 masked.** Some websites call their password "passcode", so that alone is fine.
-With "sms", "email", "security", "verification" or "one-time" in the same name
+With "sms", "mail", "email", "security", "verification" or "one-time" in the same name
 it is a code, also if those words are in the label or placeholder. Next to a card
 number, the page has to mark the form as a login, because a bank can ask for
 exactly these two fields. A guess of the browser isn't enough.
@@ -29,7 +29,35 @@ Saving is stricter: a field called "passcode" gets filled, but never saved.
 | --- | --- |
 | Android | Follows it, in `PopupPlan.kt`. |
 | iPhone, Mac | Nothing to do. The system finds the fields and only asks for a login. |
-| Chrome | **Gap:** `fields.js` checks how a page marks a masked field, but not its name. Without a marker, or marked as the current password, it fills `otp`, `smsPasscode`, `securityCode` and `cvv`. |
+| Chrome, Edge, Brave | From extension 0.9.0, `fields.js` checks markers, names, IDs, labels, placeholders and card fields before filling or saving. |
+
+Android's `SavePlanTest` and the browser's `check_fields.mjs` both read
+[the same masked field names](../../authpass/android/app/src/test/resources/autofill-password-fields.txt).
+Add new examples there and run both tests when changing this rule.
+
+## code-fields
+
+**Only fill the current one-time code after the person chooses a login.**
+Never send the seed. A short numeric field alone is not enough. Never fill
+only some digits, or replace a digit somebody already entered.
+
+| Platform | State |
+| --- | --- |
+| Chrome, Edge, Brave | An explicit one-time code marker or a recognizable code name or label. A single field or 6–10 visible, editable boxes of exactly one character each. All must be empty. Check the same fields, order and exact length again before filling. |
+| Android | The popup rejects code fields as password targets. It has no equivalent split-code fill. |
+| iPhone, Mac | The system classifies fields. The native providers currently handle passwords and passkeys only. This does not affect the desktop browser extension on Mac. |
+
+## typed-login
+
+**Show the account and destination before saving.** Never add a website
+to an existing login as part of an update. Keep protected names out of
+suggestions. A failed write must leave the vault unchanged.
+
+| Platform | State |
+| --- | --- |
+| Android | `LoginWriter` handles saves, updates and undo. Android supplies app identity or website scheme and host, without a reliable port. Dedicated password-change forms are excluded. |
+| Chrome, Edge, Brave | The same writer, limited to paired vaults. Require an exact HTTPS origin including the port for updates. Check presence for each write. On a marked change form without a username, match by the current password within the app and require an explicit choice. |
+| iPhone, Mac | No equivalent capture of a typed password through the native provider. |
 
 ## protected-names
 
