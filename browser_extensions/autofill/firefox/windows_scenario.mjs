@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 if (process.argv.length !== 3) throw Error('Usage: node windows_scenario.mjs NEW_SCENARIO.ps1');
 const files = [
-  ...['check.mjs', 'fixture.mjs', 'package.mjs', 'manifest.json', 'background.js',
+  ...['check.mjs', 'marionette.mjs', 'fixture.mjs', 'package.mjs', 'manifest.json', 'background.js',
     'content.js', 'pair.js', 'pair.html'].map(file => 'browser_extensions/autofill/firefox/' + file),
   ...['site.js', 'profile.js', 'pair.js', 'fields.js', 'pair.css', 'icon16.png', 'icon32.png',
     'icon48.png', 'icon128.png'].map(file => 'browser_extensions/autofill/src/' + file),

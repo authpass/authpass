@@ -227,3 +227,52 @@ device verification. Abort on navigation, loss of the port or a background
 restart. After AuthPass accepts a request, only an explicit handoff can
 start the browser flow. Add creation after testing slow saves and lost
 replies so a retry cannot silently create a second passkey.
+
+### Linux policy experiment
+
+Run [check_passkey_policy.mjs](check_passkey_policy.mjs) from the repository
+root on disposable Linux as an unprivileged user. It requires Firefox,
+Node 22+, OpenSSL, NSS `certutil` and an existing scratch directory.
+
+```sh
+node browser_extensions/autofill/firefox/check_passkey_policy.mjs "$firefox" "$out"
+```
+
+The test serves one synthetic HTTPS site on loopback. Only its temporary
+profiles trust the generated test CA. A temporary extension loads the
+unmodified Chrome page and isolated scripts at document start. It records
+whether the isolated script accepted a request and always returns control
+to Firefox. A WebDriver virtual authenticator handles the native requests.
+No native host, vault or real credentials are involved.
+
+On Ubuntu 24.04 x64 with Firefox 162.0.2, each profile tested creation and
+sign-in on seven top-level pages. These included no header, explicit self
+access, denial of both operations, denial of each operation separately and
+two legacy `Feature-Policy` headers. All 56 clicks reached the page bridge
+with trusted activation, a focused visible document and a sender document ID.
+
+| Policy preferences | Requests taken by the isolated script | Native requests refused |
+|---|---:|---:|
+| Defaults | 0 of 14 | 0 |
+| Header enforcement only | 0 of 14 | 4 |
+| Document API only | 14 of 14 | 0 |
+| Both enabled | 10 of 14 | 4 |
+
+The controls vary `dom.security.permissionsPolicy.header.enabled` and
+`dom.security.permissionsPolicy.webidl.enabled` independently in fresh
+profiles. They are diagnostic only. With just the API enabled, it returned
+true even for the four requests denied by the modern header. Only with
+both enabled did the script decline exactly those four requests and
+Firefox reject them with `NotAllowedError`. The legacy headers did not
+produce denials.
+
+Neither `document.featurePolicy` nor `document.permissionsPolicy` was
+available by default. `navigator.permissions.query` rejected both WebAuthn
+names with `TypeError`. The test add-on also had `webRequest` access to
+the fixture only. In the recorded run, 41 navigations had a matching URL
+in the header event at inspection time. None of those events, the linked
+response-start events or the completions supplied a document ID. The
+remaining 15 had no matching header record at inspection time. Matching
+by URL or tab alone could apply a previous document's decision after a
+reload. Keep the existing guard and repeat this experiment when Firefox
+changes the policy APIs.
