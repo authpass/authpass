@@ -51,7 +51,14 @@ try {
     }
 } finally {
     if ($app -and !$app.HasExited) { $app.Kill(); $app.WaitForExit() }
-    if (Test-Path $key) { Register-Helper 1 }
+    if (Test-Path $key) {
+        Register-Helper 1
+        # Unregistering leaves an empty key. A second test expects a clean profile.
+        $entry = Get-Item $key
+        if ($entry.ValueCount -eq 0 -and $entry.SubKeyCount -eq 0) {
+            Remove-Item -LiteralPath $key
+        }
+    }
 }
 if ($failed.Count) { throw "Browser discovery failed for $failed" }
 Write-Host 'All three browsers discovered AuthPass with 0.8.0'

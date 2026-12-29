@@ -1,6 +1,9 @@
 // Only a supported browser launches the EXE. The DLL runs in AuthPass.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#ifdef AUTHPASS_MSIX
+#include <appmodel.h>
+#endif
 #include <bcrypt.h>
 #include <tlhelp32.h>
 #include <string>
@@ -90,10 +93,18 @@ bool writeAll(HANDLE pipe, const void* bytes, DWORD size) {
 }  // namespace
 
 #ifdef DEMO_SERVER
-// security.cpp uses the same installation boundary without the logon ID.
+// The Store changes directories with every update. Keep the grant scoped
+// to this package family, but still route and check peers by exact path.
 std::wstring pairingValue() {
+#ifdef AUTHPASS_MSIX
+  wchar_t family[PACKAGE_FAMILY_NAME_MAX_LENGTH + 1]{};
+  UINT32 size = ARRAYSIZE(family);
+  if (GetCurrentPackageFamilyName(&size, family) != ERROR_SUCCESS) return {};
+  return std::wstring(L"Pairing-") + family;
+#else
   const auto id = directoryId();
   return id.empty() ? std::wstring{} : L"Pairing-" + id;
+#endif
 }
 
 // Keep one pending listener. Nonblocking calls let the Flutter isolate
@@ -133,6 +144,19 @@ bool stale(HKEY key, const std::wstring& old, bool firefox) {
                                 (firefox ? kFirefoxBridge : L"authpass-bridge.exe"));
 }
 
+bool writeHost(HKEY key, const std::wstring& file) {
+  const auto data = reinterpret_cast<const BYTE*>(file.c_str());
+  const auto size = static_cast<DWORD>((file.size() + 1) * sizeof(wchar_t));
+  if (RegSetValueExW(key, nullptr, 0, REG_SZ, data, size) != ERROR_SUCCESS ||
+      RegSetValueExW(key, owner, 0, REG_SZ, data, size) != ERROR_SUCCESS) return false;
+#ifdef AUTHPASS_MSIX
+  // Private to the package. The public marker alone cannot authorize an update.
+  return RegSetKeyValueW(HKEY_CURRENT_USER, kStore, owner, REG_SZ, data, size) == ERROR_SUCCESS;
+#else
+  return true;
+#endif
+}
+
 int updateHost(HKEY key, const std::wstring& file, int operation, bool firefox) {
   std::wstring previous;
   if (!readPath(key, nullptr, previous)) return 0;
@@ -140,6 +164,9 @@ int updateHost(HKEY key, const std::wstring& file, int operation, bool firefox) 
     if (previous.empty()) return 1;
     if (previous != file || RegDeleteValueW(key, L"") != ERROR_SUCCESS) return 0;
     RegDeleteValueW(key, owner);
+#ifdef AUTHPASS_MSIX
+    RegDeleteKeyValueW(HKEY_CURRENT_USER, kStore, owner);
+#endif
     return 1;
   }
   if (!previous.empty() && previous != file) {
@@ -149,14 +176,44 @@ int updateHost(HKEY key, const std::wstring& file, int operation, bool firefox) 
   } else if (operation == 2) {
     return 0;
   }
-  const auto data = reinterpret_cast<const BYTE*>(file.c_str());
-  const auto size = static_cast<DWORD>((file.size() + 1) * sizeof(wchar_t));
-  if (RegSetValueExW(key, nullptr, 0, REG_SZ, data, size) != ERROR_SUCCESS) return 0;
-  return RegSetValueExW(key, owner, 0, REG_SZ, data, size) == ERROR_SUCCESS ? 1 : 0;
+  return writeHost(key, file) ? 1 : 0;
 }
 constexpr auto kHostKey = LR"(Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo)";
 constexpr auto kMozillaKey = LR"(Software\Mozilla\NativeMessagingHosts\app.authpass.demo)";
+}  // namespace
 
+#ifdef AUTHPASS_MSIX
+// Called once at startup. Windows 10 virtualizes even the browser key.
+// Never create a registration on launch or take over a different installation.
+API int prepareStore() {
+  OSVERSIONINFOEXW os{};
+  os.dwOSVersionInfoSize = sizeof(os);
+  os.dwBuildNumber = 22000;
+  if (!VerifyVersionInfoW(&os, VER_BUILDNUMBER,
+          VerSetConditionMask(0, VER_BUILDNUMBER, VER_GREATER_EQUAL)) ||
+      pairingValue().empty()) return 0;
+  const auto file = sibling(L"app.authpass.demo.json");
+  if (file.empty() || GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES ||
+      GetFileAttributesW(sibling(L"authpass-bridge.exe").c_str()) == INVALID_FILE_ATTRIBUTES) return 0;
+  HKEY key{};
+  if (RegOpenKeyExW(HKEY_CURRENT_USER, kStore, 0, KEY_QUERY_VALUE, &key) != ERROR_SUCCESS) return 1;
+  std::wstring last;
+  const bool refresh = readPath(key, owner, last) && !last.empty() && last != file;
+  RegCloseKey(key);
+  if (refresh && RegOpenKeyExW(HKEY_CURRENT_USER, kHostKey, 0,
+                               KEY_QUERY_VALUE | KEY_SET_VALUE, &key) == ERROR_SUCCESS) {
+    std::wstring path, marker;
+    if (readPath(key, nullptr, path) && path == last &&
+        readPath(key, owner, marker) && marker == last) {
+      writeHost(key, file);
+    }
+    RegCloseKey(key);
+  }
+  return 1;
+}
+#endif
+
+namespace {
 // Read only. 1 is this copy, 2 a stale copy that registerHost can repair,
 // 3 no registration. 0 covers errors and an intact second installation.
 int statusOfHost(bool firefox) {

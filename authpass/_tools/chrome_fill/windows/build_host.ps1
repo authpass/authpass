@@ -1,11 +1,11 @@
 param(
     [Parameter(Mandatory)][string]$Build,
     [string]$PreviewOrigin,
+    [switch]$Msix,
     [switch]$FirefoxPreview
 )
 $ErrorActionPreference = 'Stop'
 if ($FirefoxPreview -and !$PreviewOrigin) { throw 'Firefox requires a preview kit' }
-$serverFlag = if ($FirefoxPreview) { '/DAUTHPASS_FIREFOX' } else { '' }
 $firefoxCommand = if ($FirefoxPreview) {
     'cl /nologo /EHsc /std:c++17 /W4 /WX /I. /DAUTHPASS_FIREFOX "' + "$PSScriptRoot\pipe.cpp" + '" /Fe:authpass-firefox.exe user32.lib || exit /b 1'
 }
@@ -13,6 +13,12 @@ $build = (Resolve-Path -LiteralPath $Build).Path
 if (!(Test-Path -LiteralPath "$build\authpass.exe")) { throw 'Missing AuthPass executable' }
 $chrome = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
 $store = 'Chrome'
+$flags = if ($FirefoxPreview) { '/DAUTHPASS_FIREFOX' } else { '' }
+if ($Msix) {
+    if ($PreviewOrigin) { throw 'MSIX requires the published extension identity' }
+    $store = 'ChromeMSIX'
+    $flags = '/DAUTHPASS_MSIX'
+}
 if ($PreviewOrigin) {
     $origin = $PreviewOrigin
     $store = 'ChromePreview'
@@ -48,7 +54,7 @@ constexpr wchar_t kStore[] = LR"(Software\AuthPass\$store\$id)";
 @"
 @echo off
 call "$vs\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-cl /nologo /EHsc /std:c++17 /W4 /WX /I. /DDEMO_SERVER $serverFlag /LD "$cpp" "$security" /Fe:demo_pipe.dll /link windowsapp.lib crypt32.lib advapi32.lib user32.lib wtsapi32.lib || exit /b 1
+cl /nologo /EHsc /std:c++17 /W4 /WX /I. $flags /DDEMO_SERVER /LD "$cpp" "$security" /Fe:demo_pipe.dll /link windowsapp.lib crypt32.lib advapi32.lib user32.lib wtsapi32.lib || exit /b 1
 cl /nologo /EHsc /std:c++17 /W4 /WX /I. "$cpp" /Fe:authpass-bridge.exe user32.lib || exit /b 1
 $firefoxCommand
 "@ | Set-Content build.cmd -Encoding ASCII

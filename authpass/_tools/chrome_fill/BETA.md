@@ -32,7 +32,7 @@ or [portable version](https://data.authpass.app/data/artifacts/AuthPass-portable
 and record the build you tested. Extension 0.6.0 or later needs
 **1.10.0 build 2654** or later to pair. Extension 0.5.2 needs build 2608 to 2629.
 Builds before 2608 ignore an extension that was installed by hand.
-Disconnect Chrome and remove the registration before switching copies.
+Disconnect the browser and remove the registration before switching copies.
 
 ## Local test kit
 
@@ -55,7 +55,7 @@ folder. Keep the app, launcher and extension together.
 4. Open `personal.kdbx` with `sample-personal` and `work.kdbx` with
    `sample-work` in AuthPass. On Mac they are in `samples`. On Windows
    they are in `App/AuthPass/Resources`.
-5. Open **Settings → AutoFill** and choose **Pair Chrome**. On
+5. Open **Settings → AutoFill** and choose **Pair browser**. On
    Mac, choose **Test profile** the first time and select `demo-profile/NativeMessagingHosts`.
    On Windows this registers the helper for all Chrome profiles under
    your Windows account. Use a test user.
@@ -75,12 +75,12 @@ folder. Keep the app, launcher and extension together.
 
 The sample launcher uses its own profile. To connect regular Chrome instead,
 skip the launcher. Keep using test accounts. If you already paired the test
-profile, choose **Disconnect Chrome** and then **Remove registration** in
+profile, choose **Disconnect browser** and then **Remove registration** in
 AuthPass first. Otherwise AuthPass keeps using the test profile's folder.
 
 1. Keep the extracted folder in a stable location. Open the beta app and a
    sample database. Load the `extension` folder in regular Chrome as in step 3.
-2. In **Settings → AutoFill → Pair Chrome**, choose
+2. In **Settings → AutoFill → Pair browser**, choose
    **Google Chrome**. Press Shift-Command-G in the picker and enter
    `~/Library/Application Support/Google/Chrome`. Select `NativeMessagingHosts`,
    creating that folder there if necessary. Registration covers all regular
@@ -108,7 +108,7 @@ old registration first, then pair again.
 
 ## Remove
 
-In AuthPass choose **Disconnect Chrome**, then **Remove registration**.
+In AuthPass choose **Disconnect browser**, then **Remove registration**.
 Remove the extension in Chrome, close
 the test browser, quit the app and discard this kit and its test profile.
 If you report an issue, include the app and extension versions and the

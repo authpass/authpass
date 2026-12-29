@@ -5,6 +5,11 @@ Widget attach(
   GlobalKey<NavigatorState> navigator,
   Widget app,
 ) {
+  if (Platform.isWindows &&
+      const bool.fromEnvironment('AUTHPASS_MSIX') && // NON-NLS
+      !windows.storeReady) {
+    return app;
+  }
   final panel = ValueNotifier<Widget?>(null);
   final visible = PreviewVisibility(smoke);
   final failed = ValueNotifier(false);

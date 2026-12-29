@@ -40,8 +40,10 @@ removing registration or switching installations.
   a connected local drive. An intact second installation keeps its registration.
   Finish pairing at the new location. Disconnect before moving when possible
   because returning to the original path can restore its saved pairing.
-  The Microsoft Store (MSIX) build omits Chrome integration pending
-  verification of registry access from outside the package.
+  For the Microsoft Store package on Windows 11, see the
+  [MSIX installation and upgrade checks](../windows/passkeys/README.md#browser-autofill).
+  Store build 3173 predates the helper. After updating a paired Store
+  installation, open AuthPass once to refresh the registration.
 - On Apple Silicon with macOS 15 or later, select or create
   `~/Library/Application Support/Google/Chrome/NativeMessagingHosts` for Chrome
   and Brave, or `~/Library/Application Support/Microsoft Edge/NativeMessagingHosts`
@@ -127,7 +129,7 @@ anything, start AuthPass or enable remote debugging.
    `ihihmaghjcnhlgihikkiopeikigoicli`.
 2. Open `personal.kdbx` and `work.kdbx` from `$out/demo/samples` in the
    beta app. The passwords are `sample-personal` and
-   `sample-work`. Choose **Settings → AutoFill → Pair Chrome**.
+   `sample-work`. Choose **Settings → AutoFill → Pair browser**.
    Choose **Test profile** and select `$out/demo/demo-profile/NativeMessagingHosts`.
    The [installer](Host.swift) writes `app.authpass.demo.json` there.
    Repeat this step if the app moves. The kit remembers the folder until you
@@ -139,9 +141,9 @@ anything, start AuthPass or enable remote debugging.
 
 ## Pair and fill
 
-1. In the extension options, click **Open AuthPass**, and then **Pair Chrome** in
+1. In the extension options, click **Open AuthPass**, and then **Pair browser** in
    AuthPass. The code appears in Chrome by itself. You can also click
-   **Pair Chrome** first, and **Compare codes** in Chrome within 90 seconds. Cancel if the codes differ.
+   **Pair browser** first, and **Compare codes** in Chrome within 90 seconds. Cancel if the codes differ.
 2. Select **Personal**, **Work** or both in AuthPass. With two open databases, neither is preselected.
    Choose when to authenticate. Click **Codes match · Pair** and confirm with
    Touch ID or Apple Watch. A Mac with neither asks for the login password.
@@ -171,7 +173,7 @@ anything, start AuthPass or enable remote debugging.
    **work** changes every 15 seconds. If you choose it in its last five
    seconds, AuthPass says that it waits for the next one. **Separate digits**
    should stay empty.
-6. Click **Lock Chrome access** or quit and reopen just the app. After
+6. Click **Lock browser access** or quit and reopen just the app. After
    restarting, reopen at least one paired file and return to
    **AutoFill**. The others say **Not open in AuthPass** there.
    Click **Check connection** in the extension. Expect **Ready to fill** and that AuthPass will ask to unlock first.
@@ -182,7 +184,7 @@ anything, start AuthPass or enable remote debugging.
    showing any accounts. Cancel that once, and go on with **Unlock**. Cancel or
    navigate away to stop the request.
 7. While the chooser is open, press **⇧⌘Y** in AuthPass to switch to
-   **AutoFill** and try **Disconnect Chrome**. This cancels the request and
+   **AutoFill** and try **Disconnect browser**. This cancels the request and
    revokes access. To only change the selection, use **Add…** and **Remove**
    next to the databases instead.
 
@@ -203,7 +205,7 @@ previous pairing in the app. Each new build creates new encrypted files
 that require explicit approval. See the
 [extension release guide](../../../browser_extensions/autofill/README.md).
 
-To uninstall, **Disconnect Chrome** in AuthPass to revoke the pairing,
+To uninstall, **Disconnect browser** in AuthPass to revoke the pairing,
 then click **Remove registration** and select the same folder. Remove
 the extension in Chrome before deleting the build. Removing the host
 registration by itself does not revoke a pairing.
@@ -250,7 +252,7 @@ ID and leaves remote debugging off.
 
 1. In AuthPass, open `personal.kdbx` and `work.kdbx` from the adjacent
    `Resources` directory using `sample-personal` and `sample-work`.
-2. Select **Settings → AutoFill → Pair Chrome**. This also registers
+2. Select **Settings → AutoFill → Pair browser**. This also registers
    the helper for all Chrome profiles of the test user. Compare codes
    in the extension and the app. Select only **Personal** and confirm with
    Windows Hello. The preview blocks pairing if Hello is unavailable.
@@ -262,8 +264,8 @@ ID and leaves remote debugging off.
    Request a login while locked, then reopen the original vault, from Recent
    or with the file picker. A copy in another folder must not count.
    Return to **AutoFill** and require a fresh Hello check
-   to unlock the waiting request. **Lock Chrome access** leaves the app's own open
-   files alone. **Disconnect Chrome** revokes the grant. Disconnect and
+   to unlock the waiting request. **Lock browser access** leaves the app's own open
+   files alone. **Disconnect browser** revokes the grant. Disconnect and
    choose **Remove registration** before removing the extension.
 
 The [open-file adapter](../../lib/browser/open_files.dart) borrows saved, autofill-enabled
@@ -332,7 +334,7 @@ as the scenario instead. It compiles a release build with the development
 entry point, packages it with Inno Setup and checks installation, Chrome
 discovery with another copy already running, upgrade and removal. It also
 moves a registered portable folder and checks that only a confirmed repair
-replaces the registration. **Pair Chrome** needs an open database, so a small
+replaces the registration. **Pair browser** needs an open database, so a small
 program beside the app makes the same registration calls, after the script
 has verified that installation and startup left the registry untouched.
 Inspect `installed.png` and `chrome.png`. A successful probe does not test

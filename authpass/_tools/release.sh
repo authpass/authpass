@@ -314,6 +314,8 @@ case "${flavor}" in
     msix)
         version=$(cat pubspec.yaml | grep version | cut -d' ' -f2 | cut -d'+' -f1)
         $FLT build -v windows -t lib/env/production.dart --release "${analytics_flags[@]}" \
+            --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST=false \
+            --dart-define=AUTHPASS_MSIX=true \
             --dart-define=AUTHPASS_VERSION=$version \
             --dart-define=AUTHPASS_BUILD_NUMBER=$buildnumber \
             --dart-define=AUTHPASS_PACKAGE_NAME=design.codeux.authpass.${flavor} \
@@ -324,6 +326,8 @@ case "${flavor}" in
         package_version=$(_tools/windows/package-version.sh "${version}" "${buildnumber}")
         # msix:create does both at once, but can't declare the passkey provider.
         $FLT pub run msix:build --version "${package_version}"
+        powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
+          -File _tools/chrome_fill/windows/build_host.ps1 -Build "$outputdir" -Msix
         $FLT pub run _tools/windows/passkeys/manifest.dart \
           "${outputdir}/AppxManifest.xml"
         $FLT pub run msix:pack --version "${package_version}"
