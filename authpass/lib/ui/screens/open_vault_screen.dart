@@ -98,6 +98,10 @@ class _OpenVaultScreenState extends State<OpenVaultScreen> {
       Navigator.of(context).push(CredentialsScreen.route(source));
 
   Future<void> _loadFromUrl() async {
+    context.read<Analytics>().trackStorage(
+      StorageOperation.choose,
+      StorageBackend.url,
+    );
     final source = await showDialog<FileSourceUrl>(
       context: context,
       builder: (context) => SelectUrlDialog(),
@@ -108,6 +112,10 @@ class _OpenVaultScreenState extends State<OpenVaultScreen> {
   }
 
   Future<void> _loadFromCloudStorage(CloudStorageProvider cs) async {
+    context.read<Analytics>().trackStorage(
+      StorageOperation.choose,
+      StorageBackend.cloud(cs.id),
+    );
     if (cs is AuthPassCloudProvider) {
       await Navigator.of(context).push(CloudVaultsScreen.route(cs));
       return;
@@ -121,6 +129,10 @@ class _OpenVaultScreenState extends State<OpenVaultScreen> {
   }
 
   Future<void> _openLocalOrInternalFile() async {
+    context.read<Analytics>().trackStorage(
+      StorageOperation.choose,
+      StorageBackend.localOrPicker,
+    );
     try {
       // on windows this can throw permission errors.
       // e.g. https://github.com/authpass/authpass/issues/301

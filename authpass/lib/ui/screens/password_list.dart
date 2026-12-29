@@ -470,21 +470,31 @@ class _PasswordListContentState extends State<PasswordListContent>
       return;
     }
     _autofillOn = await AutofillSwitch.isOn(context.read<KdbxBloc>());
+    final offerSave = AndroidPopupSession.isLauncher
+        ? await AndroidPopupSession.offerSave()
+        : null;
     _saveLoginsUndecided =
         AndroidPopupSession.isLauncher &&
-        await AndroidPopupSession.offerSave() == null &&
+        offerSave == null &&
         // Android only asks for the service which fills logins.
         await AutofillService().hasEnabledAutofillServices;
     _logger.fine('autofill enabled: $_autofillOn');
+    final passkeys = AndroidPopupSession.isLauncher
+        ? await AndroidPopupSession.passkeyStatus()
+        : null;
     _passkeysUnused =
-        AndroidPopupSession.isLauncher &&
-        await AndroidPopupSession.passkeyStatus() == false &&
+        passkeys == false &&
         OpenPasskeys.isAnyIn(AndroidAutofillRequest.eligibleVaults(_kdbxBloc));
     if (!mounted) {
       return;
     }
     if (AuthPassPlatform.isIOS || AuthPassPlatform.isAndroid) {
-      context.read<Analytics>().trackAutofillState(_autofillOn);
+      final analytics = context.read<Analytics>();
+      analytics.trackAutofillState(_autofillOn);
+      if (AndroidPopupSession.isLauncher) {
+        analytics.trackSetting(UsageSetting.offerSave, offerSave ?? false);
+        analytics.trackSetting(UsageSetting.passkeyProvider, passkeys);
+      }
     }
     setState(() {});
   }

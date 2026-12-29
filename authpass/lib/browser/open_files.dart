@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:authpass/autofill/open_passkeys.dart';
+import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
@@ -362,13 +363,26 @@ class OpenFiles implements ChromeFiles {
     required String username,
     required String password,
     required bool Function() isNew,
-  }) => bloc.createAutofillLogin(
-    file,
-    origin: origin,
-    username: username,
-    password: password,
-    isNew: isNew,
-  );
+  }) async {
+    KdbxEntry? entry;
+    try {
+      entry = await bloc.createAutofillLogin(
+        file,
+        origin: origin,
+        username: username,
+        password: password,
+        isNew: isNew,
+      );
+      return entry;
+    } finally {
+      if (samples == null) {
+        bloc.analytics.trackIntegration(
+          IntegrationAction.chromeSave,
+          entry == null ? IntegrationResult.failed : IntegrationResult.saved,
+        );
+      }
+    }
+  }
 
   @override
   bool canAddPasskey(KdbxFile file) => bloc.canAddSavedEntry(file);

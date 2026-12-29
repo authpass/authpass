@@ -8,6 +8,9 @@ import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/autofill/autofill_identities.dart';
 import 'package:authpass/bloc/analytics_device.dart';
 import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
+import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/ui/screens/password_list.dart';
 import 'package:authpass/utils/linux_system.dart';
@@ -230,7 +233,8 @@ class Analytics {
        _android = androidChannel ?? (AuthPassPlatform.isAndroid ? _misc : null),
        _collect =
            autofillCollector ??
-           (AuthPassPlatform.isIOS
+           (androidChannel == null &&
+                   (AuthPassPlatform.isIOS || AuthPassPlatform.isMacOS)
                ? AutofillIdentities().collectOutcomes
                : null),
        _clientFactory = clientFactory ?? http.Client.new,
@@ -255,7 +259,12 @@ class Analytics {
   late Uri _endpoint;
   int? _startupMs;
   bool _starting = false;
-  bool? _lastAutofillState;
+  final _settings = <UsageSetting, bool>{};
+  // Only a launcher with no vault history can enter the first-vault funnel.
+  String? _welcome;
+  bool _onboarding = false;
+  // Only reviewed labels, while the initial preference check is in flight.
+  final _startupEvents = <(String, String, String?, int?)>[];
 
   @NonNls
   static Future<bool> _checkTestLab() async {
@@ -266,13 +275,16 @@ class Analytics {
   }
 
   @NonNls
-  Future<void> start(AppData data) async {
+  Future<void> start(AppData data, {bool fromAutoFill = false}) async {
     final config = env.secrets?.analyticsMatomo;
     if (AuthPassPlatform.isWeb || env.isDebug || config == null) {
       return;
     }
     try {
       _starting = true;
+      if (!fromAutoFill && data.isFirstRun) {
+        _welcome = data.lastBuildId == null ? 'new' : 'returning';
+      }
       _endpoint = Uri.parse(config.url);
       if (_endpoint.scheme != 'https' || await _isTestLab()) {
         return;
@@ -308,6 +320,7 @@ class Analytics {
         },
       };
       await _enableIfAllowed();
+      _starting = false;
       final previous = data.lastBuildId;
       _send(
         'app',
@@ -321,8 +334,11 @@ class Analytics {
             : 'returning',
       );
       final step = OnboardingStep.values.asNameMap()[data.onboardingStep];
-      if (step != null) {
+      if (!fromAutoFill && step != null) {
         _send('onboarding', 'stopped', step.name);
+      }
+      for (final (category, action, outcome, count) in _startupEvents) {
+        _send(category, action, outcome, count);
       }
     } catch (_) {
       // Analytics failures must never enter the application's error reporter.
@@ -331,6 +347,12 @@ class Analytics {
       enabled.value = null;
     } finally {
       _starting = false;
+      _startupEvents.clear();
+      if (_client == null) {
+        _settings.clear();
+        _welcome = null;
+        _onboarding = false;
+      }
       final elapsed = _startupMs;
       _startupMs = null;
       if (elapsed != null) {
@@ -355,7 +377,9 @@ class Analytics {
       _base['_id'] = visitor;
       _client = _clientFactory();
     } else {
-      _lastAutofillState = null;
+      _settings.clear();
+      _welcome = null;
+      _onboarding = false;
       _base.remove('_id');
     }
     enabled.value = visitor != null;
@@ -388,6 +412,17 @@ class Analytics {
       case 'createFile':
       case 'save':
         _send('vault', action);
+        if (action != 'save') {
+          _welcome = null;
+        }
+        if (_onboarding && action != 'save') {
+          _onboarding = false;
+          _send(
+            'onboarding',
+            'firstVault',
+            action == 'createFile' ? 'created' : 'opened',
+          );
+        }
       case 'saveConflict':
         _send('vault', action, params['success'] == true ? 'merged' : 'failed');
       case 'tryUnlock':
@@ -520,20 +555,47 @@ class Analytics {
           _send('autofill', 'handoff', name, count);
         }
       }
+      if (collect != null) {
+        for (final action in const [
+          IntegrationAction.passwordFill,
+          IntegrationAction.passkeySign,
+          IntegrationAction.passkeyCreate,
+        ]) {
+          for (final result in IntegrationResult.values) {
+            final count = totals?['${action.name}.${result.name}'];
+            if (count is int && count > 0 && count <= 255) {
+              _send('autofill', action.name, result.name, count);
+            }
+          }
+        }
+      }
     } catch (_) {
       // A missing channel or an unreadable cache must not affect the vault.
     }
   }
 
   /// State observed by the main app, independent of the setup prompt result.
+  void trackAutofillState(bool? state) =>
+      trackSetting(UsageSetting.provider, state);
+
   @NonNls
-  void trackAutofillState(bool? state) {
-    if (_client == null || state == null || state == _lastAutofillState) {
+  void trackSetting(UsageSetting setting, bool? state) {
+    if ((_client == null && !_starting) ||
+        state == null ||
+        _settings[setting] == state) {
       return;
     }
-    _lastAutofillState = state;
-    _send('autofill', 'provider', state ? 'enabled' : 'disabled');
+    _settings[setting] = state;
+    _send('autofill', setting.name, state ? 'enabled' : 'disabled');
   }
+
+  @NonNls
+  void trackIntegration(IntegrationAction action, IntegrationResult result) =>
+      _send('autofill', action.name, result.name, 1);
+
+  @NonNls
+  void trackStorage(StorageOperation operation, StorageBackend backend) =>
+      _send('storage', operation.name, backend.name);
 
   /// Through `OnboardingProgress`, which counts only the first vault.
   @NonNls
@@ -563,8 +625,14 @@ class Analytics {
 
   @NonNls
   void trackScreen(String screenName) {
+    if (screenName == '/onboarding' && _welcome != null) {
+      _send('onboarding', 'welcome', _welcome);
+      _welcome = null;
+      _onboarding = true;
+    }
     if (const {
       '/onboarding',
+      '/openVault',
       '/selectFile',
       '/preferences',
       '/main',
@@ -594,6 +662,9 @@ class Analytics {
   void _send(String category, String action, [String? outcome, int? count]) {
     final client = _client;
     if (client == null) {
+      if (_starting && _startupEvents.length < 24) {
+        _startupEvents.add((category, action, outcome, count));
+      }
       return;
     }
     unawaited(
@@ -769,6 +840,66 @@ abstract class AnalyticsEvents implements AnalyticsEventStubs {
   void trackBackupBanner(BannerAction action);
 
   void trackAutofillBanner(BannerAction action);
+}
+
+enum UsageSetting {
+  provider,
+  chromePaired,
+  passkeyProvider,
+  offerSave,
+  inlineSuggestions,
+  previews,
+}
+
+enum IntegrationAction {
+  passwordFill,
+  passkeySign,
+  passkeyCreate,
+  chromeFill,
+  chromeCode,
+  chromeSave,
+  chromePasskeySign,
+  chromePasskeyCreate,
+}
+
+enum IntegrationResult {
+  submitted,
+  cancelled,
+  failed,
+  saved,
+  savedOnly,
+  unavailable,
+}
+
+enum StorageOperation { choose, open, create, saveAs }
+
+/// Count the integration, never the account, path or document provider URI.
+enum StorageBackend {
+  localOrPicker,
+  url,
+  authPassCloud,
+  googleDrive,
+  dropbox,
+  oneDrive,
+  webDav,
+  other;
+
+  @NonNls
+  static StorageBackend cloud(String provider) => switch (provider) {
+    'AuthPassCloudProvider' => authPassCloud,
+    'GoogleDriveProvider' => googleDrive,
+    'DropboxProvider' => dropbox,
+    'OneDriveProvider' => oneDrive,
+    'WebDavProvider' => webDav,
+    _ => other,
+  };
+
+  static StorageBackend of(FileSource source) => switch (source) {
+    FileSourceLocal() => localOrPicker,
+    FileSourceUrl() => url,
+    FileSourceCloudStorage() => cloud(source.provider.id),
+    _ => other,
+  };
 }
 
 /// What somebody does while creating their first vault, and with it later.

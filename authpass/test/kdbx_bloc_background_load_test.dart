@@ -722,6 +722,12 @@ class _FakeAnalytics extends Fake implements Analytics {
   final bool throwFromTrackTiming;
 
   @override
+  void trackStorage(StorageOperation operation, StorageBackend backend) {}
+
+  @override
+  void trackAutofillState(bool? state) {}
+
+  @override
   final AnalyticsEvents events = _FakeAnalyticsEvents();
 
   @override

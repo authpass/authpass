@@ -83,12 +83,12 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
       onPick: { [weak self] credential in
         guard let self else { return }
         self.extensionContext.completeRequest(withSelectedCredential: credential)
-        attempt.finish(.submitted)
+        attempt.finish(.password)
       },
       onSign: { [weak self] credential in
         guard let self else { return }
         self.extensionContext.completeAssertionRequest(using: credential)
-        attempt.finish(.submitted)
+        attempt.finish(.assertion)
       },
       onCancel: { [weak self] in
         attempt.finish(.cancelled)
@@ -136,14 +136,17 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
       guard let self else { return }
       switch outcome {
       case .created(let credential):
+        AutofillOutcomes.shared?.record(.registration)
         self.extensionContext.completeRegistrationRequest(using: credential)
       case .registered:
+        AutofillOutcomes.shared?.record(.registrationUnavailable)
         if #available(iOS 18.0, *) {
           self.cancel(.matchedExcludedCredential)
         } else {
           self.cancel(.failed)
         }
       case .cancelled:
+        AutofillOutcomes.shared?.record(.registrationCancelled)
         self.cancel(.userCanceled)
       }
     }

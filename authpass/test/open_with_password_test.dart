@@ -75,6 +75,9 @@ class _FakeAnalyticsEvents extends Fake implements AnalyticsEvents {
 class _FakeAnalytics extends Fake implements Analytics {
   @override
   final AnalyticsEvents events = _FakeAnalyticsEvents();
+
+  @override
+  void trackStorage(StorageOperation operation, StorageBackend backend) {}
 }
 
 final _format = KdbxFormat();

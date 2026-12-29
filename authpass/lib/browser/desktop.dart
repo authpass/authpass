@@ -102,7 +102,13 @@ Future<void> _listen(
     reopenSample: smoke ? () => openSample(Database.personal) : null,
     attach: (demo, widget) {
       panel.value = widget;
-      void update() => connected.value = demo.isPaired;
+      void update() {
+        connected.value = demo.isPaired;
+        if (!smoke) {
+          bloc.analytics.trackSetting(UsageSetting.chromePaired, demo.isPaired);
+        }
+      }
+
       demo.addListener(update);
       update();
       bloc.holdChangesWhile(() => demo.isAnswering);

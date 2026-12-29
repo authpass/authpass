@@ -8,6 +8,7 @@ import SwiftUI
 final class CredentialProviderViewController: ASCredentialProviderViewController {
   /// Ends whatever the window is doing. It can do nothing any more afterwards.
   private var finish: (() -> Void)?
+  private var registering = false
 
   override func loadView() {
     let size = NSSize(width: 460, height: 380)
@@ -53,6 +54,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   /// The user chose AuthPass to save a new passkey.
   override func prepareInterface(forPasskeyRegistration registrationRequest: any ASCredentialRequest) {
     finish?()
+    registering = true
     guard let request = registrationRequest as? ASPasskeyCredentialRequest,
       let identity = request.credentialIdentity as? ASPasskeyCredentialIdentity
     else { return cancel(.failed) }
@@ -90,6 +92,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
   /// A clicked suggestion. This one must not show anything.
   override func provideCredentialWithoutUserInteraction(for credentialRequest: any ASCredentialRequest) {
+    registering = false
     guard let wanted = Suggestion(credentialRequest) else { return cancel(.failed) }
     // A passkey always needs Touch ID, and there is no way to ask for it here.
     guard wanted.passkey == nil else { return cancel(.userInteractionRequired) }
@@ -109,6 +112,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   }
 
   override func prepareInterfaceToProvideCredential(for credentialRequest: any ASCredentialRequest) {
+    registering = false
     guard let wanted = Suggestion(credentialRequest) else { return cancel(.failed) }
     show(
       wanted.entry.map { .fill($0) } ?? .choose, for: wanted.requester, passkey: wanted.passkey,
@@ -153,6 +157,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     account: String? = nil
   ) {
     finish?()
+    registering = false
     guard case .success(let unlock) = AutofillSystem.unlock else { return cancel(.failed) }
     let request = AutofillRequest(unlock)
     finish = { request.finish() }
@@ -179,12 +184,14 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   }
 
   private func complete(_ credential: FilledCredential) {
+    AutofillOutcomes.shared?.record(.password)
     extensionContext.completeRequest(
       withSelectedCredential: ASPasswordCredential(
         user: credential.username, password: credential.password))
   }
 
   private func complete(_ signed: SignedPasskey, for passkey: PasskeyQuery) {
+    AutofillOutcomes.shared?.record(.assertion)
     extensionContext.completeAssertionRequest(
       using: ASPasskeyAssertionCredential(
         userHandle: signed.userHandle, relyingParty: passkey.site, signature: signed.signature,
@@ -193,6 +200,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   }
 
   private func complete(_ created: CreatedPasskey, for passkey: NewPasskey) {
+    AutofillOutcomes.shared?.record(.registration)
     extensionContext.completeRegistrationRequest(
       using: ASPasskeyRegistrationCredential(
         relyingParty: passkey.site, clientDataHash: passkey.clientDataHash,
@@ -200,6 +208,18 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   }
 
   private func cancel(_ code: ASExtensionError.Code) {
+    // A silent request can continue in the sheet. Count only terminal answers.
+    if code != .userInteractionRequired {
+      let outcome: AutofillOutcomes.Outcome
+      if code == .userCanceled {
+        outcome = registering ? .registrationCancelled : .cancelled
+      } else if #available(macOS 15.0, *), code == .matchedExcludedCredential {
+        outcome = .registrationUnavailable
+      } else {
+        outcome = registering ? .registrationFailed : .failed
+      }
+      AutofillOutcomes.shared?.record(outcome)
+    }
     extensionContext.cancelRequest(withError: ASExtensionError(code))
   }
 }

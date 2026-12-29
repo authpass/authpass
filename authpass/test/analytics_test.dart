@@ -6,6 +6,8 @@ import 'package:authpass/autofill/android_autofill.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/analytics_device.dart';
 import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx/file_source.dart';
+import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/env/development.dart';
 import 'package:authpass/env/env.dart';
@@ -248,6 +250,159 @@ void main() {
         'requested',
         'enabled',
       ]);
+    },
+  );
+
+  test('first screen and first vault survive startup, once per flow', () async {
+    final analytics = create();
+    final ready = analytics.start(AppData());
+    analytics.trackScreen('/onboarding');
+    analytics.trackScreen('/private?name=private');
+    analytics.events.trackOnboardingNew(label: 'private');
+    analytics.trackSetting(UsageSetting.chromePaired, true);
+    await ready;
+    analytics.trackSetting(UsageSetting.chromePaired, true);
+    analytics.events.trackCreateFile();
+    analytics.events.trackOpenFile();
+    await pumpEventQueue();
+    expect(hits.map((hit) => hit.bodyFields['e_a']), [
+      'launch',
+      'welcome',
+      '/onboarding',
+      'onboardingNew',
+      'chromePaired',
+      'createFile',
+      'firstVault',
+      'openFile',
+    ]);
+    expect(hits[1].bodyFields['e_n'], 'new');
+    expect(hits[6].bodyFields['e_n'], 'created');
+    expect(hits.map((r) => r.body).join(), isNot(contains('private')));
+  });
+
+  test('a picker never consumes or enters the onboarding funnel', () async {
+    final analytics = create();
+    await analytics.start(
+      AppData((b) => b..onboardingStep = 'words'),
+      fromAutoFill: true,
+    );
+    analytics.trackScreen('/onboarding');
+    analytics.events.trackOpenFile();
+    await pumpEventQueue();
+    expect(hits.where((r) => r.bodyFields['e_c'] == 'onboarding'), isEmpty);
+  });
+
+  test('disabled startup cannot replay earlier steps after opt-in', () async {
+    preference.enabled = false;
+    final analytics = create();
+    final ready = analytics.start(AppData());
+    analytics.trackScreen('/onboarding');
+    analytics.trackSetting(UsageSetting.provider, true);
+    analytics.trackStorage(StorageOperation.choose, StorageBackend.url);
+    analytics.trackIntegration(
+      IntegrationAction.chromeFill,
+      IntegrationResult.submitted,
+    );
+    await ready;
+    await analytics.setEnabled(true);
+    analytics.events.trackOpenFile();
+    await pumpEventQueue();
+    expect(hits.single.bodyFields['e_a'], 'openFile');
+  });
+
+  test(
+    'storage reports only the integration and successful first open',
+    () async {
+      final analytics = create();
+      await analytics.start(AppData());
+      analytics.trackScreen('/onboarding');
+      analytics.events.trackOnboardingExisting();
+      analytics.trackScreen('/openVault');
+      analytics.trackStorage(
+        StorageOperation.choose,
+        StorageBackend.cloud('private'),
+      );
+      analytics.trackStorage(
+        StorageOperation.open,
+        StorageBackend.of(
+          FileSourceUrl(
+            Uri.parse('https://private.example/secret'),
+            uuid: 'private',
+          ),
+        ),
+      );
+      analytics.events.trackOpenFile();
+      analytics.trackStorage(
+        StorageOperation.saveAs,
+        StorageBackend.of(
+          FileSourceLocal(
+            FileSourceLocal.localFile('private.kdbx'),
+            uuid: 'private',
+          ),
+        ),
+      );
+      await pumpEventQueue();
+      expect(hits.map((r) => r.body).join(), isNot(contains('private')));
+      final fields = hits.map((r) => r.bodyFields);
+      expect(
+        fields.singleWhere((f) => f['e_a'] == 'firstVault')['e_n'],
+        'opened',
+      );
+      expect(fields.where((f) => f['e_c'] == 'storage').map((f) => f['e_n']), [
+        'other',
+        'url',
+        'localOrPicker',
+      ]);
+      expect(
+        [
+          'GoogleDriveProvider',
+          'OneDriveProvider',
+          'DropboxProvider',
+          'WebDavProvider',
+          'AuthPassCloudProvider',
+        ].map(StorageBackend.cloud),
+        [
+          StorageBackend.googleDrive,
+          StorageBackend.oneDrive,
+          StorageBackend.dropbox,
+          StorageBackend.webDav,
+          StorageBackend.authPassCloud,
+        ],
+      );
+    },
+  );
+
+  test(
+    'Apple counters and browser requests use bounded event values',
+    () async {
+      final analytics = create(
+        collect: (_) async => {
+          'passkeySign.submitted': 3,
+          'passkeyCreate.cancelled': 1,
+          'passwordFill.submitted': 5,
+          'chromeFill.submitted': 3,
+          'passkeyCreate.private': 2,
+          'passkeySign.failed': 256,
+        },
+      );
+      await analytics.start(AppData());
+      analytics.trackIntegration(
+        IntegrationAction.chromeCode,
+        IntegrationResult.submitted,
+      );
+      await pumpEventQueue();
+      expect(
+        hits.skip(1).map((hit) {
+          final f = hit.bodyFields;
+          return (f['e_a'], f['e_n'], f['e_v']);
+        }),
+        unorderedEquals([
+          ('passkeySign', 'submitted', '3'),
+          ('passkeyCreate', 'cancelled', '1'),
+          ('passwordFill', 'submitted', '5'),
+          ('chromeCode', 'submitted', '1'),
+        ]),
+      );
     },
   );
 

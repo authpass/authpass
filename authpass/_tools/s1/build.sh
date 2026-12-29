@@ -95,6 +95,7 @@ if [[ ${2:-} != --chooser* && ${2:-} != --release-host ]]; then
   swiftc -target "$target" -O -module-name Runner -F "$lib" -framework FlutterMacOS \
     -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
     "$runner"/*.swift ../../macos/Shared/*.swift ../../ios/Runner/AutofillIdentityChannel.swift \
+    ../../ios/Runner/AutofillOutcomes.swift \
     "${registrant[@]}" -o "$bin/AuthPass"
   ibtool --compile "$contents/Resources/MainMenu.nib" "$runner/Base.lproj/MainMenu.xib"
   plutil -create xml1 "$contents/Info.plist"

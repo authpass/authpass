@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:authpass/autofill/windows_passkeys.dart';
+import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
@@ -20,6 +21,7 @@ import 'package:simple_json_persistence/simple_json_persistence.dart';
 
 import '../util/test_util.dart';
 import '../util/test_util.mocks.dart';
+import 'recording_analytics.dart';
 
 const _channel = MethodChannel('design.codeux.authpass/windows_passkeys');
 const _site = 'example.com';
@@ -107,6 +109,7 @@ void main() {
   late BehaviorSubject<OpenedKdbxFiles> files;
   late _Windows windows;
   late WindowsPasskeys passkeys;
+  late RecordingAnalytics analytics;
   late OpenedKdbxFiles opened;
 
   Passkey add(String username, {String site = _site, int handle = 1}) {
@@ -154,6 +157,8 @@ void main() {
   setUp(() {
     file = TestUtil().createFile();
     bloc = MockKdbxBloc();
+    analytics = RecordingAnalytics();
+    when(bloc.analytics).thenReturn(analytics);
     final uuid = AppDataBloc.createUuid();
     final source = FileSourceUrl(
       Uri.parse('https://vault.example/'),
@@ -241,6 +246,10 @@ void main() {
     expect(windows.question?['username'], 'anna');
     expect(windows.question?['hint'], 'Sign in to example.com');
     final answer = windows.finished!;
+    expect(analytics.settings[UsageSetting.passkeyProvider], isTrue);
+    expect(analytics.answers, [
+      (IntegrationAction.passkeySign, IntegrationResult.submitted),
+    ]);
     expect(answer['credentialId'], passkey.credentialId);
     expect(answer['userHandle'], passkey.userHandle);
     final data = answer['authenticatorData'] as Uint8List;
@@ -426,6 +435,9 @@ void main() {
     await settle(tester);
     expect(passkeys.request, isNull);
     expect(windows.refused, isNull);
+    expect(analytics.answers, [
+      (IntegrationAction.passkeyCreate, IntegrationResult.savedOnly),
+    ]);
   });
 
   testWidgets('refuses broken requests and other algorithms', (tester) async {
