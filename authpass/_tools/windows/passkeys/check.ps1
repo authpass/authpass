@@ -73,7 +73,7 @@ Invoke-Tool (Join-Path $Work 'provider_test.exe') @()
 $manifest = [xml](Get-Content -Raw (Join-Path $App 'AppxManifest.xml'))
 $name = $manifest.Package.Identity.Name
 $publisher = $manifest.Package.Identity.Publisher
-$id = $manifest.Package.Applications.Application.Id
+$id = $manifest.Package.Applications.Application[0].Id
 . "$PSScriptRoot\browser.ps1"
 $key = 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo'
 if (Test-Path $key) { throw 'Expected no existing browser registration' }

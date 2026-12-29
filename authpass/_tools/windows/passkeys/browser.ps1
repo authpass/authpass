@@ -51,7 +51,7 @@ static class Probe {
   if ($result.Errors.HasErrors) { $result.Errors; throw 'Probe compilation failed' }
 
   $applications = $manifest.Package.Applications
-  $probe = $applications.Application.CloneNode($true)
+  $probe = $applications.Application[0].CloneNode($true)
   $probe.SetAttribute('Id', 'probe')
   $probe.SetAttribute('Executable', 'probe.exe')
   $probe.RemoveChild($probe.Extensions) | Out-Null

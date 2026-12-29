@@ -12,6 +12,7 @@ const _manifest = '''
   <Capabilities><rescap:Capability Name="runFullTrust" /></Capabilities>
   <Applications>
     <Application Id="authpass" Executable="authpass.exe">
+      <uap:VisualElements DisplayName="AuthPass" />
       <Extensions>
         <uap:Extension Category="windows.fileTypeAssociation" />
       </Extensions>
@@ -26,6 +27,10 @@ void main() {
     expect(changed, contains('uap3 desktop virtualization'));
     expect(changed, contains('Name="runFullTrust"'));
     expect(changed, contains('Name="unvirtualizedResources"'));
+    expect(changed, contains('Executable="authpass-bridge.exe"'));
+    expect(changed, contains('AppListEntry="none"'));
+    expect('windows.comServer'.allMatches(changed), hasLength(1));
+    expect('windows.fileTypeAssociation'.allMatches(changed), hasLength(1));
     expect(changed, isNot(contains('FileSystemWriteVirtualization')));
     expect(
       RegExp(
@@ -42,6 +47,7 @@ void main() {
     for (final other in [
       _manifest.replaceAll('Properties>', 'Other>'),
       _manifest.replaceAll('Capabilities>', 'Other>'),
+      _manifest.replaceAll('uap:VisualElements', 'uap:Other'),
       _manifest.replaceAll('xmlns:rescap', 'xmlns:other'),
       _manifest.replaceAll('runFullTrust', 'unvirtualizedResources'),
     ]) {

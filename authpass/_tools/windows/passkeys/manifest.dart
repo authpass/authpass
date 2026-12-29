@@ -43,10 +43,13 @@ String addBrowserRegistration(String manifest) {
   final package = document.rootElement;
   final properties = package.findElements('Properties');
   final capabilities = package.findElements('Capabilities');
+  final applications = package.findElements('Applications');
   final ignored = package.getAttribute('IgnorableNamespaces');
   if (package.name.local != 'Package' ||
       properties.length != 1 ||
       capabilities.length != 1 ||
+      applications.length != 1 ||
+      applications.single.findElements('Application').length != 1 ||
       ignored == null ||
       package.getAttribute('xmlns:rescap') == null ||
       manifest.contains('RegistryWriteVirtualization') ||
@@ -69,6 +72,24 @@ String addBrowserRegistration(String manifest) {
       '<rescap:Capability Name="unvirtualizedResources" />',
     ).rootElement.copy(),
   );
+  // Windows can deny CreateProcess from outside the package for an
+  // undeclared EXE. Give the bridge its own hidden entry, without copying
+  // the vault file association or passkey COM server.
+  final app = applications.single.findElements('Application').single;
+  final visuals = app.childElements.where(
+    (element) => element.name.qualified == 'uap:VisualElements',
+  );
+  if (app.getAttribute('Executable') != 'authpass.exe' || visuals.length != 1) {
+    throw const FormatException('Unexpected AuthPass application');
+  }
+  final helper = XmlDocument.parse(
+    '<Application Id="browser" Executable="authpass-bridge.exe" '
+    'EntryPoint="Windows.FullTrustApplication" />',
+  ).rootElement.copy();
+  helper.children.add(
+    visuals.single.copy()..setAttribute('AppListEntry', 'none'),
+  );
+  applications.single.children.add(helper);
   return document.toXmlString();
 }
 
