@@ -136,6 +136,14 @@ async function installFixture() {
 }
 
 let desktop;
+// Keep the normal finally blocks on Ctrl-C and timeout. Killing the driver
+// outright would leave the smoke helper registered for the whole account.
+let interrupted = false;
+let browserProcess;
+function interrupt() {
+  interrupted = true;
+  browserProcess?.kill();
+}
 async function check(_, resolver) {
   const port = resolver[0].match(/127\.0\.0\.1:(\d+)/)[1];
   origin = 'https://login.example.com:' + port;
@@ -148,6 +156,7 @@ async function check(_, resolver) {
     'user_pref(' + JSON.stringify(name) + ', ' + JSON.stringify(value) + ');').join('\n'));
   if (!kit) await installFixture();
 
+  if (interrupted) throw Error('Interrupted');
   const child = spawn(firefox, ['-headless', '-no-remote', '-profile', profile,
     '--marionette', '--remote-allow-system-access', 'about:blank'], {
     env: { ...process.env, MOZ_CRASHREPORTER_DISABLE: '1', MOZ_HEADLESS: '1',
@@ -155,6 +164,7 @@ async function check(_, resolver) {
     stdio: ['ignore', 'inherit', 'inherit'],
   });
   const closed = once(child, 'close');
+  browserProcess = child;
   let pipe;
   try {
     const active = join(profile, 'MarionetteActivePort');
@@ -188,7 +198,7 @@ async function check(_, resolver) {
     }
     assert.equal((await send('Addon:Install', { path: extension, temporary: true })).value, id);
     await until('compare button', () => evaluate('return document.querySelector("#pair")?.disabled === false'));
-    if (desktop) await desktop.begin();
+    if (desktop) await desktop.begin(evaluate);
     await evaluate('document.querySelector("#pair").click()');
     const readCode = () => evaluate('return document.querySelector("output").textContent.replace(" ", "")');
     if (desktop) {
@@ -280,6 +290,7 @@ async function check(_, resolver) {
     pipe?.destroy();
     const timeout = setTimeout(() => child.kill(), 2000);
     await closed;
+    browserProcess = undefined;
     clearTimeout(timeout);
   }
 }
@@ -287,12 +298,21 @@ async function check(_, resolver) {
 try {
   if (kit) {
     const { launch } = await import('./desktop.mjs');
+    if (linux) {
+      process.on('SIGINT', interrupt);
+      process.on('SIGTERM', interrupt);
+    }
     desktop = launch(resolve(kit), dir);
     await desktop.ready();
   }
   await withSample(dir, true, check, kit ? 8443 : 0);
 } finally {
-  await desktop?.close();
-  if (host.listening) host.close();
-  rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  try {
+    await desktop?.close();
+  } finally {
+    process.off('SIGINT', interrupt);
+    process.off('SIGTERM', interrupt);
+    if (host.listening) host.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  }
 }

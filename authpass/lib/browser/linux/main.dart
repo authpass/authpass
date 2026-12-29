@@ -73,7 +73,15 @@ Future<Stream<DemoConnection>> bind(Demo demo) async {
   return server.map(
     (socket) => DemoConnection(
       socket.map(Uint8List.fromList),
-      () async => trusted(socket),
+      () async {
+        final accepted = trusted(socket);
+        if (smoke &&
+            !accepted &&
+            isHelper(socket, firefox: demo.browser != DesktopBrowser.firefox)) {
+          stdout.writeln('rejected-other-helper');
+        }
+        return accepted;
+      },
       () => trusted(socket),
       (bytes) async {
         if (!trusted(socket)) {

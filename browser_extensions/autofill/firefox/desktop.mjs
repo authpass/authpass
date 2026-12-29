@@ -3,11 +3,12 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { sampleCode } from '../../../authpass/_tools/chrome_fill/check.mjs';
+import { watchRegistration } from './linux_registration.mjs';
 
 export function launch(kit, cwd) {
   const windows = process.platform === 'win32';
@@ -15,17 +16,17 @@ export function launch(kit, cwd) {
   const manifest = windows ? join(kit, 'app.authpass.demo.firefox.json')
     : join(user.HOME, '.mozilla/native-messaging-hosts/app.authpass.demo.json');
   if (!windows) {
-    assert.equal(process.getuid() !== 0 && user.USER === 'fxtest', true);
-    assert(!existsSync(manifest), 'Existing Firefox registration');
+    assert(process.platform === 'linux' && process.getuid() !== 0 && user.USER === 'fxtest');
   }
   const exe = join(kit, windows ? 'authpass-firefox.exe' : 'authpass-firefox');
+  const registration = windows ? null : watchRegistration(manifest, exe);
   const app = spawn(join(kit, windows ? 'authpass.exe' : 'authpass'), [], {
     cwd, env: { ...user, DEMO_RESET: '1' }, stdio: ['pipe', 'pipe', 'ignore'],
   });
   const events = [];
   createInterface({ input: app.stdout }).on('line', line => {
     if (['ready', 'waiting', 'matched', 'prompt', 'idle', 'scoped', 'locked', 'requested',
-      'Opened both samples in AuthPass'].includes(line) ||
+      'select-chrome', 'select-firefox', 'rejected-other-helper', 'Opened both samples in AuthPass'].includes(line) ||
         /^Verified (Windows|Linux) registration, removal and repair$/.test(line)) {
       console.log('AuthPass:', line);
       events.push(line);
@@ -48,10 +49,14 @@ export function launch(kit, cwd) {
     async ready() {
       await wait('Opened both samples in AuthPass');
       await wait('ready');
-      const data = JSON.parse(readFileSync(manifest));
-      assert.deepEqual(data.allowed_extensions, ['autofill@authpass.app']);
-      assert(!data.allowed_origins && data.type === 'stdio');
-      assert.equal(data.path, windows ? 'authpass-firefox.exe' : exe);
+      if (windows) {
+        const data = JSON.parse(readFileSync(manifest));
+        assert.deepEqual(data.allowed_extensions, ['autofill@authpass.app']);
+        assert(!data.allowed_origins && data.type === 'stdio');
+        assert.equal(data.path, 'authpass-firefox.exe');
+      } else {
+        registration.verify();
+      }
       for (const [file, id, status] of [[manifest, 'wrong@invalid', 64],
         [manifest + '.other', 'autofill@authpass.app', 64], [manifest, 'autofill@authpass.app', 77]]) {
         const child = spawnSync(exe, [file, id], { timeout: 5000 });
@@ -60,7 +65,11 @@ export function launch(kit, cwd) {
       }
       console.log('Rejected wrong add-on, manifest and caller');
     },
-    async begin() {
+    async begin(evaluate) {
+      if (!windows) {
+        const { checkFamilies } = await import('./linux_families.mjs');
+        await checkFamilies(kit, cwd, evaluate, write, wait);
+      }
       write('start\nwait-for-chrome');
       await wait('waiting');
     },
@@ -118,16 +127,30 @@ export function launch(kit, cwd) {
       await sleep(800);
       write('save-login');
       await wait('idle');
-      await until('new login', () => evaluate(
-        'const [user, first, second] = document.querySelectorAll("input");' +
-        'return user.value === "created@example.com" && first.value.length > 0 && first.value === second.value'));
-      console.log('Verified new login and confirmation fields');
+      const digest = await until('new login', () => evaluate(`
+        const [user, first, second] = document.querySelectorAll("input");
+        if (user.value !== "created@example.com" || !first.value || first.value !== second.value) return false;
+        const bytes = new TextEncoder().encode(first.value);
+        return crypto.subtle.digest('SHA-256', bytes).then(hash =>
+          btoa(String.fromCharCode(...new Uint8Array(hash))));`));
+      const verifier = '_tools/chrome_fill/check_saved_login.dart';
+      const result = spawnSync(windows ? 'cmd.exe' : 'dart',
+        windows ? ['/d', '/c', 'dart.bat', verifier] : [verifier], {
+          cwd: join(import.meta.dirname, '../../../authpass'),
+          input: JSON.stringify([kit, digest]), timeout: 90000,
+        });
+      assert.equal(result.status, 0, 'Saved login did not match the filled password and vault');
+      console.log('Verified matching new password, confirmation and saved login in Personal only');
       write('disconnect\nwait-for-reset');
       await wait('idle');
       console.log('Verified disconnect');
     },
     async close() {
-      if (app.exitCode === null && app.pid && app.kill()) await once(app, 'exit');
+      try {
+        if (app.exitCode === null && app.pid && app.kill()) await once(app, 'exit');
+      } finally {
+        registration?.remove();
+      }
     },
   };
 }

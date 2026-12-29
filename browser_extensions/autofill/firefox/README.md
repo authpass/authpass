@@ -99,15 +99,21 @@ AuthPass and allow a test write to the selected sample. Never distribute
 them. Use a new kit for each run. Firefox must be installed as above.
 
 On Linux, use the unprivileged test user `fxtest`, a graphical desktop with
-an unlocked keyring and D-Bus, and a fresh scratch directory. From `authpass/`
+an unlocked keyring and D-Bus, and a fresh scratch directory. Install Chrome
+Stable at `/opt/google/chrome/chrome` as well. Run from `authpass/`.
 
 ```sh
 _tools/chrome_fill/linux/preview.sh "$out/kit" --smoke --firefox-preview
 mkdir "$out/evidence"
 AUTHPASS_FIREFOX_SMOKE=1 node ../browser_extensions/autofill/firefox/check.mjs \
   /opt/firefox/firefox "$out" "$out/evidence" "$out/kit/authpass"
-dart _tools/chrome_fill/check_saved_login.dart "$out/kit/authpass"
 ```
+
+Before pairing, the Linux driver starts Chrome with an isolated profile.
+Both browsers must reach the same running app through their own helpers.
+When the other browser is selected, the app must identify and reject the
+wrong helper. The driver removes its Mozilla registration on exit, including
+on handled interruptions, and refuses to delete a replacement.
 
 On a disposable Windows VM with Mozilla-signed Firefox installed machine-wide,
 use the [source build controller](../../../authpass/_tools/windows/vm/README.md#source-and-custom-scenarios)
@@ -118,10 +124,17 @@ This builds the profile kit and runs the same driver and vault verifier.
 The driver uses Firefox's own native host lookup. It checks refusal of
 direct calls, comparison of the two rendered codes, grant scope, individual
 and combined fills, the current OTP, cancellation, save and disconnect.
-The verifier reopens both files independently to check the saved entry.
+The driver checks the two filled password fields agree and sends a digest
+over stdin to the Dart verifier. It reopens both vaults independently and
+checks that only Personal has the new login with that exact password.
 
-Firefox 162.0.2 passed this scenario on Windows Server 2025 x64 and
-Ubuntu 24.04 x64 with X11. The tests use a fresh headless Firefox profile,
+Pairing, fill and save passed with Firefox 162.0.2 on Windows Server 2025
+x64 and Ubuntu 24.04 x64 with X11. On Ubuntu, Chrome 159 and Firefox also
+passed the helper isolation check. The saved password matched, a wrong
+digest failed verification, and the driver cleaned up after both success
+and SIGTERM. The Windows run predated the password comparison.
+
+The tests use a fresh headless Firefox profile,
 a real toolbar click, the platform helper and the Flutter app. Automation
 compares the codes and operates the chooser. Windows Hello and polkit
 are simulated. The shared sample site mentions a button in a field.

@@ -60,13 +60,36 @@ class HostRegistration {
   @NonNls
   int status() {
     try {
-      if (FileSystemEntity.typeSync(file.path) ==
-          FileSystemEntityType.notFound) {
+      final type = FileSystemEntity.typeSync(file.path, followLinks: !_firefox);
+      if (type == FileSystemEntityType.notFound) {
         return 3;
       }
+      if (type != FileSystemEntityType.file) {
+        return 0;
+      }
       final data = jsonDecode(file.readAsStringSync());
-      final path = data is Map<String, dynamic> ? data['path'] : null;
+      if (data is! Map<String, dynamic>) {
+        return 0;
+      }
+      if (_firefox) {
+        final ours = switch (data) {
+          {
+            'name': 'app.authpass.demo',
+            'type': 'stdio',
+            'allowed_extensions': ['autofill@authpass.app'],
+          } =>
+            !data.containsKey('allowed_origins'),
+          _ => false,
+        };
+        if (!ours) {
+          return 0;
+        }
+      }
+      final path = data['path'];
       if (path is! String || !p.isAbsolute(path)) {
+        return 0;
+      }
+      if (_firefox && p.basename(path) != 'authpass-firefox') {
         return 0;
       }
       if (path == _helper) {

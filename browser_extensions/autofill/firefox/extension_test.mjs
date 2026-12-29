@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync,
+  symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { runInNewContext, Script } from 'node:vm';
 import { assemble } from './package.mjs';
+import { watchRegistration } from './linux_registration.mjs';
 
 const read = file => readFileSync(join(import.meta.dirname, file), 'utf8');
 const manifest = JSON.parse(read('manifest.json'));
@@ -25,6 +27,46 @@ test('the preview has no standing website access or testing code', t => {
   assert.equal(manifest.incognito, 'not_allowed');
   assert.deepEqual(manifest.background, { scripts: ['background.js'] });
 });
+
+test('Linux smoke cleanup handles success and startup failure without deleting replacements',
+  { skip: process.platform === 'win32' }, t => {
+    const dir = mkdtempSync(join(process.argv[2], 'registration-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const path = join(dir, 'app.authpass.demo.json');
+    const helper = join(dir, 'authpass-firefox');
+    const data = {
+      name: 'app.authpass.demo', description: 'AuthPass for Firefox', path: helper,
+      type: 'stdio', allowed_extensions: ['autofill@authpass.app'],
+    };
+    const begin = () => watchRegistration(path, helper);
+    for (const ready of [true, false]) {
+      const registration = begin();
+      writeFileSync(path, JSON.stringify(data));
+      assert.throws(begin);
+      if (ready) registration.verify();
+      registration.remove();
+      assert(!existsSync(path));
+    }
+    for (const change of [{ path: helper + '-other' }, { allowed_extensions: ['other'] },
+      { type: 'other' }, { name: 'other' }]) {
+      const registration = begin();
+      const foreign = JSON.stringify({ ...data, ...change });
+      writeFileSync(path, foreign);
+      assert.throws(registration.remove);
+      assert.equal(readFileSync(path, 'utf8'), foreign);
+      rmSync(path);
+    }
+    const registration = begin();
+    writeFileSync(path, JSON.stringify(data));
+    registration.verify();
+    writeFileSync(path + '.new', JSON.stringify(data));
+    renameSync(path + '.new', path);
+    assert.throws(registration.remove);
+    assert(existsSync(path));
+    rmSync(path);
+    symlinkSync(helper, path);
+    assert.throws(begin);
+  });
 
 test('Firefox recognizes exact form markers even with an empty autocomplete property', () => {
   const token = runInNewContext(read('content.js') + '\nfirefoxAutocomplete');

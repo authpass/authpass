@@ -51,6 +51,45 @@ void main() {
     expect(chrome.status(), 1);
   });
 
+  test('Firefox leaves malformed and foreign manifests untouched', () {
+    final chrome = install('a');
+    final host = HostRegistration(
+      chrome.directory,
+      chrome.environment,
+      DesktopBrowser.firefox,
+    );
+    File(p.join(chrome.directory, 'authpass-firefox')).createSync();
+    expect(host.update(0), 1);
+    final valid =
+        jsonDecode(host.file.readAsStringSync()) as Map<String, dynamic>;
+    for (final manifest in [
+      for (final key in ['name', 'type', 'allowed_extensions']) ...[
+        {...valid}..remove(key),
+      ],
+      {...valid, 'name': 'another.host'},
+      {...valid, 'type': 'unknown'},
+      {...valid, 'allowed_extensions': 'autofill@authpass.app'},
+      {
+        ...valid,
+        'allowed_extensions': ['other@example.org'],
+      },
+      {
+        ...valid,
+        'allowed_extensions': ['autofill@authpass.app', 'other'],
+      },
+      {...valid, 'allowed_origins': []},
+      {...valid, 'path': p.join(root.path, 'foreign')},
+    ]) {
+      final contents = jsonEncode(manifest);
+      host.file.writeAsStringSync(contents);
+      expect(host.status(), 0);
+      for (final operation in [0, 1, 2]) {
+        expect(host.update(operation), 0);
+        expect(host.file.readAsStringSync(), contents);
+      }
+    }
+  });
+
   test('registers Edge and Brave independently of Chrome', () {
     final chrome = install('a');
     final edge = HostRegistration(

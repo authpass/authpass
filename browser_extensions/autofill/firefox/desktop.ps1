@@ -16,9 +16,6 @@ try {
     Phase 'Verifying Firefox and AuthPass with two sample vaults'
     cmd.exe /d /c "$Work\node.exe $driver ""$firefox"" $Work $OutputDir $Build > $OutputDir\driver.log 2>&1"
     if ($LASTEXITCODE) { throw 'Firefox check failed. See driver.log.' }
-    Set-Location "$PSScriptRoot\..\..\..\authpass"
-    & dart.bat _tools/chrome_fill/check_saved_login.dart $Build
-    if ($LASTEXITCODE) { throw 'Vault contents check failed' }
 } finally {
     if (Test-Path $key) {
         $current = Get-Item $key
