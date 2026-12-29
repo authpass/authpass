@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
+import 'desktop_browser.dart';
 import 'look.dart';
 import 'pairing.dart';
 import 'passkeys.dart';
@@ -40,6 +41,25 @@ class _SetupState extends State<Setup> {
   String? installation;
   bool installationFailed = false;
   String? hostStatus;
+  bool changingHost = false;
+  DesktopBrowser get browser => widget.demo.browser;
+
+  Future<T?> _host<T>(String method) =>
+      demoChannel.invokeMethod<T>(method, browser.name);
+
+  Future<void> _changeHost(Future<void> Function() action) async {
+    if (changingHost) {
+      return;
+    }
+    setState(() => changingHost = true);
+    try {
+      await action();
+    } finally {
+      if (mounted) {
+        setState(() => changingHost = false);
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -68,16 +88,15 @@ class _SetupState extends State<Setup> {
   // The panel is built at launch, before anyone opens it. Only look here.
   // Registering or repairing needs a click.
   Future<void> _checkHost() async {
-    final result = await demoChannel.invokeMethod<String>(
-      'hostStatus', // NON-NLS
-    );
-    if (mounted) {
+    final target = browser;
+    final result = await _host<String>('hostStatus'); // NON-NLS
+    if (mounted && target == browser) {
       setState(() => hostStatus = result);
     }
   }
 
   Future<String?> register({required bool remove}) async {
-    var result = await demoChannel.invokeMethod<String>(
+    var result = await _host<String>(
       remove ? 'removeHost' : 'registerHost', // NON-NLS
     );
     // The first time, macOS asks for the folder. Say what to click there.
@@ -115,7 +134,7 @@ class _SetupState extends State<Setup> {
       if (!mounted || proceed != true) {
         return nonNls('cancelled');
       }
-      result = await demoChannel.invokeMethod<String>('chooseHost'); // NON-NLS
+      result = await _host<String>('chooseHost'); // NON-NLS
     }
     if (mounted && result == nonNls('stale')) {
       final loc = AppLocalizations.of(context);
@@ -146,7 +165,7 @@ class _SetupState extends State<Setup> {
       if (!mounted || repair != true) {
         return result;
       }
-      result = await demoChannel.invokeMethod<String>('repairHost'); // NON-NLS
+      result = await _host<String>('repairHost'); // NON-NLS
     }
     if (mounted) {
       final loc = AppLocalizations.of(context);
@@ -190,7 +209,7 @@ class _SetupState extends State<Setup> {
   /// can go on.
   Future<bool> _openGuide() async {
     try {
-      await demoChannel.invokeMethod<void>('openGuide'); // NON-NLS
+      await _host<void>('openGuide'); // NON-NLS
     } on Exception catch (_) {
       // The helper accepts the same Chrome only. Waiting would be in vain.
       if (!Platform.isMacOS) {
@@ -378,6 +397,29 @@ class _SetupState extends State<Setup> {
         AppIcons.extension,
         loc.chromeConnect,
         details: loc.chromeConnectInfo,
+        action: smoke
+            ? null
+            : DropdownButton<DesktopBrowser>(
+                value: browser,
+                items: [
+                  for (final target in DesktopBrowser.values) ...[
+                    DropdownMenuItem(value: target, child: Text(target.label)),
+                  ],
+                ],
+                onChanged: changingHost
+                    ? null
+                    : (target) {
+                        if (target == null || target == browser) {
+                          return;
+                        }
+                        setState(() {
+                          demo.browser = target;
+                          installation = null;
+                          hostStatus = null;
+                        });
+                        unawaited(_checkHost());
+                      },
+              ),
       ),
       SettingsCard(
         children: [
@@ -386,7 +428,7 @@ class _SetupState extends State<Setup> {
             title: loc.chromeAddExtension,
             details: loc.chromeAddExtensionInfo,
             action: OutlinedButton.icon(
-              onPressed: () => unawaited(_openGuide()),
+              onPressed: changingHost ? null : () => unawaited(_openGuide()),
               icon: const Icon(AppIcons.open),
               label: Text(loc.chromeGetExtension),
             ),
@@ -413,9 +455,10 @@ class _SetupState extends State<Setup> {
                 : null,
             action: FilledButton(
               key: smokeKey('start'), // NON-NLS
-              onPressed: demo.available.isEmpty || !demo.configured
+              onPressed:
+                  changingHost || demo.available.isEmpty || !demo.configured
                   ? null
-                  : () => unawaited(_pair()),
+                  : () => unawaited(_changeHost(_pair)),
               child: Text(loc.chromePair),
             ),
           ),
@@ -431,7 +474,11 @@ class _SetupState extends State<Setup> {
       Align(
         alignment: AlignmentDirectional.centerStart,
         child: TextButton(
-          onPressed: () => register(remove: true),
+          onPressed: changingHost
+              ? null
+              : () => _changeHost(() async {
+                  await register(remove: true);
+                }),
           child: Text(loc.chromeRemove),
         ),
       ),
@@ -444,7 +491,7 @@ class _SetupState extends State<Setup> {
     return [
       StateHeader(
         AppIcons.check,
-        loc.chromePaired,
+        loc.browserPaired(browser.label),
         details: loc.chromeUsing(demo.databases.length, profile.scope.length),
         action: OutlinedButton.icon(
           key: smokeKey('lock'), // NON-NLS

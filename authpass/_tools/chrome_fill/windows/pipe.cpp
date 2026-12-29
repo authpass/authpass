@@ -267,13 +267,22 @@ DWORD parentId(DWORD pid) {
   return parent;
 }
 
-// Chrome owns both named pipe servers even when its launch policy uses
+// Only system-wide stable installs. Never search PATH or accept a browser
+// by filename alone. Keep in sync with DesktopBrowser.windowsExecutable.
+bool trustedBrowser(DWORD pid) {
+  return matches(pid, kChrome, true) ||
+      matches(pid, LR"(C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe)", true) ||
+      matches(pid, LR"(C:\Program Files\Microsoft\Edge\Application\msedge.exe)", true) ||
+      matches(pid, LR"(C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe)", true);
+}
+
+// The browser owns both named pipe servers even when its launch policy uses
 // the system command processor. A shell alone is never a trusted caller.
 bool browserPipes(HANDLE input, HANDLE output) {
   ULONG browser, writer;
   if (!GetNamedPipeServerProcessId(input, &browser) ||
       !GetNamedPipeServerProcessId(output, &writer) || browser != writer ||
-      !matches(browser, kChrome, true)) return false;
+      !trustedBrowser(browser)) return false;
   const DWORD parent = parentId(GetCurrentProcessId());
   if (parent == browser) return true;
   wchar_t directory[MAX_PATH];

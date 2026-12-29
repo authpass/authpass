@@ -117,11 +117,16 @@ bool startApp(const std::string& folder, const std::string& socket) {
       posix_spawn(&pid, app.c_str(), &files, &attributes, arguments, environ) == 0;
 }
 
-// After an update, Linux calls the Chrome that still runs deleted. Only the
+// After an update, Linux calls the browser that still runs deleted. Only the
 // administrator can create a file with such a name in its folder.
 bool startedByChrome() {
   const auto parent = program(getppid());
-  return parent == kChrome || parent == std::string(kChrome) + " (deleted)";
+  // Match DesktopBrowser.linuxExecutable. No user-writable installations.
+  for (const char* path : {kChrome, "/opt/microsoft/msedge/msedge",
+                           "/opt/brave.com/brave/brave"}) {
+    if (parent == path || parent == std::string(path) + " (deleted)") return true;
+  }
+  return false;
 }
 
 // Chrome sends nothing more while it waits. More input or a closed port both

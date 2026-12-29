@@ -151,7 +151,7 @@ abstract class AppLocalizations {
   /// Shown after repairing the connection of an already paired Chrome
   ///
   /// In en, this message translates to:
-  /// **'Helper registered. You can use AuthPass in Chrome again.'**
+  /// **'Helper registered. You can use AuthPass in your browser again.'**
   String get chromeInstalled;
 
   /// Chrome autofill setup in AuthPass preferences for removed
@@ -163,7 +163,7 @@ abstract class AppLocalizations {
   /// Like chromeAskWindows, on Linux. The password is the one of the user account on the computer.
   ///
   /// In en, this message translates to:
-  /// **'Ask for your password before filling in Chrome'**
+  /// **'Ask for your password before filling in your browser'**
   String get chromeAskLinux;
 
   /// Like chromeResetWindows, on Linux. The keyring is where the desktop keeps passwords, for example GNOME Keyring or KWallet.
@@ -181,25 +181,25 @@ abstract class AppLocalizations {
   /// Like chromeNotFoundWindows, on Linux. Snap and Flatpak are package formats.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass couldn’t open Chrome. It needs Google Chrome from google.com/chrome, not a Snap or Flatpak.'**
+  /// **'Install the stable browser from its publisher’s Linux package. Snap and Flatpak aren’t supported.'**
   String get chromeNotFoundLinux;
 
   /// Like chromeRepairDetails, on Linux.
   ///
   /// In en, this message translates to:
-  /// **'Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all your Chrome profiles?'**
+  /// **'The registered helper is missing. Use this copy of AuthPass for all your profiles in this browser?'**
   String get chromeRepairDetailsLinux;
 
   /// Chrome autofill setup in AuthPass preferences for ask windows
   ///
   /// In en, this message translates to:
-  /// **'Ask for Windows Hello before filling in Chrome'**
+  /// **'Ask for Windows Hello before filling in your browser'**
   String get chromeAskWindows;
 
   /// Chrome autofill setup in AuthPass preferences for ask mac. The password is used only on a Mac with neither Touch ID nor a paired Watch.
   ///
   /// In en, this message translates to:
-  /// **'Ask for Touch ID, Apple Watch or your Mac password before filling in Chrome'**
+  /// **'Ask for Touch ID, Apple Watch or your Mac password before filling in your browser'**
   String get chromeAskMac;
 
   /// Chrome autofill setup in AuthPass preferences for between checks
@@ -217,7 +217,7 @@ abstract class AppLocalizations {
   /// Chrome autofill setup in AuthPass preferences for reopen
   ///
   /// In en, this message translates to:
-  /// **'Reopen and save your paired vaults in AuthPass before unlocking Chrome access.'**
+  /// **'Reopen and save your paired vaults in AuthPass before unlocking browser access.'**
   String get chromeReopen;
 
   /// Chrome autofill setup in AuthPass preferences for pairing unavailable
@@ -247,13 +247,13 @@ abstract class AppLocalizations {
   /// Chrome autofill setup in AuthPass preferences for disconnecting
   ///
   /// In en, this message translates to:
-  /// **'Disconnecting Chrome…'**
+  /// **'Disconnecting browser…'**
   String get chromeDisconnecting;
 
   /// Chrome autofill setup in AuthPass preferences for connect
   ///
   /// In en, this message translates to:
-  /// **'Connect a Chrome profile'**
+  /// **'Connect a browser profile'**
   String get chromeConnect;
 
   /// Below the title “Connect a Chrome profile”
@@ -265,31 +265,31 @@ abstract class AppLocalizations {
   /// Title of the first of two steps to connect Chrome. Next to it is the button “Get the extension”
   ///
   /// In en, this message translates to:
-  /// **'Add the AuthPass extension to Chrome'**
+  /// **'Add the AuthPass extension'**
   String get chromeAddExtension;
 
   /// Explains the first step to connect Chrome, “Add the AuthPass extension to Chrome”
   ///
   /// In en, this message translates to:
-  /// **'Chrome opens the AuthPass page, which leads you through it.'**
+  /// **'Use the Chrome Web Store for all three browsers.'**
   String get chromeAddExtensionInfo;
 
   /// Title of the second of two steps to connect Chrome. Next to it is the button “Pair Chrome”
   ///
   /// In en, this message translates to:
-  /// **'Pair Chrome with AuthPass'**
+  /// **'Pair the browser with AuthPass'**
   String get chromePairStep;
 
   /// Explains the second step to connect Chrome, “Pair Chrome with AuthPass”. Both means Chrome and AuthPass
   ///
   /// In en, this message translates to:
-  /// **'Both show the same code. Compare it, then choose the vaults Chrome may use.'**
+  /// **'Both show the same code. Compare it, then choose the vaults your browser may use.'**
   String get chromePairStepInfo;
 
   /// Note in the Chrome part of the AutoFill page. “Its button” is the one of AuthPass, in a login field or in Chrome’s toolbar. “After each start” means of AuthPass
   ///
   /// In en, this message translates to:
-  /// **'If AuthPass is closed, a click on its button in Chrome starts it. The vault has to be open, and you unlock Chrome access after each start.'**
+  /// **'Click AuthPass in the browser to start the app. Open a vault and unlock browser access after each start.'**
   String get chromeAfterStart;
 
   /// Link that opens the setup page for the AuthPass extension in Chrome
@@ -325,31 +325,31 @@ abstract class AppLocalizations {
   /// Chrome autofill setup in AuthPass preferences for pair
   ///
   /// In en, this message translates to:
-  /// **'Pair Chrome'**
+  /// **'Pair browser'**
   String get chromePair;
 
   /// Shown after nobody finished pairing Chrome within the time limit
   ///
   /// In en, this message translates to:
-  /// **'Pairing took too long. Choose Pair Chrome to try again.'**
+  /// **'Pairing took too long. Choose Pair browser to try again.'**
   String get chromePairingExpired;
 
-  /// Chrome autofill setup in AuthPass preferences for paired
+  /// Title showing the browser selected for the paired profile.
   ///
   /// In en, this message translates to:
-  /// **'Chrome paired'**
-  String get chromePaired;
+  /// **'{browser} paired'**
+  String browserPaired(String browser);
 
   /// Chrome autofill setup in AuthPass preferences for field
   ///
   /// In en, this message translates to:
-  /// **'Click AuthPass in the Chrome toolbar or in a login field on a site you’ve enabled.'**
+  /// **'Click AuthPass in the browser toolbar or in a login field on a site you’ve enabled.'**
   String get chromeField;
 
   /// Next to the button “Disconnect Chrome”
   ///
   /// In en, this message translates to:
-  /// **'After disconnecting, Chrome can’t use any vault until you pair it again.'**
+  /// **'After disconnecting, your browser can’t use any vault until you pair it again.'**
   String get chromeDisconnectInfo;
 
   /// Desktop preference, and the title of the page it opens. The page is about filling in Chrome, and on a Mac also in Safari and other apps
@@ -367,13 +367,13 @@ abstract class AppLocalizations {
   /// Explanation under the preference “AutoFill” on a Mac
   ///
   /// In en, this message translates to:
-  /// **'Fill logins in Safari, other apps and Chrome.'**
+  /// **'Fill logins in Safari, other apps, Chrome, Edge and Brave.'**
   String get autofillPageMacChrome;
 
   /// Explanation under the preference “AutoFill” on Windows
   ///
   /// In en, this message translates to:
-  /// **'Fill logins in Chrome.'**
+  /// **'Fill logins in Chrome, Edge or Brave.'**
   String get autofillPageChrome;
 
   /// Title of a list on the AutoFill page. Each open database has a switch that turns AutoFill on or off for it, and below its name the places where it is used
@@ -481,25 +481,25 @@ abstract class AppLocalizations {
   /// Title of the question before removing the only database Chrome may use
   ///
   /// In en, this message translates to:
-  /// **'Disconnect Chrome?'**
+  /// **'Disconnect the browser?'**
   String get chromeRemoveLastTitle;
 
   /// Question before removing the only database Chrome may use. The buttons are “Cancel” and “Disconnect Chrome”
   ///
   /// In en, this message translates to:
-  /// **'Chrome may use only “{name}”. If you remove it, AuthPass disconnects Chrome. To use Chrome again, you have to pair it again.'**
+  /// **'Your browser may use only “{name}”. If you remove it, AuthPass disconnects your browser. To use your browser again, you have to pair it again.'**
   String chromeRemoveLastDetails(String name);
 
   /// Chrome autofill setup in AuthPass preferences for waiting for storage
   ///
   /// In en, this message translates to:
-  /// **'Waiting for Chrome to save the pairing'**
+  /// **'Waiting for your browser to save the pairing'**
   String get chromeWaitingForStorage;
 
   /// Chrome autofill setup in AuthPass preferences for storage hint
   ///
   /// In en, this message translates to:
-  /// **'If Chrome cannot save, cancel and try again.'**
+  /// **'If your browser cannot save, cancel and try again.'**
   String get chromeStorageHint;
 
   /// Chrome autofill setup in AuthPass preferences for confirm pairing
@@ -535,25 +535,25 @@ abstract class AppLocalizations {
   /// Chrome autofill setup in AuthPass preferences for waiting
   ///
   /// In en, this message translates to:
-  /// **'Waiting for Chrome'**
+  /// **'Waiting for the browser'**
   String get chromeWaiting;
 
   /// Chrome autofill setup in AuthPass preferences for compare hint
   ///
   /// In en, this message translates to:
-  /// **'Click Compare codes in Chrome within 90 seconds.'**
+  /// **'Click Compare codes in your browser within 90 seconds.'**
   String get chromeCompareHint;
 
   /// Where to find the Compare codes button. AuthPass also opens a help page in Chrome. Options is an entry in Chrome’s own menu.
   ///
   /// In en, this message translates to:
-  /// **'Can’t find it? Right-click the AuthPass icon in Chrome’s toolbar and choose Options.'**
+  /// **'Can’t find it? Right-click the AuthPass icon in your browser’s toolbar and choose Options.'**
   String get chromeCompareFind;
 
   /// Shown on Windows if Chrome could not be started to continue the pairing
   ///
   /// In en, this message translates to:
-  /// **'AuthPass couldn’t open Chrome. It needs Google Chrome installed for all users, in C:\\Program Files.'**
+  /// **'AuthPass couldn’t open this browser. Install its stable version for all Windows users.'**
   String get chromeNotFoundWindows;
 
   /// Title of the dialog shown before the macOS folder picker opens
@@ -565,37 +565,37 @@ abstract class AppLocalizations {
   /// Explains the macOS folder picker. The button in the picker is always the English text Register helper.
   ///
   /// In en, this message translates to:
-  /// **'Your Mac will show Chrome’s NativeMessagingHosts folder. Don’t change anything, just click Register helper. You only do this once.'**
+  /// **'Your Mac will show your browser’s NativeMessagingHosts folder. Don’t change anything, just click Register helper. You only do this once.'**
   String get chromeFolderDetails;
 
   /// Shown if another AuthPass copy registered the native messaging helper of a paired Chrome
   ///
   /// In en, this message translates to:
-  /// **'Chrome is set up for another copy of AuthPass. To use this one, choose Register helper.'**
+  /// **'Your browser is set up for another copy of AuthPass. To use this one, choose Register helper.'**
   String get chromeOtherCopy;
 
   /// Shown if another AuthPass copy registered the native messaging helper of a paired Chrome and only that copy can remove it
   ///
   /// In en, this message translates to:
-  /// **'Chrome is set up for another copy of AuthPass, and this one can’t replace it. In the other copy, disconnect Chrome and choose Remove registration. Then come back here.'**
+  /// **'Another copy of AuthPass manages this browser. In that copy, disconnect the browser and choose Remove registration first.'**
   String get chromeOtherCopyBlocked;
 
   /// Shown if the native messaging helper of a paired Chrome is not registered
   ///
   /// In en, this message translates to:
-  /// **'Chrome can’t reach AuthPass any more. Choose Register helper to fix this.'**
+  /// **'Your browser can’t reach AuthPass any more. Choose Register helper to fix this.'**
   String get chromeHelperMissing;
 
   /// Shown in the Chrome autofill settings if somebody installed the Chrome extension from a file instead of the Chrome Web Store and it is older than AuthPass expects. Below it is the button “Update the extension”
   ///
   /// In en, this message translates to:
-  /// **'Your AuthPass extension in Chrome is out of date. Chrome doesn’t update it, because it was installed by hand.'**
+  /// **'Your AuthPass extension in your browser is out of date. Your browser doesn’t update it, because it was installed by hand.'**
   String get chromeExtensionOutdated;
 
   /// Shown while AuthPass waits for Chrome, if an old version of the Chrome extension tried to pair. Below the message is the button “Update the extension”
   ///
   /// In en, this message translates to:
-  /// **'This version of the AuthPass extension can’t pair with AuthPass any more. Update it in Chrome, then start pairing again.'**
+  /// **'This version of the AuthPass extension can’t pair with AuthPass any more. Update it in your browser, then start pairing again.'**
   String get chromeExtensionTooOld;
 
   /// Button that opens a web page explaining how to replace a Chrome extension that was installed by hand, or how to move to the version in the Chrome Web Store
@@ -607,7 +607,7 @@ abstract class AppLocalizations {
   /// Chrome autofill setup in AuthPass preferences for locked
   ///
   /// In en, this message translates to:
-  /// **'Chrome access locked'**
+  /// **'Browser access locked'**
   String get chromeLocked;
 
   /// Chrome autofill setup in AuthPass preferences for opening
@@ -625,13 +625,13 @@ abstract class AppLocalizations {
   /// Chrome account chooser after a site requests a login for lock
   ///
   /// In en, this message translates to:
-  /// **'Lock Chrome access'**
+  /// **'Lock browser access'**
   String get chromeLock;
 
   /// Chrome account chooser after a site requests a login for disconnect
   ///
   /// In en, this message translates to:
-  /// **'Disconnect Chrome'**
+  /// **'Disconnect browser'**
   String get chromeDisconnect;
 
   /// Chrome account chooser after a site requests a login for finishing
@@ -661,7 +661,7 @@ abstract class AppLocalizations {
   /// Chrome account chooser: shown above an empty list when a website asks for a one-time code
   ///
   /// In en, this message translates to:
-  /// **'None of the logins you share with Chrome has a one-time code that AuthPass can fill in.'**
+  /// **'None of the logins you share with your browser has a one-time code that AuthPass can fill in.'**
   String get chromeNoCodes;
 
   /// Chrome account chooser: last item below the logins saved for the website. Lists all logins this browser may use and starts a search.
@@ -679,7 +679,7 @@ abstract class AppLocalizations {
   /// Chrome account chooser: explanation above the user name and password fields
   ///
   /// In en, this message translates to:
-  /// **'AuthPass saves this login for the website, then fills it in Chrome.'**
+  /// **'AuthPass saves this login for the website, then fills it in your browser.'**
   String get chromeNewLoginDetails;
 
   /// Chrome account chooser: button to save the new login and fill it in Chrome
@@ -703,7 +703,7 @@ abstract class AppLocalizations {
   /// Chrome autofill setup in AuthPass preferences: shown if a new login was saved, but the database also changed on another device. Chrome access is locked then and needs another approval.
   ///
   /// In en, this message translates to:
-  /// **'The new login is saved, but not filled in, because Chrome access was locked meanwhile. Click AuthPass in Chrome again to fill it in.'**
+  /// **'The new login is saved, but not filled in, because browser access was locked meanwhile. Click AuthPass in your browser again to fill it in.'**
   String get chromeSavedOnly;
 
   /// Browser settings: like chromeSavedOnly, but for a login that was created for a sign-up form. The website was closed meanwhile, or Chrome access was locked.
@@ -745,7 +745,7 @@ abstract class AppLocalizations {
   /// Instead of the fields for a new login for a sign-up form in Chrome
   ///
   /// In en, this message translates to:
-  /// **'AuthPass can’t save a login in any vault that Chrome can use. A vault may have unsaved changes or be read-only.'**
+  /// **'AuthPass can’t save a login in any vault that your browser can use. A vault may have unsaved changes or be read-only.'**
   String get chromeNewLoginNoVault;
 
   /// Chrome account chooser: warning before filling a login that is saved for a different website or for none
@@ -823,7 +823,7 @@ abstract class AppLocalizations {
   /// Device verification for a Chrome fill for unlock reason
   ///
   /// In en, this message translates to:
-  /// **'unlock access to the paired vaults for Chrome'**
+  /// **'unlock access to the paired vaults for your browser'**
   String get chromeUnlockReason;
 
   /// What the system asks to confirm with Touch ID or Windows Hello, right after a click on AuthPass's button on a website. On a Mac it comes after 'AuthPass is trying to'.
@@ -841,7 +841,7 @@ abstract class AppLocalizations {
   /// Below the title “Chrome paired”. The list of databases on the same page shows why Chrome can’t use the other databases
   ///
   /// In en, this message translates to:
-  /// **'{total, plural, =1{Chrome can use its vault.} other{Chrome can use {ready} of {total} vaults.}}'**
+  /// **'{total, plural, =1{Your browser can use its vault.} other{Your browser can use {ready} of {total} vaults.}}'**
   String chromeUsing(int ready, int total);
 
   /// Below the title “Chrome access locked” if Chrome can’t use all of its databases now. The list of databases on the same page shows why. There are always at least two
@@ -859,13 +859,13 @@ abstract class AppLocalizations {
   /// Shown instead of the unlock button. The list of databases on the same page shows for each one for example “Not open in AuthPass” or “Save your changes in AuthPass first”
   ///
   /// In en, this message translates to:
-  /// **'{total, plural, =1{Chrome can’t use its vault right now. The list of vaults shows why.} other{Chrome can’t use any of its vaults right now. The list of vaults shows why.}}'**
+  /// **'{total, plural, =1{Your browser can’t use its vault right now. The list of vaults shows why.} other{Your browser can’t use any of its vaults right now. The list of vaults shows why.}}'**
   String chromeOpenPaired(int total);
 
   /// Shown while a database paired with Chrome is closed and a website asks for a login
   ///
   /// In en, this message translates to:
-  /// **'Chrome is waiting for a login for {origin}. You’ll continue here afterwards.'**
+  /// **'Your browser is waiting for a login for {origin}. You’ll continue here afterwards.'**
   String chromeOpenPairedFor(String origin);
 
   /// Button that leads to the databases in AuthPass
@@ -877,25 +877,25 @@ abstract class AppLocalizations {
   /// Title above the address of the website that asks for a username and password
   ///
   /// In en, this message translates to:
-  /// **'Fill a login in Chrome'**
+  /// **'Fill a login in your browser'**
   String get chromeFillBoth;
 
   /// Title above the address of the website that asks for a username
   ///
   /// In en, this message translates to:
-  /// **'Fill a username in Chrome'**
+  /// **'Fill a username in your browser'**
   String get chromeFillUser;
 
   /// Title above the address of the website that asks for a password
   ///
   /// In en, this message translates to:
-  /// **'Fill a password in Chrome'**
+  /// **'Fill a password in your browser'**
   String get chromeFillPassword;
 
   /// Title above the address of the website that asks for a one-time code, also known as TOTP or 2FA code
   ///
   /// In en, this message translates to:
-  /// **'Fill a one-time code in Chrome'**
+  /// **'Fill a one-time code in your browser'**
   String get chromeFillCode;
 
   /// Below the address of the website that asks for a login, if its form is part of another page
@@ -919,19 +919,19 @@ abstract class AppLocalizations {
   /// Device verification for a Chrome fill for pair reason
   ///
   /// In en, this message translates to:
-  /// **'pair Chrome with {names}. Ask before filling: {frequency}.'**
+  /// **'pair your browser with {names}. Ask before filling: {frequency}.'**
   String chromePairReason(String names, String frequency);
 
   /// Device verification for a Chrome fill for turn off reason
   ///
   /// In en, this message translates to:
-  /// **'turn off authentication for Chrome fills. {warning}'**
+  /// **'turn off authentication for browser fills. {warning}'**
   String chromeTurnOffReason(String warning);
 
   /// Device verification for a Chrome fill for reduce reason
   ///
   /// In en, this message translates to:
-  /// **'reduce authentication for Chrome to “{frequency}”'**
+  /// **'reduce authentication for your browser to “{frequency}”'**
   String chromeReduceReason(String frequency);
 
   /// Device verification for a Chrome fill for fill reason
@@ -979,7 +979,7 @@ abstract class AppLocalizations {
   /// A website in Chrome asks for a passkey. Above the buttons chromePasskeyUse and chromePasskeyOther. Must not say whether AuthPass has a passkey for the website.
   ///
   /// In en, this message translates to:
-  /// **'Do you want to use a passkey from AuthPass? Another one can be in Chrome, on your phone or on a security key.'**
+  /// **'Do you want to use a passkey from AuthPass? Another one can be in your browser, on your phone or on a security key.'**
   String get chromePasskeyOffer;
 
   /// Button to sign in to a website in Chrome with a passkey from AuthPass
@@ -997,7 +997,7 @@ abstract class AppLocalizations {
   /// Button in the window that asks for a passkey. AuthPass does not ask on this website any more, and Chrome handles its passkeys.
   ///
   /// In en, this message translates to:
-  /// **'Always use Chrome on this website'**
+  /// **'Always use the browser on this website'**
   String get chromePasskeyAlways;
 
   /// Above the list of passkeys for the website in Chrome
@@ -1009,7 +1009,7 @@ abstract class AppLocalizations {
   /// Instead of the list of passkeys for the website in Chrome, if there is none
   ///
   /// In en, this message translates to:
-  /// **'AuthPass has no passkey for this website in the vaults that Chrome can use.'**
+  /// **'AuthPass has no passkey for this website in the vaults that your browser can use.'**
   String get chromePasskeyNone;
 
   /// In the list of passkeys for a website in Chrome, if the passkey was created on another address of the same domain
@@ -1051,7 +1051,7 @@ abstract class AppLocalizations {
   /// A website in Chrome wants to create a passkey for this account. Above the buttons chromePasskeyUse and chromePasskeyCreateOther.
   ///
   /// In en, this message translates to:
-  /// **'Do you want to save a passkey for {username} in AuthPass? You can also save it in Chrome, on your phone or on a security key.'**
+  /// **'Do you want to save a passkey for {username} in AuthPass? You can also save it in your browser, on your phone or on a security key.'**
   String chromePasskeyCreateOffer(String username);
 
   /// Button to create a passkey for a website in Chrome outside of AuthPass. Chrome asks for the place then.
@@ -1075,7 +1075,7 @@ abstract class AppLocalizations {
   /// Instead of the list of vaults for a new passkey, if there is none
   ///
   /// In en, this message translates to:
-  /// **'AuthPass can’t save a passkey in any vault that Chrome can use. A vault may have unsaved changes or be read-only.'**
+  /// **'AuthPass can’t save a passkey in any vault that your browser can use. A vault may have unsaved changes or be read-only.'**
   String get chromePasskeyCreateNoVault;
 
   /// While a new passkey is saved, which can take a while with a cloud storage
@@ -1111,7 +1111,7 @@ abstract class AppLocalizations {
   /// Reason in the Touch ID or Windows Hello prompt before one more database is added to the pairing. On Mac it follows 'AuthPass is trying to'.
   ///
   /// In en, this message translates to:
-  /// **'let Chrome also use {name}'**
+  /// **'let your browser also use {name}'**
   String chromeAddReason(String name);
 
   /// Paired database label with a short local identifier for closed
@@ -1129,7 +1129,7 @@ abstract class AppLocalizations {
   /// Explains the switch that lets the paired Chrome profile ask for logins on websites
   ///
   /// In en, this message translates to:
-  /// **'On by default. You check the website and choose each login in AuthPass. While this is off, Chrome can’t fill logins on websites. Disconnecting Chrome restores the default.'**
+  /// **'On by default. You check the website and choose each login in AuthPass. While this is off, your browser can’t fill logins on websites. Disconnecting your browser restores the default.'**
   String get chromeOtherSitesInfo;
 
   /// Error when updating the local Chrome native host
@@ -1147,25 +1147,25 @@ abstract class AppLocalizations {
   /// Ask before replacing a missing Windows native messaging helper after moving AuthPass
   ///
   /// In en, this message translates to:
-  /// **'Chrome can’t find the previous AuthPass helper. Use this copy of AuthPass for all Chrome profiles of this Windows user?'**
+  /// **'The registered helper is missing. Use this copy of AuthPass for Chrome, Edge and Brave for this Windows user?'**
   String get chromeRepairDetails;
 
   /// Ask before replacing the native messaging helper of another AuthPass copy on macOS
   ///
   /// In en, this message translates to:
-  /// **'Chrome is set up to use another copy of AuthPass. Use this copy for all Chrome profiles of this Mac user?'**
+  /// **'Another copy of AuthPass is registered. Use this copy for all profiles of this browser on this Mac?'**
   String get chromeRepairDetailsMac;
 
   /// Displayed when the local Chrome bridge cannot start or stops
   ///
   /// In en, this message translates to:
-  /// **'Chrome autofill requires Windows x64 or an Apple Silicon Mac with macOS 15 or later. If your device is supported, restart AuthPass and try again.'**
+  /// **'Browser autofill requires Windows x64 or an Apple Silicon Mac with macOS 15 or later. If your device is supported, restart AuthPass and try again.'**
   String get chromeUnavailable;
 
   /// Like chromeUnavailable, on Linux. The names are desktop environments.
   ///
   /// In en, this message translates to:
-  /// **'Chrome autofill couldn’t start. If AuthPass is already open in another window, use that one. Chrome autofill also needs a desktop that tells AuthPass when the screen is locked, such as GNOME, KDE Plasma, Cinnamon, MATE or Xfce. If you use one of them, restart AuthPass and try again.'**
+  /// **'Browser autofill couldn’t start. If AuthPass is already open in another window, use that one. Browser autofill also needs a desktop that tells AuthPass when the screen is locked, such as GNOME, KDE Plasma, Cinnamon, MATE or Xfce. If you use one of them, restart AuthPass and try again.'**
   String get chromeUnavailableLinux;
 
   /// Switch back from Chrome settings to the open AuthPass workspace
@@ -1183,7 +1183,7 @@ abstract class AppLocalizations {
   /// Describes which data the optional app analytics include and exclude
   ///
   /// In en, this message translates to:
-  /// **'Matomo counts installations, setup steps, storage choices, AutoFill settings, Chrome pairing, fills, saves, passkey use and errors. Chrome requests include the extension version when known. Reports include a random ID saved here, app version and build, distribution, release track, OS version, processor architecture, device type, manufacturer and model family when known. On Linux they include the distribution and desktop. Vault contents, file names, sites, account details and error messages stay private. Turning this off stops reports and deletes the local ID.'**
+  /// **'Matomo counts installations, setup steps, storage choices, AutoFill settings, browser pairing, fills, saves, passkey use and errors. Browser requests include the extension version when known. Reports include a random ID saved here, app version and build, distribution, release track, OS version, processor architecture, device type, manufacturer and model family when known. On Linux they include the distribution and desktop. Vault contents, file names, sites, account details and error messages stay private. Turning this off stops reports and deletes the local ID.'**
   String get shareUsageStatisticsDetails;
 
   /// The analytics switch could not be saved to local storage
@@ -7182,19 +7182,19 @@ abstract class AppLocalizations {
   /// Explains the AutoFill switch of a database where only Chrome uses it, for example on Windows. “AutoFill” is autofillPageTitle
   ///
   /// In en, this message translates to:
-  /// **'Fill this vault’s entries in Chrome, if you allow it under Settings › AutoFill.'**
+  /// **'Fill this vault’s entries in your browser, if you allow it under Settings › AutoFill.'**
   String get databaseAutofillChrome;
 
   /// Shown on a Mac after databaseAutofillCopyWarning or databaseAutofillSubtitle
   ///
   /// In en, this message translates to:
-  /// **'This switch also applies to Chrome.'**
+  /// **'This switch also applies to the browser extension.'**
   String get databaseAutofillAlsoChrome;
 
   /// Explains the AutoFill switch of a kdbx3 database on a Mac, where Chrome can use it, but Safari and other apps can’t
   ///
   /// In en, this message translates to:
-  /// **'Applies to Chrome only. Safari and other apps need KDBX 4. Upgrade this vault below to use it there, too.'**
+  /// **'Applies only to the browser extension. Safari and other apps need KDBX 4. Upgrade this vault below to use it there, too.'**
   String get databaseAutofillOnlyChrome;
 
   /// Reminder that iOS needs AuthPass enabled as a credential provider as well.
@@ -9492,7 +9492,7 @@ abstract class AppLocalizations {
   /// Below autofillSetupTitle. The place is what can fill in on this device: a phone, a Mac together with Chrome, only a Mac, or only Chrome.
   ///
   /// In en, this message translates to:
-  /// **'{place, select, phone{Your phone asks once which app may fill in passwords.} both{Your Mac and Chrome each ask once.} mac{Your Mac asks once which app may fill in passwords.} other{Chrome needs one extension for that.}}'**
+  /// **'{place, select, phone{Your phone asks once which app may fill in passwords.} both{Your Mac and your browser each ask once.} mac{Your Mac asks once which app may fill in passwords.} other{Your browser needs the AuthPass extension.}}'**
   String autofillSetupLead(String place);
 
   /// First of three numbered steps below autofillSetupLead.
@@ -9504,7 +9504,7 @@ abstract class AppLocalizations {
   /// Second of three numbered steps below autofillSetupLead.
   ///
   /// In en, this message translates to:
-  /// **'{place, select, phone{Choose AuthPass} both{Turn it on for Safari, or connect Chrome} mac{Turn it on for Safari and other apps} other{Connect Chrome}}'**
+  /// **'{place, select, phone{Choose AuthPass} both{Turn it on for Safari, or connect a browser} mac{Turn it on for Safari and other apps} other{Connect a browser}}'**
   String autofillSetupChoose(String place);
 
   /// Last of three numbered steps below autofillSetupLead.
