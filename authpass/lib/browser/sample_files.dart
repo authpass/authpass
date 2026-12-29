@@ -40,6 +40,7 @@ abstract class ChromeFiles {
   /// loaded a newer version of [file].
   Future<KdbxEntry?> createLogin(
     KdbxFile file, {
+    required String? clientVersion,
     required String origin,
     required String username,
     required String password,
@@ -159,6 +160,7 @@ class SampleFiles implements ChromeFiles {
   @override
   Future<KdbxEntry?> createLogin(
     KdbxFile file, {
+    required String? clientVersion,
     required String origin,
     required String username,
     required String password,
@@ -289,7 +291,8 @@ String? siteLabel(String url) {
     return null;
   }
   // A single word without a scheme is as likely to be a note.
-  if (!_host.hasMatch(host) || (bare && !host.contains('.'))) {
+  const dot = '.'; // NON-NLS
+  if (!_host.hasMatch(host) || (bare && !host.contains(dot))) {
     return null;
   }
   return uri.hasPort ? '$host:${uri.port}' : host; // NON-NLS

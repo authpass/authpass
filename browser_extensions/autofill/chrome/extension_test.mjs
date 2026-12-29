@@ -1608,7 +1608,7 @@ test('the pairing page opens AuthPass and waits for somebody to start pairing th
   assert.equal(older.title(), 'Connect to AuthPass');
 });
 
-test('only an extension installed by hand sends its version', async () => {
+test('only an extension installed by hand sends its version to an older app', async () => {
   const source = await readFile(join(import.meta.dirname, '../src/profile.js'), 'utf8');
   const body = async (getSelf, above = '') => JSON.parse(await runInNewContext(source + `
     signedRequest({ app: 'app', signing }, 'both', 'https://example.com', 'nonce', 'run'${above}).then(r => r.body)`, {
@@ -1622,4 +1622,55 @@ test('only an extension installed by hand sends its version', async () => {
     { ...usual, manual: readManifest().version });
   assert.deepEqual(await body(async () => ({ installType: 'normal' }), ', ["https://www.example.com"]'),
     { ...usual, above: ['https://www.example.com'] });
+});
+
+test('store version is signed only for actions on a compatible app run', async () => {
+  const source = await readFile(join(import.meta.dirname, '../src/profile.js'), 'utf8');
+  const probes = [];
+  const signed = [];
+  const request = runInNewContext(source + `
+    async (step, run, options) => signedRequest({ app: 'app' }, step, DEMO_ORIGIN, 'nonce', run, undefined, options)
+  `, {
+    TextEncoder, TextDecoder, btoa, atob, DEMO_ORIGIN: 'https://example.com',
+    crypto: { randomUUID: () => 'status-nonce', subtle: {
+      sign: async (_, key, bytes) => { signed.push(new TextDecoder().decode(bytes)); return new ArrayBuffer(64); },
+      decrypt: async () => new TextEncoder().encode(JSON.stringify({
+        paired: true, locked: false, extensionVersion: probes.at(-1) === 'new',
+      })),
+    } },
+    chrome: { runtime: {
+      getManifest: readManifest,
+      sendNativeMessage: async (_, message) => {
+        const probe = JSON.parse(message.body);
+        probes.push(probe.run);
+        if (probe.run === 'offline') throw Error();
+        return { sealed: btoa('synthetic reply') };
+      },
+    } },
+  });
+  const body = async (step, run = 'new') => {
+    const result = await request(step, run);
+    assert.equal(result.body, signed.at(-1));
+    return JSON.parse(result.body);
+  };
+  for (const step of ['both', 'password', 'username', 'new-login', 'code', 'passkey-get', 'passkey-create']) {
+    const message = await body(step);
+    assert.equal(message.version, readManifest().version);
+    assert(!('manual' in message));
+  }
+  assert.deepEqual(probes, ['new']);
+  const size = value => new TextEncoder().encode(JSON.stringify(value)).length;
+  const empty = await request('passkey-get', 'new', '');
+  const large = await request('passkey-get', 'new', 'x'.repeat(16 * 1024 + 1 - size(empty)));
+  assert(size(large) <= 16 * 1024);
+  assert(!('version' in JSON.parse(large.body)));
+  for (const step of ['pair', 'stored', 'status']) assert(!('version' in await body(step)));
+  assert(!('version' in await body('both', 'older')));
+  assert(!('version' in await body('code', 'older')));
+  assert(!('version' in await body('both', 'offline')));
+  assert.deepEqual(probes, ['new', 'older', 'offline']);
+  for (const probe of signed.map(s => JSON.parse(s)).filter(m => m.step === 'status')) {
+    assert(!('version' in probe));
+    assert.equal(probe.origin, 'https://example.com');
+  }
 });

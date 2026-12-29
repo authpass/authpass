@@ -359,6 +359,7 @@ class OpenFiles implements ChromeFiles {
   @override
   Future<KdbxEntry?> createLogin(
     KdbxFile file, {
+    required String? clientVersion,
     required String origin,
     required String username,
     required String password,
@@ -379,6 +380,7 @@ class OpenFiles implements ChromeFiles {
         bloc.analytics.trackIntegration(
           IntegrationAction.chromeSave,
           entry == null ? IntegrationResult.failed : IntegrationResult.saved,
+          chromeVersion: clientVersion,
         );
       }
     }
