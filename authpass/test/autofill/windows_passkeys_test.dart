@@ -466,6 +466,19 @@ void main() {
     verifyNever(bloc.addSavedEntry(any, any));
   });
 
+  testWidgets('Chrome defers only while Windows has enabled AuthPass', (
+    tester,
+  ) async {
+    await start(tester);
+    expect(await WindowsPasskeys.handlesBrowserPasskeys(), isTrue);
+    for (final state in ['waiting', 'off', 'unknown']) {
+      windows.state = state;
+      expect(await WindowsPasskeys.handlesBrowserPasskeys(), isFalse);
+    }
+    windows.state = 'on';
+    expect(await WindowsPasskeys.handlesBrowserPasskeys(), isTrue);
+  });
+
   testWidgets('gives Windows a list only while it is turned on', (
     tester,
   ) async {

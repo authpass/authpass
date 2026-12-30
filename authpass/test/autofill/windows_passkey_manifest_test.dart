@@ -95,18 +95,26 @@ void main() {
     }
   });
 
-  test('names the class of the app', () {
+  test('Store and standalone packages each name their own COM class', () {
     final header = File(
       'windows/runner/passkey_provider.h',
     ).readAsStringSync();
-    final id = RegExp(
+    final standalone = File(
+      '_tools/windows/passkeys/standalone.xml',
+    ).readAsStringSync();
+    final id = RegExp(r'<com:Class Id="([^"]+)"').firstMatch(standalone)![1]!;
+    expect(id, isNot(passkeyProviderClass));
+    expect(standalone, contains('Arguments="-PasskeyProvider"'));
+    expect(standalone, contains('<uap10:AllowExternalContent>true'));
+    final classes = RegExp(
       r'CLSID kProvider = \{([^;]+)\};',
-    ).firstMatch(header)!.group(1)!;
-    final parts = [
-      for (final number in RegExp('0x([0-9a-f]+)').allMatches(id)) ...[
-        number.group(1)!,
-      ],
-    ];
-    expect(parts.join(), passkeyProviderClass.replaceAll('-', ''));
+    ).allMatches(header);
+    final numbers = RegExp('0x([0-9a-f]+)');
+    expect(
+      classes.map((entry) {
+        return numbers.allMatches(entry[1]!).map((n) => n[1]!).join();
+      }),
+      [id.replaceAll('-', ''), passkeyProviderClass.replaceAll('-', '')],
+    );
   });
 }

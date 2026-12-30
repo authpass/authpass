@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:authpass/autofill/windows_passkeys.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
@@ -90,8 +91,11 @@ Future<void> _serve(
     files,
     configured:
         await demoChannel.invokeMethod<bool>('configured') == true, // NON-NLS
-    // On a Mac, the system asks AuthPass itself.
-    passkeys: Platform.isWindows || Platform.isLinux,
+    extensionPasskeys: Platform.isWindows || Platform.isLinux
+        ? () async =>
+              !Platform.isWindows ||
+              !await WindowsPasskeys.handlesBrowserPasskeys()
+        : null,
   );
   if (smoke && !Platform.isMacOS && DesktopBrowser.firefox.available) {
     demo.browser = DesktopBrowser.firefox;
@@ -336,6 +340,11 @@ Future<void> handle(
       signature,
       allowSite: allowSite,
     );
+    // Recheck on a request as well. A tab may have cached an earlier status.
+    final extensionPasskeys =
+        profile.browser != DesktopBrowser.firefox &&
+        (step == 'status' || PasskeyPrompt.steps.contains(step)) &&
+        await demo.extensionPasskeys?.call() == true;
     if (step == null ||
         (step != 'status' && (profile.presence.checking || demo.opening)) ||
         closed ||
@@ -399,14 +408,15 @@ Future<void> handle(
           'extensionVersion': true,
         },
         // Without this, the extension leaves passkeys to Chrome.
-        if (demo.passkeys && profile.browser != DesktopBrowser.firefox) ...{
+        if (extensionPasskeys) ...{
           'passkeys': ['get', 'create'],
         },
       };
     } else if (PasskeyPrompt.steps.contains(step)) {
       final data = jsonDecode(body) as Map<String, dynamic>;
       final site = data['origin'] as String;
-      final prompt = demo.passkeys && (site == demo.origin || allowSite(site))
+      final prompt =
+          extensionPasskeys && (site == demo.origin || allowSite(site))
           ? PasskeyPrompt.parse(
               step: step,
               origin: site,

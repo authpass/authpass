@@ -428,12 +428,12 @@ class Demo extends ChangeNotifier {
     this.origin,
     this._files, {
     required this.configured,
-    this.passkeys = false,
+    this.extensionPasskeys,
   });
 
-  /// Whether Chrome may ask for passkeys. Not on a Mac, where Chrome gets
-  /// them from the system.
-  final bool passkeys;
+  /// Whether the extension should handle passkeys right now. Absent where
+  /// Chrome always gets them from the system.
+  final Future<bool> Function()? extensionPasskeys;
 
   final String run;
   final String origin;

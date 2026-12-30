@@ -280,8 +280,14 @@ class WindowsPasskeys extends ChangeNotifier {
   @NonNls
   Future<bool> openSettings() async => await _quietly('openSettings') == true;
 
+  /// Chrome should defer to Windows only after the user has enabled AuthPass.
+  /// Windows settings can change without bringing AuthPass to the foreground.
   @NonNls
-  Future<Object?> _quietly(String method, [Object? arguments]) async {
+  static Future<bool> handlesBrowserPasskeys() async =>
+      await _quietly('state') == WindowsPasskeyState.on.name;
+
+  @NonNls
+  static Future<Object?> _quietly(String method, [Object? arguments]) async {
     try {
       return await _channel.invokeMethod<Object?>(method, arguments);
     } on PlatformException {
