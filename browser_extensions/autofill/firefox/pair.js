@@ -2,7 +2,12 @@ const button = document.querySelector('#pair');
 const retry = document.querySelector('#retry');
 const code = document.querySelector('output');
 const state = document.querySelector('#state');
-document.querySelector('#version').textContent = 'Firefox preview · ' + browser.runtime.getManifest().version;
+const manifest = browser.runtime.getManifest();
+document.querySelector('#version').textContent = 'Firefox · ' + manifest.version;
+if (manifest.name.endsWith('(Preview)')) {
+  document.querySelector('#install').textContent =
+    'Temporary test build. Use a disposable Firefox profile and made-up logins only.';
+}
 
 function show(kind, label, heading, detail) {
   state.dataset.state = kind;
@@ -30,7 +35,7 @@ async function check(pair) {
   } catch {
     button.hidden = false;
     show('attention', 'Connection unconfirmed', 'Check your pairing',
-      'Open the desktop preview, select Firefox and choose Pair browser. Compare the codes again if needed.');
+      'Open AuthPass, choose Settings → AutoFill and select Firefox. Choose Pair browser and compare the codes again if needed.');
   } finally {
     code.textContent = '';
     retry.hidden = false;

@@ -144,14 +144,39 @@ bool stale(HKEY key, const std::wstring& old, bool firefox) {
                                 (firefox ? kFirefoxBridge : L"authpass-bridge.exe"));
 }
 
-bool writeHost(HKEY key, const std::wstring& file) {
+#ifdef AUTHPASS_MSIX
+// Preserve the original value name for existing Chromium installations.
+const wchar_t* privateOwner(bool firefox) {
+  return firefox ? L"AuthPassFirefoxRegisteredPath" : owner;
+}
+#endif
+
+// Chromium predates the ownership markers. Firefox registrations have
+// always included one, and Store installations also record it privately.
+bool ownsFirefoxHost(HKEY key, const std::wstring& file) {
+  std::wstring marker;
+  if (!readPath(key, owner, marker) || marker != file) return false;
+#ifdef AUTHPASS_MSIX
+  HKEY store{};
+  if (RegOpenKeyExW(HKEY_CURRENT_USER, kStore, 0, KEY_QUERY_VALUE, &store) != ERROR_SUCCESS) return false;
+  std::wstring last;
+  const bool owned = readPath(store, privateOwner(true), last) && last == file;
+  RegCloseKey(store);
+  return owned;
+#else
+  return true;
+#endif
+}
+
+bool writeHost(HKEY key, const std::wstring& file, [[maybe_unused]] bool firefox) {
   const auto data = reinterpret_cast<const BYTE*>(file.c_str());
   const auto size = static_cast<DWORD>((file.size() + 1) * sizeof(wchar_t));
   if (RegSetValueExW(key, nullptr, 0, REG_SZ, data, size) != ERROR_SUCCESS ||
       RegSetValueExW(key, owner, 0, REG_SZ, data, size) != ERROR_SUCCESS) return false;
 #ifdef AUTHPASS_MSIX
   // Private to the package. The public marker alone cannot authorize an update.
-  return RegSetKeyValueW(HKEY_CURRENT_USER, kStore, owner, REG_SZ, data, size) == ERROR_SUCCESS;
+  return RegSetKeyValueW(HKEY_CURRENT_USER, kStore, privateOwner(firefox),
+                         REG_SZ, data, size) == ERROR_SUCCESS;
 #else
   return true;
 #endif
@@ -160,12 +185,13 @@ bool writeHost(HKEY key, const std::wstring& file) {
 int updateHost(HKEY key, const std::wstring& file, int operation, bool firefox) {
   std::wstring previous;
   if (!readPath(key, nullptr, previous)) return 0;
+  if (firefox && previous == file && !ownsFirefoxHost(key, file)) return 0;
   if (operation == 1) {
     if (previous.empty()) return 1;
     if (previous != file || RegDeleteValueW(key, L"") != ERROR_SUCCESS) return 0;
     RegDeleteValueW(key, owner);
 #ifdef AUTHPASS_MSIX
-    RegDeleteKeyValueW(HKEY_CURRENT_USER, kStore, owner);
+    RegDeleteKeyValueW(HKEY_CURRENT_USER, kStore, privateOwner(firefox));
 #endif
     return 1;
   }
@@ -176,13 +202,42 @@ int updateHost(HKEY key, const std::wstring& file, int operation, bool firefox) 
   } else if (operation == 2) {
     return 0;
   }
-  return writeHost(key, file) ? 1 : 0;
+  return writeHost(key, file, firefox) ? 1 : 0;
 }
 constexpr auto kHostKey = LR"(Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo)";
 constexpr auto kMozillaKey = LR"(Software\Mozilla\NativeMessagingHosts\app.authpass.demo)";
+
+bool readable(const std::wstring& path) {
+  HANDLE file = CreateFileW(path.c_str(), GENERIC_READ,
+      FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+      OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (file == INVALID_HANDLE_VALUE) return false;
+  CloseHandle(file);
+  return true;
+}
+
+bool hostFilesPresent(const std::wstring& file, bool firefox) {
+  return readable(file) && readable(sibling(firefox ? kFirefoxBridge : L"authpass-bridge.exe"));
+}
 }  // namespace
 
 #ifdef AUTHPASS_MSIX
+// Refresh only an existing registration that still matches both records.
+// One browser can be removed or replaced independently of the other.
+static void refreshHost(HKEY store, bool firefox, const std::wstring& file) {
+  std::wstring last;
+  if (!readPath(store, privateOwner(firefox), last) || last.empty() || last == file) return;
+  HKEY key{};
+  if (RegOpenKeyExW(HKEY_CURRENT_USER, firefox ? kMozillaKey : kHostKey, 0,
+                    KEY_QUERY_VALUE | KEY_SET_VALUE, &key) != ERROR_SUCCESS) return;
+  std::wstring path, marker;
+  if (readPath(key, nullptr, path) && path == last &&
+      readPath(key, owner, marker) && marker == last) {
+    writeHost(key, file, firefox);
+  }
+  RegCloseKey(key);
+}
+
 // Called once at startup. Windows 10 virtualizes even the browser key.
 // Never create a registration on launch or take over a different installation.
 API int prepareStore() {
@@ -193,22 +248,15 @@ API int prepareStore() {
           VerSetConditionMask(0, VER_BUILDNUMBER, VER_GREATER_EQUAL)) ||
       pairingValue().empty()) return 0;
   const auto file = sibling(L"app.authpass.demo.json");
-  if (file.empty() || GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES ||
-      GetFileAttributesW(sibling(L"authpass-bridge.exe").c_str()) == INVALID_FILE_ATTRIBUTES) return 0;
+  const auto mozilla = sibling(kFirefoxFile);
+  const bool chromium = hostFilesPresent(file, false);
+  const bool firefox = hostFilesPresent(mozilla, true);
+  if (!chromium && !firefox) return 0;
   HKEY key{};
   if (RegOpenKeyExW(HKEY_CURRENT_USER, kStore, 0, KEY_QUERY_VALUE, &key) != ERROR_SUCCESS) return 1;
-  std::wstring last;
-  const bool refresh = readPath(key, owner, last) && !last.empty() && last != file;
+  if (chromium) refreshHost(key, false, file);
+  if (firefox) refreshHost(key, true, mozilla);
   RegCloseKey(key);
-  if (refresh && RegOpenKeyExW(HKEY_CURRENT_USER, kHostKey, 0,
-                               KEY_QUERY_VALUE | KEY_SET_VALUE, &key) == ERROR_SUCCESS) {
-    std::wstring path, marker;
-    if (readPath(key, nullptr, path) && path == last &&
-        readPath(key, owner, marker) && marker == last) {
-      writeHost(key, file);
-    }
-    RegCloseKey(key);
-  }
   return 1;
 }
 #endif
@@ -218,7 +266,7 @@ namespace {
 // 3 no registration. 0 covers errors and an intact second installation.
 int statusOfHost(bool firefox) {
   const auto file = sibling(firefox ? kFirefoxFile : L"app.authpass.demo.json");
-  if (file.empty()) return 0;
+  if (!hostFilesPresent(file, firefox)) return 0;
   HKEY key{};
   const auto status = RegOpenKeyExW(HKEY_CURRENT_USER, firefox ? kMozillaKey : kHostKey,
                                     0, KEY_QUERY_VALUE, &key);
@@ -230,7 +278,7 @@ int statusOfHost(bool firefox) {
     if (previous.empty()) {
       result = 3;
     } else if (previous == file) {
-      result = 1;
+      if (!firefox || ownsFirefoxHost(key, file)) result = 1;
     } else if (stale(key, previous, firefox)) {
       result = 2;
     }
@@ -244,13 +292,8 @@ int changeHost(int operation, bool firefox) {
   if (operation < 0 || operation > 2) return 0;
   const bool remove = operation == 1;
   const auto file = sibling(firefox ? kFirefoxFile : L"app.authpass.demo.json");
-  const auto bridge = sibling(firefox ? kFirefoxBridge : L"authpass-bridge.exe");
   const auto path = firefox ? kMozillaKey : kHostKey;
-  if (file.empty() || (!remove &&
-      (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES ||
-       GetFileAttributesW(bridge.c_str()) == INVALID_FILE_ATTRIBUTES))) {
-    return 0;
-  }
+  if (file.empty() || (!remove && !hostFilesPresent(file, firefox))) return 0;
   HKEY key{};
   DWORD disposition{};
   constexpr REGSAM access = KEY_QUERY_VALUE | KEY_SET_VALUE;

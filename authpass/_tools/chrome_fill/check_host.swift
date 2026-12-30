@@ -101,6 +101,12 @@ struct CheckHost {
         if destination.firefox {
             precondition(installed?["allowed_extensions"] as? [String] == ["autofill@authpass.app"])
             precondition(installed?["allowed_origins"] == nil)
+            for key in ["description", "unexpected"] {
+                var invalid = installed!
+                invalid[key] = false
+                try JSONSerialization.data(withJSONObject: invalid).write(to: manifest)
+                try rejectExisting()
+            }
             for ids in [["other@example.com"], [ChromeHost.firefoxID, "other@example.com"]] {
                 var foreign = installed!
                 foreign["allowed_extensions"] = ids

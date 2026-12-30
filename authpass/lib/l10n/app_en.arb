@@ -88,6 +88,22 @@
   "@chromeAddExtension": {
     "description": "Title of the first of two steps to connect Chrome. Next to it is the button “Get the extension”"
   },
+  "firefoxInstall": "Use the signed AuthPass add-on from Firefox Add-ons. Pin it to the toolbar before pairing.",
+  "@firefoxInstall": {
+    "description": "First step in Settings for desktop builds with the Firefox helper. Firefox Add-ons is Mozilla’s official catalog."
+  },
+  "firefoxFolderDetails": "Select ~/Library/Application Support/Mozilla/NativeMessagingHosts on your Mac. Create the Mozilla and NativeMessagingHosts folders if needed, then click Register helper.",
+  "@firefoxFolderDetails": {
+    "description": "First Firefox registration on macOS. Keep the folder path and the Register helper button label in English."
+  },
+  "firefoxRepairDetails": "Replace the existing registration and use this copy of AuthPass for all your Firefox profiles?",
+  "@firefoxRepairDetails": {
+    "description": "Confirm replacing a stale Firefox native messaging registration without changing other browsers."
+  },
+  "firefoxStoreRegistrationBlocked": "AuthPass can’t verify the Firefox registration. If another copy manages it, remove the registration there first. If you reinstalled AuthPass, try pairing again after the next Microsoft Store update or contact support.",
+  "@firefoxStoreRegistrationBlocked": {
+    "description": "Windows Store registration failure. Reinstalling the same version can leave an unverifiable Firefox registration."
+  },
   "firefoxPreviewInstall": "In a test profile, open about:debugging, choose This Firefox and load the AuthPass preview manifest as a temporary add-on. Use only test vaults.",
   "@firefoxPreviewInstall": {
     "description": "First step in the desktop preview. This Firefox is a section of Firefox’s debugging page."
@@ -166,6 +182,14 @@
   "autofillPageMac": "Fill logins in Safari and other apps.",
   "@autofillPageMac": {
     "description": "Explanation under the preference “AutoFill” on a Mac that can’t connect Chrome"
+  },
+  "autofillPageMacBrowsers": "Fill logins in Safari, Chrome, Edge, Brave, Firefox and other apps.",
+  "@autofillPageMacBrowsers": {
+    "description": "AutoFill settings subtitle on a Mac with both system AutoFill and Firefox support."
+  },
+  "autofillPageBrowsers": "Fill logins in Chrome, Edge, Brave or Firefox.",
+  "@autofillPageBrowsers": {
+    "description": "AutoFill settings subtitle on desktops with Firefox support and no system AutoFill."
   },
   "autofillPageMacChrome": "Fill logins in Safari, other apps, Chrome, Edge and Brave.",
   "@autofillPageMacChrome": {
