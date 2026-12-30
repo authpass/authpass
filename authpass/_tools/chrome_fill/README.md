@@ -97,7 +97,7 @@ HTTPS sign-in page. The Mac build uses a sandboxed Flutter app and the signed
 
 ## Install the demo
 
-The [Firefox preview](../../../browser_extensions/autofill/firefox/README.md)
+The [Firefox test kit](../../../browser_extensions/autofill/firefox/README.md)
 uses the interactive Mac build below or the Windows and Linux preview
 scripts with an explicit Firefox flag. Follow the Firefox instructions for
 loading the add-on, registering the helper and running real-app checks.
@@ -703,9 +703,9 @@ Before connecting, the chooser launcher checks the live direct parent against
 the Apple Developer ID certificate chain and a matching stable identifier and
 team pair. Chrome uses `com.google.Chrome` / `EQHXZ8M8AV`, Edge uses
 `com.microsoft.edgemac` / `UBF8T346G9` and Brave uses `com.brave.Browser` /
-`KL8N8XSYF4`. The interactive Mac kit also accepts Firefox with
+`KL8N8XSYF4`. The release launcher and interactive Mac kit also accept Firefox with
 `org.mozilla.firefox` / `43AQ936H96` only for Mozilla's manifest path and
-the preview add-on ID. The launcher checks the same parent
+the add-on ID `autofill@authpass.app`. The launcher checks the same parent
 again after the socket handshake. The standalone S1 ping build alone permits
 direct launches.
 

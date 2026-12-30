@@ -257,7 +257,8 @@ case "${flavor}" in
     linux)
         version=$(cat pubspec.yaml | grep version | cut -d' ' -f2 | cut -d'+' -f1)
         $FLT build -v ${flavor} -t lib/env/production.dart --release "${analytics_flags[@]}" --dart-define=AUTHPASS_VERSION=$version --dart-define=AUTHPASS_BUILD_NUMBER=$buildnumber --dart-define=AUTHPASS_PACKAGE_NAME=design.codeux.authpass.${flavor} \
-          --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST=false
+          --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST=false \
+          --dart-define=AUTHPASS_FIREFOX_RELEASE=true
         arch=x64
         _tools/chrome_fill/linux/build_host.sh build/${flavor}/${arch}/release/bundle
 
@@ -277,6 +278,7 @@ case "${flavor}" in
         version=$(cat pubspec.yaml | grep version | cut -d' ' -f2 | cut -d'+' -f1)
         $FLT build -v ${flavor} -t lib/env/production.dart --release "${analytics_flags[@]}" \
             --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST=false \
+            --dart-define=AUTHPASS_FIREFOX_RELEASE=true \
             --dart-define=AUTHPASS_VERSION=$version --dart-define=AUTHPASS_BUILD_NUMBER=$buildnumber --dart-define=AUTHPASS_PACKAGE_NAME=design.codeux.authpass.${flavor}
 
         _tools/windows/create_release.sh
@@ -299,6 +301,7 @@ case "${flavor}" in
         version=$(cat pubspec.yaml | grep version | cut -d' ' -f2 | cut -d'+' -f1)
         $FLT build -v windows -t lib/env/production.dart --release "${analytics_flags[@]}" \
           --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST=false \
+          --dart-define=AUTHPASS_FIREFOX_RELEASE=true \
           --dart-define=AUTHPASS_VERSION=$version \
           --dart-define=AUTHPASS_BUILD_NUMBER=$buildnumber \
           --dart-define=AUTHPASS_PACKAGE_NAME=design.codeux.authpass.${flavor} \

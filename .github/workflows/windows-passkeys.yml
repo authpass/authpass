@@ -32,6 +32,24 @@ jobs:
           submodules: true
           persist-credentials: false
       - run: _tools/ci-install-deps.sh windows
+      - name: Check standalone Firefox helper and manifest
+        shell: pwsh
+        run: |
+          $build = New-Item -ItemType Directory "$env:RUNNER_TEMP\desktop\app" -Force
+          Copy-Item "$env:SystemRoot\System32\where.exe" "$build\authpass.exe"
+          & .\_tools\chrome_fill\windows\build_host.ps1 -Build $build.FullName
+          $manifest = Join-Path $build.FullName 'app.authpass.demo.firefox.json'
+          $data = Get-Content -Raw $manifest | ConvertFrom-Json
+          if ($data.path -cne 'authpass-firefox.exe' -or $data.allowed_origins -or
+              $data.allowed_extensions.Count -ne 1 -or
+              $data.allowed_extensions[0] -cne 'autofill@authpass.app') { throw 'Unexpected Firefox manifest' }
+          $PSNativeCommandUseErrorActionPreference = $false
+          $helper = Join-Path $build.FullName $data.path
+          $reply = & $helper $manifest 'foreign@example.com'
+          if ($LASTEXITCODE -ne 64 -or $reply) { throw 'Accepted foreign extension' }
+          $reply = & $helper $manifest 'autofill@authpass.app'
+          if ($LASTEXITCODE -ne 77 -or $reply) { throw 'Accepted direct launch' }
+          exit 0
       # Like the flavor msix in _tools/release.sh, but without any secrets.
       - run: |
           set -eu
@@ -58,6 +76,7 @@ jobs:
           grep PasskeyProvider build/packed.xml
           grep 'virtualization:ExcludedKey>' build/packed.xml
           /c/Windows/System32/tar.exe -tf build/windows/x64/runner/Release/authpass.msix > build/packed.txt
+          if grep -Ei 'authpass-firefox\.exe|app\.authpass\.demo\.firefox\.json' build/packed.txt; then exit 1; fi
           for file in demo_pipe.dll authpass-bridge.exe app.authpass.demo.json; do
             tr -d '\r' < build/packed.txt | grep -Fx "$file"
           done

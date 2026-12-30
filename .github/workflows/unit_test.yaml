@@ -64,6 +64,13 @@ jobs:
           path: authpass/.dart_tool/hooks_runner
           key: native-assets-${{ runner.os }}-${{ github.job }}-${{ hashFiles('authpass/pubspec.lock', 'authpass/_tools/_flutter_version.sh', 'authpass/android/gradle.properties') }}
       - run: authpass/_tools/test-coverage.sh
+      - name: Check Firefox setup for desktop releases and its exclusion from MSIX
+        working-directory: authpass
+        run: |
+          _tools/flutter_run.sh test --no-pub --dart-define=AUTHPASS_FIREFOX_RELEASE=true \
+            test/autofill/chrome_{open_files,pairing}_test.dart
+          _tools/flutter_run.sh test --no-pub --dart-define=AUTHPASS_FIREFOX_RELEASE=true \
+            --dart-define=AUTHPASS_MSIX=true test/autofill/chrome_open_files_test.dart --plain-name Firefox
       - name: Coveralls
         uses: coverallsapp/github-action@master
         env:

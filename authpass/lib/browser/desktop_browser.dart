@@ -16,10 +16,24 @@ enum DesktopBrowser {
 
   final String label;
 
+  // The Store package has its own registry and launcher rules for Chromium.
+  static const firefoxRelease = bool.fromEnvironment(
+    'AUTHPASS_FIREFOX_RELEASE', // NON-NLS
+  );
+  static const _firefoxPreview = bool.fromEnvironment(
+    'AUTHPASS_FIREFOX_PREVIEW', // NON-NLS
+  );
+
   bool get available =>
       this != firefox ||
       ((Platform.isMacOS || Platform.isLinux || Platform.isWindows) &&
-          const bool.fromEnvironment('AUTHPASS_FIREFOX_PREVIEW')); // NON-NLS
+          !const bool.fromEnvironment('AUTHPASS_MSIX') && // NON-NLS
+          (firefoxRelease || _firefoxPreview));
+
+  @NonNls
+  String get guide => this == firefox
+      ? 'https://authpass.app/docs/firefox-autofill/'
+      : 'https://authpass.app/docs/chrome-autofill/';
 
   String get linuxExecutable => switch (this) {
     chrome => '/opt/google/chrome/chrome', // NON-NLS

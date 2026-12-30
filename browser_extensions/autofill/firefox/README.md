@@ -1,7 +1,18 @@
-# Firefox desktop preview
+# AuthPass for Firefox
 
-This is a temporary add-on for the AuthPass desktop test kits.
-Use a disposable Firefox profile and synthetic vaults. The preview has no
+The release candidate uses the regular Mac desktop builds, Windows x64
+installer and portable ZIP, and Linux x64 tarball and Debian package.
+These builds set `AUTHPASS_FIREFOX_RELEASE=true` and include the helper.
+The Microsoft Store package excludes Firefox. The user must still start
+pairing and choose vaults. Existing Chrome installations keep their settings.
+One profile can be paired at a time.
+
+The [submission draft](store/README.md) lists the remaining release checks.
+Build the unsigned extension and reviewer source ZIPs offline with
+`python3 browser_extensions/autofill/firefox/release.py "$out/submission"`.
+This does not sign, publish or update an installed extension.
+
+Use a disposable Firefox profile and synthetic vaults. The test add-on has no
 Mozilla signature. A temporary add-on can claim the same ID, so install
 only a build you made yourself. Firefox removes temporary installations
 on restart. The browser ID alone never authorizes a fill.
@@ -15,8 +26,8 @@ scratch directory in `out`. The output directory must be new.
 node browser_extensions/autofill/firefox/package.mjs "$out/firefox"
 ```
 
-1. Build the interactive kit for your system. Firefox is opt-in. The
-   regular releases do not include these Firefox helpers.
+1. Build the interactive kit for your system. The test kits use the
+   preview setting and show temporary installation instructions.
    - On Apple Silicon with macOS 15 or later, follow the
      [interactive Mac kit](../../../authpass/_tools/chrome_fill/README.md#install-the-demo)
      through opening AuthPass. Skip the Chrome sample command.
@@ -31,7 +42,7 @@ node browser_extensions/autofill/firefox/package.mjs "$out/firefox"
      distribution-specific paths are unsupported.
 2. In Mozilla-signed Firefox Stable, open `about:debugging#/runtime/this-firefox`,
    choose **Load Temporary Add-on** and select `$out/firefox/manifest.json`.
-   Keep the pairing page open. The manifest requires Firefox 153 or later.
+   Keep the pairing page open. The manifest requires Firefox 162 or later.
    The browser test ran on 162.0.2.
 3. Open a test vault in AuthPass. In **Settings → AutoFill**, select
    **Firefox** and choose **Pair browser**. One profile can be paired at a
@@ -174,7 +185,7 @@ done
   Firefox parent. The app acknowledges the selected browser family on
   its authenticated socket. The separate bookmark leaves Chromium
   registration alone.
-- The preview builds separate Firefox and Chromium executables. The app
+- Windows and Linux build separate Firefox and Chromium executables. The app
   checks the connected executable against the selected browser family.
   Windows uses `HKCU\Software\Mozilla\NativeMessagingHosts\app.authpass.demo`.
   The helper checks the manifest path, add-on ID, process ancestry, session
@@ -189,7 +200,7 @@ done
   distribution. Test real Windows Hello and polkit approval, session lock,
   updates and recovery before release. Embedded forms, field buttons, passkeys, agent fills,
   automatic step chaining and capture of submitted passwords are outside
-  this preview.
+  the scope of version 1.0.
 
 ## Desktop passkeys
 

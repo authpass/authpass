@@ -38,8 +38,9 @@
       </div>
     </section>
     <aside aria-labelledby="instructions">
-      <h2 id="instructions">Try a test vault</h2>
-      <p>Use a disposable Firefox profile and made-up logins only. This preview needs the AuthPass desktop test build.</p>
+      <h2 id="instructions">Connect Firefox to your vault</h2>
+      <p id="install">You need the AuthPass desktop app on this computer.
+        <a href="https://authpass.app/docs/firefox-autofill/" target="_blank" rel="noopener noreferrer">Setup and supported versions</a></p>
       <ol>
         <li><b>Open a vault in AuthPass</b>In Settings → AutoFill, select Firefox and choose Pair browser.
           If asked, select or create Mozilla’s NativeMessagingHosts folder.</li>
@@ -52,9 +53,12 @@
   <footer>
     <details>
       <summary>Privacy</summary>
-      <p>Pairing keys stay in this profile. When you click, the extension sends the site origin and
-        requested fields to the local app. To create a login it also sends the form’s existing username
-        and password length limits. It never submits the form.</p>
+      <p>When you request a fill, Firefox sends the site origin and requested fields to AuthPass on
+        this computer. For a new login it also sends the form’s existing username and password length
+        limits. AuthPass saves a new login before filling it. The site can read filled fields even
+        before you submit. The add-on never submits a form or sends data to an analytics service.</p>
+      <p>Pairing keys stay in this profile. To revoke access, disconnect Firefox in AuthPass under
+        Settings → AutoFill.</p>
     </details>
   </footer>
   <script src="pair.js"></script>
