@@ -41,6 +41,15 @@
             <meta-data android:name="io.flutter.embedding.android.NormalTheme"
                 android:resource="@style/AuthPassAppTheme" />
         </activity>
+        <activity android:name=".HttpAuthUnlockActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:theme="@style/HttpAuthLaunchTheme"
+            android:windowSoftInputMode="adjustResize">
+            <meta-data android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/AuthPassAppTheme" />
+        </activity>
         <!-- Passkeys. Android 14 is the first version with other providers. -->
         <activity android:name=".PasskeyActivity"
             android:exported="false"

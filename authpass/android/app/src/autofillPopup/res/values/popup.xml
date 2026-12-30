@@ -22,6 +22,11 @@
         <item name="android:windowMinWidthMinor">0dp</item>
         <item name="android:windowMinWidthMajor">0dp</item>
     </style>
+    <!-- Chrome closes its HTTP prompt on stop. Keep the activity beneath
+         us started while still painting the opaque launch screen and picker. -->
+    <style name="HttpAuthLaunchTheme" parent="LaunchTheme">
+        <item name="android:windowIsTranslucent">true</item>
+    </style>
     <style name="PasskeySheet" parent="android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowActionBar">false</item>

@@ -13,7 +13,8 @@ internal data class PopupPlan(
     val activity: ComponentName,
     val site: WebDomain?,
     val username: AutofillId?,
-    val password: AutofillId
+    val password: AutofillId,
+    val httpAuth: Boolean = false,
 ) {
     fun arguments(id: Int) = mapOf(
         "id" to id,
@@ -402,4 +403,44 @@ internal fun Context.popupForm(structure: AssistStructure): PopupForm? {
     )
 }
 
-internal fun Context.popupPlan(structure: AssistStructure): PopupPlan? = popupForm(structure)?.fillPlan()
+internal fun Context.popupPlan(structure: AssistStructure, form: PopupForm? = popupForm(structure)): PopupPlan? =
+    form?.fillPlan() ?: chromeHttpAuth(structure)
+
+/**
+ * Chrome's LoginPrompt has two native EditTexts. AlertDialogEditText puts the
+ * challenger's URL on each one. The tab behind the dialog may be a separate
+ * window. Never take a field or an address from it. Only offer filling here.
+ * AutoFill rule: password-fields (docs/autofill/rules.md)
+ */
+private fun Context.chromeHttpAuth(structure: AssistStructure): PopupPlan? {
+    val activity = structure.activityComponent ?: return null
+    val chrome = "com.android.chrome"
+    if (activity.packageName != chrome || structure.windowNodeCount !in 1..2) return null
+    val dialog = structure.windowNodeCount - 1
+    val fields = mutableListOf<AssistStructure.ViewNode>()
+    fun check(node: AssistStructure.ViewNode, inDialog: Boolean): Boolean {
+        if (node.htmlInfo != null || node.className == "android.webkit.WebView") return false
+        if (node.autofillType == View.AUTOFILL_TYPE_TEXT) {
+            if (!inDialog || fields.size == 2 || !node.isEnabled || node.visibility != View.VISIBLE) return false
+            if (node.className != "android.widget.EditText" || node.idPackage != chrome) return false
+            fields.add(node)
+        } else if (node.webDomain != null) return false
+        return (0 until node.childCount).all { check(node.getChildAt(it), inDialog) }
+    }
+    for (index in 0..dialog) {
+        if (!check(structure.getWindowNodeAt(index).rootViewNode, index == dialog)) return null
+    }
+    if (fields.size != 2) return null
+    val (user, secret) = fields
+    if (user.idEntry != "username" || secret.idEntry != "password") return null
+    if (user.inputType != (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) ||
+        secret.inputType != (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)) return null
+    // Android 17 adds passwordAuto even though Chrome sets no hints.
+    if (user.hints().isNotEmpty() || secret.hints().any { it != "passwordauto" }) return null
+    val domain = user.webDomain?.takeIf { it.isNotBlank() } ?: return null
+    if (secret.webDomain != domain || user.webScheme != "https" || secret.webScheme != "https") return null
+    val username = user.autofillId ?: return null
+    val password = secret.autofillId ?: return null
+    if (username == password || !BrowserSignatures.trusted(this, chrome)) return null
+    return PopupPlan(activity, WebDomain("https", domain), username, password, httpAuth = true)
+}
