@@ -31,7 +31,7 @@ jobs:
     # reads that as a dirty tree. Checked out as-is, the tree stays clean.
     - shell: bash
       run: git config --global core.autocrlf false
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
       with:
         submodules: true
     - shell: bash
@@ -48,7 +48,9 @@ jobs:
         git submodule foreach git checkout -- .
         git status
         git diff-index HEAD
-        for f in `git ls-files -s | awk '/120000/{print $4}'`; do git update-index --assume-unchanged $f; done
+        git ls-files -s | awk '$1 == "120000" {print $4}' | while read -r f; do
+          git update-index --assume-unchanged "$f"
+        done
     - uses: actions/setup-node@v4
       with:
         node-version: 22
@@ -75,15 +77,29 @@ jobs:
       # checkout's https origin, the path every linux and android run already
       # proves. The upload step below keeps its own scoped secrets exec.
       run: "./authpass/_tools/ci-release.sh ${{ matrix.flavor }}"
-#    - shell: bash
-#      run: |
-#        cat authpass/lib/generated_plugin_registrant.dart
+    - name: Sign the final standalone installer for WinSparkle
+      id: sign_setup
+      if: matrix.flavor == 'windows'
+      shell: bash
+      env:
+        SOPS_AGE_KEY: ${{ secrets.SOPS_AGE_KEY }}
+        INSTALLER: authpass/${{ steps.buildapk.outputs.outputpath }}
+      run: |
+        set -euo pipefail
+        ./.bin/sops.exe decrypt --extract '["privateKey"]' secrets/winsparkle.yaml |
+          env -u SOPS_AGE_KEY node authpass/_tools/windows/updates/sign.mjs "$INSTALLER"
+        appcast="$(dirname "$INSTALLER")/appcast.xml"
+        test -s "$appcast"
+        echo "appcast=$appcast" >> "$GITHUB_OUTPUT"
     - uses: actions/upload-artifact@v4
       with:
         name: ${{ steps.buildapk.outputs.outputfilename }}
+        # A skipped signing step contributes no path. Even a missing file in
+        # another directory would change the archive root and break msix/*.msix.
         path: |
           authpass/${{ steps.buildapk.outputs.outputpath }}
           authpass/${{ steps.buildapk.outputs.outputpath }}.manifest.json
+          ${{ steps.sign_setup.outputs.appcast }}
     - name: upload artifact
       # The server also offers each upload as its `latest` file.
       if: ${{ !startsWith(github.ref, 'refs/tags/') }}

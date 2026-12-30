@@ -234,11 +234,6 @@ dependencies:
   cached_network_image: ^4.0.7
   authpass_cloud_shared:
     path: ../deps/authpass-cloud/packages/authpass_cloud_shared
-  # windows updater
-  winsparkle_flutter:
-    git:
-      url: https://github.com/authpass/winsparkle_flutter.git
-      ref: 73224333fa2dfe057a2ad48d2dfb88b56b12c5aa
   # 13.0.0 is the win32 6 release; see package_info_plus above. The share API
   # here is already the SharePlus.instance / ShareParams one.
   share_plus: ^13.3.1

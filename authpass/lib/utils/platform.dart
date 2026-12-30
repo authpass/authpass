@@ -43,8 +43,14 @@ class AuthPassPlatform {
 
   static bool get isWindows => !_kIsWeb && Platform.isWindows;
   @NonNls
+  static const windowsUpdateKey = String.fromEnvironment(
+    'AUTHPASS_WIN_UPDATE_KEY',
+  );
+
+  @NonNls
   static final bool isWindowsWinAutoUpdate =
       isWindows &&
+      windowsUpdateKey.isNotEmpty &&
       const bool.fromEnvironment('AUTHPASS_WIN_AUTOUPDATE', defaultValue: true);
 
   /// Whether this is a "portable" build -
