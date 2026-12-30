@@ -10,11 +10,20 @@ import { watchRegistration } from './linux_registration.mjs';
 const read = file => readFileSync(join(import.meta.dirname, file), 'utf8');
 const manifest = JSON.parse(read('manifest.json'));
 
-test('the preview has no standing website access or testing code', t => {
+test('release packaging keeps the pinned ID, limited permissions and data disclosures', t => {
   const dir = mkdtempSync(join(process.argv[2], 'preview-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const build = join(dir, 'extension');
   assemble(build);
+  assert.deepEqual(JSON.parse(readFileSync(join(build, 'manifest.json'))), manifest);
+  assert.equal(manifest.name, 'AuthPass for Firefox');
+  assert.equal(manifest.browser_specific_settings.gecko.strict_min_version, '162.0');
+  assert.deepEqual(manifest.browser_specific_settings.gecko.data_collection_permissions, {
+    required: ['authenticationInfo', 'browsingActivity', 'websiteContent'],
+  });
+  const preview = join(dir, 'preview');
+  assemble(preview, { preview: true });
+  assert.equal(JSON.parse(readFileSync(join(preview, 'manifest.json'))).name, 'AuthPass for Firefox (Preview)');
   const files = readdirSync(build).sort();
   assert.deepEqual(files, ['background.js', 'content.js', 'fields.js', 'icon128.png', 'icon16.png',
     'icon32.png', 'icon48.png', 'manifest.json', 'pair.css', 'pair.html', 'pair.js']);

@@ -86,7 +86,7 @@ bool s1CheckBrowser(pid_t parent, bool firefox) {
         "or (identifier \"com.microsoft.edgemac\" and certificate leaf[subject.OU] = \"UBF8T346G9\") "
         "or (identifier \"com.brave.Browser\" and certificate leaf[subject.OU] = \"KL8N8XSYF4\"))";
     if (firefox) {
-#ifdef S1_FIREFOX_PREVIEW
+#ifdef S1_FIREFOX
         browser = @"(identifier \"org.mozilla.firefox\" and certificate leaf[subject.OU] = \"43AQ936H96\")";
 #else
         return false;

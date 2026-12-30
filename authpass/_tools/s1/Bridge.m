@@ -12,7 +12,7 @@ extern bool s1CheckRunner(int fd);
 extern bool s1CheckBrowser(pid_t parent, bool firefox);
 #endif
 
-#ifdef S1_FIREFOX_PREVIEW
+#ifdef S1_FIREFOX
 // Firefox supplies the full manifest path and the add-on ID. These arguments
 // select which signed parent to require. They don't authenticate the caller.
 static bool firefoxArguments(int argc, char **argv) {
@@ -93,7 +93,7 @@ static int ping(int fd) {
 int main(int argc, char **argv) {
     @autoreleasepool {
         bool firefox = false;
-#ifdef S1_FIREFOX_PREVIEW
+#ifdef S1_FIREFOX
         firefox = firefoxArguments(argc, argv);
 #endif
         if (!firefox && (argc < 2 || strcmp(argv[1], S1_ORIGIN))) {

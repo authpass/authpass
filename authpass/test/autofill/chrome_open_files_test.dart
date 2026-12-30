@@ -728,7 +728,7 @@ void main() {
       expect(demo.profile!.browser.name, 'edge');
     });
 
-    testWidgets('Firefox uses its own registration only in the preview', (
+    testWidgets('Firefox uses its own registration and setup instructions', (
       tester,
     ) async {
       final targets = <String>[];
@@ -739,18 +739,30 @@ void main() {
       await tester.ensureVisible(find.text('Chrome'));
       await tester.tap(find.text('Chrome'));
       await tester.pumpAndSettle();
-      if (!const bool.fromEnvironment('AUTHPASS_FIREFOX_PREVIEW')) {
+      const release = bool.fromEnvironment('AUTHPASS_FIREFOX_RELEASE');
+      const preview = bool.fromEnvironment('AUTHPASS_FIREFOX_PREVIEW');
+      if ((!release && !preview) ||
+          const bool.fromEnvironment('AUTHPASS_MSIX')) {
         expect(find.text('Firefox'), findsNothing);
         return;
       }
       await tester.tap(find.text('Firefox').last);
       await tester.pumpAndSettle();
-      expect(find.textContaining('about:debugging'), findsOneWidget);
+      if (release) {
+        expect(find.textContaining('about:debugging'), findsNothing);
+        expect(find.textContaining('Firefox Add-ons'), findsOneWidget);
+        await tester.ensureVisible(find.text('Get the extension'));
+        await tester.tap(find.text('Get the extension'));
+        await tester.pumpAndSettle();
+      } else {
+        expect(find.textContaining('about:debugging'), findsOneWidget);
+      }
       expect(find.textContaining('Chrome Web Store'), findsNothing);
       await pair(tester);
       expect(targets, [
         'hostStatus:chrome',
         'hostStatus:firefox',
+        if (release) ...['openGuide:firefox'],
         'hostStatus:firefox',
         'registerHost:firefox',
         'hostStatus:firefox',
