@@ -78,6 +78,7 @@ jobs:
       # proves. The upload step below keeps its own scoped secrets exec.
       run: "./authpass/_tools/ci-release.sh ${{ matrix.flavor }}"
     - name: Sign the final standalone installer for WinSparkle
+      id: sign_setup
       if: matrix.flavor == 'windows'
       shell: bash
       env:
@@ -87,14 +88,18 @@ jobs:
         set -euo pipefail
         ./.bin/sops.exe decrypt --extract '["privateKey"]' secrets/winsparkle.yaml |
           env -u SOPS_AGE_KEY node authpass/_tools/windows/updates/sign.mjs "$INSTALLER"
-        test -s "$(dirname "$INSTALLER")/appcast.xml"
+        appcast="$(dirname "$INSTALLER")/appcast.xml"
+        test -s "$appcast"
+        echo "appcast=$appcast" >> "$GITHUB_OUTPUT"
     - uses: actions/upload-artifact@v4
       with:
         name: ${{ steps.buildapk.outputs.outputfilename }}
+        # A skipped signing step contributes no path. Even a missing file in
+        # another directory would change the archive root and break msix/*.msix.
         path: |
           authpass/${{ steps.buildapk.outputs.outputpath }}
           authpass/${{ steps.buildapk.outputs.outputpath }}.manifest.json
-          authpass/build/_authpass/windows/setup/appcast.xml
+          ${{ steps.sign_setup.outputs.appcast }}
     - name: upload artifact
       # The server also offers each upload as its `latest` file.
       if: ${{ !startsWith(github.ref, 'refs/tags/') }}
