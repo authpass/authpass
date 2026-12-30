@@ -152,8 +152,8 @@ class WindowsPasskeyRequest {
 ///
 /// Windows starts AuthPass if it isn't running. passkey_provider.cpp checks
 /// that a request comes from Windows, and only passes an answer on if Windows
-/// Hello confirmed the user for it. Only the package from the Microsoft Store
-/// can do this.
+/// Hello confirmed the user for it. This requires the Store package or the
+/// signed identity installed alongside the standalone app.
 ///
 /// Never log or throw anything that contains a request or an entry.
 class WindowsPasskeys extends ChangeNotifier {
@@ -280,8 +280,14 @@ class WindowsPasskeys extends ChangeNotifier {
   @NonNls
   Future<bool> openSettings() async => await _quietly('openSettings') == true;
 
+  /// Chrome should defer to Windows only after the user has enabled AuthPass.
+  /// Windows settings can change without bringing AuthPass to the foreground.
   @NonNls
-  Future<Object?> _quietly(String method, [Object? arguments]) async {
+  static Future<bool> handlesBrowserPasskeys() async =>
+      await _quietly('state') == WindowsPasskeyState.on.name;
+
+  @NonNls
+  static Future<Object?> _quietly(String method, [Object? arguments]) async {
     try {
       return await _channel.invokeMethod<Object?>(method, arguments);
     } on PlatformException {

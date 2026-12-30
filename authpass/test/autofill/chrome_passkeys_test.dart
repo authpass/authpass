@@ -151,6 +151,7 @@ void main() {
   Future<void> start(
     WidgetTester tester, {
     bool passkeys = true,
+    Future<bool> Function()? extensionPasskeys,
     bool unlocked = true,
   }) async {
     checks = [];
@@ -188,7 +189,8 @@ void main() {
       'https://pairing.example.com',
       files,
       configured: true,
-      passkeys: passkeys,
+      extensionPasskeys:
+          extensionPasskeys ?? (passkeys ? () async => true : null),
     );
     await demo.restore();
     if (unlocked) {
@@ -416,6 +418,24 @@ void main() {
         isNot(contains('passkeys')),
       );
     });
+  });
+
+  testWidgets('a page opened before enabling Windows defers to the browser', (
+    tester,
+  ) async {
+    var enabled = false;
+    await start(tester, extensionPasskeys: () async => !enabled);
+    Future<Map<String, dynamic>?> status() =>
+        finish(tester, ask(null, step: 'status', origin: demo.origin));
+    expect((await status())!['passkeys'], ['get', 'create']);
+    enabled = true;
+    expect(await finish(tester, ask(jsonEncode(options()))), {
+      'use': 'browser',
+    });
+    expect(demo.pending, isNull);
+    expect(await status(), isNot(contains('passkeys')));
+    enabled = false;
+    expect((await status())!['passkeys'], ['get', 'create']);
   });
 
   testWidgets('the status says that passkeys work', (tester) async {

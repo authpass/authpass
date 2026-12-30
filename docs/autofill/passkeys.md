@@ -20,7 +20,7 @@ how a request reaches AuthPass.
 | macOS 14+, creating from 15 | System AutoFill extension | Yes. Signing in and creating are written, not released |
 | Chrome on macOS | The system AutoFill extension above | Works, see [the test](macos.md#7-chrome-on-macos-s15). Needs nothing from the Chrome extension |
 | Chrome on Windows | AuthPass extension | Yes, see [Chrome extension](#chrome-extension). Another password manager can be in the way |
-| Windows 11 | System API, passkey plugin | Yes for the Store build. Signing in and creating are written, not released. The installer and portable ZIP lack the package identity it needs |
+| Windows 11 | System API, passkey plugin | The Store build and signed standalone installer support creating and using passkeys. The portable ZIP lacks package identity |
 | Chrome on Linux | AuthPass extension | Yes, with the same code as on Windows. Not for Snap and Flatpak |
 | Linux system-wide | `credentialsd` and the desktop portal | No. There is no released interface for password managers |
 | iOS 17+ | System AutoFill extension | Yes. Signing in and creating are written, not released |
@@ -473,7 +473,7 @@ ARM (26200.10251):
 | Build | Package identity | Plan |
 |---|---|---|
 | Microsoft Store (MSIX) | yes | Built |
-| Installer | no | Later: register a small identity package during installation. It needs a certificate which Windows trusts |
+| Installer | when signed | Register an identity package for the installing user. Public distribution requires a trusted signing profile |
 | Portable ZIP | no | Not supported. Use the Chrome extension |
 
 **Design**
@@ -499,9 +499,10 @@ ARM (26200.10251):
   a vault is closed or AuthPass is turned off. After AuthPass was started again it
   only knows the vaults which were opened since, and drops the others with the first
   one. Making the list reads no private key.
-- The class id in the package must never change.
-- `_tools/windows/passkeys/manifest.dart` declares the class in the package.
-  The [check](../../authpass/_tools/windows/passkeys/README.md) of it runs on GitHub.
+- The Store and installer editions use different, permanent class IDs.
+  `_tools/windows/passkeys/manifest.dart` declares the Store class and
+  `standalone.xml` declares the installer class. See the
+  [signing and test instructions](../../authpass/_tools/windows/passkeys/README.md).
 
 ## Chrome extension
 
@@ -515,7 +516,7 @@ Chrome*). Where this section differs, it is newer and wins.
 | Computer | Who answers in Chrome |
 |---|---|
 | Mac | Chrome and macOS. The extension does nothing, because Chrome reaches the system provider (S15) |
-| Windows, with a future system provider of AuthPass turned on | Windows. The extension does nothing |
+| Windows, when the paired copy of AuthPass is enabled as a provider | Windows. The extension leaves the request to the browser |
 | Windows otherwise | The extension asks AuthPass |
 | Linux | The extension asks AuthPass |
 
