@@ -108,8 +108,8 @@ struct ChromeHost {
               previous["type"] as? String == "stdio",
               let path = previous["path"] as? String else { return .blocked }
         if destination.firefox {
-            guard previous["allowed_extensions"] as? [String] == [Self.firefoxID],
-                  previous["allowed_origins"] == nil else { return .blocked }
+            guard previous.count == 5, previous["description"] is String,
+                  previous["allowed_extensions"] as? [String] == [Self.firefoxID] else { return .blocked }
         } else {
             guard previous["allowed_origins"] as? [String] == [origin],
                   previous["allowed_extensions"] == nil else { return .blocked }
@@ -216,10 +216,10 @@ struct ChromeHost {
 
     // Open the pairing page in the selected browser, independent of the default.
     static func openGuide(_ browser: Browser) -> Bool {
-        guard browser != .firefox else { return false }
 #if AUTHPASS_CHROME_RELEASE
+        let guide = browser == .firefox ? "firefox-autofill" : "chrome-autofill"
         guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: browser.bundleID),
-              let page = URL(string: "https://authpass.app/docs/chrome-autofill/") else { return false }
+              let page = URL(string: "https://authpass.app/docs/\(guide)/") else { return false }
         NSWorkspace.shared.open([page], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
 #endif
         return true

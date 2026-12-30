@@ -71,7 +71,7 @@ class LinuxSystem implements DesktopSystem {
   @override
   Future<void> openGuide(DesktopBrowser browser) async {
     await Process.start(browser.linuxExecutable, [
-      'https://authpass.app/docs/chrome-autofill/',
+      browser.guide,
     ], mode: ProcessStartMode.detached);
   }
 

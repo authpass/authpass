@@ -1,4 +1,5 @@
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/browser/desktop_browser.dart';
 import 'package:authpass/browser/stub.dart'
     if (dart.library.io) 'package:authpass/browser/panel.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -87,9 +88,13 @@ class AutofillSettingsTile extends StatelessWidget {
       title: Text(loc.autofillPageTitle),
       subtitle: Text(
         switch ((mac, chrome != null)) {
+          (true, true) when DesktopBrowser.firefox.available =>
+            loc.autofillPageMacBrowsers,
           (true, true) => loc.autofillPageMacChrome,
           (true, false) => loc.autofillPageMac,
           (false, false) when bridge!.failed => chromeUnavailable(loc),
+          (false, _) when DesktopBrowser.firefox.available =>
+            loc.autofillPageBrowsers,
           (false, _) => loc.autofillPageChrome,
         },
       ),

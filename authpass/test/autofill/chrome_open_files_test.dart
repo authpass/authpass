@@ -7,6 +7,7 @@ import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/browser/desktop_browser.dart';
 import 'package:authpass/browser/main.dart' show ChromeWorkspace;
 import 'package:authpass/browser/open_files.dart';
 import 'package:authpass/browser/pairing.dart';
@@ -728,7 +729,7 @@ void main() {
       expect(demo.profile!.browser.name, 'edge');
     });
 
-    testWidgets('Firefox uses its own registration only in the preview', (
+    testWidgets('Firefox uses its own registration and setup instructions', (
       tester,
     ) async {
       final targets = <String>[];
@@ -739,18 +740,29 @@ void main() {
       await tester.ensureVisible(find.text('Chrome'));
       await tester.tap(find.text('Chrome'));
       await tester.pumpAndSettle();
-      if (!const bool.fromEnvironment('AUTHPASS_FIREFOX_PREVIEW')) {
+      const release = bool.fromEnvironment('AUTHPASS_FIREFOX_RELEASE');
+      const preview = bool.fromEnvironment('AUTHPASS_FIREFOX_PREVIEW');
+      if (!release && !preview) {
         expect(find.text('Firefox'), findsNothing);
         return;
       }
       await tester.tap(find.text('Firefox').last);
       await tester.pumpAndSettle();
-      expect(find.textContaining('about:debugging'), findsOneWidget);
+      if (release) {
+        expect(find.textContaining('about:debugging'), findsNothing);
+        expect(find.textContaining('Firefox Add-ons'), findsOneWidget);
+        await tester.ensureVisible(find.text('Get the extension'));
+        await tester.tap(find.text('Get the extension'));
+        await tester.pumpAndSettle();
+      } else {
+        expect(find.textContaining('about:debugging'), findsOneWidget);
+      }
       expect(find.textContaining('Chrome Web Store'), findsNothing);
       await pair(tester);
       expect(targets, [
         'hostStatus:chrome',
         'hostStatus:firefox',
+        if (release) ...['openGuide:firefox'],
         'hostStatus:firefox',
         'registerHost:firefox',
         'hostStatus:firefox',
@@ -758,6 +770,52 @@ void main() {
       expect(demo.profile!.browser.name, 'firefox');
       expect(find.textContaining('Firefox toolbar'), findsOneWidget);
     });
+
+    if (DesktopBrowser.firefox.available) {
+      testWidgets('Firefox asks before repairing only its registration', (
+        tester,
+      ) async {
+        final targets = <String>[];
+        final (demo, _) = await open(tester, {
+          'hostStatus': 'stale',
+          'registerHost': 'folder',
+          'chooseHost': 'stale',
+          'repairHost': 'installed',
+        }, targets: targets);
+        await tester.ensureVisible(find.text('Chrome'));
+        await tester.tap(find.text('Chrome'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Firefox').last);
+        await tester.pumpAndSettle();
+        await pair(tester);
+        expect(
+          find.textContaining('Mozilla/NativeMessagingHosts'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Continue'));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('all your Firefox profiles'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Chrome, Edge and Brave'), findsNothing);
+        expect(targets, isNot(contains('repairHost:firefox')));
+        await tester.tap(
+          find.widgetWithText(ui.FilledButton, 'Repair registration'),
+        );
+        await tester.pumpAndSettle();
+        expect(targets, [
+          'hostStatus:chrome',
+          'hostStatus:firefox',
+          'hostStatus:firefox',
+          'registerHost:firefox',
+          'chooseHost:firefox',
+          'repairHost:firefox',
+          'hostStatus:firefox',
+        ]);
+        expect(demo.profile!.browser, DesktopBrowser.firefox);
+      });
+    }
 
     testWidgets('starts at once with a registered helper', (tester) async {
       final (demo, calls) = await open(tester, {'hostStatus': 'installed'});
@@ -926,6 +984,27 @@ void main() {
       await pair(tester);
       expect(find.textContaining('Pairing took too long.'), findsNothing);
     });
+
+    if (DesktopBrowser.firefox.available &&
+        const bool.fromEnvironment('AUTHPASS_MSIX')) {
+      testWidgets('Firefox explains recovery after Store reinstall', (
+        tester,
+      ) async {
+        final (demo, calls) = await open(tester, {
+          'hostStatus': 'blocked',
+          'registerHost': 'failed',
+        });
+        await tester.ensureVisible(find.text('Chrome'));
+        await tester.tap(find.text('Chrome'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Firefox').last);
+        await tester.pumpAndSettle();
+        await pair(tester);
+        expect(find.textContaining('Microsoft Store update'), findsOneWidget);
+        expect(calls, isNot(contains('repairHost')));
+        expect(demo.profile, isNull);
+      });
+    }
 
     testWidgets('stops when registration fails', (tester) async {
       final (demo, _) = await open(tester, {

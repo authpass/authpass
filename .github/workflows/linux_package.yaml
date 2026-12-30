@@ -49,6 +49,7 @@ jobs:
           sudo apt-get install -y ./authpass-build/authpass-linux-0.0.1_1.deb
           test "$(readlink -f /usr/bin/authpass)" = /opt/authpass/authpass
           test "$(stat -c '%U %a' /opt/authpass/authpass-bridge)" = 'root 755'
+          test "$(stat -c '%U %a' /opt/authpass/authpass-firefox)" = 'root 755'
           test "$(stat -c '%U %a' /usr/share/polkit-1/actions/app.authpass.policy)" = 'root 644'
           jq -e '.allowed_origins | length == 1' /opt/authpass/app.authpass.demo.json
           pkaction --verbose --action-id app.authpass.chrome | tee action.txt
@@ -64,9 +65,23 @@ jobs:
           # See host.cpp.
           test "$code" = 77
           test ! -s output
+      - name: Reject a different extension and a direct launch of the Firefox helper
+        run: |
+          helper=/opt/authpass/authpass-firefox
+          file "$helper" | grep 'statically linked'
+          manifest="$HOME/.mozilla/native-messaging-hosts/app.authpass.demo.json"
+          code=0
+          timeout 10 "$helper" "$manifest" foreign@example.com > output || code=$?
+          test "$code" = 64
+          test ! -s output
+          code=0
+          timeout 10 "$helper" "$manifest" autofill@authpass.app > output || code=$?
+          test "$code" = 77
+          test ! -s output
       - name: Remove it
         run: |
           sudo apt-get remove -y authpass
           test ! -e /usr/share/polkit-1/actions/app.authpass.policy
           test ! -e /opt/authpass/authpass-bridge
+          test ! -e /opt/authpass/authpass-firefox
           test ! -L /usr/bin/authpass

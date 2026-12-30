@@ -115,7 +115,7 @@ function buildHost() {
   const target = ['-target', 'arm64-apple-macosx15.0'];
   const compile = (file, object, ...flags) => execFileSync('clang',
     [...target, '-fobjc-arc', '-c', file, '-o', object, ...flags], { cwd: dir });
-  compile(join(tools, 'Peer.m'), 'peer.o', '-DS1_RUNNER="test"', '-DS1_FIREFOX_PREVIEW');
+  compile(join(tools, 'Peer.m'), 'peer.o', '-DS1_RUNNER="test"', '-DS1_FIREFOX');
   compile(join(import.meta.dirname, 'check_parent.m'), 'main.o', '-DTEST_NODE=' + JSON.stringify(process.execPath));
   const path = join(dir, 'test-host');
   execFileSync('swiftc', [...target, '-parse-as-library', '-framework', 'Foundation', '-framework', 'Security',

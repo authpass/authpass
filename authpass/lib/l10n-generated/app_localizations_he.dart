@@ -89,6 +89,22 @@ class AppLocalizationsHe extends AppLocalizations {
   String get chromeAddExtension => 'Add the AuthPass extension';
 
   @override
+  String get firefoxInstall =>
+      'Use the signed AuthPass add-on from Firefox Add-ons. Pin it to the toolbar before pairing.';
+
+  @override
+  String get firefoxFolderDetails =>
+      'Select ~/Library/Application Support/Mozilla/NativeMessagingHosts on your Mac. Create the Mozilla and NativeMessagingHosts folders if needed, then click Register helper.';
+
+  @override
+  String get firefoxRepairDetails =>
+      'Replace the existing registration and use this copy of AuthPass for all your Firefox profiles?';
+
+  @override
+  String get firefoxStoreRegistrationBlocked =>
+      'AuthPass can’t verify the Firefox registration. If another copy manages it, remove the registration there first. If you reinstalled AuthPass, try pairing again after the next Microsoft Store update or contact support.';
+
+  @override
   String get firefoxPreviewInstall =>
       'In a test profile, open about:debugging, choose This Firefox and load the AuthPass preview manifest as a temporary add-on. Use only test vaults.';
 
@@ -158,6 +174,14 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get autofillPageMac => 'Fill logins in Safari and other apps.';
+
+  @override
+  String get autofillPageMacBrowsers =>
+      'Fill logins in Safari, Chrome, Edge, Brave, Firefox and other apps.';
+
+  @override
+  String get autofillPageBrowsers =>
+      'Fill logins in Chrome, Edge, Brave or Firefox.';
 
   @override
   String get autofillPageMacChrome =>

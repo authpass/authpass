@@ -6,18 +6,19 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if ($FirefoxPreview -and !$PreviewOrigin) { throw 'Firefox requires a preview kit' }
-$firefoxCommand = if ($FirefoxPreview) {
+$firefox = $FirefoxPreview -or !$PreviewOrigin
+$firefoxCommand = if ($firefox) {
     'cl /nologo /EHsc /std:c++17 /W4 /WX /I. /DAUTHPASS_FIREFOX "' + "$PSScriptRoot\pipe.cpp" + '" /Fe:authpass-firefox.exe user32.lib || exit /b 1'
 }
 $build = (Resolve-Path -LiteralPath $Build).Path
 if (!(Test-Path -LiteralPath "$build\authpass.exe")) { throw 'Missing AuthPass executable' }
 $chrome = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
 $store = 'Chrome'
-$flags = if ($FirefoxPreview) { '/DAUTHPASS_FIREFOX' } else { '' }
+$flags = if ($firefox) { '/DAUTHPASS_FIREFOX' } else { '' }
 if ($Msix) {
     if ($PreviewOrigin) { throw 'MSIX requires the published extension identity' }
     $store = 'ChromeMSIX'
-    $flags = '/DAUTHPASS_MSIX'
+    $flags = '/DAUTHPASS_MSIX /DAUTHPASS_FIREFOX'
 }
 if ($PreviewOrigin) {
     $origin = $PreviewOrigin
@@ -64,7 +65,7 @@ $firefoxCommand
         throw 'Native build failed'
     }
     Move-Item demo_pipe.dll,authpass-bridge.exe -Destination $build -Force
-    if ($FirefoxPreview) { Move-Item authpass-firefox.exe -Destination $build -Force }
+    if ($firefox) { Move-Item authpass-firefox.exe -Destination $build -Force }
 } finally {
     Pop-Location
 }
@@ -77,7 +78,7 @@ $manifest = "$build\$name.json"
     type = 'stdio'
     allowed_origins = @($origin)
 } | ConvertTo-Json | ForEach-Object { [IO.File]::WriteAllText($manifest, $_) }
-if ($FirefoxPreview) {
+if ($firefox) {
     $file = "$build\$name.firefox.json"
     @{
         name = $name

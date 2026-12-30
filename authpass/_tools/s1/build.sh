@@ -57,6 +57,7 @@ mkdir -p "$host/Contents/MacOS"
 if [[ ${2:-} == --release-host ]]; then
   # Stage only the signed components. Xcode embeds these before sealing
   # the real Runner with its production identifier and keychain groups.
+  launcher+=(-DS1_FIREFOX)
   origin=$(node ../../../browser_extensions/autofill/chrome/extension_key.mjs --host "$contents/Resources/extension.der")
 elif [[ ${2:-} == --chooser* ]]; then
   # Ship a standalone extension and pin its ID in both executables.
@@ -65,8 +66,7 @@ elif [[ ${2:-} == --chooser* ]]; then
   if [[ $2 == --chooser-smoke ]]; then
     swiftc -target "$target" ../chrome_fill/{Host,check_host}.swift -o "$out/check-host"
   else
-    # Only the interactive preview accepts the unsigned Firefox add-on.
-    launcher+=(-DS1_FIREFOX_PREVIEW)
+    launcher+=(-DS1_FIREFOX)
   fi
   pins=$(cd "$package" && dart _tools/chrome_fill/generate.dart "$contents/Resources")
   bash ../chrome_fill/mac_runner.sh "$out" "$bundle" "$2" "$pins"

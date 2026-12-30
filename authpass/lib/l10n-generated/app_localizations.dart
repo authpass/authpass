@@ -268,7 +268,31 @@ abstract class AppLocalizations {
   /// **'Add the AuthPass extension'**
   String get chromeAddExtension;
 
-  /// First step in the Mac preview. This Firefox is a section of Firefox’s debugging page.
+  /// First step in Settings for desktop builds with the Firefox helper. Firefox Add-ons is Mozilla’s official catalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the signed AuthPass add-on from Firefox Add-ons. Pin it to the toolbar before pairing.'**
+  String get firefoxInstall;
+
+  /// First Firefox registration on macOS. Keep the folder path and the Register helper button label in English.
+  ///
+  /// In en, this message translates to:
+  /// **'Select ~/Library/Application Support/Mozilla/NativeMessagingHosts on your Mac. Create the Mozilla and NativeMessagingHosts folders if needed, then click Register helper.'**
+  String get firefoxFolderDetails;
+
+  /// Confirm replacing a stale Firefox native messaging registration without changing other browsers.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the existing registration and use this copy of AuthPass for all your Firefox profiles?'**
+  String get firefoxRepairDetails;
+
+  /// Windows Store registration failure. Reinstalling the same version can leave an unverifiable Firefox registration.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t verify the Firefox registration. If another copy manages it, remove the registration there first. If you reinstalled AuthPass, try pairing again after the next Microsoft Store update or contact support.'**
+  String get firefoxStoreRegistrationBlocked;
+
+  /// First step in the desktop preview. This Firefox is a section of Firefox’s debugging page.
   ///
   /// In en, this message translates to:
   /// **'In a test profile, open about:debugging, choose This Firefox and load the AuthPass preview manifest as a temporary add-on. Use only test vaults.'**
@@ -381,6 +405,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Fill logins in Safari and other apps.'**
   String get autofillPageMac;
+
+  /// AutoFill settings subtitle on a Mac with both system AutoFill and Firefox support.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill logins in Safari, Chrome, Edge, Brave, Firefox and other apps.'**
+  String get autofillPageMacBrowsers;
+
+  /// AutoFill settings subtitle on desktops with Firefox support and no system AutoFill.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill logins in Chrome, Edge, Brave or Firefox.'**
+  String get autofillPageBrowsers;
 
   /// Explanation under the preference “AutoFill” on a Mac
   ///
