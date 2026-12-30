@@ -41,10 +41,12 @@ function Install-Version([int] $number) {
 }
 function Test-Activation {
     Invoke-Tool "$Work\client.exe" @()
-    $started = Get-App
-    if (@($started).Count -ne 1 -or $started.Path -ne "$target\authpass.exe" -or $started.MainWindowHandle) {
-        throw 'Expected the installed executable without a window'
+    $started = @(Get-App)
+    if ($started.Count -ne 1) { throw "Expected one provider, found $($started.Count)" }
+    if ($started[0].Path -ne "$target\authpass.exe") {
+        throw "Unexpected activation path $($started[0].Path)"
     }
+    if ($started[0].MainWindowHandle -ne [IntPtr]::Zero) { throw 'Activation showed a window' }
     Wait-For 'Provider closes' 25 { (Get-App).Count -eq 0 }
 }
 try {
@@ -54,7 +56,7 @@ try {
     Test-Activation
     Write-Host '=== The open standalone app handles Windows requests'
     $process = Start-Process "$target\authpass.exe" -PassThru
-    Wait-For 'Main window' 50 { $process.Refresh(); $process.MainWindowHandle -ne 0 }
+    Wait-For 'Main window' 50 { $process.Refresh(); $process.MainWindowHandle -ne [IntPtr]::Zero }
     Start-Sleep -Seconds 5
     Invoke-Tool "$Work\client.exe" @()
     if ((Get-App).Count -ne 1 -or $process.HasExited) { throw 'Expected the original app' }

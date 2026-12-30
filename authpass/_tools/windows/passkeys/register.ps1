@@ -11,7 +11,8 @@ foreach ($package in $packages) {
     if ($package.Publisher -ne $publisher) { continue }
     $registered = $manager.FindPackageForUser('', $package.PackageFullName)
     # Never displace or remove another installation.
-    if (!$registered -or $registered.EffectiveExternalPath -ne $root) { exit 2 }
+    if (!$registered -or !$registered.EffectiveExternalPath -or
+        $registered.EffectiveExternalPath.TrimEnd('\') -ne $root.TrimEnd('\')) { exit 2 }
     if (!$install) {
         Remove-AppxPackage -Package $package.PackageFullName
         exit 0
