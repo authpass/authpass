@@ -65,13 +65,23 @@ Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChang
 // registration and never touch other users' hives or unrelated values.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  Key, Manifest: String;
+  Key, Manifest, Owner: String;
 begin
   if (CurUninstallStep = usUninstall) and IsWin64 then
   begin
     Key := 'Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo';
     if RegQueryStringValue(HKCU64, Key, '', Manifest) and
        (CompareText(Manifest, ExpandConstant('{app}\app.authpass.demo.json')) = 0) then
+    begin
+      RegDeleteValue(HKCU64, Key, '');
+      RegDeleteValue(HKCU64, Key, 'AuthPassRegisteredPath');
+      RegDeleteKeyIfEmpty(HKCU64, Key);
+    end;
+    Key := 'Software\Mozilla\NativeMessagingHosts\app.authpass.demo';
+    if RegQueryStringValue(HKCU64, Key, '', Manifest) and
+       RegQueryStringValue(HKCU64, Key, 'AuthPassRegisteredPath', Owner) and
+       (CompareText(Manifest, ExpandConstant('{app}\app.authpass.demo.firefox.json')) = 0) and
+       (CompareText(Owner, Manifest) = 0) then
     begin
       RegDeleteValue(HKCU64, Key, '');
       RegDeleteValue(HKCU64, Key, 'AuthPassRegisteredPath');

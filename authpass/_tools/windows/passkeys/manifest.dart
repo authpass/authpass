@@ -32,13 +32,15 @@ String addPasskeyProvider(String manifest) {
         ''');
 }
 
-/// Browsers outside the package must be able to read this one registration.
+/// Browsers outside the package must be able to read their registrations.
 /// Leave the pairing data and all file writes virtualized.
 String addBrowserRegistration(String manifest) {
   const namespace =
       'http://schemas.microsoft.com/appx/manifest/virtualization/windows10';
   const host =
       r'HKEY_CURRENT_USER\Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo';
+  const firefox =
+      r'HKEY_CURRENT_USER\Software\Mozilla\NativeMessagingHosts\app.authpass.demo';
   final document = XmlDocument.parse(manifest);
   final package = document.rootElement;
   final properties = package.findElements('Properties');
@@ -64,6 +66,7 @@ String addBrowserRegistration(String manifest) {
       <virtualization:RegistryWriteVirtualization>
         <virtualization:ExcludedKeys>
           <virtualization:ExcludedKey>$host</virtualization:ExcludedKey>
+          <virtualization:ExcludedKey>$firefox</virtualization:ExcludedKey>
         </virtualization:ExcludedKeys>
       </virtualization:RegistryWriteVirtualization>''').rootElement.copy(),
   );
@@ -73,7 +76,7 @@ String addBrowserRegistration(String manifest) {
     ).rootElement.copy(),
   );
   // Windows can deny an external launch of an undeclared EXE. Declare the
-  // bridge under AuthPass. A separate hidden app requires a Store waiver.
+  // helpers under AuthPass. A separate hidden app requires a Store waiver.
   final app = applications.single.findElements('Application').single;
   final extensions = app.findElements('Extensions');
   final visuals = app.childElements.where(
@@ -84,9 +87,12 @@ String addBrowserRegistration(String manifest) {
       extensions.length != 1 ||
       package.getAttribute('xmlns:desktop') == null ||
       package.getAttribute('xmlns:uap3') == null ||
-      manifest.contains('windows.appExecutionAlias')) {
+      manifest.contains('windows.appExecutionAlias') ||
+      manifest.contains('windows.fullTrustProcess')) {
     throw const FormatException('Unexpected AuthPass application');
   }
+  // MakeAppx permits a single appExecutionAlias extension per application.
+  // Keep the existing alias and declare the second executable separately.
   extensions.single.children.add(
     XmlDocument.parse(
       '<uap3:Extension Category="windows.appExecutionAlias" '
@@ -95,6 +101,12 @@ String addBrowserRegistration(String manifest) {
       '<desktop:ExecutionAlias Alias="authpass-bridge.exe" />'
       '</uap3:AppExecutionAlias>'
       '</uap3:Extension>',
+    ).rootElement.copy(),
+  );
+  extensions.single.children.add(
+    XmlDocument.parse(
+      '<desktop:Extension Category="windows.fullTrustProcess" '
+      'Executable="authpass-firefox.exe" />',
     ).rootElement.copy(),
   );
   return document.toXmlString();

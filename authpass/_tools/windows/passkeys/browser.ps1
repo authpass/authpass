@@ -10,6 +10,8 @@ static class Probe {
   [DllImport(dll)] static extern int prepareStore();
   [DllImport(dll)] static extern int hostStatus();
   [DllImport(dll)] static extern int registerHost(int operation);
+  [DllImport(dll)] static extern int firefoxHostStatus();
+  [DllImport(dll)] static extern int registerFirefoxHost(int operation);
   [DllImport(dll)] static extern int remember(byte[] bytes, int size);
   [DllImport(dll)] static extern int restore([Out] byte[] bytes);
   [DllImport(dll)] static extern int forget(int failDelete);
@@ -18,16 +20,26 @@ static class Probe {
     if (prepareStore() != 1) return false;
     switch (step) {
       case "first":
-        return hostStatus() == 3 && registerHost(0) == 1 && hostStatus() == 1 &&
+        return hostStatus() == 3 && firefoxHostStatus() == 3 &&
+            registerHost(0) == 1 && hostStatus() == 1 && firefoxHostStatus() == 3 &&
+            registerFirefoxHost(0) == 1 && firefoxHostStatus() == 1 &&
             remember(new byte[] { 42 }, 1) == 1;
       case "other":
-        return hostStatus() == 0 && registerHost(1) == 0;
+        return hostStatus() == 0 && registerHost(1) == 0 &&
+            firefoxHostStatus() == 0 && registerFirefoxHost(1) == 0;
+      case "marker":
+        return hostStatus() == 1 && firefoxHostStatus() != 1;
       case "upgrade":
         byte[] data = new byte[4096];
-        return hostStatus() == 1 && restore(data) == 1 && data[0] == 42 &&
+        return hostStatus() == 1 && firefoxHostStatus() == 1 &&
+            restore(data) == 1 && data[0] == 42 &&
             forget(0) == 1 && restore(data) == 0;
+      case "removeFirefox":
+        return registerFirefoxHost(1) == 1 && prepareStore() == 1 &&
+            firefoxHostStatus() == 3 && hostStatus() == 1;
       case "remove":
-        return registerHost(1) == 1 && prepareStore() == 1 && hostStatus() == 3;
+        return registerHost(1) == 1 && prepareStore() == 1 &&
+            hostStatus() == 3 && firefoxHostStatus() == 3;
       default: return false;
     }
   }

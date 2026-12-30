@@ -76,7 +76,8 @@ $publisher = $manifest.Package.Identity.Publisher
 $id = $manifest.Package.Applications.Application.Id
 . "$PSScriptRoot\browser.ps1"
 $key = 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo'
-if (Test-Path $key) { throw 'Expected no existing browser registration' }
+$mozilla = 'HKCU:\Software\Mozilla\NativeMessagingHosts\app.authpass.demo'
+if ((Test-Path $key) -or (Test-Path $mozilla)) { throw 'Expected no existing browser registration' }
 Add-BrowserProbe $App $manifest $Work
 
 $certificate = New-SelfSignedCertificate -Type Custom -Subject $publisher `
@@ -100,19 +101,36 @@ try {
   $package = Get-AppxPackage $name
   Invoke-BrowserProbe $package $Work first
   $old = Join-Path $package.InstallLocation 'app.authpass.demo.json'
+  $oldFirefox = Join-Path $package.InstallLocation 'app.authpass.demo.firefox.json'
+  if ((Get-Item $mozilla).GetValue('') -ne $oldFirefox) { throw 'Firefox registration invisible outside MSIX' }
   if ((Get-Item $key).GetValue('') -ne $old) { throw 'Registration invisible outside MSIX' }
   $manifest.Package.Identity.Version = '2.0.2.0'
   Install-TestPackage
   $package = Get-AppxPackage $name
   $current = Join-Path $package.InstallLocation 'app.authpass.demo.json'
+  $currentFirefox = Join-Path $package.InstallLocation 'app.authpass.demo.firefox.json'
   if ($current -eq $old) { throw 'Expected an updated package' }
   # A different installation took over the public key. Leave it alone.
   Set-Item -Path $key -Value 'other'
+  Set-Item -Path $mozilla -Value 'other'
   Invoke-BrowserProbe $package $Work other
   if ((Get-Item $key).GetValue('') -ne 'other') { throw 'Replaced a different registration' }
+  if ((Get-Item $mozilla).GetValue('') -ne 'other') { throw 'Replaced another Firefox registration' }
   Set-Item -Path $key -Value $old
+  Set-Item -Path $mozilla -Value $oldFirefox
+  Set-ItemProperty $mozilla AuthPassRegisteredPath 'other'
+  Invoke-BrowserProbe $package $Work marker
+  if ((Get-Item $mozilla).GetValue('') -ne $oldFirefox -or
+      (Get-Item $mozilla).GetValue('AuthPassRegisteredPath') -ne 'other') { throw 'Ignored changed ownership' }
+  Set-ItemProperty $mozilla AuthPassRegisteredPath $oldFirefox
   Invoke-BrowserProbe $package $Work upgrade
   if ((Get-Item $key).GetValue('') -ne $current) { throw 'Registration still points at old MSIX' }
+  if ((Get-Item $mozilla).GetValue('') -ne $currentFirefox -or
+      (Get-Item $mozilla).GetValue('AuthPassRegisteredPath') -ne $currentFirefox) { throw 'Stale Firefox path' }
+  Invoke-BrowserProbe $package $Work removeFirefox
+  if ((Get-Item $mozilla).GetValue('') -or (Get-Item $key).GetValue('') -ne $current) {
+    throw 'Firefox removal affected the Chromium registration'
+  }
 
   Write-Host '=== Windows starts AuthPass'
   if ((Get-App).Count -ne 0) { throw 'AuthPass runs already' }
@@ -157,5 +175,6 @@ try {
   Get-App | Where-Object { $_.Path -like "*$name*" } | Stop-Process -Force
   Get-AppxPackage $name | Remove-AppxPackage
   if ((Test-Path $key) -and !(Get-Item $key).ValueCount) { Remove-Item $key }
+  if ((Test-Path $mozilla) -and !(Get-Item $mozilla).ValueCount) { Remove-Item $mozilla }
   Get-Item "Cert:\LocalMachine\TrustedPeople\$($certificate.Thumbprint)", "Cert:\CurrentUser\My\$($certificate.Thumbprint)" -ErrorAction SilentlyContinue | Remove-Item
 }

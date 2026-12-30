@@ -7,7 +7,7 @@ const shared = name => local('../src/' + name);
 const read = file => readFileSync(file, 'utf8');
 
 // Use the same pairing transcript and storage receipt as Chrome. Keep the
-// Chrome upload byte-for-byte unchanged while the port is experimental.
+// Chrome upload independent of the Firefox package.
 function comparison() {
   const page = read(shared('pair.js'));
   const start = page.indexOf('async function compare() {');
@@ -26,9 +26,12 @@ function fields() {
   return parts.join('firefoxAutocomplete(field).toLowerCase()');
 }
 
-export function assemble(directory) {
+export function assemble(directory, { preview = false } = {}) {
   mkdirSync(directory);
-  for (const file of ['manifest.json', 'pair.html', 'content.js']) {
+  const manifest = JSON.parse(read(local('manifest.json')));
+  if (preview) manifest.name += ' (Preview)';
+  writeFileSync(join(directory, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+  for (const file of ['pair.html', 'content.js']) {
     copyFileSync(local(file), join(directory, file));
   }
   writeFileSync(join(directory, 'fields.js'), fields());
@@ -46,6 +49,7 @@ export function assemble(directory) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  if (process.argv.length !== 3) throw Error('Usage: node package.mjs NEW_DIRECTORY');
-  assemble(resolve(process.argv[2]));
+  const release = process.argv[3] === '--release';
+  if (process.argv.length !== (release ? 4 : 3)) throw Error('Usage: node package.mjs NEW_DIRECTORY [--release]');
+  assemble(resolve(process.argv[2]), { preview: !release });
 }

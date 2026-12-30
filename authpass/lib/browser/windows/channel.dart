@@ -34,7 +34,7 @@ class _Windows implements DesktopSystem {
   Future<void> openGuide(DesktopBrowser browser) async {
     await Process.start(
       browser.windowsExecutable,
-      ['https://authpass.app/docs/chrome-autofill/'],
+      [browser.guide],
       mode: ProcessStartMode.detached,
     );
   }
