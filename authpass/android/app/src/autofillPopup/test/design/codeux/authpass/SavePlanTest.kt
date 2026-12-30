@@ -430,6 +430,107 @@ class SavePlanTest : PopupWindow() {
         assertRefused(screen(CHROME, username().node, password().node))
     }
 
+    // Chrome's HTTP authentication prompt has native fields. Both get the
+    // challenger's URL. Android may add a passwordAuto hint.
+    private fun httpField(secret: Boolean, domain: String? = SITE, scheme: String = "https"): Field {
+        val field = field(secret = secret)
+        val node = field.node
+        `when`(node.className).thenReturn("android.widget.EditText")
+        `when`(node.idPackage).thenReturn(CHROME)
+        `when`(node.idEntry).thenReturn(if (secret) "password" else "username")
+        `when`(node.webDomain).thenReturn(domain)
+        `when`(node.webScheme).thenReturn(scheme)
+        if (!secret) {
+            `when`(node.inputType).thenReturn(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
+        }
+        return field
+    }
+
+    private fun withDialog(background: AssistStructure, dialog: AssistStructure): AssistStructure {
+        val window = dialog.getWindowNodeAt(0)
+        `when`(background.windowNodeCount).thenReturn(2)
+        `when`(background.getWindowNodeAt(1)).thenReturn(window)
+        return background
+    }
+
+    @Test
+    fun fillsBothFieldsInChromeHttpAuthentication() {
+        val user = httpField(false)
+        val password = httpField(true)
+        val dialog = screen(CHROME, user.node, password.node)
+        assertNotNull(app.popupPlan(dialog))
+        `when`(password.node.autofillHints).thenReturn(arrayOf("passwordAuto"))
+        val prompt = withDialog(screen(CHROME), dialog)
+        val login = requireNotNull(app.popupPlan(prompt))
+        assertEquals(user.id, login.username)
+        assertEquals(password.id, login.password)
+        assertTrue(login.isSavedIn(listOf("https://$SITE")))
+        assertFalse(login.isSavedIn(listOf("https://other.example.com")))
+        assertRefused(prompt) // Filling only. No new save prompt.
+        verify(user.node, never()).autofillValue
+        verify(password.node, never()).autofillValue
+        eachAnswer({ response, rows ->
+            assertEquals(rows, response!!.rows)
+            assertNull(response.save)
+        }, prompt)
+        // A regular full-screen unlock stops Chrome and dismisses the prompt.
+        val picker = shadowOf(tap(requireNotNull(app.unlock).token, prompt).get()).nextStartedActivity
+        assertEquals(HttpAuthUnlockActivity::class.java.name, picker.component?.className)
+    }
+
+    @Test
+    fun requiresTwoNativeFieldsWithTheSameTrustedHttpsSite() {
+        val user = httpField(false).node
+        val password = httpField(true).node
+        fun refused(vararg nodes: AssistStructure.ViewNode) {
+            assertNull(app.popupPlan(screen(CHROME, *nodes)))
+        }
+        assertNull(app.popupPlan(screen(APP, user, password)))
+        assertNull(app.popupPlan(screen("other.browser", user, password)))
+        assertNull(app.popupPlan(withDialog(screen(CHROME, user), screen(CHROME, password))))
+        val dialog = screen(CHROME, user, password)
+        assertNull(app.popupPlan(withDialog(screen(CHROME, page()), dialog)))
+        assertNull(app.popupPlan(withDialog(screen(CHROME, field().node), dialog)))
+        val extraWindow = withDialog(screen(CHROME), dialog)
+        `when`(extraWindow.windowNodeCount).thenReturn(3)
+        assertNull(app.popupPlan(extraWindow))
+        refused(httpField(false).node.also {
+            `when`(it.idEntry).thenReturn("query")
+        }, password)
+        refused(user, httpField(true).node.also {
+            `when`(it.idPackage).thenReturn(APP)
+        })
+        refused(user, httpField(true, "other.example.com").node)
+        refused(httpField(false, null).node, password)
+        refused(user, httpField(true, null).node)
+        refused(httpField(false, scheme = "http").node, httpField(true, scheme = "http").node)
+        refused(parent(node(null, emptyMap()), listOf(httpField(false, null).node, password)).also {
+            `when`(it.webDomain).thenReturn(SITE)
+            `when`(it.webScheme).thenReturn("https")
+        })
+        refused(user, password, page())
+        refused(password, user)
+        refused(password)
+        refused(user, password, field().node)
+        refused(user, password, field(visible = false).node)
+        refused(user, password, field("smsOTPCode").node)
+        refused(httpField(false).node.also {
+            `when`(it.inputType).thenReturn(InputType.TYPE_CLASS_TEXT)
+        }, password)
+        refused(httpField(false).node.also {
+            `when`(it.autofillHints).thenReturn(arrayOf("smsOTPCode"))
+        }, password)
+        val sameId = user.autofillId
+        refused(user, httpField(true).node.also {
+            `when`(it.autofillId).thenReturn(sameId)
+        })
+        `when`(password.isEnabled).thenReturn(false)
+        refused(user, password)
+        `when`(password.isEnabled).thenReturn(true)
+        `when`(password.autofillHints).thenReturn(arrayOf("creditCardSecurityCode"))
+        refused(user, password)
+    }
+
     // Answers
 
     // Before the lines with `when`, because Mockito can't create a mock inside of one.

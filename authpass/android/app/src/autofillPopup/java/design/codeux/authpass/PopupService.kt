@@ -96,7 +96,7 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
         if (structure.activityComponent?.packageName == packageName) return callback.onSuccess(null)
         val id = app.begin()
         val form = runCatching { popupForm(structure) }.getOrNull()
-        val plan = runCatching { form?.fillPlan() }.getOrNull()
+        val plan = runCatching { popupPlan(structure, form) }.getOrNull()
         // The compatibility mode hides passwords, so there is nothing to save.
         val canSave = app.offerSave && request.flags and FillRequest.FLAG_COMPATIBILITY_MODE_REQUEST == 0
         val saving = if (canSave) runCatching {
