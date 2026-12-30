@@ -436,10 +436,15 @@ class _SetupState extends State<Setup> {
           _Step(
             1,
             title: loc.chromeAddExtension,
-            details: browser == DesktopBrowser.firefox
-                ? loc.firefoxPreviewInstall
-                : loc.chromeAddExtensionInfo,
-            action: browser == DesktopBrowser.firefox
+            details: switch (browser) {
+              DesktopBrowser.firefox when DesktopBrowser.firefoxRelease =>
+                loc.firefoxInstall,
+              DesktopBrowser.firefox => loc.firefoxPreviewInstall,
+              _ => loc.chromeAddExtensionInfo,
+            },
+            action:
+                browser == DesktopBrowser.firefox &&
+                    !DesktopBrowser.firefoxRelease
                 ? const SizedBox.shrink()
                 : OutlinedButton.icon(
                     onPressed: changingHost

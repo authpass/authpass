@@ -89,6 +89,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chromeAddExtension => 'Add the AuthPass extension';
 
   @override
+  String get firefoxInstall =>
+      'Use the signed AuthPass add-on from Firefox Add-ons. Pin it to the toolbar before pairing.';
+
+  @override
   String get firefoxPreviewInstall =>
       'In a test profile, open about:debugging, choose This Firefox and load the AuthPass preview manifest as a temporary add-on. Use only test vaults.';
 

@@ -268,7 +268,13 @@ abstract class AppLocalizations {
   /// **'Add the AuthPass extension'**
   String get chromeAddExtension;
 
-  /// First step in the Mac preview. This Firefox is a section of Firefox’s debugging page.
+  /// First step in Settings for desktop builds with the Firefox helper. Firefox Add-ons is Mozilla’s official catalog.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the signed AuthPass add-on from Firefox Add-ons. Pin it to the toolbar before pairing.'**
+  String get firefoxInstall;
+
+  /// First step in the desktop preview. This Firefox is a section of Firefox’s debugging page.
   ///
   /// In en, this message translates to:
   /// **'In a test profile, open about:debugging, choose This Firefox and load the AuthPass preview manifest as a temporary add-on. Use only test vaults.'**

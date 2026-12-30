@@ -23,7 +23,7 @@ const _manifest = '''
 </Package>''';
 
 void main() {
-  test('exposes just the browser key and preserves passkeys', () {
+  test('exposes just the two browser keys and preserves passkeys', () {
     final changed = addBrowserRegistration(addPasskeyProvider(_manifest));
     expect(changed, contains('Arguments="-PasskeyProvider"'));
     expect(changed, contains('uap3 desktop virtualization'));
@@ -38,6 +38,15 @@ void main() {
         '<desktop:ExecutionAlias Alias="authpass-bridge.exe"',
       ),
     );
+    expect('windows.appExecutionAlias'.allMatches(changed), hasLength(1));
+    expect('windows.fullTrustProcess'.allMatches(changed), hasLength(1));
+    expect(
+      changed,
+      contains(
+        '<desktop:Extension Category="windows.fullTrustProcess" '
+        'EntryPoint="Windows.FullTrustApplication" Executable="authpass-firefox.exe"',
+      ),
+    );
     expect('<Application '.allMatches(changed), hasLength(1));
     expect(changed, isNot(contains('AppListEntry="none"')));
     expect('windows.comServer'.allMatches(changed), hasLength(1));
@@ -49,6 +58,7 @@ void main() {
       ).allMatches(changed).map((match) => match[1]),
       [
         r'HKEY_CURRENT_USER\Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo',
+        r'HKEY_CURRENT_USER\Software\Mozilla\NativeMessagingHosts\app.authpass.demo',
       ],
     );
     expect(() => addBrowserRegistration(changed), throwsFormatException);
@@ -65,6 +75,10 @@ void main() {
       _manifest.replaceAll(
         'windows.fileTypeAssociation',
         'windows.appExecutionAlias',
+      ),
+      _manifest.replaceAll(
+        'windows.fileTypeAssociation',
+        'windows.fullTrustProcess',
       ),
       _manifest.replaceAll('xmlns:rescap', 'xmlns:other'),
       _manifest.replaceAll('runFullTrust', 'unvirtualizedResources'),
