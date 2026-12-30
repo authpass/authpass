@@ -55,15 +55,27 @@ try {
     Install-Version 2
     Test-Activation
     Write-Host '=== The open standalone app handles Windows requests'
-    $process = Start-Process "$target\authpass.exe" -PassThru
-    Wait-For 'Main window' 50 { $process.Refresh(); $process.MainWindowHandle -ne [IntPtr]::Zero }
-    Start-Sleep -Seconds 5
-    Invoke-Tool "$Work\client.exe" @()
-    if ((Get-App).Count -ne 1 -or $process.HasExited) { throw 'Expected the original app' }
-    $process.Kill()
-    $process.WaitForExit()
-    Run-Setup "$target\unins000.exe" ''
-    if (Get-AppxPackage $name) { throw 'Identity survived uninstall' }
+    # Use the shell as in the Store check. Direct children of the elevated
+    # runner can run at a different integrity level than the COM server.
+    $package = Get-AppxPackage $name
+    Start-Process "shell:AppsFolder\$($package.PackageFamilyName)!AuthPass"
+    try {
+        Wait-For 'Main window' 50 {
+            @(Get-App | Where-Object {
+                $_.Path -eq "$target\authpass.exe" -and $_.MainWindowHandle -ne [IntPtr]::Zero
+            }).Count -eq 1
+        }
+        $process = Get-App
+        Start-Sleep -Seconds 10
+        Invoke-Tool "$Work\client.exe" @()
+        if (@(Get-App).Count -ne 1 -or $process.HasExited) { throw 'Expected the original app' }
+    } finally {
+        Get-App | Where-Object { $_.Path -eq "$target\authpass.exe" } | Stop-Process -Force
+        Wait-For 'App closes before uninstall' 15 { (Get-App).Count -eq 0 }
+        Run-Setup "$target\unins000.exe" ''
+        if (Get-AppxPackage $name) { throw 'Identity survived uninstall' }
+        Write-Host 'Standalone identity removed'
+    }
     Write-Host 'Standalone installation, upgrade, activation and removal passed'
 } finally {
     Get-App | Where-Object { $_.Path -eq "$target\authpass.exe" } | Stop-Process -Force
