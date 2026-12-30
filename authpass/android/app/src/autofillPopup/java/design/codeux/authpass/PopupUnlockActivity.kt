@@ -59,8 +59,11 @@ class PopupUnlockFragment : FlutterFragment() {
     override fun shouldDestroyEngineWithHost() = !transferred
 }
 
+/** Keep Chrome's authentication dialog alive while the vault is unlocked. */
+class HttpAuthUnlockActivity : PopupUnlockActivity()
+
 /** A new engine only after a validated tap. Never attach a second view to it. */
-class PopupUnlockActivity : MainActivity(), EngineKeeper {
+open class PopupUnlockActivity : MainActivity(), EngineKeeper {
     private val app get() = application as PopupApplication
     private var offer: UnlockOffer? = null
     private var completed: PickerGrant? = null

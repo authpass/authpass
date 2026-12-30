@@ -83,7 +83,8 @@ class PopupSelectionActivity : Activity() {
     private fun startUnlock(offer: UnlockOffer) {
         app.startUnlock(offer)
         // Never pass the AssistStructure or caller extras to Flutter.
-        startActivity(Intent(this, PopupUnlockActivity::class.java)
+        val picker = if (offer.plan.httpAuth) HttpAuthUnlockActivity::class.java else PopupUnlockActivity::class.java
+        startActivity(Intent(this, picker)
             .addFlags(Intent.FLAG_ACTIVITY_FORWARD_RESULT)
             .putExtra("request", offer.id))
         finish()
