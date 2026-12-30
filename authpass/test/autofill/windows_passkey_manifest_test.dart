@@ -44,7 +44,7 @@ void main() {
       changed,
       contains(
         '<desktop:Extension Category="windows.fullTrustProcess" '
-        'Executable="authpass-firefox.exe"',
+        'EntryPoint="Windows.FullTrustApplication" Executable="authpass-firefox.exe"',
       ),
     );
     expect('<Application '.allMatches(changed), hasLength(1));

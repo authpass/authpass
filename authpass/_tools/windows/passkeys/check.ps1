@@ -110,6 +110,14 @@ try {
   $current = Join-Path $package.InstallLocation 'app.authpass.demo.json'
   $currentFirefox = Join-Path $package.InstallLocation 'app.authpass.demo.firefox.json'
   if ($current -eq $old) { throw 'Expected an updated package' }
+  # Registration alone cannot prove that a process outside the package can
+  # start the installed helper. It must run and reject us as a non-browser.
+  $firefoxHelper = Join-Path $package.InstallLocation 'authpass-firefox.exe'
+  $reply = & $firefoxHelper $currentFirefox 'foreign@example.com'
+  if ($LASTEXITCODE -ne 64 -or $reply) { throw 'Packaged Firefox helper failed its extension check' }
+  $reply = & $firefoxHelper $currentFirefox 'autofill@authpass.app'
+  if ($LASTEXITCODE -ne 77 -or $reply) { throw 'Packaged Firefox helper failed its caller check' }
+  Write-Host 'Launched the installed Firefox helper and verified refusal of direct calls'
   # A different installation took over the public key. Leave it alone.
   Set-Item -Path $key -Value 'other'
   Set-Item -Path $mozilla -Value 'other'

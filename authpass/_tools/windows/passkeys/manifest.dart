@@ -103,10 +103,12 @@ String addBrowserRegistration(String manifest) {
       '</uap3:Extension>',
     ).rootElement.copy(),
   );
+  // Without an explicit entry point MakeAppx succeeds, but a browser
+  // outside the package gets access denied when it launches the helper.
   extensions.single.children.add(
     XmlDocument.parse(
       '<desktop:Extension Category="windows.fullTrustProcess" '
-      'Executable="authpass-firefox.exe" />',
+      'EntryPoint="Windows.FullTrustApplication" Executable="authpass-firefox.exe" />',
     ).rootElement.copy(),
   );
   return document.toXmlString();
