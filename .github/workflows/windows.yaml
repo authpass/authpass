@@ -31,7 +31,7 @@ jobs:
     # reads that as a dirty tree. Checked out as-is, the tree stays clean.
     - shell: bash
       run: git config --global core.autocrlf false
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v4
       with:
         submodules: true
     - shell: bash
@@ -48,7 +48,9 @@ jobs:
         git submodule foreach git checkout -- .
         git status
         git diff-index HEAD
-        for f in `git ls-files -s | awk '/120000/{print $4}'`; do git update-index --assume-unchanged $f; done
+        git ls-files -s | awk '$1 == "120000" {print $4}' | while read -r f; do
+          git update-index --assume-unchanged "$f"
+        done
     - uses: actions/setup-node@v4
       with:
         node-version: 22
@@ -85,6 +87,7 @@ jobs:
         set -euo pipefail
         ./.bin/sops.exe decrypt --extract '["privateKey"]' secrets/winsparkle.yaml |
           env -u SOPS_AGE_KEY node authpass/_tools/windows/updates/sign.mjs "$INSTALLER"
+        test -s "$(dirname "$INSTALLER")/appcast.xml"
     - uses: actions/upload-artifact@v4
       with:
         name: ${{ steps.buildapk.outputs.outputfilename }}

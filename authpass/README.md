@@ -139,7 +139,8 @@ One day I have to automate this...
   * update `public_html/authpass-data/data/artifacts/stable.txt`
   * run `~/public_html/authpass-data/data/update_stable.sh`
   * update `public_html/authpass-data/data/fdroid-version.txt`
-* run `appcast.generate.sh` to generate windows appcast update.
+* For standalone Windows updates, promote the [signed installer feed](./_tools/windows/updates/README.md)
+  from the matching stable build. The old `appcast.generate.sh` drops the signature.
 * Create GitHub Release
   * Create draft with v1.7.7
   * Run `_tools/release/github-release.sh` - this will upload:
