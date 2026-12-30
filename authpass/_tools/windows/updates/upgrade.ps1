@@ -23,6 +23,8 @@ if ($LASTEXITCODE) {
     throw 'Windows release build failed'
 }
 Phase 'Packaging the standalone installer'
+Fetch 'https://nodejs.org/dist/v22.24.0/win-x64/node.exe' "$work\node.exe" 'f691be7921d1e32d13307f3ed4ef16958d2ea36b69586c5a51043cbd220ca825'
+$env:PATH = "$work;$env:PATH"
 & 'C:\Program Files\Git\bin\bash.exe' _tools/windows/create_release.sh
 if ($LASTEXITCODE) { throw 'Failed to stage desktop release' }
 & .\_tools\windows\updates\stage.ps1
@@ -36,7 +38,6 @@ Phase 'Built AuthPass-setup-2.0.0_9999.exe'
 
 Phase 'Installing the published AuthPass 1.9.14 build 2385'
 Fetch 'https://data.authpass.app/data/artifacts/AuthPass-setup-1.9.14_2385.exe' "$work\legacy.exe" '046cf754d9ae6806b14101c567c6a66874804417eefbfd751b88123b13a2fa50'
-Fetch 'https://nodejs.org/dist/v22.24.0/win-x64/node.exe' "$work\node.exe" 'f691be7921d1e32d13307f3ed4ef16958d2ea36b69586c5a51043cbd220ca825'
 $target = "$work\Installed AuthPass"
 $reg = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{5083967D-6871-4C02-9015-ACF70795300F}_is1'
 $prefs = 'HKCU:\Software\CodeUX.design\AuthPass\WinSparkle'
