@@ -2414,15 +2414,6 @@ packages:
       url: "https://github.com/authpass/window_manager.git"
     source: git
     version: "0.0.3"
-  winsparkle_flutter:
-    dependency: "direct main"
-    description:
-      path: "."
-      ref: "73224333fa2dfe057a2ad48d2dfb88b56b12c5aa"
-      resolved-ref: "73224333fa2dfe057a2ad48d2dfb88b56b12c5aa"
-      url: "https://github.com/authpass/winsparkle_flutter.git"
-    source: git
-    version: "1.0.1"
   xdg_directories:
     dependency: "direct main"
     description:
