@@ -37,7 +37,6 @@ void main() {
         'url_launcher_windows',
         'share_plus',
         'window_manager',
-        'winsparkle_flutter',
       ]),
     );
   });
