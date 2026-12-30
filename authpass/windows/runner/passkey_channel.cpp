@@ -121,9 +121,9 @@ Bytes AuthenticatorInfo() {
 bool Register(const Api& api) {
   const Bytes info = AuthenticatorInfo();
   const WEBAUTHN_PLUGIN_ADD_AUTHENTICATOR_OPTIONS options = {
-      L"AuthPass", kProvider, L"authpass.app",
-      kLogo,       kLogo,     static_cast<DWORD>(info.size()),
-      info.data(), 0,         nullptr};
+      kProviderName, kProvider, L"authpass.app",
+      kLogo,         kLogo,     static_cast<DWORD>(info.size()),
+      info.data(),   0,         nullptr};
   PWEBAUTHN_PLUGIN_ADD_AUTHENTICATOR_RESPONSE response = nullptr;
   const HRESULT result = api.add(&options, &response);
   if (response != nullptr) {

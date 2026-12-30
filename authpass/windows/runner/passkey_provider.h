@@ -25,10 +25,16 @@ namespace passkeys {
 
 using Bytes = std::vector<uint8_t>;
 
-// The same id is in _tools/windows/passkeys/manifest.dart. Windows remembers
-// it for the package, so it must never change.
+// Windows remembers these IDs. Match standalone.xml and manifest.dart.
+#ifdef AUTHPASS_STANDALONE
+constexpr CLSID kProvider = {
+    0x6d4cdd86, 0x0588, 0x43e2, {0x8e, 0x67, 0x17, 0x80, 0x5b, 0x04, 0x92, 0xad}};
+constexpr wchar_t kProviderName[] = L"AuthPass (Standalone)";
+#else
 constexpr CLSID kProvider = {
     0xbf919d9e, 0x6a6e, 0x4c78, {0xb6, 0x8e, 0xd9, 0xd0, 0xf3, 0x64, 0x74, 0x4a}};
+constexpr wchar_t kProviderName[] = L"AuthPass";
+#endif
 
 std::string ToUtf8(const wchar_t* text);
 std::wstring ToWide(const std::string& text);
