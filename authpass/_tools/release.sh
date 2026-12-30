@@ -277,12 +277,15 @@ case "${flavor}" in
     windows)
         version=$(cat pubspec.yaml | grep version | cut -d' ' -f2 | cut -d'+' -f1)
         $FLT build -v ${flavor} -t lib/env/production.dart --release "${analytics_flags[@]}" \
+            --dart-define-from-file=windows/winsparkle.json \
             --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST=false \
             --dart-define=AUTHPASS_FIREFOX_RELEASE=true \
             --dart-define=AUTHPASS_VERSION=$version --dart-define=AUTHPASS_BUILD_NUMBER=$buildnumber --dart-define=AUTHPASS_PACKAGE_NAME=design.codeux.authpass.${flavor}
 
         _tools/windows/create_release.sh
 
+        powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
+            -File _tools/windows/updates/stage.ps1
         "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" -DMyAppVersion=${version}_${buildnumber} _tools/windows/AuthPassSetup.iss
 
         outputfilename="AuthPass-setup-${version}_${buildnumber}.exe"
