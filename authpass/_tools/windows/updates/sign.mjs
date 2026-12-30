@@ -41,7 +41,7 @@ export function signedFeed(installer, bytes, manifest, sha, secret, publicKey) {
 `;
 }
 
-if (fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const file = process.argv[2];
   const config = new URL('../../../windows/winsparkle.json', import.meta.url);
   const feed = signedFeed(
