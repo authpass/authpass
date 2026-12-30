@@ -61,6 +61,36 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+#ifdef PasskeyInstall
+// The identity is per user, like the opt-in passkey provider. PowerShell's
+// Appx module needs a native process even when Setup itself runs under WOW64.
+procedure UpdateIdentity(Installing: Boolean);
+var
+  ProgramPath, Args, Directory: String;
+  Started: Boolean;
+  ResultCode: Integer;
+begin
+  if not IsWin64 or (GetWindowsVersion < $0A0065F4) then exit;
+  ProgramPath := ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe');
+  Directory := ExpandConstant('{app}');
+  Args := '-NoLogo -NoProfile -NonInteractive -EncodedCommand ';
+  if Installing then
+    Started := ExecAsOriginalUser(ProgramPath, Args + '{#PasskeyInstall}',
+      Directory, SW_HIDE, ewWaitUntilTerminated, ResultCode)
+  else
+    Started := Exec(ProgramPath, Args + '{#PasskeyRemove}',
+      Directory, SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  // An unsupported or policy-restricted PC can still use the password manager.
+  if not Started or (ResultCode <> 0) then
+    Log(Format('AuthPass passkey identity operation failed (%d)', [ResultCode]));
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then UpdateIdentity(True);
+end;
+#endif
+
 // Registration is per-user and opt-in. Preserve another installation's
 // registration and never touch other users' hives or unrelated values.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -69,6 +99,9 @@ var
 begin
   if (CurUninstallStep = usUninstall) and IsWin64 then
   begin
+#ifdef PasskeyInstall
+    UpdateIdentity(False);
+#endif
     Key := 'Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo';
     if RegQueryStringValue(HKCU64, Key, '', Manifest) and
        (CompareText(Manifest, ExpandConstant('{app}\app.authpass.demo.json')) = 0) then

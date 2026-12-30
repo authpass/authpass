@@ -1,6 +1,6 @@
 # Passkeys on Windows
 
-The package in the Microsoft Store provides passkeys to Windows 11, see
+The Store package and the signed installer provide passkeys to Windows 11. See
 [passkeys.md](../../../../docs/autofill/passkeys.md).
 
 - `manifest.dart` adds the entry with which Windows starts AuthPass to the
@@ -13,6 +13,46 @@ The package in the Microsoft Store provides passkeys to Windows 11, see
 Use `check.ps1` only on a disposable machine, as it trusts a certificate made on
 the spot. It has to be Windows 11, because Windows Server 2025 has the functions
 but refuses with `E_NOTIMPL`.
+
+## Standalone installer
+
+The installer keeps the ordinary Win32 app and WinSparkle. A signed
+[identity package](https://learn.microsoft.com/windows/apps/desktop/modernize/grant-identity-to-nonpackaged-apps)
+points at that installation. Its name, publisher and COM class must stay
+stable across releases. The Store edition has its own identity and class.
+Keep the portable ZIP free of both packages.
+
+On a trusted Windows release builder, install the x64
+[Artifact Signing client](https://learn.microsoft.com/azure/artifact-signing/how-to-signing-integrations)
+and authenticate a signer scoped to the Public Trust certificate profile.
+Set these environment variables for the `windows` flavor of `_tools/release.sh`.
+
+| Variable | Value |
+|---|---|
+| `AUTHPASS_SIGN_DLIB` | Absolute path to the x64 Azure.CodeSigning.Dlib.dll |
+| `AUTHPASS_SIGN_METADATA` | Absolute path to the client metadata JSON with endpoint, account and certificate profile |
+
+Neither file should contain credentials. An incomplete configuration or a
+failed signature stops the release. With both variables absent the existing
+unsigned build continues without a passkey identity. The public workflow
+currently has no signing profile. Keep test certificates out of releases.
+
+`setup.ps1` signs the browser helper and pipe DLL, embeds the actual signer
+subject in the runner manifest, signs the runner and identity package, then
+signs the finished installer. Inno registers the identity in the original
+user's session on Windows 11 build 26100 and later. Passkeys require a recent
+24H2 or later with the WebAuthn plugin APIs. Windows policy may block
+registration. Check Setup's `/LOG` output and `Get-AppxPackage CodeUX.AuthPass.Standalone`.
+Registration is per user even for an administrator install. Use the same
+account to uninstall. Other accounts need their own registration.
+
+`check.ps1 -Standalone` tests the real installer on a disposable Windows 11
+runner with a short-lived certificate. For the interactive check, open
+AuthPass, turn on passkeys and enable **AuthPass (Standalone)** under
+**Settings → Accounts → Passkeys → Advanced options**. Create a test passkey,
+sign in with Windows Hello after closing the app, and cancel a second request.
+Repeat with the extension paired. Disable the provider and check that the
+extension can handle requests again.
 
 ## Browser AutoFill
 

@@ -7,6 +7,8 @@ on:
     paths:
       - authpass/windows/runner/**
       - authpass/_tools/windows/passkeys/**
+      - authpass/_tools/windows/AuthPassSetup.iss
+      - authpass/_tools/windows/create_release.sh
       - authpass/_tools/chrome_fill/windows/**
       - authpass/lib/browser/windows/**
       - authpass/_tools/windows/package-version.sh
@@ -17,6 +19,50 @@ permissions:
   contents: read
 
 jobs:
+  standalone-build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: authpass
+    steps:
+      - run: git config --global core.autocrlf false
+        working-directory: .
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          persist-credentials: false
+      - run: _tools/ci-install-deps.sh windows
+      - run: |
+          set -eu
+          FLT=~/deps/flutter/bin/flutter
+          $FLT config --enable-windows-desktop
+          $FLT build windows -t lib/env/development.dart --release \
+            --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST=false \
+            --dart-define=AUTHPASS_WIN_AUTOUPDATE=false --dart-define=AUTHPASS_STANDALONE=true
+          _tools/windows/create_release.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: standalone-app
+          path: authpass/build/_authpass/windows/release/authpass
+          retention-days: 3
+
+  standalone-check:
+    needs: standalone-build
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: standalone-app
+          path: app
+      - shell: powershell
+        run: ./authpass/_tools/windows/passkeys/check.ps1 -Standalone -App app -Work "$env:RUNNER_TEMP\standalone"
+
   build:
     runs-on: windows-2022
     timeout-minutes: 45

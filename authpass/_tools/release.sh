@@ -276,12 +276,25 @@ case "${flavor}" in
     windows)
         version=$(cat pubspec.yaml | grep version | cut -d' ' -f2 | cut -d'+' -f1)
         $FLT build -v ${flavor} -t lib/env/production.dart --release "${analytics_flags[@]}" \
+            --dart-define=AUTHPASS_STANDALONE=true \
             --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST=false \
             --dart-define=AUTHPASS_VERSION=$version --dart-define=AUTHPASS_BUILD_NUMBER=$buildnumber --dart-define=AUTHPASS_PACKAGE_NAME=design.codeux.authpass.${flavor}
 
         _tools/windows/create_release.sh
 
-        "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" -DMyAppVersion=${version}_${buildnumber} _tools/windows/AuthPassSetup.iss
+        compiler="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+        if [[ -n "${AUTHPASS_SIGN_DLIB:-}${AUTHPASS_SIGN_METADATA:-}" ]]; then
+            package_version=$(_tools/windows/package-version.sh "$version" "$buildnumber")
+            powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
+                -File _tools/windows/passkeys/setup.ps1 \
+                -App build/_authpass/windows/release/authpass -Compiler "$compiler" \
+                -Release "${version}_${buildnumber}" -Version "$package_version" \
+                -Dlib "${AUTHPASS_SIGN_DLIB:?Missing signing client}" \
+                -Metadata "${AUTHPASS_SIGN_METADATA:?Missing signing profile}"
+        else
+            echo 'Unsigned installer: Windows passkey registration is unavailable.'
+            "$compiler" -DMyAppVersion=${version}_${buildnumber} _tools/windows/AuthPassSetup.iss
+        fi
 
         outputfilename="AuthPass-setup-${version}_${buildnumber}.exe"
         outputpath="build/_authpass/windows/setup/${outputfilename}"
