@@ -84,6 +84,7 @@ source _tools/analytics-flags.sh macos
 flutter build macos --release --config-only -t "$TARGET" \
   "${analytics_flags[@]}" \
   --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST=false \
+  --dart-define=AUTHPASS_FIREFOX_RELEASE=true \
   ${BUILD_NUMBER:+--build-number "$BUILD_NUMBER"}
 
 rm -rf "$ARCHIVE" "$OUTPUT"
