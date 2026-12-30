@@ -6,7 +6,8 @@
 # Only for a disposable machine: it trusts a certificate made on the spot.
 param(
   [Parameter(Mandatory)] [string] $App,
-  [Parameter(Mandatory)] [string] $Work
+  [Parameter(Mandatory)] [string] $Work,
+  [switch] $Standalone
 )
 $ErrorActionPreference = 'Stop'
 
@@ -39,6 +40,7 @@ $signtool = Join-Path $kit.Directory.FullName 'signtool.exe'
 
 # Not through a pipe: a helper of the compiler stays and would keep it open.
 function Build-Program([string] $name) {
+  $flags = if ($Standalone) { '/DAUTHPASS_STANDALONE' } else { '' }
   $script = Join-Path $Work "$name.cmd"
   $log = Join-Path $Work "$name.log"
   $objects = Join-Path $Work "$name-objects"
@@ -46,7 +48,7 @@ function Build-Program([string] $name) {
   @"
 @echo off
 call "$studio\VC\Auxiliary\Build\$variables" >nul || exit /b 1
-cl /nologo /std:c++17 /EHsc /W4 /MT /DUNICODE /D_UNICODE /DNOMINMAX /I "$runner" /Fo"$objects\\" /Fe"$Work\$name.exe" "$PSScriptRoot\$name.cpp" "$runner\passkey_provider.cpp" ole32.lib shell32.lib bcrypt.lib ncrypt.lib > "$log" 2>&1 || exit /b 1
+cl /nologo /std:c++17 /EHsc /W4 /MT /DUNICODE /D_UNICODE /DNOMINMAX $flags /I "$runner" /Fo"$objects\\" /Fe"$Work\$name.exe" "$PSScriptRoot\$name.cpp" "$runner\passkey_provider.cpp" ole32.lib shell32.lib bcrypt.lib ncrypt.lib > "$log" 2>&1 || exit /b 1
 "@ | Set-Content -Encoding ascii $script
   & cmd.exe /c $script
   $built = $LASTEXITCODE
@@ -69,6 +71,11 @@ Build-Program 'client'
 
 Write-Host '=== The rules of the provider'
 Invoke-Tool (Join-Path $Work 'provider_test.exe') @()
+
+if ($Standalone) {
+  . "$PSScriptRoot\check-setup.ps1"
+  return
+}
 
 $manifest = [xml](Get-Content -Raw (Join-Path $App 'AppxManifest.xml'))
 $name = $manifest.Package.Identity.Name

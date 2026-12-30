@@ -152,8 +152,8 @@ class WindowsPasskeyRequest {
 ///
 /// Windows starts AuthPass if it isn't running. passkey_provider.cpp checks
 /// that a request comes from Windows, and only passes an answer on if Windows
-/// Hello confirmed the user for it. Only the package from the Microsoft Store
-/// can do this.
+/// Hello confirmed the user for it. This requires the Store package or the
+/// signed identity installed alongside the standalone app.
 ///
 /// Never log or throw anything that contains a request or an entry.
 class WindowsPasskeys extends ChangeNotifier {
