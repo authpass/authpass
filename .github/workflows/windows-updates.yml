@@ -1,0 +1,48 @@
+name: Windows update signing
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/windows-updates.yml
+      - .github/workflows/windows.yaml
+      - authpass/_tools/release.sh
+      - authpass/_tools/windows/updates/**
+      - authpass/lib/utils/winsparkle_init.dart
+      - authpass/windows/winsparkle.json
+      - secrets/winsparkle.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test authpass/_tools/windows/updates/sign.test.mjs
+      - name: Load the pinned DLL and check the embedded public key
+        working-directory: authpass
+        shell: powershell
+        run: |
+          $target = 'build\_authpass\windows\release\authpass'
+          New-Item -ItemType Directory -Force $target | Out-Null
+          & .\_tools\windows\updates\stage.ps1
+          $dll = (Resolve-Path "$target\WinSparkle.dll").Path
+          Add-Type -TypeDefinition @"
+          using System.Runtime.InteropServices;
+          public static class WinSparkle {
+              [DllImport(@"$dll", CallingConvention=CallingConvention.Cdecl)]
+              public static extern int win_sparkle_set_eddsa_public_key(string key);
+          }
+          "@
+          $config = Get-Content windows\winsparkle.json -Raw | ConvertFrom-Json
+          if ([WinSparkle]::win_sparkle_set_eddsa_public_key($config.AUTHPASS_WIN_UPDATE_KEY) -ne 1) {
+              throw 'Invalid WinSparkle public key'
+          }
