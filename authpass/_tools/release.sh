@@ -318,6 +318,7 @@ case "${flavor}" in
         version=$(cat pubspec.yaml | grep version | cut -d' ' -f2 | cut -d'+' -f1)
         $FLT build -v windows -t lib/env/production.dart --release "${analytics_flags[@]}" \
             --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST=false \
+            --dart-define=AUTHPASS_FIREFOX_RELEASE=true \
             --dart-define=AUTHPASS_MSIX=true \
             --dart-define=AUTHPASS_VERSION=$version \
             --dart-define=AUTHPASS_BUILD_NUMBER=$buildnumber \

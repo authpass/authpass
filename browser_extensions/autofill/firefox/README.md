@@ -1,10 +1,12 @@
 # AuthPass for Firefox
 
 The release candidate uses the regular Mac desktop builds, Windows x64
-installer and portable ZIP, and Linux x64 tarball and Debian package.
+installer and portable ZIP, Windows 11 Store package and Linux x64 tarball
+and Debian package.
 These builds set `AUTHPASS_FIREFOX_RELEASE=true` and include the helper.
-The Microsoft Store package excludes Firefox. The user must still start
-pairing and choose vaults. Existing Chrome installations keep their settings.
+For the [Store package](../../../authpass/_tools/windows/passkeys/README.md#browser-autofill),
+open AuthPass once after each upgrade. The user must still start pairing
+and choose vaults. Existing Chrome installations keep their settings.
 One profile can be paired at a time.
 
 The [submission draft](store/README.md) lists the remaining release checks.

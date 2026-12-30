@@ -16,7 +16,7 @@ enum DesktopBrowser {
 
   final String label;
 
-  // The Store package has its own registry and launcher rules for Chromium.
+  // On Windows, desktop.attach also checks the Store package and OS version.
   static const firefoxRelease = bool.fromEnvironment(
     'AUTHPASS_FIREFOX_RELEASE', // NON-NLS
   );
@@ -27,7 +27,6 @@ enum DesktopBrowser {
   bool get available =>
       this != firefox ||
       ((Platform.isMacOS || Platform.isLinux || Platform.isWindows) &&
-          !const bool.fromEnvironment('AUTHPASS_MSIX') && // NON-NLS
           (firefoxRelease || _firefoxPreview));
 
   @NonNls

@@ -6,7 +6,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 if ($FirefoxPreview -and !$PreviewOrigin) { throw 'Firefox requires a preview kit' }
-$firefox = $FirefoxPreview -or (!$PreviewOrigin -and !$Msix)
+$firefox = $FirefoxPreview -or !$PreviewOrigin
 $firefoxCommand = if ($firefox) {
     'cl /nologo /EHsc /std:c++17 /W4 /WX /I. /DAUTHPASS_FIREFOX "' + "$PSScriptRoot\pipe.cpp" + '" /Fe:authpass-firefox.exe user32.lib || exit /b 1'
 }
@@ -18,7 +18,7 @@ $flags = if ($firefox) { '/DAUTHPASS_FIREFOX' } else { '' }
 if ($Msix) {
     if ($PreviewOrigin) { throw 'MSIX requires the published extension identity' }
     $store = 'ChromeMSIX'
-    $flags = '/DAUTHPASS_MSIX'
+    $flags = '/DAUTHPASS_MSIX /DAUTHPASS_FIREFOX'
 }
 if ($PreviewOrigin) {
     $origin = $PreviewOrigin

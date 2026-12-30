@@ -57,7 +57,7 @@ jobs:
           $FLT config --enable-windows-desktop
           $FLT build windows -t lib/env/development.dart --release \
             --dart-define=AUTHPASS_CHROME_BETA=true --dart-define=AUTHPASS_CHROME_TEST=false \
-            --dart-define=AUTHPASS_MSIX=true
+            --dart-define=AUTHPASS_MSIX=true --dart-define=AUTHPASS_FIREFOX_RELEASE=true
           version=$(_tools/windows/package-version.sh 2.0.0 1)
           $FLT pub run msix:build --version "$version"
           powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass \
@@ -76,8 +76,7 @@ jobs:
           grep PasskeyProvider build/packed.xml
           grep 'virtualization:ExcludedKey>' build/packed.xml
           /c/Windows/System32/tar.exe -tf build/windows/x64/runner/Release/authpass.msix > build/packed.txt
-          if grep -Ei 'authpass-firefox\.exe|app\.authpass\.demo\.firefox\.json' build/packed.txt; then exit 1; fi
-          for file in demo_pipe.dll authpass-bridge.exe app.authpass.demo.json; do
+          for file in demo_pipe.dll authpass-bridge.exe app.authpass.demo.json authpass-firefox.exe app.authpass.demo.firefox.json; do
             tr -d '\r' < build/packed.txt | grep -Fx "$file"
           done
       - uses: actions/upload-artifact@v4

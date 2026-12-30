@@ -12,6 +12,7 @@ or **⇧⌘Y** on Mac. Installation does not register a host, pair a profile
 or share databases. Choose Chrome, Microsoft Edge or Brave and install
 [AuthPass from the Chrome Web Store](https://chromewebstore.google.com/detail/ihihmaghjcnhlgihikkiopeikigoicli)
 in that browser. Extension 0.8.0 still says Chrome in its instructions.
+For Firefox, follow the [separate add-on instructions](../../../browser_extensions/autofill/firefox/README.md).
 AuthPass pairs one profile at a time. Disconnect before switching browsers.
 The selector chooses where to register and open the guide. The matching
 codes identify the actual profile, so compare them in the intended window.
@@ -24,7 +25,9 @@ selection. Access starts locked after an app restart. Disconnect before
 removing registration or switching installations.
 
 - Windows x64 requires a machine-wide stable browser and Windows Hello.
-  The three browsers can read Chrome's native messaging registry key.
+  Chrome, Edge and Brave can read Chrome's native messaging registry key.
+  Firefox has its own Mozilla key and a separate helper in the installer,
+  portable and Windows 11 Store builds.
   A browser-specific registration or administrator policy may override it.
   Use the [latest beta installer](https://data.authpass.app/data/artifacts/AuthPass-setup-latest.exe)
   or [portable ZIP](https://data.authpass.app/data/artifacts/AuthPass-portable-latest.zip).

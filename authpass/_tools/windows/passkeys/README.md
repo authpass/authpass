@@ -16,19 +16,21 @@ but refuses with `E_NOTIMPL`.
 
 ## Browser AutoFill
 
-The MSIX also contains the native messaging helper for Chrome, Edge and
-Brave. On Windows 11, **Pair browser** registers the manifest next to the
+The MSIX contains separate native messaging helpers for Firefox and for
+Chrome, Edge and Brave. On Windows 11, **Pair browser** registers the selected manifest next to the
 installed executable. Windows 10 keeps browser setup hidden because the
 browser cannot see the registration there.
 
-The package declares `authpass-bridge.exe` as an app execution alias under
+The package declares `authpass-bridge.exe` and `authpass-firefox.exe` as execution aliases under
 AuthPass. Windows can deny a browser access to an undeclared executable,
 and a separate hidden application requires a Store waiver. The browser
 still starts the exact executable next to the manifest. It never searches
 the user's PATH for the alias.
 
-Open AuthPass once after each update. This updates the path if the last
-registration still belongs to this package. The package family identifies
+Open AuthPass once after each update. Each browser family keeps a separate
+private record of its last registered path. AuthPass updates a public path
+only if both the path and its ownership marker still match that record.
+Only one profile can be paired at a time. The package family identifies
 the saved pairing across upgrades. Each connection still checks the exact
 installation path. Before uninstalling, choose **Disconnect browser**, then
 **Remove registration**. Windows can leave the public path behind on
@@ -41,10 +43,12 @@ in Partner Center. The tag workflow submits a flight to testers. Include
 the following justification for `unvirtualizedResources` in the submission.
 
 > When a user connects a browser, AuthPass registers its native messaging
-> manifest under HKEY_CURRENT_USER\Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo.
+> manifest under HKEY_CURRENT_USER\Software\Google\Chrome\NativeMessagingHosts\app.authpass.demo
+> for Chromium browsers or HKEY_CURRENT_USER\Software\Mozilla\NativeMessagingHosts\app.authpass.demo
+> for Firefox.
 > Browsers run outside the package and must read this registration to start
-> the packaged helper. Only this key is excluded from virtualization.
-> It contains paths to the installed manifest. Vault data and pairing
+> the packaged helper. Only these two keys are excluded from virtualization.
+> They contain paths to the installed manifests. Vault data and pairing
 > information stay outside this key. The user can remove the registration
 > in AuthPass settings.
 
@@ -52,11 +56,14 @@ the following justification for `unvirtualizedResources` in the submission.
 
 `check.ps1` requires Node 22 and machine-wide Edge. It adds a test program
 only to the locally signed test package, calls the DLL with synthetic data,
-upgrades the package and verifies the registration from outside. It checks
-that a different registration is left alone and that Edge can reach the
+upgrades the package and verifies both registrations from outside. It checks
+that a different registration or ownership marker is left alone, removing
+Firefox preserves the Chromium registration and Edge can reach the
 installed app. The release package contains no test program.
 
 On a Windows 11 flight with a PIN, follow the [test login steps](../../chrome_fill/BETA.md#windows-desktop-beta)
-using the Store app. Verify Windows Hello, fill, restart and unlock. After
+using the Store app. Repeat with machine-wide Firefox and the
+[Firefox toolbar flow](../../../../browser_extensions/autofill/firefox/README.md#build-and-try-it).
+Verify Windows Hello, fill, restart and unlock. After
 an update open AuthPass once, check that the same profile still works, then
 disconnect and remove the registration.

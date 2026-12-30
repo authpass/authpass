@@ -741,8 +741,7 @@ void main() {
       await tester.pumpAndSettle();
       const release = bool.fromEnvironment('AUTHPASS_FIREFOX_RELEASE');
       const preview = bool.fromEnvironment('AUTHPASS_FIREFOX_PREVIEW');
-      if ((!release && !preview) ||
-          const bool.fromEnvironment('AUTHPASS_MSIX')) {
+      if (!release && !preview) {
         expect(find.text('Firefox'), findsNothing);
         return;
       }
