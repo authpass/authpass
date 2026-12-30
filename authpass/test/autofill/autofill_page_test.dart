@@ -7,6 +7,7 @@ import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
+import 'package:authpass/browser/desktop_browser.dart';
 import 'package:authpass/browser/open_files.dart';
 import 'package:authpass/browser/page.dart';
 import 'package:authpass/browser/pairing.dart';
@@ -522,11 +523,20 @@ void main() {
 
     testWidgets('names what the page is about', (tester) async {
       await tile(tester, mac: true, chrome: true);
-      expect(find.text(loc.autofillPageMacChrome), findsOneWidget);
+      final firefox = DesktopBrowser.firefox.available;
+      expect(
+        find.text(
+          firefox ? loc.autofillPageMacBrowsers : loc.autofillPageMacChrome,
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.byType(ListTile));
       expect(calls, ['open']);
       await tile(tester, mac: false, chrome: true);
-      expect(find.text(loc.autofillPageChrome), findsOneWidget);
+      expect(
+        find.text(firefox ? loc.autofillPageBrowsers : loc.autofillPageChrome),
+        findsOneWidget,
+      );
       await tile(tester, mac: false, chrome: false);
       expect(find.text(chromeUnavailable(loc)), findsOneWidget);
       expect(tester.widget<ListTile>(find.byType(ListTile)).enabled, isFalse);

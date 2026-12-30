@@ -38,6 +38,18 @@ installation path. Before uninstalling, choose **Disconnect browser**, then
 **Remove registration**. Windows can leave the public path behind on
 uninstall. A later installation can offer to repair a missing helper.
 
+### Firefox after reinstalling the same Store version
+
+Windows can keep the public Firefox registration but discard the private
+record on uninstall. Even if the path is identical, AuthPass cannot verify
+ownership. If another copy is installed, disconnect and remove its
+registration from that copy first. Otherwise, install the next Store update.
+Once Windows has removed the previous version’s files, open **Settings →
+AutoFill**, select **Firefox** and choose **Pair browser**. Confirm **Repair
+registration** only if you recognize the previous installation. If repair
+is unavailable, contact [AuthPass support](https://authpass.app/docs/contact/).
+Leave the registry and WindowsApps files intact.
+
 ### Store submission
 
 Before tagging a beta, check the [restricted capability declaration](https://learn.microsoft.com/windows/apps/package-and-deploy/app-capability-declarations)
@@ -58,14 +70,16 @@ the following justification for `unvirtualizedResources` in the submission.
 
 `check.ps1` requires Node 22 and machine-wide Edge. It adds a test program
 only to the locally signed test package, calls the DLL with synthetic data,
-upgrades the package and verifies both registrations from outside. It checks
-that a different registration or ownership marker is left alone, removing
+upgrades through a package missing the Firefox manifest and verifies both
+registrations from outside. Chromium must still update. It checks
+that a different registration or a missing or changed owner is left alone, removing
 Firefox preserves the Chromium registration and Edge can reach the
 installed app. The release package contains no test program.
 
 On a Windows 11 flight with a PIN, follow the [test login steps](../../chrome_fill/BETA.md#windows-desktop-beta)
 using the Store app. Repeat with machine-wide Firefox and the
 [Firefox toolbar flow](../../../../browser_extensions/autofill/firefox/README.md#build-and-try-it).
-Verify Windows Hello, fill, restart and unlock. After
+Verify Windows Hello, fill, restart and unlock. Close AuthPass completely,
+start it from the Firefox add-on and verify that the same profile connects. After
 an update open AuthPass once, check that the same profile still works, then
 disconnect and remove the registration.

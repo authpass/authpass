@@ -12,6 +12,11 @@ the site in the desktop app and choose what to fill. If the site asks for
 a code on the next page, click again. Creating an account? AuthPass can
 generate and save a password before filling the sign-up form.
 
+When you click to fill, the add-on sends the site’s origin and the requested
+fields to AuthPass on your computer. For a new login it also sends the
+username or email address already in the form and the password length
+limits. The site can read the values you choose to fill.
+
 Requires the AuthPass desktop app with Firefox support and Firefox 162
 or later. See [supported desktop installations and setup](https://authpass.app/docs/firefox-autofill/).
 Connect one browser profile at a time. Private windows, embedded login
@@ -26,8 +31,9 @@ forms, split code boxes and passkeys through the add-on are unsupported.
 - `nativeMessaging` connects to the local AuthPass helper for pairing,
   status and requests. The desktop app owns the vault and the chooser.
 - Submit [the privacy notice](PRIVACY.md) with the listing. The manifest
-  declares authentication information, browsing activity and website
-  content for the requested fields, origin and form constraints. Review
+  declares authentication information, personally identifying information
+  (including email addresses used as usernames), browsing activity and
+  website content for the requested fields, origin and form constraints. Review
   [Mozilla’s native messaging policy](https://extensionworkshop.com/documentation/publish/add-on-policies/)
   and [consent categories](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/)
   again at submission.

@@ -24,11 +24,20 @@ static class Probe {
             registerHost(0) == 1 && hostStatus() == 1 && firefoxHostStatus() == 3 &&
             registerFirefoxHost(0) == 1 && firefoxHostStatus() == 1 &&
             remember(new byte[] { 42 }, 1) == 1;
+      case "missingFirefox":
+        return hostStatus() == 1 && registerHost(0) == 1 &&
+            firefoxHostStatus() == 0 && registerFirefoxHost(0) == 0;
       case "other":
         return hostStatus() == 0 && registerHost(1) == 0 &&
             firefoxHostStatus() == 0 && registerFirefoxHost(1) == 0;
       case "marker":
         return hostStatus() == 1 && firefoxHostStatus() != 1;
+      case "changedMarker":
+      case "missingMarker":
+      case "missingPrivateOwner":
+        return hostStatus() == 1 && firefoxHostStatus() == 0 &&
+            registerFirefoxHost(0) == 0 && registerFirefoxHost(2) == 0 &&
+            registerFirefoxHost(1) == 0;
       case "upgrade":
         byte[] data = new byte[4096];
         return hostStatus() == 1 && firefoxHostStatus() == 1 &&

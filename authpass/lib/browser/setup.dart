@@ -43,6 +43,9 @@ class _SetupState extends State<Setup> {
   String? hostStatus;
   bool changingHost = false;
   DesktopBrowser get browser => widget.demo.browser;
+  bool get _storeFirefox =>
+      const bool.fromEnvironment('AUTHPASS_MSIX') && // NON-NLS
+      browser == DesktopBrowser.firefox;
 
   Future<T?> _host<T>(String method) =>
       demoChannel.invokeMethod<T>(method, browser.name);
@@ -113,7 +116,11 @@ class _SetupState extends State<Setup> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(loc.chromeFolderDetails),
+                Text(
+                  browser == DesktopBrowser.firefox
+                      ? loc.firefoxFolderDetails
+                      : loc.chromeFolderDetails,
+                ),
                 const SizedBox(height: 16),
                 const FolderPicture(),
               ],
@@ -144,11 +151,12 @@ class _SetupState extends State<Setup> {
           scrollable: true,
           title: Text(loc.chromeRepair),
           content: Text(
-            Platform.isLinux
-                ? loc.chromeRepairDetailsLinux
-                : Platform.isWindows
-                ? loc.chromeRepairDetails
-                : loc.chromeRepairDetailsMac,
+            switch (browser) {
+              DesktopBrowser.firefox => loc.firefoxRepairDetails,
+              _ when Platform.isLinux => loc.chromeRepairDetailsLinux,
+              _ when Platform.isWindows => loc.chromeRepairDetails,
+              _ => loc.chromeRepairDetailsMac,
+            },
           ),
           actions: [
             TextButton(
@@ -181,6 +189,7 @@ class _SetupState extends State<Setup> {
           'installed' => loc.chromeInstalled, // NON-NLS
           'removed' => loc.chromeRemoved, // NON-NLS
           'cancelled' => null, // NON-NLS
+          _ when _storeFirefox => loc.firefoxStoreRegistrationBlocked,
           _ => loc.chromeRegistrationFailed,
         };
       });
@@ -364,6 +373,7 @@ class _SetupState extends State<Setup> {
           switch (hostStatus) {
             'missing' => loc.chromeHelperMissing, // NON-NLS
             'stale' => loc.chromeOtherCopy, // NON-NLS
+            _ when _storeFirefox => loc.firefoxStoreRegistrationBlocked,
             _ => loc.chromeOtherCopyBlocked,
           },
           error: true,

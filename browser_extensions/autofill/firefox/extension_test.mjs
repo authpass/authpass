@@ -19,7 +19,7 @@ test('release packaging keeps the pinned ID, limited permissions and data disclo
   assert.equal(manifest.name, 'AuthPass for Firefox');
   assert.equal(manifest.browser_specific_settings.gecko.strict_min_version, '162.0');
   assert.deepEqual(manifest.browser_specific_settings.gecko.data_collection_permissions, {
-    required: ['authenticationInfo', 'browsingActivity', 'websiteContent'],
+    required: ['authenticationInfo', 'personallyIdentifyingInfo', 'browsingActivity', 'websiteContent'],
   });
   const preview = join(dir, 'preview');
   assemble(preview, { preview: true });

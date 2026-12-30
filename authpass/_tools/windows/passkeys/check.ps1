@@ -105,6 +105,16 @@ try {
   if ((Get-Item $mozilla).GetValue('') -ne $oldFirefox) { throw 'Firefox registration invisible outside MSIX' }
   if ((Get-Item $key).GetValue('') -ne $old) { throw 'Registration invisible outside MSIX' }
   $manifest.Package.Identity.Version = '2.0.2.0'
+  # A broken Firefox installation must not block Chromium's upgrade.
+  $firefoxFile = 'app.authpass.demo.firefox.json'
+  Move-Item "$App\$firefoxFile" $Work
+  try { Install-TestPackage } finally { Move-Item "$Work\$firefoxFile" $App }
+  $package = Get-AppxPackage $name
+  Invoke-BrowserProbe $package $Work missingFirefox
+  $old = Join-Path $package.InstallLocation 'app.authpass.demo.json'
+  if ((Get-Item $key).GetValue('') -ne $old -or
+      (Get-Item $mozilla).GetValue('') -ne $oldFirefox) { throw 'Browser updates were not isolated' }
+  $manifest.Package.Identity.Version = '2.0.3.0'
   Install-TestPackage
   $package = Get-AppxPackage $name
   $current = Join-Path $package.InstallLocation 'app.authpass.demo.json'
@@ -135,10 +145,26 @@ try {
   if ((Get-Item $key).GetValue('') -ne $current) { throw 'Registration still points at old MSIX' }
   if ((Get-Item $mozilla).GetValue('') -ne $currentFirefox -or
       (Get-Item $mozilla).GetValue('AuthPassRegisteredPath') -ne $currentFirefox) { throw 'Stale Firefox path' }
+  Set-ItemProperty $mozilla AuthPassRegisteredPath 'other'
+  Invoke-BrowserProbe $package $Work changedMarker
+  if ((Get-Item $mozilla).GetValue('') -ne $currentFirefox -or
+      (Get-Item $mozilla).GetValue('AuthPassRegisteredPath') -ne 'other') { throw 'Changed a foreign marker' }
+  Remove-ItemProperty $mozilla AuthPassRegisteredPath
+  Invoke-BrowserProbe $package $Work missingMarker
+  if ((Get-Item $mozilla).GetValue('') -ne $currentFirefox -or
+      (Get-Item $mozilla).GetValue('AuthPassRegisteredPath')) { throw 'Claimed an unmarked registration' }
+  Set-ItemProperty $mozilla AuthPassRegisteredPath $currentFirefox
   Invoke-BrowserProbe $package $Work removeFirefox
   if ((Get-Item $mozilla).GetValue('') -or (Get-Item $key).GetValue('') -ne $current) {
     throw 'Firefox removal affected the Chromium registration'
   }
+  # Recreating both public values after removal cannot recreate private ownership.
+  Set-Item -Path $mozilla -Value $currentFirefox
+  Set-ItemProperty $mozilla AuthPassRegisteredPath $currentFirefox
+  Invoke-BrowserProbe $package $Work missingPrivateOwner
+  if ((Get-Item $mozilla).GetValue('') -ne $currentFirefox -or
+      (Get-Item $mozilla).GetValue('AuthPassRegisteredPath') -ne $currentFirefox) { throw 'Ignored private owner' }
+  Remove-Item $mozilla
 
   Write-Host '=== Windows starts AuthPass'
   if ((Get-App).Count -ne 0) { throw 'AuthPass runs already' }
