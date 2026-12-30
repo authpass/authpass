@@ -6,12 +6,12 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass_passkey/new_passkey_request.dart';
 import 'package:authpass_passkey/passkey.dart';
+import 'package:authpass_totp/fillable_code.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:path/path.dart' as p;
 
-import 'codes.dart';
 import 'database.dart';
 
 abstract class ChromeFiles {

@@ -44,8 +44,11 @@ only some digits, or replace a digit somebody already entered.
 | Platform | State |
 | --- | --- |
 | Chrome, Edge, Brave | An explicit one-time code marker or a recognizable code name or label. A single field or 6–10 visible, editable boxes of exactly one character each. All must be empty. Check the same fields, order and exact length again before filling. |
-| Android | The popup rejects code fields as password targets. It has no equivalent split-code fill. |
-| iPhone, Mac | The system classifies fields. The native providers currently handle passwords and passkeys only. This does not affect the desktop browser extension on Mac. |
+| Android | Follows it, in `codePlan` of `PopupPlan.kt`: an explicit marker or a recognizable name, placeholder or, in an app, resource id of a single field, which is the only text field of its form or, in an app, of its screen. A label or a guess of the browser isn't enough. Android hides the rows once something was typed. An app gets a code without a question only if its login was always allowed at least five minutes ago, as a fake app could otherwise say "wrong password" and get the code with the second fill. **Gap:** boxes for one digit each get no offer. **Gap:** a code of eight digits isn't held back from a field for six. |
+| iPhone, Mac | The system finds the fields, from iOS 18 and macOS 15. It gets the names and websites of entries with a code, and the finished code after a choice, never the seed. An entry with a code but no password isn't offered as a password. |
+
+All of them take the code from `authpass_totp/lib/fillable_code.dart`, which leaves
+out tokens whose code AuthPass can't make for sure.
 
 ## typed-login
 

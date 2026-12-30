@@ -413,8 +413,7 @@ class _PasswordListContentState extends State<PasswordListContent>
 
   bool get _isPopupPicker =>
       widget.isAutofillSelector &&
-      (AndroidPopupSession.isPicker ||
-          _autofillRequest?.popupNeedsUsername != null);
+      (AndroidPopupSession.isPicker || _autofillRequest?.popupFields != null);
 
   /// The entry which was open when somebody went to another place. Delete
   /// doesn't mean it any more, even if it is in there as well.
@@ -659,7 +658,7 @@ class _PasswordListContentState extends State<PasswordListContent>
       entries = entries.where(picker.entries.contains);
     }
     if (widget.isAutofillSelector) {
-      final username = _autofillRequest?.popupNeedsUsername;
+      final fields = _autofillRequest?.popupFields;
       final files = AndroidAutofillRequest.eligibleVaults(
         widget.kdbxBloc,
       ).toSet();
@@ -668,11 +667,8 @@ class _PasswordListContentState extends State<PasswordListContent>
         (entry) =>
             files.contains(entry.file) &&
             (!_isPopupPicker ||
-                (username != null &&
-                    AndroidAutofillRequest.canSuggest(
-                      entry,
-                      username: username,
-                    ))),
+                (fields != null &&
+                    AndroidAutofillRequest.canSuggest(entry, fields))),
       );
     }
     final models = entries.map<EntryViewModel>(

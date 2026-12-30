@@ -108,6 +108,7 @@ protocol SharedFiles: AnyObject {
 /// What the user confirms, for the text of the prompt.
 enum TouchIDReason {
   case fillPassword
+  case fillCode
   case signIn
   case createPasskey
 }
@@ -205,7 +206,28 @@ struct EntryRow: Identifiable, Equatable {
   }
 }
 
-struct FilledCredential: Equatable {
+/// What the Dart code answers when an entry is filled.
+protocol FilledAnswer: Equatable {
+  /// The method which answers with it.
+  static var method: String { get }
+  init(_ answer: Any?) throws
+}
+
+/// The current one-time code (TOTP) of an entry. The seed stays in Dart.
+struct FilledCode: FilledAnswer {
+  static let method = "fillCode"
+  let code: String
+
+  init(_ answer: Any?) throws {
+    guard let code = (answer as? [String: Any])?["code"] as? String,
+      (6...10).contains(code.utf8.count), code.utf8.allSatisfy({ (48...57).contains($0) })
+    else { throw AutofillProblem.failed }
+    self.code = code
+  }
+}
+
+struct FilledCredential: FilledAnswer {
+  static let method = "fillEntry"
   let username: String
   let password: String
 
@@ -427,8 +449,8 @@ final class AutofillUnlock {
   ///
   /// There is no way from here to a Touch ID prompt. It throws when the user
   /// has to do something, and macOS then asks again with the sheet.
-  func fillWithoutPrompt(
-    _ entry: EntryID, sites: [String], complete: (FilledCredential) -> Void
+  func fillWithoutPrompt<Answer: FilledAnswer>(
+    _ entry: EntryID, sites: [String], complete: (Answer) -> Void
   ) async throws {
     guard let session = reusable() else { throw AutofillProblem.expired }
     let user = NSObject()
@@ -437,18 +459,20 @@ final class AutofillUnlock {
       _ = session.detach(user)
       endIfUnneeded(session)
     }
-    complete(try await session.credential(for: entry, sites: sites))
+    complete(try await session.answer(for: entry, sites: sites))
   }
 }
 
 extension UnlockedSession {
   /// With `sites`, only if the entry still belongs to one of them.
-  fileprivate func credential(for entry: EntryID, sites: [String]?) async throws -> FilledCredential {
+  fileprivate func answer<Answer: FilledAnswer>(
+    for entry: EntryID, sites: [String]?
+  ) async throws -> Answer {
     var arguments: [String: Any] = ["fileUuid": entry.file, "uuid": entry.entry]
     if let sites {
       arguments["identifiers"] = sites
     }
-    return try FilledCredential(await call("fillEntry", arguments))
+    return try Answer(await call(Answer.method, arguments))
   }
 }
 
@@ -462,8 +486,8 @@ final class AutofillRequest {
   private var presence: (any PresenceCheck)?
   private(set) var isFinished = false
 
-  /// Whether Touch ID confirmed the user for this very request. Passwords do
-  /// not need it. Passkeys do, because the site is told that the user was
+  /// Whether Touch ID confirmed the user for this very request. Passwords and
+  /// codes do not need it. Passkeys do, because the site is told that the user was
   /// verified: they must not rely on the unlocked time.
   private(set) var isUserVerified = false
   private var verifiedAt: Moment?
@@ -490,7 +514,7 @@ final class AutofillRequest {
   }
 
   /// Asks for Touch ID. Without `forPasskey`, the unlocked time is enough.
-  func unlockVaults(forPasskey: Bool = false) async throws {
+  func unlockVaults(forPasskey: Bool = false, forCode: Bool = false) async throws {
     try stopIfFinished()
     guard presence == nil else { throw AutofillProblem.failed }
     isUserVerified = false
@@ -499,27 +523,28 @@ final class AutofillRequest {
       attach(session)
       return
     }
-    try await openAfterTouchID(forPasskey ? .signIn : .fillPassword)
+    try await openAfterTouchID(forPasskey ? .signIn : forCode ? .fillCode : .fillPassword)
   }
 
-  func matches(for sites: [String]) async throws -> [EntryRow] {
-    try await rows("matchEntries", ["identifiers": sites])
+  /// With `codes`, only entries whose one-time code (TOTP) can be filled.
+  func matches(for sites: [String], codes: Bool = false) async throws -> [EntryRow] {
+    try await rows("matchEntries", ["identifiers": sites, "codes": codes])
   }
 
-  func search(_ text: String, sites: [String]) async throws -> [EntryRow] {
-    try await rows("searchEntries", ["query": text, "identifiers": sites])
+  func search(_ text: String, sites: [String], codes: Bool = false) async throws -> [EntryRow] {
+    try await rows("searchEntries", ["query": text, "identifiers": sites, "codes": codes])
   }
 
-  /// Hands over the credential in the same step as the last check. Leave
+  /// Hands over the password or code in the same step as the last check. Leave
   /// `sites` out only for an entry the user picked although it did not match.
-  func fill(
-    _ entry: EntryID, sites: [String]?, complete: (FilledCredential) -> Void
+  func fill<Answer: FilledAnswer>(
+    _ entry: EntryID, sites: [String]?, complete: (Answer) -> Void
   ) async throws {
     guard let session else { throw AutofillProblem.expired }
-    let credential = try await session.credential(for: entry, sites: sites)
+    let answer: Answer = try await session.answer(for: entry, sites: sites)
     try stopIfFinished()
     if let problem = session.check() { throw problem }
-    complete(credential)
+    complete(answer)
   }
 
   func passkeys(for query: PasskeyQuery, search: String) async throws -> [EntryRow] {

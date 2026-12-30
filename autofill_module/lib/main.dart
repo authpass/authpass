@@ -6,6 +6,7 @@ import 'package:authpass_passkey/kdbx_passkey.dart';
 import 'package:authpass_passkey/new_passkey_request.dart';
 import 'package:authpass_passkey/passkey.dart';
 import 'package:authpass_passkey/waiting_passkey.dart';
+import 'package:authpass_totp/fillable_code.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
@@ -77,6 +78,8 @@ class AutofillVaultService {
           return _searchEntries(_args(call));
         case 'fillEntry':
           return _fillEntry(_args(call));
+        case 'fillCode':
+          return _fillCode(_args(call));
         case 'matchPasskeys':
           return _matchPasskeys(_args(call));
         case 'signPasskey':
@@ -300,6 +303,8 @@ class AutofillVaultService {
   /// phase 0 measurement spent 17 MB sending 5000 entries across the channel,
   /// against ~28 MB fixed for the vault itself. Only matches cross, and only
   /// their metadata — no password moves until one is chosen.
+  ///
+  /// With `codes`, only entries whose one-time code (TOTP) can be filled.
   List<Map<String, Object?>> _matchEntries(Map<String, Object?> args) {
     final limit = args['limit'] as int? ?? 50;
 
@@ -311,13 +316,15 @@ class AutofillVaultService {
     // Ranked across every vault at once. Ranking per vault and concatenating
     // would put a weak match from the first database above an exact one from
     // the second.
-    final ranked = _matcher.rank(
-      requests,
-      _candidates().where(
-        (candidate) => !KdbxPasskey.isWithoutPassword(candidate.entry),
-      ),
-      (candidate) => candidate.entry.autofillUrls,
-    );
+    final codes = args['codes'] == true;
+    final ranked = _matcher
+        .rank(
+          requests,
+          _candidates(),
+          (candidate) => candidate.entry.autofillUrls,
+        )
+        // Afterwards, to read only the tokens of this site.
+        .where((candidate) => _isOffered(candidate.entry, codes: codes));
 
     return [
       for (final candidate in ranked.take(limit)) ...[
@@ -325,6 +332,10 @@ class AutofillVaultService {
       ],
     ];
   }
+
+  static bool _isOffered(KdbxEntry entry, {required bool codes}) => codes
+      ? fillableToken(entry) != null
+      : !KdbxPasskey.isWithoutPassword(entry) && !isTokenWithoutPassword(entry);
 
   List<CredentialRequest> _requests(Map<String, Object?> args) => [
     for (final identifier
@@ -388,7 +399,8 @@ class AutofillVaultService {
   /// Entries containing every word of the query, those for this site first.
   ///
   /// For a person looking for an entry that does not match the site, or an app
-  /// that does not say who it is. An empty query lists everything.
+  /// that does not say who it is. An empty query lists everything. With `codes`,
+  /// only entries whose one-time code (TOTP) can be filled.
   List<Map<String, Object?>> _searchEntries(Map<String, Object?> args) {
     final words = _words(args['query']! as String);
     final limit = args['limit'] as int? ?? 200;
@@ -408,7 +420,9 @@ class AutofillVaultService {
 
     final found = [
       for (final candidate in _candidates()) ...[
-        if (contains(candidate.entry)) ...[
+        if (contains(candidate.entry) &&
+            (args['codes'] != true ||
+                fillableToken(candidate.entry) != null)) ...[
           (label: candidate.entry.pickerLabel ?? '', candidate: candidate),
         ],
       ],
@@ -427,6 +441,29 @@ class AutofillVaultService {
   /// With `identifiers`, only if the entry still matches one of them. The
   /// suggestion was made earlier, and the entry may have changed since.
   Map<String, Object?> _fillEntry(Map<String, Object?> args) {
+    final entry = _entryToFill(args);
+    String? text(KdbxKey key) {
+      final value = entry.getString(key)?.getText();
+      return value == null || value.isEmpty ? null : value;
+    }
+
+    return {
+      'username': text(KdbxKeyCommon.USER_NAME),
+      'password': text(KdbxKeyCommon.PASSWORD),
+    };
+  }
+
+  /// The current one-time code (TOTP) to fill, under the same rules as
+  /// [_fillEntry]. The seed never leaves the vault.
+  Map<String, Object?> _fillCode(Map<String, Object?> args) {
+    final code = codeForFill(_entryToFill(args), DateTime.now());
+    if (code == null) {
+      throw PlatformException(code: AutofillErrors.noMatch);
+    }
+    return {'code': code};
+  }
+
+  KdbxEntry _entryToFill(Map<String, Object?> args) {
     final fileUuid = args['fileUuid']! as String;
     final entryUuid = args['uuid']! as String;
     if (!_files.containsKey(fileUuid)) {
@@ -445,15 +482,7 @@ class AutofillVaultService {
             _matcher.matchBest(_requests(args), entry.autofillUrls) == null)) {
       throw PlatformException(code: AutofillErrors.noMatch);
     }
-    String? text(KdbxKey key) {
-      final value = entry.getString(key)?.getText();
-      return value == null || value.isEmpty ? null : value;
-    }
-
-    return {
-      'username': text(KdbxKeyCommon.USER_NAME),
-      'password': text(KdbxKeyCommon.PASSWORD),
-    };
+    return entry;
   }
 
   /// The passkeys that can answer this sign-in, without anything secret.

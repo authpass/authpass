@@ -43,16 +43,19 @@ class PopupSelectionActivity : Activity() {
         window.setDimAmount(0.44f)
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         window.decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
-        val actual = runCatching {
+        val plans = runCatching {
             intent.getParcelableExtra<AssistStructure>(AutofillManager.EXTRA_ASSIST_STRUCTURE)
-                ?.let { popupPlan(it) }
-        }.getOrNull()
+                ?.let { popupPlans(it) }
+        }.getOrNull().orEmpty()
         val token = intent.dataString
         val unlock = app.unlock?.takeIf { it.token == token }
         val menu = app.menu?.takeIf { token in it.tokens }
         val request = unlock?.let { RowRequest(it.plan, it.started, app.canUnlock(it)) }
             ?: menu?.let { RowRequest(it.plan, it.selecting, app.valid(it.id) && !it.consumed) }
         val shown = app.shownRows.find(token, SystemClock.elapsedRealtime())
+        // Android doesn't say here which field had the focus. The form can be for a
+        // login and for a code, so take the one that the row was made for.
+        val actual = plans.firstOrNull { it == request?.plan || it == shown?.plan }
         when (RowTap.of(request, shown?.plan, actual)) {
             RowTap.IGNORE -> {
                 Log.i(TAG, "tap ignored")
@@ -281,13 +284,14 @@ class PopupSelectionActivity : Activity() {
 }
 
 internal fun Activity.fillResult(plan: PopupPlan, item: PopupRow, values: Map<*, *>?): Intent? {
-    val password = (values?.get("password") as? String)?.takeIf { it.isNotEmpty() } ?: return null
     val dataset = Dataset.Builder(row(item))
-    plan.username?.let {
-        val username = (values["username"] as? String)?.takeIf { it.isNotEmpty() } ?: return null
-        dataset.setValue(it, AutofillValue.forText(username))
+    // Everything that was planned, or nothing.
+    val planned = listOf("username" to plan.username, "password" to plan.password, "code" to plan.code)
+    for ((name, field) in planned) {
+        if (field == null) continue
+        val value = (values?.get(name) as? String)?.takeIf { it.isNotEmpty() } ?: return null
+        dataset.setValue(field, AutofillValue.forText(value))
     }
-    dataset.setValue(plan.password, AutofillValue.forText(password))
     return Intent()
         .putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset.build())
         .putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT_EPHEMERAL_DATASET, true)
