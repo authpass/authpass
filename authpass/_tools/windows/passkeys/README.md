@@ -21,8 +21,10 @@ Chrome, Edge and Brave. On Windows 11, **Pair browser** registers the selected m
 installed executable. Windows 10 keeps browser setup hidden because the
 browser cannot see the registration there.
 
-The package declares `authpass-bridge.exe` and `authpass-firefox.exe` as execution aliases under
-AuthPass. Windows can deny a browser access to an undeclared executable,
+The package keeps the execution alias for `authpass-bridge.exe`. Windows
+allows only one such extension per app, so the manifest declares
+`authpass-firefox.exe` as a separate `windows.fullTrustProcess` under AuthPass.
+Windows can deny a browser access to an undeclared executable,
 and a separate hidden application requires a Store waiver. The browser
 still starts the exact executable next to the manifest. It never searches
 the user's PATH for the alias.

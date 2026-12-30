@@ -38,14 +38,13 @@ void main() {
         '<desktop:ExecutionAlias Alias="authpass-bridge.exe"',
       ),
     );
-    expect('windows.appExecutionAlias'.allMatches(changed), hasLength(2));
+    expect('windows.appExecutionAlias'.allMatches(changed), hasLength(1));
+    expect('windows.fullTrustProcess'.allMatches(changed), hasLength(1));
     expect(
       changed,
       contains(
-        '<uap3:Extension Category="windows.appExecutionAlias" '
-        'EntryPoint="Windows.FullTrustApplication" Executable="authpass-firefox.exe">'
-        '<uap3:AppExecutionAlias>'
-        '<desktop:ExecutionAlias Alias="authpass-firefox.exe"',
+        '<desktop:Extension Category="windows.fullTrustProcess" '
+        'Executable="authpass-firefox.exe"',
       ),
     );
     expect('<Application '.allMatches(changed), hasLength(1));
@@ -76,6 +75,10 @@ void main() {
       _manifest.replaceAll(
         'windows.fileTypeAssociation',
         'windows.appExecutionAlias',
+      ),
+      _manifest.replaceAll(
+        'windows.fileTypeAssociation',
+        'windows.fullTrustProcess',
       ),
       _manifest.replaceAll('xmlns:rescap', 'xmlns:other'),
       _manifest.replaceAll('runFullTrust', 'unvirtualizedResources'),

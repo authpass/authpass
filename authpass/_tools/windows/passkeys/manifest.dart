@@ -87,21 +87,28 @@ String addBrowserRegistration(String manifest) {
       extensions.length != 1 ||
       package.getAttribute('xmlns:desktop') == null ||
       package.getAttribute('xmlns:uap3') == null ||
-      manifest.contains('windows.appExecutionAlias')) {
+      manifest.contains('windows.appExecutionAlias') ||
+      manifest.contains('windows.fullTrustProcess')) {
     throw const FormatException('Unexpected AuthPass application');
   }
-  for (final helper in ['authpass-bridge.exe', 'authpass-firefox.exe']) {
-    extensions.single.children.add(
-      XmlDocument.parse(
-        '<uap3:Extension Category="windows.appExecutionAlias" '
-        'EntryPoint="Windows.FullTrustApplication" Executable="$helper">'
-        '<uap3:AppExecutionAlias>'
-        '<desktop:ExecutionAlias Alias="$helper" />'
-        '</uap3:AppExecutionAlias>'
-        '</uap3:Extension>',
-      ).rootElement.copy(),
-    );
-  }
+  // MakeAppx permits a single appExecutionAlias extension per application.
+  // Keep the existing alias and declare the second executable separately.
+  extensions.single.children.add(
+    XmlDocument.parse(
+      '<uap3:Extension Category="windows.appExecutionAlias" '
+      'EntryPoint="Windows.FullTrustApplication" Executable="authpass-bridge.exe">'
+      '<uap3:AppExecutionAlias>'
+      '<desktop:ExecutionAlias Alias="authpass-bridge.exe" />'
+      '</uap3:AppExecutionAlias>'
+      '</uap3:Extension>',
+    ).rootElement.copy(),
+  );
+  extensions.single.children.add(
+    XmlDocument.parse(
+      '<desktop:Extension Category="windows.fullTrustProcess" '
+      'Executable="authpass-firefox.exe" />',
+    ).rootElement.copy(),
+  );
   return document.toXmlString();
 }
 
