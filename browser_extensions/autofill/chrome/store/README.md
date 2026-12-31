@@ -3,8 +3,8 @@
 Copy each field below into the [dashboard](https://chrome.google.com/webstore/devconsole)
 item `ihihmaghjcnhlgihikkiopeikigoicli`. The title and short description
 come from [the manifest](../manifest.json) when you upload the ZIP.
-Version 0.8.0 was published on 2026-12-29. Before submitting 0.9.0, ship the
-companion app with save support, publish the revised privacy notice and update
+Before submitting 0.10.0, ship the companion app with support for separate
+login screens, publish the revised privacy notice and update
 the dashboard answers below. No new Chrome permissions are needed.
 
 ## Store listing tab
@@ -21,6 +21,7 @@ HOW IT WORKS
 
 GOOD TO KNOW
 • Several accounts on one website? Pick the right one each time.
+• Username and password on separate pages? Click AuthPass on both. To save what you type, click after completing each field.
 • Already typed a login or changed a password? Click AuthPass before submitting the form to save or update it. Confirm in the latest desktop app.
 • Fill one-time codes even when the website has a separate box for each digit.
 • No match? Search all your logins, or save a new one and fill it right away.

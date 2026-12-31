@@ -70,6 +70,14 @@ your Chrome profile, and you can remove them in its options.
 If a website already filled in your username and the password field is empty,
 the extension asks for only the password. It doesn't send that username.
 
+From version 0.10.0, if the website asks for a username first, clicking
+AuthPass there keeps that username in memory for up to five minutes in
+the extension. This works for a username you type or choose. Click again
+on the password page in the same tab and HTTPS origin. For a fill, the
+extension can send the previous request identifier to the desktop app to
+offer the same account. For a save, it sends the pair encrypted for your
+review as described below. Neither action submits the form.
+
 From version 0.9.0, clicking AuthPass or using its shortcut on a completed
 login, sign-up or password-change form can also request a save. The extension
 sends the username and password, including the current and new passwords on

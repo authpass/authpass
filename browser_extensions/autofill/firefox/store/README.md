@@ -12,6 +12,11 @@ the site in the desktop app and choose what to fill. If the site asks for
 a code on the next page, click again. Creating an account? AuthPass can
 generate and save a password before filling the sign-up form.
 
+If a site asks for a username first, click on both pages to continue
+with the same login. To save what you type on separate pages, click
+after each field. The add-on sends both fields encrypted to your paired
+desktop app for review before you sign in.
+
 When you click to fill, the add-on sends the site’s origin and the requested
 fields to AuthPass on your computer. For a new login it also sends the
 username or email address already in the form and the password length
