@@ -32,6 +32,10 @@ dependencies:
   authpass_passkey:
     path: ../authpass_passkey
 
+  # The codes of one-time codes (TOTP), and which of them may be filled.
+  authpass_totp:
+    path: ../authpass_totp
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

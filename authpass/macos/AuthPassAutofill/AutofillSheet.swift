@@ -74,7 +74,10 @@ struct AutofillSheet: View {
       }
       Button(autofillText("Cancel"), role: .cancel) {}
     } message: { row in
-      Text(autofillText("OtherSite", ["entry": row.title, "site": model.requester.name ?? ""]))
+      let names = ["entry": row.title, "site": model.requester.name ?? ""]
+      Text(
+        model.isForCode
+          ? autofillText("OtherSiteCode", names) : autofillText("OtherSite", names))
     }
   }
 

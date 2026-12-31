@@ -31,11 +31,13 @@ struct AutofillOutcomesTests {
     provider.record(.submitted)
     precondition(app.collect(enabled: true) == ["noMatch": 1, "submitted": 2])
     provider.record(.password)
+    provider.record(.code)
     provider.record(.assertion)
     provider.record(.registration)
     provider.record(.registrationCancelled)
     precondition(app.collect(enabled: true) == [
-      "submitted": 2, "passwordFill.submitted": 1, "passkeySign.submitted": 1,
+      "submitted": 3, "passwordFill.submitted": 1, "codeFill.submitted": 1,
+      "passkeySign.submitted": 1,
       "passkeyCreate.submitted": 1, "passkeyCreate.cancelled": 1,
     ])
     precondition(app.collect(enabled: true).isEmpty)

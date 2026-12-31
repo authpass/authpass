@@ -40,6 +40,13 @@ packages:
       relative: true
     source: path
     version: "1.0.0"
+  authpass_totp:
+    dependency: "direct main"
+    description:
+      path: "../authpass_totp"
+      relative: true
+    source: path
+    version: "1.0.0"
   autofill_shared:
     dependency: "direct main"
     description:
@@ -47,6 +54,14 @@ packages:
       relative: true
     source: path
     version: "1.0.0"
+  base32:
+    dependency: transitive
+    description:
+      name: base32
+      sha256: "37548444aaee8bd5e91db442ce69ee3a79d3652ed47c1fa7568aa3bb9af0aea5"
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.2.0"
   boolean_selector:
     dependency: transitive
     description:
@@ -265,6 +280,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.19.0"
+  otp:
+    dependency: transitive
+    description:
+      name: otp
+      sha256: "05116569cb0a9871323200d4675aeb4e939d2340c46ccbefb873133d3171464b"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.2.1"
   path:
     dependency: transitive
     description:

@@ -36,6 +36,14 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     show(.choose, for: Requester(serviceIdentifiers))
   }
 
+  /// The list for a field which asks for a one-time code (TOTP).
+  @available(macOS 15.0, *)
+  override func prepareOneTimeCodeCredentialList(
+    for serviceIdentifiers: [ASCredentialServiceIdentifier]
+  ) {
+    show(.choose, for: Requester(serviceIdentifiers), onFillCode: completeCode)
+  }
+
   /// The list for a website which also accepts a passkey.
   override func prepareCredentialList(
     for serviceIdentifiers: [ASCredentialServiceIdentifier],
@@ -99,10 +107,12 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     Task {
       do {
         guard let entry = wanted.entry else { throw AutofillProblem.entryNotForSite }
-        try await AutofillSystem.unlock.get().fillWithoutPrompt(
-          entry, sites: wanted.requester.sites
-        ) {
-          complete($0)
+        let unlock = try AutofillSystem.unlock.get()
+        let sites = wanted.requester.sites
+        if #available(macOS 15.0, *), wanted.isCode {
+          try await unlock.fillWithoutPrompt(entry, sites: sites) { completeCode($0) }
+        } else {
+          try await unlock.fillWithoutPrompt(entry, sites: sites) { complete($0) }
         }
       } catch {
         // macOS asks again with the sheet, which says what is wrong.
@@ -114,20 +124,35 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
   override func prepareInterfaceToProvideCredential(for credentialRequest: any ASCredentialRequest) {
     registering = false
     guard let wanted = Suggestion(credentialRequest) else { return cancel(.failed) }
+    var onFillCode: ((FilledCode) -> Void)?
+    if #available(macOS 15.0, *), wanted.isCode {
+      onFillCode = completeCode
+    }
     show(
       wanted.entry.map { .fill($0) } ?? .choose, for: wanted.requester, passkey: wanted.passkey,
-      account: wanted.entry == nil ? nil : credentialRequest.credentialIdentity.user)
+      account: wanted.entry == nil ? nil : credentialRequest.credentialIdentity.user,
+      onFillCode: onFillCode)
   }
 
-  /// Passwords and passkeys. One-time codes have a type of their own, and later
-  /// versions of macOS may add more.
+  /// Passwords, passkeys and one-time codes (TOTP). Later versions of macOS may
+  /// add more.
   private struct Suggestion {
     let entry: EntryID?
     let requester: Requester
     let passkey: PasskeyQuery?
+    let isCode: Bool
 
     init?(_ request: any ASCredentialRequest) {
       requester = Requester([request.credentialIdentity.serviceIdentifier])
+      if #available(macOS 15.0, *), request.type == .oneTimeCode {
+        guard let identity = request.credentialIdentity as? ASOneTimeCodeCredentialIdentity
+        else { return nil }
+        entry = EntryID(recordIdentifier: identity.recordIdentifier)
+        passkey = nil
+        isCode = true
+        return
+      }
+      isCode = false
       switch request.type {
       case .password:
         guard let identity = request.credentialIdentity as? ASPasswordCredentialIdentity
@@ -154,7 +179,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
 
   private func show(
     _ purpose: AutofillSheetModel.Purpose, for requester: Requester, passkey: PasskeyQuery? = nil,
-    account: String? = nil
+    account: String? = nil, onFillCode: ((FilledCode) -> Void)? = nil
   ) {
     finish?()
     registering = false
@@ -165,6 +190,7 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
       request: request, purpose: purpose, requester: requester, passkey: passkey,
       account: account,
       onFill: { [weak self] in self?.complete($0) },
+      onFillCode: onFillCode,
       onSign: { [weak self] in
         guard let passkey else { return }
         self?.complete($0, for: passkey)
@@ -188,6 +214,16 @@ final class CredentialProviderViewController: ASCredentialProviderViewController
     extensionContext.completeRequest(
       withSelectedCredential: ASPasswordCredential(
         user: credential.username, password: credential.password))
+  }
+
+  @available(macOS 15.0, *)
+  private var completeCode: (FilledCode) -> Void {
+    { [weak self] filled in
+      guard let self else { return }
+      AutofillOutcomes.shared?.record(.code)
+      extensionContext.completeOneTimeCodeRequest(
+        using: ASOneTimeCodeCredential(code: filled.code))
+    }
   }
 
   private func complete(_ signed: SignedPasskey, for passkey: PasskeyQuery) {

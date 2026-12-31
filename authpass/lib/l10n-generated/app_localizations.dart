@@ -1636,6 +1636,18 @@ abstract class AppLocalizations {
   /// **'Passwords'**
   String get macAutofillWindowPasswords;
 
+  /// macOS AutoFill window, shown over Safari and other apps. Title above the list of entries with a one-time code (TOTP). {site} is the website or app which asks for a code.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time codes for {site}'**
+  String macAutofillWindowCodesFor(String site);
+
+  /// macOS AutoFill window, shown over Safari and other apps. Title above the list of entries with a one-time code if macOS does not say which app asks.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time codes (TOTP)'**
+  String get macAutofillWindowCodes;
+
   /// macOS AutoFill window, shown over Safari and other apps. Title above the list if the website accepts a passkey. The list can also have passwords.
   ///
   /// In en, this message translates to:
@@ -1677,6 +1689,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'“{entry}” is not saved for {site}. Only continue if you trust it with this password.'**
   String macAutofillWindowOtherSite(String entry, String site);
+
+  /// macOS AutoFill window, shown over Safari and other apps. Like macAutofillWindowOtherSite, before a one-time code is filled. "It" is the website or app.
+  ///
+  /// In en, this message translates to:
+  /// **'“{entry}” is not saved for {site}. Only continue if you trust it with this one-time code (TOTP).'**
+  String macAutofillWindowOtherSiteCode(String entry, String site);
 
   /// macOS AutoFill window, shown over Safari and other apps. Button which fills the password in spite of the warning macAutofillWindowOtherSite.
   ///
@@ -1743,6 +1761,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'fill a password'**
   String get macAutofillWindowTouchIdReason;
+
+  /// macOS AutoFill window, shown over Safari and other apps. Like macAutofillWindowTouchIdReason: “AuthPass is trying to fill a one-time code (TOTP).”
+  ///
+  /// In en, this message translates to:
+  /// **'fill a one-time code (TOTP)'**
+  String get macAutofillWindowTouchIdCodeReason;
 
   /// macOS AutoFill window, shown over Safari and other apps. macOS puts this into its own sentence, in English: “AuthPass is trying to sign in with a passkey.” Look at how other apps end that sentence in your language. Do not add a period.
   ///
@@ -2176,6 +2200,12 @@ abstract class AppLocalizations {
   /// **'Passwords'**
   String get iosAutofillWindowPasswords;
 
+  /// iOS AutoFill window, shown over Safari and other apps. Title above the logins with a one-time code to choose from.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time codes (TOTP)'**
+  String get iosAutofillWindowCodes;
+
   /// iOS AutoFill window, shown over Safari and other apps. Instead of the title of an entry which has none.
   ///
   /// In en, this message translates to:
@@ -2200,6 +2230,12 @@ abstract class AppLocalizations {
   /// **'You have no login for this website or app.'**
   String get iosAutofillWindowNoMatch;
 
+  /// iOS AutoFill window, shown over Safari and other apps. Shown instead of the logins to choose from if the website or app asks for a one-time code.
+  ///
+  /// In en, this message translates to:
+  /// **'You have no one-time code (TOTP) for this website or app.'**
+  String get iosAutofillWindowNoCodeMatch;
+
   /// iOS AutoFill window, shown over Safari and other apps. Shown by iOS while it asks for Face ID or Touch ID.
   ///
   /// In en, this message translates to:
@@ -2211,6 +2247,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unlock AuthPass to fill a password'**
   String get iosAutofillWindowFaceIdFillReason;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Shown by iOS while it asks for Face ID or Touch ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock AuthPass to fill a one-time code (TOTP)'**
+  String get iosAutofillWindowFaceIdCodeReason;
 
   /// iOS AutoFill window, shown over Safari and other apps. Shown instead of the logins if AutoFill is off for every vault.
   ///
@@ -2283,6 +2325,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This passkey is not in your vaults any more. Open AuthPass to update the suggestions.'**
   String get iosAutofillWindowPasskeyNotFound;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Error after choosing a one-time code which iOS suggested.
+  ///
+  /// In en, this message translates to:
+  /// **'This one-time code (TOTP) is not in your vaults any more. Open AuthPass to update the suggestions.'**
+  String get iosAutofillWindowCodeNotFound;
 
   /// iOS AutoFill window, shown over Safari and other apps. Title of the page of AuthPass in the iOS settings for AutoFill. The names of the vaults are below.
   ///
@@ -2922,6 +2970,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'AuthPass can’t verify this match. Only share your password if you trust this app.'**
   String get autofillPasswordOnlyWarning;
+
+  /// Like autofillConfirmTitle, if the requesting form asks for a one-time code.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this one-time code (TOTP)?'**
+  String get autofillConfirmCodeTitle;
+
+  /// Android autofill confirmation when the requesting form asks for a one-time code.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t verify this match. Only share your one-time code (TOTP) if you trust this app.'**
+  String get autofillCodeWarning;
 
   /// Android autofill confirmation when someone taps a suggestion that has been on screen for more than a minute, or that was used before. There is no doubt about the login itself: it is saved for exactly this website, or always allowed in this app.
   ///
