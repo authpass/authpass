@@ -23,10 +23,11 @@ enum AutofillOutcome { submitted, cancelled, unavailable, failed }
 /// which one it is. The key is new for each process, so the hash is useless
 /// anywhere else.
 @NonNls
-String autofillLoginHash(KdbxEntry entry, Uint8List key) {
+String autofillLoginHash(KdbxEntry entry, Uint8List key, {String? username}) {
   final vault = entry.file.body.rootGroup.uuid.uuid;
+  final identity = '$vault ${entry.uuidOrNull?.uuid ?? ''}';
   final mac = Hmac.sha256().toSync().calculateMacSync(
-    utf8.encode('$vault ${entry.uuidOrNull?.uuid ?? ''}'),
+    utf8.encode(username == null ? identity : 'account $identity $username'),
     secretKeyData: SecretKeyData(key),
     nonce: const [],
   );
@@ -51,7 +52,7 @@ class _AppPermission {
   final Uint8List _key;
   final Set<String> _allowed;
   late final Set<String> _starts = {
-    for (final hash in _allowed) ...{hash.split(':').first},
+    for (final hash in _allowed) ...{hash.split(':').first}, // NON-NLS
   };
 
   /// Unlike the hash of an old suggestion, this one stays the same. It starts
@@ -61,7 +62,7 @@ class _AppPermission {
   /// them would share one permission, as nothing tells them apart. They don't
   /// count as duplicates in [KdbxFile.duplicateUuidsOnOpen] either.
   String? hash(KdbxEntry entry) => switch (_start(entry)) {
-    final start? => '$start:${autofillLoginHash(entry, _key)}',
+    final start? => '$start:${autofillLoginHash(entry, _key)}', // NON-NLS
     null => null,
   };
 
@@ -88,6 +89,8 @@ class AndroidAutofillRequest {
     this._webTargetsCovered,
     this._claims,
     this.popupNeedsUsername,
+    this.usernameOnly,
+    this._account,
     this._old,
     this._login,
     this._loginKey,
@@ -110,6 +113,8 @@ class AndroidAutofillRequest {
         return _claim(domain);
       }).toList(),
       data['popupPicker'] == true ? data['username'] as bool : null, // NON-NLS
+      data['usernameOnly'] == true, // NON-NLS
+      data['account'] as String?, // NON-NLS
       data['old'] == true, // NON-NLS
       data['login'] as String?, // NON-NLS
       data['loginKey'] as Uint8List?, // NON-NLS
@@ -137,6 +142,32 @@ class AndroidAutofillRequest {
   final List<String?> _claims;
   // Null selects the legacy plugin. Only the private picker supplies a plan.
   final bool? popupNeedsUsername;
+  final bool usernameOnly;
+  final String? _account;
+
+  /// Bind a follow-up to the exact account without keeping the username
+  /// outside the vault or reading the password during the first step.
+  @NonNls
+  static String? accountHash(KdbxEntry entry, Uint8List key, String username) =>
+      switch (_AppPermission._start(entry)) {
+        final start? =>
+          '$start:${autofillLoginHash(entry, key, username: username)}',
+        null => null,
+      };
+
+  /// Without a usable entry id only the username can be filled safely.
+  @NonNls
+  Map<String, String> firstStep(KdbxEntry entry, String username) {
+    final key = _loginKey!;
+    return {
+      'username': username,
+      if (accountHash(entry, key, username) case final account?) ...{
+        'login': autofillLoginHash(entry, key),
+        'account': account,
+      },
+    };
+  }
+
   // Somebody tapped an old suggestion before the vault was open. The app with
   // the form could have sent that tap by itself, so every login needs a question.
   final bool _old;
@@ -384,6 +415,7 @@ class AndroidAutofillRequest {
           .where((e) => canSuggest(e, username: popupNeedsUsername ?? true)),
       login,
       key,
+      account: _account,
     ),
     _ => null,
   };
@@ -393,11 +425,30 @@ class AndroidAutofillRequest {
   KdbxEntry? findLogin(
     Iterable<KdbxEntry> entries,
     String login,
-    Uint8List key,
-  ) => entries
-      .where(matchesPreview)
-      .where((entry) => autofillLoginHash(entry, key) == login)
-      .singleOrNull;
+    Uint8List key, {
+    String? account,
+  }) {
+    final prefix = account?.split(':').first; // NON-NLS
+    final candidate = entries
+        .where(
+          (entry) => prefix == null
+              ? matchesPreview(entry)
+              : _AppPermission._start(entry) == prefix,
+        )
+        .where((entry) => autofillLoginHash(entry, key) == login)
+        .singleOrNull;
+    if (candidate == null || account == null) {
+      return candidate;
+    }
+    return _sameAccount(candidate, account, key) ? candidate : null;
+  }
+
+  bool _sameAccount(KdbxEntry entry, String account, Uint8List key) {
+    final user = entry.getString(KdbxKeyCommon.USER_NAME)?.getText();
+    return user != null &&
+        user.isNotEmpty &&
+        accountHash(entry, key, user) == account;
+  }
 
   /// Safe for display in private search results and their confirmation.
   static Set<String> savedDestinations(KdbxEntry entry) => entry
@@ -480,7 +531,11 @@ class AndroidAutofillRequest {
       final modified = entry.times.lastModificationTime.get();
       final allowed = isAllowed(entry);
       final certain = allowed || isVerified(entry);
-      final ask = _old || !certain;
+      final continuation =
+          _account != null &&
+          _loginKey != null &&
+          _sameAccount(entry, _account, _loginKey);
+      final ask = _old || (!certain && !continuation);
       var always = false;
       if (ask) {
         final approved = await _confirm(
@@ -505,16 +560,21 @@ class AndroidAutofillRequest {
         return false;
       }
       if (username != null) {
-        final password = fields.password.stringValue(entry);
+        final password = usernameOnly
+            ? null
+            : fields.password.stringValue(entry);
         final user = username ? fields.userName.stringValue(entry) : null;
-        if (password == null ||
-            password.isEmpty ||
+        if ((!usernameOnly && (password == null || password.isEmpty)) ||
             (username && (user == null || user.isEmpty))) {
           return false;
         }
         final values = <String, String>{
-          if (user != null) ...{'username': user}, // NON-NLS
-          'password': password, // NON-NLS
+          if (usernameOnly)
+            ...firstStep(entry, user!)
+          else ...{
+            if (user != null) ...{'username': user}, // NON-NLS
+            'password': password!, // NON-NLS
+          },
           if (allowed && !ask) ...{'allowed': permit(entry)!}, // NON-NLS
           if (always) ...{'always': permit(entry)!}, // NON-NLS
         };
