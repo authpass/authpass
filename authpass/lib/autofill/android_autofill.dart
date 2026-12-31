@@ -24,6 +24,7 @@ enum AutofillOutcome { submitted, cancelled, unavailable, failed }
 /// What the form which is asking can take. Never more than one of them.
 enum AndroidFillFields {
   login,
+  usernameOnly,
   passwordOnly,
 
   /// The current one-time code (TOTP).
@@ -31,9 +32,10 @@ enum AndroidFillFields {
 
   @NonNls
   static AndroidFillFields of(Map<Object?, Object?> plan) =>
-      switch ((plan['code'], plan['username'])) {
-        (true, _) => code,
-        (_, true) => login,
+      switch ((plan['code'], plan['username'], plan['usernameOnly'])) {
+        (true, _, _) => code,
+        (_, true, true) => usernameOnly,
+        (_, true, _) => login,
         _ => passwordOnly,
       };
 
@@ -47,10 +49,17 @@ enum AndroidFillFields {
 /// which one it is. The key is new for each process, so the hash is useless
 /// anywhere else.
 @NonNls
-String autofillLoginHash(KdbxEntry entry, Uint8List key) {
+String autofillLoginHash(KdbxEntry entry, Uint8List key, {String? username}) {
   final vault = entry.file.body.rootGroup.uuid.uuid;
+  final identity = '$vault ${entry.uuidOrNull?.uuid ?? ''}';
   final mac = Hmac.sha256().toSync().calculateMacSync(
-    utf8.encode('$vault ${entry.uuidOrNull?.uuid ?? ''}'),
+    // A sync between steps can move a login to a different destination.
+    // Bind even protected URLs without disclosing them to the native picker.
+    utf8.encode(
+      username == null
+          ? identity
+          : jsonEncode([identity, username, entry.autofillUrls.toList()]),
+    ),
     secretKeyData: SecretKeyData(key),
     nonce: const [],
   );
@@ -80,7 +89,7 @@ class _AppPermission {
   /// must have allowed the login a while ago.
   final Set<String> _unasked;
   late final Set<String> _starts = {
-    for (final hash in _allowed) ...{hash.split(':').first},
+    for (final hash in _allowed) ...{hash.split(':').first}, // NON-NLS
   };
 
   /// Unlike the hash of an old suggestion, this one stays the same. It starts
@@ -90,7 +99,7 @@ class _AppPermission {
   /// them would share one permission, as nothing tells them apart. They don't
   /// count as duplicates in [KdbxFile.duplicateUuidsOnOpen] either.
   String? hash(KdbxEntry entry) => switch (_start(entry)) {
-    final start? => '$start:${autofillLoginHash(entry, _key)}',
+    final start? => '$start:${autofillLoginHash(entry, _key)}', // NON-NLS
     null => null,
   };
 
@@ -120,6 +129,7 @@ class AndroidAutofillRequest {
     this._webTargetsCovered,
     this._claims,
     this.popupFields,
+    this._account,
     this._old,
     this._login,
     this._loginKey,
@@ -142,6 +152,7 @@ class AndroidAutofillRequest {
         return _claim(domain);
       }).toList(),
       AndroidFillFields.fromMetadata(data),
+      data['account'] as String?, // NON-NLS
       data['old'] == true, // NON-NLS
       data['login'] as String?, // NON-NLS
       data['loginKey'] as Uint8List?, // NON-NLS
@@ -169,6 +180,31 @@ class AndroidAutofillRequest {
   final List<String?> _claims;
   // Null selects the legacy plugin. Only the private picker supplies a plan.
   final AndroidFillFields? popupFields;
+  final String? _account;
+
+  /// Bind a follow-up to the exact account without keeping the username
+  /// outside the vault or reading the password during the first step.
+  @NonNls
+  static String? accountHash(KdbxEntry entry, Uint8List key, String username) =>
+      switch (_AppPermission._start(entry)) {
+        final start? =>
+          '$start:${autofillLoginHash(entry, key, username: username)}',
+        null => null,
+      };
+
+  /// Without a usable entry id only the username can be filled safely.
+  @NonNls
+  Map<String, String> firstStep(KdbxEntry entry, String username) {
+    final key = _loginKey!;
+    return {
+      'username': username,
+      if (accountHash(entry, key, username) case final account?) ...{
+        'login': autofillLoginHash(entry, key),
+        'account': account,
+      },
+    };
+  }
+
   // Somebody tapped an old suggestion before the vault was open. The app with
   // the form could have sent that tap by itself, so every login needs a question.
   final bool _old;
@@ -180,6 +216,7 @@ class AndroidAutofillRequest {
   // Null for a website, and in the legacy plugin.
   final _AppPermission? _permission;
   bool _busyOrSent = false;
+  bool _triedContinuation = false;
 
   @NonNls
   static final _package = RegExp(r'^[a-zA-Z]\w*(\.[a-zA-Z]\w*)+$');
@@ -346,7 +383,8 @@ class AndroidAutofillRequest {
   /// Says what an app or website gets if nobody can verify it.
   static String warningFor(AppLocalizations loc, AndroidFillFields fields) =>
       switch (fields) {
-        AndroidFillFields.login => loc.autofillWarning,
+        AndroidFillFields.login ||
+        AndroidFillFields.usernameOnly => loc.autofillWarning,
         AndroidFillFields.passwordOnly => loc.autofillPasswordOnlyWarning,
         AndroidFillFields.code => loc.autofillCodeWarning,
       };
@@ -428,6 +466,7 @@ class AndroidAutofillRequest {
           .where((e) => canSuggest(e, popupFields ?? AndroidFillFields.login)),
       login,
       key,
+      account: _account,
     ),
     _ => null,
   };
@@ -437,11 +476,30 @@ class AndroidAutofillRequest {
   KdbxEntry? findLogin(
     Iterable<KdbxEntry> entries,
     String login,
-    Uint8List key,
-  ) => entries
-      .where(matchesPreview)
-      .where((entry) => autofillLoginHash(entry, key) == login)
-      .singleOrNull;
+    Uint8List key, {
+    String? account,
+  }) {
+    final prefix = account?.split(':').first; // NON-NLS
+    final candidate = entries
+        .where(
+          (entry) => prefix == null
+              ? matchesPreview(entry)
+              : _AppPermission._start(entry) == prefix,
+        )
+        .where((entry) => autofillLoginHash(entry, key) == login)
+        .singleOrNull;
+    if (candidate == null || account == null) {
+      return candidate;
+    }
+    return _sameAccount(candidate, account, key) ? candidate : null;
+  }
+
+  bool _sameAccount(KdbxEntry entry, String account, Uint8List key) {
+    final user = entry.getString(KdbxKeyCommon.USER_NAME)?.getText();
+    return user != null &&
+        user.isNotEmpty &&
+        accountHash(entry, key, user) == account;
+  }
 
   /// Safe for display in private search results and their confirmation.
   static Set<String> savedDestinations(KdbxEntry entry) => entry
@@ -486,7 +544,7 @@ class AndroidAutofillRequest {
         AndroidFillFields.passwordOnly => _present(
           entry.getString(KdbxKeyCommon.PASSWORD),
         ),
-        AndroidFillFields.login =>
+        AndroidFillFields.usernameOnly || AndroidFillFields.login =>
           _present(entry.getString(KdbxKeyCommon.PASSWORD)) &&
               _present(entry.getString(KdbxKeyCommon.USER_NAME)),
       };
@@ -501,6 +559,15 @@ class AndroidAutofillRequest {
     if (fields == AndroidFillFields.code) {
       final code = codeForFill(entry, clock.now());
       return code == null ? null : {'code': code};
+    }
+    if (fields == AndroidFillFields.usernameOnly) {
+      if (!_present(entry.getString(KdbxKeyCommon.PASSWORD))) {
+        return null;
+      }
+      final username = entry.getString(KdbxKeyCommon.USER_NAME)?.getText();
+      return username == null || username.isEmpty
+          ? null
+          : {'username': username};
     }
     final password = entry.getString(KdbxKeyCommon.PASSWORD)?.getText();
     if (password == null || password.isEmpty) {
@@ -556,7 +623,16 @@ class AndroidAutofillRequest {
       final modified = entry.times.lastModificationTime.get();
       final allowed = isUnasked(entry);
       final certain = allowed || isVerified(entry);
-      final ask = _old || !certain;
+      final continuation =
+          wanted == AndroidFillFields.passwordOnly &&
+          !_triedContinuation &&
+          !_old &&
+          _account != null &&
+          _loginKey != null &&
+          _sameAccount(entry, _account, _loginKey);
+      // If the offer expires during unlock, the next tap is a fresh choice.
+      _triedContinuation = true;
+      final ask = _old || (!certain && !continuation);
       var always = false;
       if (ask) {
         final approved = await _confirm(
@@ -586,8 +662,12 @@ class AndroidAutofillRequest {
         if (filled == null) {
           return false;
         }
-        final values = <String, String>{
-          ...filled,
+        final values = <String, Object>{
+          if (wanted == AndroidFillFields.usernameOnly)
+            ...firstStep(entry, filled['username']!) // NON-NLS
+          else
+            ...filled,
+          if (continuation) ...{'continuation': true}, // NON-NLS
           if (allowed && !ask) ...{'allowed': permit(entry)!}, // NON-NLS
           if (always) ...{'always': permit(entry)!}, // NON-NLS
         };

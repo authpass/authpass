@@ -183,6 +183,8 @@ void main() {
     bool covered = true,
     List<Map<String, String?>> claims = const [site],
     bool? popupUsername,
+    bool usernameOnly = false,
+    String? account,
     bool forCode = false,
     KdbxEntry? tapped,
     bool? old,
@@ -202,6 +204,8 @@ void main() {
         if (popupUsername != null) ...{
           'popupPicker': true,
           'username': popupUsername,
+          'usernameOnly': usernameOnly,
+          'account': ?account,
           'code': forCode,
           'loginKey': loginKey,
         },
@@ -1051,6 +1055,49 @@ void main() {
         {'label': 'Other · s•••', 'saved': ''},
       ]);
     });
+
+    testWidgets(
+      'the username step withholds the password and binds the account',
+      (
+        tester,
+      ) async {
+        final entry = add('Account', link);
+        await tester.pump();
+        await invoke('matches', {
+          'id': 1,
+          'previews': true,
+          'username': true,
+          'usernameOnly': true,
+          'requester': 'app.fixture.login',
+          'webDomains': <Object>[],
+        });
+        final values = await choose(1, 0) as Map<Object?, Object?>;
+        expect(values.keys, unorderedEquals(['username', 'account', 'login']));
+        expect(values['username'], 'synthetic');
+        Future<Object?> next(int id) async {
+          await menu(id, username: false);
+          return invoke('find', {
+            'id': id,
+            'revision': 1,
+            'loginKey': loginKey,
+            'login': values['login']! as String,
+            'account': values['account']! as String,
+          });
+        }
+
+        expect((await next(2) as Map<Object?, Object?>)['rows'], isNotEmpty);
+        entry.setString(
+          KdbxKeyCommon.URL,
+          PlainValue('https://changed.example'),
+        );
+        await tester.pump();
+        expect(await next(3), {'rows': <Object>[]});
+        entry.setString(KdbxKeyCommon.URL, PlainValue(link));
+        entry.setString(KdbxKeyCommon.USER_NAME, PlainValue('different'));
+        await tester.pump();
+        expect(await next(4), {'rows': <Object>[]});
+      },
+    );
 
     testWidgets('an old row finds its login again, with its new password', (
       tester,
@@ -2098,6 +2145,73 @@ void main() {
       'username': 'synthetic',
       'password': 'dummy',
     });
+  });
+
+  testWidgets('a username alone cannot start a password continuation', (
+    tester,
+  ) async {
+    final entry = add('Account', 'https://login.example.com');
+    entry.setString(KdbxKeyCommon.PASSWORD, PlainValue(''));
+    const first = AndroidFillFields.usernameOnly;
+    expect(AndroidAutofillRequest.canSuggest(entry, first), isFalse);
+    expect(AndroidAutofillRequest.valuesFor(entry, first), isNull);
+  });
+
+  testWidgets('unlock on the first screen sends no password', (tester) async {
+    request(popupUsername: true, usernameOnly: true);
+    final entry = add('Account', 'https://login.example.com');
+    await picker(tester);
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(sent.single.arguments, {
+      'username': 'synthetic',
+      'login': autofillLoginHash(entry, loginKey),
+      'account': AndroidAutofillRequest.accountHash(
+        entry,
+        loginKey,
+        'synthetic',
+      ),
+    });
+  });
+
+  testWidgets(
+    'a linked second screen resumes after unlock without a username',
+    (
+      tester,
+    ) async {
+      final entry = add('Account', 'https://different.example.org');
+      request(
+        popupUsername: false,
+        tapped: entry,
+        old: false,
+        account: AndroidAutofillRequest.accountHash(
+          entry,
+          loginKey,
+          'synthetic',
+        ),
+      );
+      await picker(tester);
+      expect(sent.single.arguments, {
+        'password': 'dummy',
+        'continuation': true,
+      });
+    },
+  );
+
+  testWidgets('a changed destination cancels continuation after unlock', (
+    tester,
+  ) async {
+    final entry = add('Account', 'https://login.example.com');
+    final account = AndroidAutofillRequest.accountHash(
+      entry,
+      loginKey,
+      'synthetic',
+    );
+    request(popupUsername: false, tapped: entry, old: false, account: account);
+    entry.setString(KdbxKeyCommon.URL, PlainValue('https://changed.example'));
+    await picker(tester);
+    expect(sent, isEmpty);
+    expect(find.text('Account'), findsOneWidget);
   });
 
   testWidgets('an old suggestion asks for its login after unlock', (

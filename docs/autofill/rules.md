@@ -44,6 +44,18 @@ Android's `SavePlanTest` and the browser's `check_fields.mjs` both read
 [the same masked field names](../../authpass/android/app/src/test/resources/autofill-password-fields.txt).
 Add new examples there and run both tests when changing this rule.
 
+### Username first
+
+On [Android 12 and later](android-save-plan.md#7-separate-screens), the
+first step fills only a username. Continuing with the same account takes
+another tap. Saving can combine the two screens when Android supplies both
+requests and AuthPass verifies the same attempt.
+
+The Chrome and Firefox extensions share the field detector. Each page
+requires a separate selection. Neither extension carries a chosen account
+or a typed username to the password page. Chrome's typed-login save needs
+both fields together for a new login. Firefox does not capture typed logins.
+
 ## code-fields
 
 **Only fill the current one-time code after the person chooses a login.**
