@@ -1771,6 +1771,10 @@
   "@autofillSearchRefine": {
     "description": "Android autofill search has more results than can be displayed or some cannot be distinguished safely."
   },
+  "autofillContinueLogin": "Continue with the same login",
+  "@autofillContinueLogin": {
+    "description": "Android AutoFill suggestion on the password screen after filling a username on the previous screen. The account name stays private."
+  },
   "autofillConfirmTitle": "Share this login?",
   "@autofillConfirmTitle": {
     "description": "Android autofill confirmation after selecting a credential whose destination could not be verified."

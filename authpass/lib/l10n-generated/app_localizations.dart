@@ -2959,6 +2959,12 @@ abstract class AppLocalizations {
   /// **'Refine your search to narrow the results.'**
   String get autofillSearchRefine;
 
+  /// Android AutoFill suggestion on the password screen after filling a username on the previous screen. The account name stays private.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with the same login'**
+  String get autofillContinueLogin;
+
   /// Android autofill confirmation after selecting a credential whose destination could not be verified.
   ///
   /// In en, this message translates to:

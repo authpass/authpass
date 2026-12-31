@@ -15,6 +15,7 @@ import android.service.autofill.FillRequest
 import android.service.autofill.FillResponse
 import android.service.autofill.InlinePresentation
 import android.service.autofill.SaveCallback
+import android.service.autofill.SaveInfo
 import android.service.autofill.SaveRequest
 import android.util.Log
 import android.view.View
@@ -100,16 +101,32 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
         val plan = runCatching { popupPlan(structure, context.focusedId, form) }.getOrNull()
         // The compatibility mode hides passwords, so there is nothing to save.
         val canSave = app.offerSave && request.flags and FillRequest.FLAG_COMPATIBILITY_MODE_REQUEST == 0
-        val saving = if (canSave) runCatching {
-            // Without an answer, Android forgets what was typed into an earlier form.
-            form?.savePlan() ?: savePlan(request.fillContexts, SaveState.of(request.clientState))
-        }.getOrNull() else null
+        val contexts = request.fillContexts
+        val next = plan?.let { app.split.begin(it, contexts, canSave) }
+        val delay = plan?.username?.takeIf { canSave && plan.password == null }
+        val ask = canSave && delay == null && plan?.httpAuth != true
+        val incoming = if (ask) SaveState.of(request.clientState) else null
+        val current = if (ask) runCatching { form?.savePlan() }.getOrNull() else null
+        // A later field can replace the last response. Preserve the earlier
+        // form's hint as well, then verify both requests again at save time.
+        val saving = current ?: incoming?.let { runCatching { savePlan(contexts, it) }.getOrNull() }
+        val earlier = when {
+            saving == null -> null
+            current == null -> incoming
+            plan != null -> app.split.earlier(plan, contexts)
+            else -> null
+        }
         // Android only knows the last answer, so each one has to ask for it.
         fun FillResponse.Builder.finish(): FillResponse {
-            saving?.let { it.addTo(this) }
+            if (delay != null) {
+                setSaveInfo(SaveInfo.Builder(SaveInfo.SAVE_DATA_TYPE_USERNAME, arrayOf(delay))
+                    .setFlags(SaveInfo.FLAG_DELAY_SAVE).build())
+                setClientState(SaveState(earlierUsername = delay).toBundle())
+            }
+            saving?.addTo(this, earlier)
             return build()
         }
-        fun nothingToFill() = saving?.let { FillResponse.Builder().finish() }
+        fun nothingToFill() = if (saving != null || delay != null) FillResponse.Builder().finish() else null
         if (plan == null) {
             Log.i(TAG, if (saving == null) "unsupported" else "only saving")
             return callback.onSuccess(nothingToFill())
@@ -129,7 +146,7 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
                 runCatching {
                     val labels = (data["labels"] as List<*>).map { it as String }
                     require(labels.size <= 2 && (app.previews || labels.isEmpty()))
-                    val menu = Menu(id, plan, data, labels)
+                    val menu = Menu(id, plan, data, labels, next)
                     val logins = menu.logins
                     val result = offer(menu, keyboard).finish()
                     if (elapsed() < budget && !signal.isCanceled) {
@@ -140,7 +157,7 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
                 }.getOrNull()
             } else null
             val fallback = if (response == null && !signal.isCanceled) {
-                app.offerUnlock(id, plan)?.let { offer ->
+                app.offerUnlock(id, plan, next = next)?.let { offer ->
                     app.shownRows.add(plan, mapOf(offer.token to null), SystemClock.elapsedRealtime())
                     val row = unlockRow()
                     FillResponse.Builder().addDataset(
@@ -186,7 +203,7 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
         val remaining = budget - elapsed()
         if (remaining <= 0) return complete(null)
         app.handler.postDelayed({ complete(null) }, remaining)
-        app.matches(id, plan, app.previews, ::complete)
+        app.matches(id, plan, app.previews && next == null, ::complete)
     }
 
     /** No exception may leave this, or the process ends and the login with it. */

@@ -1754,6 +1754,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'Refine your search to narrow the results.';
 
   @override
+  String get autofillContinueLogin => 'Continue with the same login';
+
+  @override
   String get autofillConfirmTitle => 'Share this login?';
 
   @override
