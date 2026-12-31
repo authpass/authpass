@@ -23,7 +23,8 @@ notes for Android and Windows short:
 * CSV import and export. Thanks to 01000001x01001110x01010011x01001000.
 * Fix some one-time codes and freezes.
 * [ios, linux, macos] Says if a vault needs too much memory.
-* [android] AutoFill can save logins and always allow one.
+* [android] AutoFill saves logins and fills TOTP codes.
+* [ios, macos] AutoFill also fills one-time codes (TOTP), from iOS 18 and macOS 15.
 * [linux] Usage statistics include the name of your Linux distribution and desktop. You can turn them off in the settings.
 * [linux] Fix the Snap, which didn't start. It is only for Intel and AMD processors.
 * [linux] Fix opening attachments in the Snap.

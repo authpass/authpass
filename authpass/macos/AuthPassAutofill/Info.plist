@@ -30,6 +30,9 @@
 		<dict>
 			<key>ASCredentialProviderExtensionCapabilities</key>
 			<dict>
+				<!-- From macOS 15. -->
+				<key>ProvidesOneTimeCodes</key>
+				<true/>
 				<key>ProvidesPasskeys</key>
 				<true/>
 				<key>ProvidesPasswords</key>

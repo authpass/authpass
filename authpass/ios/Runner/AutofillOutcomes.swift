@@ -7,6 +7,7 @@ struct AutofillOutcomes {
   enum Outcome: String, CaseIterable {
     case submitted, cancelled, unavailable, noMatch, failed
     case password = "passwordFill.submitted"
+    case code = "codeFill.submitted"
     case assertion = "passkeySign.submitted"
     case registration = "passkeyCreate.submitted"
     case registrationCancelled = "passkeyCreate.cancelled"
@@ -105,7 +106,7 @@ struct AutofillOutcomes {
       }
       increment(outcome)
       // Keep the historical handoff total alongside its breakdown.
-      if outcome == .password || outcome == .assertion {
+      if outcome == .password || outcome == .code || outcome == .assertion {
         increment(.submitted)
       }
     }

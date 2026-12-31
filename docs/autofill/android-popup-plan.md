@@ -398,6 +398,39 @@ without a conflicting prediction. Explicit competing hints take precedence,
 but `on` and `off` are not hints.
 The same scope and field IDs must pass again on selection.
 
+### One-time codes (TOTP)
+
+A form can have a plan for a login and another one for a code (`codePlan`). The
+focused field decides which one gets the rows, and no answer contains both. The
+website and the browser are checked in the same way as for a login. The
+[rule for code fields](rules.md#code-fields) says which fields count.
+
+- Any entry with a token that AuthPass can fill is offered, even without a password.
+- The code is made after the tap, and after the question if there is one.
+- The question never offers to allow a login or to add a website to it.
+- Flutter and React Native mark every field for a code as `smsOTPCode`. So the
+  rows also appear at a field for a text message, where they don't help.
+
+Checked on 2026-12-31 with debug builds (787a9edeb, for Chrome f9614fb92), a test app
+and synthetic logins on the Galaxy A54 with Android 17. In Chrome, AutoFill with
+another service was on:
+
+| Check | Observed result |
+| --- | --- |
+| App with a field `2faAppOTPCode`, open vault | The login saved for the app and Search. After the question, the field had the right code. |
+| Same field, AuthPass closed | Unlock, then only the matching login. After the question, the right code. |
+| Search | Listed the logins with a code and left out the one without. |
+| Field with the id `cvv_security_code`, six boxes, field masked as a PIN | No offer (`unsupported`). |
+| Chrome 159, page with only a code field | The login saved for exactly this website and Search. The login filled the right code without a question. |
+| Chrome, login of another website through Search | After the question, which showed both websites, the right code. |
+| Chrome, code field in a form of its own next to a login form | The code at the code field, username and password at the login. |
+| Chrome, field with the name `cvv2_verification_code` | No offer (`unsupported`). |
+| Firefox 162.0.2, page with only a code field | No request. With few exceptions, Firefox only reports forms with a password field, see [its source](https://github.com/mozilla-firefox/firefox/blob/main/mobile/shared/actors/GeckoViewAutoFillChild.sys.mjs). |
+| Firefox, code field in a form of its own next to a login form | A request at the login, none at the code. |
+| Samsung Internet 31 | No request, as for logins. |
+
+Not checked: Brave and Edge, and a login that was set to "Always allow".
+
 ### Login forms without autocomplete
 
 Many login pages, such as this

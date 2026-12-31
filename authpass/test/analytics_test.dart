@@ -430,6 +430,7 @@ void main() {
           'passkeySign.submitted': 3,
           'passkeyCreate.cancelled': 1,
           'passwordFill.submitted': 5,
+          'codeFill.submitted': 4,
           'chromeFill.submitted': 3,
           'passkeyCreate.private': 2,
           'passkeySign.failed': 256,
@@ -450,6 +451,7 @@ void main() {
           ('passkeySign', 'submitted', '3'),
           ('passkeyCreate', 'cancelled', '1'),
           ('passwordFill', 'submitted', '5'),
+          ('codeFill', 'submitted', '4'),
           ('chromeCode', 'submitted', '1'),
         ]),
       );

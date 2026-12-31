@@ -28,7 +28,7 @@ flutter=${FLUTTER_ROOT:+$FLUTTER_ROOT/bin/}flutter
 mkdir -p "$output/src"
 rsync -a --delete --exclude .dart_tool --exclude build --exclude .ios \
   --exclude .android "$root/autofill_module" "$root/autofill_shared" \
-  "$root/authpass_passkey" "$output/src/"
+  "$root/authpass_passkey" "$root/authpass_totp" "$output/src/"
 cd "$output/src/autofill_module"
 
 "$flutter" pub get --enforce-lockfile || {

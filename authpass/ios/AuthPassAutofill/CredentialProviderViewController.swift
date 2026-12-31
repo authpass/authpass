@@ -26,6 +26,14 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
     showPicker(for: serviceIdentifiers)
   }
 
+  /// The list for a field which asks for a one-time code (TOTP).
+  @available(iOS 18.0, *)
+  override func prepareOneTimeCodeCredentialList(
+    for serviceIdentifiers: [ASCredentialServiceIdentifier]
+  ) {
+    showPicker(for: serviceIdentifiers, code: codeQuery(suggestion: nil))
+  }
+
   /// The list for a website or app which also accepts a passkey.
   override func prepareCredentialList(
     for serviceIdentifiers: [ASCredentialServiceIdentifier],
@@ -51,6 +59,12 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
   /// tapping their own credential.
   override func prepareInterfaceToProvideCredential(for credentialRequest: ASCredentialRequest) {
     let site = credentialRequest.credentialIdentity.serviceIdentifier
+    if #available(iOS 18.0, *), credentialRequest.type == .oneTimeCode {
+      // Exactly the code the user tapped. Without its id, the list.
+      let identity = credentialRequest.credentialIdentity as? ASOneTimeCodeCredentialIdentity
+      let entry = PasskeyQuery.Entry(recordIdentifier: identity?.recordIdentifier)
+      return showPicker(for: [site], code: codeQuery(suggestion: entry))
+    }
     switch credentialRequest.type {
     case .password:
       showPicker(for: [site])
@@ -66,13 +80,22 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
           site: identity.relyingPartyIdentifier, clientDataHash: request.clientDataHash,
           allowed: [identity.credentialID], suggestion: entry))
     default:
-      // One-time codes, and whatever later versions of iOS add.
+      // Whatever later versions of iOS add.
       cancel(.failed)
     }
   }
 
+  @available(iOS 18.0, *)
+  private func codeQuery(suggestion: PasskeyQuery.Entry?) -> CodeQuery {
+    CodeQuery(suggestion: suggestion) { [weak self] code in
+      self?.extensionContext.completeOneTimeCodeRequest(
+        using: ASOneTimeCodeCredential(code: code))
+    }
+  }
+
   private func showPicker(
-    for serviceIdentifiers: [ASCredentialServiceIdentifier], passkey: PasskeyQuery? = nil
+    for serviceIdentifiers: [ASCredentialServiceIdentifier], passkey: PasskeyQuery? = nil,
+    code: CodeQuery? = nil
   ) {
     let attempt = AutofillOutcomes.Attempt()
     let list = CredentialListViewController(
@@ -80,6 +103,7 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
       engine: engine,
       serviceIdentifiers: serviceIdentifiers,
       passkey: passkey,
+      code: code,
       onPick: { [weak self] credential in
         guard let self else { return }
         self.extensionContext.completeRequest(withSelectedCredential: credential)

@@ -4,9 +4,11 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/utils/format_utils.dart';
+import 'package:authpass_totp/fillable_code.dart';
 import 'package:autofill_service/autofill_service.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:autofill_shared/human_autofill_matcher.dart';
+import 'package:clock/clock.dart';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -18,6 +20,28 @@ import 'package:string_literal_finder_annotations/string_literal_finder_annotati
 /// A submission indicates a handoff to Android. The destination does not
 /// tell AuthPass whether the login succeeded.
 enum AutofillOutcome { submitted, cancelled, unavailable, failed }
+
+/// What the form which is asking can take. Never more than one of them.
+enum AndroidFillFields {
+  login,
+  passwordOnly,
+
+  /// The current one-time code (TOTP).
+  code;
+
+  @NonNls
+  static AndroidFillFields of(Map<Object?, Object?> plan) =>
+      switch ((plan['code'], plan['username'])) {
+        (true, _) => code,
+        (_, true) => login,
+        _ => passwordOnly,
+      };
+
+  /// Null for the legacy plugin, which has no plan.
+  @NonNls
+  static AndroidFillFields? fromMetadata(Map<Object?, Object?> data) =>
+      data['popupPicker'] == true ? of(data) : null;
+}
 
 /// Recognizes the login of an old suggestion, without the native side knowing
 /// which one it is. The key is new for each process, so the hash is useless
@@ -41,6 +65,7 @@ class _AppPermission {
     : offered = data['offered'] == true, // NON-NLS
       _key = data['key'] as Uint8List, // NON-NLS
       _allowed = {...(data[nonNls('allowed')] as List).cast<String>()},
+      _unasked = {...(data[nonNls('unasked')] as List).cast<String>()},
       changed = data['changed'] == true; // NON-NLS
 
   /// Whether Android tells enough about the app to recognize it again.
@@ -50,6 +75,10 @@ class _AppPermission {
   final bool changed;
   final Uint8List _key;
   final Set<String> _allowed;
+
+  /// Those of [_allowed] which need no question. For a one-time code, somebody
+  /// must have allowed the login a while ago.
+  final Set<String> _unasked;
   late final Set<String> _starts = {
     for (final hash in _allowed) ...{hash.split(':').first},
   };
@@ -77,6 +106,9 @@ class _AppPermission {
   /// differently, which are nearly all.
   bool allows(KdbxEntry entry) =>
       _starts.contains(_start(entry)) && _allowed.contains(hash(entry));
+
+  bool allowsUnasked(KdbxEntry entry) =>
+      allows(entry) && _unasked.contains(hash(entry));
 }
 
 /// One private AutofillActivity owns both this request and the result channel.
@@ -87,7 +119,7 @@ class AndroidAutofillRequest {
     this._browser,
     this._webTargetsCovered,
     this._claims,
-    this.popupNeedsUsername,
+    this.popupFields,
     this._old,
     this._login,
     this._loginKey,
@@ -109,7 +141,7 @@ class AndroidAutofillRequest {
         );
         return _claim(domain);
       }).toList(),
-      data['popupPicker'] == true ? data['username'] as bool : null, // NON-NLS
+      AndroidFillFields.fromMetadata(data),
       data['old'] == true, // NON-NLS
       data['login'] as String?, // NON-NLS
       data['loginKey'] as Uint8List?, // NON-NLS
@@ -136,7 +168,7 @@ class AndroidAutofillRequest {
   final bool _webTargetsCovered;
   final List<String?> _claims;
   // Null selects the legacy plugin. Only the private picker supplies a plan.
-  final bool? popupNeedsUsername;
+  final AndroidFillFields? popupFields;
   // Somebody tapped an old suggestion before the vault was open. The app with
   // the form could have sent that tap by itself, so every login needs a question.
   final bool _old;
@@ -293,6 +325,10 @@ class AndroidAutofillRequest {
   bool isAllowed(KdbxEntry entry) =>
       nativeLink != null && (_permission?.allows(entry) ?? false);
 
+  /// Whether to fill [entry] in this app without a question.
+  bool isUnasked(KdbxEntry entry) =>
+      nativeLink != null && (_permission?.allowsUnasked(entry) ?? false);
+
   /// Whether [entry] is saved for exactly the website which is asking.
   bool isVerified(KdbxEntry entry) =>
       _httpsSite != null && savedDestinations(entry).contains(_httpsSite);
@@ -306,6 +342,14 @@ class AndroidAutofillRequest {
   List<String>? addresses(KdbxEntry entry) => _httpsSite == null
       ? null
       : entry.autofillUrls.map(_destination).whereType<String>().toList();
+
+  /// Says what an app or website gets if nobody can verify it.
+  static String warningFor(AppLocalizations loc, AndroidFillFields fields) =>
+      switch (fields) {
+        AndroidFillFields.login => loc.autofillWarning,
+        AndroidFillFields.passwordOnly => loc.autofillPasswordOnlyWarning,
+        AndroidFillFields.code => loc.autofillCodeWarning,
+      };
 
   /// The text for the checkbox, and what it does.
   (String, String) alwaysTexts(AppLocalizations loc) =>
@@ -381,7 +425,7 @@ class AndroidAutofillRequest {
     (final login?, final key?) => findLogin(
       eligibleVaults(bloc)
           .expand((file) => file.body.rootGroup.getAllEntries())
-          .where((e) => canSuggest(e, username: popupNeedsUsername ?? true)),
+          .where((e) => canSuggest(e, popupFields ?? AndroidFillFields.login)),
       login,
       key,
     ),
@@ -433,11 +477,43 @@ class AndroidAutofillRequest {
       .map((opened) => opened.kdbxFile)
       .where((file) => file.duplicateUuidsOnOpen.isEmpty);
 
-  static bool canSuggest(KdbxEntry entry, {required bool username}) =>
+  /// A one-time code needs neither a password nor a username.
+  static bool canSuggest(KdbxEntry entry, AndroidFillFields fields) =>
       !entry.isRemovedByMerge &&
       !entry.isInRecycleBin() &&
-      _present(entry.getString(KdbxKeyCommon.PASSWORD)) &&
-      (!username || _present(entry.getString(KdbxKeyCommon.USER_NAME)));
+      switch (fields) {
+        AndroidFillFields.code => fillableToken(entry) != null,
+        AndroidFillFields.passwordOnly => _present(
+          entry.getString(KdbxKeyCommon.PASSWORD),
+        ),
+        AndroidFillFields.login =>
+          _present(entry.getString(KdbxKeyCommon.PASSWORD)) &&
+              _present(entry.getString(KdbxKeyCommon.USER_NAME)),
+      };
+
+  /// What the native side fills into [fields]. Null if [entry] lacks any of it.
+  // AutoFill rule: code-fields (docs/autofill/rules.md)
+  @NonNls
+  static Map<String, String>? valuesFor(
+    KdbxEntry entry,
+    AndroidFillFields fields,
+  ) {
+    if (fields == AndroidFillFields.code) {
+      final code = codeForFill(entry, clock.now());
+      return code == null ? null : {'code': code};
+    }
+    final password = entry.getString(KdbxKeyCommon.PASSWORD)?.getText();
+    if (password == null || password.isEmpty) {
+      return null;
+    }
+    if (fields == AndroidFillFields.passwordOnly) {
+      return {'password': password};
+    }
+    final username = entry.getString(KdbxKeyCommon.USER_NAME)?.getText();
+    return username == null || username.isEmpty
+        ? null
+        : {'username': username, 'password': password};
+  }
 
   static bool _present(StringValue? value) => switch (value) {
     ProtectedValue() => value.valueLength > 0,
@@ -468,7 +544,7 @@ class AndroidAutofillRequest {
     CommonFields fields,
     ValueChanged<AutofillOutcome> onOutcome,
   ) async {
-    final username = popupNeedsUsername;
+    final wanted = popupFields;
     if (_busyOrSent || !_live(context, entry)) {
       return false;
     }
@@ -478,7 +554,7 @@ class AndroidAutofillRequest {
     try {
       final urls = entry.autofillUrls.toList();
       final modified = entry.times.lastModificationTime.get();
-      final allowed = isAllowed(entry);
+      final allowed = isUnasked(entry);
       final certain = allowed || isVerified(entry);
       final ask = _old || !certain;
       var always = false;
@@ -504,17 +580,14 @@ class AndroidAutofillRequest {
           modified != entry.times.lastModificationTime.get()) {
         return false;
       }
-      if (username != null) {
-        final password = fields.password.stringValue(entry);
-        final user = username ? fields.userName.stringValue(entry) : null;
-        if (password == null ||
-            password.isEmpty ||
-            (username && (user == null || user.isEmpty))) {
+      if (wanted != null) {
+        // Only now, as somebody can take a while to answer the question.
+        final filled = valuesFor(entry, wanted);
+        if (filled == null) {
           return false;
         }
         final values = <String, String>{
-          if (user != null) ...{'username': user}, // NON-NLS
-          'password': password, // NON-NLS
+          ...filled,
           if (allowed && !ask) ...{'allowed': permit(entry)!}, // NON-NLS
           if (always) ...{'always': permit(entry)!}, // NON-NLS
         };
@@ -552,14 +625,14 @@ class AndroidAutofillRequest {
     final title = entry.label;
     final destinations = savedDestinations(entry);
     final permission = nativeLink == null ? null : _permission;
+    final forCode = popupFields == AndroidFillFields.code;
     final offered =
         !certain && (permission?.offered ?? false) && permit(entry) != null;
     final (alwaysLabel, alwaysHint) = alwaysTexts(loc);
     final warning = switch (permission) {
       _ when certain => loc.autofillOldWarning,
       _AppPermission(changed: true) => loc.autofillChangedWarning,
-      _ when popupNeedsUsername == false => loc.autofillPasswordOnlyWarning,
-      _ => loc.autofillWarning,
+      _ => warningFor(loc, popupFields ?? AndroidFillFields.login),
     };
     var always = false;
     final claims = _claims.map((claim) => claim ?? loc.autofillUnknown).toSet();
@@ -568,7 +641,9 @@ class AndroidAutofillRequest {
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
           scrollable: true,
-          title: Text(loc.autofillConfirmTitle),
+          title: Text(
+            forCode ? loc.autofillConfirmCodeTitle : loc.autofillConfirmTitle,
+          ),
           content: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
