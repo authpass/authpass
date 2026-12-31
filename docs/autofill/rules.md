@@ -27,9 +27,18 @@ Saving is stricter: a field called "passcode" gets filled, but never saved.
 
 | Platform | State |
 | --- | --- |
-| Android | Follows it, in `PopupPlan.kt`. |
+| Android | Follows it in `PopupPlan.kt`. On Android 12 and later, Chrome's native HTTP authentication prompt can also offer a login under the conditions below. |
 | iPhone, Mac | Nothing to do. The system finds the fields and only asks for a login. |
 | Chrome, Edge, Brave | From extension 0.9.0, `fields.js` checks markers, names, IDs, labels, placeholders and card fields before filling or saving. |
+
+Chrome's [HTTP authentication prompt](https://github.com/chromium/chromium/blob/main/components/browser_ui/http_auth/android/java/src/org/chromium/components/browser_ui/http_auth/LoginPrompt.java)
+has two native text fields. Android may add a `passwordAuto` hint. Accept only
+the signed Chrome app and its specific username and password fields in the
+same dialog window. Both fields must report the same HTTPS site directly.
+Never infer the site from the tab behind the dialog or from the dialog text.
+Use a separate unlock activity for this prompt so Chrome stays started and
+keeps the dialog open while the user unlocks the vault.
+This only offers filling. The browser extension handles HTML forms separately.
 
 Android's `SavePlanTest` and the browser's `check_fields.mjs` both read
 [the same masked field names](../../authpass/android/app/src/test/resources/autofill-password-fields.txt).

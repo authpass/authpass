@@ -16,6 +16,7 @@ internal data class PopupPlan(
     val username: AutofillId?,
     val password: AutofillId?,
     val code: AutofillId? = null,
+    val httpAuth: Boolean = false,
 ) {
     val fields get() = listOfNotNull(username, password, code)
 
@@ -420,7 +421,8 @@ private val codeFieldParts = listOf("onetime") + listOf(
 ).map { it + "code" }
 private val codeTypes = setOf(null, "", "text", "tel", "number")
 // "Card security code" is the number on the back of a card. The browser has the same names.
-private val cardCodeParts = listOf("creditcard", "cardverification", "cardsecurity")
+private val cardCodeParts = listOf("cardnumber", "creditcard", "cardverification", "cardsecurity")
+private val cardCodeWords = cardWords + cardWords.map { it + "2" }
 
 /** Whether a field says that it is for a one-time code. A short field for numbers
  * isn't enough. [names] never include the label, because without a real one,
@@ -428,7 +430,8 @@ private val cardCodeParts = listOf("creditcard", "cardverification", "cardsecuri
  * AutoFill rule: code-fields (docs/autofill/rules.md) */
 internal fun isForACode(field: WebField, purposes: Set<String>, names: List<String>): Boolean {
     if (field.type !in codeTypes || field.isForACard()) return false
-    if (names.any { mentions(it, emptySet(), cardCodeParts) }) return false
+    // For an app, only these have the id of the field.
+    if (names.any { mentions(it, cardCodeWords, cardCodeParts) }) return false
     val stated = purposes.filterNot { it in noPurpose || it.startsWith("section-") }
     if (stated.isNotEmpty()) return codeHints.containsAll(stated)
     return names.any { mentions(it, codeWords + "tan", codeFieldParts) }
@@ -486,7 +489,7 @@ internal fun Context.codePlan(structure: AssistStructure): PopupPlan? {
 /** The plans for a login and for a code. A page can have both, and each is only
  * offered at its own fields. */
 internal fun Context.popupPlans(structure: AssistStructure, form: PopupForm? = popupForm(structure)) = listOfNotNull(
-    runCatching { form?.fillPlan() }.getOrNull(),
+    runCatching { form?.fillPlan() ?: chromeHttpAuth(structure) }.getOrNull(),
     runCatching { codePlan(structure) }.getOrNull(),
 )
 
@@ -497,4 +500,43 @@ internal fun Context.popupPlan(
     form: PopupForm? = popupForm(structure),
 ): PopupPlan? = popupPlans(structure, form).let { plans ->
     plans.firstOrNull { focused != null && focused == it.code } ?: plans.firstOrNull()
+}
+
+/**
+ * Chrome's LoginPrompt has two native EditTexts. AlertDialogEditText puts the
+ * challenger's URL on each one. The tab behind the dialog may be a separate
+ * window. Never take a field or an address from it. Only offer filling here.
+ * AutoFill rule: password-fields (docs/autofill/rules.md)
+ */
+private fun Context.chromeHttpAuth(structure: AssistStructure): PopupPlan? {
+    val activity = structure.activityComponent ?: return null
+    val chrome = "com.android.chrome"
+    if (activity.packageName != chrome || structure.windowNodeCount !in 1..2) return null
+    val dialog = structure.windowNodeCount - 1
+    val fields = mutableListOf<AssistStructure.ViewNode>()
+    fun check(node: AssistStructure.ViewNode, inDialog: Boolean): Boolean {
+        if (node.htmlInfo != null || node.className == "android.webkit.WebView") return false
+        if (node.autofillType == View.AUTOFILL_TYPE_TEXT) {
+            if (!inDialog || fields.size == 2 || !node.isEnabled || node.visibility != View.VISIBLE) return false
+            if (node.className != "android.widget.EditText" || node.idPackage != chrome) return false
+            fields.add(node)
+        } else if (node.webDomain != null) return false
+        return (0 until node.childCount).all { check(node.getChildAt(it), inDialog) }
+    }
+    for (index in 0..dialog) {
+        if (!check(structure.getWindowNodeAt(index).rootViewNode, index == dialog)) return null
+    }
+    if (fields.size != 2) return null
+    val (user, secret) = fields
+    if (user.idEntry != "username" || secret.idEntry != "password") return null
+    if (user.inputType != (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) ||
+        secret.inputType != (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)) return null
+    // Android 17 adds passwordAuto even though Chrome sets no hints.
+    if (user.hints().isNotEmpty() || secret.hints().any { it != "passwordauto" }) return null
+    val domain = user.webDomain?.takeIf { it.isNotBlank() } ?: return null
+    if (secret.webDomain != domain || user.webScheme != "https" || secret.webScheme != "https") return null
+    val username = user.autofillId ?: return null
+    val password = secret.autofillId ?: return null
+    if (username == password || !BrowserSignatures.trusted(this, chrome)) return null
+    return PopupPlan(activity, WebDomain("https", domain), username, password, httpAuth = true)
 }
