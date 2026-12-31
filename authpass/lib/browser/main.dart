@@ -8,6 +8,7 @@ import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
+import 'package:authpass_totp/fillable_code.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
@@ -18,7 +19,6 @@ import 'package:simple_json_persistence/simple_json_persistence.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 import 'package:uuid/uuid.dart';
 
-import 'codes.dart';
 import 'desktop_browser.dart';
 import 'frame.dart';
 import 'group.dart';

@@ -559,6 +559,7 @@ class Analytics {
       if (collect != null) {
         for (final action in const [
           IntegrationAction.passwordFill,
+          IntegrationAction.codeFill,
           IntegrationAction.passkeySign,
           IntegrationAction.passkeyCreate,
         ]) {
@@ -882,6 +883,7 @@ enum UsageSetting {
 
 enum IntegrationAction {
   passwordFill,
+  codeFill,
   passkeySign,
   passkeyCreate,
   chromeFill,

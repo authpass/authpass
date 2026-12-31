@@ -951,6 +951,14 @@ class AppLocalizationsPa extends AppLocalizations {
   String get macAutofillWindowPasswords => 'Passwords';
 
   @override
+  String macAutofillWindowCodesFor(String site) {
+    return 'One-time codes for $site';
+  }
+
+  @override
+  String get macAutofillWindowCodes => 'One-time codes (TOTP)';
+
+  @override
   String macAutofillWindowSignInTo(String site) {
     return 'Sign in to $site';
   }
@@ -976,6 +984,11 @@ class AppLocalizationsPa extends AppLocalizations {
   @override
   String macAutofillWindowOtherSite(String entry, String site) {
     return '“$entry” is not saved for $site. Only continue if you trust it with this password.';
+  }
+
+  @override
+  String macAutofillWindowOtherSiteCode(String entry, String site) {
+    return '“$entry” is not saved for $site. Only continue if you trust it with this one-time code (TOTP).';
   }
 
   @override
@@ -1010,6 +1023,10 @@ class AppLocalizationsPa extends AppLocalizations {
 
   @override
   String get macAutofillWindowTouchIdReason => 'fill a password';
+
+  @override
+  String get macAutofillWindowTouchIdCodeReason =>
+      'fill a one-time code (TOTP)';
 
   @override
   String get macAutofillWindowTouchIdSignInReason => 'sign in with a passkey';
@@ -1276,6 +1293,9 @@ class AppLocalizationsPa extends AppLocalizations {
   String get iosAutofillWindowPasswords => 'Passwords';
 
   @override
+  String get iosAutofillWindowCodes => 'One-time codes (TOTP)';
+
+  @override
   String get iosAutofillWindowUntitled => 'Untitled';
 
   @override
@@ -1292,6 +1312,10 @@ class AppLocalizationsPa extends AppLocalizations {
       'You have no login for this website or app.';
 
   @override
+  String get iosAutofillWindowNoCodeMatch =>
+      'You have no one-time code (TOTP) for this website or app.';
+
+  @override
   String iosAutofillWindowFaceIdSignInReason(String site) {
     return 'Sign in to $site';
   }
@@ -1299,6 +1323,10 @@ class AppLocalizationsPa extends AppLocalizations {
   @override
   String get iosAutofillWindowFaceIdFillReason =>
       'Unlock AuthPass to fill a password';
+
+  @override
+  String get iosAutofillWindowFaceIdCodeReason =>
+      'Unlock AuthPass to fill a one-time code (TOTP)';
 
   @override
   String get iosAutofillWindowNoVaults =>
@@ -1347,6 +1375,10 @@ class AppLocalizationsPa extends AppLocalizations {
   @override
   String get iosAutofillWindowPasskeyNotFound =>
       'This passkey is not in your vaults any more. Open AuthPass to update the suggestions.';
+
+  @override
+  String get iosAutofillWindowCodeNotFound =>
+      'This one-time code (TOTP) is not in your vaults any more. Open AuthPass to update the suggestions.';
 
   @override
   String get iosAutofillWindowSetupReadyTitle => 'Your vaults are ready';
@@ -1722,6 +1754,13 @@ class AppLocalizationsPa extends AppLocalizations {
   @override
   String get autofillPasswordOnlyWarning =>
       'AuthPass can’t verify this match. Only share your password if you trust this app.';
+
+  @override
+  String get autofillConfirmCodeTitle => 'Share this one-time code (TOTP)?';
+
+  @override
+  String get autofillCodeWarning =>
+      'AuthPass can’t verify this match. Only share your one-time code (TOTP) if you trust this app.';
 
   @override
   String get autofillOldWarning =>

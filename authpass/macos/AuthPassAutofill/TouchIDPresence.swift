@@ -34,6 +34,7 @@ final class TouchIDPresence: PresenceCheck {
     let text =
       switch reason {
       case .fillPassword: autofillText("TouchIdReason")
+      case .fillCode: autofillText("TouchIdCodeReason")
       case .signIn: autofillText("TouchIdSignInReason")
       case .createPasskey: autofillText("TouchIdCreateReason")
       }

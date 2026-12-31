@@ -110,7 +110,7 @@ reminder, since one without the other looks like a broken feature.
 
 Then a login form in Safari offers entries from that database.
 
-**In the simulator**, two things cost time before they were understood:
+**In the simulator**, some things cost time before they were understood:
 
 - Reinstalling the app can switch the credential provider back off in Settings,
   and `ASCredentialIdentityStore` then rejects every write with
@@ -118,6 +118,10 @@ Then a login form in Safari offers entries from that database.
   Settings switch before believing a publish failure.
 - The switches in Settings ignore synthesized taps. They need a slow drag that
   starts on the knob and holds ~500 ms before moving.
+- The simulator of iOS 27.3 (24C64) has no `CredentialProviderExtensionHelper`.
+  Every write to `ASCredentialIdentityStore` fails with `error 0`, AuthPass
+  counts as switched off, and Safari only offers Apple's own passwords. Filling
+  needs a real iPhone there. Tried on 2026-12-30.
 
 ### The quick-unlock migration is not needed
 

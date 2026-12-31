@@ -10,7 +10,11 @@ import android.content.pm.PackageManager
 import android.content.pm.Signature
 import android.content.pm.SigningInfo
 import android.os.SystemClock
+import android.service.autofill.Dataset
 import android.view.View
+import android.view.autofill.AutofillId
+import android.view.autofill.AutofillManager
+import android.view.autofill.AutofillValue
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.TextView
@@ -34,6 +38,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowApplicationPackageManager
+import org.robolectric.util.ReflectionHelpers
 
 private const val APP = "app.fixture"
 private const val OTHER_APP = "app.fixture.other"
@@ -83,6 +88,8 @@ class AlwaysAllowTest : PopupWindow() {
     private val login by lazy { form(APP) }
     private val website by lazy { form(CHROME, SITE) }
     private val plan by lazy { app.popupPlan(login)!! }
+    private val codeForm by lazy { form(APP, hints = listOf("2faAppOTPCode")) }
+    private val codePlan by lazy { app.popupPlan(codeForm)!! }
 
     @Before
     fun installApps() {
@@ -281,11 +288,16 @@ class AlwaysAllowTest : PopupWindow() {
     }
 
     @Test
-    fun aPermissionHasToBeFiveMinutesOldForOtherUses() {
+    fun aPermissionHasToBeFiveMinutesOldForACode() {
         val minute = 60_000L
         var time = 100 * minute
         val permissions = AppPermissions(app) { time }
-        fun settled() = permissions.allowedForAWhile(plan, LOGIN)
+        fun settled(): Boolean {
+            val allowed = permissions.check(codePlan, LOGIN) == State.ALLOWED
+            val sent = permissions.arguments(codePlan)["permission"] as Map<*, *>
+            assertEquals(if (allowed) listOf(LOGIN) else emptyList<String>(), sent["unasked"])
+            return allowed
+        }
         assertFalse(settled())
         permissions.allow(plan, LOGIN)
         assertFalse(settled())
@@ -293,7 +305,7 @@ class AlwaysAllowTest : PopupWindow() {
         assertFalse(settled())
         time += 1
         assertTrue(settled())
-        assertFalse(permissions.allowedForAWhile(plan, OTHER_LOGIN))
+        assertEquals(State.NONE, permissions.check(codePlan, OTHER_LOGIN))
 
         // The clock was set back.
         time = 99 * minute
@@ -318,10 +330,49 @@ class AlwaysAllowTest : PopupWindow() {
         store.edit().putString("$APP $LOGIN", certificate).commit()
         val permissions = AppPermissions(app) { Long.MAX_VALUE }
         assertEquals(State.ALLOWED, permissions.check(plan, LOGIN))
-        assertFalse(permissions.allowedForAWhile(plan, LOGIN))
+        assertEquals(State.NONE, permissions.check(codePlan, LOGIN))
         install(APP, "Fixture", "second", past = listOf("first"))
         assertEquals(State.ALLOWED, permissions.check(plan, LOGIN))
-        assertFalse(permissions.allowedForAWhile(plan, LOGIN))
+        assertEquals(State.NONE, permissions.check(codePlan, LOGIN))
+    }
+
+    /** What the app gets, by the id of its field. */
+    private fun filled(activity: Activity): Map<AutofillId, String> {
+        val dataset = shadowOf(activity).resultIntent
+            .getParcelableExtra<Dataset>(AutofillManager.EXTRA_AUTHENTICATION_RESULT)!!
+        val ids = ReflectionHelpers.callInstanceMethod<List<AutofillId>>(dataset, "getFieldIds")
+        val values = ReflectionHelpers.callInstanceMethod<List<AutofillValue>>(dataset, "getFieldValues")
+        return ids.zip(values.map { it.textValue.toString() }).toMap()
+    }
+
+    @Test
+    fun aCodeIsSharedWithoutThePassword() {
+        val plan = app.popupPlan(codeForm)!!
+        val activity = tap(suggest(codeForm), codeForm).get()
+        assertEquals(true, flutter.arguments("matches")["code"])
+        assertAsks(activity)
+        // Always allowing it would share the password as well.
+        assertNull(checkbox(activity))
+        assertFalse(app.permissions.allow(plan, LOGIN))
+        click(activity, "share")
+        flutter.answer("resolve", mapOf("code" to "123456", "password" to "synthetic"))
+        assertEquals(Activity.RESULT_OK, shadowOf(activity).resultCode)
+        assertEquals(mapOf(plan.code!! to "123456"), filled(activity))
+    }
+
+    @Test
+    fun anAnswerWithoutTheCodeFillsNothing() {
+        val activity = tap(suggest(codeForm), codeForm).get()
+        click(activity, "share")
+        flutter.answer("resolve", mapOf("username" to "someone", "password" to "synthetic"))
+        assertEquals(Activity.RESULT_CANCELED, shadowOf(activity).resultCode)
+        assertTrue(activity.isFinishing)
+    }
+
+    @Test
+    fun aCodeAsksAgainShortlyAfterItsLoginWasAllowed() {
+        allowOnce()
+        assertAsks(tap(suggest(codeForm), codeForm).get())
     }
 
     @Test

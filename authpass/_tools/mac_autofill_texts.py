@@ -25,7 +25,9 @@ APPLE_NAMES = {'zh': 'zh-Hans', 'zh_TW': 'zh-Hant'}
 # two buttons swapped would fill it when the user cancels, and Crowdin publishes
 # without a review. So these stay English until someone who speaks the language has
 # checked them and added its locale, such as 'de', to REVIEWED.
-WARNING = {PREFIX + name for name in ('OtherSiteTitle', 'OtherSite', 'FillAnyway', 'Cancel')}
+WARNING = {
+    PREFIX + name for name in ('OtherSiteTitle', 'OtherSite', 'OtherSiteCode', 'FillAnyway', 'Cancel')
+}
 REVIEWED = set()
 
 

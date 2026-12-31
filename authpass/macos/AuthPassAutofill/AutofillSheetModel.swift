@@ -27,6 +27,10 @@ final class AutofillSheetModel: ObservableObject {
   let requester: Requester
   /// Set if a passkey can answer. Then every sheet starts with Touch ID.
   let passkey: PasskeyQuery?
+  /// Set if the field is for a one-time code (TOTP). Then only entries with a
+  /// code are shown, and nothing else is ever filled.
+  private let onFillCode: ((FilledCode) -> Void)?
+  var isForCode: Bool { onFillCode != nil }
   /// User name of the clicked suggestion. Nil once the list is shown instead.
   private(set) var account: String?
 
@@ -44,6 +48,7 @@ final class AutofillSheetModel: ObservableObject {
     request: AutofillRequest, purpose: Purpose, requester: Requester,
     passkey: PasskeyQuery? = nil, account: String? = nil,
     onFill: @escaping (FilledCredential) -> Void,
+    onFillCode: ((FilledCode) -> Void)? = nil,
     onSign: @escaping (SignedPasskey) -> Void,
     onCancel: @escaping () -> Void
   ) {
@@ -53,6 +58,7 @@ final class AutofillSheetModel: ObservableObject {
     self.passkey = passkey
     self.account = account
     self.onFill = onFill
+    self.onFillCode = onFillCode
     self.onSign = onSign
     self.onCancel = onCancel
     request.onSessionEnd = { [weak self] in self?.sessionEnded() }
@@ -61,6 +67,10 @@ final class AutofillSheetModel: ObservableObject {
   var title: String {
     if let passkey {
       return autofillText("SignInTo", ["site": passkey.site])
+    }
+    if isForCode {
+      return requester.name.map { autofillText("CodesFor", ["site": $0]) }
+        ?? autofillText("Codes")
     }
     return requester.name.map { autofillText("PasswordsFor", ["site": $0]) }
       ?? autofillText("Passwords")
@@ -78,7 +88,7 @@ final class AutofillSheetModel: ObservableObject {
       if case .fill = purpose, passkey != nil {
         try await namingPasskey { try await request.unlockVaults(forPasskey: true) }
       } else {
-        try await request.unlockVaults(forPasskey: passkey != nil)
+        try await request.unlockVaults(forPasskey: passkey != nil, forCode: isForCode)
       }
       switch purpose {
       case .fill(let entry):
@@ -149,9 +159,17 @@ final class AutofillSheetModel: ObservableObject {
   }
 
   private func fill(_ entry: EntryID, sites: [String]?) async throws {
-    try await request.fill(entry, sites: sites) { credential in
-      request.finish()
-      onFill(credential)
+    // AutoFill rule: code-fields
+    if let onFillCode {
+      try await request.fill(entry, sites: sites) { (code: FilledCode) in
+        request.finish()
+        onFillCode(code)
+      }
+    } else {
+      try await request.fill(entry, sites: sites) { (credential: FilledCredential) in
+        request.finish()
+        onFill(credential)
+      }
     }
   }
 
@@ -180,8 +198,8 @@ final class AutofillSheetModel: ObservableObject {
     // Not every app belongs to a website. Then the whole list is all we have.
     let found =
       text.isEmpty && !sites.isEmpty
-      ? try await request.matches(for: sites)
-      : try await request.search(text, sites: sites)
+      ? try await request.matches(for: sites, codes: isForCode)
+      : try await request.search(text, sites: sites, codes: isForCode)
     let passkeys = try await matchingPasskeys(text)
     guard step == self.step else { return }
     rows = passkeys + found
