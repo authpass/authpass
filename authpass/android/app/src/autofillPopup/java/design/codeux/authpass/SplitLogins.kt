@@ -38,6 +38,12 @@ internal class SplitLogins(
     /** A second page can be a new session. In that case the user may still
      * select the same account, but consent and typed values don't cross over. */
     fun begin(plan: PopupPlan, contexts: List<FillContext>, save: Boolean): NextLogin? {
+        // A one-time code is independent, even when it follows the password.
+        // Keep the save state, but never offer the previous account here.
+        if (plan.code != null) {
+            start?.choice = null
+            return null
+        }
         if (plan.username != null) {
             clear()
             if (plan.password == null) {
@@ -77,7 +83,7 @@ internal class SplitLogins(
             runCatching { app.popupForm(context.structure)?.fillPlan() == plan }.getOrDefault(false)
 
     fun earlier(plan: PopupPlan, contexts: List<FillContext>): SaveState? {
-        if (plan.username != null || plan.httpAuth) return null
+        if (plan.username != null || plan.password == null || plan.httpAuth) return null
         val first = active(plan) ?: return null
         // Android can propagate a reused id's final value to *both* screens.
         if (!first.save || first.plan.username == plan.password ||

@@ -1150,6 +1150,13 @@
   },
   "macAutofillWindowPasswords": "Passwords",
   "@macAutofillWindowPasswords": {"description": "macOS AutoFill window, shown over Safari and other apps. Title above the list of entries if macOS does not say which app asks."},
+  "macAutofillWindowCodesFor": "One-time codes for {site}",
+  "@macAutofillWindowCodesFor": {
+    "description": "macOS AutoFill window, shown over Safari and other apps. Title above the list of entries with a one-time code (TOTP). {site} is the website or app which asks for a code.",
+    "placeholders": {"site": {"type": "String", "example": "example.com"}}
+  },
+  "macAutofillWindowCodes": "One-time codes (TOTP)",
+  "@macAutofillWindowCodes": {"description": "macOS AutoFill window, shown over Safari and other apps. Title above the list of entries with a one-time code if macOS does not say which app asks."},
   "macAutofillWindowSignInTo": "Sign in to {site}",
   "@macAutofillWindowSignInTo": {
     "description": "macOS AutoFill window, shown over Safari and other apps. Title above the list if the website accepts a passkey. The list can also have passwords.",
@@ -1171,6 +1178,11 @@
   "macAutofillWindowOtherSite": "“{entry}” is not saved for {site}. Only continue if you trust it with this password.",
   "@macAutofillWindowOtherSite": {
     "description": "macOS AutoFill window, shown over Safari and other apps. Security warning before a password is filled into a website or app it is not saved for. \"It\" is the website or app.",
+    "placeholders": {"entry": {"type": "String"}, "site": {"type": "String"}}
+  },
+  "macAutofillWindowOtherSiteCode": "“{entry}” is not saved for {site}. Only continue if you trust it with this one-time code (TOTP).",
+  "@macAutofillWindowOtherSiteCode": {
+    "description": "macOS AutoFill window, shown over Safari and other apps. Like macAutofillWindowOtherSite, before a one-time code is filled. \"It\" is the website or app.",
     "placeholders": {"entry": {"type": "String"}, "site": {"type": "String"}}
   },
   "macAutofillWindowFillAnyway": "Fill Anyway",
@@ -1195,6 +1207,8 @@
   "@macAutofillWindowPasskey": {"description": "macOS AutoFill window, shown over Safari and other apps. Shown in the list, before the user name, for a passkey instead of a password."},
   "macAutofillWindowTouchIdReason": "fill a password",
   "@macAutofillWindowTouchIdReason": {"description": "macOS AutoFill window, shown over Safari and other apps. macOS puts this into its own sentence, in English: “AuthPass is trying to fill a password.” Look at how other apps end that sentence in your language. Do not add a period."},
+  "macAutofillWindowTouchIdCodeReason": "fill a one-time code (TOTP)",
+  "@macAutofillWindowTouchIdCodeReason": {"description": "macOS AutoFill window, shown over Safari and other apps. Like macAutofillWindowTouchIdReason: “AuthPass is trying to fill a one-time code (TOTP).”"},
   "macAutofillWindowTouchIdSignInReason": "sign in with a passkey",
   "@macAutofillWindowTouchIdSignInReason": {"description": "macOS AutoFill window, shown over Safari and other apps. macOS puts this into its own sentence, in English: “AuthPass is trying to sign in with a passkey.” Look at how other apps end that sentence in your language. Do not add a period."},
   "macAutofillWindowLockedTitle": "AuthPass is locked",
@@ -1348,6 +1362,8 @@
   "@iosAutofillWindowPasskeys": {"description": "iOS AutoFill window, shown over Safari and other apps. Title above the passkeys to choose from."},
   "iosAutofillWindowPasswords": "Passwords",
   "@iosAutofillWindowPasswords": {"description": "iOS AutoFill window, shown over Safari and other apps. Title above the passwords to choose from."},
+  "iosAutofillWindowCodes": "One-time codes (TOTP)",
+  "@iosAutofillWindowCodes": {"description": "iOS AutoFill window, shown over Safari and other apps. Title above the logins with a one-time code to choose from."},
   "iosAutofillWindowUntitled": "Untitled",
   "@iosAutofillWindowUntitled": {"description": "iOS AutoFill window, shown over Safari and other apps. Instead of the title of an entry which has none."},
   "iosAutofillWindowOneWaiting": "A new passkey is not in your vault yet. Open AuthPass to add it.",
@@ -1359,6 +1375,8 @@
   },
   "iosAutofillWindowNoMatch": "You have no login for this website or app.",
   "@iosAutofillWindowNoMatch": {"description": "iOS AutoFill window, shown over Safari and other apps. Shown instead of the logins to choose from."},
+  "iosAutofillWindowNoCodeMatch": "You have no one-time code (TOTP) for this website or app.",
+  "@iosAutofillWindowNoCodeMatch": {"description": "iOS AutoFill window, shown over Safari and other apps. Shown instead of the logins to choose from if the website or app asks for a one-time code."},
   "iosAutofillWindowFaceIdSignInReason": "Sign in to {site}",
   "@iosAutofillWindowFaceIdSignInReason": {
     "description": "iOS AutoFill window, shown over Safari and other apps. Shown by iOS while it asks for Face ID or Touch ID.",
@@ -1366,6 +1384,8 @@
   },
   "iosAutofillWindowFaceIdFillReason": "Unlock AuthPass to fill a password",
   "@iosAutofillWindowFaceIdFillReason": {"description": "iOS AutoFill window, shown over Safari and other apps. Shown by iOS while it asks for Face ID or Touch ID."},
+  "iosAutofillWindowFaceIdCodeReason": "Unlock AuthPass to fill a one-time code (TOTP)",
+  "@iosAutofillWindowFaceIdCodeReason": {"description": "iOS AutoFill window, shown over Safari and other apps. Shown by iOS while it asks for Face ID or Touch ID."},
   "iosAutofillWindowNoVaults": "Open AuthPass and turn on AutoFill for a vault.",
   "@iosAutofillWindowNoVaults": {"description": "iOS AutoFill window, shown over Safari and other apps. Shown instead of the logins if AutoFill is off for every vault."},
   "iosAutofillWindowLockedEntries": "Unlock AuthPass to see your logins.",
@@ -1396,6 +1416,8 @@
   "@iosAutofillWindowEntryNotRead": {"description": "iOS AutoFill window, shown over Safari and other apps. Error after choosing a login."},
   "iosAutofillWindowPasskeyNotFound": "This passkey is not in your vaults any more. Open AuthPass to update the suggestions.",
   "@iosAutofillWindowPasskeyNotFound": {"description": "iOS AutoFill window, shown over Safari and other apps. Error after choosing a passkey which iOS suggested."},
+  "iosAutofillWindowCodeNotFound": "This one-time code (TOTP) is not in your vaults any more. Open AuthPass to update the suggestions.",
+  "@iosAutofillWindowCodeNotFound": {"description": "iOS AutoFill window, shown over Safari and other apps. Error after choosing a one-time code which iOS suggested."},
   "iosAutofillWindowSetupReadyTitle": "Your vaults are ready",
   "@iosAutofillWindowSetupReadyTitle": {"description": "iOS AutoFill window, shown over Safari and other apps. Title of the page of AuthPass in the iOS settings for AutoFill. The names of the vaults are below."},
   "iosAutofillWindowSetupReady": "AuthPass offers the logins of these vaults when an app or website asks.",
@@ -1760,6 +1782,14 @@
   "autofillPasswordOnlyWarning": "AuthPass can’t verify this match. Only share your password if you trust this app.",
   "@autofillPasswordOnlyWarning": {
     "description": "Android autofill confirmation when the requesting form has only a password field."
+  },
+  "autofillConfirmCodeTitle": "Share this one-time code (TOTP)?",
+  "@autofillConfirmCodeTitle": {
+    "description": "Like autofillConfirmTitle, if the requesting form asks for a one-time code."
+  },
+  "autofillCodeWarning": "AuthPass can’t verify this match. Only share your one-time code (TOTP) if you trust this app.",
+  "@autofillCodeWarning": {
+    "description": "Android autofill confirmation when the requesting form asks for a one-time code."
   },
   "autofillOldWarning": "This suggestion isn’t new. Only share this login if you still want to sign in here.",
   "@autofillOldWarning": {

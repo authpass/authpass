@@ -211,6 +211,7 @@ to turn it on. To measure use, count installations with at least one
 | chromeSave | The desktop app saved a new browser login or the save failed. |
 | chromePasskeyCreate, chromePasskeySign | Browser passkey requests on Windows and Linux. A hand-back to the browser is unavailable. |
 | passwordFill | Apple password submission. |
+| codeFill | Apple submission of a one-time code (TOTP). On Android a code only counts as a `handoff`. |
 | passkeyCreate, passkeySign | Native passkey registration or assertion on Apple, Android and Windows. |
 
 Use the platform dimension to split operating systems. `submitted` means
@@ -219,7 +220,7 @@ the app produced a response for the caller. Windows can also report
 Available outcomes vary. Android passkey counts begin at the native
 request to create or sign, after the chooser. Apple pickers can offer
 passwords and passkeys together, so failed selections need not have a type.
-On Apple, submitted password fills and passkey assertions also contribute
+On Apple, submitted passwords, codes and passkey assertions also contribute
 to the existing `handoff` total. Never add the breakdown to the total.
 Registration is separate. A mirror update only prepares a local copy.
 

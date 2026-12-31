@@ -59,35 +59,40 @@ internal class AppPermissions(
         val app = plan.activity.packageName
         val permission = if (plan.site != null) null else {
             val logins = logins(app)
+            val allowed = logins.filterValues { it }.keys.toList()
             mapOf(
                 "key" to key,
                 "offered" to canAllow(plan),
-                "allowed" to logins.filterValues { it }.keys.toList(),
+                "allowed" to allowed,
+                // The others are found too, but need a question.
+                "unasked" to if (plan.code == null) allowed else allowed.filter { settled(app, it) },
                 "changed" to changed(app, logins),
             )
         }
         return mapOf("appName" to name(app), "permission" to permission)
     }
 
-    /** Asks Android each time, because the app may have been replaced. */
+    /** Whether to fill [plan] without a question. Asks Android each time, because
+     * the app may have been replaced. */
     fun check(plan: PopupPlan, login: String?): State {
         if (plan.site != null || login == null) return State.NONE
         val app = plan.activity.packageName
         val logins = logins(app)
         return when {
-            logins[login] == true -> State.ALLOWED
+            logins[login] == true ->
+                if (plan.code == null || settled(app, login)) State.ALLOWED else State.NONE
             changed(app, logins) -> State.CHANGED
             else -> State.NONE
         }
     }
 
-    /** Whether [login] is allowed, and not only since a moment ago. One-time codes
-     * need this, because a fake app could say "wrong password" and get the code
-     * with the second fill. If in doubt it is false: without a time, or with one
-     * in the future, because the clock was set back. */
-    fun allowedForAWhile(plan: PopupPlan, login: String): Boolean {
-        if (check(plan, login) != State.ALLOWED) return false
-        val since = store.getString("${plan.activity.packageName} $login", null)
+    /** Whether [login] was not only allowed a moment ago. One-time codes need this,
+     * because a fake app could say "wrong password" and get the code with the
+     * second fill. If in doubt it is false: without a time, or with one in the
+     * future, because the clock was set back.
+     * AutoFill rule: code-fields (docs/autofill/rules.md) */
+    private fun settled(app: String, login: String): Boolean {
+        val since = store.getString("$app $login", null)
             ?.substringAfter(' ', "")?.toLongOrNull() ?: return false
         return now() - since >= SETTLED_MILLIS
     }
@@ -129,12 +134,13 @@ internal class AppPermissions(
     private fun changed(app: String, logins: Map<String, Boolean>) =
         false in logins.values && signing(app) != null
 
-    /** Not for an app with several signers, or one that Android hides from us. */
-    fun canAllow(plan: PopupPlan) =
-        plan.site == null && signing(plan.activity.packageName)?.let(::certificate) != null
+    /** Not for an app with several signers, or one that Android hides from us. Not
+     * when sharing a code either, as the permission is also for the password. */
+    fun canAllow(plan: PopupPlan) = plan.site == null && plan.code == null &&
+        signing(plan.activity.packageName)?.let(::certificate) != null
 
     fun allow(plan: PopupPlan, login: String): Boolean {
-        if (plan.site != null) return false
+        if (plan.site != null || plan.code != null) return false
         val app = plan.activity.packageName
         val certificate = signing(app)?.let(::certificate) ?: return false
         val edit = store.edit()

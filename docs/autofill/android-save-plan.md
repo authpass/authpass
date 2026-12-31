@@ -189,10 +189,11 @@ On 27 December 2026.
 - The hash uses a key of its own, which is stored next to the permissions. The key
   for old suggestions is new for each process and can't recognize a login later.
 - A permission has the time when it was given, for [part 6](#6-one-time-codes).
-  `AppPermissions.allowedForAWhile` says whether that was at least five minutes ago.
-  It says no if there is no time, as in the first test builds. If the clock was set
-  back, it says no until it is five minutes after that time again. Allowing the
-  login again starts over. Nothing uses it yet.
+  Filling a code needs one that is at least five minutes old, and asks otherwise.
+  It also asks if there is no time, as in the first test builds. If the clock was set
+  back, it asks until it is five minutes after that time again. Allowing the
+  login again starts over. The question about a code can't allow a login, because
+  that would share its password too.
 - If the developer replaced the certificate properly, the permission gets the new
   one the next time that app asks, and keeps its time. The old certificate doesn't
   count any more. Until then it does.

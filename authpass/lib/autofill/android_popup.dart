@@ -259,7 +259,7 @@ class AndroidPopupSession {
   final _choices = <_Choice>[];
   final _results = <_Choice>[];
   int _revision = 0;
-  ({int id, AndroidAutofillRequest target, bool username})? _request;
+  ({int id, AndroidAutofillRequest target, AndroidFillFields fields})? _request;
   ({int id, _Choice choice, String link})? _pendingLink;
   bool? _wasOpen;
 
@@ -466,10 +466,10 @@ class AndroidPopupSession {
   Iterable<KdbxFile> get _vaults =>
       AndroidAutofillRequest.eligibleVaults(_bloc);
 
-  Iterable<KdbxEntry> _eligible(bool username) sync* {
+  Iterable<KdbxEntry> _eligible(AndroidFillFields fields) sync* {
     for (final file in _vaults) {
       for (final entry in file.body.rootGroup.getAllEntries()) {
-        if (AndroidAutofillRequest.canSuggest(entry, username: username)) {
+        if (AndroidAutofillRequest.canSuggest(entry, fields)) {
           yield entry;
         }
       }
@@ -485,10 +485,10 @@ class AndroidPopupSession {
     if (loc == null || target == null || _vaults.isEmpty) {
       return null;
     }
-    final username = args['username'] == true;
+    final fields = AndroidFillFields.of(args);
     final entries = <KdbxEntry>[];
     final candidates = args['previews'] == true
-        ? _eligible(username)
+        ? _eligible(fields)
         : const <KdbxEntry>[];
     for (final entry in candidates) {
       if (!request.matchesPreview(entry)) {
@@ -504,7 +504,7 @@ class AndroidPopupSession {
     for (final (index, entry) in entries.take(2).indexed) {
       _choices.add(_Choice(entry, _label(entry)!, text: texts[index]));
     }
-    _request = (id: id, target: request, username: username);
+    _request = (id: id, target: request, fields: fields);
     final key = args['loginKey'] as Uint8List;
     final (always, alwaysHint) = request.alwaysTexts(loc);
     return {
@@ -535,10 +535,10 @@ class AndroidPopupSession {
       'claim': loc.autofillClaim,
       'website': loc.fieldWebsite,
       'unknown': loc.autofillUnknown,
-      'title': loc.autofillConfirmTitle,
-      'warning': username
-          ? loc.autofillWarning
-          : loc.autofillPasswordOnlyWarning,
+      'title': fields == AndroidFillFields.code
+          ? loc.autofillConfirmCodeTitle
+          : loc.autofillConfirmTitle,
+      'warning': AndroidAutofillRequest.warningFor(loc, fields),
       'oldWarning': loc.autofillOldWarning,
       'changedWarning': loc.autofillChangedWarning,
       'requester': loc.autofillRequester,
@@ -570,7 +570,7 @@ class AndroidPopupSession {
     _revision = revision;
     _results.clear();
     final entry = request.target.findLogin(
-      _eligible(request.username),
+      _eligible(request.fields),
       login,
       key,
       account: account,
@@ -604,8 +604,14 @@ class AndroidPopupSession {
   }
 
   /// The app or website that can be added to [entry] after a confirmation.
-  String? _newLink(AndroidAutofillRequest target, KdbxEntry entry) {
+  /// Not when sharing a code, as this also decides about the password.
+  String? _newLink(
+    AndroidAutofillRequest target,
+    KdbxEntry entry,
+    AndroidFillFields fields,
+  ) {
     if (readOnly ||
+        fields == AndroidFillFields.code ||
         target.matchesPreview(entry) ||
         !_bloc.canAddAutofillLink(entry.file)) {
       return null;
@@ -626,7 +632,7 @@ class AndroidPopupSession {
     final term = query.trim().toLowerCase();
     final found = <KdbxEntry>[];
     if (term.isNotEmpty && query.length <= 128) {
-      for (final entry in _eligible(request.username)) {
+      for (final entry in _eligible(request.fields)) {
         if (!_contains(entry, KdbxKeyCommon.TITLE, term) &&
             !_contains(entry, KdbxKeyCommon.USER_NAME, term)) {
           continue;
@@ -645,7 +651,7 @@ class AndroidPopupSession {
           _label(entry)!,
           text: texts[index],
           destination: _saved(entry),
-          link: _newLink(request.target, entry),
+          link: _newLink(request.target, entry, request.fields),
         ),
       );
     }
@@ -783,12 +789,12 @@ class AndroidPopupSession {
         !confirmed &&
         (entry == null ||
             !request.target.isVerified(entry) &&
-                !request.target.isAllowed(entry))) {
+                !request.target.isUnasked(entry))) {
       return null;
     }
     _clear();
     if (entry == null ||
-        !_eligible(request.username).any((item) => identical(item, entry)) ||
+        !_eligible(request.fields).any((item) => identical(item, entry)) ||
         (revision == null
             ? !request.target.matchesPreview(entry)
             : choice.destination != _saved(entry)) ||
@@ -796,30 +802,18 @@ class AndroidPopupSession {
         entry.times.lastModificationTime.get() != choice.modified) {
       return null;
     }
-    final first = request.target.usernameOnly;
-    final password = first
-        ? null
-        : entry.getString(KdbxKeyCommon.PASSWORD)?.getText();
-    if (!first && (password == null || password.isEmpty)) {
-      return null;
-    }
-    final username = request.username
-        ? entry.getString(KdbxKeyCommon.USER_NAME)?.getText()
-        : null;
-    if (request.username && (username == null || username.isEmpty)) {
+    final values = AndroidAutofillRequest.valuesFor(entry, request.fields);
+    if (values == null) {
       return null;
     }
     final link = choice.link;
     if (remember && revision != null && link != null) {
       _pendingLink = (id: id, choice: choice, link: link);
     }
-    if (first) {
-      return request.target.firstStep(entry, username!);
+    if (request.fields == AndroidFillFields.usernameOnly) {
+      return request.target.firstStep(entry, values['username']!);
     }
-    return {
-      if (username != null) ...{'username': username},
-      'password': password!,
-    };
+    return values;
   }
 
   // Only Android's accepted result can commit the opt-in. Writing before
@@ -833,7 +827,9 @@ class AndroidPopupSession {
     final choice = pending.choice;
     final entry = choice.reference.target;
     if (entry == null ||
-        !_eligible(false).any((item) => identical(item, entry)) ||
+        !_eligible(
+          AndroidFillFields.passwordOnly,
+        ).any((item) => identical(item, entry)) ||
         entry.times.lastModificationTime.get() != choice.modified ||
         _label(entry) != choice.label ||
         _saved(entry) != choice.destination) {

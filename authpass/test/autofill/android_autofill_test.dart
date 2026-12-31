@@ -26,7 +26,9 @@ import 'package:authpass/ui/widgets/keyboard_handler.dart';
 import 'package:authpass/ui/widgets/passphrase_card.dart';
 import 'package:authpass/ui/widgets/password_input_field.dart';
 import 'package:authpass/utils/passphrase.dart';
+import 'package:authpass_totp/fillable_code.dart';
 import 'package:autofill_shared/credential_matcher.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -164,12 +166,14 @@ void main() {
   /// What the native side knows about the app which is asking.
   Map<String, Object> permission({
     List<KdbxEntry> allowed = const [],
+    List<KdbxEntry>? unasked,
     bool changed = false,
     bool offered = true,
   }) => {
     'key': permitKey,
     'offered': offered,
     'allowed': allowed.map(permit).toList(),
+    'unasked': (unasked ?? allowed).map(permit).toList(),
     'changed': changed,
   };
 
@@ -181,6 +185,7 @@ void main() {
     bool? popupUsername,
     bool usernameOnly = false,
     String? account,
+    bool forCode = false,
     KdbxEntry? tapped,
     bool? old,
     String? appName,
@@ -201,6 +206,7 @@ void main() {
           'username': popupUsername,
           'usernameOnly': usernameOnly,
           'account': ?account,
+          'code': forCode,
           'loginKey': loginKey,
         },
         'old': old ?? tapped != null,
@@ -238,6 +244,31 @@ void main() {
     root.addEntry(entry);
     return entry;
   }
+
+  /// Has a one-time code (TOTP), and nothing else that could be filled.
+  KdbxEntry addToken(String name, [String? url]) => add(name, url)
+    ..removeString(KdbxKeyCommon.PASSWORD)
+    ..removeString(KdbxKeyCommon.USER_NAME)
+    ..setString(
+      KdbxKey('otp'),
+      // The public test secret of RFC 6238.
+      ProtectedValue.fromString(
+        'otpauth://totp/a?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+      ),
+    );
+
+  /// What a fill has to contain since [start], as time goes on in a test. Both
+  /// times are from the clock that the fill uses: a widget test has its own,
+  /// which runs ahead of the real one with every pump.
+  Matcher currentCode(KdbxEntry entry, DateTime start, [String? allowed]) =>
+      anyOf([
+        for (final time in [start, clock.now()]) ...[
+          equals({
+            'code': codeForFill(entry, time)!,
+            'allowed': ?allowed,
+          }),
+        ],
+      ]);
 
   KdbxOpenedFile vault({bool enabled = true, KdbxFile? copy}) {
     return KdbxOpenedFile(
@@ -300,11 +331,13 @@ void main() {
     Future<Object?> menu(
       int id, {
       bool username = true,
+      bool code = false,
       Map<String, Object>? permission,
     }) => invoke('matches', {
       'id': id,
       'previews': true,
       'username': username,
+      'code': code,
       'requester': 'app.fixture.login',
       'webDomains': <Object>[],
       'appName': 'Fixture',
@@ -1483,6 +1516,71 @@ void main() {
       expect(await find(5), {'rows': <Object>[]});
     });
 
+    testWidgets('a field for a code only gets the code of a login', (
+      tester,
+    ) async {
+      final loc = AppLocalizationsEn();
+      when(bloc.canAddAutofillLink(file)).thenReturn(true);
+      final entry = addToken('Token', link);
+      add('Password', link);
+      addToken('Broken', link).setString(
+        KdbxKey('otp'),
+        ProtectedValue.fromString('otpauth://totp/a?secret=!'),
+      );
+      await tester.pump();
+      final matches =
+          await menu(1, username: false, code: true) as Map<Object?, Object?>;
+      expect(matches['labels'], ['Token']);
+      expect(matches['title'], loc.autofillConfirmCodeTitle);
+      expect(matches['warning'], loc.autofillCodeWarning);
+      final start = clock.now();
+      expect(await choose(1, 0), currentCode(entry, start));
+
+      // The search doesn't offer to add the app to the login either.
+      final other = addToken('Other');
+      await tester.pump();
+      await menu(2, username: false, code: true);
+      expect((await search(2, 1, 'o'))!['rows'], [
+        {'label': 'Token', 'saved': link},
+        {'label': 'Other', 'saved': ''},
+      ]);
+      expect(await share(2, 1, index: 1), currentCode(other, start));
+
+      // The same login has nothing for a password.
+      final login = await menu(3, username: false) as Map<Object?, Object?>;
+      expect(login['labels'], ['Password · s•••']);
+    });
+
+    testWidgets('a code needs a login which was allowed a while ago', (
+      tester,
+    ) async {
+      final entry = addToken('Token');
+      await tester.pump();
+      for (final (index, unasked) in [
+        <KdbxEntry>[],
+        [entry],
+      ].indexed) {
+        final id = index + 1;
+        final matches =
+            await menu(
+                  id,
+                  code: true,
+                  permission: permission(
+                    allowed: [entry],
+                    unasked: unasked,
+                    offered: false,
+                  ),
+                )
+                as Map<Object?, Object?>;
+        expect(matches['labels'], ['Token']);
+        await search(id, 1, 'token');
+        expect(
+          await share(id, 1, confirmed: false),
+          unasked.isEmpty ? isNull : isNotNull,
+        );
+      }
+    });
+
     testWidgets('a login with a similar id or none is not allowed', (
       tester,
     ) async {
@@ -1530,6 +1628,7 @@ void main() {
             'AA:${autofillLoginHash(entry, permitKey)}',
           ],
         };
+        forged['unasked'] = forged['allowed']!;
         final matches =
             await menu(index, permission: forged) as Map<Object?, Object?>;
         expect(matches['labels'], [
@@ -2048,6 +2147,16 @@ void main() {
     });
   });
 
+  testWidgets('a username alone cannot start a password continuation', (
+    tester,
+  ) async {
+    final entry = add('Account', 'https://login.example.com');
+    entry.setString(KdbxKeyCommon.PASSWORD, PlainValue(''));
+    const first = AndroidFillFields.usernameOnly;
+    expect(AndroidAutofillRequest.canSuggest(entry, first), isFalse);
+    expect(AndroidAutofillRequest.valuesFor(entry, first), isNull);
+  });
+
   testWidgets('unlock on the first screen sends no password', (tester) async {
     request(popupUsername: true, usernameOnly: true);
     final entry = add('Account', 'https://login.example.com');
@@ -2188,6 +2297,49 @@ void main() {
       // The native side checks the certificate again.
       'allowed': permit(entry),
     });
+  });
+
+  testWidgets('after an unlock, a field for a code gets only the code', (
+    tester,
+  ) async {
+    final loc = AppLocalizationsEn();
+    const link = 'androidapp://app.example.reader';
+    final entry = addToken('Token', link);
+    add('Password', link);
+    void ask({List<KdbxEntry> allowed = const [], List<KdbxEntry>? unasked}) =>
+        request(
+          package: 'app.example.reader',
+          trusted: false,
+          claims: [],
+          popupUsername: false,
+          forCode: true,
+          permission: permission(
+            allowed: allowed,
+            unasked: unasked,
+            offered: false,
+          ),
+        );
+    final start = clock.now();
+    ask(allowed: [entry], unasked: []);
+    await picker(tester);
+    expect(find.byType(PasswordEntryTile), findsOneWidget);
+    await tester.tap(find.text('Token'));
+    await tester.pumpAndSettle();
+    expect(find.text(loc.autofillConfirmCodeTitle), findsOneWidget);
+    expect(find.text(loc.autofillCodeWarning), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsNothing);
+    expect(sent, isEmpty);
+    await tester.tap(find.text(loc.autofillConfirmOnce));
+    await tester.pumpAndSettle();
+    expect(sent.single.arguments, currentCode(entry, start));
+
+    sent.clear();
+    ask(allowed: [entry]);
+    await tester.pumpWidget(const SizedBox());
+    await picker(tester);
+    await tester.tap(find.text('Token'));
+    await tester.pumpAndSettle();
+    expect(sent.single.arguments, currentCode(entry, start, permit(entry)));
   });
 
   testWidgets('always allow is off, and only sent after sharing', (

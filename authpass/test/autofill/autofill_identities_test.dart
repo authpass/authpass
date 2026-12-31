@@ -116,6 +116,54 @@ void main() {
     expect('$sent', isNot(contains('hidden')));
   });
 
+  test('entries with a one-time code are offered without the seed', () async {
+    // The public test secret of RFC 6238.
+    const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+    KdbxEntry token(
+      String title, {
+      String saved = 'otpauth://totp/sample?secret=$secret',
+    }) => add(title)
+      ..setString(KdbxKeyCommon.URL, PlainValue('https://example.com/login'))
+      ..setString(KdbxKey('otp'), ProtectedValue.fromString(saved));
+    final named = token('Shop')
+      ..setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString('made up'));
+    token('Titled').setString(KdbxKeyCommon.USER_NAME, PlainValue(''));
+    token('Hidden name').setString(
+      KdbxKeyCommon.USER_NAME,
+      ProtectedValue.fromString('secret user'),
+    );
+    token('').setString(KdbxKeyCommon.USER_NAME, PlainValue(''));
+    // Nothing a website could take.
+    token('Broken', saved: 'otpauth://totp/sample?secret=!');
+    token('Counter', saved: 'otpauth://hotp/sample?secret=$secret&counter=1');
+    token('No website').setString(KdbxKeyCommon.URL, PlainValue(''));
+    vault.deleteEntry(token('Deleted'));
+    final sent = await publish();
+    final codes = (sent['codes']! as List<Object?>)
+        .cast<Map<Object?, Object?>>();
+    expect(codes.first, {
+      'serviceIdentifier': 'example.com',
+      'label': 'entry user',
+      'recordIdentifier': 'one:${named.uuid.uuid}',
+    });
+    expect(codes.map((e) => e['label']), [
+      'entry user',
+      'Titled',
+      'Hidden name',
+      'example.com',
+    ]);
+    // The others have no password to fill.
+    expect(sent['identities'], [
+      {
+        'serviceIdentifier': 'example.com',
+        'user': 'entry user',
+        'recordIdentifier': 'one:${named.uuid.uuid}',
+      },
+    ]);
+    expect('$sent', isNot(contains(secret)));
+    expect('$sent', isNot(contains('secret user')));
+  });
+
   test('deleted and damaged passkeys are not offered', () async {
     final deleted = add('Deleted');
     KdbxPasskey.write(deleted, generatePasskey());

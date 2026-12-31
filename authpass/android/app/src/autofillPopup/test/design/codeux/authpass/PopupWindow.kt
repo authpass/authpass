@@ -66,15 +66,16 @@ abstract class PopupWindow {
         assertTrue(app.retain(engine, app.finishUnlock(engine)))
     }
 
-    protected fun form(requester: String, website: String? = null): AssistStructure {
-        val username = field("username", InputType.TYPE_CLASS_TEXT)
-        val password = field(
-            "password", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        )
+    protected fun form(
+        requester: String, website: String? = null, hints: List<String> = listOf("username", "password"),
+    ): AssistStructure {
+        val fields = hints.map {
+            val variation = if (it == "password") InputType.TYPE_TEXT_VARIATION_PASSWORD else 0
+            field(it, InputType.TYPE_CLASS_TEXT or variation)
+        }
         val root = mock(AssistStructure.ViewNode::class.java)
-        `when`(root.childCount).thenReturn(2)
-        `when`(root.getChildAt(0)).thenReturn(username)
-        `when`(root.getChildAt(1)).thenReturn(password)
+        `when`(root.childCount).thenReturn(fields.size)
+        fields.forEachIndexed { index, field -> `when`(root.getChildAt(index)).thenReturn(field) }
         `when`(root.webDomain).thenReturn(website)
         `when`(root.webScheme).thenReturn(website?.let { "https" })
         val window = mock(AssistStructure.WindowNode::class.java)

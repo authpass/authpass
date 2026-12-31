@@ -19,6 +19,7 @@ import android.view.View
 import android.view.ViewStructure
 import android.view.autofill.AutofillId
 import android.view.autofill.AutofillValue
+import design.codeux.autofill_service.WebDomain
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -402,6 +403,106 @@ class SavePlanTest : PopupWindow() {
             input("password", name = "cvv", visible = false))))
     }
 
+    // Codes. AutoFill rule: code-fields (docs/autofill/rules.md)
+
+    private fun codeOf(structure: AssistStructure) = app.popupPlan(structure)?.code
+
+    @Test
+    fun aMarkedCodeFieldGetsOnlyACode() {
+        for (field in listOf(
+            input("text", "one-time-code"), input("tel", "section-login one-time-code"),
+            input("number", name = "otp"), input("text", "off", "totpPin"), input("text", name = "verification_code"),
+            input("text", name = "user[otp_attempt]"), input("text", name = "twoFactorCode"),
+        )) {
+            val form = webForm(field)
+            assertEquals(PopupPlan(ComponentName(CHROME, "$CHROME.Login"), WebDomain("https", SITE), null, null, field.id),
+                app.popupPlan(form))
+            assertRefused(form)
+        }
+        for (hint in listOf("2faAppOTPCode", "smsOTPCode")) {
+            val field = field(hint)
+            assertEquals(field.id, codeOf(appForm(field)))
+        }
+        for (name in listOf("otp_input", "acc_verification_code")) {
+            val named = field().also { `when`(it.node.idEntry).thenReturn(name) }
+            assertEquals(named.id, codeOf(appForm(named)))
+        }
+    }
+
+    @Test
+    fun aCodeIsNeverGuessed() {
+        fun short(name: String) = input("tel", name = name).also { `when`(it.node.maxTextLength).thenReturn(6) }
+        for (field in listOf(
+            short("field"), short("code"), short("pin"), short("postalcode"), short("coupon_code"),
+            // A guess of the browser, or something else that the page says.
+            input("text", name = "field", prediction = "ONE_TIME_CODE"),
+            input("text", "username", "otp"), input("text", "cc-csc", "security_code"),
+            input("text", name = "cvv_security_code"), input("text", name = "cardSecurityCode"),
+            input("text", name = "card_verification_code"), input("text", name = "cvv2_verification_code"),
+            // Some websites mark a password like this to keep password managers out.
+            input("password", "one-time-code"), input("text", "one-time-code", visible = false),
+        )) {
+            assertNull(app.popupPlan(webForm(field)))
+        }
+        for (name in listOf("cvv_security_code", "cvc2VerificationCode", "card_number_security_code",
+            "CVVSecurityCode", "cvvsecuritycode", "ccv_security_code", "cvn_verification_code", "cc_security_code")) {
+            val card = field().also { `when`(it.node.idEntry).thenReturn(name) }
+            assertNull(app.popupPlan(appForm(card)))
+        }
+        assertNull(app.popupPlan(appForm(field("smsOTPCode1"))))
+        assertNull(app.popupPlan(appForm(field("one-time-code", secret = true))))
+        val pin = field("2faAppOTPCode").also {
+            `when`(it.node.inputType).thenReturn(InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+        }
+        assertNull(app.popupPlan(appForm(pin)))
+    }
+
+    @Test
+    fun aCodeNeverGetsIntoOneOfSeveralBoxes() {
+        fun box(length: Int, enabled: Boolean = true) = input("text", "one-time-code").also {
+            `when`(it.node.maxTextLength).thenReturn(length)
+            `when`(it.node.isEnabled).thenReturn(enabled)
+        }
+        fun plain() = input("text")
+        assertNull(app.popupPlan(webForm(box(1))))
+        assertNull(app.popupPlan(webForm(box(4))))
+        assertNotNull(app.popupPlan(webForm(box(6))))
+        // Only the first one is marked, and the page can enable the others later.
+        assertNull(app.popupPlan(webForm(input("text", "one-time-code"), plain(), plain())))
+        assertNull(app.popupPlan(webForm(input("text", "one-time-code"), box(1, enabled = false))))
+        assertNull(app.popupPlan(webForm(input("text", "one-time-code"), input("text", "one-time-code"))))
+        assertNull(app.popupPlan(appForm(field("smsOTPCode"), field())))
+        // A search in another form isn't part of it, and neither is the address bar.
+        val code = input("text", "one-time-code")
+        assertEquals(code.id, codeOf(webForms("search" to listOf(plain()), "code" to listOf(code))))
+        assertEquals(code.id, codeOf(screen(CHROME, field().node, page(code))))
+    }
+
+    @Test
+    fun aCodeNeedsAWebsiteSomebodyCanVouchFor() {
+        val code = input("text", "one-time-code")
+        assertNull(app.popupPlan(screen(CHROME, page(code, scheme = "http"))))
+        assertNull(app.popupPlan(screen(APP, page(code))))
+        assertNull(app.popupPlan(screen("other.browser", page(code))))
+        assertNull(app.popupPlan(screen(CHROME, field("smsOTPCode").node)))
+        assertNull(app.popupPlan(screen(CHROME, page(input("text")), field("smsOTPCode").node)))
+    }
+
+    @Test
+    fun theFieldDecidesBetweenALoginAndACode() {
+        val username = input("text", "username")
+        val password = input("password", "current-password")
+        val code = input("text", "one-time-code")
+        val form = webForms("login" to listOf(username, password), "code" to listOf(code))
+        val login = PopupPlan(ComponentName(CHROME, "$CHROME.Login"), WebDomain("https", SITE), username.id, password.id)
+        assertEquals(login, app.popupPlan(form))
+        assertEquals(login, app.popupPlan(form, password.id))
+        assertEquals(code.id, app.popupPlan(form, code.id)!!.code)
+        assertEquals(listOf(login, app.popupPlan(form, code.id)), app.popupPlans(form))
+        // Saving only looks at the login.
+        assertEquals(password.id, plan(form)!!.password)
+    }
+
     @Test
     fun takesTheUsernameOfTheSameForm() {
         val search = input("text", name = "username")
@@ -694,7 +795,9 @@ class SavePlanTest : PopupWindow() {
     @Test
     fun otherFormsStillGetNoAnswer() {
         assertNull(answer(appForm(field("emailAddress"))))
-        assertNull(answer(appForm(field("smsOTPCode"))))
+        assertNull(answer(appForm(field("emailOTPCode"))))
+        // It can be filled, but never saved.
+        assertNull(answer(appForm(field("smsOTPCode")))!!.save)
     }
 
     @Test
@@ -783,6 +886,27 @@ class SavePlanTest : PopupWindow() {
     }
 
     @Test
+    fun aLaterCodeCanReuseNeitherLoginField() {
+        for (reusePassword in listOf(false, true)) {
+            val email = input("email", "username", value = "synthetic")
+            val password = input("password", "current-password", value = "secret")
+            val first = webForm(email)
+            val second = webForm(password)
+            answer(first)
+            val state = answer(second, earlier = listOf(first))!!.state
+            assertNotNull(state.attempt)
+            val code = input("text", "one-time-code")
+            val id = if (reusePassword) password.id else email.id
+            `when`(code.node.autofillId).thenReturn(id)
+            val third = webForm(code)
+            val saved = read(listOf(first, second, third), state)
+            if (reusePassword) assertEquals(SaveProblem.UNCLEAR, saved)
+            else assertTyped(saved, null, "secret")
+            verify(code.node, never()).autofillValue
+        }
+    }
+
+    @Test
     fun theSecondTapIsBoundToTheFirstChoiceAndExpires() {
         var now = 0L
         val split = SplitLogins(app) { now }
@@ -802,8 +926,15 @@ class SavePlanTest : PopupWindow() {
         assertTrue(split.valid(password, next))
         assertNull(split.earlier(password, both))
         assertFalse(split.valid(password.copy(site = null), next))
-        now = 300_000
+        val code = app.popupPlan(webForm(input("text", "one-time-code")))!!
+        assertEquals(false, code.arguments(1)["usernameOnly"])
+        assertNull(split.begin(code, both, true))
         assertFalse(split.valid(password, next))
+        split.begin(user, both.take(1), false)
+        split.filled(user, mapOf("login" to "entry", "account" to "account"))
+        val fresh = split.begin(password, both, false)!!
+        now = 300_000
+        assertFalse(split.valid(password, fresh))
         assertNull(split.begin(password, both, true))
     }
 

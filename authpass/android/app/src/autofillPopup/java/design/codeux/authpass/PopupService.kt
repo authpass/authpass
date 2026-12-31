@@ -93,11 +93,12 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
         val start = SystemClock.elapsedRealtime()
         // Samsung may still ask about the search EditText. Do not supersede
         // the login that launched this private authentication activity.
-        val structure = request.fillContexts.lastOrNull()?.structure ?: return callback.onSuccess(null)
+        val context = request.fillContexts.lastOrNull() ?: return callback.onSuccess(null)
+        val structure = context.structure
         if (structure.activityComponent?.packageName == packageName) return callback.onSuccess(null)
         val id = app.begin()
         val form = runCatching { popupForm(structure) }.getOrNull()
-        val plan = runCatching { popupPlan(structure, form) }.getOrNull()
+        val plan = runCatching { popupPlan(structure, context.focusedId, form) }.getOrNull()
         // The compatibility mode hides passwords, so there is nothing to save.
         val canSave = app.offerSave && request.flags and FillRequest.FLAG_COMPATIBILITY_MODE_REQUEST == 0
         val contexts = request.fillContexts
@@ -239,8 +240,7 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
         val auth = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_MUTABLE)
         val dataset = Dataset.Builder(row(item)).setAuthentication(auth.intentSender)
         chip?.let { dataset.setInlinePresentation(it) }
-        plan.username?.let { dataset.setValue(it, null) }
-        plan.password?.let { dataset.setValue(it, null) }
+        plan.fields.forEach { dataset.setValue(it, null) }
         return dataset.build()
     }
 }

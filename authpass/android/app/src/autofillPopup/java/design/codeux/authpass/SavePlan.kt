@@ -128,9 +128,16 @@ internal fun Context.typedLogin(request: SaveRequest): SaveInput {
     val state = SaveState.of(request.clientState)
     val (context, plan) = savedForm(request.fillContexts, state) ?: return SaveProblem.UNCLEAR
     val passwords = listOfNotNull(plan.password, plan.repeated)
-    val username = plan.username?.takeIf { it == state.username }
+    // Android may copy the final value to every occurrence of an id. A
+    // later screen (e.g. OTP) can reuse an id even without a recognized plan.
+    val later = request.fillContexts.drop(request.fillContexts.indexOf(context) + 1)
+    fun reused(id: AutofillId) = later.any { it.structure.containsField(id) }
+    if (passwords.any(::reused)) return SaveProblem.UNCLEAR
+    val username = plan.username?.takeIf { it == state.username && !reused(it) }
     val values = context.structure.values(passwords + listOfNotNull(username))
-    val earlier = state.earlierUsername?.takeIf { plan.username == null }?.let { field ->
+    val earlier = state.earlierUsername?.takeIf {
+        plan.username == null && !context.structure.containsField(it) && !reused(it)
+    }?.let { field ->
         (applicationContext as? PopupApplication)?.split?.previous(request.fillContexts, context, state)
             ?.structure?.values(listOf(field))?.get(field)
     }
@@ -147,6 +154,12 @@ internal fun Context.typedLogin(request: SaveRequest): SaveInput {
             (values[username] ?: earlier?.takeUnless { it == password })?.takeIf { it.isNotBlank() }, password
         )
     }
+}
+
+private fun AssistStructure.containsField(id: AutofillId): Boolean {
+    fun has(node: AssistStructure.ViewNode): Boolean =
+        node.autofillId == id || (0 until node.childCount).any { has(node.getChildAt(it)) }
+    return (0 until windowNodeCount).any { has(getWindowNodeAt(it).rootViewNode) }
 }
 
 private fun AssistStructure.values(ids: List<AutofillId>): Map<AutofillId, String> {
