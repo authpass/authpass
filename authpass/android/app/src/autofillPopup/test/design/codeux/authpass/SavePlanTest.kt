@@ -765,6 +765,24 @@ class SavePlanTest : PopupWindow() {
     }
 
     @Test
+    fun neverTakesThePasswordAsTheEarlierUsername() {
+        for (reuse in listOf(true, false)) {
+            val email = input("email", "username", value = "secret")
+            val password = input("password", "current-password", value = "secret")
+            if (reuse) {
+                val id = email.id
+                `when`(password.node.autofillId).thenReturn(id)
+            }
+            val first = webForm(email)
+            val last = webForm(password)
+            answer(first)
+            val state = answer(last, earlier = listOf(first))!!.state
+            if (reuse) assertNull(state.attempt)
+            assertTyped(read(listOf(first, last), state), null, "secret")
+        }
+    }
+
+    @Test
     fun theSecondTapIsBoundToTheFirstChoiceAndExpires() {
         var now = 0L
         val split = SplitLogins(app) { now }

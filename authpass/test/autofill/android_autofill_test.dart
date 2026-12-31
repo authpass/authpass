@@ -1053,9 +1053,16 @@ void main() {
         }
 
         expect((await next(2) as Map<Object?, Object?>)['rows'], isNotEmpty);
-        entry.setString(KdbxKeyCommon.USER_NAME, PlainValue('different'));
+        entry.setString(
+          KdbxKeyCommon.URL,
+          PlainValue('https://changed.example'),
+        );
         await tester.pump();
         expect(await next(3), {'rows': <Object>[]});
+        entry.setString(KdbxKeyCommon.URL, PlainValue(link));
+        entry.setString(KdbxKeyCommon.USER_NAME, PlainValue('different'));
+        await tester.pump();
+        expect(await next(4), {'rows': <Object>[]});
       },
     );
 
@@ -2075,9 +2082,28 @@ void main() {
         ),
       );
       await picker(tester);
-      expect(sent.single.arguments, {'password': 'dummy'});
+      expect(sent.single.arguments, {
+        'password': 'dummy',
+        'continuation': true,
+      });
     },
   );
+
+  testWidgets('a changed destination cancels continuation after unlock', (
+    tester,
+  ) async {
+    final entry = add('Account', 'https://login.example.com');
+    final account = AndroidAutofillRequest.accountHash(
+      entry,
+      loginKey,
+      'synthetic',
+    );
+    request(popupUsername: false, tapped: entry, old: false, account: account);
+    entry.setString(KdbxKeyCommon.URL, PlainValue('https://changed.example'));
+    await picker(tester);
+    expect(sent, isEmpty);
+    expect(find.text('Account'), findsOneWidget);
+  });
 
   testWidgets('an old suggestion asks for its login after unlock', (
     tester,

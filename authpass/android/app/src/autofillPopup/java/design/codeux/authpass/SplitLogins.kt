@@ -79,7 +79,9 @@ internal class SplitLogins(
     fun earlier(plan: PopupPlan, contexts: List<FillContext>): SaveState? {
         if (plan.username != null || plan.httpAuth) return null
         val first = active(plan) ?: return null
-        if (!first.save || !first.matches(contexts.getOrNull(contexts.size - 2))) return null
+        // Android can propagate a reused id's final value to *both* screens.
+        if (!first.save || first.plan.username == plan.password ||
+            !first.matches(contexts.getOrNull(contexts.size - 2))) return null
         first.passwordRequest = contexts.last().requestId
         return SaveState(earlierUsername = first.plan.username, attempt = first.token)
     }
@@ -89,7 +91,8 @@ internal class SplitLogins(
     fun previous(contexts: List<FillContext>, password: FillContext, state: SaveState): FillContext? {
         val plan = app.popupForm(password.structure)?.fillPlan() ?: return null
         val first = active(plan) ?: return null
-        if (plan.username != null || !first.save || first.token != state.attempt ||
+        if (plan.username != null || first.plan.username == plan.password ||
+            !first.save || first.token != state.attempt ||
             first.passwordRequest != password.requestId || first.plan.username != state.earlierUsername) return null
         val previous = contexts.getOrNull(contexts.indexOf(password) - 1)
         return previous?.takeIf { first.matches(it) }

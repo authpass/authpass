@@ -23,11 +23,13 @@ internal class UnlockOffer(
 }
 
 /** What Dart needs to choose a login for [offer]. */
-internal fun PopupApplication.unlockArguments(offer: UnlockOffer) = offer.plan.arguments(offer.id) +
-    mapOf("popupPicker" to true, "old" to (offer.old || offer.next?.linked == false),
-        "login" to (offer.next?.login ?: offer.login), "loginKey" to loginKey,
-        "account" to offer.next?.account) +
-    permissions.arguments(offer.plan)
+internal fun PopupApplication.unlockArguments(offer: UnlockOffer): Map<String, Any?> {
+    val next = offer.next?.takeIf { split.valid(offer.plan, it) }
+    return offer.plan.arguments(offer.id) +
+        mapOf("popupPicker" to true, "old" to (offer.old || next?.linked == false),
+            "login" to (next?.login ?: offer.login), "loginKey" to loginKey,
+            "account" to next?.account) + permissions.arguments(offer.plan)
+}
 
 /** Returns the login which was chosen after an unlock to the app. [values] also
  * says whether it is `allowed`, so that there was no question, or whether to
@@ -35,7 +37,9 @@ internal fun PopupApplication.unlockArguments(offer: UnlockOffer) = offer.plan.a
 internal fun Activity.fillAfterUnlock(app: PopupApplication, offer: UnlockOffer, values: Map<*, *>?): Boolean {
     val data = fillResult(offer.plan, unlockRow(), values) ?: return false
     if (!app.canUnlock(offer)) return false
-    if (offer.next != null && !app.split.valid(offer.plan, offer.next)) return false
+    // Expiring while the picker is open must not block a fresh manual choice.
+    if (values?.get("continuation") == true &&
+        (offer.next?.linked != true || !app.split.valid(offer.plan, offer.next))) return false
     val allowed = values?.get("allowed") as? String
     // The app can have been replaced since the window opened.
     if (allowed != null && (offer.old || app.permissions.check(offer.plan, allowed) != State.ALLOWED)) return false

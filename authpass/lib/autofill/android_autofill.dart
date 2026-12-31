@@ -27,7 +27,13 @@ String autofillLoginHash(KdbxEntry entry, Uint8List key, {String? username}) {
   final vault = entry.file.body.rootGroup.uuid.uuid;
   final identity = '$vault ${entry.uuidOrNull?.uuid ?? ''}';
   final mac = Hmac.sha256().toSync().calculateMacSync(
-    utf8.encode(username == null ? identity : 'account $identity $username'),
+    // A sync between steps can move a login to a different destination.
+    // Bind even protected URLs without disclosing them to the native picker.
+    utf8.encode(
+      username == null
+          ? identity
+          : jsonEncode([identity, username, entry.autofillUrls.toList()]),
+    ),
     secretKeyData: SecretKeyData(key),
     nonce: const [],
   );
@@ -179,6 +185,7 @@ class AndroidAutofillRequest {
   // Null for a website, and in the legacy plugin.
   final _AppPermission? _permission;
   bool _busyOrSent = false;
+  bool _triedContinuation = false;
 
   @NonNls
   static final _package = RegExp(r'^[a-zA-Z]\w*(\.[a-zA-Z]\w*)+$');
@@ -532,9 +539,13 @@ class AndroidAutofillRequest {
       final allowed = isAllowed(entry);
       final certain = allowed || isVerified(entry);
       final continuation =
+          !_triedContinuation &&
+          !_old &&
           _account != null &&
           _loginKey != null &&
           _sameAccount(entry, _account, _loginKey);
+      // If the offer expires during unlock, the next tap is a fresh choice.
+      _triedContinuation = true;
       final ask = _old || (!certain && !continuation);
       var always = false;
       if (ask) {
@@ -568,13 +579,14 @@ class AndroidAutofillRequest {
             (username && (user == null || user.isEmpty))) {
           return false;
         }
-        final values = <String, String>{
+        final values = <String, Object>{
           if (usernameOnly)
             ...firstStep(entry, user!)
           else ...{
             if (user != null) ...{'username': user}, // NON-NLS
             'password': password!, // NON-NLS
           },
+          if (continuation) ...{'continuation': true}, // NON-NLS
           if (allowed && !ask) ...{'allowed': permit(entry)!}, // NON-NLS
           if (always) ...{'always': permit(entry)!}, // NON-NLS
         };

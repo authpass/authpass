@@ -143,7 +143,8 @@ internal fun Context.typedLogin(request: SaveRequest): SaveInput {
         password.all { it in BULLETS } -> SaveProblem.HIDDEN
         repeated.isNotEmpty() && repeated != password -> SaveProblem.DIFFERENT
         else -> TypedLogin(
-            plan.activity.packageName, plan.site, (values[username] ?: earlier)?.takeIf { it.isNotBlank() }, password
+            plan.activity.packageName, plan.site,
+            (values[username] ?: earlier?.takeUnless { it == password })?.takeIf { it.isNotBlank() }, password
         )
     }
 }
