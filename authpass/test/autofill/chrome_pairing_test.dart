@@ -482,7 +482,7 @@ void main() {
     },
   );
 
-  test('Firefox refuses frames, passkeys and typed login saves', () async {
+  test('Firefox allows sealed saves but refuses frames and passkeys', () async {
     demo.browser = DesktopBrowser.firefox;
     final profile = await pair(Database.personal);
     for (final fields in [
@@ -491,14 +491,15 @@ void main() {
       },
       {'step': 'passkey-get', 'options': '{}'},
       {'step': 'passkey-create', 'options': '{}'},
-      {'step': 'save-login', 'options': '{}'},
+      {'step': 'save-login'},
     ]) {
       expect(
         await profile.authorize(jsonEncode({...request, ...fields}), 'valid'),
         isNull,
       );
     }
-    expect(await profile.authorize(jsonEncode(request), 'valid'), 'both');
+    final save = {...request, 'step': 'save-login', 'options': 'sealed'};
+    expect(await profile.authorize(jsonEncode(save), 'valid'), 'save-login');
   });
 
   for (final browser in DesktopBrowser.values) {
@@ -954,6 +955,16 @@ void main() {
           allowSite: demo.allowsSite,
         );
     const step = 'new-login';
+    const previous = '11111111-2222-4333-8444-555555555555';
+    expect(await authorize('password', {'options': previous}), 'password');
+    expect(
+      await authorize('password', {
+        'options': previous,
+        'above': [origin],
+      }),
+      isNull,
+    );
+    expect(await authorize('username', {'options': previous}), isNull);
     expect(await authorize(step, {'options': '{}'}), step);
     expect(
       await authorize(step, {

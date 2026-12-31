@@ -57,6 +57,11 @@ node browser_extensions/autofill/firefox/package.mjs "$out/firefox"
 5. On a top-level HTTPS sign-in page, click AuthPass in the extensions
    menu or pin it to the toolbar. Check the origin and choose a login in
    AuthPass. Each username, password and code step needs its own click.
+   On a separate password page, choose **Continue with the same login**
+   in the app. To save a typed pair, click after typing your username
+   and again after typing the password, before submitting. Stay on the
+   same HTTPS origin and tab. A new tab or a background restart loses the
+   first step. The desktop app asks before saving or updating the vault.
    A marked new-password form asks AuthPass to create and save a login
    before filling. A cancelled fill can therefore leave a saved login.
 6. Disconnect in AuthPass and remove the registration before deleting the
@@ -201,8 +206,8 @@ done
   review Mozilla's signing, permission and privacy requirements before
   distribution. Test real Windows Hello and polkit approval, session lock,
   updates and recovery before release. Embedded forms, field buttons, passkeys, agent fills,
-  automatic step chaining and capture of submitted passwords are outside
-  the scope of version 1.0.
+  automatic submission and typed saves on combined forms are outside
+  the scope of version 1.1.
 
 ## Desktop passkeys
 

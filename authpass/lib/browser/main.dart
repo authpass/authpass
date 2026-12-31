@@ -393,9 +393,10 @@ Future<void> handle(
         'locked': demo.locked,
         'codes': true,
         'newLogin': true,
+        'splitLogin': true,
+        if (demo.canReceiveLogin) ...{'saveKey': await profile.saves.offer()},
         if (profile.browser != DesktopBrowser.firefox) ...{
           'frames': true,
-          if (demo.canReceiveLogin) ...{'saveKey': await profile.saves.offer()},
           'extensionVersion': true,
         },
         // Without this, the extension leaves passkeys to Chrome.
@@ -456,11 +457,15 @@ Future<void> handle(
       final data = jsonDecode(body) as Map<String, dynamic>;
       final site = data['origin'] as String;
       final above = data['above'] as List<dynamic>?;
+      final previous = profile.previous;
+      profile.previous = null;
       final typed = step == SaveChannel.step && demo.canReceiveLogin
           ? await profile.saves.open(site, data['options'] as String)
           : null;
       if (step == SaveChannel.step &&
           (typed == null ||
+              (profile.browser == DesktopBrowser.firefox &&
+                  (typed.replace || typed.login.change)) ||
               closed ||
               demo.profile != profile ||
               generation != demo.generation)) {
@@ -505,6 +510,8 @@ Future<void> handle(
         top: above?.last as String?,
         form: form,
         typed: typed,
+        previous: step == 'password' && above == null ? previous : null,
+        previousNonce: step == 'password' ? data['options'] as String? : null,
       );
       active = request;
       asked = true;
@@ -556,6 +563,9 @@ Future<void> handle(
             : null;
         if (entry != null && step != 'username' && password == null) {
           return;
+        }
+        if (entry != null && step == 'username' && above == null) {
+          profile.previous = LoginChoice(site, data['nonce'] as String, entry);
         }
         reply = {
           if (entry != null && (form?.fillsUsername ?? step != 'password')) ...{

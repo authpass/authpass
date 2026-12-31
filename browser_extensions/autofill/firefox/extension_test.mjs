@@ -90,7 +90,7 @@ test('Firefox recognizes exact form markers even with an empty autocomplete prop
   assert.equal(token(field('section-login username', 'section-login username')), 'section-login username');
 });
 
-test('Firefox refuses typed saves, prefilled fields and split or inferred codes before connecting', () => {
+test('Firefox refuses combined typed saves, prefilled fills and split or inferred codes before connecting', () => {
   const url = new URL('https://login.example.com/start');
   const window = { origin: url.origin };
   const code = { getAttribute: () => 'one-time-code', value: '' };
@@ -119,7 +119,7 @@ function fixture() {
   const frame = { frameId: 0, parentFrameId: -1, url, documentId: 'original' };
   const result = { frameId: 0, documentId: frame.documentId, result: true };
   const runtime = { id: manifest.browser_specific_settings.gecko.id, getManifest: () => manifest,
-    onConnect: event(), onInstalled: event(), openOptionsPage() {} };
+    onConnect: event(), onMessage: event(), onInstalled: event(), openOptionsPage() {} };
   const action = { onClicked: event(), setBadgeText: async () => {}, setTitle: async () => {} };
   const browser = {
     runtime, action, windows: { onFocusChanged: event(), WINDOW_ID_NONE: -1 },
@@ -135,14 +135,79 @@ function fixture() {
   const page = { sender: { id: runtime.id, tab, url, frameId: 0,
     documentId: frame.documentId, origin: new URL(url).origin },
     onMessage: event(), onDisconnect: event(), disconnect() { this.closed = true; } };
-  const context = { browser, crypto, URL, clearTimeout() {}, setTimeout() {}, profileStore: async () => ({}) };
+  const signed = [];
+  const sealed = [];
+  const got = [];
+  page.postMessage = value => got.push(value);
+  const status = { splitLogin: true, saveKey: 'key' };
+  const host = { onDisconnect: event(), onMessage: event(), disconnect() {},
+    postMessage: value => signed.push(value) };
+  runtime.connectNative = () => host;
+  const context = { browser, crypto, URL, clearTimeout() {}, setTimeout() {},
+    profileStore: async () => ({ app: 'paired' }), discoverRun: async () => 'run',
+    pairingStatus: async () => status,
+    signedRequest: async (_, step, origin, nonce, run, above, options) => ({ step, origin, nonce, options }),
+    sealLogin: async (key, origin, value) => {
+      assert.equal(key, 'key');
+      assert.equal(origin, new URL(url).origin);
+      sealed.push(JSON.parse(value));
+      return 'sealed';
+    },
+    openReply: async (_, signed, reply) => reply };
   const request = runInNewContext(read('../src/site.js') + read('background.js') + '\n() => pending', context);
-  return { tab, frame, result, page, request, click: () => action.onClicked.fire({ ...tab }),
+  return { tab, frame, result, page, request, signed, sealed, got, host, status,
+    click: () => action.onClicked.fire({ ...tab }),
+    async ask(step, options) {
+      await this.click();
+      this.connect();
+      page.onMessage.fire({ step, options });
+      await new Promise(resolve => setImmediate(resolve));
+    },
     connect() {
       page.name = request()?.token;
       runtime.onConnect.fire(page);
     } };
 }
+
+test('Firefox continues a confirmed username once and never returns both fields', async () => {
+  const it = fixture();
+  await it.ask('username');
+  await it.host.onMessage.fire({ username: 'sam' });
+  it.page.onMessage.fire(true);
+  await it.ask('next-password');
+  assert.equal(it.signed[1].step, 'password');
+  assert.equal(it.signed[1].options, it.signed[0].nonce);
+  assert.equal(it.signed[1].options.length, 36);
+  await it.host.onMessage.fire({ username: 'sam', password: 'stored' });
+  assert.equal(it.got.length, 1);
+  await it.ask('next-password');
+  assert.equal(it.signed[2].options, undefined);
+});
+
+test('Firefox saves a typed pair only after two clicks and a sealed key', async () => {
+  for (const enabled of [false, true]) {
+    const it = fixture();
+    if (!enabled) delete it.status.saveKey;
+    await it.ask('remember-username', 'sam');
+    assert.equal(it.got[0].remembered, true);
+    assert.equal(it.signed.length, 0);
+    it.page.onMessage.fire(true);
+    await it.ask('save-password', 'synthetic');
+    if (!enabled) {
+      assert.equal(it.signed.length, 0);
+      assert.equal(it.sealed.length, 0);
+      continue;
+    }
+    assert.equal(it.signed[0].step, 'save-login');
+    assert.equal(it.signed[0].options, 'sealed');
+    assert.deepEqual(it.sealed, [{ username: 'sam', password: 'synthetic', replace: false }]);
+    await it.host.onMessage.fire({ saved: true });
+    assert.equal(it.got[1].saved, true);
+    it.page.onMessage.fire(true);
+    await it.ask('save-password', 'different');
+    assert.equal(it.signed.length, 1);
+  }
+});
 
 test('only the clicked top document can open a fill port', async () => {
   const valid = fixture();

@@ -21,9 +21,17 @@ changes. It does not keep a history of pages you visit.
 For a supported request, the add-on sends AuthPass the HTTPS site origin
 (scheme, host and port) and the fields requested. For a new login it also
 sends the form’s existing username, which may be an email address, and
-password length limits. It does not capture passwords you type. The app
+password length limits. The app
 can save a generated login to the vault you choose before the page is
 filled. A cancelled fill can therefore leave a saved login.
+
+If a website asks for a username first, clicking AuthPass on that page
+keeps the username you entered or selected in memory for up to five minutes.
+Clicking again on the password page in the same tab and HTTPS origin can
+send the previous request identifier to the paired app to offer the same
+login. If you have typed a password, the second click sends the username
+and password encrypted to that app for review. You decide whether to save
+or update the login. Submitting a form never requests a save by itself.
 
 AuthPass returns the selected values for the requested fields. A website
 can read your username, password or one-time code as soon as the add-on
