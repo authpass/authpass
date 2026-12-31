@@ -212,8 +212,25 @@ enum AutofillIdentityChannel {
           userHandle: userHandle.data,
           recordIdentifier: recordIdentifier)
       }
+    var codes: [any ASCredentialIdentity] = []
+    if #available(iOS 18.0, macOS 15.0, *) {
+      codes = (arguments["codes"] as? [[String: Any]] ?? []).compactMap { entry in
+        guard
+          let serviceIdentifier = entry["serviceIdentifier"] as? String,
+          let label = entry["label"] as? String,
+          let recordIdentifier = entry["recordIdentifier"] as? String
+        else {
+          return nil
+        }
+        return ASOneTimeCodeCredentialIdentity(
+          serviceIdentifier: ASCredentialServiceIdentifier(
+            identifier: serviceIdentifier, type: .domain),
+          label: label,
+          recordIdentifier: recordIdentifier)
+      }
+    }
     // One list, because replacing removes everything that is not in it.
-    let identities = passwords + passkeys
+    let identities = passwords + codes + passkeys
 
     // Replace rather than save: the app knows the whole set, and replacing is
     // the only way an entry the user deleted stops being offered. Incremental
@@ -228,7 +245,8 @@ enum AutofillIdentityChannel {
             details: nil))
         return
       }
-      log("published \(passwords.count) passwords and \(passkeys.count) passkeys")
+      log(
+        "published \(passwords.count) passwords, \(codes.count) codes and \(passkeys.count) passkeys")
       result(success)
     }
   }

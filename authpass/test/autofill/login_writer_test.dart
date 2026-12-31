@@ -185,7 +185,10 @@ void main() {
       final entry = harness.file.body.rootGroup.getAllEntries().singleWhere(
         request.matchesPreview,
       );
-      expect(AndroidAutofillRequest.canSuggest(entry, username: true), isTrue);
+      expect(
+        AndroidAutofillRequest.canSuggest(entry, AndroidFillFields.login),
+        isTrue,
+      );
       expect(
         AndroidAutofillRequest.canShowTitle(
           text(entry, KdbxKeyCommon.TITLE)!,

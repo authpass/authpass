@@ -8,21 +8,26 @@ import android.view.View
 import android.view.autofill.AutofillId
 import design.codeux.autofill_service.WebDomain
 
-/** The same field IDs govern display, authentication and the returned dataset. */
+/** The same field IDs govern display, authentication and the returned dataset.
+ * It is either for a login or for a one-time code (TOTP), never for both. */
 internal data class PopupPlan(
     val activity: ComponentName,
     val site: WebDomain?,
     val username: AutofillId?,
-    val password: AutofillId,
+    val password: AutofillId?,
+    val code: AutofillId? = null,
     val httpAuth: Boolean = false,
 ) {
+    val fields get() = listOfNotNull(username, password, code)
+
     fun arguments(id: Int) = mapOf(
         "id" to id,
         "requester" to activity.packageName,
         "webDomains" to listOfNotNull(site?.toMap()),
         "trustedBrowser" to (site != null),
         "webTargetsCovered" to (site != null),
-        "username" to (username != null)
+        "username" to (username != null),
+        "code" to (code != null),
     )
 
     /** Whether a login with these [addresses] is saved for exactly the website
@@ -151,6 +156,17 @@ private fun AssistStructure.ViewNode.webField() = WebField(
     ).flatMap { attribute(it).orEmpty().split(',') }.toSet()
 )
 
+/** Who gets what is filled. It is an app if [site] is null. */
+internal class PopupTarget(val site: WebDomain?)
+
+/** Null if there is a website, but nobody can say for sure which one. [trusted]
+ * says whether the app is a browser which may name a website. */
+internal fun targetOf(activity: ComponentName, scope: WebScope, web: Boolean, trusted: Boolean): PopupTarget? {
+    if (!web && scope.claims.isEmpty() && !BrowserSignatures.known(activity.packageName)) return PopupTarget(null)
+    if (!scope.coversAllTargets || !trusted) return null
+    return scope.claims.singleOrNull()?.takeIf { it.scheme == "https" }?.let(::PopupTarget)
+}
+
 /** What a walk over a form found. The plans for filling and for saving are both
  * made from it, so that they can't disagree about its fields. */
 internal class PopupForm(
@@ -179,14 +195,7 @@ internal class PopupForm(
     /** Whether the password can be a code, see [namesAPasscode]. */
     private val passcode: Boolean,
 ) {
-    private class Target(val site: WebDomain?)
-
-    /** Null if there is a website, but nobody can say for sure which one. */
-    private fun target(): Target? {
-        if (!web && scope.claims.isEmpty() && !BrowserSignatures.known(activity.packageName)) return Target(null)
-        if (!scope.coversAllTargets || !trusted) return null
-        return scope.claims.singleOrNull()?.takeIf { it.scheme == "https" }?.let(::Target)
-    }
+    private fun target() = targetOf(activity, scope, web, trusted)
 
     fun fillPlan(): PopupPlan? {
         val password = (passwords + unmarkedPasswords).singleOrNull() ?: return null
@@ -211,8 +220,9 @@ internal class PopupForm(
     /** A login, or a sign-up if there is only a new password. */
     fun savePlan(): SavePlan? {
         val login = fillPlan() ?: return signUp()
-        if (passcode) return null
-        return SavePlan(login.activity, login.site, login.username, login.password, null)
+        val password = login.password
+        if (passcode || password == null) return null
+        return SavePlan(login.activity, login.site, login.username, password, null)
     }
 
     private fun signUp(): SavePlan? {
@@ -403,8 +413,94 @@ internal fun Context.popupForm(structure: AssistStructure): PopupForm? {
     )
 }
 
-internal fun Context.popupPlan(structure: AssistStructure, form: PopupForm? = popupForm(structure)): PopupPlan? =
-    form?.fillPlan() ?: chromeHttpAuth(structure)
+// Flutter and React Native mark every field for a code as one for a text message.
+private val codeHints = setOf("one-time-code", "smsotpcode", "2faappotpcode")
+private val codeFieldParts = listOf("onetime") + listOf(
+    "verification", "confirmation", "authenticator", "authentication", "auth", "login", "security",
+    "sms", "email", "twofactor"
+).map { it + "code" }
+private val codeTypes = setOf(null, "", "text", "tel", "number")
+// "Card security code" is the number on the back of a card. The browser has the same names.
+private val cardCodeParts = listOf("cardnumber", "creditcard", "cardverification", "cardsecurity")
+private val cardCodeWords = cardWords + cardWords.map { it + "2" }
+
+/** Whether a field says that it is for a one-time code. A short field for numbers
+ * isn't enough. [names] never include the label, because without a real one,
+ * Chromium takes the text around the field.
+ * AutoFill rule: code-fields (docs/autofill/rules.md) */
+internal fun isForACode(field: WebField, purposes: Set<String>, names: List<String>): Boolean {
+    if (field.type !in codeTypes || field.isForACard()) return false
+    // For an app, only these have the id of the field.
+    if (names.any { mentions(it, cardCodeWords, cardCodeParts) }) return false
+    val stated = purposes.filterNot { it in noPurpose || it.startsWith("section-") }
+    if (stated.isNotEmpty()) return codeHints.containsAll(stated)
+    return names.any { mentions(it, codeWords + "tan", codeFieldParts) }
+}
+
+/** The single field for a one-time code. Not if its form has other fields that
+ * somebody types into: those can be boxes for one digit each, and a code must
+ * never get into only one of them. Android hides the suggestions once there is
+ * something in the field.
+ * AutoFill rule: code-fields (docs/autofill/rules.md) */
+internal fun Context.codePlan(structure: AssistStructure): PopupPlan? {
+    val activity = structure.activityComponent ?: return null
+    if (activity.packageName == packageName || structure.windowNodeCount != 1) return null
+    val codes = mutableListOf<AutofillId>()
+    val appFields = mutableListOf<AutofillId>()
+    val webFields = mutableListOf<AutofillId>()
+    var web = false
+    val scope = inspectWebScope(
+        roots = sequenceOf(structure.getWindowNodeAt(0).rootViewNode),
+        children = { node -> (0 until node.childCount).asSequence().map(node::getChildAt) },
+        website = { node ->
+            if (node.htmlInfo != null || node.className == "android.webkit.WebView") web = true
+            node.webDomain?.let { WebDomain(node.webScheme, it) }
+        },
+        isTarget = target@{ node ->
+            val id = node.autofillId ?: return@target false
+            if (node.autofillType != View.AUTOFILL_TYPE_TEXT || node.visibility != View.VISIBLE) return@target false
+            // Some pages only enable the next box after a digit.
+            if (!node.isEnabled && node.maxTextLength != 1) return@target false
+            val html = node.htmlInfo != null
+            (if (html) webFields else appFields).add(id)
+            val variation = node.inputType and InputType.TYPE_MASK_VARIATION
+            // An app can also mask a field for numbers, as for a PIN.
+            val masked = when (node.inputType and InputType.TYPE_MASK_CLASS) {
+                InputType.TYPE_CLASS_TEXT -> variation in passwordTypes
+                InputType.TYPE_CLASS_NUMBER -> variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                else -> false
+            }
+            // Too short for a code, or a box for one digit. Unknown is 0 or less.
+            if (!node.isEnabled || masked || node.maxTextLength in 1..5) return@target false
+            val purposes = if (html) node.purposes() else node.hints()
+            val names = if (html) node.names() else node.names() + listOfNotNull(node.idEntry)
+            isForACode(node.webField(), purposes, names).also { if (it) codes.add(id) }
+        }
+    )
+    val code = codes.singleOrNull() ?: return null
+    val site = (targetOf(activity, scope, web, BrowserSignatures.trusted(this, activity.packageName)) ?: return null).site
+    // The address bar of a browser isn't part of the page.
+    val others = if (site != null) webFields else appFields + webFields
+    val form = structure.formOf(others)
+    if (code !in others || others.any { it != code && form[it] === form[code] }) return null
+    return PopupPlan(activity, site, null, null, code)
+}
+
+/** The plans for a login and for a code. A page can have both, and each is only
+ * offered at its own fields. */
+internal fun Context.popupPlans(structure: AssistStructure, form: PopupForm? = popupForm(structure)) = listOfNotNull(
+    runCatching { form?.fillPlan() ?: chromeHttpAuth(structure) }.getOrNull(),
+    runCatching { codePlan(structure) }.getOrNull(),
+)
+
+/** The plan which somebody needs at the field [focused], otherwise the login. */
+internal fun Context.popupPlan(
+    structure: AssistStructure,
+    focused: AutofillId? = null,
+    form: PopupForm? = popupForm(structure),
+): PopupPlan? = popupPlans(structure, form).let { plans ->
+    plans.firstOrNull { focused != null && focused == it.code } ?: plans.firstOrNull()
+}
 
 /**
  * Chrome's LoginPrompt has two native EditTexts. AlertDialogEditText puts the

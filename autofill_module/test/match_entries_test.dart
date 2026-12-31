@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:authpass_autofill_module/main.dart';
+import 'package:authpass_totp/fillable_code.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
@@ -274,6 +275,92 @@ void main() {
       await call('fillEntry', {'fileUuid': 'empty', 'uuid': entry.uuid.uuid}),
       {'username': null, 'password': null},
     );
+  });
+
+  test('a field for a code gets only the code of a matching entry', () async {
+    // The public test secret of RFC 6238.
+    const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+    // The same code for a whole day, so that the clock doesn't matter.
+    const saved = 'otpauth://totp/sample?secret=$secret&period=86400&digits=8';
+    final file = KdbxFormat().create(
+      Credentials(ProtectedValue.fromString('synthetic')),
+      'Codes',
+    );
+    KdbxEntry add(String title, String url, {String? otp}) {
+      final entry = KdbxEntry.create(file, file.body.rootGroup);
+      file.body.rootGroup.addEntry(entry);
+      entry
+        ..setString(KdbxKeyCommon.TITLE, PlainValue(title))
+        ..setString(KdbxKeyCommon.URL, PlainValue(url));
+      if (otp != null) {
+        entry.setString(KdbxKey('otp'), ProtectedValue.fromString(otp));
+      }
+      return entry;
+    }
+
+    final shop = add('Shop', 'https://shop.example', otp: saved);
+    final plain = add('Shop without', 'https://shop.example')
+      ..setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString('made up'));
+    final broken = add('Shop broken', 'https://shop.example', otp: 'secret=!')
+      // Never the token of another field.
+      ..setString(KdbxKey('TOTP Seed'), ProtectedValue.fromString(secret));
+    add('Bank', 'https://bank.example', otp: saved);
+    final path = '${tmp.path}/codes.kdbx';
+    File(path).writeAsBytesSync(await file.save());
+    final credentials = file.transformedKeyCredentials!;
+    await call('openVaults', {
+      'vaults': [
+        {
+          'fileUuid': 'codes',
+          'path': path,
+          'transformedKey': Uint8List.fromList(credentials.transformedKey),
+          'kdfFingerprint': credentials.kdfFingerprint,
+        },
+      ],
+    });
+    Future<List<Object?>> labels(
+      String method,
+      Map<String, Object?> args,
+    ) async => [
+      for (final row in (await call(method, args))! as List<Object?>) ...[
+        (row! as Map<Object?, Object?>)['label'],
+      ],
+    ];
+    const site = ['https://shop.example/code'];
+    expect(await labels('matchEntries', {'identifiers': site, 'codes': true}), [
+      'Shop',
+    ]);
+    // The others have no password to fill.
+    expect(await labels('matchEntries', {'identifiers': site}), [
+      'Shop without',
+    ]);
+    expect(
+      await labels('searchEntries', {
+        'query': '',
+        'identifiers': site,
+        'codes': true,
+      }),
+      ['Shop', 'Bank'],
+    );
+
+    Future<Object?> fill(KdbxEntry entry, List<String> identifiers) =>
+        call('fillCode', {
+          'fileUuid': 'codes',
+          'uuid': entry.uuid.uuid,
+          'identifiers': identifiers,
+        });
+    final before = codeForFill(shop, DateTime.now());
+    final filled = await fill(shop, site);
+    final after = codeForFill(shop, DateTime.now());
+    expect(filled, anyOf({'code': before}, {'code': after}));
+    for (final entry in [plain, broken]) {
+      await expectLater(fill(entry, site), throwsCode(AutofillErrors.noMatch));
+    }
+    await expectLater(
+      fill(shop, ['https://bank.example']),
+      throwsCode(AutofillErrors.noMatch),
+    );
+    await expectLater(fill(shop, []), throwsCode(AutofillErrors.noMatch));
   });
 
   test('an unmatched request returns nothing rather than everything', () async {

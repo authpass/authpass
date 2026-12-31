@@ -34,6 +34,13 @@ struct PasskeyQuery {
   }
 }
 
+/// A field asking for a one-time code (TOTP).
+struct CodeQuery {
+  /// The suggestion the user tapped. Only the code of this entry is filled then.
+  let suggestion: PasskeyQuery.Entry?
+  let onFill: (String) -> Void
+}
+
 /// The picker the system shows when the user taps AuthPass in the QuickType
 /// bar or the password menu.
 ///
@@ -50,6 +57,8 @@ final class CredentialListViewController: UITableViewController {
   private let engine: AutofillEngine
   private let serviceIdentifiers: [ASCredentialServiceIdentifier]
   private let passkey: PasskeyQuery?
+  /// Set if the field is for a code. Then nothing else is shown or filled.
+  private let code: CodeQuery?
   private let onPick: (ASPasswordCredential) -> Void
   private let onSign: (ASPasskeyAssertionCredential) -> Void
   private let onCancel: () -> Void
@@ -79,6 +88,7 @@ final class CredentialListViewController: UITableViewController {
     engine: AutofillEngine,
     serviceIdentifiers: [ASCredentialServiceIdentifier],
     passkey: PasskeyQuery?,
+    code: CodeQuery?,
     onPick: @escaping (ASPasswordCredential) -> Void,
     onSign: @escaping (ASPasskeyAssertionCredential) -> Void,
     onCancel: @escaping () -> Void
@@ -87,6 +97,7 @@ final class CredentialListViewController: UITableViewController {
     self.engine = engine
     self.serviceIdentifiers = serviceIdentifiers
     self.passkey = passkey
+    self.code = code
     self.onPick = onPick
     self.onSign = onSign
     self.onCancel = onCancel
@@ -162,6 +173,9 @@ final class CredentialListViewController: UITableViewController {
           passkey, fileUuid: suggestion.fileUuid, uuid: suggestion.uuid,
           allowed: passkey.allowed)
       }
+      if let code, let suggestion = code.suggestion {
+        return try await fill(code, fileUuid: suggestion.fileUuid, uuid: suggestion.uuid)
+      }
 
       var found: [Match] = []
       if let passkey {
@@ -170,17 +184,21 @@ final class CredentialListViewController: UITableViewController {
         found += (result as? [[String: Any]] ?? []).compactMap(Match.init)
       }
       let result = try await engine.invoke(
-        "matchEntries", ["identifiers": serviceIdentifiers.map { $0.identifier }])
+        "matchEntries", ["identifiers": identifiers, "codes": code != nil])
       found += (result as? [[String: Any]] ?? []).compactMap(Match.init)
 
       if found.isEmpty {
         attempt.finish(.noMatch)
-        return show(message: autofillText("NoMatch"))
+        return show(
+          message: code == nil ? autofillText("NoMatch") : autofillText("NoCodeMatch"))
       }
       message = nil
       sections = [
         (autofillText("Passkeys"), found.filter { $0.credentialID != nil }),
-        (autofillText("Passwords"), found.filter { $0.credentialID == nil }),
+        (
+          code == nil ? autofillText("Passwords") : autofillText("Codes"),
+          found.filter { $0.credentialID == nil }
+        ),
       ].filter { !$0.1.isEmpty }
       tableView.reloadData()
     } catch {
@@ -193,7 +211,7 @@ final class CredentialListViewController: UITableViewController {
     verifiedAt = nil
     let reason =
       passkey.map { autofillText("FaceIdSignInReason", ["site": $0.site]) }
-      ?? autofillText("FaceIdFillReason")
+      ?? (code == nil ? autofillText("FaceIdFillReason") : autofillText("FaceIdCodeReason"))
     return try await AutofillVaultStore.withVaults(reason: reason) { vaults in
       // Called again if the app saved meanwhile, with the same Face ID.
       if verifiedAt == nil {
@@ -237,7 +255,8 @@ final class CredentialListViewController: UITableViewController {
     case AutofillEngineError.dart(code: "NO_MATCH", _), AutofillEngineError.dart(code: "NOT_OPEN", _):
       attempt.finish(.noMatch)
       // Suggestions can be older than the vault.
-      show(message: autofillText("PasskeyNotFound"))
+      show(
+        message: code == nil ? autofillText("PasskeyNotFound") : autofillText("CodeNotFound"))
     default:
       attempt.finish(.failed)
       // Only the kind of error: a message could name a vault.
@@ -253,6 +272,32 @@ final class CredentialListViewController: UITableViewController {
     self.retry = retry
     sections = []
     tableView.reloadData()
+  }
+
+  private var identifiers: [String] { serviceIdentifiers.map(\.identifier) }
+
+  // MARK: - codes
+
+  /// Fills the current code, only if the entry still belongs to the site.
+  // AutoFill rule: code-fields
+  private func fill(_ query: CodeQuery, fileUuid: String, uuid: String) async throws {
+    let answer = try await engine.invoke(
+      "fillCode", ["fileUuid": fileUuid, "uuid": uuid, "identifiers": identifiers])
+    guard let current = (answer as? [String: Any])?["code"] as? String, !current.isEmpty else {
+      throw AutofillEngineError.dart(code: "FAILED", message: "no code")
+    }
+    guard !isFinished else { return }
+    isFinished = true
+    query.onFill(current)
+    attempt.finish(.code)
+  }
+
+  private func pickCode(_ match: Match, for query: CodeQuery) async {
+    do {
+      try await fill(query, fileUuid: match.fileUuid, uuid: match.uuid)
+    } catch {
+      show(error)
+    }
   }
 
   // MARK: - passkeys
@@ -416,6 +461,8 @@ final class CredentialListViewController: UITableViewController {
       defer { isAnswering = false }
       if let credentialID = match.credentialID {
         await pickPasskey(match, credentialID)
+      } else if let code {
+        await pickCode(match, for: code)
       } else {
         await pickPassword(match)
       }

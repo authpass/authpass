@@ -398,6 +398,19 @@ without a conflicting prediction. Explicit competing hints take precedence,
 but `on` and `off` are not hints.
 The same scope and field IDs must pass again on selection.
 
+### One-time codes (TOTP)
+
+A form can have a plan for a login and another one for a code (`codePlan`). The
+focused field decides which one gets the rows, and no answer contains both. The
+website and the browser are checked in the same way as for a login. The
+[rule for code fields](rules.md#code-fields) says which fields count.
+
+- Any entry with a token that AuthPass can fill is offered, even without a password.
+- The code is made after the tap, and after the question if there is one.
+- The question never offers to allow a login or to add a website to it.
+- Flutter and React Native mark every field for a code as `smsOTPCode`. So the
+  rows also appear at a field for a text message, where they don't help.
+
 ### Login forms without autocomplete
 
 Many login pages, such as this

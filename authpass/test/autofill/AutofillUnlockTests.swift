@@ -180,6 +180,7 @@ final class FakeReader: VaultReader {
     if stopped { throw ReaderError(code: "STOPPED") }
     if let errorCode { throw ReaderError(code: errorCode) }
     if method == "fillEntry" { return fillAnswer }
+    if method == "fillCode" { return ["code": "012345"] }
     if method == "signPasskey" { return signAnswer }
     if method == "matchPasskeys" {
       // The module searches before hiding the username from the window.
@@ -269,7 +270,7 @@ let tests: [(String, () async throws -> Void)] = [
     let request = try await world.unlocked()
     let other = await world.fillWithoutPrompt()
     precondition(other == .failure(.expired))
-    try await request.fill(entry, sites: ["example.com"]) { _ in }
+    try await request.fill(entry, sites: ["example.com"]) { (_: FilledCredential) in }
     request.finish()
     precondition(world.openReaders == 0)
     _ = try await world.unlocked()
@@ -359,7 +360,9 @@ let tests: [(String, () async throws -> Void)] = [
     let request = try await world.unlocked()
     world.readers[0].during = { request.finish() }
     await expect(.cancelled) {
-      try await request.fill(entry, sites: ["example.com"]) { _ in fatalError("filled") }
+      try await request.fill(entry, sites: ["example.com"]) { (_: FilledCredential) in
+        fatalError("filled")
+      }
     }
   }),
   ("every Touch ID error has its own message", {
@@ -572,7 +575,9 @@ let tests: [(String, () async throws -> Void)] = [
       let request = try await busy.unlocked()
       busy.readers[0].during = { change(busy) }
       do {
-        try await request.fill(entry, sites: ["example.com"]) { _ in fatalError(name) }
+        try await request.fill(entry, sites: ["example.com"]) { (_: FilledCredential) in
+          fatalError(name)
+        }
         fatalError(name)
       } catch {
         precondition([.expired, .changed].contains(error as? AutofillProblem), name)
@@ -804,6 +809,53 @@ let tests: [(String, () async throws -> Void)] = [
     let world = World()
     world.configureReader = { $0.openAnswer = "nonsense" }
     await expect(.failed) { _ = try await world.unlocked() }
+  }),
+  ("a code is filled like a password, and never together with one", {
+    let world = World()
+    var codes: [String] = []
+    @MainActor func sheet(_ purpose: AutofillSheetModel.Purpose, _ requester: Requester) -> AutofillSheetModel {
+      AutofillSheetModel(
+        request: AutofillRequest(world.unlock), purpose: purpose, requester: requester,
+        onFill: { _ in fatalError("filled a password") }, onFillCode: { codes.append($0.code) },
+        onSign: { _ in fatalError("signed") }, onCancel: {})
+    }
+    let site = Requester([service("example.com")])
+    let list = sheet(.choose, site)
+    precondition(list.title == "One-time codes for example.com", list.title)
+    precondition(sheet(.choose, Requester([])).title == "One-time codes (TOTP)")
+    await list.start()
+    precondition(world.presences[0].reason == .fillCode)
+    let shown = world.readers[0].calls.last!
+    precondition(shown.method == "matchEntries" && shown.arguments["codes"] as? Bool == true)
+    list.searchText = "here"
+    await list.search()
+    let searched = world.readers[0].calls.last!
+    precondition(searched.method == "searchEntries" && searched.arguments["codes"] as? Bool == true)
+    await list.pick(list.rows[0])
+    let picked = world.readers[0].calls.last!
+    precondition(picked.method == "fillCode" && codes == ["012345"])
+    precondition(picked.arguments["identifiers"] as? [String] == ["https://example.com"])
+
+    // The unlocked time counts, as for a password.
+    let suggested = sheet(.fill(entry), site)
+    await suggested.start()
+    precondition(codes == ["012345", "012345"] && world.presences.count == 1)
+    var silent: FilledCode?
+    try await world.unlock.fillWithoutPrompt(entry, sites: ["example.com"]) { silent = $0 }
+    precondition(silent?.code == "012345")
+
+    // An entry of another site asks first.
+    let other = sheet(.choose, site)
+    await other.start()
+    await other.pick(other.rows[1])
+    precondition(other.unconfirmed != nil && codes.count == 2)
+
+    for answer in [
+      nil, NSNull(), [:], ["code": NSNull()], ["code": ""], ["code": "12345"], ["code": "12345a"],
+      ["code": "１２３４５６"], ["code": "12345678901"], ["password": "123456"],
+    ] as [Any?] {
+      await expect(.failed) { _ = try FilledCode(answer) }
+    }
   }),
   ("every passkey asks for Touch ID, also within the unlocked time", {
     let world = World()
