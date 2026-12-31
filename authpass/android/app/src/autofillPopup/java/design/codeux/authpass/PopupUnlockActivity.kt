@@ -16,6 +16,7 @@ import java.util.UUID
  * another one than the tapped [login]. */
 internal class UnlockOffer(
     val id: Int, val plan: PopupPlan, var expires: Long, val login: String?, val old: Boolean,
+    val next: NextLogin? = null,
 ) {
     val token = "authpass-unlock:" + UUID.randomUUID()
     var started = false
@@ -23,7 +24,9 @@ internal class UnlockOffer(
 
 /** What Dart needs to choose a login for [offer]. */
 internal fun PopupApplication.unlockArguments(offer: UnlockOffer) = offer.plan.arguments(offer.id) +
-    mapOf("popupPicker" to true, "old" to offer.old, "login" to offer.login, "loginKey" to loginKey) +
+    mapOf("popupPicker" to true, "old" to (offer.old || offer.next?.linked == false),
+        "login" to (offer.next?.login ?: offer.login), "loginKey" to loginKey,
+        "account" to offer.next?.account) +
     permissions.arguments(offer.plan)
 
 /** Returns the login which was chosen after an unlock to the app. [values] also
@@ -32,10 +35,12 @@ internal fun PopupApplication.unlockArguments(offer: UnlockOffer) = offer.plan.a
 internal fun Activity.fillAfterUnlock(app: PopupApplication, offer: UnlockOffer, values: Map<*, *>?): Boolean {
     val data = fillResult(offer.plan, unlockRow(), values) ?: return false
     if (!app.canUnlock(offer)) return false
+    if (offer.next != null && !app.split.valid(offer.plan, offer.next)) return false
     val allowed = values?.get("allowed") as? String
     // The app can have been replaced since the window opened.
     if (allowed != null && (offer.old || app.permissions.check(offer.plan, allowed) != State.ALLOWED)) return false
     setResult(Activity.RESULT_OK, data)
+    app.split.filled(offer.plan, values)
     (values?.get("always") as? String)?.let { app.permissions.allow(offer.plan, it) }
     return true
 }
