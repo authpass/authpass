@@ -174,6 +174,10 @@ const pages = [
   ['a typed password alone', '/password', `form.elements[0].value = 'synthetic'`, 'save-password'],
   ['a hidden account beside a password', '/password', `form.elements[0].value = 'synthetic';
     form.insertAdjacentHTML('beforeend', '<input type="hidden" autocomplete="username" value="eve">')`, false],
+  ['a hidden account without an email address', '/password', `form.elements[0].value = 'synthetic';
+    form.insertAdjacentHTML('beforeend', '<input type="hidden" name="user_name" value="eve">')`, false],
+  ['a CSRF token beside a password', '/password', `form.elements[0].value = 'synthetic';
+    form.insertAdjacentHTML('beforeend', '<input type="hidden" name="csrf" value="token">')`, 'save-password'],
   ['a code named username', '/username', `form.elements[0].name = 'sms_otp'`, false],
   ['an unsafe name', '/username', `form.elements[0].value = 'sam\\u202e'`, false],
   ['a filled password', '/', `form.elements[1].value = 'x'`, false],

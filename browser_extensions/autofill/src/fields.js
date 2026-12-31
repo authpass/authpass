@@ -6,11 +6,15 @@ function usernameHint(field) {
   const purpose = field.getAttribute('autocomplete')?.trim().toLowerCase();
   if (purpose && purpose !== 'on' && purpose !== 'off') return false;
   if (field.type === 'email') return true;
-  const login = /^(?:user(?:name|id|login|email)?|login(?:name|id|email)?|email(?:address)?)$/i;
   // A step before can leave an email address in a hidden field. Other hidden
   // values are often only numbers of the website.
   return (field.type === 'text' || (field.type === 'hidden' && field.value.includes('@'))) &&
-    [field.name, field.id].some(value => login.test(value.replace(/[-_.\[\]]/g, '')));
+    namedLikeUsername(field);
+}
+
+function namedLikeUsername(field) {
+  const login = /^(?:user(?:name|id|login|email)?|login(?:name|id|email)?|email(?:address)?)$/i;
+  return [field.name, field.id].some(value => login.test(value.replace(/[-_.\[\]]/g, '')));
 }
 
 // Some sites name the field after what they call it, such as a bank with its own
@@ -279,7 +283,7 @@ function inspectLogin(requested = false) {
     return [...document.querySelectorAll('input, textarea, select')].every(f =>
       f === password || f.form !== password.form ||
       ['checkbox', 'radio', 'submit', 'button', 'image', 'reset'].includes(f.type) ||
-      (f.type === 'hidden' && !token(f, 'username') && !token(f, 'email') && !usernameHint(f)));
+      (f.type === 'hidden' && !token(f, 'username') && !token(f, 'email') && !namedLikeUsername(f)));
   }
 
   // A login on the same page comes first.
