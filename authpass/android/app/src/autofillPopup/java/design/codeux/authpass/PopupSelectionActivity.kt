@@ -66,7 +66,11 @@ class PopupSelectionActivity : Activity() {
         app.selection = WeakReference(this)
         menu.selecting = true
         val index = menu.tokens.indexOf(token)
-        if (index == menu.labels.size) return search(menu)
+        if (index == menu.rows.lastIndex) return search(menu)
+        menu.next?.let {
+            if (!app.split.valid(menu.plan, it)) return search(menu)
+            return find(menu, it.login, it)
+        }
         val saved = if (menu.plan.site == null) "androidapp://${menu.data["target"]}" else ""
         val choice = Selection(index, menu.labels[index], saved,
             verified = menu.verified(index), permit = menu.permit(index))
@@ -114,15 +118,16 @@ class PopupSelectionActivity : Activity() {
             val menu = Menu(id, row.plan, data, emptyList())
             app.publish(menu)
             menu.selecting = true
-            if (row.login == null) search(menu, old = true) else confirmOld(menu, row.login)
+            if (row.login == null) search(menu, old = true) else find(menu, row.login)
         }
     }
 
-    private fun confirmOld(menu: Menu, login: String) {
+    private fun find(menu: Menu, login: String, next: NextLogin? = null) {
         val revision = ++menu.revision
         val timeout = Runnable { finish() }
         app.handler.postDelayed(timeout, 1000)
-        val args = mapOf("id" to menu.id, "revision" to revision, "login" to login, "loginKey" to app.loginKey)
+        val args = mapOf("id" to menu.id, "revision" to revision, "login" to login,
+            "loginKey" to app.loginKey, "account" to next?.account)
         app.call(menu.id, "find", args) { reply ->
             app.handler.removeCallbacks(timeout)
             if (isFinishing || isDestroyed) return@call
@@ -130,9 +135,14 @@ class PopupSelectionActivity : Activity() {
             val found = (reply?.get("rows") as? List<*>)?.singleOrNull() as? Map<*, *>
                 // It was deleted, or is for another app or website now.
                 ?: return@call search(menu, old = true)
-            confirm(menu, Selection(0, found["label"] as String, found["saved"] as String, revision,
+            val choice = Selection(0, found["label"] as String, found["saved"] as String, revision,
                 verified = found["verified"] == true && menu.plan.isSavedIn(found["addresses"]),
-                permit = found["permit"] as? String))
+                permit = found["permit"] as? String)
+            if (next != null && next.linked && app.split.valid(menu.plan, next)) {
+                resolve(menu, choice, confirmed = true, next = next)
+            } else {
+                confirm(menu, choice)
+            }
         }
     }
 
@@ -239,7 +249,9 @@ class PopupSelectionActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(content) })
     }
 
-    private fun resolve(menu: Menu, choice: Selection, confirmed: Boolean, always: Boolean = false) {
+    private fun resolve(
+        menu: Menu, choice: Selection, confirmed: Boolean, always: Boolean = false, next: NextLogin? = null,
+    ) {
         val revision = choice.revision
         val remember = always && choice.canRemember
         if (!app.valid(menu.id) || menu.consumed || isFinishing) return finish()
@@ -261,8 +273,9 @@ class PopupSelectionActivity : Activity() {
             // A manual result's label belongs only in the private window.
             val item = if (revision == null) menu.rows[choice.index] else menu.rows.last()
             val result = fillResult(menu.plan, item, values) ?: return@call finish()
-            if (app.valid(menu.id)) {
+            if (app.valid(menu.id) && (next == null || app.split.valid(menu.plan, next))) {
                 setResult(RESULT_OK, result)
+                app.split.filled(menu.plan, values)
                 Log.i(TAG, "returned")
                 // First, because the vault may refuse the link.
                 if (always) choice.permit?.let { app.permissions.allow(menu.plan, it) }
@@ -282,13 +295,16 @@ class PopupSelectionActivity : Activity() {
 }
 
 internal fun Activity.fillResult(plan: PopupPlan, item: PopupRow, values: Map<*, *>?): Intent? {
-    val password = (values?.get("password") as? String)?.takeIf { it.isNotEmpty() } ?: return null
+    if (values == null) return null
     val dataset = Dataset.Builder(row(item))
     plan.username?.let {
         val username = (values["username"] as? String)?.takeIf { it.isNotEmpty() } ?: return null
         dataset.setValue(it, AutofillValue.forText(username))
     }
-    dataset.setValue(plan.password, AutofillValue.forText(password))
+    plan.password?.let {
+        val password = (values["password"] as? String)?.takeIf { it.isNotEmpty() } ?: return null
+        dataset.setValue(it, AutofillValue.forText(password))
+    }
     return Intent()
         .putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset.build())
         .putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT_EPHEMERAL_DATASET, true)

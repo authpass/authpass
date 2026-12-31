@@ -498,6 +498,19 @@ class AlwaysAllowTest : PopupWindow() {
     }
 
     @Test
+    fun aStaleContinuationAllowsOnlyANewChoiceAfterUnlock() {
+        val next = NextLogin("old", "account", true)
+        val offer = app.offerUnlock(app.begin(), plan, next = next)!!
+        val args = app.unlockArguments(offer)
+        assertNull(args["login"])
+        assertNull(args["account"])
+        val activity = Robolectric.buildActivity(Activity::class.java).get()
+        val values = mapOf("username" to "someone", "password" to "synthetic")
+        assertFalse(activity.fillAfterUnlock(app, offer, values + ("continuation" to true)))
+        assertTrue(activity.fillAfterUnlock(app, offer, values))
+    }
+
+    @Test
     fun theUnlockWindowKnowsThatTheRowWasOld() {
         val row = suggest()
         app.begin()

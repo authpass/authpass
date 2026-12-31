@@ -2,17 +2,16 @@
 
 Status: [decided](#decisions) on 2026-12-26, after two reviews. Parts 1,
 [2](#built) and [3](android-save-build.md) are built and tested on the Galaxy A54. The
-[test app](#what-the-test-app-showed) answered the open questions there. Parts 6
-and 7 were added on 2026-12-27 and reviewed once. Nothing of them is built or
-tested yet.
+[test app](#what-the-test-app-showed) answered the open questions there.
+[Part 7](#7-separate-screens) was implemented and tested on 2026-12-31.
 It follows the [suggestions plan](android-popup-plan.md) and uses the rules for
 writing from [passkeys.md](passkeys.md#android) and
 [autofill-and-save.md](../agent-access/autofill-and-save.md).
 
 ## Summary
 
-AuthPass on Android fills logins and creates passkeys. It can't save a login
-that somebody typed into an app or website, or make one while signing up.
+AuthPass on Android fills logins, offers to save typed credentials and creates
+passkeys. The table covers both implemented features and planned work.
 
 | Part | What the user gets | Android |
 | --- | --- | --- |
@@ -455,79 +454,49 @@ used.
 
 ## 7. Separate screens
 
-Many logins ask for the username first and for the password on the next screen or
-page. Today AuthPass offers nothing on the first one, because `popupPlan` needs a
-password field. The second one works, but the user has to choose the login again.
-
 ### Filling
 
-- **Username screen.** Add a plan for a form without a password field. It needs
-  exactly one field that is marked as a username, by the hint in an app or by
-  `autocomplete="username"` on a website. A field that is only marked as an email
-  address isn't enough: newsletters and contact forms have those too. Forms for
-  signing up, codes and cards stay refused.
-- It shows the same rows and fills only the username. The password must not leave
-  the vault at this step.
-- **Password screen.** The first row continues with the login that was just used.
-  Tapping it is still necessary. If "Show matching accounts" is off, which is the
-  default, it says **Continue with the same login**, without a title or username.
-- **Finding it again.** Remember that login only after its username was filled, never
-  after "Cancel". Keep it in memory only, as a hash like for
-  [old suggestions](#1-old-suggestions). `findLogin` can't be used as it is: it
-  looks only at logins which match the app or website, and one from the search
-  usually doesn't. Skip that rule here, but not the others: the vault must still be
-  included in AutoFill, and the login must still have a username and a password.
-- **How long.** Only for the same app with the same certificate, or for exactly the
-  same website, with scheme and host as Android reports them. `a.github.io` and
-  `b.github.io` are two websites. Forget it after the password was filled, after
-  five minutes, and when the screen turns off. After that, or on another website,
-  it is a new request with a new question.
-- **Ask once.** If the first screen asked "Share this login?", say there that it
-  covers the username and the password. The second screen then doesn't ask again.
-- **If the vault is locked by then,** the row is "Unlock AuthPass". After the unlock,
-  AuthPass continues with that login and doesn't ask again either. Today the window
-  always asks after an unlock, so this has to be passed along.
-- **An old row still asks.** If the row on the password screen is older than 60
-  seconds, the rules of [part 1](#1-old-suggestions) apply, also after an unlock.
+On Android 12 and later, a single, clearly marked username field can start a
+login. A plain email field is too ambiguous. Outlook also identifies its account
+field and a separate account action. Google can include a hidden password field
+on the username page. Only the username is filled on this page.
+
+After a successful fill, `SplitLogins` remembers one choice in memory for up
+to five minutes. It stores hashes tied to the vault, entry and username. It
+keeps no field values. A password-only form for the same signed app or the
+same verified browser and HTTPS site can show **Continue with the same login**.
+This row reveals no account name. The user must tap it and can still search
+instead. AuthPass checks that the vault and account are still eligible.
+
+A one-time confirmation covers both fields only when Android supplies the
+matching username request immediately before the password request. A new
+session can offer the same choice but needs its own permission. Old rows
+still require confirmation. A successful password fill consumes the choice.
+Screen off, another username request or revoking app access clears it.
 
 ### Saving
 
-On the username screen, AuthPass can't know how the password will come: in a new
-activity, in the same one, or on the next page of a browser. So every username
-screen gets both:
+When saving is enabled, the first response uses
+[`FLAG_DELAY_SAVE`](https://developer.android.com/reference/android/service/autofill/SaveInfo#FLAG_DELAY_SAVE).
+A username alone never prompts for a save. Each screen declares its own
+fields. A field id can be reused on the next page, so the password response
+doesn't add the old id as an optional field.
 
-- a `SaveInfo` with `FLAG_DELAY_SAVE`
-  ([docs](https://developer.android.com/reference/android/service/autofill/SaveInfo#FLAG_DELAY_SAVE)).
-  Android then doesn't ask yet, and passes this screen along with later requests of
-  the same task. Without the flag it forgets the screen once a page was submitted.
-- the id of the username field in the client state, for a password which appears in
-  the same form ([docs](https://developer.android.com/guide/topics/text/autofill-services)).
-  The password screen adds it to its own `SaveInfo`.
+Only `onSaveRequest` reads typed values. Check the two consecutive requests,
+their field plans, the signed app or browser and site, a random attempt token
+and the five-minute limit again. Read each field from its own screen. If the
+earlier screen is missing or can't be verified, the normal save window lets
+the user supply the username. An unrelated later field can replace Android's
+last response, so preserve the hint when reissuing the same save plan.
 
-Rules:
+### Device checks
 
-- A username alone never leads to a question.
-- Combine two screens only if the app and the website are the same, compared for
-  each screen, and if the username screen is at most five minutes old. Otherwise the
-  username counts as missing, and the window asks for it, as in
-  [part 3](#what-the-user-sees).
-- **The time limit is necessary.** Android keeps such a screen until its activity is
-  gone. In a browser that can take days, and a password could be saved with a
-  username from long ago. The request has no time in it. So keep the time, the app
-  and the website in memory for each request id, and treat an unknown id as too old.
-  The five minutes end with the request to save.
-- If there are several usernames, use the last one before the password.
-- Each answer replaces the client state. Parts 3, 4 and 7 all use it, so every
-  answer must contain all of it. The docs don't say whether it reaches another
-  activity. Don't rely on it there.
-- The rule to read values only in `onSaveRequest` stays.
-
-To test before building it, because it is only read in the docs and in the source of
-Android 14:
-
-- whether Chrome and Firefox end the request between the two pages
-- an app that closes its username screen, because Android may then forget it
-- how much time the old screens cost in a task with many of them
+On a Galaxy A54 running Android 17, Chrome offered and filled a synthetic
+username on Google and Microsoft. Outlook also accepted it. No external
+login was submitted. A local test app exercised both steps and saved typed
+pairs across two activities and after replacing the fields in one activity.
+Both pairs were checked by reopening the vault. Cross-page saving in real
+browsers and long tasks with many previous screens still need testing.
 
 ## Writing to the vault
 

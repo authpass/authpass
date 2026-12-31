@@ -535,7 +535,10 @@ class SavePlanTest : PopupWindow() {
 
     // Before the lines with `when`, because Mockito can't create a mock inside of one.
     private fun contexts(structures: List<AssistStructure>) = structures.map { structure ->
-        mock(FillContext::class.java).also { `when`(it.structure).thenReturn(structure) }
+        mock(FillContext::class.java).also {
+            `when`(it.structure).thenReturn(structure)
+            `when`(it.requestId).thenReturn(System.identityHashCode(structure))
+        }
     }
 
     /** With the forms of this session before it, and the state of the last answer. */
@@ -647,7 +650,9 @@ class SavePlanTest : PopupWindow() {
         val website = answer(webForm(input("text", "username"), input("password", "current-password")))!!
         assertEquals(1, website.rows)
         assertNull(website.save)
-        assertNull(answer(appForm(username()), earlier = listOf(form), state = state(form).toBundle()))
+        val first = answer(appForm(username()), earlier = listOf(form), state = state(form).toBundle())!!
+        assertNull(first.save)
+        assertEquals(1, first.rows)
     }
 
     @Test
@@ -688,8 +693,118 @@ class SavePlanTest : PopupWindow() {
 
     @Test
     fun otherFormsStillGetNoAnswer() {
-        assertNull(answer(appForm(username())))
+        assertNull(answer(appForm(field("emailAddress"))))
         assertNull(answer(appForm(field("smsOTPCode"))))
+    }
+
+    @Test
+    fun aUsernameIsNotAnEmailSubscriptionOrARegistration() {
+        val user = username()
+        val native = appForm(user)
+        assertNull(app.popupPlan(native)!!.password)
+        assertEquals(user.id, app.popupPlan(native)!!.username)
+        val first = answer(native)!!
+        assertEquals(SaveInfo.FLAG_DELAY_SAVE, first.save!!.hidden<Int>("getFlags"))
+        assertEquals(user.id, first.state.earlierUsername)
+        verify(user.node, never()).autofillValue
+        val website = webForm(input("email", "username"))
+        assertNotNull(app.popupPlan(website))
+        assertNotNull(app.popupPlan(webForm(input("email", name = "loginfmt"))))
+        val google = webForm(input("text", "username webauthn"), input("password", visible = false),
+            input("text", visible = false))
+        assertNull(app.popupPlan(google)!!.password)
+        assertNull(plan(google))
+        for (form in listOf(
+            webForm(input("email", "email")), webForm(input("email", "username"), form = "register"),
+            webForm(input("email", "username", "otp")), webForm(input("email", "username"), input("text")),
+            webForm(input("email", "username", prediction = "CREDIT_CARD_NUMBER")),
+            webForm(input("email", "username"), input("password", "new-password", visible = false)),
+            appForm(username(), field("phone")), appForm(field("newUsername")),
+            screen(CHROME, page(input("text", "username"), scheme = "http")),
+        )) assertNull(app.popupPlan(form))
+    }
+
+    @Test
+    fun nativeAccountFieldRequiresTheAccountAction() {
+        val email = field("emailAddress")
+        `when`(email.node.idEntry).thenReturn("auto_complete_input_email")
+        val action = node(null, emptyMap())
+        `when`(action.idEntry).thenReturn("btn_add_google_account")
+        assertNull(app.popupPlan(screen(APP, email.node, action)))
+        `when`(action.isEnabled).thenReturn(true)
+        assertEquals(email.id, app.popupPlan(screen(APP, email.node, action))!!.username)
+        assertNull(app.popupPlan(screen(APP, email.node)))
+    }
+
+    @Test
+    fun usesTheMostRecentFirstScreenOnlyWithinTheSameVerifiedAttempt() {
+        val email = input("email", "username", value = "synthetic")
+        val password = input("password", "current-password", value = "secret")
+        val first = webForm(email)
+        val last = webForm(password)
+        answer(first)
+        val saved = answer(last, earlier = listOf(first))!!.state
+        assertNotNull(saved.attempt)
+        assertTyped(read(listOf(first, last), saved), "synthetic", "secret")
+        val otherField = appForm(field("smsOTPCode"))
+        val keep = answer(otherField, earlier = listOf(first, last), state = saved.toBundle())!!.state
+        assertTyped(read(listOf(first, last, otherField), keep), "synthetic", "secret")
+        assertTyped(read(listOf(webForm(email), last), saved), null, "secret")
+        assertTyped(read(listOf(first, webForm(password)), saved), null, "secret")
+        assertTyped(read(listOf(last), saved), null, "secret")
+        assertTyped(read(listOf(first, last), saved.copy(attempt = "wrong")), null, "secret")
+        assertTyped(read(listOf(first, appForm(username("other")), last), saved), null, "secret")
+        val other = webForm(input("email", "username", value = "other"))
+        answer(other)
+        assertTyped(read(listOf(first, last), saved), null, "secret")
+        assertNull(answer(last, earlier = listOf(first))!!.state.attempt)
+        val fresh = answer(last, earlier = listOf(other))!!.state
+        assertTyped(read(listOf(first, other, last), fresh), "other", "secret")
+        app.split.clear()
+        assertTyped(read(listOf(other, last), fresh), null, "secret")
+    }
+
+    @Test
+    fun neverTakesThePasswordAsTheEarlierUsername() {
+        for (reuse in listOf(true, false)) {
+            val email = input("email", "username", value = "secret")
+            val password = input("password", "current-password", value = "secret")
+            if (reuse) {
+                val id = email.id
+                `when`(password.node.autofillId).thenReturn(id)
+            }
+            val first = webForm(email)
+            val last = webForm(password)
+            answer(first)
+            val state = answer(last, earlier = listOf(first))!!.state
+            if (reuse) assertNull(state.attempt)
+            assertTyped(read(listOf(first, last), state), null, "secret")
+        }
+    }
+
+    @Test
+    fun theSecondTapIsBoundToTheFirstChoiceAndExpires() {
+        var now = 0L
+        val split = SplitLogins(app) { now }
+        val first = webForm(input("email", "username"))
+        val last = webForm(input("password", "current-password"))
+        val user = app.popupPlan(first)!!
+        val password = app.popupPlan(last)!!
+        val both = contexts(listOf(first, last))
+        split.begin(user, both.take(1), false)
+        assertNull(split.begin(password, both, false))
+        split.filled(user, mapOf("login" to "entry", "account" to "account"))
+        val independent = split.begin(password, both.takeLast(1), false)!!
+        assertFalse(independent.linked)
+        val next = split.begin(password, both, false)!!
+        assertTrue(next.linked)
+        assertFalse(split.valid(password, independent))
+        assertTrue(split.valid(password, next))
+        assertNull(split.earlier(password, both))
+        assertFalse(split.valid(password.copy(site = null), next))
+        now = 300_000
+        assertFalse(split.valid(password, next))
+        assertNull(split.begin(password, both, true))
     }
 
     // Requests to save
