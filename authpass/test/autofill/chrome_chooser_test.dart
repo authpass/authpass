@@ -887,6 +887,8 @@ void main() {
   var count = 0;
   Future<Map<String, dynamic>?> ask(
     String step, {
+    String? nonce,
+    String? previous,
     String? version,
     String? site,
     List<String>? above,
@@ -901,10 +903,11 @@ void main() {
       'app': 'paired',
       'origin': site ?? demo.origin,
       'step': step,
-      'nonce': '${count++}'.padLeft(36, '0'),
+      'nonce': nonce ?? '${count++}'.padLeft(36, '0'),
       'version': ?version,
       'above': ?above,
       if (options != null) ...{'options': jsonEncode(options)},
+      if (previous != null) ...{'options': previous},
     });
     input.add(Frame.encode({'body': body, 'signature': 'valid'}));
     await handle(
@@ -926,6 +929,74 @@ void main() {
     await input.close();
     return answer;
   }
+
+  testWidgets('a username receipt is scoped to the unchanged entry', (
+    tester,
+  ) async {
+    await open(tester);
+    final start = clock.now().toUtc();
+    final first = LoginChoice(origin, 'nonce', match);
+    expect(first.match(origin, 'nonce', [match]), same(match));
+    expect(first.match('$origin:8443', 'nonce', [match]), isNull);
+    expect(first.match(origin, 'another', [match]), isNull);
+    expect(first.match(origin, 'nonce', []), isNull);
+    withClock(Clock.fixed(start.add(const Duration(minutes: 6))), () {
+      expect(first.match(origin, 'nonce', [match]), isNull);
+    });
+    match.times.lastModificationTime.set(start.add(const Duration(seconds: 1)));
+    expect(first.match(origin, 'nonce', [match]), isNull);
+    demo.profile!.previous = first;
+    demo.lock();
+    expect(demo.profile?.previous, isNull);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+    'a username receipt offers the same login once with a fresh click',
+    (tester) async {
+      await open(
+        tester,
+        prepare: () {
+          match.setString(KdbxKeyCommon.TITLE, PlainValue('Example account'));
+          match.setString(KdbxKeyCommon.URL, PlainValue(origin));
+        },
+      );
+      demo.pending = null;
+      await tester.pumpAndSettle();
+      const nonce = '11111111-2222-4333-8444-555555555555';
+      Map<String, dynamic>? reply;
+      Future<void> start(String step) async {
+        reply = null;
+        unawaited(
+          ask(
+            step,
+            site: origin,
+            nonce: step == 'username' ? nonce : null,
+            previous: step == 'password' ? nonce : null,
+          ).then((value) => reply = value),
+        );
+        await settle(tester, () => demo.pending != null);
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pumpAndSettle();
+        expect(reply, isNull);
+      }
+
+      await start('username');
+      demo.pending!.choose(match);
+      await settle(tester, () => reply != null);
+      expect(reply, {'username': 'match@example.com'});
+      await start('password');
+      expect(demo.pending!.continuation, same(match));
+      await tester.ensureVisible(find.text(loc.chromeContinueLogin));
+      await tester.tap(find.text(loc.chromeContinueLogin));
+      await settle(tester, () => reply != null);
+      expect(reply, {'password': 'demo'});
+      await start('password');
+      expect(find.text(loc.chromeContinueLogin), findsNothing);
+      demo.cancel(demo.pending!);
+      await tester.pumpAndSettle();
+    },
+  );
 
   testWidgets('an embedded page is matched by its own address', (tester) async {
     await open(tester);
@@ -1625,6 +1696,7 @@ void main() {
         'codes': true,
         'frames': true,
         'newLogin': true,
+        'splitLogin': true,
         'extensionVersion': true,
       });
       // The next step waits for the save instead of being dropped.

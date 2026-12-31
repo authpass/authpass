@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AuthPass for Firefox",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Fill passwords and one-time codes from your AuthPass desktop vault. Choose each login in the app on your computer.",
   "browser_specific_settings": {
     "gecko": {
@@ -21,7 +21,7 @@
     "extension_pages": "script-src 'self'; object-src 'none'; frame-ancestors 'none'"
   },
   "action": {
-    "default_title": "AuthPass · Fill a login or open settings",
+    "default_title": "AuthPass · Fill or save a login, or open settings",
     "default_icon": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png" }
   }
 }

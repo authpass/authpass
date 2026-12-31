@@ -6,11 +6,15 @@ function usernameHint(field) {
   const purpose = field.getAttribute('autocomplete')?.trim().toLowerCase();
   if (purpose && purpose !== 'on' && purpose !== 'off') return false;
   if (field.type === 'email') return true;
-  const login = /^(?:user(?:name|id|login|email)?|login(?:name|id|email)?|email(?:address)?)$/i;
   // A step before can leave an email address in a hidden field. Other hidden
   // values are often only numbers of the website.
   return (field.type === 'text' || (field.type === 'hidden' && field.value.includes('@'))) &&
-    [field.name, field.id].some(value => login.test(value.replace(/[-_.\[\]]/g, '')));
+    namedLikeUsername(field);
+}
+
+function namedLikeUsername(field) {
+  const login = /^(?:user(?:name|id|login|email)?|login(?:name|id|email)?|email(?:address)?)$/i;
+  return [field.name, field.id].some(value => login.test(value.replace(/[-_.\[\]]/g, '')));
 }
 
 // Some sites name the field after what they call it, such as a bank with its own
@@ -148,6 +152,14 @@ function inspectLogin(requested = false) {
     }
     if (username && clues(username).card) username = undefined;
     if (!username && !password) return;
+    if (!password && (clues(username).unsafe || clues(username).passcode ||
+        inputs.some(field => field !== username &&
+          !['checkbox', 'radio', 'submit', 'button', 'image', 'reset', 'hidden'].includes(field.type)))) return;
+    if (!password && username.value && !username.matches(':autofill')) {
+      if (window !== top || !username.value.trim() || username.value.length > 100 ||
+          /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(username.value)) return;
+      return { username, step: 'remember-username' };
+    }
     if (password?.value && !password.matches(':autofill')) {
       return typed(password, username);
     }
@@ -199,6 +211,9 @@ function inspectLogin(requested = false) {
     if (confirmation && confirmation.value !== password.value) return;
     if (password.matches(':autofill') || username && !usable(username)) return;
     const name = username?.value ?? '';
+    if (!signup && !username && !current && window === top && soloPassword(password)) {
+      return { password, step: 'save-password' };
+    }
     if (!name.trim() && !current || name.length > 100 || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(name)) return;
     return { username, password, current, confirmation, name,
       replace: !signup && !current, step: 'save-login' };
@@ -262,6 +277,15 @@ function inspectLogin(requested = false) {
     return { ...found, known: username, name };
   }
 
+  // Don't mix accounts when this page already identifies one, even in a
+  // hidden or disabled field. Ignore unrelated submit controls and CSRF tokens.
+  function soloPassword(password) {
+    return [...document.querySelectorAll('input, textarea, select')].every(f =>
+      f === password || f.form !== password.form ||
+      ['checkbox', 'radio', 'submit', 'button', 'image', 'reset'].includes(f.type) ||
+      (f.type === 'hidden' && !token(f, 'username') && !token(f, 'email') && !namedLikeUsername(f)));
+  }
+
   // A login on the same page comes first.
   let found = candidates.length ? findLogin() : findCode() ?? findNewLogin();
   // Many sites fill in or remember the user name and only want the password.
@@ -275,8 +299,10 @@ function inspectLogin(requested = false) {
   }
   // Until somebody uses the page, a whole login that Chrome filled in looks
   // empty too. Whoever clicks AuthPass there wants its login instead.
-  if (!found || found.step !== 'save-login' && loginFields(found).some(field => field.value &&
+  if (!found || !['save-login', 'save-password', 'remember-username'].includes(found.step) &&
+      loginFields(found).some(field => field.value &&
       !field.matches(':autofill'))) return false;
+  found.solo = found.step === 'password' && window === top && soloPassword(found.password);
   const [{ form }] = loginFields(found);
 
   // Stay narrower than P23 until there is UI for risky destinations.
@@ -349,7 +375,8 @@ function watchLogin(login) {
   return records => {
     if (records.some(invalidates)) return false;
     const current = inspectLogin(true);
-    return current && current.step === login.step && current.url === url && current.form === form &&
+    return current && current.step === login.step && current.solo === login.solo &&
+      current.url === url && current.form === form &&
       loginFields(current).length === values.length &&
       loginFields(current).every((f, i) => f === bound[i] && f.value === values[i]) &&
       current.username === username && current.password === password && current.code === code &&
@@ -362,11 +389,28 @@ function watchLogin(login) {
   };
 }
 
+// Forget the pending account if it is edited before leaving this page.
+function watchUsername(field, runtime) {
+  const original = field.value;
+  const lifetime = new AbortController();
+  const { signal } = lifetime;
+  function changed() {
+    if (field.value === original) return;
+    lifetime.abort();
+    runtime.sendMessage('username-edited').catch(() => {});
+  }
+  field.addEventListener('input', changed, { signal });
+  field.addEventListener('change', changed, { signal });
+  addEventListener('pagehide', () => lifetime.abort(), { signal });
+  setTimeout(() => lifetime.abort(), 300000);
+}
+
 function bindLogin(login, fromField, onEnd) {
   const { username, password, confirmation, code, maxLength, step } = login;
   const fields = loginFields(login);
   const stillBound = watchLogin(login);
-  const port = chrome.runtime.connect({ name: fromField ? 'field:' + step : step });
+  const action = login.solo ? 'next-password' : step;
+  const port = chrome.runtime.connect({ name: fromField ? 'field:' + action : action });
   let active = true;
   const observer = new MutationObserver(records => {
     if (!stillBound(records)) cancel();
@@ -392,6 +436,15 @@ function bindLogin(login, fromField, onEnd) {
     if (!active) return;
     try {
       if (!stillBound(observer.takeRecords())) return;
+      if (step === 'remember-username' || step === 'save-password') {
+        if (step === 'remember-username' && answer.remembered === true) {
+          watchUsername(username, chrome.runtime);
+          port.postMessage(true);
+        } else if (step === 'save-password' && answer.saved === true) {
+          port.postMessage(true);
+        }
+        return;
+      }
       if (step === 'save-login' && answer.saved === true) {
         port.postMessage(true);
         return;
@@ -416,6 +469,10 @@ function bindLogin(login, fromField, onEnd) {
         field.dispatchEvent(new Event('input', { bubbles: true }));
         field.dispatchEvent(new Event('change', { bubbles: true }));
       }
+      if (step === 'username' && window === top) {
+        if (username.value !== answer.username) return;
+        watchUsername(username, chrome.runtime);
+      }
       port.postMessage(true);
     } finally {
       cancel();
@@ -423,4 +480,6 @@ function bindLogin(login, fromField, onEnd) {
   });
   if (step === 'new-login') port.postMessage(newLoginOptions(login));
   if (step === 'save-login') port.postMessage(saveOptions(login));
+  if (step === 'remember-username') port.postMessage(username.value);
+  if (step === 'save-password') port.postMessage(password.value);
 }

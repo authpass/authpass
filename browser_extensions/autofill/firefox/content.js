@@ -18,12 +18,12 @@ function firefoxLogin(url, token) {
   const login = inspectLogin();
   if (!login) return false;
   const { username, password, confirmation, code, maxLength, step } = login;
-  // The shared detector also recognizes typed saves and split or inferred
-  // codes. Firefox only fills empty fields and a single explicitly marked code.
+  // A split save has a receipt only. Never replace typed fields in Firefox.
+  const saving = step === 'save-password' || step === 'remember-username';
   if (step === 'save-login' || (code && (login.others?.length ||
       !firefoxAutocomplete(code).toLowerCase().split(/\s+/).includes('one-time-code')))) return false;
   const fields = loginFields(login);
-  if (fields.some(field => field.value)) return false;
+  if (!saving && fields.some(field => field.value)) return false;
   const stillBound = watchLogin(login);
   const page = browser.runtime.connect({ name: token });
   let active = true;
@@ -50,8 +50,16 @@ function firefoxLogin(url, token) {
   page.onMessage.addListener(answer => {
     if (!active) return;
     try {
-      if (!visible() || !stillBound(observer.takeRecords()) ||
-          Boolean(username) !== (typeof answer.username === 'string') ||
+      if (!visible() || !stillBound(observer.takeRecords())) return;
+      if (saving) {
+        if (step === 'remember-username' && answer.remembered === true) {
+          watchUsername(username, browser.runtime);
+        } else if (step !== 'save-password' || answer.saved !== true) return;
+        page.postMessage(true);
+        cancel(true);
+        return;
+      }
+      if (Boolean(username) !== (typeof answer.username === 'string') ||
           Boolean(password) !== (typeof answer.password === 'string') ||
           Boolean(code) !== (typeof answer.code === 'string') ||
           (code?.maxLength >= 0 && answer.code.length > code.maxLength) ||
@@ -66,6 +74,10 @@ function firefoxLogin(url, token) {
         field.dispatchEvent(new Event('input', { bubbles: true }));
         field.dispatchEvent(new Event('change', { bubbles: true }));
       }
+      if (step === 'username') {
+        if (username.value !== answer.username) return;
+        watchUsername(username, browser.runtime);
+      }
       page.postMessage(true);
       // Let the background close the port after reading the receipt.
       cancel(true);
@@ -73,6 +85,7 @@ function firefoxLogin(url, token) {
       cancel();
     }
   });
-  page.postMessage({ step, options: step === 'new-login' ? newLoginOptions(login) : undefined });
+  page.postMessage({ step: login.solo ? 'next-password' : step,
+    options: saving ? (username ?? password).value : step === 'new-login' ? newLoginOptions(login) : undefined });
   return true;
 }

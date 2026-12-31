@@ -356,6 +356,7 @@ async function testWorker(manifest = readManifest()) {
     },
     webNavigation: {
       onBeforeNavigate: { addListener(callback) { navigating = callback; } },
+      onCommitted: { addListener() {} },
       getAllFrames: async () => structuredClone(frames),
     },
     scripting: {
@@ -407,7 +408,7 @@ async function testWorker(manifest = readManifest()) {
       return { body: 'a'.repeat(profile.size ?? 0) };
     }, openReply: async () => profile.answer, bytes: text => new TextEncoder().encode(text),
     // An open request must not keep the test process waiting for its timeout.
-    chrome, URL, importScripts() {}, setTimeout: (call, delay) => {
+    chrome, URL, crypto, importScripts() {}, setTimeout: (call, delay) => {
       const timer = setTimeout(call, delay).unref();
       if (delay === 5 * 60000) limits.add(timer);
       return timer;
@@ -433,15 +434,16 @@ async function testWorker(manifest = readManifest()) {
       let deliver, send;
       const got = [];
       host.onMessage = { addListener(callback) { deliver = callback; } };
-      profile.stored = {};
+      profile.stored = { app: 'paired' };
       profile.answer = { username: 'sam', password: 'demo' };
       const asked = connected({ name, disconnect() {}, postMessage: message => got.push(message),
         onDisconnect: event, onMessage: { addListener(callback) { send = callback; } },
         sender: { tab, frameId, documentId, documentLifecycle, url, origin: new URL(url).origin, ...change } });
       if (options !== undefined) send?.(options);
       await asked;
-      return async () => {
+      return async (receipt = false) => {
         await deliver?.({});
+        if (receipt && got.length) send(true);
         return got[0];
       };
     },
@@ -989,6 +991,68 @@ async function signUpWorker(status) {
   it.profile.status = { paired: true, locked: false, ...status };
   return it;
 }
+
+test('one username receipt applies only to the same tab, origin, profile and time window', async () => {
+  const source = await readFile(join(import.meta.dirname, '../src/site.js'), 'utf8');
+  let now = 100;
+  const hints = runInNewContext(source + '\nsplitLogin()', {
+    URL, Date: { now: () => now }, clearTimeout() {}, setTimeout() {},
+  });
+  const site = 'https://login.example.com';
+  const tab = { id: 2, windowId: 3 };
+  const start = () => hints.remember(tab, site, 'doc', 'app', 'sam', 'token');
+  const take = () => hints.take(tab, site, 'app');
+  start();
+  hints.navigate(tab.id, site + '/password');
+  assert.equal(take().nonce, 'token');
+  assert.equal(take(), undefined);
+  for (const change of [
+    () => hints.take({ ...tab, id: 4 }, site, 'app'),
+    () => hints.take({ ...tab, windowId: 4 }, site, 'app'),
+    () => hints.take(tab, site + ':8443', 'app'),
+    () => hints.take(tab, site, 'repaired'),
+    () => hints.navigate(tab.id, 'https://other.example.com'),
+    () => hints.edited(tab.id, 'doc'),
+    () => { now += 300000; },
+  ]) {
+    start();
+    assert.equal(change(), undefined);
+    assert.equal(take(), undefined);
+  }
+});
+
+test('only an acknowledged username offers continuation, with a compatible app', async () => {
+  for (const enabled of [true, false]) {
+    const it = await signUpWorker({ splitLogin: enabled });
+    const deliver = await it.asks(0, 'field:username');
+    it.profile.answer = { username: 'sam' };
+    assert.equal((await deliver(true)).username, 'sam');
+    it.frames[0].documentId = 'next';
+    it.reserve(it.tab).chain = it.chainOf(it.frames, 0);
+    const second = await it.asks(0, 'next-password');
+    assert.equal(it.signed.at(-1).step, 'password');
+    if (enabled) assert.match(it.signed.at(-1).options, /^[a-f0-9-]{36}$/);
+    else assert.equal(it.signed.at(-1).options, undefined);
+    it.profile.answer = { password: 'stored' };
+    assert.equal((await second(true)).password, 'stored');
+  }
+});
+
+test('a split save needs both clicks and can never fill a replacement', async () => {
+  const it = await signUpWorker({ saveKey: 'key' });
+  const remember = await it.asks(0, 'field:remember-username', {}, 'sam');
+  assert.equal((await remember(true)).remembered, true);
+  assert.equal(it.signed.length, 0);
+  it.frames[0].documentId = 'next';
+  it.reserve(it.tab).chain = it.chainOf(it.frames, 0);
+  const deliver = await it.asks(0, 'save-password', {}, 'synthetic');
+  assert.deepEqual(it.signed, [{ step: 'save-login', origin: 'https://login.example.com:8443',
+    above: undefined, options: 'sealed' }]);
+  assert.equal(await deliver(), undefined);
+  it.reserve(it.tab).chain = it.chainOf(it.frames, 0);
+  await it.asks(0, 'save-password', {}, 'synthetic');
+  assert.equal(it.signed.length, 1);
+});
 
 test('typed logins never reach an older app or the relay in clear', async () => {
   const typed = JSON.stringify({ username: 'sam', password: 'synthetic', replace: true });
