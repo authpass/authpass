@@ -27,6 +27,7 @@ internal data class PopupPlan(
         "trustedBrowser" to (site != null),
         "webTargetsCovered" to (site != null),
         "username" to (username != null),
+        "usernameOnly" to (username != null && password == null),
         "code" to (code != null),
     )
 
@@ -188,6 +189,7 @@ internal class PopupForm(
     private val hints: Set<String>,
     private val webInputCount: Int,
     private val inferredUsername: Boolean,
+    private val firstStep: AutofillId?,
     private val currentPassword: Boolean,
     private val ambiguous: Boolean,
     /** A field which claims two different purposes. */
@@ -198,6 +200,22 @@ internal class PopupForm(
     private fun target() = targetOf(activity, scope, web, trusted)
 
     fun fillPlan(): PopupPlan? {
+        if (passwords.isEmpty() && unmarkedPasswords.isEmpty()) {
+            val user = firstStep ?: return null
+            // Some first pages (including Google) keep an invisible password
+            // beside the only editable username. Never target that field.
+            val inputs = fields.filter { it.type !in buttonTypes }
+            val hiddenPassword = inputs.count { it.type == "password" } == 1 &&
+                inputs.any { "username" in it.hints } &&
+                inputs.none { "new-password" in it.hints || "new-username" in it.hints }
+            if (ambiguous || forms.size > 1 || (inputs.size > 1 && !hiddenPassword) ||
+                isForSomethingElse(forms, fields, hints) ||
+                forms.flatten().any { mentions(it, otherFormWords, otherFormParts) }) return null
+            val site = (target() ?: return null).site
+            // A native browser dialog cannot stand in for a web page.
+            if ((site != null) != (webInputCount == 1)) return null
+            return PopupPlan(activity, site, user, null)
+        }
         val password = (passwords + unmarkedPasswords).singleOrNull() ?: return null
         val unmarked = unmarkedPasswords.isNotEmpty()
         if (unmarked && !unmarkedPasswordLogin(forms, fields)) return null
@@ -328,6 +346,28 @@ internal fun isForSomethingElse(forms: List<List<String>>, fields: List<WebField
         fields.any { mentions(it.label, codeWords, codeLabels) } ||
         forms.flatten().any { mentions(it, changeWords, changeParts) }
 
+/** A lone email input can also be a subscription or a recovery form. Require
+ * the page's username marker or a login-specific field name. Firefox supplies
+ * its own guesses in autofillHints, so prefer the actual HTML attribute. */
+private fun AssistStructure.ViewNode.firstUsername(input: Boolean, hints: Set<String>): Boolean {
+    val names = if (input) names() else listOfNotNull(idEntry, hint)
+    if (names.any { namesACode(it) || namesAPasscode(it) ||
+            mentions(it, otherFormWords + setOf("search", "newsletter", "recover", "contact"), otherFormParts)
+        }) return false
+    if (input) {
+        val field = webField()
+        if (field.type !in loginTypes || !loginHints.containsAll(hints) ||
+            field.predictions.any { it.startsWith("CREDIT_CARD") || it == "ONE_TIME_CODE" }) return false
+        if ("username" in purposes()) return true
+    } else {
+        if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
+        if (hints == setOf("username")) return true
+        if (hints.any { it !in setOf("emailaddress", "email") }) return false
+    }
+    return names.any { it.lowercase().replace(Regex("[ _-]"), "") in
+        setOf("username", "login", "loginid", "loginemail", "loginfmt", "signinemail") }
+}
+
 /** Never inspect field contents, autofill values or extras. */
 internal fun Context.popupForm(structure: AssistStructure): PopupForm? {
     val activity = structure.activityComponent ?: return null
@@ -341,6 +381,10 @@ internal fun Context.popupForm(structure: AssistStructure): PopupForm? {
     val fields = mutableListOf<WebField>()
     val allHints = mutableSetOf<String>()
     var webInputCount = 0
+    var textCount = 0
+    var firstStep: AutofillId? = null
+    var email: AutofillId? = null
+    var accountAction = false
     var inferredUsername = false
     var currentPassword = false
     var ambiguous = false
@@ -355,6 +399,11 @@ internal fun Context.popupForm(structure: AssistStructure): PopupForm? {
             node.webDomain?.let { WebDomain(node.webScheme, it) }
         },
         isTarget = target@{ node ->
+            // A native email field alone is ambiguous. A separate account
+            // sign-in control on this screen provides the missing context.
+            if (node.visibility == View.VISIBLE && node.isEnabled && node.idEntry == "btn_add_google_account") {
+                accountAction = true
+            }
             when (node.htmlInfo?.tag) {
                 "form" -> forms.add(node.names())
                 "input", "select", "textarea" -> fields.add(node.webField())
@@ -370,6 +419,11 @@ internal fun Context.popupForm(structure: AssistStructure): PopupForm? {
             val variation = node.inputType and InputType.TYPE_MASK_VARIATION
             val secret = (node.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_TEXT &&
                 variation in passwordTypes) || type == "password"
+            textCount++
+            val first = textCount == 1 && !secret && node.firstUsername(input, hints)
+            if (first) firstStep = id
+            if (!input && !secret && node.idEntry == "auto_complete_input_email" &&
+                hints.all { it in setOf("emailaddress", "email", "username") }) email = id
             val inferred = input && !secret && webUsernameCandidate(
                 type, hints, node.names() + node.label(), node.attribute("computed-autofill-hints")
             )
@@ -400,7 +454,7 @@ internal fun Context.popupForm(structure: AssistStructure): PopupForm? {
                 if (newPassword) newPasswords.add(id)
                 return@target true
             }
-            if (!password && !user) return@target false
+            if (!password && !user) return@target first
             if (hints.any { hint -> "otp" in hint || otherPurposes.any { hint.startsWith(it) } }) ambiguous = true
             if (user) usernames.add(id) else passwords.add(id)
             true
@@ -409,6 +463,7 @@ internal fun Context.popupForm(structure: AssistStructure): PopupForm? {
     return PopupForm(
         structure, activity, scope, web, BrowserSignatures.trusted(this, activity.packageName),
         usernames, newUsernames, passwords, unmarkedPasswords, newPasswords, forms, fields, allHints, webInputCount, inferredUsername,
+        (firstStep ?: email.takeIf { accountAction && !web }).takeIf { textCount == 1 },
         currentPassword, ambiguous, contradictory, passcode,
     )
 }

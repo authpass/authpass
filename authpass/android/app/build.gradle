@@ -210,6 +210,8 @@ android {
     testOptions {
         // Robolectric opens the real windows, with their themes and texts.
         unitTests.includeAndroidResources = true
+        // The combined popup and one-time code suites exceed the default 512 MB.
+        unitTests.all { maxHeapSize = "1g" }
     }
     lint {
         checkReleaseBuilds false

@@ -44,11 +44,16 @@ internal fun FlutterEngine.popupChannel() =
 
 private class RetainedPicker(val engine: FlutterEngine, val channel: MethodChannel)
 
-internal class Menu(val id: Int, val plan: PopupPlan, val data: Map<*, *>, val labels: List<String>) {
+internal class Menu(
+    val id: Int, val plan: PopupPlan, val data: Map<*, *>, val labels: List<String>,
+    val next: NextLogin? = null,
+) {
     // The dropdown may only show the target of this request. Other saved
     // destinations stay in the private search activity.
     // For an app this includes logins which are only allowed there, and not linked.
-    val rows = labels.map {
+    val rows = listOfNotNull(next?.let {
+        PopupRow(data["continue"] as String, R.drawable.ic_logo, data["target"] as String)
+    }) + labels.map {
         PopupRow(it, R.drawable.ic_logo, data["target"] as String)
     } + PopupRow(data["search"] as String, R.drawable.popup_search)
     val tokens = rows.map { "authpass-popup:" + UUID.randomUUID() }
@@ -58,7 +63,7 @@ internal class Menu(val id: Int, val plan: PopupPlan, val data: Map<*, *>, val l
         get() {
             val hashes = (data["logins"] as List<*>).map { it as String }
             require(hashes.size == labels.size)
-            return tokens.zip(hashes + null).toMap()
+            return tokens.zip(listOfNotNull(next?.login) + hashes + null).toMap()
         }
 
     /** The login of a row, as [AppPermissions] knows it. Null for a website, and
@@ -125,6 +130,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
 
     /** Outlives the menu, the unlock offer and the open vault. */
     internal val shownRows = ShownRows<PopupPlan>()
+    internal val split = SplitLogins(this)
 
     /** Makes the hashes in [shownRows] useless outside of this process. */
     internal val loginKey by lazy { ByteArray(32).also(SecureRandom()::nextBytes) }
@@ -144,6 +150,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
             override fun onReceive(context: Context, intent: Intent) {
                 revoke()
                 shownRows.forgetLogins()
+                split.clear()
                 passkeySession.closeWindow()
                 saves.lock()
                 launchers.values.forEach { it.lock() }
@@ -184,6 +191,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                     val enabled = call.arguments as? Boolean
                     if (guard.locked || enabled == null) return@setMethodCallHandler result.success(false)
                     invalidate()
+                    if (call.method == "setOfferSave" && !enabled) split.clear()
                     val key = when (call.method) {
                         "setInline" -> "inline"
                         "setOfferSave" -> "offerSave"
@@ -205,6 +213,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                     if (guard.locked || app == null) return@setMethodCallHandler result.success(false)
                     // The current rows may be for a login which was only allowed.
                     invalidate()
+                    split.clear()
                     permissions.remove(app)
                     return@setMethodCallHandler result.success(true)
                 }
@@ -488,6 +497,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
     /** [login] is the hash of the login that was tapped before, if any. */
     internal fun offerUnlock(
         id: Int, plan: PopupPlan, login: String? = null, old: Boolean = false,
+        next: NextLogin? = null,
     ): UnlockOffer? {
         if (sequence != id || !unlocked() || menu != null) return null
         // A timed-out lookup can still reply. Discard its Dart handles.
@@ -496,7 +506,7 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         menuExpiry = null
         handler.removeCallbacks(expire)
         handler.postDelayed(expire, WINDOW_MS)
-        return UnlockOffer(id, plan, SystemClock.elapsedRealtime() + WINDOW_MS, login, old).also { unlock = it }
+        return UnlockOffer(id, plan, SystemClock.elapsedRealtime() + WINDOW_MS, login, old, next).also { unlock = it }
     }
 
     internal fun canUnlock(offer: UnlockOffer) = unlock === offer && unlocked() &&

@@ -169,6 +169,8 @@ internal class AppPermissions(
         null
     }
 
+    internal fun signer(app: String) = signing(app)?.let(::certificate)
+
     private fun signing(app: String) = try {
         packages.getPackageInfo(app, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo
     } catch (_: PackageManager.NameNotFoundException) {

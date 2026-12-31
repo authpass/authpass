@@ -427,6 +427,7 @@ class AndroidPopupSession {
             args['revision'] as int,
             args['login'] as String,
             args['loginKey'] as Uint8List,
+            args['account'] as String?,
           );
         case 'cancel':
           if (id == _pendingLink?.id) {
@@ -526,6 +527,7 @@ class AndroidPopupSession {
         ],
       ],
       'search': loc.autofillSearch,
+      'continue': loc.autofillContinueLogin,
       'clear': loc.clear,
       'hint': loc.autofillSearchHint,
       'empty': loc.autofillSearchEmpty,
@@ -559,6 +561,7 @@ class AndroidPopupSession {
     int revision,
     String login,
     Uint8List key,
+    String? account,
   ) {
     final request = _request;
     if (request == null || request.id != id || revision <= _revision) {
@@ -570,6 +573,7 @@ class AndroidPopupSession {
       _eligible(request.fields),
       login,
       key,
+      account: account,
     );
     final label = entry == null ? null : _label(entry);
     if (entry != null && label != null) {
@@ -805,6 +809,9 @@ class AndroidPopupSession {
     final link = choice.link;
     if (remember && revision != null && link != null) {
       _pendingLink = (id: id, choice: choice, link: link);
+    }
+    if (request.fields == AndroidFillFields.usernameOnly) {
+      return request.target.firstStep(entry, values['username']!);
     }
     return values;
   }
