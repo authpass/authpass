@@ -420,9 +420,10 @@ private val codeFieldParts = listOf("onetime") + listOf(
     "sms", "email", "twofactor"
 ).map { it + "code" }
 private val codeTypes = setOf(null, "", "text", "tel", "number")
-// "Card security code" is the number on the back of a card. The browser has the same names.
-private val cardCodeParts = listOf("cardnumber", "creditcard", "cardverification", "cardsecurity")
-private val cardCodeWords = cardWords + cardWords.map { it + "2" }
+// "Card security code" is the number on the back of a card. The browser has most of these names.
+private val cardCodeParts = listOf("cardnumber", "creditcard", "cardverification", "cardsecurity", "cvv")
+// "ccv" only as a word, because "acc_verification_code" is for a code.
+private val cardCodeWords = (cardWords + setOf("ccv", "cvn")).flatMap { listOf(it, it + "2") }.toSet() + "cc"
 
 /** Whether a field says that it is for a one-time code. A short field for numbers
  * isn't enough. [names] never include the label, because without a real one,

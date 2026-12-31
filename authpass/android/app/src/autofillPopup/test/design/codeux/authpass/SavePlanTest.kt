@@ -423,8 +423,10 @@ class SavePlanTest : PopupWindow() {
             val field = field(hint)
             assertEquals(field.id, codeOf(appForm(field)))
         }
-        val named = field().also { `when`(it.node.idEntry).thenReturn("otp_input") }
-        assertEquals(named.id, codeOf(appForm(named)))
+        for (name in listOf("otp_input", "acc_verification_code")) {
+            val named = field().also { `when`(it.node.idEntry).thenReturn(name) }
+            assertEquals(named.id, codeOf(appForm(named)))
+        }
     }
 
     @Test
@@ -442,7 +444,8 @@ class SavePlanTest : PopupWindow() {
         )) {
             assertNull(app.popupPlan(webForm(field)))
         }
-        for (name in listOf("cvv_security_code", "cvc2VerificationCode", "card_number_security_code")) {
+        for (name in listOf("cvv_security_code", "cvc2VerificationCode", "card_number_security_code",
+            "CVVSecurityCode", "cvvsecuritycode", "ccv_security_code", "cvn_verification_code", "cc_security_code")) {
             val card = field().also { `when`(it.node.idEntry).thenReturn(name) }
             assertNull(app.popupPlan(appForm(card)))
         }
