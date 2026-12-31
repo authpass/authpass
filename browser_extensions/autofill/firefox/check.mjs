@@ -2,7 +2,7 @@
 // temporary registration on the dedicated AuthPassTest desktop only.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { createHash, randomUUID, randomBytes, createCipheriv, hkdfSync } from 'node:crypto';
+import { createHash, randomUUID, randomBytes, createCipheriv, createDecipheriv, hkdfSync } from 'node:crypto';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
@@ -41,6 +41,7 @@ const commitment = createHash('sha256').update(['AuthPass pairing 2', run, app].
 let signing, replies, comparison, paired = false, approved = false;
 let origin;
 const actions = [];
+let previousNonce, saveKey;
 let delay;
 
 async function answer(request) {
@@ -76,14 +77,34 @@ async function answer(request) {
     return seal({ paired });
   }
   assert(paired);
-  if (data.step === 'status') return seal({ paired, locked: false, codes: true, newLogin: true });
+  if (data.step === 'status') {
+    saveKey = randomBytes(32);
+    return seal({ paired, locked: false, codes: true, newLogin: true,
+      splitLogin: true, saveKey: encode(saveKey) });
+  }
   assert(data.origin === origin && !data.above);
   actions.push(data.step);
   console.log('Verified request', data.step);
   if (delay) await delay.promise;
   if (data.step === 'code') return seal({ code: '123456' });
-  if (data.step === 'username') return seal({ username: 'sample' });
-  if (data.step === 'password') return seal({ password: 'synthetic-only' });
+  if (data.step === 'username') {
+    previousNonce = data.nonce;
+    return seal({ username: 'sample' });
+  }
+  if (data.step === 'password') {
+    assert(previousNonce && data.options === previousNonce);
+    return seal({ password: 'synthetic-only' });
+  }
+  if (data.step === 'save-login') {
+    const box = bytes(data.options);
+    const cipher = createDecipheriv('aes-256-gcm', saveKey, box.subarray(0, 12));
+    saveKey = undefined;
+    cipher.setAAD(Buffer.from(origin));
+    cipher.setAuthTag(box.subarray(-16));
+    const payload = Buffer.concat([cipher.update(box.subarray(12, -16)), cipher.final()]);
+    assert.deepEqual(JSON.parse(payload), { username: 'sample', password: 'synthetic-only', replace: false });
+    return seal({ saved: true });
+  }
   if (data.step === 'new-login') assert(JSON.parse(data.options).username === '');
   else assert(data.step === 'both');
   return seal({ username: 'sample', password: 'synthetic-only' });
@@ -247,6 +268,7 @@ async function check(_, resolver) {
         throw error;
       }
       assert.equal(actions.at(-1), step);
+      if (step === 'username') await sleep(500); // Let the background receive the fill receipt.
       if (step === 'both') await screenshot('login');
       console.log('Verified', step);
     }
@@ -259,6 +281,14 @@ async function check(_, resolver) {
     await sleep(700);
     assert.equal(actions.length, 5);
     console.log('Verified embedded login refused');
+    await click('/username', "document.querySelector('input').value = 'sample'");
+    await sleep(700);
+    assert.equal(actions.length, 5);
+    await click('/password', "document.querySelector('input').value = 'synthetic-only'");
+    await until('sealed split login', () => actions.at(-1) === 'save-login');
+    await sleep(500);
+    assert(await evaluate("return document.querySelector('input').value === 'synthetic-only'"));
+    console.log('Verified split login save without replacement');
     async function cancelled(label, change) {
       const count = actions.length;
       delay = Promise.withResolvers();

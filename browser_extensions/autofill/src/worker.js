@@ -1,6 +1,7 @@
 importScripts('site.js', 'fields.js', 'profile.js');
 
 let pending;
+const split = splitLogin();
 // AuthPass answers one request at a time. Even if the user leaves the page,
 // the next request must wait for an outstanding status check to finish.
 let checking;
@@ -170,6 +171,10 @@ chrome.runtime.onStartup.addListener(() => syncFields().then(askForPasskeys));
 // withheld grant directly. Reconcile independently of the options UI.
 chrome.permissions.onAdded.addListener(syncFields);
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
+  if (message === 'username-edited' && sender.tab && sender.frameId === 0) {
+    split.edited(sender.tab.id, sender.documentId);
+    return;
+  }
   if (sender.url !== chrome.runtime.getURL('pair.html')) return;
   if (message === 'notice') {
     reply(notice);
@@ -191,6 +196,7 @@ async function fieldAllowed(origin) {
 
 chrome.permissions.onRemoved.addListener(async ({ origins }) => {
   if (!origins?.length) return;
+  split.clear();
   const sync = syncFields();
   const request = pending;
   // The toolbar needs such a grant for an embedded page too.
@@ -224,7 +230,8 @@ function reserve(tab) {
 }
 
 // Steps that fill what is saved already.
-const LOGIN_STEPS = ['both', 'username', 'password', 'code', 'save-login'];
+const LOGIN_STEPS = ['both', 'username', 'password', 'code', 'save-login',
+  'remember-username', 'save-password'];
 
 // Looks for a form in this document and returns its step, if any. Starts to
 // fill it if that is one of these steps.
@@ -318,11 +325,13 @@ chrome.action.onClicked.addListener(clicked);
 chrome.runtime.onConnect.addListener(async page => {
   const sender = page.sender;
   const field = page.name.startsWith('field:');
-  const step = field ? page.name.slice(6) : page.name;
+  const action = field ? page.name.slice(6) : page.name;
+  const step = action === 'next-password' ? 'password' : action === 'save-password' ? 'save-login' : action;
   if (['passkey:get', 'passkey:create'].includes(page.name)) return askPasskey(page);
   // A sandboxed frame has the address of its site, but not its origin.
   if (!ready(sender.tab) || !sender.documentId || sender.documentLifecycle !== 'active' ||
       !sender.origin || sender.origin !== eligibleOrigin(sender.url) ||
+      (action !== step || step === 'remember-username') && sender.frameId !== 0 ||
       ![...LOGIN_STEPS, 'new-login'].includes(step)) {
     page.disconnect();
     return;
@@ -336,6 +345,8 @@ chrome.runtime.onConnect.addListener(async page => {
     return page.disconnect();
   }
   const request = field ? reserve(sender.tab) : pending;
+  if (action !== 'next-password' && action !== 'save-password') split.clear();
+  request.follow = action === 'next-password';
   request.field = field;
   request.step = step;
   request.origin = sender.origin;
@@ -343,9 +354,18 @@ chrome.runtime.onConnect.addListener(async page => {
   page.onDisconnect.addListener(() => finish(request));
   const described = Promise.withResolvers();
   page.onMessage.addListener(ok => {
-    if ((step === 'new-login' || step === 'save-login') && request.options === undefined) {
+    if (pending !== request) return;
+    if (['remember-username', 'new-login', 'save-login'].includes(step) && !request.described) {
+      request.described = true;
       request.options = ok;
       return described.resolve();
+    }
+    if (ok === true && request.first) {
+      const { app, username, nonce } = request.first;
+      split.remember(sender.tab, sender.origin, sender.documentId, app, username, nonce);
+      if (step === 'remember-username') {
+        return finish(request, '1', 'Click AuthPass again on the password screen before signing in');
+      }
     }
     finish(request, ok === true ? '✓' : '—');
     // AuthPass can have been updated since the last time.
@@ -359,9 +379,20 @@ chrome.runtime.onConnect.addListener(async page => {
     const own = request.chain?.[0];
     if (pending !== request || own?.documentId !== sender.documentId ||
         own.url !== sender.url || own.origin !== sender.origin) return finish(request);
-    if (step === 'new-login' || step === 'save-login') {
+    if (['remember-username', 'new-login', 'save-login'].includes(step)) {
       // The page sends this right away. Without it, the request ends by itself.
       await described.promise;
+      if (pending !== request) return;
+      if (action === 'remember-username' || action === 'save-password') {
+        const profile = request.profile = await profileStore();
+        if (pending !== request || !profile?.app) return finish(request);
+        if (action === 'remember-username') {
+          request.first = { app: profile.app, username: request.options };
+          return page.postMessage({ remembered: true });
+        }
+        request.options = combinedLogin(split.take(sender.tab, sender.origin, profile.app), request.options);
+        if (!request.options) return finish(request, '!', 'Click AuthPass on the username screen first');
+      }
       if (!await canSaveLogin(request)) return;
     }
     await connect(request, step);
@@ -377,7 +408,7 @@ async function canSaveLogin(request) {
     finish(request);
     return false;
   }
-  const profile = await profileStore();
+  const profile = request.profile ??= await profileStore();
   if (!profile) {
     await unanswered(request);
     return false;
@@ -520,21 +551,25 @@ function sendPasskey(request, sender, profile, signed) {
 
 async function connect(request, step) {
   const { page } = request;
-  const profile = await profileStore();
+  const profile = request.profile ?? await profileStore();
   if (!profile) return unanswered(request);
   await checking?.catch(() => {});
   if (pending !== request) return;
   const above = request.chain.slice(1).map(({ origin }) => origin);
   const run = request.run ?? await runFor(request);
+  if (pending !== request) return;
+  const previous = request.follow && split.take(request.tab, request.origin, profile.app);
   // A new login already checked the status for this run. For other fills
   // an unavailable version just means using the original request format.
-  if (versionSupport?.run !== run && !await manualVersion) {
+  if (previous?.nonce || versionSupport?.run !== run && !await manualVersion) {
     if (pending !== request) return;
     checking = pairingStatus(profile, run);
-    await checking.catch(() => {});
+    const status = await checking.catch(() => null);
+    if (previous?.nonce && status?.splitLogin === true) request.options = previous.nonce;
   }
   if (pending !== request) return;
-  const signed = await signedRequest(profile, step, request.origin, undefined, run,
+  const nonce = step === 'username' && !above.length ? crypto.randomUUID() : undefined;
+  const signed = await signedRequest(profile, step, request.origin, nonce, run,
     above.length ? above : undefined, request.options);
   if (pending !== request) return;
   const host = request.host = chrome.runtime.connectNative('app.authpass.demo');
@@ -564,6 +599,7 @@ async function connect(request, step) {
           Object.keys(answer).length !== expected.length ||
           !expected.every(key => typeof answer[key] === 'string') ||
           (step === 'code' && !/^\d{6,10}$/.test(answer.code))) return finish(request);
+      if (nonce) request.first = { app: profile.app, username: answer.username, nonce };
       page.postMessage(answer);
     } catch {
       finish(request);
@@ -572,21 +608,29 @@ async function connect(request, step) {
   host.postMessage(signed);
 }
 
-chrome.webNavigation.onBeforeNavigate.addListener(({ tabId, frameId }) => {
+chrome.webNavigation.onBeforeNavigate.addListener(({ tabId, frameId, url }) => {
+  if (frameId === 0) split.navigate(tabId, url);
   if (pending?.tab.id === tabId &&
       (frameId === 0 || pending.chain?.some(it => it.frameId === frameId))) finish(pending);
 });
+chrome.webNavigation.onCommitted.addListener(({ tabId, frameId, url }) => {
+  if (frameId === 0) split.navigate(tabId, url);
+});
 chrome.tabs.onUpdated.addListener((id, change) => {
+  if (change.url || change.discarded) split.navigate(id, change.url);
   // A passkey belongs to the document, which can change its address. Leaving
   // the document ends the request above.
   if (pending?.tab.id === id && !pending.passkey && (change.status === 'loading' || change.url)) finish(pending);
 });
 chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
+  split.clear();
   if (pending?.tab.windowId === windowId && pending.tab.id !== tabId && !createsPasskey(pending)) finish(pending);
 });
 chrome.tabs.onReplaced.addListener((_, id) => {
+  split.navigate(id);
   if (pending?.tab.id === id) finish(pending);
 });
 chrome.tabs.onRemoved.addListener(id => {
+  split.navigate(id);
   if (pending?.tab.id === id) finish(pending);
 });

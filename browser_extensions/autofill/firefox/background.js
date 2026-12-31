@@ -1,5 +1,11 @@
 // Firefox event page. No pending click or approval is restored on wake-up.
 let pending;
+const split = splitLogin();
+browser.runtime.onMessage.addListener((message, sender) => {
+  if (message === 'username-edited' && sender.tab && sender.frameId === 0) {
+    split.edited(sender.tab.id, sender.documentId);
+  }
+});
 
 function ready(tab) {
   return tab?.active === true && tab.incognito === false && !tab.discarded && !tab.hidden &&
@@ -76,7 +82,7 @@ async function clicked(tab) {
       func: (url, token) => firefoxLogin(url, token),
     });
     if (bound?.result !== true || bound.documentId !== request.documentId || bound.frameId !== 0) {
-      finish(request, '!', 'No supported empty form on this page');
+      finish(request, '!', 'No supported form on this page');
     }
   } catch {
     finish(request);
@@ -93,9 +99,26 @@ function expectedFields(step, options) {
 
 async function ask(request, { step, options }) {
   const { profile, tab } = request;
-  if (!['both', 'username', 'password', 'code', 'new-login'].includes(step) ||
-      (step === 'new-login' ? typeof options !== 'string' : options !== undefined) ||
+  if (!['both', 'username', 'password', 'code', 'new-login', 'remember-username',
+    'next-password', 'save-password'].includes(step) ||
+      (['new-login', 'remember-username', 'save-password'].includes(step)
+        ? typeof options !== 'string' : options !== undefined) ||
       !await current(request)) return finish(request);
+  const origin = eligibleOrigin(tab.url);
+  const first = split.take(tab, origin, profile.app);
+  if (step === 'remember-username') {
+    request.first = { username: options };
+    request.answered = true;
+    return request.page.postMessage({ remembered: true });
+  }
+  const saving = step === 'save-password';
+  if (saving) {
+    options = combinedLogin(first, options);
+    if (!options) return finish(request, '!', 'Click AuthPass on the username screen first');
+    step = 'save-login';
+  }
+  const follow = step === 'next-password';
+  if (follow) step = 'password';
   const keys = expectedFields(step, options);
   let run;
   try {
@@ -106,12 +129,16 @@ async function ask(request, { step, options }) {
     run = await startedRun(() => pending === request);
   }
   if (pending !== request) return;
-  const status = await pairingStatus(profile, run);
-  if ((step === 'new-login' && status.newLogin !== true) || (step === 'code' && status.codes !== true)) {
+  const status = await pairingStatus(profile, run, saving);
+  if ((saving && typeof status.saveKey !== 'string') ||
+      (step === 'new-login' && status.newLogin !== true) || (step === 'code' && status.codes !== true)) {
     return finish(request, '!', 'Update AuthPass to fill this form');
   }
   if (pending !== request) return;
-  const signed = await signedRequest(profile, step, eligibleOrigin(tab.url), undefined, run, undefined, options);
+  if (saving) options = await sealLogin(status.saveKey, origin, options);
+  if (follow && status.splitLogin === true && first?.nonce) options = first.nonce;
+  const nonce = step === 'username' ? crypto.randomUUID() : undefined;
+  const signed = await signedRequest(profile, step, origin, nonce, run, undefined, options);
   if (!await current(request)) return finish(request);
   const host = request.host = browser.runtime.connectNative('app.authpass.demo');
   host.onDisconnect.addListener(() => {
@@ -122,10 +149,16 @@ async function ask(request, { step, options }) {
     request.answered = true;
     try {
       const answer = await openReply(profile, signed, reply);
+      if (saving) {
+        if (answer.saved !== true || Object.keys(answer).length !== 1 ||
+            !await current(request)) return finish(request);
+        return request.page.postMessage({ saved: true });
+      }
       if (Object.keys(answer).length !== keys.length ||
           !keys.every(key => typeof answer[key] === 'string') ||
           (step === 'code' && !/^\d{6,10}$/.test(answer.code)) ||
           !await current(request)) return finish(request);
+      if (nonce) request.first = { username: answer.username, nonce };
       request.page.postMessage(answer);
     } catch {
       finish(request);
@@ -150,7 +183,15 @@ browser.runtime.onConnect.addListener(page => {
   });
   let asked = false;
   page.onMessage.addListener(message => {
-    if (asked) return finish(request, request.answered && message === true ? '✓' : '—');
+    if (pending !== request) return;
+    if (asked) {
+      if (request.first && message === true) {
+        const { username, nonce } = request.first;
+        split.remember(request.tab, sender.origin, request.documentId, request.profile.app, username, nonce);
+        if (!nonce) return finish(request, '1', 'Click AuthPass again on the password screen before signing in');
+      }
+      return finish(request, request.answered && message === true ? '✓' : '—');
+    }
     asked = true;
     ask(request, message).catch(() => {
       if (pending !== request) return;
@@ -166,18 +207,27 @@ function cancel(id) {
 
 for (const event of [browser.webNavigation.onBeforeNavigate, browser.webNavigation.onCommitted,
   browser.webNavigation.onHistoryStateUpdated, browser.webNavigation.onReferenceFragmentUpdated]) {
-  event.addListener(({ tabId, frameId }) => {
-    if (frameId === 0) cancel(tabId);
+  event.addListener(({ tabId, frameId, url }) => {
+    if (frameId === 0) {
+      split.navigate(tabId, url);
+      cancel(tabId);
+    }
   });
 }
 browser.tabs.onUpdated.addListener((id, change) => {
+  if (change.url || change.hidden || change.discarded) split.navigate(id, change.url);
   if (change.status === 'loading' || change.url || change.hidden || change.discarded) cancel(id);
 });
 browser.tabs.onActivated.addListener(({ tabId, windowId }) => {
+  split.clear();
   if (pending?.tab.windowId === windowId && pending.tab.id !== tabId) finish(pending);
 });
-browser.tabs.onDetached.addListener(cancel);
-browser.tabs.onRemoved.addListener(cancel);
+function forget(id) {
+  split.navigate(id);
+  cancel(id);
+}
+browser.tabs.onDetached.addListener(forget);
+browser.tabs.onRemoved.addListener(forget);
 browser.windows.onFocusChanged.addListener(id => {
   if (pending && id !== browser.windows.WINDOW_ID_NONE && id !== pending.tab.windowId) finish(pending);
 });

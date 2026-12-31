@@ -946,6 +946,12 @@ abstract class AppLocalizations {
   /// **'Fill a username in your browser'**
   String get chromeFillUser;
 
+  /// Browser password chooser button for the account used on the preceding username page.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with the same login'**
+  String get chromeContinueLogin;
+
   /// Title above the address of the website that asks for a password
   ///
   /// In en, this message translates to:

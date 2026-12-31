@@ -57,3 +57,42 @@ function offersField(matches, origin) {
   const pattern = fieldPattern(origin);
   return Boolean(pattern) && (matches.includes(ALL_SITES) || matches.includes(pattern));
 }
+
+// Instantiate only in the background. A worker restart loses the hint.
+// One successful username receipt, for one subsequent top-level action.
+function splitLogin() {
+  let first, timer;
+  function clear() {
+    clearTimeout(timer);
+    first = undefined;
+  }
+  function remember(tab, origin, documentId, app, username, nonce) {
+    clear();
+    if (!app || !documentId || !origin || typeof username !== 'string' ||
+        !username.trim() || username.length > 100 || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(username)) return;
+    first = { id: tab.id, windowId: tab.windowId, documentId, origin, app,
+      username, nonce, until: Date.now() + 300000 };
+    timer = setTimeout(clear, 300000);
+  }
+  function take(tab, origin, app) {
+    const match = first;
+    clear();
+    if (match && match.id === tab.id && match.windowId === tab.windowId &&
+        match.origin === origin && match.app === app && Date.now() < match.until) return match;
+  }
+  function navigate(id, url) {
+    if (first?.id === id && first.origin !== eligibleOrigin(url)) clear();
+  }
+  function edited(id, documentId) {
+    if (first?.id === id && first.documentId === documentId) clear();
+  }
+  return { remember, take, navigate, edited, clear };
+}
+
+// A password-only save can never overwrite fields on the page. A different
+// username on that page, or a recycled value, requires a new selection.
+function combinedLogin(first, password) {
+  if (!first || typeof password !== 'string' || !password || password.length > 1024 ||
+      password === first.username || Date.now() >= first.until) return;
+  return JSON.stringify({ username: first.username, password, replace: false });
+}

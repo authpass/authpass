@@ -114,6 +114,19 @@ is filled. The request ends if the username changes. When the username and
 password are both filled, a click offers to save or update the login instead.
 On an ordinary login form you can explicitly switch to filling a saved login.
 
+For a username followed by a password on a separate page, click AuthPass on
+each step. The second chooser offers **Continue with the same login**. You
+can also choose another account. To save a typed pair, click AuthPass after
+typing the username, advance, then click again after typing the password
+and before submitting. Review the site and username in the desktop app.
+
+Chrome 0.10 and Firefox 1.1 share this behavior on top-level HTTPS pages.
+The first input must identify itself as a username. A second page with its
+own account field is handled independently. The background keeps one
+username in memory after the first click for up to five minutes. Changing
+tabs, editing the name, leaving the origin, re-pairing or a background
+restart can end the attempt. Neither step starts on submit.
+
 A form can also be in a page embedded in others, if all of them belong to the
 same site and use https. See the
 [rule for embedded forms](../../docs/agent-access/autofill-and-save.md#embedded-sign-in-forms).
@@ -183,6 +196,12 @@ bridge protocol together. The build never uploads or publishes anything.
   extension protects people and 0.5.2 cannot pair with the new app.
   Connections that are already paired keep working in both directions,
   because later requests did not change.
+- **Separate screens** use the nonce of the acknowledged username fill
+  as `options` on a password request, only when the paired app advertises
+  `splitLogin` in its sealed status. This only offers a shortcut to an
+  unchanged entry in the open paired vaults. The user must approve a new
+  fill. Older apps get an ordinary password request. Split saves use the
+  existing encrypted channel with `replace` set to false.
 - **Save on click** (0.9.0) needs a fresh `saveKey` in the sealed status.
   The signed `save-login` request carries base64 of the 12-byte nonce,
   AES-256-GCM ciphertext and 16-byte tag in `options`. The additional data

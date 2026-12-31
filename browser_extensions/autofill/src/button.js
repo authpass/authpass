@@ -68,7 +68,8 @@ if (embeddable() && !chrome.extension.inIncognitoContext &&
     const login = inspectLogin();
     if (!login || !loginFields(login).includes(target)) return hide();
     button.title = login.code ? 'Choose a one-time code in AuthPass'
-      : login.step === 'save-login' ? 'Save or update this login in AuthPass'
+      : login.step === 'remember-username' ? 'Use this username on the next step'
+      : ['save-password', 'save-login'].includes(login.step) ? 'Save or update this login in AuthPass'
       : login.step === 'new-login' ? 'Create a login in AuthPass' : 'Choose a login in AuthPass';
     button.setAttribute('aria-label', button.title);
     if (field === target && button.isConnected) return position();
