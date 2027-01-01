@@ -72,13 +72,20 @@ function unusableHosts() {
 // AutoFill rule: password-fields (docs/autofill/rules.md). Keep the same
 // distinctions as PopupPlan.kt, including clues split across name and label.
 function clues(field) {
-  const text = [field.id, field.name, field.placeholder, field.getAttribute('aria-label'),
+  const words = [field.id, field.name, field.placeholder, field.getAttribute('aria-label'),
     ...Array.from(field.labels ?? [], label => label.textContent),
     ...Array.from(field.ariaLabelledByElements ?? [], label => label.textContent)]
-    .join(' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+    .join(' ').replace(/([a-z])([A-Z])/g, '$1 $2');
+  const text = words.toLowerCase();
   const flat = text.replace(/[^a-z0-9]/g, '');
   const passcode = flat.includes('passcode');
-  const card = /(?:^|[^a-z])(?:cvv|cvc|csc)\d*(?:[^a-z]|$)/.test(text) ||
+  // "ccv" and "cc" need a start of a word, because "acc_verification_code" is for a code.
+  // Splitting CVCVerificationCode helps, but splitting CVVsecurityCode hides CVV.
+  // Check each spelling separately so a trailing "cc" cannot match the start of the other copy.
+  const split = words.replace(/([A-Z])([A-Z][a-z])/g, '$1 $2').toLowerCase();
+  const card = [text, split].some(it =>
+    /cvv|(?:^|[^a-z])(?:cvc|csc|ccv|cvn)\d*(?:[^a-z]|$)/.test(it) ||
+    /(?:^|[^a-z])(?:cc|cvc|csc|ccv|cvn)[^a-z]*(?:security|verification)/.test(it)) ||
     /cardnumber|creditcard|cardverification|cardsecurity/.test(flat) ||
     /(?:^|\s)cc-/.test(field.autocomplete);
   const otp = /(?:^|[^a-z])(?:otp|totp|mfa|2fa|tan)(?:[^a-z]|$)/.test(text) ||
