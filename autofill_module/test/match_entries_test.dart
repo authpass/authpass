@@ -402,6 +402,10 @@ void main() {
     final hidden = add('Protected name', {
       KdbxKeyCommon.USER_NAME: ProtectedValue.fromString('hidden name'),
     });
+    add(
+      '',
+      {KdbxKeyCommon.PASSWORD: ProtectedValue.fromString('made up')},
+    ).setString(KdbxKeyCommon.TITLE, ProtectedValue.fromString('hidden title'));
     add('Nothing to insert', {
       KdbxKeyCommon.URL: PlainValue('https://shop.example'),
       KdbxKey('otp'): ProtectedValue.fromString('secret=!'),
@@ -438,10 +442,25 @@ void main() {
       [
         for (final row in rows) ...[(row! as Map<Object?, Object?>)['label']],
       ],
-      ['Only a code', 'Protected name', 'Shop'],
+      // The first one has a protected title.
+      [null, 'Only a code', 'Protected name', 'Shop'],
     );
     expect('$rows', isNot(contains('made up')));
     expect('$rows', isNot(contains('hidden name')));
+    expect('$rows', isNot(contains('hidden title')));
+
+    Future<List<Object?>> uuids(String query) async => [
+      for (final row
+          in (await call('searchEntries', {
+                'query': query,
+                'insertable': true,
+              }))!
+              as List<Object?>) ...[(row! as Map<Object?, Object?>)['uuid']],
+    ];
+    expect(await uuids('example shop'), [shop.uuid.uuid]);
+    // Its address fits, but it has nothing to insert.
+    expect(await uuids('shop.example'), isEmpty);
+    expect(await uuids('hidden title'), isEmpty);
 
     expect(await call('insertableFields', args(shop)), {
       'fields': ['username', 'password', 'code'],

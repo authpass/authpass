@@ -77,12 +77,18 @@ final class InsertTextViewController: AutofillList, UISearchResultsUpdating {
   // MARK: - loading
 
   private func start() {
+    work?.cancel()
     isOpening = true
     work = Task {
-      defer { isOpening = false }
       do {
         try await open()
+        isOpening = false
+        // Whatever was typed meanwhile.
+        if let search = navigationItem.searchController {
+          updateSearchResults(for: search)
+        }
       } catch {
+        isOpening = false
         show(error)
       }
     }
@@ -115,7 +121,9 @@ final class InsertTextViewController: AutofillList, UISearchResultsUpdating {
   }
 
   private func find(_ query: String) async throws -> [CredentialListViewController.Match] {
-    let result = try await engine.invoke("searchEntries", ["query": query, "insertable": true])
+    // Without a limit, as nothing would say that there are more.
+    let result = try await engine.invoke(
+      "searchEntries", ["query": query, "insertable": true, "limit": Int.max])
     return (result as? [[String: Any]] ?? [])
       .compactMap(CredentialListViewController.Match.init)
   }
@@ -234,24 +242,27 @@ final class InsertTextViewController: AutofillList, UISearchResultsUpdating {
     isChoosing = true
     Task {
       defer { isChoosing = false }
-      do {
-        let result = try await engine.invoke(
-          "insertableFields",["fileUuid": entry.fileUuid, "uuid": entry.uuid])
-        guard let answer = result as? [String: Any], let names = answer["fields"] as? [String]
-        else {
-          throw AutofillEngineError.dart(code: "FAILED", message: "no fields")
-        }
-        guard !isFinished else { return }
-        let fields = InsertFieldViewController(
-          title: entry.title, username: answer["username"] as? String,
-          fields: names.compactMap(InsertFieldViewController.Field.init),
-          onChoose: { [weak self] in try await self?.insert($0, of: entry) },
-          onCancel: { [weak self] in self?.cancel() })
-        navigationController?.pushViewController(fields, animated: true)
-      } catch {
-        show(error)
+      let answer =
+        try? await engine.invoke(
+          "insertableFields", ["fileUuid": entry.fileUuid, "uuid": entry.uuid]) as? [String: Any]
+      guard !isFinished else { return }
+      let names = answer?["fields"] as? [String] ?? []
+      if names.isEmpty {
+        couldNotRead()
       }
+      let fields = InsertFieldViewController(
+        title: entry.title, username: answer?["username"] as? String,
+        fields: names.compactMap(InsertFieldViewController.Field.init),
+        onChoose: { try await self.insert($0, of: entry) },
+        onCancel: { self.cancel() })
+      navigationController?.pushViewController(fields, animated: true)
     }
+  }
+
+  /// The next screen says so, and leads back to the list.
+  private func couldNotRead() {
+    attempt.finish(.failed)
+    logger.error("AutoFill could not read entry")
   }
 
   // MARK: - inserting
@@ -261,13 +272,16 @@ final class InsertTextViewController: AutofillList, UISearchResultsUpdating {
   private func insert(
     _ field: InsertFieldViewController.Field, of entry: CredentialListViewController.Match
   ) async throws {
-    let result = try await engine.invoke(
-      "textToInsert",
-      ["fileUuid": entry.fileUuid, "uuid": entry.uuid, "field": field.rawValue])
-    guard let text = (result as? [String: Any])?["text"] as? String, !text.isEmpty else {
+    let answer =
+      try? await engine.invoke(
+        "textToInsert",
+        ["fileUuid": entry.fileUuid, "uuid": entry.uuid, "field": field.rawValue])
+      as? [String: Any]
+    guard !isFinished else { return }
+    guard let text = answer?["text"] as? String, !text.isEmpty else {
+      couldNotRead()
       throw AutofillEngineError.dart(code: "FAILED", message: "no text")
     }
-    guard !isFinished else { return }
     isFinished = true
     onInsert(text)
     switch field {
@@ -296,7 +310,8 @@ final class InsertFieldViewController: AutofillList {
   private let fields: [Field]
   private let onChoose: (Field) async throws -> Void
   private let onCancel: () -> Void
-  private var failed = false
+  /// Shows a message instead of the fields.
+  private var failed: Bool
   /// A second tap must not insert anything else.
   private var isInserting = false
 
@@ -307,6 +322,7 @@ final class InsertFieldViewController: AutofillList {
     self.entry = entry
     self.username = username
     self.fields = fields
+    self.failed = fields.isEmpty
     self.onChoose = onChoose
     self.onCancel = onCancel
     super.init()
@@ -335,7 +351,7 @@ final class InsertFieldViewController: AutofillList {
     if failed {
       return cell(.message(autofillText("EntryNotRead")), at: indexPath)
     }
-    return cell(
+    let row: Row =
       switch fields[indexPath.row] {
       case .username:
         .choice(autofillText("UserName"), detail: username, symbol: "person.fill")
@@ -343,7 +359,8 @@ final class InsertFieldViewController: AutofillList {
         .choice(autofillText("Password"), detail: nil, symbol: "key.fill")
       case .code:
         .choice(autofillText("Code"), detail: nil, symbol: "clock.fill")
-      }, at: indexPath)
+      }
+    return cell(row, at: indexPath)
   }
 
   /// AuthPass cannot protect from a fake website here, so the user has to look.

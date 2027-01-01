@@ -424,7 +424,7 @@ class AutofillVaultService {
       }
       final text = [
         entry.shownTitle ?? '',
-        entry.getString(KdbxKeyCommon.USER_NAME)?.getText() ?? '',
+        _textOf(entry, KdbxKeyCommon.USER_NAME) ?? '',
         ...entry.autofillUrls,
       ].join('\n');
       return words.every(_searchText(text).contains);
@@ -748,26 +748,27 @@ enum _InsertableField {
   code;
 
   bool isIn(KdbxEntry entry) => switch (this) {
-    username => _text(entry, KdbxKeyCommon.USER_NAME) != null,
-    password => _text(entry, KdbxKeyCommon.PASSWORD) != null,
+    username => _textOf(entry, KdbxKeyCommon.USER_NAME) != null,
+    password => _textOf(entry, KdbxKeyCommon.PASSWORD) != null,
     code => fillableToken(entry) != null,
   };
 
   /// Null if [entry] has none.
   String? read(KdbxEntry entry) => switch (this) {
-    username => _text(entry, KdbxKeyCommon.USER_NAME),
-    password => _text(entry, KdbxKeyCommon.PASSWORD),
+    username => _textOf(entry, KdbxKeyCommon.USER_NAME),
+    password => _textOf(entry, KdbxKeyCommon.PASSWORD),
     code => codeForFill(entry, DateTime.now()),
   };
+}
 
-  static String? _text(KdbxEntry entry, KdbxKey key) {
-    try {
-      final text = entry.getString(key)?.getText();
-      return text == null || text.isEmpty ? null : text;
-    } on FormatException {
-      // One damaged entry must not hide the others.
-      return null;
-    }
+/// Null if the field is missing, empty or damaged. One damaged entry must not
+/// hide the others.
+String? _textOf(KdbxEntry entry, KdbxKey key) {
+  try {
+    final text = entry.getString(key)?.getText();
+    return text == null || text.isEmpty ? null : text;
+  } on FormatException {
+    return null;
   }
 }
 

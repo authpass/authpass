@@ -71,6 +71,19 @@ only some digits, or replace a digit somebody already entered.
 All of them take the code from `authpass_totp/lib/fillable_code.dart`, which leaves
 out tokens whose code AuthPass can't make for sure.
 
+## insert-text
+
+**If the system doesn't say which website or app asks, the person chooses the
+entry and the field, and only that one value is handed over.** Say that AuthPass
+can't check the website. Never offer entries as if they matched, and never show a
+password or code before it is chosen.
+
+| Platform | State |
+| --- | --- |
+| iPhone | Follows it, in `InsertTextViewController` and `_textToInsert` of `autofill_module`. Opened from "AutoFill" in the menu of any text field, from iOS 18. |
+| Mac | The system has no such menu for password managers. |
+| Android, Chrome | Nothing to do. They always know the website or app. |
+
 ## typed-login
 
 **Show the account and destination before saving.** Never add a website
