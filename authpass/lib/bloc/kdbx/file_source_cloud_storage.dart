@@ -6,6 +6,7 @@ import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/unknown_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/platform.dart';
@@ -72,6 +73,9 @@ class FileSourceCloudStorage extends FileSource {
   final CloudStorageProvider provider;
 
   final Map<String, String?> fileInfo;
+
+  /// Whether only a newer version of AuthPass can open this vault.
+  bool get isStorageUnknown => provider is UnknownStorageProvider;
 
   @NonNls
   @override
@@ -193,6 +197,10 @@ class FileSourceCloudStorage extends FileSource {
 
   @override
   Stream<FileContent> load() async* {
+    if (isStorageUnknown) {
+      // Not even the copy: what somebody changes there could never be saved.
+      throw UnknownStorageException();
+    }
     FileContent? cachedVersion;
     try {
       cachedVersion = await _readCache();

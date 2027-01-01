@@ -6801,6 +6801,12 @@ abstract class AppLocalizations {
   /// **'AuthPass can’t reach {storage}. Try again when you are online.'**
   String noConnectionText(String storage);
 
+  /// In the dialog noConnectionTitle, after somebody entered the address of their own server (WebDAV) to sign in.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t reach the server. Check its address and your connection.'**
+  String get noConnectionAddress;
+
   /// Above the list of logins, if a vault from a cloud storage was opened without a connection. offlineCopyToday or similar follows in the same paragraph. Also a short message of its own after the button offlineRetry. Don’t mention the connection, as the storage can also have another problem.
   ///
   /// In en, this message translates to:
@@ -6896,6 +6902,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'There is no copy of “{name}” on this device. Try again later.'**
   String serverTroubleNoCopy(String name);
+
+  /// Title of a dialog with unknownStorageText, after a tap on a vault in the list of recent vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'This version can’t open the vault'**
+  String get unknownStorageTitle;
+
+  /// In the dialog unknownStorageTitle. Somebody used a newer version, which supports more cloud storages, and then went back to an older one.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” was probably added with a newer version of AuthPass, which supports more storages. Update AuthPass and try again. Nothing happened to the vault itself.'**
+  String unknownStorageText(String name);
 
   /// Short message after the button offlineRetry, if the paragraph above starts with offlineServerTrouble.
   ///

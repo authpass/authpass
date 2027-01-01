@@ -12,6 +12,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:logging/logging.dart';
 import 'package:oauth2/oauth2.dart' as oauth2;
 
 import '../util/memory_cloud_helper.dart';
@@ -157,6 +158,55 @@ void main() {
       });
     });
   }
+
+  test('errors of WebDAV can be posted in the forum', () async {
+    final provider = storages['WebDAV']!();
+    final log = <String>[];
+    final level = Logger.root.level;
+    Logger.root.level = Level.ALL;
+    final subscription = Logger.root.onRecord.listen(
+      (record) => log.add('${record.message} ${record.error}'),
+    );
+    addTearDown(() {
+      Logger.root.level = level;
+      return subscription.cancel();
+    });
+    final file = CloudStorageEntity.fromSimpleFileInfo(const {
+      'id': '/dav/family.kdbx',
+      'name': 'family.kdbx',
+    });
+    for (final status in [404, 409]) {
+      answer = (_) => http.Response(
+        'https://webdav.example/dav/family.kdbx failed',
+        status,
+        headers: {
+          'location': 'https://webdav.example/login',
+          'set-cookie': 'session=synthetic',
+        },
+      );
+      final errors = [
+        await errorOf(() => provider.loadEntity(file)),
+        await errorOf(
+          () => provider.saveEntity(file, Uint8List(3), {'etag': 'one'}),
+        ),
+        await errorOf(
+          () => provider.createEntity(
+            CloudStorageSelectorSaveResult(null, 'family.kdbx'),
+            Uint8List(3),
+          ),
+        ),
+        await errorOf(provider.list),
+      ];
+      for (final text in [...errors.map((error) => '$error'), ...log]) {
+        expect(text, isNot(contains('webdav.example')));
+        expect(text, isNot(contains('family')));
+        expect(text, isNot(contains('synthetic')));
+      }
+      // The status is what helps to find the problem.
+      expect('${errors[1]}', contains('$status'));
+    }
+    expect(log, isNotEmpty);
+  });
 
   group('if the token of Dropbox has to be renewed', () {
     late CloudStorageProvider provider;

@@ -7,11 +7,13 @@ import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_adapt.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_authpass_cloud.dart';
 import 'package:authpass/cloud_storage/oauth_redirect.dart';
+import 'package:authpass/cloud_storage/webdav/webdav_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
+import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:flutter/services.dart';
@@ -251,6 +253,15 @@ class CloudStorageAuthentication extends StatefulWidget {
     } catch (e, stackTrace) {
       _logger.severe('Error while authenticating.', e, stackTrace);
       if (!context.mounted) {
+        return null;
+      }
+      if (isConnectionError(e)) {
+        await DialogUtils.showNoConnection(
+          context,
+          provider is WebDavProvider
+              ? loc.noConnectionAddress
+              : loc.noConnectionText(provider.displayName),
+        );
         return null;
       }
       await DialogUtils.showErrorDialog(

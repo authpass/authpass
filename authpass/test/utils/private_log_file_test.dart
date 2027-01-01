@@ -43,8 +43,8 @@ void main() {
             '„Secret Vault.kdbx“ UserInfo={NSFilePath=/Mobile Documents/Secret}',
         details: 'secret details',
       ): 'failed Error Domain=NSCocoaErrorDomain Code=260 <private>',
-      StorageException.unknown('Error 500', errorBody: 'secret body'):
-          'unknown Error 500',
+      StorageException.unknown('Error 500 for /secret/path'):
+          'unknown Error 500 for <private>',
       LoadFileException(
         'Error while loading from cloud storage. '
         '[My Secret Vault](/Secret folder/My Secret Vault.kdbx) ',

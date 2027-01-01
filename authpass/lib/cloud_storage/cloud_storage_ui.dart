@@ -11,6 +11,7 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
+import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
@@ -254,7 +255,7 @@ class _CloudStorageChosenFilesState extends State<CloudStorageChosenFiles>
   Future<void> _load() => asyncRunTask(() async {
     final SearchResponse response;
     try {
-      response = await widget.provider.list();
+      response = await widget.provider.reach(widget.provider.list);
     } on StorageSignInRequiredException {
       widget.onSignedOut();
       return;
@@ -427,7 +428,9 @@ class _CloudStorageSearchState extends State<CloudStorageSearch>
     () async {
       final SearchResponse results;
       try {
-        results = await widget.provider.search(name: _searchController.text);
+        results = await widget.provider.reach(
+          () => widget.provider.search(name: _searchController.text),
+        );
       } on StorageSignInRequiredException {
         widget.onSignedOut();
         return;
@@ -584,7 +587,9 @@ class _CloudStorageBrowserState extends State<CloudStorageBrowser>
     await asyncRunTask((progress) async {
       final SearchResponse response;
       try {
-        response = await widget.provider.list(parent: _folder);
+        response = await widget.provider.reach(
+          () => widget.provider.list(parent: _folder),
+        );
       } on StorageSignInRequiredException {
         widget.onSignedOut();
         return;
