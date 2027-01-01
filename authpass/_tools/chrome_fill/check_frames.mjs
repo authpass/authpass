@@ -81,16 +81,19 @@ async function withExtension(name, hosts, args, run) {
     }
     await worker(`{
       globalThis.asked = [];
-      profileStore = async () => ({});
+      profileStore = async () => ({ app: 'sample' });
       discoverRun = async () => 'run';
       signedRequest = async (_, step, origin, nonce, run, above, options) => {
+        if (step === 'username') globalThis.usernameNonce = nonce;
         asked.push({ step, origin, above, options });
         return { step };
       };
       // The extension also asks for this a second after each fill.
-      pairingStatus = async () => ({ paired: true, locked: false, newLogin: true,
+      pairingStatus = async () => ({ paired: true, locked: false, newLogin: true, splitLogin: true,
         saveKey: encode(new Uint8Array(32)) });
       openReply = async (_, { step }) => step === 'save-login' ? { saved: true }
+        : step === 'username' ? { username: 'sam' }
+        : step === 'password' ? { password: 'demo' }
         : step === 'code' ? { code: '012345' } : { username: 'sam', password: 'demo' };
       chrome.runtime.connectNative = () => ({
         onDisconnect: { addListener() {} }, postMessage() {}, disconnect() {},
@@ -255,6 +258,80 @@ async function everywhere({ worker, tab, visit, start, read, values, product }) 
   await until('save confirmation', idle);
   assert.equal((await values()).trim(), 'sam,synthetic');
   console.log('Encrypted the typed login and left the completed form alone');
+
+  async function separate(field, value = '') {
+    await visit(inside(top));
+    const type = field === 'username' ? 'text' : 'password';
+    const marker = type === 'text' ? 'username' : 'current-password';
+    await tab('Runtime.evaluate', { expression: `document.body.innerHTML =
+      '<form method="post"><input type="${type}" autocomplete="${marker}" value="${value}"></form>'` });
+    await start();
+  }
+  await separate('username');
+  await until('username', () => worker('asked.length'));
+  await worker('answer()');
+  await until('username receipt', idle);
+  assert.equal(await values(), 'sam');
+  await separate('password');
+  await until('password', () => worker('asked.length'));
+  assert(await worker("asked[0].step === 'password' && usernameNonce && asked[0].options === usernameNonce"));
+  await worker('answer()');
+  await until('password receipt', idle);
+  assert.equal(await values(), 'demo');
+  await separate('username', 'sam');
+  await until('remember username', idle);
+  assert.equal(await worker('asked.length'), 0);
+  await separate('password', 'synthetic');
+  await until('encrypted split save', () => worker('asked.length'));
+  const [split] = await worker('asked');
+  assert.equal(split.step, 'save-login');
+  const payload = Buffer.from(split.options, 'base64');
+  const pair = await crypto.subtle.decrypt({
+    name: 'AES-GCM', iv: payload.subarray(0, 12), additionalData: Buffer.from(top),
+  }, key, payload.subarray(12));
+  assert.deepEqual(JSON.parse(Buffer.from(pair).toString()),
+    { username: 'sam', password: 'synthetic', replace: false });
+  await worker('answer()');
+  await until('split save receipt', idle);
+  assert.equal(await values(), 'synthetic');
+  console.log('Verified username continuation and sealed saving across separate pages');
+
+  const documentId = () => worker(`(async () => {
+    const [active] = await chrome.tabs.query({ active: true });
+    return (await framesIn(active)).find(frame => frame.frameId === 0)?.documentId;
+  })()`);
+  for (const edit of [
+    'reload',
+    () => {
+      const field = document.querySelector('input');
+      const replacement = field.cloneNode();
+      field.replaceWith(replacement);
+      replacement.value = 'other';
+      replacement.dispatchEvent(new Event('input'));
+    },
+    () => {
+      dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+      dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    },
+  ]) {
+    await separate('username', 'sam');
+    await until('first step', idle);
+    if (edit === 'reload') {
+      const before = await documentId();
+      await tab('Page.reload');
+      await until('reloaded username page', async () => {
+        const after = await documentId();
+        return after && after !== before;
+      });
+    } else {
+      await read(edit);
+    }
+    await separate('password', 'synthetic');
+    await until('discarded username', async () => await idle() || await worker('asked.length'));
+    assert.equal(await worker('asked.length'), 0);
+    assert.equal(await values(), 'synthetic');
+  }
+  console.log('Rejected stale usernames after reload, field replacement and cached page restoration');
 
   const nested = page(top, page(sso, accounts + '/'));
   const go = (index, change) => worker(`chrome.webNavigation.getAllFrames({ tabId: pending.tab.id }).then(frames =>

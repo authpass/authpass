@@ -583,6 +583,18 @@ class _ChooserState extends State<Chooser> {
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 8,
       children: [
+        if (listing && _request.continuation != null) ...[
+          FilledButton(
+            onPressed: () {
+              if (_request.continuation case final entry?) {
+                _select(entry, EntrySelectionType.activeOpen);
+              } else {
+                setState(() {});
+              }
+            },
+            child: Text(loc.chromeContinueLogin),
+          ),
+        ],
         // A new login would have no code to fill.
         if (listing &&
             !_request.code &&
@@ -619,7 +631,9 @@ class _ChooserState extends State<Chooser> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: LayoutBuilder(
-            builder: (_, constraints) => constraints.maxWidth < 560
+            builder: (_, constraints) =>
+                constraints.maxWidth < 560 ||
+                    (listing && _request.continuation != null)
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [site, const SizedBox(height: 8), buttons],
