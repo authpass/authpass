@@ -414,6 +414,8 @@ class SavePlanTest : PopupWindow() {
             input("text", "one-time-code"), input("tel", "section-login one-time-code"),
             input("number", name = "otp"), input("text", "off", "totpPin"), input("text", name = "verification_code"),
             input("text", name = "user[otp_attempt]"), input("text", name = "twoFactorCode"),
+            input("text", "one-time-code", label = "Country code (CC)"),
+            input("tel", "one-time-code", label = "Cc"),
         )) {
             val form = webForm(field)
             assertEquals(PopupPlan(ComponentName(CHROME, "$CHROME.Login"), WebDomain("https", SITE), null, null, field.id),
@@ -424,7 +426,8 @@ class SavePlanTest : PopupWindow() {
             val field = field(hint)
             assertEquals(field.id, codeOf(appForm(field)))
         }
-        for (name in listOf("otp_input", "acc_verification_code", "ACCVerificationCode", "ACCverificationCode")) {
+        for (name in listOf("otp_input", "acc_verification_code", "ACCVerificationCode", "ACCverificationCode",
+            "ACCsecurityCode", "UCCverificationCode", "successVerificationCode")) {
             val named = field().also { `when`(it.node.idEntry).thenReturn(name) }
             assertEquals(named.id, codeOf(appForm(named)))
         }
@@ -435,6 +438,8 @@ class SavePlanTest : PopupWindow() {
         for (field in listOf(
             input("text", name = "securityCode", label = "Card security code"),
             input("text", "one-time-code", label = "Use your credit card"),
+            input("text", "one-time-code", label = "CC security code"),
+            input("text", "one-time-code", name = "cc"),
             input("tel", "one-time-code", label = "CVC"),
             input("text", name = "verificationCode", label = "Card verification number"),
             input("text", label = "Verification code"),
@@ -463,7 +468,10 @@ class SavePlanTest : PopupWindow() {
         for (name in listOf("cvv_security_code", "cvc2VerificationCode", "card_number_security_code",
             "CVVSecurityCode", "cvvsecuritycode", "ccv_security_code", "cvn_verification_code", "cc_security_code",
             "CVCVerificationCode", "CVNSecurityCode", "CCVSecurityCode", "CSCSecurityCode", "CCVerificationCode",
-            "CVVsecurityCode", "CVVverificationCode", "CCsecurityCode", "CCverificationCode")) {
+            "CVVsecurityCode", "CVVverificationCode", "CCsecurityCode", "CCverificationCode",
+            "CVCsecurityCode", "CVCverificationCode", "CSCsecurityCode", "CVNverificationCode",
+            "cvcsecuritycode", "ccvsecuritycode", "CCVsecurityCode", "billingCCsecurityCode",
+            "cardCCverificationCode", "CC2SecurityCode", "CC2securityCode", "CVC2securityCode")) {
             val card = field().also { `when`(it.node.idEntry).thenReturn(name) }
             assertNull(name, app.popupPlan(appForm(card)))
         }
