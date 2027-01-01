@@ -266,6 +266,10 @@ class AutofillIdentities {
   static Iterable<String> _hostsOf(KdbxEntry entry) {
     final hosts = <String>{};
     for (final url in entry.autofillUrls) {
+      // As in CredentialMatcher.match, an Android package is never a website.
+      if (CredentialMatcher.applicationOf(url) != null) {
+        continue;
+      }
       final host = CredentialMatcher.hostOf(url);
       if (host != null) {
         hosts.add(host);

@@ -116,6 +116,36 @@ void main() {
     expect('$sent', isNot(contains('hidden')));
   });
 
+  test('Android packages never become Apple website suggestions', () async {
+    KdbxEntry login(String url) => add('Shop')
+      ..setString(KdbxKeyCommon.URL, PlainValue(url))
+      ..setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString('made up'))
+      ..setString(
+        KdbxKey('otp'),
+        ProtectedValue.fromString(
+          'otpauth://totp/sample?secret=JBSWY3DPEHPK3PXP',
+        ),
+      );
+    login('androidapp://com.example.app');
+    login(' AndroidApp://com.example.shop ').setString(
+      KdbxKey('KP2A_URL_1'),
+      PlainValue('https://shop.example/login'),
+    );
+    login('https://bank.example').setString(
+      KdbxKey('KP2A_URL_1'),
+      PlainValue('androidapp://com.example.bank'),
+    );
+
+    final sent = await publish();
+    for (final kind in ['codes', 'identities']) {
+      final rows = (sent[kind]! as List<Object?>).cast<Map<Object?, Object?>>();
+      expect(rows.map((row) => row['serviceIdentifier']), [
+        'shop.example',
+        'bank.example',
+      ], reason: kind);
+    }
+  });
+
   test('entries with a one-time code are offered without the seed', () async {
     // The public test secret of RFC 6238.
     const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';

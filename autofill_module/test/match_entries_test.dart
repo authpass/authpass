@@ -334,6 +334,16 @@ void main() {
     expect(await labels('matchEntries', {'identifiers': site}), [
       'Shop without',
     ]);
+    expect(await labels('searchEntries', {'query': ''}), ['Shop without']);
+    expect(
+      await labels('searchEntries', {
+        'query': 'shop',
+        'identifiers': site,
+        'codes': false,
+        'limit': 1,
+      }),
+      ['Shop without'],
+    );
     expect(
       await labels('searchEntries', {
         'query': '',
