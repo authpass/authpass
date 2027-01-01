@@ -389,19 +389,25 @@ function watchLogin(login) {
   };
 }
 
-// Forget the pending account if it is edited before leaving this page.
+// A site can replace its input while the person is editing the account.
+// Listen above the form and leave a same-document password step alone.
 function watchUsername(field, runtime) {
   const original = field.value;
   const lifetime = new AbortController();
   const { signal } = lifetime;
-  function changed() {
-    if (field.value === original) return;
+  function forget() {
     lifetime.abort();
     runtime.sendMessage('username-edited').catch(() => {});
   }
-  field.addEventListener('input', changed, { signal });
-  field.addEventListener('change', changed, { signal });
-  addEventListener('pagehide', () => lifetime.abort(), { signal });
+  function changed({ target }) {
+    if (target instanceof HTMLInputElement && ['text', 'email', 'tel'].includes(target.type) &&
+        (target !== field || target.value !== original)) forget();
+  }
+  addEventListener('input', changed, { capture: true, signal });
+  addEventListener('change', changed, { capture: true, signal });
+  addEventListener('popstate', forget, { signal });
+  addEventListener('pageshow', event => { if (event.persisted) forget(); }, { signal });
+  addEventListener('pagehide', event => { if (!event.persisted) lifetime.abort(); }, { signal });
   setTimeout(() => lifetime.abort(), 300000);
 }
 

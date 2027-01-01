@@ -613,8 +613,8 @@ chrome.webNavigation.onBeforeNavigate.addListener(({ tabId, frameId, url }) => {
   if (pending?.tab.id === tabId &&
       (frameId === 0 || pending.chain?.some(it => it.frameId === frameId))) finish(pending);
 });
-chrome.webNavigation.onCommitted.addListener(({ tabId, frameId, url }) => {
-  if (frameId === 0) split.navigate(tabId, url);
+chrome.webNavigation.onCommitted.addListener(({ tabId, frameId, url, transitionQualifiers }) => {
+  if (frameId === 0) split.navigate(tabId, url, transitionQualifiers);
 });
 chrome.tabs.onUpdated.addListener((id, change) => {
   if (change.url || change.discarded) split.navigate(id, change.url);

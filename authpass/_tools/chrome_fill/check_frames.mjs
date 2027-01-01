@@ -296,6 +296,29 @@ async function everywhere({ worker, tab, visit, start, read, values, product }) 
   assert.equal(await values(), 'synthetic');
   console.log('Verified username continuation and sealed saving across separate pages');
 
+  for (const edit of [
+    () => {
+      const field = document.querySelector('input');
+      const replacement = field.cloneNode();
+      field.replaceWith(replacement);
+      replacement.value = 'other';
+      replacement.dispatchEvent(new Event('input'));
+    },
+    () => {
+      dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+      dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    },
+  ]) {
+    await separate('username', 'sam');
+    await until('first step', idle);
+    await read(edit);
+    await separate('password', 'synthetic');
+    await until('discarded username', async () => await idle() || await worker('asked.length'));
+    assert.equal(await worker('asked.length'), 0);
+    assert.equal(await values(), 'synthetic');
+  }
+  console.log('Rejected stale usernames after field replacement and cached page restoration');
+
   const nested = page(top, page(sso, accounts + '/'));
   const go = (index, change) => worker(`chrome.webNavigation.getAllFrames({ tabId: pending.tab.id }).then(frames =>
     chrome.scripting.executeScript({ target: { tabId: pending.tab.id,

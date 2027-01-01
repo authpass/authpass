@@ -207,9 +207,9 @@ function cancel(id) {
 
 for (const event of [browser.webNavigation.onBeforeNavigate, browser.webNavigation.onCommitted,
   browser.webNavigation.onHistoryStateUpdated, browser.webNavigation.onReferenceFragmentUpdated]) {
-  event.addListener(({ tabId, frameId, url }) => {
+  event.addListener(({ tabId, frameId, url, transitionQualifiers }) => {
     if (frameId === 0) {
-      split.navigate(tabId, url);
+      split.navigate(tabId, url, transitionQualifiers);
       cancel(tabId);
     }
   });

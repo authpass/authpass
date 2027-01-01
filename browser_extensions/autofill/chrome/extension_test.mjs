@@ -1012,6 +1012,7 @@ test('one username receipt applies only to the same tab, origin, profile and tim
     () => hints.take(tab, site + ':8443', 'app'),
     () => hints.take(tab, site, 'repaired'),
     () => hints.navigate(tab.id, 'https://other.example.com'),
+    () => hints.navigate(tab.id, site + '/username', ['forward_back']),
     () => hints.edited(tab.id, 'doc'),
     () => { now += 300000; },
   ]) {

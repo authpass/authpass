@@ -80,8 +80,10 @@ function splitLogin() {
     if (match && match.id === tab.id && match.windowId === tab.windowId &&
         match.origin === origin && match.app === app && Date.now() < match.until) return match;
   }
-  function navigate(id, url) {
-    if (first?.id === id && first.origin !== eligibleOrigin(url)) clear();
+  function navigate(id, url, qualifiers = []) {
+    // History traversal can rebuild the first page without its edit listener.
+    if (first && first.id === id &&
+        (qualifiers.includes('forward_back') || first.origin !== eligibleOrigin(url))) clear();
   }
   function edited(id, documentId) {
     if (first?.id === id && first.documentId === documentId) clear();
