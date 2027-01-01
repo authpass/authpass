@@ -479,15 +479,23 @@ private val codeTypes = setOf(null, "", "text", "tel", "number")
 private val cardCodeParts = listOf("cardnumber", "creditcard", "cardverification", "cardsecurity", "cvv")
 // "ccv" only as a word, because "acc_verification_code" is for a code.
 private val cardCodeWords = (cardWords + setOf("ccv", "cvn")).flatMap { listOf(it, it + "2") }.toSet() + "cc"
+private val acronymBoundary = Regex("([A-Z])([A-Z][a-z])")
+// Check the original spelling too. Splitting CCsecurityCode would hide the CC.
+private val joinedCardCode = Regex("(?:^|[^a-z])cc(?:security|verification)", RegexOption.IGNORE_CASE)
+
+// Split CVCVerificationCode for the card check without accepting new OTP hints.
+private fun namesACardCode(text: String) =
+    joinedCardCode.containsMatchIn(text) ||
+        mentions(text.replace(acronymBoundary, "$1 $2"), cardCodeWords, cardCodeParts)
 
 /** Whether a field says that it is for a one-time code. A short field for numbers
  * isn't enough. [names] never include the label, because without a real one,
- * Chromium takes the text around the field.
+ * Chromium takes the text around the field. A card label can still rule out a code.
  * AutoFill rule: code-fields (docs/autofill/rules.md) */
 internal fun isForACode(field: WebField, purposes: Set<String>, names: List<String>): Boolean {
     if (field.type !in codeTypes || field.isForACard()) return false
     // For an app, only these have the id of the field.
-    if (names.any { mentions(it, cardCodeWords, cardCodeParts) }) return false
+    if (names.any(::namesACardCode) || namesACardCode(field.label)) return false
     val stated = purposes.filterNot { it in noPurpose || it.startsWith("section-") }
     if (stated.isNotEmpty()) return codeHints.containsAll(stated)
     return names.any { mentions(it, codeWords + "tan", codeFieldParts) }
