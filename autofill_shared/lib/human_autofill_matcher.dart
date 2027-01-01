@@ -82,6 +82,12 @@ final class HumanAutofillMatcher {
     return best;
   }
 
+  static final _reference = RegExp('{REF:', caseSensitive: false);
+
+  /// The desktop chooser cannot resolve KeePass references, even when
+  /// only part of a field refers to another entry.
+  static bool hasReference(String value) => _reference.hasMatch(value);
+
   /// A saved origin to show in a separate review before linking an unrelated
   /// website. Never show a protected URL, a path or a query. Only accept the
   /// canonical HTTPS origin the browser sends, including a non-default port.
@@ -92,6 +98,9 @@ final class HumanAutofillMatcher {
       return null;
     }
     for (final url in entry.unprotectedAutofillUrls) {
+      if (hasReference(url)) {
+        continue;
+      }
       final saved = WebUrl.humanSuggestion(url);
       if (saved != null &&
           CredentialMatcher.instance.registrableDomainOfHost(saved.host) !=

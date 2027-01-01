@@ -1553,7 +1553,7 @@ class Demo extends ChangeNotifier {
     }
   }
 
-  /// Undo belongs to the last link made in this unlocked session.
+  /// Keep Undo for the last successful link until another succeeds or we lock.
   ({WebsiteLink link, UndoWebsiteLink undo})? _linked;
   WebsiteLink? get linked => _linked?.link;
 
@@ -1561,7 +1561,6 @@ class Demo extends ChangeNotifier {
     if (locked || !databases.containsValue(link.entry.file)) {
       return;
     }
-    _linked = null;
     final undo = await _save(link.entry.file, (_) => _files.linkWebsite(link));
     if (undo != null) {
       _linked = (link: link, undo: undo);

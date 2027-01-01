@@ -987,6 +987,27 @@ void main() {
     expect(request.link, isNull);
   });
 
+  testWidgets('review cleans the displayed name without editing the login', (
+    tester,
+  ) async {
+    const raw = 'match@\n\u202eexample.com';
+    await open(
+      tester,
+      site: second,
+      prepare: () {
+        match.setString(KdbxKeyCommon.USER_NAME, PlainValue(raw));
+      },
+    );
+    await search(tester, 'match@');
+    await enter(tester);
+    expect(find.text(loc.chromeElsewhere('match@example.com')), findsOneWidget);
+    await tester.tap(find.text(loc.browserLinkWebsite));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('match@example.com'), findsOneWidget);
+    expect(find.textContaining(raw), findsNothing);
+    expect(match.getString(KdbxKeyCommon.USER_NAME)?.getText(), raw);
+  });
+
   testWidgets('no link in a read-only vault or an embedded sign-in', (
     tester,
   ) async {
@@ -1014,11 +1035,14 @@ void main() {
     await open(tester);
     demo.pending = null;
     await tester.pumpAndSettle();
-    Future<Map<String, dynamic>?> attempt(bool approve) async {
+    Future<Map<String, dynamic>?> attempt(
+      bool approve, {
+      String site = second,
+    }) async {
       reasons.clear();
       checks = [Completer<bool>()..complete(approve)];
       var finished = false;
-      final answer = ask('both', site: second).whenComplete(() {
+      final answer = ask('both', site: site).whenComplete(() {
         finished = true;
       });
       await settle(tester, () => demo.pending != null);
@@ -1031,7 +1055,7 @@ void main() {
       await tester.tap(find.text(loc.browserLinkFill));
       // The chooser closes before the vault has finished saving.
       await settle(tester, () => finished);
-      expect(reasons, [loc.chromeRememberReason(second)]);
+      expect(reasons, [loc.chromeRememberReason(site)]);
       return answer;
     }
 
@@ -1050,6 +1074,12 @@ void main() {
     });
     final linked = demo.linked!;
     expect(visible.value, isTrue);
+    // A later failed link must leave Undo available for the one that worked.
+    files.rejectWrite = true;
+    expect(await attempt(true, site: 'https://other.example.org'), isNotNull);
+    expect(demo.saveFailed, isTrue);
+    expect(demo.linked, same(linked));
+    files.rejectWrite = false;
     expect(savedSites(match), [
       'login.example.com',
       'accounts.example.net:8443',

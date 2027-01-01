@@ -546,15 +546,19 @@ every device. The checkbox follows the same rule as on
 - **Link this website…** opens a separate review for a top-level login on
   desktop. It shows a readable saved origin and the requesting HTTPS origin,
   warns about fake sign-in pages and explains the effect on other devices.
+  Even a username-only fill links the entire login. Both websites share
+  future password updates in the vault. Other clients may suggest passwords
+  and codes for related hosts or different ports under their usual rules.
   **Link and fill** asks for fresh device authentication even if ordinary
   fills skip it. Embedded forms and requests for codes never offer this action.
 - After sending the fill, AuthPass adds the origin to the first free
   `KP2A_URL` field, exactly as if the person had edited the entry. It keeps
   the original URL and every other field. A failed save leaves the extra
   address out. A change to the vault needs another review.
-- AutoFill settings offers **Undo link** for the last link in this unlocked
-  browser session. It asks for authentication again and removes only the field
-  just added. Later, the person can remove that field by editing the entry.
+- AutoFill settings offers **Undo link** for the last successful link in this
+  unlocked browser session, even if a later link failed. It asks for
+  authentication again and removes only the field just added. Later, the
+  person can remove that field by editing the entry.
 
 `HumanAutofillMatcher.canRemember` has the checkbox rule, and
 `KdbxBloc.addAutofillWebsite` checks it again before saving.

@@ -466,7 +466,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get browserLinkEffect =>
-      'AuthPass will suggest this login here without this warning. Other devices and apps that use this vault can suggest it too.';
+      'Both sites will share one saved password, including future changes. AuthPass can offer the password and sign-in codes here without this warning. Other apps and devices using this vault may also suggest them on related sites or other ports.';
 
   @override
   String get browserLinkVerify =>

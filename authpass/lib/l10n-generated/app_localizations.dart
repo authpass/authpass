@@ -868,10 +868,10 @@ abstract class AppLocalizations {
   /// **'Only link if you know both websites use the same account. A fake sign-in page can steal your password.'**
   String get browserLinkWarning;
 
-  /// Explains that the extra website is stored in the shared vault.
+  /// Linking applies to the whole login even when only filling a username. Other clients can match a wider set of addresses.
   ///
   /// In en, this message translates to:
-  /// **'AuthPass will suggest this login here without this warning. Other devices and apps that use this vault can suggest it too.'**
+  /// **'Both sites will share one saved password, including future changes. AuthPass can offer the password and sign-in codes here without this warning. Other apps and devices using this vault may also suggest them on related sites or other ports.'**
   String get browserLinkEffect;
 
   /// Explains why the browser chooser always asks for authentication when linking.

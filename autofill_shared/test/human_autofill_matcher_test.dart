@@ -190,6 +190,21 @@ void main() {
       expect(matcher.matchEntry(skipped), isNull);
     });
 
+    test('link review skips unresolved references like the chooser', () {
+      for (final url in [
+        'https://other.net/{REF:U@I:0123}',
+        'https://other.net/login?user={ref:U@I:0123}',
+      ]) {
+        final login = entry({'URL': url});
+        expect(matcher.savedOriginForLink(login, site), isNull);
+        login.setString(KdbxKey('KP2A_URL'), PlainValue('shop.example.net'));
+        expect(
+          matcher.savedOriginForLink(login, site),
+          'https://shop.example.net',
+        );
+      }
+    });
+
     test('only public origins can be compared for a separate link', () {
       final login = entry({'URL': 'https://other.net:8443/path?q=private'});
       expect(matcher.savedOriginForLink(login, site), 'https://other.net:8443');

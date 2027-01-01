@@ -186,9 +186,9 @@ class _ChooserState extends State<Chooser> {
   List<Widget> _confirm(AppLocalizations loc, KdbxEntry entry) {
     // An entry that only holds a code can be without a user name.
     final username = entry.getString(KdbxKeyCommon.USER_NAME)?.getText();
-    final name =
-        (username.isNullOrEmpty() ? entry.label : username) ??
-        CharConstants.empty;
+    final name = OpenPasskeys.oneLine(
+      username.isNullOrEmpty() ? entry.label : username,
+    );
     final related = _quality(entry) != null;
     final sites = savedSites(entry).take(3).join('\n'); // NON-NLS
     final embedded = related && _embeddedIn != null;
