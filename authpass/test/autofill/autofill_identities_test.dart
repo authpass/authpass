@@ -64,6 +64,24 @@ void main() {
     expect(await identities.appGroup(), isNull);
   });
 
+  test('removing one vault says whether that worked', () async {
+    expect(await identities.removeVault('one'), isTrue);
+    expect(calls.single.method, 'removeVault');
+    expect(calls.single.arguments, 'one');
+
+    // An older system, one that is busy, and a build without the method.
+    for (final answer in <Future<Object?> Function()>[
+      () async => false,
+      () async => throw PlatformException(code: 'synthetic'),
+      () async => throw MissingPluginException(),
+    ]) {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (_) => answer());
+      expect(await identities.removeVault('one'), isFalse);
+    }
+    expect(await AutofillIdentities().removeVault('one'), isTrue);
+  });
+
   test('macOS hears about passkeys, without their keys', () async {
     final passkey = generatePasskey();
     final entry = add('Shop');

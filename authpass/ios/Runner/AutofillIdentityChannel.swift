@@ -66,6 +66,8 @@ enum AutofillIdentityChannel {
         requestEnable(result: result)
       case "replaceIdentities":
         replaceIdentities(call: call, result: result)
+      case "removeVault":
+        removeVault(call.arguments as? String, result: result)
       case "removeAll":
         removeAll(result: result)
       default:
@@ -248,6 +250,35 @@ enum AutofillIdentityChannel {
       log(
         "published \(passwords.count) passwords, \(codes.count) codes and \(passkeys.count) passkeys")
       result(success)
+    }
+  }
+
+  /// Removes what was published for one vault, see `recordIdentifier` in
+  /// autofill_identities.dart. The app knows only the entries of open vaults, so
+  /// replacing would also remove the others which are locked.
+  ///
+  /// Answers false where the store cannot be read, or if it failed.
+  private static func removeVault(_ fileUuid: String?, result: @escaping FlutterResult) {
+    guard let fileUuid, !fileUuid.isEmpty else {
+      result(FlutterError(code: "BAD_ARGUMENTS", message: "vault missing", details: nil))
+      return
+    }
+    guard #available(iOS 17.4, macOS 14.4, *) else { return result(false) }
+    Task { @MainActor in
+      let store = ASCredentialIdentityStore.shared
+      let published = await store.credentialIdentities(
+        forService: nil, credentialIdentityTypes: [])
+      let own = published.filter { $0.recordIdentifier?.hasPrefix("\(fileUuid):") == true }
+      do {
+        if !own.isEmpty {
+          try await store.removeCredentialIdentities(own)
+        }
+        log("removed \(own.count) of \(published.count) suggestions")
+        result(true)
+      } catch {
+        log("remove failed: \(error.localizedDescription)")
+        result(false)
+      }
     }
   }
 

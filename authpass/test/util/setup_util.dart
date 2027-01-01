@@ -1,3 +1,4 @@
+import 'package:authpass/autofill/autofill_mirror.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
@@ -96,22 +97,27 @@ class RecordingQuickUnlock extends Fake implements QuickUnlockStorage {
 
 /// Creates no real files, and only accepts [password].
 class SetupBloc extends KdbxBloc {
-  SetupBloc._(Env env, this.quickUnlock, FakeAppDataBloc appDataBloc)
-    : super(
+  SetupBloc._(
+    Env env,
+    this.quickUnlock,
+    FakeAppDataBloc appDataBloc,
+    AutofillMirror? mirror,
+  ) : super(
         env: env,
         appDataBloc: appDataBloc,
         analytics: _Analytics(),
         cloudStorageBloc: _Cloud(),
         kdbxFormat: KdbxFormat(),
         quickUnlockStorage: quickUnlock,
-        autofillMirror: RecordingMirror(),
+        autofillMirror: mirror ?? RecordingMirror(),
       );
 
-  static Future<SetupBloc> create() async {
+  static Future<SetupBloc> create({AutofillMirror? mirror}) async {
     final bloc = SetupBloc._(
       await TestUtil.createEnv(),
       RecordingQuickUnlock(),
       FakeAppDataBloc(),
+      mirror,
     );
     final file = KdbxFormat().create(kdbx3FixtureCredentials(), 'Vault');
     bloc.source = UpgradeFileSource(await file.save());

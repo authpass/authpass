@@ -207,6 +207,8 @@ class WindowsPasskeys extends ChangeNotifier {
           _openVaults.difference(open).forEach(_lists.remove);
           unawaited(publish(keepOthers: true));
         }
+        // Opening one puts it back into the list of vaults.
+        open.difference(_openVaults).forEach(_hidden.remove);
         _openVaults = open;
       });
       await refresh();
@@ -296,19 +298,32 @@ class WindowsPasskeys extends ChangeNotifier {
   /// What Windows got from each vault since AuthPass started.
   final _lists = <String, List<Map<String, Object>>>{};
 
+  /// The ids of the vaults which were removed from the list of vaults and not
+  /// opened since. One can still be open, and its passkeys would stay in the
+  /// list of Windows after a lock.
+  final _hidden = <String>{};
+
   /// The ids of the vaults which were open after the last change.
   Set<String> _openVaults = const {};
 
   /// Gives Windows the list it shows when a website asks, from the open vaults
   /// that may be used for AutoFill. Don't call this when the vaults are only
   /// locked, because the list stays then. Without open vaults it gets empty.
-  /// [keepOthers] leaves the vaults in it which aren't open.
+  /// [keepOthers] leaves the vaults in it which aren't open. So does [hidden],
+  /// the id of a vault which was removed from the list of vaults.
   @NonNls
   Future<void> publish({
     bool keepOthers = false,
+    String? hidden,
   }) => _publishing = _publishing.then((_) async {
     try {
-      await _publish(keepOthers: keepOthers);
+      if (hidden != null) {
+        _hidden.add(hidden);
+        _lists.remove(hidden);
+      }
+      // A list from before the start goes away as a whole, because nobody knows
+      // from which vaults it is.
+      await _publish(keepOthers: keepOthers || hidden != null);
     } catch (e) {
       // Without details, which can have an entry.
       _logger.warning('Unable to give Windows the list. ${e.runtimeType}');
@@ -329,6 +344,9 @@ class WindowsPasskeys extends ChangeNotifier {
     }
     if (_state == WindowsPasskeyState.on) {
       for (final file in AndroidAutofillRequest.eligibleVaults(_bloc)) {
+        if (_hidden.contains(_open.id(file))) {
+          continue;
+        }
         _lists[_open.id(file)] = [
           for (final (entry, passkey) in OpenPasskeys.accounts(file)) ...[
             {

@@ -22,7 +22,7 @@ import 'package:autofill_shared/credential_matcher.dart';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:file/file.dart';
 import 'package:file/memory.dart';
-import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter/services.dart' show MethodChannel, PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 // Only the fixture needs to bypass the duplicate check in addEntry.
@@ -478,9 +478,14 @@ class _CountingDelegate extends Fake implements KdbxBlocDelegate {
 }
 
 class _RecordingAutofillMirror extends Fake implements AutofillMirror {
+  /// Runs while the suggestions are put together.
+  Future<void> Function()? onWaitingPasskeys;
+
   @override
-  Future<List<WaitingPasskeyFile>> waitingPasskeys(String fileUuid) async =>
-      const [];
+  Future<List<WaitingPasskeyFile>> waitingPasskeys(String fileUuid) async {
+    await onWaitingPasskeys?.call();
+    return const [];
+  }
 
   final moved = <(String, String)>[];
 
@@ -3033,6 +3038,111 @@ void main() {
       mirror.removed.clear();
       await bloc.retryAutofillRemovals();
       expect(mirror.removed, isEmpty);
+    });
+
+    test('a hidden vault loses its copy later if it stays at first', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror();
+      final appData = _FakeAppDataBloc(autofillEnabled: true);
+      await newBloc(
+        appDataBloc: appData,
+        autofillMirror: mirror,
+        quickUnlockStorage: _RecordingQuickUnlockStorage(),
+      );
+      final delegate = bloc.delegate = _CountingDelegate();
+      final versions = await twoVersions();
+      for (final uuid in ['hidden', 'other']) {
+        final source = _PlainFileSource(uuid: uuid)..written = versions.cached;
+        await bloc.openFile(source, _credentials, addToQuickUnlock: true).first;
+        await bloc.closeAllFiles(clearQuickUnlock: false);
+      }
+      expect(mirror.mirroredUuids, {'hidden', 'other'});
+
+      mirror.canRemove = false;
+      await bloc.hideFromAutofill('hidden');
+      expect(mirror.uuidsWithKey, {'other'});
+      expect(appData.copiesToRemove, {'hidden'});
+      expect(delegate.copiesNotRemoved, 1);
+
+      mirror.canRemove = true;
+      await bloc.retryAutofillRemovals();
+      expect(mirror.mirroredUuids, {'other'});
+      expect(appData.copiesToRemove, isEmpty);
+    });
+
+    test('a vault hidden while open gets a copy only once it is opened '
+        'again', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror()..canRemove = false;
+      final appData = _FakeAppDataBloc(autofillEnabled: true);
+      await newBloc(appDataBloc: appData, autofillMirror: mirror);
+      final versions = await twoVersions();
+      final source = _PlainFileSource()..written = versions.cached;
+      final opened =
+          (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+      expect(mirror.synced, hasLength(1));
+
+      await bloc.hideFromAutofill(source.uuid);
+      await bloc.saveFile(opened.kdbxFile);
+      expect(mirror.synced, hasLength(1));
+      // Being open is no reason to keep what is left of it.
+      mirror.canRemove = true;
+      await bloc.retryAutofillRemovals();
+      expect(mirror.mirroredUuids, isEmpty);
+      await bloc.closeAllFiles(clearQuickUnlock: false);
+      expect(mirror.mirroredUuids, isEmpty);
+
+      await bloc.openFile(source, _credentials).first;
+      expect(mirror.mirroredUuids, {source.uuid});
+    });
+
+    test('hiding a vault wins over suggestions on their way', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror();
+      await newBloc(
+        appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
+        autofillMirror: mirror,
+      );
+      const channel = MethodChannel(
+        'design.codeux.authpass/autofill_identities',
+      );
+      final messenger =
+          TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+      final calls = <(String, int?)>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        calls.add((
+          call.method,
+          switch (call.arguments) {
+            {'identities': final List<Object?> identities} => identities.length,
+            _ => null,
+          },
+        ));
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      bloc.autofillIdentities.macAutofill = const MacAutofill(
+        appGroup: 'group.test',
+        container: '',
+      );
+      final file = _format.create(_credentials, 'test');
+      final entry = KdbxEntry.create(file, file.body.rootGroup);
+      file.body.rootGroup.addEntry(entry);
+      entry
+        ..setString(KdbxKeyCommon.URL, PlainValue('https://example.com'))
+        ..setString(KdbxKeyCommon.PASSWORD, PlainValue('made up'));
+      final source = _PlainFileSource()..written = await file.save();
+      mirror.left.add(source.uuid);
+      final opened =
+          (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+      expect(calls, [('replaceIdentities', 1)]);
+
+      calls.clear();
+      mirror.onWaitingPasskeys = () async {
+        mirror.onWaitingPasskeys = null;
+        await bloc.hideFromAutofill(source.uuid);
+      };
+      await bloc.saveFile(opened.kdbxFile);
+      expect(calls, [('removeVault', null), ('replaceIdentities', 0)]);
     });
 
     test('a removal is still retried when it could not be stored', () async {

@@ -15,11 +15,12 @@ Future<bool> forgetVault(
   required String uuid,
   required FileSource source,
 }) async {
+  // First, as nothing leads to its copy anymore once the record is gone.
+  await kdbxBloc.hideFromAutofill(uuid);
   await appDataBloc.update((builder, data) {
     // Another tab can have changed its name.
     builder.previousFiles.removeWhere((other) => other.uuid == uuid);
   });
-  await kdbxBloc.onAutofillChanged?.call();
   if (source is FileSourceCloudStorage) {
     try {
       await source.deleteCache();

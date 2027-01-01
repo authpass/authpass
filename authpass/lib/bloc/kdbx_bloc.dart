@@ -610,7 +610,8 @@ class KdbxBloc {
 
   /// Set on Windows. Called when AutoFill has to stop offering a vault, for
   /// example because it was closed or removed, but not when it was only locked.
-  Future<void> Function()? onAutofillChanged;
+  /// For a vault removed from the list, `hidden` is its uuid.
+  Future<void> Function({String? hidden})? onAutofillChanged;
   // Keep the derived key with the exact bytes it opens. The in-memory KDBX
   // header can already describe a later save when the app mirrors these bytes.
   final _autofillKeys = Expando<TransformedKeyCredentials>();
@@ -630,6 +631,12 @@ class KdbxBloc {
   bool holdsAutofillKeyFor(Uint8List bytes) => _autofillKeys[bytes] != null;
 
   final _autofillRevocations = <String, int>{};
+
+  /// UUIDs of the vaults which were removed from the list and not opened since.
+  /// One which is still open must not get a copy again, because that would stay
+  /// after a lock.
+  final _hiddenVaults = <String>{};
+
   // Close and settings changes must resolve the vault's UUID on the same
   // side of a Save As as the mirror they revoke.
   final _autofillTransitions = Expando<Lock>();
@@ -823,6 +830,25 @@ class KdbxBloc {
     return removed;
   }
 
+  /// Stops AutoFill from offering the vault [uuid], which the user removes from
+  /// the list. It usually is locked, and no longer there to be switched off.
+  ///
+  /// The other vaults stay available. Most of them are locked as well, so their
+  /// suggestions could not be published again. Never throws.
+  Future<void> hideFromAutofill(String uuid) async {
+    _hiddenVaults.add(uuid);
+    final revoked = await _removeAutofillCopy(uuid, removeKeyOnFailure: true);
+    if (!await autofillIdentities.removeVault(uuid)) {
+      // Losing suggestions of other vaults until they are opened is better than
+      // keeping names of this one.
+      await _publishAutofillIdentities();
+    }
+    await onAutofillChanged?.call(hidden: uuid);
+    if (!revoked) {
+      await _reportAutofillCopiesLeft({uuid});
+    }
+  }
+
   Future<void> _reportAutofillCopiesLeft(Set<String> left) async {
     await _changeAutofillCopiesToRemove((uuids) {
       final before = uuids.length;
@@ -882,6 +908,7 @@ class KdbxBloc {
         _openedFiles.value.values.firstWhereOrNull(
           (file) =>
               file.openedFile.uuid == uuid &&
+              !_hiddenVaults.contains(uuid) &&
               file.openedFile.autofillEnabledOrDefault,
         );
 
@@ -1687,6 +1714,8 @@ class KdbxBloc {
       name: kdbxFile.body.meta.databaseName.get(),
       defaultColor: _defaultNextColor(),
     );
+    // That also put it back into the list.
+    _hiddenVaults.remove(openedFile.uuid);
     if (epoch != _unlockEpoch) {
       kdbxFile.dispose();
       return null;
@@ -2535,7 +2564,8 @@ class KdbxBloc {
     Uint8List bytes, {
     required bool canTakePasskeys,
   }) async {
-    if (_autofillRevocations.containsKey(openedFile.uuid)) {
+    if (_autofillRevocations.containsKey(openedFile.uuid) ||
+        _hiddenVaults.contains(openedFile.uuid)) {
       return;
     }
     // Wanted again, however it came to be: a retry after the vault is locked
@@ -2603,20 +2633,20 @@ class KdbxBloc {
             file.openedFile.uuid: file.kdbxFile,
           },
       };
-      await autofillIdentities.publish(
-        enabled,
-        waiting: {
-          for (final uuid in enabled.keys) ...{
-            uuid: [
-              for (final passkey in await autofillMirror.waitingPasskeys(
-                uuid,
-              )) ...[
-                passkey.entry,
-              ],
+      final waiting = {
+        for (final uuid in enabled.keys) ...{
+          uuid: [
+            for (final passkey in await autofillMirror.waitingPasskeys(
+              uuid,
+            )) ...[
+              passkey.entry,
             ],
-          },
+          ],
         },
-      );
+      };
+      // Last, as one can have been hidden since the manifest was read.
+      enabled.removeWhere((uuid, _) => _hiddenVaults.contains(uuid));
+      await autofillIdentities.publish(enabled, waiting: waiting);
     } catch (e, stackTrace) {
       _logger.warning(
         'Unable to refresh the autofill suggestions.',
@@ -5183,6 +5213,7 @@ class KdbxBloc {
       name: databaseName,
       oldFile: oldFile.openedFile,
     );
+    _hiddenVaults.remove(newOpenedFile.uuid);
     // Close All detaches vaults without waiting for destination writes or
     // app data. A late Save As must not reopen one and publish its mirror.
     final replaced = fileForKdbxFile(oldFile.kdbxFile);

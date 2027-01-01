@@ -246,6 +246,25 @@ class AutofillIdentities {
     }
   }
 
+  /// Removes what was published for one vault, which does not have to be open,
+  /// and leaves the others alone.
+  ///
+  /// False if that failed. iOS before 17.4 and macOS before 14.4 cannot do it,
+  /// so there only [publish] is left.
+  @NonNls
+  Future<bool> removeVault(String fileUuid) async {
+    if (!_isAvailable) {
+      return true;
+    }
+    try {
+      return await _channel.invokeMethod<bool>('removeVault', fileUuid) ??
+          false;
+    } on Exception catch (e, stackTrace) {
+      _logger.warning('Unable to remove autofill identities.', e, stackTrace);
+      return false;
+    }
+  }
+
   Future<void> removeAll() async {
     if (!_isAvailable) {
       return;

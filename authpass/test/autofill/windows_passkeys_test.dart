@@ -496,7 +496,7 @@ void main() {
     files.add(opened);
     await settle(tester);
     expect(windows.published, hasLength(2));
-    // Removed from the list of vaults while it was locked.
+    // Everything was closed.
     files.add(OpenedKdbxFiles({}));
     await passkeys.publish();
     expect(windows.published, isEmpty);
@@ -530,9 +530,56 @@ void main() {
     await settle(tester);
     expect(names(), unorderedEquals(['anna', 'bob', 'carla']));
 
-    // Closed or forgotten.
+    // Closed.
     await passkeys.publish();
     expect(names(), unorderedEquals(['anna', 'carla']));
+  });
+
+  testWidgets('a hidden vault leaves the list, the others stay', (
+    tester,
+  ) async {
+    add('anna');
+    final personal = file;
+    file = TestUtil().createFile();
+    add('bob', handle: 2);
+    final (source, work) = another(file);
+    file = personal;
+    final both = OpenedKdbxFiles({
+      for (final vault in opened.values) ...{vault.fileSource: vault},
+      source: work,
+    });
+    files.add(both);
+    await start(tester);
+    await settle(tester);
+    Iterable<Object?> names() => windows.published!.map((it) => it['username']);
+
+    Future<void> lock() async {
+      files.add(OpenedKdbxFiles({}));
+      await settle(tester);
+    }
+
+    await lock();
+    await passkeys.publish(hidden: work.openedFile.uuid);
+    expect(names(), ['anna']);
+
+    files.add(both);
+    await settle(tester);
+    expect(names(), unorderedEquals(['anna', 'bob']));
+    // Still open, so it would stay in the list after a lock.
+    await passkeys.publish(hidden: work.openedFile.uuid);
+    expect(names(), ['anna']);
+    await lock();
+    expect(names(), ['anna']);
+  });
+
+  testWidgets('hiding a vault empties a list from before the start', (
+    tester,
+  ) async {
+    files.add(OpenedKdbxFiles({}));
+    await start(tester);
+    windows.published = null;
+    await passkeys.publish(hidden: 'unknown');
+    expect(windows.published, isEmpty);
   });
 
   testWidgets('forgets the old place of a vault which was moved', (
