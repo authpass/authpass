@@ -399,12 +399,13 @@ class AutofillVaultService {
   /// Entries containing every word of the query, those for this site first.
   ///
   /// For a person looking for an entry that does not match the site, or an app
-  /// that does not say who it is. An empty query lists everything. With `codes`,
-  /// only entries whose one-time code (TOTP) can be filled.
+  /// that does not say who it is. Even an empty query only lists entries
+  /// offered for the requested kind of credential.
   List<Map<String, Object?>> _searchEntries(Map<String, Object?> args) {
     final words = _words(args['query']! as String);
     final limit = args['limit'] as int? ?? 200;
     final requests = _requests(args);
+    final codes = args['codes'] == true;
 
     bool contains(KdbxEntry entry) {
       if (words.isEmpty) {
@@ -421,8 +422,7 @@ class AutofillVaultService {
     final found = [
       for (final candidate in _candidates()) ...[
         if (contains(candidate.entry) &&
-            (args['codes'] != true ||
-                fillableToken(candidate.entry) != null)) ...[
+            _isOffered(candidate.entry, codes: codes)) ...[
           (label: candidate.entry.pickerLabel ?? '', candidate: candidate),
         ],
       ],

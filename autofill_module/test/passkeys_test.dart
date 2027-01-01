@@ -168,6 +168,7 @@ void main() {
     expect(passwords.cast<Map<Object?, Object?>>().map((e) => e['label']), [
       'Both',
     ]);
+    expect(await call('searchEntries', {'query': 'Passkey only'}), isEmpty);
     expect(await match('example.com'), hasLength(2));
   });
 
@@ -259,6 +260,7 @@ void main() {
 
   test('a protected URL cannot replace a protected title', () async {
     add('Shop', passkey(1))
+      ..setString(KdbxKeyCommon.PASSWORD, ProtectedValue.fromString('made up'))
       ..setString(KdbxKeyCommon.TITLE, ProtectedValue.fromString('Private'))
       ..setString(
         KdbxKeyCommon.URL,
