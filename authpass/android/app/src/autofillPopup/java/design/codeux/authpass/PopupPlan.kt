@@ -480,10 +480,13 @@ private val cardCodeParts = listOf("cardnumber", "creditcard", "cardverification
 // "ccv" only as a word, because "acc_verification_code" is for a code.
 private val cardCodeWords = (cardWords + setOf("ccv", "cvn")).flatMap { listOf(it, it + "2") }.toSet() + "cc"
 private val acronymBoundary = Regex("([A-Z])([A-Z][a-z])")
+// Check the original spelling too. Splitting CCsecurityCode would hide the CC.
+private val joinedCardCode = Regex("(?:^|[^a-z])cc(?:security|verification)", RegexOption.IGNORE_CASE)
 
 // Split CVCVerificationCode for the card check without accepting new OTP hints.
 private fun namesACardCode(text: String) =
-    mentions(text.replace(acronymBoundary, "$1 $2"), cardCodeWords, cardCodeParts)
+    joinedCardCode.containsMatchIn(text) ||
+        mentions(text.replace(acronymBoundary, "$1 $2"), cardCodeWords, cardCodeParts)
 
 /** Whether a field says that it is for a one-time code. A short field for numbers
  * isn't enough. [names] never include the label, because without a real one,
