@@ -529,6 +529,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get chromeFillUser => 'Fill a username in your browser';
 
   @override
+  String get chromeContinueLogin => 'Continue with the same login';
+
+  @override
   String get chromeFillPassword => 'Fill a password in your browser';
 
   @override

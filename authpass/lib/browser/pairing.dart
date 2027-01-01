@@ -27,7 +27,7 @@ export 'database.dart' show Database, DatabaseState;
 
 /// The extension that belongs to this app. Has to match its manifest.
 @NonNls
-const extensionVersion = '0.9.0';
+const extensionVersion = '0.10.0';
 @NonNls
 final _version = RegExp(r'^\d{1,5}\.\d{1,5}\.\d{1,5}$');
 
@@ -61,6 +61,10 @@ class Profile {
 
   final saves = SaveChannel();
   final DesktopBrowser browser;
+
+  // Only an authenticated password request can reference the nonce of
+  // the previous username fill. This hint never authorizes a release.
+  LoginChoice? previous;
 
   final MacPresence presence;
   final String run;
@@ -200,9 +204,7 @@ class Profile {
     }
     final step = data['step'];
     if (browser == DesktopBrowser.firefox &&
-        (data.containsKey('above') ||
-            _passkeys.contains(step) ||
-            step == SaveChannel.step)) {
+        (data.containsKey('above') || _passkeys.contains(step))) {
       return null;
     }
     final site = data['origin'];
@@ -215,7 +217,16 @@ class Profile {
             !_version.hasMatch(version))) {
       return null;
     }
-    if (_described.contains(step)
+    if (step == 'password' && data.containsKey('options')) {
+      final previous = data['options'];
+      if (data.containsKey('above') ||
+          previous is! String ||
+          !RegExp(
+            r'^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$',
+          ).hasMatch(previous)) {
+        return null;
+      }
+    } else if (_described.contains(step)
         ? data['options'] is! String
         : data.containsKey('options')) {
       return null;
@@ -341,6 +352,34 @@ class Profile {
   }
 }
 
+/// A shortcut to the same entry in an open vault. Never keep a closed vault
+/// alive or resolve an id against a different copy after a refresh.
+class LoginChoice {
+  LoginChoice(this.origin, this.nonce, KdbxEntry entry)
+    : _entry = WeakReference(entry),
+      _modified = entry.times.lastModificationTime.get(),
+      _until = clock.now().add(const Duration(minutes: 5));
+
+  final String origin;
+  final String nonce;
+  final WeakReference<KdbxEntry> _entry;
+  final DateTime? _modified;
+  final DateTime _until;
+
+  KdbxEntry? match(String site, Object? token, List<KdbxEntry> candidates) {
+    final entry = _entry.target;
+    if (site != origin ||
+        token != nonce ||
+        entry == null ||
+        !clock.now().isBefore(_until) ||
+        entry.times.lastModificationTime.get() != _modified ||
+        !candidates.any((candidate) => identical(candidate, entry))) {
+      return null;
+    }
+    return entry;
+  }
+}
+
 class Request {
   Request(
     this.origin,
@@ -349,7 +388,14 @@ class Request {
     this.top,
     this.form,
     this.typed,
+    this.previous,
+    this.previousNonce,
   });
+
+  final LoginChoice? previous;
+  final String? previousNonce;
+  KdbxEntry? get continuation =>
+      previous?.match(origin, previousNonce, entries);
 
   final BrowserLogin? typed;
   bool saved = false;
@@ -807,6 +853,7 @@ class Demo extends ChangeNotifier {
 
   void _close() {
     generation++;
+    profile?.previous = null;
     opening = false;
     _approving = null;
     _monitor?.cancel();

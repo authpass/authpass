@@ -181,7 +181,16 @@ const pages = [
     ['a name beside ' + other, '/', bank() + `; form.insertAdjacentHTML('beforeend', '${other}')`, 'password']),
   ['a name beside a checkbox', '/', bank() + `; form.insertAdjacentHTML('beforeend', '<input type="checkbox">')`, 'both'],
   ['two fields without a telling name', '/', bank('name="dn"><input name="pn"'), 'password'],
-  ['a filled user name alone', '/username', `form.elements[0].value = 'sam'`, false],
+  ['a filled user name alone', '/username', `form.elements[0].value = 'sam'`, 'remember-username'],
+  ['a typed password alone', '/password', `form.elements[0].value = 'synthetic'`, 'save-password'],
+  ['a hidden account beside a password', '/password', `form.elements[0].value = 'synthetic';
+    form.insertAdjacentHTML('beforeend', '<input type="hidden" autocomplete="username" value="eve">')`, false],
+  ['a hidden account without an email address', '/password', `form.elements[0].value = 'synthetic';
+    form.insertAdjacentHTML('beforeend', '<input type="hidden" name="user_name" value="eve">')`, false],
+  ['a CSRF token beside a password', '/password', `form.elements[0].value = 'synthetic';
+    form.insertAdjacentHTML('beforeend', '<input type="hidden" name="csrf" value="token">')`, 'save-password'],
+  ['a code named username', '/username', `form.elements[0].name = 'sms_otp'`, false],
+  ['an unsafe name', '/username', `form.elements[0].value = 'sam\\u202e'`, false],
   ['a filled password', '/', `form.elements[1].value = 'x'`, false],
   ['a confirmation that Chrome filled but still hides', '/',
     `form.innerHTML = '${fresh}${fresh}';
@@ -282,6 +291,14 @@ try {
       assert.equal(await answer({ code: value }, edit, digits), 'field:code,,,,,,,false,0,0,0');
     }
     const typed = "form.elements[0].value='sam'; form.elements[1].value='typed'";
+    assert.equal(await fill('/username', { remembered: true }, '', "form.elements[0].value='sam'"),
+      'field:remember-username,sam,true,0,0,0');
+    assert.equal(await fill('/password', { saved: true }, '', "form.elements[0].value='typed'"),
+      'field:save-password,typed,true,0,0,0');
+    assert.equal(await fill('/password', { password: 'stored' }), 'field:next-password,stored,true,1,1,0');
+    assert.equal(await fill('/password', { password: 'stored' },
+      "form.insertAdjacentHTML('beforeend', '<input type=hidden autocomplete=username value=eve>')"),
+      'field:next-password,,false,0,0,0');
     assert.equal(await fill('/', { saved: true }, '', typed), 'field:save-login,sam,typed,true,0,0,0');
     assert.equal(await fill('/', { username: 'other', password: 'stored' }, '', typed),
       'field:save-login,other,stored,true,2,2,0');

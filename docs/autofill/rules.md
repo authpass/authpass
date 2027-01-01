@@ -51,10 +51,21 @@ first step fills only a username. Continuing with the same account takes
 another tap. Saving can combine the two screens when Android supplies both
 requests and AuthPass verifies the same attempt.
 
-The Chrome and Firefox extensions share the field detector. Each page
-requires a separate selection. Neither extension carries a chosen account
-or a typed username to the password page. Chrome's typed-login save needs
-both fields together for a new login. Firefox does not capture typed logins.
+Chrome 0.10.0 and Firefox 1.1.0 share the field detector. Click AuthPass
+on the username page and again on the password page. The paired app can
+offer the same unchanged login after a successful username fill. A new
+approval is required for the password. Older apps show the usual chooser.
+
+To save a typed login, click after typing each field, before advancing or
+submitting. The second click sends the pair encrypted to the app for review
+when the app supports saving. It leaves the fields alone.
+
+Both steps must be on top-level pages in the same active tab and exact
+HTTPS origin. The extension keeps one attempt in memory for up to five
+minutes. Switching tabs, editing the username or stopping the background
+worker can end it earlier. A password page that already identifies an
+account cannot use the shortcut. Firefox still has no typed save for
+combined forms.
 
 ## code-fields
 

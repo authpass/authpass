@@ -618,6 +618,10 @@
   "@chromeFillUser": {
     "description": "Title above the address of the website that asks for a username"
   },
+  "chromeContinueLogin": "Continue with the same login",
+  "@chromeContinueLogin": {
+    "description": "Browser password chooser button for the account used on the preceding username page."
+  },
   "chromeFillPassword": "Fill a password in your browser",
   "@chromeFillPassword": {
     "description": "Title above the address of the website that asks for a password"
