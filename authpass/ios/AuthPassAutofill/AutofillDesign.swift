@@ -281,6 +281,21 @@ class AutofillList: UITableViewController {
     }
   }
 
+  /// The title above a section. None by default.
+  override func tableView(
+    _ tableView: UITableView, viewForHeaderInSection section: Int
+  ) -> UIView? {
+    nil
+  }
+
+  /// Without a title, the first row would touch the header.
+  override func tableView(
+    _ tableView: UITableView, heightForHeaderInSection section: Int
+  ) -> CGFloat {
+    section == 0 && self.tableView(tableView, viewForHeaderInSection: section) == nil
+      ? 20 : UITableView.automaticDimension
+  }
+
   func cell(_ row: Row, at indexPath: IndexPath) -> UITableViewCell {
     let cell = tableView.dequeueReusableCell(withIdentifier: "row", for: indexPath)
     var content = UIListContentConfiguration.subtitleCell()
