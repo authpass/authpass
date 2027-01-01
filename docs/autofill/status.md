@@ -159,11 +159,31 @@ since iOS 18.4, and
 wrote in August 2025 that a bug in recent versions of iOS 18 keeps other password
 managers from filling codes directly.
 
-Still unknown: whether other versions of iOS, or macOS, do the same.
+With iOS 18.7.13 Safari still suggested nothing while Passwords was off. The other
+rows were not tried again. Still unknown: whether newer versions of iOS, or macOS,
+do the same.
 
-For a code field, "AutoFill › Passwords" in the menu of the field opened Apple's
-list, without AuthPass. That was without `ProvidesTextToInsert`, which other
-password managers declare.
+### Filling any text field from its menu
+
+Since AuthPass declares `ProvidesTextToInsert`, "AutoFill › Passwords" in the menu
+of any text field opens it, from iOS 18. This also helps where a code isn't
+suggested. iOS doesn't say which website or app asks, so the list has every entry
+with a user name, password or code, and a search
+([rule](rules.md#insert-text)).
+
+Tried on 2027-01-01 with the iPhone XR (iOS 18.7.13) and a debug build, with
+Passwords off:
+
+- A code and a password were filled in Safari, a user name in the search field of
+  the Settings app. Search, the way back, and cancelling Face ID work.
+- A version without this, such as the first build of 2.0.0, isn't opened. iOS says
+  that the developers of AuthPass have to update the app.
+- With both versions turned on, iOS opened the older one, as a blank window. The
+  same may happen with another password manager which lacks this.
+- Once nothing was filled, after the test tool had typed into the page behind the
+  window.
+
+Not tried: with Passwords turned on, on an iPad, and with VoiceOver.
 
 ### The quick-unlock migration is not needed
 
