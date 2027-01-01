@@ -2618,6 +2618,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get dialogReportErrorForum => 'Segnala errore nel Forum/Aiuto';
 
   @override
+  String get forumReportQuestion => 'What were you doing when this happened?';
+
+  @override
   String get editAction => 'Modifica';
 
   @override

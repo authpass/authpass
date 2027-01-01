@@ -2606,6 +2606,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dialogReportErrorForum => '在论坛中报告错误';
 
   @override
+  String get forumReportQuestion => 'What were you doing when this happened?';
+
+  @override
   String get editAction => '编辑';
 
   @override

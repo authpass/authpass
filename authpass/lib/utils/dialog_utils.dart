@@ -288,8 +288,10 @@ class DialogUtils {
               final env = context.read<Env>();
               final forumUrl = env.forumUrlNewTopic(
                 title: nonNls('Error Dialog: ${title ?? content}'),
+                // The forum holds back the first post of somebody who typed
+                // nothing, so ask for an answer.
                 body: nonNls(
-                  '\n\n\n'
+                  '${loc.forumReportQuestion}\n\n\n\n'
                   'title:$title\n'
                   'content: $content\n'
                   'OS: ${AuthPassPlatform.operatingSystem} '
