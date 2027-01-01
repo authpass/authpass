@@ -325,6 +325,24 @@ class _SetupState extends State<Setup> {
       if (demo.saveFailed) ...[
         Notice(loc.chromeSaveFailed, error: true),
       ],
+      if (demo.linked case final link?) ...[
+        Notice(
+          loc.browserLinked(link.origin, link.saved),
+          strong: link.origin,
+          icon: AppIcons.link,
+        ),
+        PageActions(
+          children: [
+            OutlinedButton.icon(
+              onPressed: demo.busy || !demo.canSave(link.entry.file)
+                  ? null
+                  : () => unawaited(demo.undoLink(link)),
+              icon: const Icon(AppIcons.linkOff),
+              label: Text(loc.browserUndoLink),
+            ),
+          ],
+        ),
+      ],
       if (demo.savedOnly) ...[
         Notice(loc.chromeSavedOnly),
       ],

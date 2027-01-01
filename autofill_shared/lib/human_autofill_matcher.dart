@@ -82,8 +82,28 @@ final class HumanAutofillMatcher {
     return best;
   }
 
-  /// Whether a person may save this website in [entry], which then matches it
-  /// for good. Not if the entry belongs to another website, because one wrong
+  /// A saved origin to show in a separate review before linking an unrelated
+  /// website. Never show a protected URL, a path or a query. Only accept the
+  /// canonical HTTPS origin the browser sends, including a non-default port.
+  String? savedOriginForLink(KdbxEntry entry, String origin) {
+    if (_frame?.origin != origin ||
+        registrableDomain == null ||
+        canRemember(entry)) {
+      return null;
+    }
+    for (final url in entry.unprotectedAutofillUrls) {
+      final saved = WebUrl.humanSuggestion(url);
+      if (saved != null &&
+          CredentialMatcher.instance.registrableDomainOfHost(saved.host) !=
+              null) {
+        return saved.origin;
+      }
+    }
+    return null;
+  }
+
+  /// Whether the ordinary remember checkbox may save this website in [entry].
+  /// Not if the entry belongs to another website, because one wrong
   /// choice on a fake page would be enough. Any other text counts as another
   /// website, because a single word can be a computer at home. Only names of
   /// apps don't. The port makes no difference.

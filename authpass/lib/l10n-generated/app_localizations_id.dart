@@ -447,6 +447,56 @@ class AppLocalizationsId extends AppLocalizations {
   String get chromeRememberSite => 'Remember this website for this login';
 
   @override
+  String get browserLinkWebsite => 'Link this website…';
+
+  @override
+  String browserLinkReview(String login) {
+    return 'Link this website to $login?';
+  }
+
+  @override
+  String get browserLinkKeep => 'Keep original website';
+
+  @override
+  String get browserLinkAdd => 'Add for this login';
+
+  @override
+  String get browserLinkWarning =>
+      'Only link if you know both websites use the same account. A fake sign-in page can steal your password.';
+
+  @override
+  String get browserLinkEffect =>
+      'AuthPass will suggest this login here without this warning. Other devices and apps that use this vault can suggest it too.';
+
+  @override
+  String get browserLinkVerify =>
+      'Your device will ask you to verify again before filling and saving the link.';
+
+  @override
+  String get browserLinkFill => 'Link and fill';
+
+  @override
+  String get browserLinkEmbedded =>
+      'The embedded sign-in form receives your login. To link this website, open the sign-in page directly.';
+
+  @override
+  String get browserLinkUnavailable =>
+      'You can fill once. To link this website, the vault must be writable and have no unsaved changes.';
+
+  @override
+  String browserLinked(String website, String savedWebsite) {
+    return 'Added $website to the login for $savedWebsite. Undo removes the link for future visits. It can’t take back a login you already filled.';
+  }
+
+  @override
+  String get browserUndoLink => 'Undo link';
+
+  @override
+  String browserUndoLinkReason(String website) {
+    return 'remove $website from this login';
+  }
+
+  @override
   String get chromeFillRemember => 'Fill and remember';
 
   @override
