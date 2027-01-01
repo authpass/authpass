@@ -373,6 +373,128 @@ void main() {
     await expectLater(fill(shop, []), throwsCode(AutofillErrors.noMatch));
   });
 
+  test('inserts only the chosen field of an entry', () async {
+    // The public test secret of RFC 6238, and the same code for a whole day.
+    const saved =
+        'otpauth://totp/sample?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ'
+        '&period=86400&digits=8';
+    final file = KdbxFormat().create(
+      Credentials(ProtectedValue.fromString('synthetic')),
+      'Insert',
+    );
+    KdbxEntry add(String title, Map<KdbxKey, StringValue> fields) {
+      final entry = KdbxEntry.create(file, file.body.rootGroup);
+      file.body.rootGroup.addEntry(entry);
+      entry.setString(KdbxKeyCommon.TITLE, PlainValue(title));
+      fields.forEach(entry.setString);
+      return entry;
+    }
+
+    final shop = add('Shop', {
+      KdbxKeyCommon.USER_NAME: PlainValue('shop@example.com'),
+      KdbxKeyCommon.PASSWORD: ProtectedValue.fromString('made up'),
+      KdbxKey('otp'): ProtectedValue.fromString(saved),
+    });
+    final codeOnly = add('Only a code', {
+      KdbxKeyCommon.PASSWORD: PlainValue(''),
+      KdbxKey('otp'): ProtectedValue.fromString(saved),
+    });
+    final hidden = add('Protected name', {
+      KdbxKeyCommon.USER_NAME: ProtectedValue.fromString('hidden name'),
+    });
+    add(
+      '',
+      {KdbxKeyCommon.PASSWORD: ProtectedValue.fromString('made up')},
+    ).setString(KdbxKeyCommon.TITLE, ProtectedValue.fromString('hidden title'));
+    add('Nothing to insert', {
+      KdbxKeyCommon.URL: PlainValue('https://shop.example'),
+      KdbxKey('otp'): ProtectedValue.fromString('secret=!'),
+    });
+    final deleted = add('Deleted', {
+      KdbxKeyCommon.PASSWORD: ProtectedValue.fromString('made up'),
+    });
+    file.deleteEntry(deleted);
+    final path = '${tmp.path}/insert.kdbx';
+    File(path).writeAsBytesSync(await file.save());
+    final credentials = file.transformedKeyCredentials!;
+    await call('openVaults', {
+      'vaults': [
+        {
+          'fileUuid': 'insert',
+          'path': path,
+          'transformedKey': Uint8List.fromList(credentials.transformedKey),
+          'kdfFingerprint': credentials.kdfFingerprint,
+        },
+      ],
+    });
+    Map<String, Object?> args(KdbxEntry entry, [String? field]) => {
+      'fileUuid': 'insert',
+      'uuid': entry.uuid.uuid,
+      'field': ?field,
+    };
+    Future<Object?> insert(KdbxEntry entry, String field) =>
+        call('textToInsert', args(entry, field));
+
+    final rows =
+        (await call('searchEntries', {'query': '', 'insertable': true}))!
+            as List<Object?>;
+    expect(
+      [
+        for (final row in rows) ...[(row! as Map<Object?, Object?>)['label']],
+      ],
+      // The first one has a protected title.
+      [null, 'Only a code', 'Protected name', 'Shop'],
+    );
+    expect('$rows', isNot(contains('made up')));
+    expect('$rows', isNot(contains('hidden name')));
+    expect('$rows', isNot(contains('hidden title')));
+
+    Future<List<Object?>> uuids(String query) async => [
+      for (final row
+          in (await call('searchEntries', {
+                'query': query,
+                'insertable': true,
+              }))!
+              as List<Object?>) ...[(row! as Map<Object?, Object?>)['uuid']],
+    ];
+    expect(await uuids('example shop'), [shop.uuid.uuid]);
+    // Its address fits, but it has nothing to insert.
+    expect(await uuids('shop.example'), isEmpty);
+    expect(await uuids('hidden title'), isEmpty);
+
+    expect(await call('insertableFields', args(shop)), {
+      'fields': ['username', 'password', 'code'],
+      'username': 'shop@example.com',
+    });
+    expect(await call('insertableFields', args(codeOnly)), {
+      'fields': ['code'],
+      'username': null,
+    });
+    expect(await call('insertableFields', args(hidden)), {
+      'fields': ['username'],
+      'username': null,
+    });
+
+    expect(await insert(shop, 'username'), {'text': 'shop@example.com'});
+    expect(await insert(shop, 'password'), {'text': 'made up'});
+    expect(await insert(hidden, 'username'), {'text': 'hidden name'});
+    final before = codeForFill(shop, DateTime.now());
+    final code = await insert(shop, 'code');
+    final after = codeForFill(shop, DateTime.now());
+    expect(code, anyOf({'text': before}, {'text': after}));
+    for (final (entry, field) in [
+      (codeOnly, 'password'),
+      (hidden, 'code'),
+      (shop, 'otp'),
+      (deleted, 'password'),
+    ]) {
+      await expectLater(
+        insert(entry, field),
+        throwsCode(AutofillErrors.noMatch),
+      );
+    }
+  });
+
   test('an unmatched request returns nothing rather than everything', () async {
     await call('openVaults', {'vaults': vaultArgs});
     final matches = await call('matchEntries', {

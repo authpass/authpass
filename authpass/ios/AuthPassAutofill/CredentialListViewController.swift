@@ -48,7 +48,7 @@ struct CodeQuery {
 /// for the entries matching the requested service, and shows them. No password
 /// is fetched until a row is tapped — the list only ever holds titles and
 /// usernames.
-final class CredentialListViewController: UITableViewController {
+final class CredentialListViewController: AutofillList {
   /// How long one Face ID may answer for a passkey. The answer tells the site
   /// that the user was verified, so a list left open must ask again.
   private static let verificationLasts = Duration.seconds(60)
@@ -101,7 +101,7 @@ final class CredentialListViewController: UITableViewController {
     self.onPick = onPick
     self.onSign = onSign
     self.onCancel = onCancel
-    super.init(style: .insetGrouped)
+    super.init()
   }
 
   required init?(coder: NSCoder) {
@@ -112,9 +112,6 @@ final class CredentialListViewController: UITableViewController {
     super.viewDidLoad()
     navigationItem.leftBarButtonItem = UIBarButtonItem(
       barButtonSystemItem: .cancel, target: self, action: #selector(cancelTapped))
-    tableView.register(UITableViewCell.self, forCellReuseIdentifier: "credential")
-    tableView.backgroundColor = AutofillColors.surface
-    tableView.cellLayoutMarginsFollowReadableWidth = true
     tableView.tableHeaderView =
       site.map {
         AutofillHeader(keyHeight: 44, caption: autofillText("SignInTo"), title: $0)
@@ -125,20 +122,6 @@ final class CredentialListViewController: UITableViewController {
   /// Who asks. The system has checked it.
   private var site: String? {
     passkey?.site ?? serviceIdentifiers.first.map { displaySite($0.identifier) }
-  }
-
-  /// A table does not do this for its header.
-  override func viewDidLayoutSubviews() {
-    super.viewDidLayoutSubviews()
-    guard let header = tableView.tableHeaderView else { return }
-    let height = header.systemLayoutSizeFitting(
-      CGSize(width: tableView.bounds.width, height: 0),
-      withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel
-    ).height
-    if header.frame.height != height || header.frame.width != tableView.bounds.width {
-      header.frame.size = CGSize(width: tableView.bounds.width, height: height)
-      tableView.tableHeaderView = header
-    }
   }
 
   /// Not earlier: iOS can refuse Face ID while this screen is not visible yet.
@@ -352,18 +335,14 @@ final class CredentialListViewController: UITableViewController {
     _ tableView: UITableView, viewForHeaderInSection section: Int
   ) -> UIView? {
     guard section < sections.count else { return nil }
-    let header = UITableViewHeaderFooterView()
-    header.contentConfiguration = Self.small(sections[section].title, weight: .semibold)
-    return header
+    return Self.small(sections[section].title, weight: .semibold)
   }
 
   override func tableView(
     _ tableView: UITableView, viewForFooterInSection section: Int
   ) -> UIView? {
     guard section == tableView.numberOfSections - 1, let text = waitingText else { return nil }
-    let footer = UITableViewHeaderFooterView()
-    footer.contentConfiguration = Self.small(text)
-    return footer
+    return Self.small(text)
   }
 
   /// Until the app is opened, a new passkey exists only on this device.
@@ -375,69 +354,26 @@ final class CredentialListViewController: UITableViewController {
     }
   }
 
-  private static func small(
-    _ text: String, weight: UIFont.Weight = .regular
-  ) -> UIListContentConfiguration {
-    var content = UIListContentConfiguration.cell()
-    content.text = text
-    content.textProperties.font = .autofill(.footnote, weight)
-    content.textProperties.color = AutofillColors.onSurfaceVariant
-    content.directionalLayoutMargins.leading = 4
-    return content
-  }
-
   override func tableView(
     _ tableView: UITableView, cellForRowAt indexPath: IndexPath
   ) -> UITableViewCell {
-    let cell = tableView.dequeueReusableCell(withIdentifier: "credential", for: indexPath)
-    var content = UIListContentConfiguration.subtitleCell()
-    var background = UIBackgroundConfiguration.listGroupedCell()
-    background.backgroundColor = AutofillColors.surfaceContainer
-    content.textProperties.font = .autofill(.body)
-    content.textProperties.color = AutofillColors.onSurface
-    content.secondaryTextProperties.font = .autofill(.footnote)
-    content.secondaryTextProperties.color = AutofillColors.onSurfaceVariant
-    content.textToSecondaryTextVerticalPadding = 2
-    cell.selectionStyle = .default
-    cell.accessoryView = nil
-    cell.accessibilityTraits = .button
-    if let message, indexPath.section == 0 {
-      content.text = message
-      cell.selectionStyle = .none
-      cell.accessibilityTraits = .staticText
-    } else if message != nil {
-      content.text = retry
-      content.textProperties.font = .autofill(.body, .bold)
-      content.textProperties.color = AutofillColors.onPrimary
-      content.textProperties.alignment = .center
-      background.backgroundColor = AutofillColors.primary
-    } else {
-      let match = sections[indexPath.section].matches[indexPath.row]
-      let title = match.label?.isEmpty == false ? match.label : nil
-      let account = match.username?.isEmpty == false ? match.username : nil
-      // The titles are often the same, so the account comes first. The name of
-      // the vault earns its place when several are open: two entries can look
-      // identical otherwise.
-      content.text = account ?? title ?? autofillText("Untitled")
-      content.secondaryText = [account == nil ? nil : title, match.fileName]
-        .compactMap { $0 }
-        .joined(separator: " · ")
-      content.image = UIImage(
-        systemName: match.credentialID == nil ? "key.fill" : "person.badge.key.fill")
-      content.imageProperties.tintColor = AutofillColors.primary
-      content.imageProperties.reservedLayoutSize.width = 28
-      cell.accessoryView = Self.arrow()
+    if let message {
+      return cell(indexPath.section == 0 ? .message(message) : .button(retry ?? ""), at: indexPath)
     }
-    cell.contentConfiguration = content
-    cell.backgroundConfiguration = background
-    return cell
-  }
-
-  private static func arrow() -> UIView {
-    let arrow = UIImageView(image: UIImage(systemName: "chevron.forward"))
-    arrow.preferredSymbolConfiguration = .init(textStyle: .footnote)
-    arrow.tintColor = AutofillColors.onSurfaceVariant
-    return arrow
+    let match = sections[indexPath.section].matches[indexPath.row]
+    let title = match.label?.isEmpty == false ? match.label : nil
+    let account = match.username?.isEmpty == false ? match.username : nil
+    // The titles are often the same, so the account comes first. The name of
+    // the vault earns its place when several are open: two entries can look
+    // identical otherwise.
+    return cell(
+      .choice(
+        account ?? title ?? autofillText("Untitled"),
+        detail: [account == nil ? nil : title, match.fileName]
+          .compactMap { $0 }
+          .joined(separator: " · "),
+        symbol: match.credentialID == nil ? "key.fill" : "person.badge.key.fill"),
+      at: indexPath)
   }
 
   override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
