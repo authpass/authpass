@@ -296,7 +296,12 @@ async function everywhere({ worker, tab, visit, start, read, values, product }) 
   assert.equal(await values(), 'synthetic');
   console.log('Verified username continuation and sealed saving across separate pages');
 
+  const documentId = () => worker(`(async () => {
+    const [active] = await chrome.tabs.query({ active: true });
+    return (await framesIn(active)).find(frame => frame.frameId === 0)?.documentId;
+  })()`);
   for (const edit of [
+    'reload',
     () => {
       const field = document.querySelector('input');
       const replacement = field.cloneNode();
@@ -311,13 +316,22 @@ async function everywhere({ worker, tab, visit, start, read, values, product }) 
   ]) {
     await separate('username', 'sam');
     await until('first step', idle);
-    await read(edit);
+    if (edit === 'reload') {
+      const before = await documentId();
+      await tab('Page.reload');
+      await until('reloaded username page', async () => {
+        const after = await documentId();
+        return after && after !== before;
+      });
+    } else {
+      await read(edit);
+    }
     await separate('password', 'synthetic');
     await until('discarded username', async () => await idle() || await worker('asked.length'));
     assert.equal(await worker('asked.length'), 0);
     assert.equal(await values(), 'synthetic');
   }
-  console.log('Rejected stale usernames after field replacement and cached page restoration');
+  console.log('Rejected stale usernames after reload, field replacement and cached page restoration');
 
   const nested = page(top, page(sso, accounts + '/'));
   const go = (index, change) => worker(`chrome.webNavigation.getAllFrames({ tabId: pending.tab.id }).then(frames =>

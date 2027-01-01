@@ -156,8 +156,8 @@ function fixture() {
     openReply: async (_, signed, reply) => reply };
   const request = runInNewContext(read('../src/site.js') + read('background.js') + '\n() => pending', context);
   return { tab, frame, result, page, request, signed, sealed, got, host, status,
-    back: () => browser.webNavigation.onCommitted.fire({
-      tabId: tab.id, frameId: 0, url, transitionQualifiers: ['forward_back'],
+    navigate: details => browser.webNavigation.onCommitted.fire({
+      tabId: tab.id, frameId: 0, url, ...details,
     }),
     click: () => action.onClicked.fire({ ...tab }),
     async ask(step, options) {
@@ -187,14 +187,16 @@ test('Firefox continues a confirmed username once and never returns both fields'
   assert.equal(it.signed[2].options, undefined);
 });
 
-test('Firefox drops a typed username on same-origin history traversal', async () => {
-  const it = fixture();
-  await it.ask('remember-username', 'sam');
-  it.page.onMessage.fire(true);
-  it.back();
-  await it.ask('save-password', 'synthetic');
-  assert.equal(it.sealed.length, 0);
-  assert.equal(it.signed.length, 0);
+test('Firefox drops a typed username on reload or same-origin history traversal', async () => {
+  for (const details of [{ transitionType: 'reload' }, { transitionQualifiers: ['forward_back'] }]) {
+    const it = fixture();
+    await it.ask('remember-username', 'sam');
+    it.page.onMessage.fire(true);
+    it.navigate(details);
+    await it.ask('save-password', 'synthetic');
+    assert.equal(it.sealed.length, 0);
+    assert.equal(it.signed.length, 0);
+  }
 });
 
 test('Firefox saves a typed pair only after two clicks and a sealed key', async () => {
