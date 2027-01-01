@@ -106,7 +106,7 @@ there is no username.
 | Platform | State |
 | --- | --- |
 | Android | Follows it for logins, passkeys and saving. |
-| iPhone, Mac | Follows it for suggestions, including retries, and in the extension's list. On Mac, searching by a protected username still finds the login or passkey. |
+| iPhone, Mac | Follows it for suggestions, including retries, and in the extension's list. Searching by a protected username still finds the login or passkey on Mac, and the entry in the list for any text field on iPhone. |
 | Windows | Follows it, in `WindowsPasskeys.nameOf`. |
 | Chrome | Doesn't offer logins with a protected username. **Gap:** `PasskeyMatch` shows a protected title or username of a passkey. |
 

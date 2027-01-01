@@ -748,10 +748,18 @@ enum _InsertableField {
   code;
 
   bool isIn(KdbxEntry entry) => switch (this) {
-    username => _textOf(entry, KdbxKeyCommon.USER_NAME) != null,
-    password => _textOf(entry, KdbxKeyCommon.PASSWORD) != null,
+    username => _isFilled(entry, KdbxKeyCommon.USER_NAME),
+    password => _isFilled(entry, KdbxKeyCommon.PASSWORD),
     code => fillableToken(entry) != null,
   };
+
+  /// Decrypts nothing, as this runs for every entry.
+  static bool _isFilled(KdbxEntry entry, KdbxKey key) =>
+      switch (entry.getString(key)) {
+        null => false,
+        final ProtectedValue value => value.valueLength > 0,
+        final value => value.getText()?.isNotEmpty ?? false,
+      };
 
   /// Null if [entry] has none.
   String? read(KdbxEntry entry) => switch (this) {
