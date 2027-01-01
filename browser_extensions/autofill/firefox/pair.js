@@ -30,7 +30,7 @@ async function check(pair) {
     const status = await pairingStatus(profile);
     button.hidden = true;
     show('connected', 'Connected to AuthPass', 'Ready to fill',
-      'Click AuthPass in the toolbar on a sign-in page.' +
+      'Click AuthPass in the toolbar or in a sign-in field on a site you enabled.' +
       (status.locked ? ' AuthPass will ask you to unlock first.' : ''));
   } catch {
     button.hidden = false;

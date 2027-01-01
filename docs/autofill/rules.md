@@ -1,6 +1,6 @@
 # Rules that apply on every platform
 
-AutoFill has separate code for Android, iPhone, Mac, Windows and Chrome. These
+AutoFill has separate code for Android, iPhone, Mac, Windows and the browser extensions. These
 rules should lead to the same result everywhere. The plans say how each platform
 works. Windows only asks for passkeys, never for passwords.
 
@@ -29,7 +29,13 @@ Saving is stricter: a field called "passcode" gets filled, but never saved.
 | --- | --- |
 | Android | Follows it in `PopupPlan.kt`. On Android 12 and later, Chrome's native HTTP authentication prompt can also offer a login under the conditions below. |
 | iPhone, Mac | Nothing to do. The system finds the fields and only asks for a login. |
-| Chrome, Edge, Brave | From extension 0.9.0, `fields.js` checks markers, names, IDs, labels, placeholders and card fields before filling or saving. |
+| Chrome, Edge, Brave, Firefox | The extensions share `fields.js` for markers, names, IDs, labels, placeholders and card exclusions. Firefox also reads exact autocomplete markers from the attribute when the property is empty. |
+
+Both extensions at 1.1.0 require a click on the toolbar or an optional field
+button. The button needs site access for an individual host or all HTTPS sites
+and only appears on eligible hosts on the standard HTTPS port. A site grant
+allows field detection. The app still asks before filling or saving. Firefox
+only supports the top-level page. Chromium can also handle eligible frames.
 
 Chrome's [HTTP authentication prompt](https://github.com/chromium/chromium/blob/main/components/browser_ui/http_auth/android/java/src/org/chromium/components/browser_ui/http_auth/LoginPrompt.java)
 has two native text fields. Android may add a `passwordAuto` hint. Accept only
@@ -51,7 +57,7 @@ first step fills only a username. Continuing with the same account takes
 another tap. Saving can combine the two screens when Android supplies both
 requests and AuthPass verifies the same attempt.
 
-Chrome 0.10.0 and Firefox 1.1.0 share the field detector. Click AuthPass
+In Chrome, Edge, Brave and Firefox 1.1.0, click AuthPass
 on the username page and again on the password page. The paired app can
 offer the same unchanged login after a successful username fill. A new
 approval is required for the password. Older apps show the usual chooser.
@@ -64,8 +70,7 @@ Both steps must be on top-level pages in the same active tab and exact
 HTTPS origin. The extension keeps one attempt in memory for up to five
 minutes. Switching tabs, editing the username or stopping the background
 worker can end it earlier. A password page that already identifies an
-account cannot use the shortcut. Firefox still has no typed save for
-combined forms.
+account cannot use the shortcut.
 
 ## code-fields
 
@@ -75,7 +80,7 @@ only some digits, or replace a digit somebody already entered.
 
 | Platform | State |
 | --- | --- |
-| Chrome, Edge, Brave | An explicit one-time code marker or a recognizable code name or label. A single field or 6–10 visible, editable boxes of exactly one character each. All must be empty. Check the same fields, order and exact length again before filling. |
+| Chrome, Edge, Brave, Firefox | An explicit one-time code marker or a recognizable code name or label. A single field or 6–10 visible, editable boxes of exactly one character each. All must be empty. Check the same fields, order and code length again before filling. Split boxes require an exact length match. |
 | Android | `codePlan` in `PopupPlan.kt` requires an explicit marker or a recognizable name, placeholder or app resource ID. The field must be the only text field in its form or, in an app, on its screen. A label or a browser guess alone cannot trigger an offer. A card label rules out a code even with an explicit `one-time-code` marker. When a field has no label, Chromium can supply nearby text. “Credit card” or “CC security code” suppresses the offer, but “CC” alone in a label does not. Android hides the rows once something was typed. An app gets a code without a question only if its login was always allowed at least five minutes ago, as a fake app could otherwise say "wrong password" and get the code with the second fill. **Gap:** boxes for one digit each get no offer. **Gap:** a code of eight digits isn't held back from a field for six. **Gap:** Firefox doesn't tell AuthPass about a page that only asks for a code. |
 | iPhone, Mac | The system finds the fields, from iOS 18 and macOS 15. It gets the names and websites of entries with a code, and the finished code after a choice, never the seed. An entry with a code but no password isn't offered as a password. |
 
@@ -91,7 +96,7 @@ suggestions. A failed write must leave the vault unchanged.
 | Platform | State |
 | --- | --- |
 | Android | `LoginWriter` handles saves, updates and undo. Android supplies app identity or website scheme and host, without a reliable port. Dedicated password-change forms are excluded. |
-| Chrome, Edge, Brave | The same writer, limited to paired vaults. Require an exact HTTPS origin including the port for updates. Check presence for each write. On a marked change form without a username, match by the current password within the app and require an explicit choice. |
+| Chrome, Edge, Brave, Firefox | The same writer, limited to paired vaults. Require an exact HTTPS origin including the port for updates. Check presence for each write. On a marked change form without a username, match by the current password within the app and require an explicit choice. Only an ordinary combined sign-in allows choosing another login to replace typed fields. Saving leaves the form unchanged. |
 | iPhone, Mac | No equivalent capture of a typed password through the native provider. |
 
 ## protected-names
@@ -106,7 +111,7 @@ there is no username.
 | Android | Follows it for logins, passkeys and saving. |
 | iPhone, Mac | Follows it for suggestions, including retries, and in the extension's list. On Mac, searching by a protected username still finds the login or passkey. |
 | Windows | Follows it, in `WindowsPasskeys.nameOf`. |
-| Chrome | Doesn't offer logins with a protected username. **Gap:** `PasskeyMatch` shows a protected title or username of a passkey. |
+| Chrome, Edge, Brave, Firefox | The desktop chooser excludes logins with a protected username. **Gap for Chromium passkeys:** `PasskeyMatch` shows a protected title or username of a passkey. Firefox has no extension passkey flow. |
 
 ## passkey-vault
 

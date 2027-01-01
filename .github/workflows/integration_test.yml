@@ -81,7 +81,15 @@ jobs:
           echo '838bb64bf6d99e525fcff914ee0cbfe3a27c2644299eb1af717a50a6653301abf3f92d65c7ec8ef74b9c54c32cb9d01bfdb7eac14c02bc56a6804c6ac79b39aa  firefox.tar.xz' | sha512sum -c -
           tar -xf firefox.tar.xz
           cd "$GITHUB_WORKSPACE"
-          node browser_extensions/autofill/firefox/check.mjs "$RUNNER_TEMP/firefox/firefox" "$RUNNER_TEMP"
+          mkdir "$RUNNER_TEMP/firefox-evidence"
+          node browser_extensions/autofill/firefox/check.mjs "$RUNNER_TEMP/firefox/firefox" "$RUNNER_TEMP" "$RUNNER_TEMP/firefox-evidence"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firefox-autofill
+          retention-days: 3
+          path: |
+            ${{ runner.temp }}/firefox-evidence/connected.png
+            ${{ runner.temp }}/firefox-evidence/inline.png
 
   drive_ios:
     needs: changes
