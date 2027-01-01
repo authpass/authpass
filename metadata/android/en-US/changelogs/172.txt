@@ -1,0 +1,1 @@
+On Android 12 or later, fill and save logins when the username and password are on separate screens. Fill Chrome’s sign-in dialogs for websites that use Basic Auth over HTTPS. Improved suggestions for one-time codes and passwords.

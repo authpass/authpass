@@ -8,6 +8,15 @@ Google Play allows 500 characters and the Microsoft Store 1500, so keep the
 notes for Android and Windows short:
 `_tools/check_release_notes.py` shows how long they are.
 
+## 2.0.1
+
+* [ios] On iOS 18 or later, open a text field’s menu and choose AutoFill → Passwords. Search AuthPass and insert just the username, password or one-time code. Check where you’re filling it, since iOS doesn’t tell AuthPass which app or website is asking.
+* [android] On Android 12 or later, fill and save logins when the username and password are on separate screens.
+* [android] Fill Chrome’s sign-in dialogs for websites that use Basic Auth over HTTPS.
+* [android, ios, macos] Improved suggestions for one-time codes and passwords.
+* [linux, macos, windows] When a login works on two websites, you can now link the second site from the browser login chooser. Check both addresses before linking. Choose Fill once to leave the login unchanged.
+* [linux, macos, windows] With version 1.1.0 of the Chrome or Firefox extension, fill and save logins across separate username and password pages.
+
 ## 2.0.0
 
 * New look, light and dark. Databases are now vaults.
