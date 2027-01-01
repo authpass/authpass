@@ -72,15 +72,18 @@ function unusableHosts() {
 // AutoFill rule: password-fields (docs/autofill/rules.md). Keep the same
 // distinctions as PopupPlan.kt, including clues split across name and label.
 function clues(field) {
-  const text = [field.id, field.name, field.placeholder, field.getAttribute('aria-label'),
+  const words = [field.id, field.name, field.placeholder, field.getAttribute('aria-label'),
     ...Array.from(field.labels ?? [], label => label.textContent),
     ...Array.from(field.ariaLabelledByElements ?? [], label => label.textContent)]
-    .join(' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+    .join(' ').replace(/([a-z])([A-Z])/g, '$1 $2');
+  const text = words.toLowerCase();
   const flat = text.replace(/[^a-z0-9]/g, '');
   const passcode = flat.includes('passcode');
   // "ccv" and "cc" need a start of a word, because "acc_verification_code" is for a code.
-  const card = /cvv|(?:^|[^a-z])(?:cvc|csc|ccv|cvn)\d*(?:[^a-z]|$)/.test(text) ||
-    /(?:^|[^a-z])cc[^a-z]*(?:security|verification)/.test(text) ||
+  // Split CVCVerificationCode for the card check without accepting new OTP hints.
+  const cardText = words.replace(/([A-Z])([A-Z][a-z])/g, '$1 $2').toLowerCase();
+  const card = /cvv|(?:^|[^a-z])(?:cvc|csc|ccv|cvn)\d*(?:[^a-z]|$)/.test(cardText) ||
+    /(?:^|[^a-z])cc[^a-z]*(?:security|verification)/.test(cardText) ||
     /cardnumber|creditcard|cardverification|cardsecurity/.test(flat) ||
     /(?:^|\s)cc-/.test(field.autocomplete);
   const otp = /(?:^|[^a-z])(?:otp|totp|mfa|2fa|tan)(?:[^a-z]|$)/.test(text) ||
