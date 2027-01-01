@@ -35,6 +35,7 @@ abstract class ChromeFiles {
   /// touching anyone else's unsaved edits.
   bool canSave(KdbxFile file);
   Future<bool> addWebsite(KdbxEntry entry, String origin);
+  Future<UndoWebsiteLink?> linkWebsite(WebsiteLink link);
 
   /// Returns the new entry only once it is saved. Asks [isNew] again if this
   /// loaded a newer version of [file].
@@ -156,6 +157,9 @@ class SampleFiles implements ChromeFiles {
 
   @override
   Future<bool> addWebsite(KdbxEntry entry, String origin) async => false;
+
+  @override
+  Future<UndoWebsiteLink?> linkWebsite(WebsiteLink link) async => null;
 
   @override
   Future<KdbxEntry?> createLogin(

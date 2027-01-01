@@ -16,6 +16,7 @@ import 'package:authpass/browser/pairing.dart';
 import 'package:authpass/browser/presence.dart';
 import 'package:authpass/browser/request_screen.dart';
 import 'package:authpass/browser/sample_files.dart';
+import 'package:authpass/browser/setup.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -115,6 +116,17 @@ class _Files implements ChromeFiles {
   Future<bool> addWebsite(KdbxEntry entry, String origin) {
     entry.setString(KdbxKey('KP2A_URL_9'), PlainValue(origin));
     return _save();
+  }
+
+  @override
+  Future<UndoWebsiteLink?> linkWebsite(WebsiteLink link) async {
+    if (rejectWrite || !await addWebsite(link.entry, link.origin)) {
+      return null;
+    }
+    return () {
+      link.entry.setString(KdbxKey('KP2A_URL_9'), null);
+      return _save();
+    };
   }
 
   @override
@@ -690,7 +702,8 @@ void main() {
     // Both addresses look the same way, so they are easy to compare.
     expect(find.text('shop.example.net'), findsOneWidget);
     expect(find.text('login.example.com'), findsOneWidget);
-    // This could be an imitation, so it can't get the login for good.
+    // A URL containing user info cannot be used for a lasting link.
+    expect(find.text(loc.browserLinkWebsite), findsNothing);
     expect(find.text(loc.chromeOnce), findsOneWidget);
     expect(find.byType(Checkbox), findsNothing);
     await tester.tap(find.text(loc.chromeBackToLogins));
@@ -929,6 +942,177 @@ void main() {
     await input.close();
     return answer;
   }
+
+  const second = 'https://accounts.example.net:8443';
+
+  Future<void> compare(WidgetTester tester) async {
+    await search(tester, 'match@');
+    await tester.tap(find.text('match@example.com'));
+    await tester.pumpAndSettle();
+    expect(find.text(loc.chromeOnce), findsOneWidget);
+    expect(find.byType(Checkbox), findsNothing);
+  }
+
+  Future<void> scrollToLinkActions(WidgetTester tester) async {
+    await tester.scrollUntilVisible(
+      find.text(loc.browserLinkFill),
+      200,
+      scrollable: find.descendant(
+        of: find.byType(ListView),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('review shows both origins and Back keeps Fill once separate', (
+    tester,
+  ) async {
+    final request = await open(tester, site: second);
+    await compare(tester);
+    await tester.tap(find.text(loc.browserLinkWebsite));
+    await tester.pumpAndSettle();
+    expect(find.text(origin), findsOneWidget);
+    expect(find.text(second), findsNWidgets(2));
+    expect(find.textContaining('secret'), findsNothing);
+    expect(find.text(loc.browserLinkWarning), findsOneWidget);
+    expect(find.text(loc.browserLinkEffect), findsOneWidget);
+    expect(request.choice.isCompleted, isFalse);
+    await scrollToLinkActions(tester);
+    await tester.tap(find.text(loc.chromeBackToLogins));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(loc.chromeOnce));
+    expect(await request.choice.future, same(match));
+    expect(request.remember, isNull);
+    expect(request.link, isNull);
+  });
+
+  testWidgets('no link in a read-only vault or an embedded sign-in', (
+    tester,
+  ) async {
+    await open(tester, site: second);
+    files.refuse = true;
+    await compare(tester);
+    expect(find.text(loc.browserLinkUnavailable), findsOneWidget);
+    expect(find.text(loc.browserLinkWebsite), findsNothing);
+    files.refuse = false;
+    for (final top in [second, 'https://www.example.net']) {
+      demo.pending = Request(second, 'both', demo.pending!.entries, top: top);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 500));
+      await compare(tester);
+      expect(find.text(loc.browserLinkEmbedded), findsOneWidget);
+      expect(find.text(loc.browserLinkWebsite), findsNothing);
+      demo.pending!.chooseAndLink(WebsiteLink.review(match, second)!);
+      expect(demo.pending!.choice.isCompleted, isFalse);
+    }
+  });
+
+  testWidgets('linking and undo each require a fresh device check', (
+    tester,
+  ) async {
+    await open(tester);
+    demo.pending = null;
+    await tester.pumpAndSettle();
+    Future<Map<String, dynamic>?> attempt(bool approve) async {
+      reasons.clear();
+      checks = [Completer<bool>()..complete(approve)];
+      var finished = false;
+      final answer = ask('both', site: second).whenComplete(() {
+        finished = true;
+      });
+      await settle(tester, () => demo.pending != null);
+      await tester.pump(const Duration(milliseconds: 500));
+      await compare(tester);
+      await tester.tap(find.text(loc.browserLinkWebsite));
+      await tester.pumpAndSettle();
+      expect(reasons, isEmpty);
+      await scrollToLinkActions(tester);
+      await tester.tap(find.text(loc.browserLinkFill));
+      // The chooser closes before the vault has finished saving.
+      await settle(tester, () => finished);
+      expect(reasons, [loc.chromeRememberReason(second)]);
+      return answer;
+    }
+
+    expect(await attempt(false), isNull);
+    expect(savedSites(match), ['login.example.com']);
+    expect(demo.linked, isNull);
+    files.rejectWrite = true;
+    expect(await attempt(true), isNotNull);
+    expect(demo.saveFailed, isTrue);
+    expect(demo.linked, isNull);
+    expect(savedSites(match), ['login.example.com']);
+    files.rejectWrite = false;
+    expect(await attempt(true), {
+      'username': 'match@example.com',
+      'password': 'demo',
+    });
+    final linked = demo.linked!;
+    expect(visible.value, isTrue);
+    expect(savedSites(match), [
+      'login.example.com',
+      'accounts.example.net:8443',
+    ]);
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: ListenableBuilder(
+              listenable: demo,
+              builder: (_, _) => Setup(
+                demo,
+                visible: visible,
+                openDatabase: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(loc.browserLinked(second, origin)), findsOneWidget);
+    checks = [Completer<bool>()..complete(false)];
+    await tester.tap(find.text(loc.browserUndoLink));
+    await tester.pumpAndSettle();
+    expect(demo.linked, same(linked));
+    await tester.tap(find.text(loc.browserUndoLink));
+    await settle(tester, () => demo.linked == null);
+    expect(find.text(loc.browserUndoLink), findsNothing);
+    expect(reasons.skip(1), List.filled(2, loc.browserUndoLinkReason(second)));
+    expect(demo.linked, isNull);
+    expect(savedSites(match), ['login.example.com']);
+  });
+
+  testWidgets('leaving during verification drops the fill and link', (
+    tester,
+  ) async {
+    await open(tester);
+    demo.pending = null;
+    await tester.pumpAndSettle();
+    final check = Completer<bool>();
+    final leave = Completer<void>();
+    checks = [check];
+    var finished = false;
+    final answer = ask('both', site: second, leave: leave.future).whenComplete(
+      () {
+        finished = true;
+      },
+    );
+    await settle(tester, () => demo.pending != null);
+    final request = demo.pending!;
+    request.chooseAndLink(WebsiteLink.review(match, second)!);
+    await settle(tester, () => demo.profile!.presence.checking);
+    leave.complete();
+    await settle(tester, () => request.cancelled);
+    check.complete(true);
+    await settle(tester, () => finished);
+    expect(await answer, isNull);
+    expect(savedSites(match), ['login.example.com']);
+    expect(demo.linked, isNull);
+  });
 
   testWidgets('a username receipt is scoped to the unchanged entry', (
     tester,

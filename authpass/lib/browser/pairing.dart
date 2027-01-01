@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:authpass/autofill/login_writer.dart';
 import 'package:authpass/autofill/open_passkeys.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart' show UndoWebsiteLink, WebsiteLink;
 import 'package:authpass_passkey/new_passkey_request.dart';
 import 'package:authpass_passkey/passkey.dart';
 import 'package:authpass_totp/fillable_code.dart';
@@ -438,6 +439,26 @@ class Request {
   KdbxEntry? get remember => _remember;
   KdbxEntry? _remember;
 
+  /// Linking is a separate choice. No form inside another page, even one
+  /// from the same origin, can ask for a lasting link.
+  @NonNls
+  bool get canLink =>
+      top == null && const ['both', 'username', 'password'].contains(step);
+
+  WebsiteLink? get link => _link;
+  WebsiteLink? _link;
+
+  void chooseAndLink(WebsiteLink review) {
+    if (!choice.isCompleted &&
+        canLink &&
+        review.origin == origin &&
+        entries.contains(review.entry) &&
+        review.current) {
+      _link = review;
+      chooseElsewhere(review.entry, remember: true);
+    }
+  }
+
   /// The new login that was saved for this request.
   KdbxEntry? _created;
 
@@ -853,6 +874,7 @@ class Demo extends ChangeNotifier {
 
   void _close() {
     generation++;
+    _linked = null;
     profile?.previous = null;
     opening = false;
     _approving = null;
@@ -1298,8 +1320,15 @@ class Demo extends ChangeNotifier {
     return true;
   }
 
+  bool _allowsLink(KdbxEntry entry) {
+    final link = pending?.link;
+    return link == null ||
+        (identical(link.entry, entry) && link.current && canSave(entry.file));
+  }
+
   bool allows(Profile session, KdbxEntry entry) =>
       profile == session &&
+      _allowsLink(entry) &&
       (pending?.typed?.replace ?? true) &&
       (pending?.form == null || identical(pending?._created, entry)) &&
       checkFiles() &&
@@ -1521,6 +1550,44 @@ class Demo extends ChangeNotifier {
       }
       notifyListeners();
       write.complete();
+    }
+  }
+
+  /// Undo belongs to the last link made in this unlocked session.
+  ({WebsiteLink link, UndoWebsiteLink undo})? _linked;
+  WebsiteLink? get linked => _linked?.link;
+
+  Future<void> linkWebsite(WebsiteLink link) async {
+    if (locked || !databases.containsValue(link.entry.file)) {
+      return;
+    }
+    _linked = null;
+    final undo = await _save(link.entry.file, (_) => _files.linkWebsite(link));
+    if (undo != null) {
+      _linked = (link: link, undo: undo);
+      notifyListeners();
+    }
+  }
+
+  Future<void> undoLink(WebsiteLink link) async {
+    final saved = _linked;
+    final session = profile;
+    final file = link.entry.file;
+    bool ready() =>
+        !busy && !saving && pending == null && linked == link && canSave(file);
+    if (saved == null ||
+        session == null ||
+        !ready() ||
+        !await session.presence.always(
+          browserStrings.browserUndoLinkReason(link.origin),
+        ) ||
+        !ready()) {
+      return;
+    }
+    if (await _save(file, (_) async => await saved.undo() ? true : null) ==
+        true) {
+      _linked = null;
+      notifyListeners();
     }
   }
 

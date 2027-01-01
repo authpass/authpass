@@ -509,6 +509,68 @@
   "@chromeRememberSite": {
     "description": "Chrome account chooser: checkbox to add the website to the login"
   },
+  "browserLinkWebsite": "Link this website…",
+  "@browserLinkWebsite": {
+    "description": "Secondary action in the desktop browser chooser. Opens a review before adding a different website to the login."
+  },
+  "browserLinkReview": "Link this website to {login}?",
+  "@browserLinkReview": {
+    "description": "Title above the two website addresses. The login is the entry title or username.",
+    "placeholders": {
+      "login": {"type": "String"}
+    }
+  },
+  "browserLinkKeep": "Keep original website",
+  "@browserLinkKeep": {
+    "description": "Above the saved address that stays in the login."
+  },
+  "browserLinkAdd": "Add for this login",
+  "@browserLinkAdd": {
+    "description": "Above the address that will receive the login and be saved in the vault."
+  },
+  "browserLinkWarning": "Only link if you know both websites use the same account. A fake sign-in page can steal your password.",
+  "@browserLinkWarning": {
+    "description": "Phishing warning before linking a login to a different domain."
+  },
+  "browserLinkEffect": "AuthPass will suggest this login here without this warning. Other devices and apps that use this vault can suggest it too.",
+  "@browserLinkEffect": {
+    "description": "Explains that the extra website is stored in the shared vault."
+  },
+  "browserLinkVerify": "Your device will ask you to verify again before filling and saving the link.",
+  "@browserLinkVerify": {
+    "description": "Explains why the browser chooser always asks for authentication when linking."
+  },
+  "browserLinkFill": "Link and fill",
+  "@browserLinkFill": {
+    "description": "Confirms both filling now and saving a second website in the login."
+  },
+  "browserLinkEmbedded": "The embedded sign-in form receives your login. To link this website, open the sign-in page directly.",
+  "@browserLinkEmbedded": {
+    "description": "Why an embedded browser form only offers a one-time fill."
+  },
+  "browserLinkUnavailable": "You can fill once. To link this website, the vault must be writable and have no unsaved changes.",
+  "@browserLinkUnavailable": {
+    "description": "Why the chooser cannot add another website to the selected login right now."
+  },
+  "browserLinked": "Added {website} to the login for {savedWebsite}. Undo removes the link for future visits. It can’t take back a login you already filled.",
+  "@browserLinked": {
+    "description": "Message in AutoFill settings after linking. Both websites are shown as origins without paths or queries.",
+    "placeholders": {
+      "website": {"type": "String"},
+      "savedWebsite": {"type": "String"}
+    }
+  },
+  "browserUndoLink": "Undo link",
+  "@browserUndoLink": {
+    "description": "Removes the additional website just saved in a login."
+  },
+  "browserUndoLinkReason": "remove {website} from this login",
+  "@browserUndoLinkReason": {
+    "description": "Reason shown by the system before undoing a website link.",
+    "placeholders": {
+      "website": {"type": "String"}
+    }
+  },
   "chromeFillRemember": "Fill and remember",
   "@chromeFillRemember": {
     "description": "Chrome account chooser: button to fill the login and add the website to it"

@@ -109,6 +109,7 @@ class _AutofillPageState extends State<AutofillPage> {
             demo.pairingAsked ||
             demo.storageError ||
             demo.saveFailed ||
+            demo.linked != null ||
             demo.savedOnly ||
             demo.savedForForm ||
             demo.passkeyNotice != null ||
