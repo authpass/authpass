@@ -1,5 +1,6 @@
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -208,6 +209,38 @@ void main() {
         expect(find.textContaining('/synthetic'), findsNothing);
       }
     });
+  });
+
+  testWidgets('a vault which is open already is no error', (tester) async {
+    // The button shows progress until the dialog is closed.
+    Future<void> unlock() async {
+      await tester.tap(find.byKey(const ValueKey('continue')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await show(tester);
+    await tester.runAsync(bloc.openVault);
+    final open = bloc.fileForFileSource(bloc.source)!.kdbxFile;
+    bloc.openError = FileAlreadyOpenException(
+      newFileSource: bloc.source,
+      newFile: open,
+      openFileSource: bloc.source,
+      openFile: open,
+    );
+    await unlock();
+    expect(find.text(loc.errorOpenFileAlreadyOpenTitle), findsOneWidget);
+    expect(find.text(loc.dialogReportErrorForum), findsNothing);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    // Everything else can be reported.
+    bloc.openError = StateError('synthetic');
+    await unlock();
+    expect(find.text(loc.errorUnlockFileTitle), findsOneWidget);
+    expect(find.text(loc.dialogReportErrorForum), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('another vault can be chosen', (tester) async {

@@ -797,9 +797,9 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
         file,
         (b) => b.autofillEnabled = enabled,
       );
-    } on AutofillRevocationException {
+    } on AutofillRevocationException catch (e) {
       if (mounted) {
-        await DialogUtils.showAutofillRevocationError(context);
+        await DialogUtils.showAutofillRevocationError(context, e);
       }
       return;
     }

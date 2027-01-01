@@ -195,6 +195,7 @@ class _CloudVaultsScreenState extends State<CloudVaultsScreen> {
           context,
           loc.signOutFailedTitle,
           loc.signOutFailedBody(widget.provider.displayName),
+          error: error,
           routeAppend: 'signOutFailed',
         );
       }

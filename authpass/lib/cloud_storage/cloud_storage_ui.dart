@@ -11,6 +11,7 @@ import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/create_file.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
+import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/extension_methods.dart';
@@ -49,12 +50,20 @@ class CloudStorageSelector extends StatefulWidget {
 
 class _CloudStorageSelectorState extends State<CloudStorageSelector> {
   late bool _isSearch;
+
+  /// The folder which the list shows.
   CloudStorageEntity? _folder;
+
+  /// The storage didn't accept the sign-in. The provider may still have it, for
+  /// example that of WebDAV, where the password can be right again later.
+  bool _signInRefused = false;
+
+  bool get _isSignedIn => widget.provider.isAuthenticated && !_signInRefused;
 
   @override
   void initState() {
     super.initState();
-    widget.provider.loadSavedAuth().then((_) => _signedOut());
+    widget.provider.loadSavedAuth().then((_) => _update());
     if (widget.browserConfig is CloudStorageBrowserConfig ||
         !(widget.provider.supportSearch)) {
       _isSearch = false;
@@ -63,20 +72,29 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
     }
   }
 
-  /// Shows the login button again.
-  void _signedOut() {
+  /// Shows the list or the login button, whichever fits the provider now.
+  void _update() {
     if (mounted) {
       setState(() {});
     }
   }
 
+  /// Shows the login button again.
+  void _onSignInRefused() => setState(() {
+    _signInRefused = true;
+    // The next sign-in can be another account.
+    _folder = null;
+  });
+
   Future<void> _signOut() async {
     final provider = widget.provider;
     try {
       final done = provider.logout();
-      _signedOut();
+      _update();
       await done;
-      _signedOut();
+      // Not earlier, as a folder can still finish loading until then.
+      _folder = null;
+      _update();
     } catch (e) {
       // Without the message, which could have a part of the credentials.
       _logger.severe('Unable to delete the sign-in (${e.runtimeType}).');
@@ -89,12 +107,13 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
       if (!mounted) {
         return;
       }
-      _signedOut();
+      _update();
       final loc = AppLocalizations.of(context);
       await DialogUtils.showErrorDialog(
         context,
         loc.signOutFailedTitle,
         loc.signOutFailedBody(provider.displayName),
+        error: e,
         routeAppend: 'signOutFailed',
       );
     }
@@ -118,7 +137,7 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
     return Scaffold(
       appBar: AppBar(
         title: Text(loc.cloudStorageAppBarTitle(widget.provider.displayName)),
-        actions: widget.provider.isAuthenticated != true
+        actions: !_isSignedIn
             ? null
             : <Widget>[
                 if (widget.provider is AuthPassCloudProvider) ...[
@@ -161,8 +180,7 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
               ],
       ),
       floatingActionButton:
-          widget.browserConfig is CloudStorageOpenConfig &&
-              widget.provider.isAuthenticated
+          widget.browserConfig is CloudStorageOpenConfig && _isSignedIn
           ? FloatingActionButton(
               onPressed: () async {
                 analytics.events.trackCreateFileAt(
@@ -182,11 +200,11 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
               child: const Icon(AppIcons.add),
             )
           : null,
-      body: widget.provider.isAuthenticated != true
+      body: !_isSignedIn
           ? Center(
               child: CloudStorageAuthentication(
                 provider: widget.provider,
-                onSuccess: () => setState(() {}),
+                onSuccess: () => setState(() => _signInRefused = false),
                 onFileChosen: config is CloudStorageOpenConfig ? _open : null,
               ),
             )
@@ -196,13 +214,13 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
                       config is CloudStorageOpenConfig
                   ? CloudStorageChosenFiles(
                       provider: widget.provider,
-                      onSignedOut: _signedOut,
+                      onSignInRefused: _onSignInRefused,
                       onChosen: _open,
                     )
                   : !_isSearch
                   ? CloudStorageBrowser(
                       onFolderChanged: (folder) => _folder = folder,
-                      onSignedOut: _signedOut,
+                      onSignInRefused: _onSignInRefused,
                       provider: widget.provider,
                       config: config is CloudStorageBrowserConfig
                           ? config
@@ -210,7 +228,7 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
                     )
                   : CloudStorageSearch(
                       provider: widget.provider,
-                      onSignedOut: _signedOut,
+                      onSignInRefused: _onSignInRefused,
                     ),
             ),
     );
@@ -223,14 +241,14 @@ class CloudStorageChosenFiles extends StatefulWidget {
   const CloudStorageChosenFiles({
     super.key,
     required this.provider,
-    required this.onSignedOut,
+    required this.onSignInRefused,
     required this.onChosen,
   });
 
   final CloudStorageProvider provider;
 
   /// The storage no longer accepts the sign-in.
-  final VoidCallback onSignedOut;
+  final VoidCallback onSignInRefused;
   final ValueChanged<CloudStorageEntity> onChosen;
 
   @override
@@ -254,9 +272,11 @@ class _CloudStorageChosenFilesState extends State<CloudStorageChosenFiles>
   Future<void> _load() => asyncRunTask(() async {
     final SearchResponse response;
     try {
-      response = await widget.provider.list();
+      response = await widget.provider.reach(widget.provider.list);
     } on StorageSignInRequiredException {
-      widget.onSignedOut();
+      if (mounted) {
+        widget.onSignInRefused();
+      }
       return;
     }
     if (!mounted) {
@@ -345,13 +365,13 @@ class CloudStorageSearch extends StatefulWidget {
   const CloudStorageSearch({
     super.key,
     required this.provider,
-    required this.onSignedOut,
+    required this.onSignInRefused,
   });
 
   final CloudStorageProvider provider;
 
   /// The storage no longer accepts the sign-in.
-  final VoidCallback onSignedOut;
+  final VoidCallback onSignInRefused;
 
   @override
   _CloudStorageSearchState createState() => _CloudStorageSearchState();
@@ -427,9 +447,16 @@ class _CloudStorageSearchState extends State<CloudStorageSearch>
     () async {
       final SearchResponse results;
       try {
-        results = await widget.provider.search(name: _searchController.text);
+        results = await widget.provider.reach(
+          () => widget.provider.search(name: _searchController.text),
+        );
       } on StorageSignInRequiredException {
-        widget.onSignedOut();
+        if (mounted) {
+          widget.onSignInRefused();
+        }
+        return;
+      }
+      if (!mounted) {
         return;
       }
       _logger.fine('Got results:');
@@ -542,14 +569,16 @@ class CloudStorageBrowser extends StatefulWidget {
     required this.provider,
     required this.config,
     required this.onFolderChanged,
-    required this.onSignedOut,
+    required this.onSignInRefused,
   });
   final CloudStorageProvider provider;
   final CloudStorageBrowserConfig config;
+
+  /// The list shows another folder now.
   final void Function(CloudStorageEntity? folder) onFolderChanged;
 
   /// The storage no longer accepts the sign-in.
-  final VoidCallback onSignedOut;
+  final VoidCallback onSignInRefused;
 
   @override
   _CloudStorageBrowserState createState() => _CloudStorageBrowserState();
@@ -557,11 +586,11 @@ class CloudStorageBrowser extends StatefulWidget {
 
 class _CloudStorageBrowserState extends State<CloudStorageBrowser>
     with FutureTaskStateMixin {
-  final List<CloudStorageEntity> _folderBreadcrumbs = [];
+  /// Leads to the folder of [_response]. Only changes together with it, because
+  /// saving uses this folder.
+  List<CloudStorageEntity> _folderBreadcrumbs = const [];
   final TextEditingController _fileNameController = TextEditingController();
   SearchResponse? _response;
-  CloudStorageEntity? get _folder =>
-      _folderBreadcrumbs.isEmpty ? null : _folderBreadcrumbs.last;
 
   @override
   void initState() {
@@ -574,22 +603,32 @@ class _CloudStorageBrowserState extends State<CloudStorageBrowser>
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (task == null && _response == null) {
-      _listFolder();
+      _listFolder(_folderBreadcrumbs);
     }
   }
 
-  Future<void> _listFolder() async {
+  /// Goes to the last folder of [breadcrumbs], or stays where it is if that
+  /// doesn't work.
+  Future<void> _listFolder(List<CloudStorageEntity> breadcrumbs) async {
     final loc = AppLocalizations.of(context);
-    widget.onFolderChanged(_folder);
     await asyncRunTask((progress) async {
       final SearchResponse response;
       try {
-        response = await widget.provider.list(parent: _folder);
+        response = await widget.provider.reach(
+          () => widget.provider.list(parent: breadcrumbs.lastOrNull),
+        );
       } on StorageSignInRequiredException {
-        widget.onSignedOut();
+        if (mounted) {
+          widget.onSignInRefused();
+        }
         return;
       }
+      if (!mounted) {
+        return;
+      }
+      widget.onFolderChanged(breadcrumbs.lastOrNull);
       setState(() {
+        _folderBreadcrumbs = breadcrumbs;
         _response = response.rebuild(
           (b) => b.results
             ..where((c) => c!.type != CloudStorageEntityType.unknown)
@@ -610,6 +649,8 @@ class _CloudStorageBrowserState extends State<CloudStorageBrowser>
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final response = _response;
+    final breadcrumbs = _folderBreadcrumbs;
+    final isLoading = task != null;
     return Column(
       children: <Widget>[
         SingleChildScrollView(
@@ -619,29 +660,20 @@ class _CloudStorageBrowserState extends State<CloudStorageBrowser>
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               TextButton.icon(
-                onPressed: () {
-                  _folderBreadcrumbs.clear();
-                  _listFolder();
-                },
+                onPressed: isLoading ? null : () => _listFolder(const []),
                 icon: const Icon(AppIcons.openFile),
                 label: const Text(CharConstants.slash),
               ),
-              ..._folderBreadcrumbs.expand(
-                (f) => [
-                  const Text(CharConstants.chevronRight),
-                  TextButton.icon(
-                    icon: const Icon(AppIcons.openFile),
-                    label: Text(f.name!),
-                    onPressed: () {
-                      _folderBreadcrumbs.removeRange(
-                        _folderBreadcrumbs.indexOf(f) + 1,
-                        _folderBreadcrumbs.length,
-                      );
-                      _listFolder();
-                    },
-                  ),
-                ],
-              ),
+              for (final (index, folder) in breadcrumbs.indexed) ...[
+                const Text(CharConstants.chevronRight),
+                TextButton.icon(
+                  icon: const Icon(AppIcons.openFile),
+                  label: Text(folder.name!),
+                  onPressed: isLoading
+                      ? null
+                      : () => _listFolder(breadcrumbs.sublist(0, index + 1)),
+                ),
+              ],
             ],
           ),
         ),
@@ -655,10 +687,7 @@ class _CloudStorageBrowserState extends State<CloudStorageBrowser>
                     onTap: (item) {
                       _logger.fine('Tapped on $item');
                       if (item.type == CloudStorageEntityType.directory) {
-                        setState(() {
-                          _folderBreadcrumbs.add(item);
-                          _listFolder();
-                        });
+                        _listFolder([...breadcrumbs, item]);
                       } else if (!widget.config.isSave) {
                         final source = FileSourceCloudStorage(
                           provider: widget.provider,
@@ -692,14 +721,14 @@ class _CloudStorageBrowserState extends State<CloudStorageBrowser>
                   const SizedBox(width: 8),
                   LinkButton(
                     icon: const Icon(AppIcons.save),
-                    onPressed: () {
-                      Navigator.of(context).pop(
-                        CloudStorageSelectorSaveResult(
-                          _folder,
-                          _fileNameController.text,
-                        ),
-                      );
-                    },
+                    onPressed: isLoading
+                        ? null
+                        : () => Navigator.of(context).pop(
+                            CloudStorageSelectorSaveResult(
+                              breadcrumbs.lastOrNull,
+                              _fileNameController.text,
+                            ),
+                          ),
                     child: Text(loc.saveButtonLabel),
                   ),
                 ],
