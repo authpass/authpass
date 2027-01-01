@@ -80,6 +80,10 @@ class AutofillVaultService {
           return _fillEntry(_args(call));
         case 'fillCode':
           return _fillCode(_args(call));
+        case 'insertableFields':
+          return _insertableFields(_args(call));
+        case 'textToInsert':
+          return _textToInsert(_args(call));
         case 'matchPasskeys':
           return _matchPasskeys(_args(call));
         case 'signPasskey':
@@ -401,11 +405,18 @@ class AutofillVaultService {
   /// For a person looking for an entry that does not match the site, or an app
   /// that does not say who it is. Even an empty query only lists entries
   /// offered for the requested kind of credential.
+  ///
+  /// With `insertable`, those with anything that [_textToInsert] can insert.
   List<Map<String, Object?>> _searchEntries(Map<String, Object?> args) {
     final words = _words(args['query']! as String);
     final limit = args['limit'] as int? ?? 200;
     final requests = _requests(args);
     final codes = args['codes'] == true;
+    final insertable = args['insertable'] == true;
+
+    bool isOffered(KdbxEntry entry) => insertable
+        ? _fieldsToInsert(entry).isNotEmpty
+        : _isOffered(entry, codes: codes);
 
     bool contains(KdbxEntry entry) {
       if (words.isEmpty) {
@@ -413,7 +424,7 @@ class AutofillVaultService {
       }
       final text = [
         entry.shownTitle ?? '',
-        entry.getString(KdbxKeyCommon.USER_NAME)?.getText() ?? '',
+        _textOf(entry, KdbxKeyCommon.USER_NAME) ?? '',
         ...entry.autofillUrls,
       ].join('\n');
       return words.every(_searchText(text).contains);
@@ -421,8 +432,7 @@ class AutofillVaultService {
 
     final found = [
       for (final candidate in _candidates()) ...[
-        if (contains(candidate.entry) &&
-            _isOffered(candidate.entry, codes: codes)) ...[
+        if (contains(candidate.entry) && isOffered(candidate.entry)) ...[
           (label: candidate.entry.pickerLabel ?? '', candidate: candidate),
         ],
       ],
@@ -461,6 +471,32 @@ class AutofillVaultService {
       throw PlatformException(code: AutofillErrors.noMatch);
     }
     return {'code': code};
+  }
+
+  static Iterable<_InsertableField> _fieldsToInsert(KdbxEntry entry) =>
+      _InsertableField.values.where((field) => field.isIn(entry));
+
+  /// The names of what can be inserted from one entry, without the secrets.
+  Map<String, Object?> _insertableFields(Map<String, Object?> args) {
+    final entry = _entryToFill(args);
+    return {
+      'fields': [
+        for (final field in _fieldsToInsert(entry)) ...[field.name],
+      ],
+      'username': entry.shownUsername,
+    };
+  }
+
+  /// One field of an entry, for any text field. The system doesn't say which
+  /// website or app it belongs to, so the user chose the entry and the field.
+  // AutoFill rule: insert-text (docs/autofill/rules.md)
+  Map<String, Object?> _textToInsert(Map<String, Object?> args) {
+    final field = _InsertableField.values.asNameMap()[args['field']];
+    final text = field?.read(_entryToFill(args));
+    if (text == null) {
+      throw PlatformException(code: AutofillErrors.noMatch);
+    }
+    return {'text': text};
   }
 
   KdbxEntry _entryToFill(Map<String, Object?> args) {
@@ -701,6 +737,46 @@ extension _PickerFields on KdbxEntry {
     final url = getString(KdbxKeyCommon.URL);
     final text = url is PlainValue ? url.getText() : null;
     return text == null || text.trim().isEmpty ? null : text;
+  }
+}
+
+/// What can be inserted, in the order of the list. The names cross the channel,
+/// see InsertTextViewController.swift.
+enum _InsertableField {
+  username,
+  password,
+  code;
+
+  bool isIn(KdbxEntry entry) => switch (this) {
+    username => _isFilled(entry, KdbxKeyCommon.USER_NAME),
+    password => _isFilled(entry, KdbxKeyCommon.PASSWORD),
+    code => fillableToken(entry) != null,
+  };
+
+  /// Decrypts nothing, as this runs for every entry.
+  static bool _isFilled(KdbxEntry entry, KdbxKey key) =>
+      switch (entry.getString(key)) {
+        null => false,
+        final ProtectedValue value => value.valueLength > 0,
+        final value => value.getText()?.isNotEmpty ?? false,
+      };
+
+  /// Null if [entry] has none.
+  String? read(KdbxEntry entry) => switch (this) {
+    username => _textOf(entry, KdbxKeyCommon.USER_NAME),
+    password => _textOf(entry, KdbxKeyCommon.PASSWORD),
+    code => codeForFill(entry, DateTime.now()),
+  };
+}
+
+/// Null if the field is missing, empty or damaged. One damaged entry must not
+/// hide the others.
+String? _textOf(KdbxEntry entry, KdbxKey key) {
+  try {
+    final text = entry.getString(key)?.getText();
+    return text == null || text.isEmpty ? null : text;
+  } on FormatException {
+    return null;
   }
 }
 

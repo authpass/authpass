@@ -82,10 +82,23 @@ only some digits, or replace a digit somebody already entered.
 | --- | --- |
 | Chrome, Edge, Brave, Firefox | An explicit one-time code marker or a recognizable code name or label. A single field or 6–10 visible, editable boxes of exactly one character each. All must be empty. Check the same fields, order and code length again before filling. Split boxes require an exact length match. |
 | Android | `codePlan` in `PopupPlan.kt` requires an explicit marker or a recognizable name, placeholder or app resource ID. The field must be the only text field in its form or, in an app, on its screen. A label or a browser guess alone cannot trigger an offer. A card label rules out a code even with an explicit `one-time-code` marker. When a field has no label, Chromium can supply nearby text. “Credit card” or “CC security code” suppresses the offer, but “CC” alone in a label does not. Android hides the rows once something was typed. An app gets a code without a question only if its login was always allowed at least five minutes ago, as a fake app could otherwise say "wrong password" and get the code with the second fill. **Gap:** boxes for one digit each get no offer. **Gap:** a code of eight digits isn't held back from a field for six. **Gap:** Firefox doesn't tell AuthPass about a page that only asks for a code. |
-| iPhone, Mac | The system finds the fields, from iOS 18 and macOS 15. It gets the names and websites of entries with a code, and the finished code after a choice, never the seed. An entry with a code but no password isn't offered as a password. |
+| iPhone, Mac | The system finds the fields, from iOS 18 and macOS 15. It gets the names and websites of entries with a code, and the finished code after a choice, never the seed. An entry with a code but no password isn't offered as a password. **Gap:** on an iPhone with iOS 18.7, Safari only suggested our code while Apple's Passwords app was turned on and had a code for the same website, too, see [status.md](status.md). The menu of the field fills it anyway, see [insert-text](#insert-text). |
 
 All of them take the code from `authpass_totp/lib/fillable_code.dart`, which leaves
 out tokens whose code AuthPass can't make for sure.
+
+## insert-text
+
+**If the system doesn't say which website or app asks, the person chooses the
+entry and the field, and only that one value is handed over.** Say that AuthPass
+can't check the website. Never offer entries as if they matched, and never show a
+password or code before it is chosen.
+
+| Platform | State |
+| --- | --- |
+| iPhone | Follows it, in `InsertTextViewController` and `_textToInsert` of `autofill_module`. Opened from "AutoFill" in the menu of any text field, from iOS 18. |
+| Mac | The system has no such menu for password managers. |
+| Android, Chrome | Nothing to do. They always know the website or app. |
 
 ## typed-login
 
@@ -109,7 +122,7 @@ there is no username.
 | Platform | State |
 | --- | --- |
 | Android | Follows it for logins, passkeys and saving. |
-| iPhone, Mac | Follows it for suggestions, including retries, and in the extension's list. On Mac, searching by a protected username still finds the login or passkey. |
+| iPhone, Mac | Follows it for suggestions, including retries, and in the extension's list. Searching by a protected username still finds the login or passkey on Mac, and the entry in the list for any text field on iPhone. |
 | Windows | Follows it, in `WindowsPasskeys.nameOf`. |
 | Chrome, Edge, Brave, Firefox | The desktop chooser excludes logins with a protected username. **Gap for Chromium passkeys:** `PasskeyMatch` shows a protected title or username of a passkey. Firefox has no extension passkey flow. |
 

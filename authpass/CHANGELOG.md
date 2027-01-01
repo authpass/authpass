@@ -25,6 +25,7 @@ notes for Android and Windows short:
 * [ios, linux, macos] Says if a vault needs too much memory.
 * [android] AutoFill saves logins and fills TOTP codes.
 * [ios, macos] AutoFill also fills one-time codes (TOTP), from iOS 18 and macOS 15.
+* [ios] Fill any text field: tap it, then "AutoFill" and "Passwords", from iOS 18.
 * [linux] Usage statistics include the name of your Linux distribution and desktop. You can turn them off in the settings.
 * [linux] Fix the Snap, which didn't start. It is only for Intel and AMD processors.
 * [linux] Fix opening attachments in the Snap.
