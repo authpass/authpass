@@ -418,12 +418,16 @@ function watchUsername(field, runtime) {
   setTimeout(() => lifetime.abort(), 300000);
 }
 
-function bindLogin(login, fromField, onEnd) {
+// Both extensions bind the same fields, recheck the document and fill all
+// digits before notifying the page. Firefox also requires a visible tab and
+// sends the step inside its per-click port instead of naming the port after it.
+function bindLogin(login, fromField, onEnd, firefox) {
   const { username, password, confirmation, code, maxLength, step } = login;
   const fields = loginFields(login);
   const stillBound = watchLogin(login);
   const action = login.solo ? 'next-password' : step;
-  const port = chrome.runtime.connect({ name: fromField ? 'field:' + action : action });
+  const runtime = firefox?.runtime ?? chrome.runtime;
+  const port = runtime.connect({ name: firefox?.token ?? (fromField ? 'field:' + action : action) });
   let active = true;
   const observer = new MutationObserver(records => {
     if (!stillBound(records)) cancel();
@@ -431,35 +435,42 @@ function bindLogin(login, fromField, onEnd) {
   function edited(event) {
     if (event.target === login.known || fields.includes(event.target)) cancel();
   }
-  function cancel() {
+  function cancel(received = false) {
     if (!active) return;
     active = false;
     observer.disconnect();
+    if (firefox) removeEventListener('visibilitychange', cancel, true);
     removeEventListener('pagehide', cancel, true);
     removeEventListener('input', edited, true);
-    port.disconnect();
+    // Let Firefox deliver the receipt before the background closes its port.
+    if (!firefox || received !== true) port.disconnect();
     onEnd();
   }
-  port.onDisconnect.addListener(cancel);
+  function acknowledge() {
+    port.postMessage(true);
+    if (firefox) cancel(true);
+  }
+  port.onDisconnect.addListener(() => cancel(true));
   observer.observe(document, { subtree: true, childList: true, attributes: true });
   // The worker ends the request when the person switches tabs.
+  if (firefox) addEventListener('visibilitychange', cancel, true);
   addEventListener('pagehide', cancel, true);
   addEventListener('input', edited, true);
   port.onMessage.addListener(answer => {
     if (!active) return;
     try {
-      if (!stillBound(observer.takeRecords())) return;
+      if ((firefox && !firefox.visible()) || !stillBound(observer.takeRecords())) return;
       if (step === 'remember-username' || step === 'save-password') {
         if (step === 'remember-username' && answer.remembered === true) {
-          watchUsername(username, chrome.runtime);
-          port.postMessage(true);
+          watchUsername(username, runtime);
+          acknowledge();
         } else if (step === 'save-password' && answer.saved === true) {
-          port.postMessage(true);
+          acknowledge();
         }
         return;
       }
       if (step === 'save-login' && answer.saved === true) {
-        port.postMessage(true);
+        acknowledge();
         return;
       }
       if (step === 'save-login' && !login.replace ||
@@ -484,15 +495,18 @@ function bindLogin(login, fromField, onEnd) {
       }
       if (step === 'username' && window === top) {
         if (username.value !== answer.username) return;
-        watchUsername(username, chrome.runtime);
+        watchUsername(username, runtime);
       }
-      port.postMessage(true);
+      acknowledge();
     } finally {
       cancel();
     }
   });
-  if (step === 'new-login') port.postMessage(newLoginOptions(login));
-  if (step === 'save-login') port.postMessage(saveOptions(login));
-  if (step === 'remember-username') port.postMessage(username.value);
-  if (step === 'save-password') port.postMessage(password.value);
+  let options;
+  if (step === 'new-login') options = newLoginOptions(login);
+  if (step === 'save-login') options = saveOptions(login);
+  if (step === 'remember-username') options = username.value;
+  if (step === 'save-password') options = password.value;
+  if (firefox) port.postMessage({ step: action, options });
+  else if (options !== undefined) port.postMessage(options);
 }

@@ -27,7 +27,7 @@ export 'database.dart' show Database, DatabaseState;
 
 /// The extension that belongs to this app. Has to match its manifest.
 @NonNls
-const extensionVersion = '0.10.0';
+const extensionVersion = '1.1.0';
 @NonNls
 final _version = RegExp(r'^\d{1,5}\.\d{1,5}\.\d{1,5}$');
 

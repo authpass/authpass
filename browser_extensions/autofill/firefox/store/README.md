@@ -9,13 +9,16 @@ Choose each login in the app on your computer.
 
 Click AuthPass in the Firefox toolbar on an HTTPS sign-in page. Check
 the site in the desktop app and choose what to fill. If the site asks for
-a code on the next page, click again. Creating an account? AuthPass can
+a code on the next page, click again, even for separate digit boxes.
+You can turn on a button in supported fields for sites you choose.
+Creating an account? AuthPass can
 generate and save a password before filling the sign-up form.
 
 If a site asks for a username first, click on both pages to continue
 with the same login. To save what you type on separate pages, click
 after each field. The add-on sends both fields encrypted to your paired
-desktop app for review before you sign in.
+desktop app for review before you sign in. On a single page, click after
+typing your login or changing your password, before submitting the form.
 
 When you click to fill, the add-on sends the site’s origin and the requested
 fields to AuthPass on your computer. For a new login it also sends the
@@ -25,12 +28,14 @@ limits. The site can read the values you choose to fill.
 Requires the AuthPass desktop app with Firefox support and Firefox 162
 or later. See [supported desktop installations and setup](https://authpass.app/docs/firefox-autofill/).
 Connect one browser profile at a time. Private windows, embedded login
-forms, split code boxes and passkeys through the add-on are unsupported.
+forms and passkeys through the add-on are unsupported.
 
 ## Permissions and disclosures
 
 - `activeTab` and `scripting` inspect and fill the top page after a toolbar
-  click. There is no standing host permission.
+  click. No ongoing site access is required at install time.
+- Optional HTTPS access lets the add-on detect fields and offer a button
+  on individual sites or all HTTPS sites. Revoke it in the add-on options.
 - `webNavigation` identifies the top document and cancels pending requests
   across navigations, including reloads at the same address.
 - `nativeMessaging` connects to the local AuthPass helper for pairing,
@@ -60,7 +65,12 @@ both vaults made-up entries for an HTTPS login page you control.
 3. Repeat with a one-time-code field and a test OTP entry. On a form with
    new-password and confirmation fields, generate a login, reopen the vault
    and check that only the authorized vault changed.
-4. Cancel the chooser, reload and switch tabs during separate approvals.
+4. Type a test login, click before submitting and approve a save. Try a
+   password change with matching new passwords. Verify the form stays intact.
+5. Grant access to your test host in options, reload and click the field
+   button. Try six empty boxes for a six-digit code. Revoke access and
+   check the toolbar still works.
+6. Cancel the chooser, reload and switch tabs during separate approvals.
    No cancelled request should fill. Disconnect in AuthPass and retry.
 
 ## Before distribution

@@ -298,10 +298,10 @@ abstract class AppLocalizations {
   /// **'In a test profile, open about:debugging, choose This Firefox and load the AuthPass preview manifest as a temporary add-on. Use only test vaults.'**
   String get firefoxPreviewInstall;
 
-  /// How to fill after pairing the Firefox preview. It has no buttons inside fields.
+  /// How to fill after pairing Firefox. The field button needs optional site access.
   ///
   /// In en, this message translates to:
-  /// **'Click AuthPass in the Firefox toolbar on a sign-in page.'**
+  /// **'Click AuthPass in the Firefox toolbar or in a login field on a site you’ve enabled.'**
   String get firefoxFill;
 
   /// Where to find Compare codes when waiting for a Firefox pairing.

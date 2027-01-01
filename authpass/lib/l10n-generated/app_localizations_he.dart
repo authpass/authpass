@@ -110,7 +110,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get firefoxFill =>
-      'Click AuthPass in the Firefox toolbar on a sign-in page.';
+      'Click AuthPass in the Firefox toolbar or in a login field on a site you’ve enabled.';
 
   @override
   String get firefoxCompare =>

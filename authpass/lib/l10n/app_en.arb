@@ -108,9 +108,9 @@
   "@firefoxPreviewInstall": {
     "description": "First step in the desktop preview. This Firefox is a section of Firefox’s debugging page."
   },
-  "firefoxFill": "Click AuthPass in the Firefox toolbar on a sign-in page.",
+  "firefoxFill": "Click AuthPass in the Firefox toolbar or in a login field on a site you’ve enabled.",
   "@firefoxFill": {
-    "description": "How to fill after pairing the Firefox preview. It has no buttons inside fields."
+    "description": "How to fill after pairing Firefox. The field button needs optional site access."
   },
   "firefoxCompare": "Click AuthPass in the Firefox toolbar to open the pairing page.",
   "@firefoxCompare": {
