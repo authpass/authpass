@@ -100,10 +100,11 @@ class SavePlanTest : PopupWindow() {
         value: String? = null,
         prediction: String = "",
         visible: Boolean = true,
+        label: String = "",
     ) = field(
         secret = type == "password", value = value, tag = "input", visible = visible,
         attributes = mapOf("type" to type, "autocomplete" to autocomplete, "name" to name,
-            "computed-autofill-hints" to prediction),
+            "computed-autofill-hints" to prediction, "label" to label),
     )
 
     private fun username(value: String? = null) = field("username", value = value)
@@ -413,6 +414,8 @@ class SavePlanTest : PopupWindow() {
             input("text", "one-time-code"), input("tel", "section-login one-time-code"),
             input("number", name = "otp"), input("text", "off", "totpPin"), input("text", name = "verification_code"),
             input("text", name = "user[otp_attempt]"), input("text", name = "twoFactorCode"),
+            input("text", "one-time-code", label = "Country code (CC)"),
+            input("tel", "one-time-code", label = "Cc"),
         )) {
             val form = webForm(field)
             assertEquals(PopupPlan(ComponentName(CHROME, "$CHROME.Login"), WebDomain("https", SITE), null, null, field.id),
@@ -423,10 +426,28 @@ class SavePlanTest : PopupWindow() {
             val field = field(hint)
             assertEquals(field.id, codeOf(appForm(field)))
         }
-        for (name in listOf("otp_input", "acc_verification_code")) {
+        for (name in listOf("otp_input", "acc_verification_code", "ACCVerificationCode", "ACCverificationCode",
+            "ACCsecurityCode", "UCCverificationCode", "successVerificationCode")) {
             val named = field().also { `when`(it.node.idEntry).thenReturn(name) }
             assertEquals(named.id, codeOf(appForm(named)))
         }
+    }
+
+    @Test
+    fun aCardLabelVetoesACodeButALabelAloneNeverRequestsOne() {
+        for (field in listOf(
+            input("text", name = "securityCode", label = "Card security code"),
+            input("text", "one-time-code", label = "Use your credit card"),
+            input("text", "one-time-code", label = "CC security code"),
+            input("text", "one-time-code", name = "cc"),
+            input("tel", "one-time-code", label = "CVC"),
+            input("text", name = "verificationCode", label = "Card verification number"),
+            input("text", label = "Verification code"),
+        )) {
+            assertNull(app.popupPlan(webForm(field)))
+        }
+        val code = input("text", name = "securityCode", label = "Security code")
+        assertEquals(code.id, codeOf(webForm(code)))
     }
 
     @Test
@@ -445,9 +466,14 @@ class SavePlanTest : PopupWindow() {
             assertNull(app.popupPlan(webForm(field)))
         }
         for (name in listOf("cvv_security_code", "cvc2VerificationCode", "card_number_security_code",
-            "CVVSecurityCode", "cvvsecuritycode", "ccv_security_code", "cvn_verification_code", "cc_security_code")) {
+            "CVVSecurityCode", "cvvsecuritycode", "ccv_security_code", "cvn_verification_code", "cc_security_code",
+            "CVCVerificationCode", "CVNSecurityCode", "CCVSecurityCode", "CSCSecurityCode", "CCVerificationCode",
+            "CVVsecurityCode", "CVVverificationCode", "CCsecurityCode", "CCverificationCode",
+            "CVCsecurityCode", "CVCverificationCode", "CSCsecurityCode", "CVNverificationCode",
+            "cvcsecuritycode", "ccvsecuritycode", "CCVsecurityCode", "billingCCsecurityCode",
+            "cardCCverificationCode", "CC2SecurityCode", "CC2securityCode", "CVC2securityCode")) {
             val card = field().also { `when`(it.node.idEntry).thenReturn(name) }
-            assertNull(app.popupPlan(appForm(card)))
+            assertNull(name, app.popupPlan(appForm(card)))
         }
         assertNull(app.popupPlan(appForm(field("smsOTPCode1"))))
         assertNull(app.popupPlan(appForm(field("one-time-code", secret = true))))

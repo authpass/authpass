@@ -96,9 +96,11 @@ private val labelParts = listOf(
     "repeatpass", "retypepass", "reenterpass", "onetime", "verificationcode", "securitycode"
 )
 
+private val camelCaseBoundary = Regex("([a-z0-9])([A-Z])")
+private fun String.splitCamelCase() = replace(camelCaseBoundary, "$1 $2")
+
 private fun mentions(name: String, words: Set<String>, parts: List<String>): Boolean {
-    val split = name.replace(Regex("([a-z0-9])([A-Z])"), "$1 $2").lowercase()
-        .split(Regex("[^a-z0-9]+"))
+    val split = name.splitCamelCase().lowercase().split(Regex("[^a-z0-9]+"))
     val joined = split.joinToString("")
     return split.any { it in words } || parts.any { it in joined }
 }
@@ -477,17 +479,29 @@ private val codeFieldParts = listOf("onetime") + listOf(
 private val codeTypes = setOf(null, "", "text", "tel", "number")
 // "Card security code" is the number on the back of a card. The browser has most of these names.
 private val cardCodeParts = listOf("cardnumber", "creditcard", "cardverification", "cardsecurity", "cvv")
-// "ccv" only as a word, because "acc_verification_code" is for a code.
-private val cardCodeWords = (cardWords + setOf("ccv", "cvn")).flatMap { listOf(it, it + "2") }.toSet() + "cc"
+// A label can include nearby text like "Country code (CC)". Only a field name
+// can rule out a code on the strength of "cc" alone.
+private val cardLabelWords = (cardWords + setOf("ccv", "cvn")).flatMap { listOf(it, it + "2") }.toSet()
+private val cardCodeWords = cardLabelWords + "cc"
+private val acronymBoundary = Regex("([A-Z])([A-Z][a-z])")
+// A word boundary distinguishes billingCCsecurityCode from ACCsecurityCode.
+private val joinedCardCode = Regex(
+    "(?:^|[^a-z])(?:cc|cvc|csc|ccv|cvn)[^a-z]*(?:security|verification)", RegexOption.IGNORE_CASE
+)
+
+// Split CVCVerificationCode for the card check without accepting new OTP hints.
+private fun namesACardCode(text: String, words: Set<String>) =
+    joinedCardCode.containsMatchIn(text.splitCamelCase()) ||
+        mentions(text.replace(acronymBoundary, "$1 $2"), words, cardCodeParts)
 
 /** Whether a field says that it is for a one-time code. A short field for numbers
  * isn't enough. [names] never include the label, because without a real one,
- * Chromium takes the text around the field.
+ * Chromium takes the text around the field. A card label can still rule out a code.
  * AutoFill rule: code-fields (docs/autofill/rules.md) */
 internal fun isForACode(field: WebField, purposes: Set<String>, names: List<String>): Boolean {
     if (field.type !in codeTypes || field.isForACard()) return false
     // For an app, only these have the id of the field.
-    if (names.any { mentions(it, cardCodeWords, cardCodeParts) }) return false
+    if (names.any { namesACardCode(it, cardCodeWords) } || namesACardCode(field.label, cardLabelWords)) return false
     val stated = purposes.filterNot { it in noPurpose || it.startsWith("section-") }
     if (stated.isNotEmpty()) return codeHints.containsAll(stated)
     return names.any { mentions(it, codeWords + "tan", codeFieldParts) }
