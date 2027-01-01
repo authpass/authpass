@@ -127,19 +127,39 @@ Then a login form in Safari offers entries from that database.
 
 Tried on 2027-01-01 with an iPhone XR (iOS 18.7.12), Safari and a debug build.
 
-Safari suggested the code of AuthPass only while Apple's Passwords app had a
-login with a code itself. Without one, nothing appeared above the keyboard,
-although AuthPass had registered its codes and Safari suggested its passwords.
-After a login with a code for the same website was added there, Safari offered
+Safari suggested the code of AuthPass only while both of these were true:
+
+- Passwords was turned on under "AutoFill from" in Settings.
+- It had a login with a code for the same website itself.
+
+| Passwords in Settings | Codes in Apple's app | Safari |
+| --- | --- | --- |
+| on | none | nothing |
+| off | none | nothing |
+| on | for another website | nothing |
+| on | for the same website | the code of AuthPass |
+| off | for the same website | nothing |
+
+In each case AuthPass had registered its codes. With none in Apple's app, Safari
+still suggested the passwords of AuthPass. The suggestion for the code said
 "Bestätigungscode für diese Website – AuthPass", and the right code was filled
-after Face ID. Once that login was deleted, the suggestion was gone again.
+after Face ID. So with this version, whoever keeps codes only in AuthPass doesn't
+get them suggested. Turning Passwords off, as other password managers recommend,
+doesn't help.
 
-These made no difference: other identifiers and labels for the registered
-codes, `ProvidesTextToInsert`, other code fields, restarting Safari, and turning
-AuthPass off and on in Settings.
+These made no difference either: other identifiers and labels for the registered
+codes, `ProvidesTextToInsert`, other code fields, restarting Safari, turning
+AuthPass off and on, and having it as the only source.
 
-Still unknown: whether a code for any other website in Apple's app is enough,
-and whether other versions of iOS, or macOS, do the same.
+It looks like a bug of iOS, but we found no public report of exactly this. The
+closest ones: a developer
+[misses the suggestion for codes](https://developer.apple.com/forums/thread/782865)
+since iOS 18.4, and
+[1Password](https://www.1password.community/1password-at-home-31/passkey-and-otp-autofill-13671)
+wrote in August 2025 that a bug in recent versions of iOS 18 keeps other password
+managers from filling codes directly.
+
+Still unknown: whether other versions of iOS, or macOS, do the same.
 
 For a code field, "AutoFill › Passwords" in the menu of the field opened Apple's
 list, without AuthPass. That was without `ProvidesTextToInsert`, which other
