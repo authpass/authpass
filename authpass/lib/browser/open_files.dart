@@ -361,6 +361,9 @@ class OpenFiles implements ChromeFiles {
       bloc.addAutofillWebsite(entry, origin);
 
   @override
+  Future<UndoWebsiteLink?> linkWebsite(WebsiteLink link) => link.save(bloc);
+
+  @override
   Future<KdbxEntry?> createLogin(
     KdbxFile file, {
     required String? clientVersion,

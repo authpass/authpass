@@ -19,6 +19,7 @@ import 'package:kdbx/kdbx.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'look.dart';
 import 'new_login.dart';
 import 'pairing.dart';
 import 'sample_files.dart';
@@ -58,6 +59,7 @@ class _ChooserState extends State<Chooser> {
   bool _settled = false;
   late final Timer _settling;
   bool _remember = false;
+  WebsiteLink? _review;
   bool _saving = false;
   late bool _offer = _request.typed != null;
   late final _writer = widget.demo.writerFor(_request);
@@ -93,7 +95,7 @@ class _ChooserState extends State<Chooser> {
   }
 
   void _focusSearch() {
-    if (_form != null || _offer) {
+    if (_form != null || _offer || _confirming != null) {
       // There is no list. The shortcut must not reach the one behind this.
       return;
     }
@@ -184,19 +186,21 @@ class _ChooserState extends State<Chooser> {
   List<Widget> _confirm(AppLocalizations loc, KdbxEntry entry) {
     // An entry that only holds a code can be without a user name.
     final username = entry.getString(KdbxKeyCommon.USER_NAME)?.getText();
-    final name =
-        (username.isNullOrEmpty() ? entry.label : username) ??
-        CharConstants.empty;
+    final name = OpenPasskeys.oneLine(
+      username.isNullOrEmpty() ? entry.label : username,
+    );
     final related = _quality(entry) != null;
     final sites = savedSites(entry).take(3).join('\n'); // NON-NLS
     final embedded = related && _embeddedIn != null;
-    // Never for a login of another website, because this one could be an
-    // imitation. The question about an embedded page has to come every time.
-    final canRemember =
-        !embedded &&
-        _matcher.canRemember(entry) &&
-        widget.demo.canSave(entry.file);
+    final writable = widget.demo.canSave(entry.file);
+    final canRemember = !embedded && _matcher.canRemember(entry) && writable;
     final remember = canRemember && _remember;
+    final link = related || _request.code
+        ? null
+        : WebsiteLink.review(entry, _request.origin);
+    if (_review case final review?) {
+      return _reviewLink(loc, review, name, writable && review.current);
+    }
     return [
       if (embedded) ...[
         // Somebody else can run the host of an embedded page, such as a help
@@ -217,6 +221,13 @@ class _ChooserState extends State<Chooser> {
           loc.chromeSavedFor: sites.isEmpty ? loc.chromeNoWebsite : sites,
           loc.chromeThisWebsite: siteLabel(_request.origin) ?? _request.origin,
         }),
+        if (link != null && _request.top != null) ...[
+          const SizedBox(height: 12),
+          Hint(loc.browserLinkEmbedded),
+        ] else if (link != null && _request.canLink && !writable) ...[
+          const SizedBox(height: 12),
+          Hint(loc.browserLinkUnavailable),
+        ],
       ],
       if (canRemember) ...[
         const SizedBox(height: 8),
@@ -231,6 +242,13 @@ class _ChooserState extends State<Chooser> {
       const SizedBox(height: 16),
       _Buttons(
         onBack: _back,
+        secondary: link != null && _request.canLink && writable
+            ? OutlinedButton.icon(
+                onPressed: () => setState(() => _review = link),
+                icon: const Icon(AppIcons.link),
+                label: Text(loc.browserLinkWebsite),
+              )
+            : null,
         main: FilledButton(
           key: smokeKey('once'), // NON-NLS
           onPressed: () => setState(
@@ -239,6 +257,75 @@ class _ChooserState extends State<Chooser> {
                 : _request.chooseElsewhere(entry, remember: remember),
           ),
           child: Text(remember ? loc.chromeFillRemember : loc.chromeOnce),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _reviewLink(
+    AppLocalizations loc,
+    WebsiteLink link,
+    String name,
+    bool ready,
+  ) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final demo = widget.demo;
+    final db = demo.databases.entries.firstWhere(
+      (db) => identical(db.value, link.entry.file),
+    );
+    final title = OpenPasskeys.clean(link.entry.shownTitle);
+    return [
+      Text(
+        loc.browserLinkReview(title.isEmpty ? name : title),
+        style: theme.textTheme.titleLarge,
+      ),
+      const SizedBox(height: 4),
+      Hint(
+        [
+          if (title.isNotEmpty) ...[name],
+          demo.label(db.key),
+        ].join(' · '), // NON-NLS
+      ),
+      const SizedBox(height: 16),
+      CompareAddresses({
+        loc.browserLinkKeep: link.saved,
+        loc.browserLinkAdd: link.origin,
+      }),
+      const SizedBox(height: 16),
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: colors.warningContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(AppIcons.warning, size: 20, color: colors.warning),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                loc.browserLinkWarning,
+                style: TextStyle(color: colors.warning),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      Text(loc.browserLinkEffect),
+      const SizedBox(height: 16),
+      Hint(ready ? loc.browserLinkVerify : loc.browserLinkUnavailable),
+      const SizedBox(height: 16),
+      _Buttons(
+        onBack: () => setState(() => _review = null),
+        main: FilledButton.icon(
+          onPressed: ready
+              ? () => setState(() => _request.chooseAndLink(link))
+              : null,
+          icon: const Icon(AppIcons.link),
+          label: Text(loc.browserLinkFill),
         ),
       ),
     ];
@@ -770,29 +857,45 @@ class _Buttons extends StatelessWidget {
   const _Buttons({
     required this.onBack,
     required this.main,
+    this.secondary,
     this.canGoBack = true,
   });
 
   final VoidCallback? onBack;
   final Widget main;
+  final Widget? secondary;
   final bool canGoBack;
 
   @override
-  Widget build(BuildContext context) => OverflowBar(
-    alignment: MainAxisAlignment.end,
-    overflowAlignment: OverflowBarAlignment.end,
-    spacing: 8,
-    overflowSpacing: 8,
-    children: [
-      if (canGoBack) ...[
-        TextButton(
-          onPressed: onBack,
-          child: Text(AppLocalizations.of(context).chromeBackToLogins),
-        ),
+  Widget build(BuildContext context) {
+    final actions = OverflowBar(
+      alignment: MainAxisAlignment.end,
+      overflowAlignment: OverflowBarAlignment.end,
+      spacing: 8,
+      overflowSpacing: 8,
+      children: [
+        if (canGoBack) ...[
+          TextButton(
+            onPressed: onBack,
+            child: Text(AppLocalizations.of(context).chromeBackToLogins),
+          ),
+        ],
+        main,
       ],
-      main,
-    ],
-  );
+    );
+    if (secondary case final button?) {
+      return Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          button,
+          IntrinsicWidth(child: actions),
+        ],
+      );
+    }
+    return actions;
+  }
 }
 
 /// What to show about a login that is saved already.

@@ -423,6 +423,56 @@ class _NewEntry {
   final String? parentData;
 }
 
+/// An unrelated website shown alongside the saved one in the desktop chooser.
+/// Only the separate review and a fresh device check may authorize this edit.
+class WebsiteLink {
+  WebsiteLink._(this.entry, this.saved, this.origin)
+    : _modified = entry.times.lastModificationTime.get(),
+      _body = entry.file.body;
+
+  final KdbxEntry entry;
+  final String saved;
+  final String origin;
+  final DateTime? _modified;
+  final KdbxBody _body;
+
+  static WebsiteLink? review(KdbxEntry entry, String origin) {
+    final matcher = HumanAutofillMatcher(frameOrigin: origin);
+    final saved = matcher.savedOriginForLink(entry, origin);
+    return saved == null ? null : WebsiteLink._(entry, saved, origin);
+  }
+
+  bool get current =>
+      identical(_body, entry.file.body) &&
+      entry.times.lastModificationTime.get() == _modified &&
+      review(entry, origin)?.saved == saved;
+
+  /// Never retry on a newer vault. Undo must only remove the very field
+  /// written here, never a link another device happened to add too.
+  Future<UndoWebsiteLink?> save(KdbxBloc bloc) async {
+    if (!current || !bloc._canLink(entry, origin)) {
+      return null;
+    }
+    final key = KdbxBloc._extraUrlKey(entry);
+    final value = PlainValue(origin);
+    if (await bloc._saveAutofillField(entry, key, value) !=
+        _AutofillSave.saved) {
+      return null;
+    }
+    return () async {
+      if (!identical(_body, entry.file.body) ||
+          !bloc._canEditForAutofill(entry) ||
+          !identical(entry.getString(key), value)) {
+        return false;
+      }
+      return await bloc._saveAutofillField(entry, key, null) ==
+          _AutofillSave.saved;
+    };
+  }
+}
+
+typedef UndoWebsiteLink = Future<bool> Function();
+
 /// How a save for the browser extension or another app ended. After a
 /// [conflict], storage has a version of the file which is not loaded yet.
 enum _AutofillSave { saved, conflict, failed }
@@ -4275,6 +4325,15 @@ class KdbxBloc {
   }
 
   @NonNls
+  static KdbxKey _extraUrlKey(KdbxEntry entry) {
+    var index = 1;
+    var key = KdbxKey('KP2A_URL');
+    while (entry.getString(key) != null) {
+      key = KdbxKey('KP2A_URL_${index++}');
+    }
+    return key;
+  }
+
   Future<_AutofillSave> _addAutofillUrl(
     KdbxEntry entry,
     String url, {
@@ -4284,15 +4343,7 @@ class KdbxBloc {
       // The version which was just loaded already has it.
       return _AutofillSave.saved;
     }
-    var index = 1;
-    var key = KdbxKey('KP2A_URL');
-    if (asMain) {
-      key = KdbxKeyCommon.URL;
-    } else {
-      while (entry.getString(key) != null) {
-        key = KdbxKey('KP2A_URL_${index++}');
-      }
-    }
+    final key = asMain ? KdbxKeyCommon.URL : _extraUrlKey(entry);
     return _saveAutofillField(entry, key, PlainValue(url));
   }
 
