@@ -1289,6 +1289,35 @@ class AppLocalizationsFr extends AppLocalizations {
   String get iosAutofillWindowChooseLogin => 'Choose a login';
 
   @override
+  String get iosAutofillWindowChooseEntry => 'Choose an entry';
+
+  @override
+  String get iosAutofillWindowSearch => 'Search';
+
+  @override
+  String get iosAutofillWindowNothingFound => 'Nothing found.';
+
+  @override
+  String get iosAutofillWindowNothingToInsert =>
+      'Your vaults have nothing to fill yet.';
+
+  @override
+  String get iosAutofillWindowInsertFrom => 'Fill from';
+
+  @override
+  String get iosAutofillWindowUserName => 'User name';
+
+  @override
+  String get iosAutofillWindowPassword => 'Password';
+
+  @override
+  String get iosAutofillWindowCode => 'One-time code (TOTP)';
+
+  @override
+  String get iosAutofillWindowInsertHint =>
+      'iOS doesn’t tell AuthPass which website or app this is for. Check that it’s the right one.';
+
+  @override
   String get iosAutofillWindowPasskeys => 'Passkeys';
 
   @override
@@ -1329,6 +1358,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get iosAutofillWindowFaceIdCodeReason =>
       'Unlock AuthPass to fill a one-time code (TOTP)';
+
+  @override
+  String get iosAutofillWindowFaceIdInsertReason =>
+      'Unlock AuthPass to choose what to fill';
 
   @override
   String get iosAutofillWindowNoVaults =>

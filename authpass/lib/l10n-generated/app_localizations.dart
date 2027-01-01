@@ -2188,6 +2188,60 @@ abstract class AppLocalizations {
   /// **'Choose a login'**
   String get iosAutofillWindowChooseLogin;
 
+  /// iOS AutoFill window, shown over Safari and other apps. Title above all entries, after the user chose AuthPass in the menu of any text field. Next, they choose whether to fill the user name, the password or the one-time code.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose an entry'**
+  String get iosAutofillWindowChooseEntry;
+
+  /// iOS AutoFill window, shown over Safari and other apps. In the empty search field above all entries.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get iosAutofillWindowSearch;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Instead of the entries if a search finds none.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing found.'**
+  String get iosAutofillWindowNothingFound;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Instead of the entries if none has a user name, a password or a one-time code.
+  ///
+  /// In en, this message translates to:
+  /// **'Your vaults have nothing to fill yet.'**
+  String get iosAutofillWindowNothingToInsert;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Above the title of the chosen entry, which is on a line of its own. Its user name, password and one-time code to choose from are below.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill from'**
+  String get iosAutofillWindowInsertFrom;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Fills the user name of the chosen entry. The user name itself is below, if it isn't protected.
+  ///
+  /// In en, this message translates to:
+  /// **'User name'**
+  String get iosAutofillWindowUserName;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Fills the password of the chosen entry.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get iosAutofillWindowPassword;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Fills the current one-time code of the chosen entry.
+  ///
+  /// In en, this message translates to:
+  /// **'One-time code (TOTP)'**
+  String get iosAutofillWindowCode;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Below the user name, password and one-time code to choose from. Warns about fake websites, as AuthPass can't compare the address here.
+  ///
+  /// In en, this message translates to:
+  /// **'iOS doesn’t tell AuthPass which website or app this is for. Check that it’s the right one.'**
+  String get iosAutofillWindowInsertHint;
+
   /// iOS AutoFill window, shown over Safari and other apps. Title above the passkeys to choose from.
   ///
   /// In en, this message translates to:
@@ -2253,6 +2307,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Unlock AuthPass to fill a one-time code (TOTP)'**
   String get iosAutofillWindowFaceIdCodeReason;
+
+  /// iOS AutoFill window, shown over Safari and other apps. Shown by iOS while it asks for Face ID or Touch ID.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock AuthPass to choose what to fill'**
+  String get iosAutofillWindowFaceIdInsertReason;
 
   /// iOS AutoFill window, shown over Safari and other apps. Shown instead of the logins if AutoFill is off for every vault.
   ///

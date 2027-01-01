@@ -36,6 +36,9 @@
 				<true/>
 				<key>ProvidesPasswords</key>
 				<true/>
+				<!-- "AutoFill" in the menu of any text field, from iOS 18. -->
+				<key>ProvidesTextToInsert</key>
+				<true/>
 				<!-- Adds an entry point in Settings > AutoFill & Passwords, so
 				     the spike can be triggered without hunting for a login
 				     form. Phase 2 replaces this with the real per-database

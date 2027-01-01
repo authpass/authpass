@@ -241,6 +241,103 @@ extension UINavigationController {
   }
 }
 
+/// A list below an `AutofillHeader`.
+class AutofillList: UITableViewController {
+  enum Row {
+    /// Something to tap, which leads on.
+    case choice(String, detail: String?, symbol: String)
+    /// Instead of the list.
+    case message(String)
+    /// The one thing to do about the message.
+    case button(String)
+  }
+
+  init() {
+    super.init(style: .insetGrouped)
+  }
+
+  required init?(coder: NSCoder) {
+    fatalError("init(coder:) is not used")
+  }
+
+  override func viewDidLoad() {
+    super.viewDidLoad()
+    tableView.register(UITableViewCell.self, forCellReuseIdentifier: "row")
+    tableView.backgroundColor = AutofillColors.surface
+    tableView.cellLayoutMarginsFollowReadableWidth = true
+  }
+
+  /// A table does not do this for its header.
+  override func viewDidLayoutSubviews() {
+    super.viewDidLayoutSubviews()
+    guard let header = tableView.tableHeaderView else { return }
+    let height = header.systemLayoutSizeFitting(
+      CGSize(width: tableView.bounds.width, height: 0),
+      withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel
+    ).height
+    if header.frame.height != height || header.frame.width != tableView.bounds.width {
+      header.frame.size = CGSize(width: tableView.bounds.width, height: height)
+      tableView.tableHeaderView = header
+    }
+  }
+
+  func cell(_ row: Row, at indexPath: IndexPath) -> UITableViewCell {
+    let cell = tableView.dequeueReusableCell(withIdentifier: "row", for: indexPath)
+    var content = UIListContentConfiguration.subtitleCell()
+    var background = UIBackgroundConfiguration.listGroupedCell()
+    background.backgroundColor = AutofillColors.surfaceContainer
+    content.textProperties.font = .autofill(.body)
+    content.textProperties.color = AutofillColors.onSurface
+    content.secondaryTextProperties.font = .autofill(.footnote)
+    content.secondaryTextProperties.color = AutofillColors.onSurfaceVariant
+    content.textToSecondaryTextVerticalPadding = 2
+    cell.selectionStyle = .default
+    cell.accessoryView = nil
+    cell.accessibilityTraits = .button
+    switch row {
+    case .choice(let text, let detail, let symbol):
+      content.text = text
+      content.secondaryText = detail
+      content.image = UIImage(systemName: symbol)
+      content.imageProperties.tintColor = AutofillColors.primary
+      content.imageProperties.reservedLayoutSize.width = 28
+      cell.accessoryView = Self.arrow()
+    case .message(let text):
+      content.text = text
+      cell.selectionStyle = .none
+      cell.accessibilityTraits = .staticText
+    case .button(let text):
+      content.text = text
+      content.textProperties.font = .autofill(.body, .bold)
+      content.textProperties.color = AutofillColors.onPrimary
+      content.textProperties.alignment = .center
+      background.backgroundColor = AutofillColors.primary
+    }
+    cell.contentConfiguration = content
+    cell.backgroundConfiguration = background
+    return cell
+  }
+
+  /// A text above or below the rows.
+  static func small(_ text: String, weight: UIFont.Weight = .regular) -> UIView {
+    var content = UIListContentConfiguration.cell()
+    content.text = text
+    content.textProperties.font = .autofill(.footnote, weight)
+    content.textProperties.color = AutofillColors.onSurfaceVariant
+    content.directionalLayoutMargins.leading = 4
+    let view = UITableViewHeaderFooterView()
+    view.contentConfiguration = content
+    return view
+  }
+
+  private static func arrow() -> UIView {
+    let arrow = UIImageView(image: UIImage(systemName: "chevron.forward"))
+    arrow.preferredSymbolConfiguration = .init(textStyle: .footnote)
+    arrow.tintColor = AutofillColors.onSurfaceVariant
+    return arrow
+  }
+}
+
 /// A screen with an `AutofillHeader`, and everything to tap at the bottom, near
 /// the thumb. Scrolls if it needs more space.
 class AutofillPage: UIViewController {
