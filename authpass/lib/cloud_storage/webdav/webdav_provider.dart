@@ -120,7 +120,7 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
   ) async {
     final client = await requireAuthenticatedClient();
     final uri = _uriForEntity(client, saveAs.parent).resolve(saveAs.fileName);
-    _logger.finer('Saving to $uri');
+    _logger.finer('Creating a file.');
     final request = Request(METHOD_PUT, uri);
     request.headers[HttpHeaders.ifNoneMatchHeader] = Nls.STAR;
     request.bodyBytes = bytes;
@@ -131,9 +131,7 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
         await _refetchEtagFromHead(uri);
     final newMetadata = WebDavFileMetadata(etag: etag);
     _logger.finer(
-      'Successfully created entity. '
-      'new metadata: ${newMetadata.toJson()} - '
-      'http headers: ${response.headers}',
+      'Successfully created entity. new metadata: ${newMetadata.toJson()}',
     );
     return toFileSource(
       _toCloudStorageEntity(
@@ -272,9 +270,6 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
   ) {
     href = href.replaceFirst(_removeTrailingSlash, Nls.BLANK);
     final hrefUri = Uri.parse(href);
-    _logger.fine(
-      'Cloud entity to href: $href (pathSegments: ${hrefUri.pathSegments})',
-    );
     final basePath = path.joinAll(
       Uri.parse(client.credentials.baseUrl).pathSegments,
     );
@@ -312,9 +307,8 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
       throw _signInRequired();
     }
     if (response.statusCode == HttpStatus.notFound) {
-      throw LoadFileNotFoundException(
-        'File was not found on webdav server. $uri',
-      );
+      // Without the address, as somebody can post this error in the forum.
+      throw LoadFileNotFoundException('File was not found on webdav server.');
     }
     if (isServerErrorStatus(response.statusCode)) {
       throw StorageServerException(response.statusCode);
@@ -409,9 +403,6 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
     final etag =
         response.headers[HttpHeaders.etagHeader] ??
         await _refetchEtagFromHead(uri);
-    _logger.finest(
-      'successfully written file. response headers: ${response.headers}',
-    );
     final newMetadata = WebDavFileMetadata(etag: etag);
     _logger.finer(
       'Successfully saved entity. new metadata: ${newMetadata.toJson()}',
@@ -429,22 +420,17 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
       if (response.statusCode == HttpStatus.preconditionFailed) {
         throw StorageException.conflict('Precondition failed.');
       }
-      final body = utf8.decode(await response.stream.toBytes());
-      //      final contentType = ContentType.parse(response.headers[HttpHeaders.contentTypeHeader]);
-      //      if (contentType.subType == 'xml') {
-      //        final xmlBody = xml.parse(body);
-      //        if (xmlBody.rootElement.name.local == 'error') {
-      //
-      //        }
-      //      }
+      // So that the connection can be used again.
+      await response.stream.drain<void>();
       _logger.severe(
         'Error during call to webdav endpoint. '
-        '${response.request?.method} '
-        '${response.statusCode} ${response.reasonPhrase}',
+        '${response.request?.method} ${response.statusCode}',
       );
+      // Never with the answer of the server, also not its text for the status.
+      // It can have addresses and cookies, and somebody can post this error in
+      // the forum.
       throw StorageException.unknown(
-        'Error during request. (${response.statusCode} ${response.reasonPhrase})',
-        errorBody: [response.headers.toString(), body].join('\n'),
+        'Error during request. (${response.statusCode})',
       );
     }
   }

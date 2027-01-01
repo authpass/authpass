@@ -118,6 +118,7 @@ Future<void> offerDuplicateUuidRepair(
         context,
         loc.duplicateEntriesDialogTitle,
         loc.duplicateEntriesRepairFailedMessage,
+        error: null,
         routeAppend: 'duplicateUuidsNothingRepaired',
       );
       return;
@@ -144,6 +145,7 @@ Future<void> offerDuplicateUuidRepair(
       context,
       loc.duplicateEntriesDialogTitle,
       loc.duplicateEntriesRepairNotSavedMessage,
+      error: error.error,
       routeAppend: 'duplicateUuidsRepairNotSaved',
     );
   } catch (error, trace) {
@@ -159,6 +161,7 @@ Future<void> offerDuplicateUuidRepair(
       context,
       loc.duplicateEntriesDialogTitle,
       loc.duplicateEntriesRepairFailedMessage,
+      error: error,
       routeAppend: 'duplicateUuidsRepair',
     );
   }

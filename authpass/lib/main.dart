@@ -157,6 +157,9 @@ Future<void> startApp(Env env) async {
         context,
         error.title,
         error.message,
+        error: error.error as Object?,
+        // The title has what the progress says, which can name a file.
+        reportTitle: AppLocalizations.of(context).genericErrorDialogTitle,
       );
     });
   };
@@ -185,7 +188,7 @@ Future<void> startApp(Env env) async {
       } catch (e, stackTrace) {
         _logger.fine('Error while localizing error message', e, stackTrace);
       }
-      DialogUtils.showErrorDialog(context, null, message);
+      DialogUtils.showErrorDialog(context, null, message, error: error);
     });
     return true;
   };

@@ -19,6 +19,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
+import 'package:authpass/cloud_storage/unknown_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -331,6 +332,10 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
               (file) => file.openedFile.uuid == recent.uuid,
             )) {
           final source = recent.toFileSource(context.read<CloudStorageBloc>());
+          if (source is FileSourceCloudStorage && source.isStorageUnknown) {
+            // No password opens it. A tap in the list tells why.
+            return;
+          }
           // Leave the chooser underneath for Back and switching files.
           unawaited(
             Navigator.of(context).push(CredentialsScreen.route(source)),
@@ -539,6 +544,18 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
       if (!mounted) {
         return;
       }
+      if (error is UnknownStorageException) {
+        // Nothing is loading any more behind it.
+        unawaited(
+          DialogUtils.showSimpleAlertDialog(
+            context,
+            loc.unknownStorageTitle,
+            loc.unknownStorageText(source.displayName),
+            routeAppend: 'unknownStorage',
+          ),
+        );
+        return;
+      }
       if (error is StorageOtherAccountException) {
         return await _openFromOtherAccount(error.source);
       }
@@ -564,6 +581,7 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
           context,
           loc.errorLoadFileFromSourceTitle,
           loc.errorLoadFileFromSourceBody(source.displayPath, error),
+          error: error,
         ),
       );
       rethrow;
@@ -783,6 +801,7 @@ class _RecentVaultTile extends StatelessWidget {
           context,
           loc.errorLoadFileFromSourceTitle,
           loc.errorLoadFileFromSourceBody(source.displayPath, error),
+          error: error,
         );
       }
     }
@@ -1385,16 +1404,21 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           return;
         }
         _logger.fine('File already open.', e, stackTrace);
-        await _handleOpenError(
-          analytics: analytics,
-          result: TryUnlockResult.alreadyOpen,
-          errorTitle: loc.errorOpenFileAlreadyOpenTitle,
-          errorBody: loc.errorOpenFileAlreadyOpenBody(
+        analytics.trackTiming(
+          'tryUnlockFile',
+          stopWatch.elapsedMilliseconds,
+        );
+        analytics.events.trackTryUnlock(action: TryUnlockResult.alreadyOpen);
+        // Nothing went wrong, so there is nothing to report.
+        await DialogUtils.showSimpleAlertDialog(
+          context,
+          loc.errorOpenFileAlreadyOpenTitle,
+          loc.errorOpenFileAlreadyOpenBody(
             e.newFile.body.meta.databaseName.get()!,
             e.openFileSource.displayPath,
             e.newFileSource.displayPath,
           ),
-          stopWatch: stopWatch,
+          routeAppend: 'error/errorOpenFile',
         );
       } on InterruptedSaveException catch (e, stackTrace) {
         if (!mounted || attempt != _attempt) {
@@ -1410,6 +1434,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
             errorBody: loc.interruptedSaveOpenApp(
               widget.kdbxFilePath.displayName,
             ),
+            error: e,
             stopWatch: stopWatch,
           );
           return;
@@ -1436,6 +1461,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           errorBody: loc.errorOpenFileInvalidFileStructureBody(
             widget.kdbxFilePath.displayName,
           ),
+          error: e,
           stopWatch: stopWatch,
         );
       } on StorageUnreachableException catch (e) {
@@ -1472,6 +1498,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           errorBody: e is NotEnoughMemoryException
               ? loc.errorUnlockFileMemory(loc.vaultProtection)
               : loc.errorUnlockFileBody(e),
+          error: e,
           stopWatch: stopWatch,
         );
       } finally {
@@ -1532,6 +1559,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     required TryUnlockResult result,
     required String errorTitle,
     required String errorBody,
+    required Object error,
     required Stopwatch stopWatch,
   }) async {
     analytics.trackTiming(
@@ -1543,6 +1571,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
       context,
       errorTitle,
       errorBody,
+      error: error,
       routeAppend: 'errorOpenFile',
     );
   }

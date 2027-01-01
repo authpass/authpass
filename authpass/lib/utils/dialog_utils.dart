@@ -16,6 +16,7 @@ import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/logging_utils.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:authpass/utils/public_error.dart';
 import 'package:authpass/utils/secret_clipboard.dart';
 import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:flutter/services.dart';
@@ -114,12 +115,16 @@ class DialogUtils {
     }
   }
 
-  static Future<void> showAutofillRevocationError(BuildContext context) async {
+  static Future<void> showAutofillRevocationError(
+    BuildContext context,
+    Object error,
+  ) async {
     final loc = AppLocalizations.of(context);
     await showErrorDialog(
       context,
       loc.genericErrorDialogTitle,
       loc.genericErrorDialogBody(loc.databaseAutofill),
+      error: error,
     );
   }
 
@@ -173,6 +178,7 @@ class DialogUtils {
         NotEnoughMemoryException() => loc.errorWhileSavingMemory,
         _ => loc.errorWhileSavingBody(error),
       },
+      error: error,
     );
     return false;
   }
@@ -247,10 +253,16 @@ class DialogUtils {
     return cloud.tokenStatus == TokenStatus.confirmed;
   }
 
+  /// Shows an error, and offers to report it. [title] and [content] can name a
+  /// vault or a server. The report for the forum has neither of them, but the
+  /// [reportTitle] and what [describeForEverybody] says about the [error].
+  /// Without a [reportTitle], [title] has to be a fixed text.
   static Future<dynamic> showErrorDialog(
     BuildContext context,
     String? title,
     String? content, {
+    required Object? error,
+    String? reportTitle,
     @NonNls String? routeAppend,
   }) async {
     if (_errorDialogShown) {
@@ -286,23 +298,19 @@ class DialogUtils {
                 action: 'reportToForum',
               );
               final env = context.read<Env>();
-              final forumUrl = env.forumUrlNewTopic(
-                title: nonNls('Error Dialog: ${title ?? content}'),
-                // The forum holds back the first post of somebody who typed
-                // nothing, so ask for an answer.
-                body: nonNls(
-                  '${loc.forumReportQuestion}\n\n\n\n'
-                  'title:$title\n'
-                  'content: $content\n'
+              final forumUrl = errorReportUrl(
+                env,
+                loc,
+                title: reportTitle ?? title,
+                error: error,
+                system: nonNls(
                   'OS: ${AuthPassPlatform.operatingSystem} '
                   '${AuthPassPlatform.operatingSystemVersion}\n'
                   'App Info: ${(await env.getAppInfo()).longString}\n'
                   'Device: ${await LoggingUtils.getDebugDeviceInfo()}',
                 ),
-                category: 11,
-                tags: [nonNls('fromapp')],
               );
-              _logger.finer('Opening forum url (${forumUrl.length}) $forumUrl');
+              _logger.finer('Opening the forum (${forumUrl.length}).');
               await DialogUtils.openUrl(forumUrl);
             },
             child: Text(loc.dialogReportErrorForum),
@@ -312,6 +320,34 @@ class DialogUtils {
     } finally {
       _errorDialogShown = false;
     }
+  }
+
+  /// Starts a post in the forum about an [error]. Everybody can read it, and
+  /// the browser gets it even if nobody sends it in the end.
+  @visibleForTesting
+  static String errorReportUrl(
+    Env env,
+    AppLocalizations loc, {
+    required String? title,
+    required Object? error,
+    required String system,
+  }) {
+    final description = nonNls(
+      error == null ? 'none' : describeForEverybody(error),
+    );
+    return env.forumUrlNewTopic(
+      title: nonNls('Error Dialog: ${title ?? error?.runtimeType}'),
+      // The forum holds back the first post of somebody who typed nothing, so
+      // ask for an answer.
+      body: nonNls(
+        '${loc.forumReportQuestion}\n\n\n\n'
+        'title: $title\n'
+        'error: $description\n'
+        '$system',
+      ),
+      category: 11,
+      tags: [nonNls('fromapp')],
+    );
   }
 
   static Future<bool> openUrl(@NonNls String url) async {
@@ -434,6 +470,7 @@ extension BuildContextError on BuildContext {
         this,
         loc.genericErrorDialogTitle,
         loc.genericErrorDialogBody(error),
+        error: error,
       );
       rethrow;
     }

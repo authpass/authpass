@@ -1,11 +1,15 @@
 import 'dart:async';
 
 import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui.dart';
+import 'package:authpass/cloud_storage/webdav/webdav_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:flutter_async_utils/flutter_async_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -47,6 +51,17 @@ class _FakeProvider extends Fake implements CloudStorageProvider {
     signIns++;
     return signIn.future;
   }
+}
+
+class _FakeWebDav extends _FakeProvider implements WebDavProvider {}
+
+class _OfflineProvider extends _FakeProvider {
+  @override
+  bool get supportSearch => false;
+
+  @override
+  Future<SearchResponse> list({CloudStorageEntity? parent}) async =>
+      throw http.ClientException('Failed host lookup');
 }
 
 /// Deletes the sign-in only when [works], like a store which can be locked.
@@ -111,6 +126,113 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(login, findsOneWidget);
     expect(signOut, findsNothing);
+  });
+
+  group('if signing in fails', () {
+    final loc = AppLocalizationsEn();
+    final address = Uri.parse('https://cloud.example/dav/');
+
+    Future<void> failWith(
+      WidgetTester tester,
+      Object error, {
+      required String text,
+      required bool canReport,
+      _FakeProvider? provider,
+    }) async {
+      final failing = (provider ?? _FakeProvider())..isAuthenticated = false;
+      await tester.pumpWidget(
+        Provider<Analytics>.value(
+          value: MockAnalytics() as Analytics,
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: CloudStorageSelector(
+              provider: failing,
+              browserConfig: CloudStorageOpenConfig(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Login to ${failing.displayName}'));
+      await tester.pump();
+      failing.signIn.completeError(error);
+      await tester.pumpAndSettle();
+      expect(find.textContaining(text), findsOneWidget);
+      expect(
+        find.text(loc.dialogReportErrorForum),
+        canReport ? findsOneWidget : findsNothing,
+      );
+      // AuthPass only shows one at a time.
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+    }
+
+    testWidgets('a missing connection is nothing to report', (tester) async {
+      await failWith(
+        tester,
+        http.ClientException("Failed host lookup: 'cloud.example'", address),
+        text: loc.noConnectionText('Test Drive'),
+        canReport: false,
+      );
+    });
+
+    testWidgets('the address of an own server can be wrong', (tester) async {
+      await failWith(
+        tester,
+        http.ClientException("Failed host lookup: 'cloud.example'", address),
+        text: loc.noConnectionAddress,
+        canReport: false,
+        provider: _FakeWebDav(),
+      );
+    });
+
+    testWidgets('any other error can be reported', (tester) async {
+      await failWith(
+        tester,
+        http.ClientException('Redirect loop detected', address),
+        text: 'Redirect loop detected',
+        canReport: true,
+      );
+    });
+  });
+
+  testWidgets('the list of files says that there is no connection', (
+    tester,
+  ) async {
+    final shown = <Object?>[];
+    final before = FutureTaskStateMixin.defaultShowErrorDialog;
+    FutureTaskStateMixin.defaultShowErrorDialog = (error) =>
+        shown.add(error.error);
+    addTearDown(() => FutureTaskStateMixin.defaultShowErrorDialog = before);
+    // Nobody catches the error of a task, so the app gets it a second time. It
+    // shows the same message for both, but only once.
+    await runZonedGuarded(() async {
+      await tester.pumpWidget(
+        Provider<Analytics>.value(
+          value: MockAnalytics() as Analytics,
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: CloudStorageSelector(
+              provider: _OfflineProvider(),
+              browserConfig: CloudStorageOpenConfig(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }, (error, _) => shown.add(error));
+    expect(shown, isNotEmpty);
+    expect(
+      shown,
+      everyElement(
+        isA<StorageUnreachableException>().having(
+          (e) => e.storageName,
+          'storageName',
+          'Test Drive',
+        ),
+      ),
+    );
   });
 
   testWidgets('offers one new sign-in when the old one is not accepted', (

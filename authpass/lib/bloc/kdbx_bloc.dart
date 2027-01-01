@@ -359,8 +359,12 @@ class QuickUnlockStorage {
         if (file == null || (_autofillOnly && !file.autofillEnabledOrDefault)) {
           return null;
         }
+        final source = file.toFileSource(cloudStorageBloc);
+        if (source is FileSourceCloudStorage && source.isStorageUnknown) {
+          return null;
+        }
         return MapEntry(
-          file.toFileSource(cloudStorageBloc),
+          source,
           HashCredentials(base64.decode(entry.value as String)),
         );
       }).whereNotNull(),

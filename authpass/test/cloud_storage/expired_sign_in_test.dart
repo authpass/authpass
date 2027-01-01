@@ -12,6 +12,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:logging/logging.dart';
 import 'package:oauth2/oauth2.dart' as oauth2;
 
 import '../util/memory_cloud_helper.dart';
@@ -157,6 +158,89 @@ void main() {
       });
     });
   }
+
+  test('errors of WebDAV can be posted in the forum', () async {
+    final provider = storages['WebDAV']!();
+    final log = <String>[];
+    final level = Logger.root.level;
+    Logger.root.level = Level.ALL;
+    final subscription = Logger.root.onRecord.listen(
+      (record) => log.add('${record.message} ${record.error}'),
+    );
+    addTearDown(() {
+      Logger.root.level = level;
+      return subscription.cancel();
+    });
+    final file = CloudStorageEntity.fromSimpleFileInfo(const {
+      'id': '/dav/family.kdbx',
+      'name': 'family.kdbx',
+    });
+    for (final status in [404, 409]) {
+      answer = (_) => http.Response(
+        'https://webdav.example/dav/family.kdbx failed',
+        status,
+        reasonPhrase: 'synthetic reason',
+        headers: {
+          'location': 'https://webdav.example/login',
+          'set-cookie': 'session=synthetic',
+        },
+      );
+      final errors = [
+        await errorOf(() => provider.loadEntity(file)),
+        await errorOf(
+          () => provider.saveEntity(file, Uint8List(3), {'etag': 'one'}),
+        ),
+        await errorOf(
+          () => provider.createEntity(
+            CloudStorageSelectorSaveResult(null, 'family.kdbx'),
+            Uint8List(3),
+          ),
+        ),
+        await errorOf(provider.list),
+      ];
+      for (final text in [...errors.map((error) => '$error'), ...log]) {
+        expect(text, isNot(contains('webdav.example')));
+        expect(text, isNot(contains('family')));
+        expect(text, isNot(contains('synthetic')));
+      }
+      // The status is what helps to find the problem.
+      expect('${errors[1]}', contains('$status'));
+    }
+    expect(log, isNotEmpty);
+  });
+
+  test('errors of Dropbox only have its codes', () async {
+    final provider = storages['Dropbox']!();
+    final file = CloudStorageEntity.fromSimpleFileInfo(const {
+      'id': 'id:1',
+      'name': 'family.kdbx',
+    });
+    for (final (summary, expected) in [
+      ('path/conflict/file/..', 'path/conflict/file/..'),
+      ('No space for family.kdbx', 'Error during request.'),
+      (null, 'Error during request.'),
+    ]) {
+      for (final status in [400, 409]) {
+        answer = (_) => http.Response(
+          json.encode({'error_summary': ?summary, 'user': 'family'}),
+          status,
+          headers: {'content-type': 'application/json'},
+        );
+        final errors = [
+          await errorOf(
+            () => provider.saveEntity(file, Uint8List(3), {'rev': '1'}),
+          ),
+          if (summary != null) ...[
+            await errorOf(() => provider.loadEntity(file)),
+          ],
+        ];
+        for (final error in errors) {
+          expect('$error', contains(expected));
+          expect('$error', isNot(contains('family')));
+        }
+      }
+    }
+  });
 
   group('if the token of Dropbox has to be renewed', () {
     late CloudStorageProvider provider;
