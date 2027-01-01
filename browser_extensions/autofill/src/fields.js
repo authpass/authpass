@@ -80,8 +80,8 @@ function clues(field) {
   const flat = text.replace(/[^a-z0-9]/g, '');
   const passcode = flat.includes('passcode');
   // "ccv" and "cc" need a start of a word, because "acc_verification_code" is for a code.
-  // Split CVCVerificationCode for the card check without accepting new OTP hints.
-  const cardText = words.replace(/([A-Z])([A-Z][a-z])/g, '$1 $2').toLowerCase();
+  // Splitting CVCVerificationCode helps, but splitting CVVsecurityCode hides CVV.
+  const cardText = text + ' ' + words.replace(/([A-Z])([A-Z][a-z])/g, '$1 $2').toLowerCase();
   const card = /cvv|(?:^|[^a-z])(?:cvc|csc|ccv|cvn)\d*(?:[^a-z]|$)/.test(cardText) ||
     /(?:^|[^a-z])cc[^a-z]*(?:security|verification)/.test(cardText) ||
     /cardnumber|creditcard|cardverification|cardsecurity/.test(flat) ||

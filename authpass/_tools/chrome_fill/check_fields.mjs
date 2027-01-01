@@ -105,7 +105,8 @@ const pages = [
   ['unmarked authenticator code', '/code', "form.innerHTML = '<input name=authenticatorCode>'", 'code'],
   ...['cardSecurityCode', 'CVVSecurityCode', 'cvv2_verification_code', 'ccv_security_code', 'cvn_verification_code',
     'cc_security_code', 'ccVerificationCode', 'CVCVerificationCode', 'CVNSecurityCode', 'CCVSecurityCode',
-    'CSCSecurityCode', 'CCVerificationCode', 'billingCVCVerificationCode'].map(name =>
+    'CSCSecurityCode', 'CCVerificationCode', 'billingCVCVerificationCode',
+    'CVVsecurityCode', 'CVVverificationCode', 'CCsecurityCode', 'CCverificationCode'].map(name =>
     ['unmarked security code on card: ' + name, '/code', `form.innerHTML = '<input name=${name}>'`, false]),
   ...['acc_verification_code', 'accVerificationCode', 'ACCVerificationCode'].map(name =>
     ['a code for an account: ' + name, '/code', `form.innerHTML = '<input name=${name}>'`, 'code']),
