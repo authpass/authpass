@@ -4289,6 +4289,12 @@ abstract class AppLocalizations {
   /// **'Report Error in Forum/Help'**
   String get dialogReportErrorForum;
 
+  /// First line of the text which is filled in when somebody reports an error in the forum. The user writes the answer below it, before the technical details.
+  ///
+  /// In en, this message translates to:
+  /// **'What were you doing when this happened?'**
+  String get forumReportQuestion;
+
   /// menu action: edit item (e.g. delete a group)
   ///
   /// In en, this message translates to:
