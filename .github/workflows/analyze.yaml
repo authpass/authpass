@@ -59,6 +59,13 @@ jobs:
           ~/deps/flutter/bin/dart format --output=none --set-exit-if-changed lib test
           ~/deps/flutter/bin/dart analyze --fatal-infos
           ~/deps/flutter/bin/dart test
+      - name: Test autofill_module
+        working-directory: autofill_module
+        run: |
+          ~/deps/flutter/bin/flutter pub get --enforce-lockfile
+          # The vault reader test needs a synthetic vault and its transformed key.
+          ~/deps/flutter/bin/dart run tool/generate_test_vault.dart 10 1
+          ~/deps/flutter/bin/flutter test --no-pub --reporter expanded
       - run: |
           cd authpass
           ~/deps/flutter/bin/flutter pub get
