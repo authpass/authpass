@@ -106,10 +106,15 @@ const pages = [
   ...['cardSecurityCode', 'CVVSecurityCode', 'cvv2_verification_code', 'ccv_security_code', 'cvn_verification_code',
     'cc_security_code', 'ccVerificationCode', 'CVCVerificationCode', 'CVNSecurityCode', 'CCVSecurityCode',
     'CSCSecurityCode', 'CCVerificationCode', 'billingCVCVerificationCode',
-    'CVVsecurityCode', 'CVVverificationCode', 'CCsecurityCode', 'CCverificationCode'].map(name =>
+    'CVVsecurityCode', 'CVVverificationCode', 'CCsecurityCode', 'CCverificationCode',
+    'CVCsecurityCode', 'CVCverificationCode', 'CSCsecurityCode', 'CVNverificationCode',
+    'cvcsecuritycode', 'ccvsecuritycode', 'CCVsecurityCode', 'billingCCsecurityCode',
+    'cardCCverificationCode', 'CC2SecurityCode', 'CC2securityCode', 'CVC2securityCode'].map(name =>
     ['unmarked security code on card: ' + name, '/code', `form.innerHTML = '<input name=${name}>'`, false]),
-  ...['acc_verification_code', 'accVerificationCode', 'ACCVerificationCode'].map(name =>
+  ...['acc_verification_code', 'accVerificationCode', 'ACCVerificationCode', 'ACCsecurityCode',
+    'ACCverificationCode', 'UCCverificationCode', 'successVerificationCode', 'verification_code_cc'].map(name =>
     ['a code for an account: ' + name, '/code', `form.innerHTML = '<input name=${name}>'`, 'code']),
+  ['a label ending in Cc', '/code', "form.innerHTML = '<label>Cc<input name=verificationCode></label>'", 'code'],
   ['split OTP', '/code', "form.innerHTML = '" + split + "'", 'code'],
   ['partly filled split OTP', '/code', "form.innerHTML = '" + split + "'; form.elements[1].value='2'", false],
   ['disabled digit', '/code', "form.innerHTML = '" + split + "'; form.elements[4].disabled=true", false],

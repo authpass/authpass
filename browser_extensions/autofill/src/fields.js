@@ -81,9 +81,11 @@ function clues(field) {
   const passcode = flat.includes('passcode');
   // "ccv" and "cc" need a start of a word, because "acc_verification_code" is for a code.
   // Splitting CVCVerificationCode helps, but splitting CVVsecurityCode hides CVV.
-  const cardText = text + ' ' + words.replace(/([A-Z])([A-Z][a-z])/g, '$1 $2').toLowerCase();
-  const card = /cvv|(?:^|[^a-z])(?:cvc|csc|ccv|cvn)\d*(?:[^a-z]|$)/.test(cardText) ||
-    /(?:^|[^a-z])cc[^a-z]*(?:security|verification)/.test(cardText) ||
+  // Check each spelling separately so a trailing "cc" cannot match the start of the other copy.
+  const split = words.replace(/([A-Z])([A-Z][a-z])/g, '$1 $2').toLowerCase();
+  const card = [text, split].some(it =>
+    /cvv|(?:^|[^a-z])(?:cvc|csc|ccv|cvn)\d*(?:[^a-z]|$)/.test(it) ||
+    /(?:^|[^a-z])(?:cc|cvc|csc|ccv|cvn)[^a-z]*(?:security|verification)/.test(it)) ||
     /cardnumber|creditcard|cardverification|cardsecurity/.test(flat) ||
     /(?:^|\s)cc-/.test(field.autocomplete);
   const otp = /(?:^|[^a-z])(?:otp|totp|mfa|2fa|tan)(?:[^a-z]|$)/.test(text) ||
