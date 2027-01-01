@@ -1,7 +1,48 @@
 // Firefox event page. No pending click or approval is restored on wake-up.
 let pending;
 const split = splitLogin();
+// Keep the toolbar independent of optional site access. Firefox owns the
+// grants. Recheck them on each inline request and before releasing the reply.
+let updating = Promise.resolve();
+function syncFields() {
+  updating = updating.catch(() => {}).then(async () => {
+    const matches = await fieldMatches();
+    const id = 'field-buttons';
+    const ids = [id];
+    const existing = await browser.scripting.getRegisteredContentScripts({ ids });
+    if (!matches.length) {
+      if (existing.length) await browser.scripting.unregisterContentScripts({ ids });
+    } else {
+      const script = { id, matches, js: ['fields.js', 'content.js', 'button.js'],
+        allFrames: false, runAt: 'document_idle' };
+      if (existing.length) await browser.scripting.updateContentScripts([script]);
+      else await browser.scripting.registerContentScripts([script]);
+    }
+    return true;
+  });
+  return updating;
+}
+
+function refreshFields() {
+  void syncFields().catch(() => {});
+}
+browser.permissions.onAdded.addListener(refreshFields);
+browser.runtime.onStartup.addListener(refreshFields);
+browser.permissions.onRemoved.addListener(async change => {
+  if (!change.origins?.length) return;
+  split.clear();
+  if (pending?.field) finish(pending);
+  refreshFields();
+  // Unregistering leaves scripts in documents which are already open.
+  const matches = await fieldMatches().catch(() => []);
+  for (const { id } of await browser.tabs.query({})) {
+    browser.tabs.sendMessage(id, { matches }, { frameId: 0 }).catch(() => {});
+  }
+});
 browser.runtime.onMessage.addListener((message, sender) => {
+  if (message === 'sync-fields' && sender.url === browser.runtime.getURL('pair.html')) {
+    return syncFields();
+  }
   if (message === 'username-edited' && sender.tab && sender.frameId === 0) {
     split.edited(sender.tab.id, sender.documentId);
   }
@@ -44,6 +85,7 @@ function currentFrame(frame, tab) {
 async function current(request) {
   if (pending !== request) return false;
   const { tab, documentId, target } = request;
+  if (request.field && !offersField(await fieldMatches(), eligibleOrigin(tab.url))) return false;
   const frame = await topFrame(tab);
   if (!currentFrame(frame, tab) || frame.documentId !== documentId) return false;
   const results = await browser.scripting.executeScript({
@@ -90,7 +132,7 @@ async function clicked(tab) {
 }
 
 function expectedFields(step, options) {
-  if (step === 'both') return ['username', 'password'];
+  if (step === 'both' || step === 'save-login') return ['username', 'password'];
   if (step === 'new-login') {
     return JSON.parse(options).username === '' ? ['username', 'password'] : ['password'];
   }
@@ -98,12 +140,18 @@ function expectedFields(step, options) {
 }
 
 async function ask(request, { step, options }) {
-  const { profile, tab } = request;
+  const { tab } = request;
   if (!['both', 'username', 'password', 'code', 'new-login', 'remember-username',
-    'next-password', 'save-password'].includes(step) ||
-      (['new-login', 'remember-username', 'save-password'].includes(step)
+    'next-password', 'save-password', 'save-login'].includes(step) ||
+      (['new-login', 'remember-username', 'save-password', 'save-login'].includes(step)
         ? typeof options !== 'string' : options !== undefined) ||
       !await current(request)) return finish(request);
+  const profile = request.profile ??= await profileStore();
+  if (pending !== request) return;
+  if (!profile) {
+    finish(request);
+    return browser.runtime.openOptionsPage();
+  }
   const origin = eligibleOrigin(tab.url);
   const first = split.take(tab, origin, profile.app);
   if (step === 'remember-username') {
@@ -111,12 +159,13 @@ async function ask(request, { step, options }) {
     request.answered = true;
     return request.page.postMessage({ remembered: true });
   }
-  const saving = step === 'save-password';
-  if (saving) {
+  if (step === 'save-password') {
     options = combinedLogin(first, options);
     if (!options) return finish(request, '!', 'Click AuthPass on the username screen first');
     step = 'save-login';
   }
+  const saving = step === 'save-login';
+  const replace = saving && JSON.parse(options).replace === true;
   const follow = step === 'next-password';
   if (follow) step = 'password';
   const keys = expectedFields(step, options);
@@ -149,11 +198,12 @@ async function ask(request, { step, options }) {
     request.answered = true;
     try {
       const answer = await openReply(profile, signed, reply);
-      if (saving) {
-        if (answer.saved !== true || Object.keys(answer).length !== 1 ||
-            !await current(request)) return finish(request);
+      if (saving && answer.saved === true) {
+        if (Object.keys(answer).length !== 1 || !await current(request)) return finish(request);
         return request.page.postMessage({ saved: true });
       }
+      // Only a completed ordinary login allows choosing a different account.
+      if (saving && !replace) return finish(request);
       if (Object.keys(answer).length !== keys.length ||
           !keys.every(key => typeof answer[key] === 'string') ||
           (step === 'code' && !/^\d{6,10}$/.test(answer.code)) ||
@@ -167,15 +217,23 @@ async function ask(request, { step, options }) {
   host.postMessage(signed);
 }
 
+let nextFieldPrompt = 0;
 browser.runtime.onConnect.addListener(page => {
-  const request = pending;
   const sender = page.sender;
-  if (!request?.profile || request.page || page.name !== request.token ||
-      sender?.id !== browser.runtime.id || sender.frameId !== 0 ||
-      !sender.documentId || sender.documentId !== request.documentId ||
+  if (sender?.id !== browser.runtime.id || sender.frameId !== 0 ||
+      !sender.documentId || !ready(sender.tab) ||
       (sender.documentLifecycle !== undefined && sender.documentLifecycle !== 'active') ||
-      !matches(request, sender.tab) || sender.url !== request.tab.url ||
-      sender.origin !== eligibleOrigin(request.tab.url)) return page.disconnect();
+      sender.url !== sender.tab.url || sender.origin !== eligibleOrigin(sender.url)) return page.disconnect();
+  if (page.name === 'field') {
+    if (pending || Date.now() < nextFieldPrompt) return page.disconnect();
+    nextFieldPrompt = Date.now() + 1500;
+    const { tab, documentId } = sender;
+    const inline = pending = { tab, documentId, field: true,
+      target: { tabId: tab.id, documentIds: [documentId] } };
+    inline.timer = setTimeout(() => finish(inline), 300000);
+  } else if (!pending?.profile || pending.page || page.name !== pending.token ||
+      sender.documentId !== pending.documentId || !matches(pending, sender.tab)) return page.disconnect();
+  const request = pending;
   request.page = page;
   page.onDisconnect.addListener(() => {
     request.page = undefined;
@@ -233,5 +291,6 @@ browser.windows.onFocusChanged.addListener(id => {
 });
 browser.action.onClicked.addListener(clicked);
 browser.runtime.onInstalled.addListener(({ reason }) => {
+  refreshFields();
   if (reason === 'install') void browser.runtime.openOptionsPage();
 });

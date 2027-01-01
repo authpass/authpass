@@ -11,8 +11,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 ICONS = ["icon16.png", "icon32.png", "icon48.png", "icon128.png"]
 LOCAL = ["background.js", "content.js", "manifest.json", "pair.html", "pair.js"]
-SHARED = ["fields.js", "pair.css", "pair.js", "profile.js", "site.js", *ICONS]
-RUNTIME = sorted([*LOCAL, "fields.js", "pair.css", *ICONS])
+SHARED = ["button.js", "fields.js", "pair.css", "pair.js", "profile.js", "site.js", *ICONS]
+RUNTIME = sorted([*LOCAL, "button.js", "fields.js", "pair.css", *ICONS])
 
 
 def archive(path, base, names):

@@ -3,7 +3,7 @@
 Copy each field below into the [dashboard](https://chrome.google.com/webstore/devconsole)
 item `ihihmaghjcnhlgihikkiopeikigoicli`. The title and short description
 come from [the manifest](../manifest.json) when you upload the ZIP.
-Before submitting 0.10.0, ship the companion app with support for separate
+Before submitting 1.1.0, ship the companion app with support for separate
 login screens, publish the revised privacy notice and update
 the dashboard answers below. No new Chrome permissions are needed.
 

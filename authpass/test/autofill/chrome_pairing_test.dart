@@ -391,6 +391,8 @@ void main() {
       expect(await pair({'manual': extensionVersion}), 'pair');
       expect(profile.outdated, isFalse);
       expect(await pair({'manual': '0.10.0'}), 'pair');
+      expect(profile.outdated, isTrue);
+      expect(await pair({'manual': '1.2.0'}), 'pair');
       expect(profile.outdated, isFalse);
       // Older store clients don't send a version.
       expect(await pair({'manual': '0.4.0'}), 'pair');

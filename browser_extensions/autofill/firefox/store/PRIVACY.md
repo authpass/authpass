@@ -12,6 +12,13 @@ The add-on keeps the pairing record and cryptographic keys in this Firefox
 profile’s IndexedDB. The desktop app remembers which vaults you approved.
 You never need to type your vault password into the add-on or a website.
 
+## Optional field buttons
+
+You can grant access to individual HTTPS sites or all HTTPS sites in
+the add-on options. Firefox remembers your permissions. On allowed sites,
+the add-on checks forms locally to show a button in supported fields.
+You can remove access in the options and keep using the toolbar.
+
 ## When you click AuthPass
 
 Firefox grants access to the current tab. The add-on checks the active
@@ -24,6 +31,10 @@ sends the form’s existing username, which may be an email address, and
 password length limits. The app
 can save a generated login to the vault you choose before the page is
 filled. A cancelled fill can therefore leave a saved login.
+
+If you click to save a completed form, the add-on sends the username and
+password encrypted to the paired app for review. On a password change,
+it also sends the current password to help identify the account.
 
 If a website asks for a username first, clicking AuthPass on that page
 keeps the username you entered or selected in memory for up to five minutes.

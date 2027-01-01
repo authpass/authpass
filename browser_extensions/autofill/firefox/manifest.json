@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "AuthPass for Firefox",
   "version": "1.1.0",
-  "description": "Fill passwords and one-time codes from your AuthPass desktop vault. Choose each login in the app on your computer.",
+  "description": "Fill, save and update logins with your AuthPass desktop vault. Fill one-time codes in a single field or separate boxes.",
   "browser_specific_settings": {
     "gecko": {
       "id": "autofill@authpass.app",
@@ -14,6 +14,7 @@
   },
   "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" },
   "permissions": ["activeTab", "scripting", "webNavigation", "nativeMessaging"],
+  "optional_host_permissions": ["https://*/*"],
   "incognito": "not_allowed",
   "background": { "scripts": ["background.js"] },
   "options_ui": { "page": "pair.html", "open_in_tab": true },

@@ -15,6 +15,7 @@ The directory `output/extension` holds its unpacked contents.
 The packager copies artwork, styles, HTML and the content script. It
 adapts the shared form inspector's autocomplete reader for Firefox.
 It wraps the background and options scripts with the shared origin
-and pairing code, including the comparison function on the options
-page. It uses no minifier or remote code. The native application is
+and pairing code, including the comparison function and site controls on
+the options page. It packages the shared field button with an embedded
+icon and the Firefox click handler. It uses no minifier or remote code. The native application is
 a separate install and is not part of either ZIP.
