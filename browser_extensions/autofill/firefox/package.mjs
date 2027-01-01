@@ -8,12 +8,22 @@ const read = file => readFileSync(file, 'utf8');
 
 // Use the same pairing transcript and storage receipt as Chrome. Keep the
 // Chrome upload independent of the Firefox package.
-function comparison() {
+function settings() {
   const page = read(shared('pair.js'));
-  const start = page.indexOf('async function compare() {');
-  const end = page.indexOf('\nfunction connected(', start);
-  if (start < 0 || end < 0) throw Error('Review the shared pairing flow');
-  return page.slice(start, end);
+  function part(first, after) {
+    const start = page.indexOf(first);
+    const end = page.indexOf(after, start);
+    if (start < 0 || end < 0) throw Error('Review shared pairing page at ' + first);
+    return page.slice(start, end);
+  }
+  return [
+    part('async function compare() {', '\nfunction connected('),
+    // The Chrome UI uses "browser" for the human-readable browser name.
+    '((browser) => {',
+    part('const siteList =', 'async function showPasskeys()'),
+    part('async function changeSite(', 'void restore();'),
+    '})("Firefox");',
+  ].join('\n');
 }
 
 // Firefox 162 can expose an empty autocomplete property for form markers.
@@ -35,15 +45,24 @@ export function assemble(directory, { preview = false } = {}) {
     copyFileSync(local(file), join(directory, file));
   }
   writeFileSync(join(directory, 'fields.js'), fields());
+  // Use the same trusted-click and focus handling, with Firefox's own port
+  // checks. No externally accessible extension resource is needed for the icon.
+  const logo = 'data:image/png;base64,' + readFileSync(shared('icon32.png')).toString('base64');
+  writeFileSync(join(directory, 'button.js'), [
+    '((chrome, bindLogin) => {', read(shared('site.js')),
+    'if (window !== top || !fieldPattern(window.origin)) return;',
+    'const fieldLogo = ' + JSON.stringify(logo) + ';', read(shared('button.js')),
+    '})(browser, firefoxField);', '',
+  ].join('\n'));
   for (const file of ['pair.css', 'icon16.png', 'icon32.png', 'icon48.png', 'icon128.png']) {
     copyFileSync(shared(file), join(directory, file));
   }
-  // Firefox's promise API lives under browser. Expose just runtime to
+  // Firefox's promise API lives under browser. Keep management out of
   // profile.js so a temporary add-on never advertises a Chrome manual build.
   const common = [read(shared('site.js')), read(shared('profile.js'))];
   for (const file of ['background.js', 'pair.js']) {
-    const scripts = ['((chrome) => {', ...common, file === 'pair.js' ? comparison() : '',
-      read(local(file)), '})({ runtime: browser.runtime });', ''];
+    const scripts = ['((chrome) => {', ...common, file === 'pair.js' ? settings() : '',
+      read(local(file)), '})({ runtime: browser.runtime, permissions: browser.permissions });', ''];
     writeFileSync(join(directory, file), scripts.join('\n'));
   }
 }

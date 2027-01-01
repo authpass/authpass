@@ -45,18 +45,44 @@
         <li><b>Open a vault in AuthPass</b>In Settings → AutoFill, select Firefox and choose Pair browser.
           If asked, select or create Mozilla’s NativeMessagingHosts folder.</li>
         <li><b>Compare codes</b>Click Compare codes above. Only confirm in AuthPass if both codes match.</li>
-        <li><b>Fill a login</b>On an HTTPS sign-in page, click AuthPass in the toolbar.
-          Check the site in AuthPass. For a one-time code, click the toolbar button again.</li>
-        <li><b>Username first?</b>Click AuthPass on both pages. To save what you type,
-          click after typing each field, before moving on.</li>
+        <li><b>Fill a login</b>Click AuthPass in the toolbar or in a field. Check the site in AuthPass.
+          Click again for a one-time code, even when each digit has its own box.</li>
       </ol>
+      <h3>Save or update a password</h3>
+      <p>Click AuthPass after typing your login or changing a password, before submitting the form.
+        If the username and password are on separate pages, click after typing each field.
+        Review the account and website in AuthPass before saving.</p>
+    </aside>
+    <aside class="sites" aria-labelledby="sites-heading">
+      <h2 id="sites-heading">Show AuthPass in login fields</h2>
+      <p id="all-help">Firefox asks for permission to detect fields on the sites you choose.
+        You can always use the toolbar without granting ongoing access.</p>
+      <label class="switch">
+        <input type="checkbox" role="switch" id="all-sites" aria-describedby="all-help">
+        On all HTTPS websites
+      </label>
+      <p id="site-status" role="status"></p>
+      <div id="single-sites">
+        <p id="site-help">Or add individual sites. Firefox grants access to the whole host.
+          The button appears only on its standard HTTPS port.</p>
+        <form id="add-site">
+          <label for="site">Site hostname</label>
+          <div class="actions">
+            <input id="site" placeholder="accounts.example.com" autocomplete="off" spellcheck="false"
+              autocapitalize="none" aria-describedby="site-help" required>
+            <button>Add site</button>
+          </div>
+        </form>
+        <ul id="sites" aria-label="Sites with field buttons"></ul>
+      </div>
     </aside>
   </main>
   <footer>
     <details>
       <summary>Privacy</summary>
       <p>On separate login pages, the add-on can keep your username in memory for up to five minutes.
-        Clicking after typing the password sends both fields encrypted to the paired app for review.</p>
+        Clicking to save sends your username and password encrypted to the paired app for review.
+        A password change also sends the current password to help identify the account.</p>
       <p>When you request a fill, Firefox sends the site origin and requested fields to AuthPass on
         this computer. For a new login it also sends the form’s existing username and password length
         limits. AuthPass saves a new login before filling it. The site can read filled fields even

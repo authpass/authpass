@@ -8,7 +8,6 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { connect, createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { assemble } from './package.mjs';
 import { session, until } from './marionette.mjs';
 import { withSample } from '../../../authpass/_tools/chrome_fill/sample.mjs';
 
@@ -27,7 +26,8 @@ if (windows && (process.env.USERNAME !== 'AuthPassTest' || (!kit && !process.env
 const dir = windows ? resolve(scratch, 'firefox-test') : mkdtempSync(resolve(scratch, 'firefox-'));
 if (windows) mkdirSync(dir);
 const profile = join(dir, 'profile');
-const extension = join(dir, 'extension');
+const bundled = windows && !kit;
+const extension = bundled ? resolve(scratch, 'extension') : join(dir, 'extension');
 const id = 'autofill@authpass.app';
 const token = randomUUID();
 const run = randomUUID();
@@ -41,7 +41,7 @@ const commitment = createHash('sha256').update(['AuthPass pairing 2', run, app].
 let signing, replies, comparison, paired = false, approved = false;
 let origin;
 const actions = [];
-let previousNonce, saveKey;
+let previousNonce, saveKey, expectedSave;
 let delay;
 
 async function answer(request) {
@@ -102,7 +102,7 @@ async function answer(request) {
     cipher.setAAD(Buffer.from(origin));
     cipher.setAuthTag(box.subarray(-16));
     const payload = Buffer.concat([cipher.update(box.subarray(12, -16)), cipher.final()]);
-    assert.deepEqual(JSON.parse(payload), { username: 'sample', password: 'synthetic-only', replace: false });
+    assert.deepEqual(JSON.parse(payload), expectedSave);
     return seal({ saved: true });
   }
   if (data.step === 'new-login') assert(JSON.parse(data.options).username === '');
@@ -156,7 +156,7 @@ async function installFixture() {
   writeFileSync(join(folder, 'app.authpass.demo.json'), JSON.stringify(manifest));
 }
 
-let desktop;
+let desktop, inline;
 // Keep the normal finally blocks on Ctrl-C and timeout. Killing the driver
 // outright would leave the smoke helper registered for the whole account.
 let interrupted = false;
@@ -168,11 +168,18 @@ function interrupt() {
 async function check(_, resolver) {
   const port = resolver[0].match(/127\.0\.0\.1:(\d+)/)[1];
   origin = 'https://login.example.com:' + port;
-  assemble(extension);
+  if (!bundled) {
+    const { assemble } = await import('./package.mjs');
+    assemble(extension);
+  }
   mkdirSync(profile);
   const prefs = { 'marionette.port': 0, 'network.dns.localDomains': 'login.example.com',
     'network.proxy.type': 0, 'network.trr.mode': 5, 'browser.shell.checkDefaultBrowser': false,
     'browser.startup.page': 0, 'signon.rememberSignons': false, 'browser.startup.firstrunSkipsHomepage': true };
+  if (linux && !kit) {
+    const { inlineFixture } = await import('./inline_fixture.mjs');
+    inline = await inlineFixture(Number(port), prefs);
+  }
   writeFileSync(join(profile, 'user.js'), Object.entries(prefs).map(([name, value]) =>
     'user_pref(' + JSON.stringify(name) + ', ' + JSON.stringify(value) + ');').join('\n'));
   if (!kit) await installFixture();
@@ -258,7 +265,8 @@ async function check(_, resolver) {
     }
     for (const [path, step, expected] of [['/', 'both', ['sample', 'synthetic-only']],
       ['/username', 'username', ['sample']], ['/password', 'password', ['synthetic-only']],
-      ['/code', 'code', ['123456']], ['/autofill-test-sign-up.html', 'new-login', ['sample', 'synthetic-only', 'synthetic-only']]]) {
+      ['/code', 'code', ['123456']], ['/digits', 'code', ['1', '2', '3', '4', '5', '6']],
+      ['/autofill-test-sign-up.html', 'new-login', ['sample', 'synthetic-only', 'synthetic-only']]]) {
       await click(path);
       try {
         await until(step, () => evaluate(`return [...document.querySelectorAll('input:not([type=hidden])')]
@@ -272,23 +280,41 @@ async function check(_, resolver) {
       if (step === 'both') await screenshot('login');
       console.log('Verified', step);
     }
-    await click('/digits');
+    const fills = actions.length;
+    await click('/digits', "document.querySelector('input').value = '8'");
     await sleep(700);
-    assert(await empty());
-    assert.equal(actions.length, 5);
-    console.log('Verified split code boxes refused');
+    assert.equal(actions.length, fills);
+    assert.equal(await evaluate("return [...document.querySelectorAll('input')].map(f => f.value).join('')"), '8');
+    console.log('Verified partial code refused');
     await click('/embed?frame=' + encodeURIComponent('src=/'));
     await sleep(700);
-    assert.equal(actions.length, 5);
+    assert.equal(actions.length, fills);
     console.log('Verified embedded login refused');
     await click('/username', "document.querySelector('input').value = 'sample'");
     await sleep(700);
-    assert.equal(actions.length, 5);
+    assert.equal(actions.length, fills);
+    expectedSave = { username: 'sample', password: 'synthetic-only', replace: false };
     await click('/password', "document.querySelector('input').value = 'synthetic-only'");
     await until('sealed split login', () => actions.at(-1) === 'save-login');
     await sleep(500);
     assert(await evaluate("return document.querySelector('input').value === 'synthetic-only'"));
     console.log('Verified split login save without replacement');
+    async function save(prepare, expected, values) {
+      expectedSave = expected;
+      const count = actions.length;
+      await click('/', prepare);
+      await until('sealed typed login', () => actions.length === count + 1);
+      assert.equal(actions.at(-1), 'save-login');
+      await sleep(500);
+      assert.deepEqual(await evaluate("return [...document.querySelectorAll('input')].map(f => f.value)"), values);
+    }
+    await save("const fields = document.querySelectorAll('input'); fields[0].value = 'sample'; fields[1].value = 'typed';",
+      { username: 'sample', password: 'typed', replace: true }, ['sample', 'typed']);
+    await save(`document.querySelector('form').innerHTML =
+      '<input type="password" autocomplete="current-password" value="old">' +
+      '<input type="password" autocomplete="new-password" value="updated">'.repeat(2)`,
+      { username: '', current: 'old', password: 'updated', replace: false }, ['old', 'updated', 'updated']);
+    console.log('Verified sealed login and password change with unchanged fields');
     async function cancelled(label, change) {
       const count = actions.length;
       delay = Promise.withResolvers();
@@ -315,6 +341,10 @@ async function check(_, resolver) {
       await send('WebDriver:Navigate', { url: origin + '/password' });
       await send('WebDriver:Back');
     });
+    if (inline) {
+      origin = inline.origin;
+      await inline.exercise({ send, evaluate, screenshot, setup, handle, actions });
+    }
     await send('Marionette:Quit', { flags: ['eForceQuit'] });
   } finally {
     pipe?.destroy();
@@ -343,6 +373,7 @@ try {
     process.off('SIGINT', interrupt);
     process.off('SIGTERM', interrupt);
     if (host.listening) host.close();
+    inline?.close();
     rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   }
 }

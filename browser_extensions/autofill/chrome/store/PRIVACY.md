@@ -70,7 +70,7 @@ your Chrome profile, and you can remove them in its options.
 If a website already filled in your username and the password field is empty,
 the extension asks for only the password. It doesn't send that username.
 
-From version 0.10.0, if the website asks for a username first, clicking
+From version 1.1.0, if the website asks for a username first, clicking
 AuthPass there keeps that username in memory for up to five minutes in
 the extension. This works for a username you type or choose. Click again
 on the password page in the same tab and HTTPS origin. For a fill, the

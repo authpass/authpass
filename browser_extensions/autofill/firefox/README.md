@@ -62,9 +62,14 @@ node browser_extensions/autofill/firefox/package.mjs "$out/firefox"
    and again after typing the password, before submitting. Stay on the
    same HTTPS origin and tab. A new tab or a background restart loses the
    first step. The desktop app asks before saving or updating the vault.
-   A marked new-password form asks AuthPass to create and save a login
+   On combined login, sign-up and password-change forms, click after
+   typing and before submitting to review a save in the companion app.
+   An empty marked sign-up form asks AuthPass to create and save a login
    before filling. A cancelled fill can therefore leave a saved login.
-6. Disconnect in AuthPass and remove the registration before deleting the
+6. To try the field button, grant access to a specific HTTPS host or all
+   HTTPS sites in the add-on options, then reload the page. Focus a login
+   or code field. A split code needs 6–10 empty boxes and a matching code.
+7. Disconnect in AuthPass and remove the registration before deleting the
    kit. Removing the temporary add-on alone leaves the app's grant in place.
 
 ## Browser-only checks
@@ -106,7 +111,9 @@ verifies the live parent with [the launcher's signing rule](../../../authpass/_t
 A synthetic endpoint verifies pairing, the signed receipt and requests,
 and seals sample answers. The check clicks the real toolbar and delays
 replies across tab, document, history, form and back-navigation changes.
-The new-login check verifies the request and form fill. No vault is opened
+The check also verifies split codes and encrypted login and password-change
+requests. Linux exercises an optional field button on a loopback fixture
+with automatic permission approval in the disposable profile. No vault is opened
 or saved, and the real desktop app and helper are never launched.
 
 ## Real app checks
@@ -155,8 +162,7 @@ and SIGTERM. The Windows run predated the password comparison.
 The tests use a fresh headless Firefox profile,
 a real toolbar click, the platform helper and the Flutter app. Automation
 compares the codes and operates the chooser. Windows Hello and polkit
-are simulated. The shared sample site mentions a button in a field.
-Use the toolbar in Firefox.
+are simulated. Use the toolbar on the sample site's nonstandard port.
 
 Run the app tests from `authpass/` with the preview flag and again without
 it to check the selector, locked restore and existing browser paths.
@@ -170,8 +176,8 @@ done
 
 ## Boundaries and remaining checks
 
-- The Firefox build uses the existing profile and site code, the comparison
-  function from the pairing page and the shared form inspector. The packager
+- The Firefox build shares the profile, site controls, comparison function,
+  field button, form inspector and fill checks with Chromium. The packager
   checks its source boundaries and adapts the token reader for Firefox's
   empty autocomplete property on login and code fields. Recheck these when changing
   the Chrome sources. The Chrome package is independent.
@@ -180,7 +186,9 @@ done
   Firefox window, a complete top document, the same URL and origin, matching
   document IDs in the navigation API, script results and port sender, and
   positive visibility in the isolated world. A random port name binds each
-  click. Navigation, hiding, pagehide and input changes end the request.
+  toolbar click. Inline requests require a trusted click and an active site
+  grant, checked again before delivery. Navigation, hiding, pagehide and
+  input changes end the request.
   No outstanding approval survives an event page restart. These checks
   cannot establish that navigation had not already begun before the click
   if Firefox has not signalled it yet. Review lifecycle races, long
@@ -205,9 +213,8 @@ done
   vault contents and recovery. Confirm the minimum Firefox version and
   review Mozilla's signing, permission and privacy requirements before
   distribution. Test real Windows Hello and polkit approval, session lock,
-  updates and recovery before release. Embedded forms, field buttons, passkeys, agent fills,
-  automatic submission and typed saves on combined forms are outside
-  the scope of version 1.1.
+  updates and recovery before release. Embedded forms, passkeys, agent fills
+  and automatic submission are outside the scope of version 1.1.
 
 ## Desktop passkeys
 

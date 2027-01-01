@@ -464,8 +464,6 @@ Future<void> handle(
           : null;
       if (step == SaveChannel.step &&
           (typed == null ||
-              (profile.browser == DesktopBrowser.firefox &&
-                  (typed.replace || typed.login.change)) ||
               closed ||
               demo.profile != profile ||
               generation != demo.generation)) {

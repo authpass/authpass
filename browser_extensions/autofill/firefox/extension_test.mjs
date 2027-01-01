@@ -25,12 +25,15 @@ test('release packaging keeps the pinned ID, limited permissions and data disclo
   assemble(preview, { preview: true });
   assert.equal(JSON.parse(readFileSync(join(preview, 'manifest.json'))).name, 'AuthPass for Firefox (Preview)');
   const files = readdirSync(build).sort();
-  assert.deepEqual(files, ['background.js', 'content.js', 'fields.js', 'icon128.png', 'icon16.png',
+  assert.deepEqual(files, ['background.js', 'button.js', 'content.js', 'fields.js', 'icon128.png', 'icon16.png',
     'icon32.png', 'icon48.png', 'manifest.json', 'pair.css', 'pair.html', 'pair.js']);
   for (const file of files.filter(file => file.endsWith('.js'))) new Script(readFileSync(join(build, file), 'utf8'));
   assert.equal(manifest.browser_specific_settings.gecko.id, 'autofill@authpass.app');
   assert.deepEqual(manifest.permissions, ['activeTab', 'scripting', 'webNavigation', 'nativeMessaging']);
-  for (const key of ['host_permissions', 'optional_host_permissions', 'content_scripts', 'web_accessible_resources']) {
+  const series = version => version.split('.').slice(0, 2).join('.');
+  assert.equal(series(manifest.version), series(JSON.parse(read('../chrome/manifest.json')).version));
+  assert.deepEqual(manifest.optional_host_permissions, ['https://*/*']);
+  for (const key of ['host_permissions', 'content_scripts', 'web_accessible_resources']) {
     assert(!Object.hasOwn(manifest, key));
   }
   assert.equal(manifest.incognito, 'not_allowed');
@@ -90,47 +93,66 @@ test('Firefox recognizes exact form markers even with an empty autocomplete prop
   assert.equal(token(field('section-login username', 'section-login username')), 'section-login username');
 });
 
-test('Firefox refuses combined typed saves, prefilled fills and split or inferred codes before connecting', () => {
+test('Firefox binds typed saves and empty code boxes, never partially filled codes', () => {
   const url = new URL('https://login.example.com/start');
   const window = { origin: url.origin };
-  const code = { getAttribute: () => 'one-time-code', value: '' };
-  for (const login of [
-    { step: 'save-login', password: { value: 'sample' } },
-    { step: 'password', password: { value: 'sample' } },
-    { step: 'code', code, others: [{ value: '' }] },
-    { step: 'code', code: { getAttribute: () => null, autocomplete: '', value: '' } },
+  const code = { value: '' };
+  for (const [login, allowed] of [
+    [{ step: 'save-login', password: { value: 'sample' } }, true],
+    [{ step: 'password', password: { value: 'sample' } }, false],
+    [{ step: 'code', code, others: [{ value: '' }] }, true],
+    [{ step: 'code', code, others: [{ value: '1' }] }, false],
+    [{ step: 'code', code }, true],
   ]) {
+    let bound = false;
     const fill = runInNewContext(read('content.js') + '\nfirefoxLogin', {
-      location: url, window, top: window,
+      location: url, window, top: window, browser: { runtime: {} },
       document: { readyState: 'complete', visibilityState: 'visible' },
       inspectLogin: () => login,
-      loginFields: form => [form.password ?? form.code],
-      watchLogin() { assert.fail('Unexpected form binding'); },
+      loginFields: form => [form.password ?? form.code, ...form.others ?? []],
+      bindLogin(form, field, end, context) {
+        assert.equal(form, login);
+        assert.equal(field, false);
+        assert.equal(context.token, 'test');
+        bound = true;
+      },
     });
-    assert.equal(fill(url.href, 'test'), false);
+    assert.equal(fill(url.href, 'test'), allowed);
+    assert.equal(bound, allowed);
   }
 });
 
 // Exercise missing metadata that the real browser won't let a page forge.
 function fixture() {
   const event = () => ({ addListener(handler) { this.fire = handler; } });
-  const url = 'https://login.example.com/start';
+  const url = 'https://accounts.example.com/start';
+  const origins = new Set();
+  const scripts = new Map();
+  const register = async list => list.forEach(script => scripts.set(script.id, script));
   const tab = { id: 1, windowId: 2, active: true, incognito: false, status: 'complete', url };
   const frame = { frameId: 0, parentFrameId: -1, url, documentId: 'original' };
   const result = { frameId: 0, documentId: frame.documentId, result: true };
   const runtime = { id: manifest.browser_specific_settings.gecko.id, getManifest: () => manifest,
+    getURL: path => 'moz-extension://test/' + path, onStartup: event(),
     onConnect: event(), onMessage: event(), onInstalled: event(), openOptionsPage() {} };
   const action = { onClicked: event(), setBadgeText: async () => {}, setTitle: async () => {} };
   const browser = {
     runtime, action, windows: { onFocusChanged: event(), WINDOW_ID_NONE: -1 },
-    tabs: { query: async () => [tab], onActivated: event(), onDetached: event(), onUpdated: event(), onRemoved: event() },
+    permissions: { getAll: async () => ({ origins: [...origins] }), onAdded: event(), onRemoved: event() },
+    tabs: { query: async () => [tab], sendMessage: async () => {},
+      onActivated: event(), onDetached: event(), onUpdated: event(), onRemoved: event() },
     webNavigation: { getFrame: async () => frame, onBeforeNavigate: event(), onCommitted: event(),
       onHistoryStateUpdated: event(), onReferenceFragmentUpdated: event() },
-    scripting: { executeScript: async ({ target }) => {
-      assert.equal(target.tabId, 1);
-      assert.equal(target.documentIds.join(), 'original');
-      return [result];
-    } },
+    scripting: {
+      getRegisteredContentScripts: async () => [...scripts.values()],
+      registerContentScripts: register, updateContentScripts: register,
+      unregisterContentScripts: async ({ ids }) => ids.forEach(id => scripts.delete(id)),
+      executeScript: async ({ target }) => {
+        assert.equal(target.tabId, 1);
+        assert.equal(target.documentIds.join(), 'original');
+        return [result];
+      },
+    },
   };
   const page = { sender: { id: runtime.id, tab, url, frameId: 0,
     documentId: frame.documentId, origin: new URL(url).origin },
@@ -143,7 +165,7 @@ function fixture() {
   const host = { onDisconnect: event(), onMessage: event(), disconnect() {},
     postMessage: value => signed.push(value) };
   runtime.connectNative = () => host;
-  const context = { browser, crypto, URL, clearTimeout() {}, setTimeout() {},
+  const context = { browser, chrome: browser, crypto, URL, clearTimeout() {}, setTimeout() {},
     profileStore: async () => ({ app: 'paired' }), discoverRun: async () => 'run',
     pairingStatus: async () => status,
     signedRequest: async (_, step, origin, nonce, run, above, options) => ({ step, origin, nonce, options }),
@@ -155,7 +177,15 @@ function fixture() {
     },
     openReply: async (_, signed, reply) => reply };
   const request = runInNewContext(read('../src/site.js') + read('background.js') + '\n() => pending', context);
-  return { tab, frame, result, page, request, signed, sealed, got, host, status,
+  return { tab, frame, result, page, request, signed, sealed, got, host, status, origins, scripts,
+    sync: () => runtime.onMessage.fire('sync-fields', { url: runtime.getURL('pair.html') }),
+    revoke: origin => browser.permissions.onRemoved.fire({ origins: [origin] }),
+    async inline() {
+      page.name = 'field';
+      runtime.onConnect.fire(page);
+      page.onMessage.fire({ step: 'both' });
+      await new Promise(resolve => setImmediate(resolve));
+    },
     navigate: details => browser.webNavigation.onCommitted.fire({
       tabId: tab.id, frameId: 0, url, ...details,
     }),
@@ -171,6 +201,56 @@ function fixture() {
       runtime.onConnect.fire(page);
     } };
 }
+
+test('Firefox limits inline access to active grants and cancels pending fills on removal', async () => {
+  const site = 'https://accounts.example.com/*';
+  const denied = fixture();
+  denied.origins.add('https://other.example.com/*');
+  await denied.inline();
+  assert.equal(denied.signed.length, 0);
+  assert.equal(denied.page.closed, true);
+  const it = fixture();
+  it.origins.add(site);
+  it.origins.add('https://*/*');
+  await it.sync();
+  const script = () => it.scripts.get('field-buttons');
+  assert.equal(script().matches.join(), 'https://*/*');
+  it.origins.delete('https://*/*');
+  await it.sync();
+  assert.equal(script().matches.join(), site);
+  assert.equal(script().allFrames, false);
+  assert.equal(script().js.join(), 'fields.js,content.js,button.js');
+  await it.inline();
+  assert.equal(it.signed[0].step, 'both');
+  it.origins.clear();
+  await it.revoke(site);
+  await it.sync();
+  assert.equal(it.scripts.size, 0);
+  assert.equal(it.page.closed, true);
+  await it.host.onMessage.fire({ username: 'sam', password: 'synthetic' });
+  assert.equal(it.got.length, 0);
+});
+
+test('Firefox seals typed saves and limits choosing a different account to sign-in', async () => {
+  const ordinary = { username: 'sam', password: 'synthetic', replace: true };
+  const older = fixture();
+  delete older.status.saveKey;
+  await older.ask('save-login', JSON.stringify(ordinary));
+  assert.equal(older.signed.length, 0);
+  for (const login of [ordinary, { ...ordinary, replace: false },
+    { ...ordinary, replace: false, current: 'previous' }]) {
+    const it = fixture();
+    await it.ask('save-login', JSON.stringify(login));
+    assert.deepEqual(it.sealed, [login]);
+    assert.equal(it.signed[0].options, 'sealed');
+    await it.host.onMessage.fire({ username: 'different', password: 'other' });
+    assert.equal(it.got.length, login.replace ? 1 : 0);
+    const save = fixture();
+    await save.ask('save-login', JSON.stringify(login));
+    await save.host.onMessage.fire({ saved: true });
+    assert.equal(save.got[0].saved, true);
+  }
+});
 
 test('Firefox continues a confirmed username once and never returns both fields', async () => {
   const it = fixture();
