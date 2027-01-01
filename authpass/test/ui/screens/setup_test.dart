@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io' as io;
 
 import 'package:authpass/bloc/analytics.dart';
@@ -717,6 +718,45 @@ void main() {
       await tapText(tester, loc.removerecentfile);
       expect(find.byType(AlertDialog), findsNothing);
       expect(appDataBloc.appData.previousFiles, [work]);
+    });
+
+    testWidgets('of a newer version leave the others alone', (tester) async {
+      final newer = work.rebuild(
+        (b) => b
+          ..sourceType = OpenedFilesSourceType.CloudStorage
+          ..sourcePath = json.encode({
+            OpenedFile.SOURCE_CLOUD_STORAGE_ID: 'WebDavProvider:5d0c',
+            OpenedFile.SOURCE_CLOUD_STORAGE_DATA: {
+              'id': '/dav/Office/work.kdbx',
+              'name': 'work.kdbx',
+              'path': '/Office/work.kdbx',
+            },
+          }),
+      );
+      final appData = recentVaults([family, newer]);
+      await show(
+        tester,
+        const SelectFileScreen(skipQuickUnlock: true),
+        appData: appData,
+      );
+      final appDataBloc = bloc.appDataBloc as FakeAppDataBloc
+        ..appData = appData;
+      expect(tester.takeException(), isNull);
+      expect(find.text('Family'), findsOneWidget);
+
+      await tapText(tester, 'Work');
+      expect(find.text(loc.unknownStorageTitle), findsOneWidget);
+      expect(find.text(loc.unknownStorageText('Work')), findsOneWidget);
+      // It is no error, so there is nothing to report.
+      expect(find.text(loc.dialogReportErrorForum), findsNothing);
+      await tapText(tester, 'OK');
+      expect(find.byType(CredentialsScreen), findsNothing);
+
+      await tester.tap(find.byTooltip(loc.recentVaultDetails('Work')));
+      await tester.pumpAndSettle();
+      await tapText(tester, loc.removerecentfile);
+      expect(tester.takeException(), isNull);
+      expect(appDataBloc.appData.previousFiles, [family]);
     });
   });
 

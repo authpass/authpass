@@ -58,6 +58,10 @@ class PrivateLogFileAppender extends RotatingFileAppender {
   }
 }
 
+/// The [text] of an error for a place which everybody can read. Leaves out the
+/// same as the log file.
+String withoutPrivateNames(String text) => PrivateLogFormatter._redact(text);
+
 /// Leaves out what could name a file, a server or something in a database.
 ///
 /// Messages of AuthPass should not contain it in the first place. This is for

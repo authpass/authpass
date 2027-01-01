@@ -5170,6 +5170,10 @@
       }
     }
   },
+  "noConnectionAddress": "AuthPass can’t reach the server. Check its address and your connection.",
+  "@noConnectionAddress": {
+    "description": "In the dialog noConnectionTitle, after somebody entered the address of their own server (WebDAV) to sign in."
+  },
   "offlineNotLoaded": "AuthPass couldn’t load the current version.",
   "@offlineNotLoaded": {
     "description": "Above the list of logins, if a vault from a cloud storage was opened without a connection. offlineCopyToday or similar follows in the same paragraph. Also a short message of its own after the button offlineRetry. Don’t mention the connection, as the storage can also have another problem."
@@ -5297,6 +5301,20 @@
   "serverTroubleNoCopy": "There is no copy of “{name}” on this device. Try again later.",
   "@serverTroubleNoCopy": {
     "description": "In a dialog after offlineServerTrouble, if somebody wants to open a vault from this cloud storage.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "description": "Name of the vault."
+      }
+    }
+  },
+  "unknownStorageTitle": "This version can’t open the vault",
+  "@unknownStorageTitle": {
+    "description": "Title of a dialog with unknownStorageText, after a tap on a vault in the list of recent vaults."
+  },
+  "unknownStorageText": "“{name}” was probably added with a newer version of AuthPass, which supports more storages. Update AuthPass and try again. Nothing happened to the vault itself.",
+  "@unknownStorageText": {
+    "description": "In the dialog unknownStorageTitle. Somebody used a newer version, which supports more cloud storages, and then went back to an older one.",
     "placeholders": {
       "name": {
         "type": "String",

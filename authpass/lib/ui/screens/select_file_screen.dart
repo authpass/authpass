@@ -19,6 +19,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
+import 'package:authpass/cloud_storage/unknown_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -331,6 +332,10 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
               (file) => file.openedFile.uuid == recent.uuid,
             )) {
           final source = recent.toFileSource(context.read<CloudStorageBloc>());
+          if (source is FileSourceCloudStorage && source.isStorageUnknown) {
+            // No password opens it. A tap in the list tells why.
+            return;
+          }
           // Leave the chooser underneath for Back and switching files.
           unawaited(
             Navigator.of(context).push(CredentialsScreen.route(source)),
@@ -537,6 +542,18 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
     } catch (error) {
       _logger.fine('Error while trying to load file source $source');
       if (!mounted) {
+        return;
+      }
+      if (error is UnknownStorageException) {
+        // Nothing is loading any more behind it.
+        unawaited(
+          DialogUtils.showSimpleAlertDialog(
+            context,
+            loc.unknownStorageTitle,
+            loc.unknownStorageText(source.displayName),
+            routeAppend: 'unknownStorage',
+          ),
+        );
         return;
       }
       if (error is StorageOtherAccountException) {

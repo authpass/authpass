@@ -16,6 +16,7 @@ import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/logging_utils.dart';
 import 'package:authpass/utils/platform.dart';
+import 'package:authpass/utils/private_log_file.dart';
 import 'package:authpass/utils/secret_clipboard.dart';
 import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:flutter/services.dart';
@@ -286,21 +287,17 @@ class DialogUtils {
                 action: 'reportToForum',
               );
               final env = context.read<Env>();
-              final forumUrl = env.forumUrlNewTopic(
-                title: nonNls('Error Dialog: ${title ?? content}'),
-                // The forum holds back the first post of somebody who typed
-                // nothing, so ask for an answer.
-                body: nonNls(
-                  '${loc.forumReportQuestion}\n\n\n\n'
-                  'title:$title\n'
-                  'content: $content\n'
+              final forumUrl = errorReportUrl(
+                env,
+                loc,
+                title: title,
+                content: content,
+                system: nonNls(
                   'OS: ${AuthPassPlatform.operatingSystem} '
                   '${AuthPassPlatform.operatingSystemVersion}\n'
                   'App Info: ${(await env.getAppInfo()).longString}\n'
                   'Device: ${await LoggingUtils.getDebugDeviceInfo()}',
                 ),
-                category: 11,
-                tags: [nonNls('fromapp')],
               );
               _logger.finer('Opening forum url (${forumUrl.length}) $forumUrl');
               await DialogUtils.openUrl(forumUrl);
@@ -312,6 +309,33 @@ class DialogUtils {
     } finally {
       _errorDialogShown = false;
     }
+  }
+
+  /// Starts a post in the forum about an error. Everybody can read it, so it
+  /// leaves out names of vaults and servers. The dialog itself can have them.
+  @visibleForTesting
+  static String errorReportUrl(
+    Env env,
+    AppLocalizations loc, {
+    required String? title,
+    required String? content,
+    required String system,
+  }) {
+    final publicTitle = title?.let(withoutPrivateNames);
+    final publicContent = content?.let(withoutPrivateNames);
+    return env.forumUrlNewTopic(
+      title: nonNls('Error Dialog: ${publicTitle ?? publicContent}'),
+      // The forum holds back the first post of somebody who typed nothing, so
+      // ask for an answer.
+      body: nonNls(
+        '${loc.forumReportQuestion}\n\n\n\n'
+        'title:$publicTitle\n'
+        'content: $publicContent\n'
+        '$system',
+      ),
+      category: 11,
+      tags: [nonNls('fromapp')],
+    );
   }
 
   static Future<bool> openUrl(@NonNls String url) async {

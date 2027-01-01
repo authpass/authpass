@@ -9,6 +9,7 @@ import 'package:authpass/bloc/deps.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/unknown_storage_provider.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
@@ -27,6 +28,7 @@ import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
 
 import 'kdbx4_upgrade_util.dart';
+import 'memory_cloud_helper.dart';
 import 'test_util.dart';
 
 class _Events extends Fake implements AnalyticsEvents {
@@ -400,6 +402,15 @@ class _CloudStorage extends Fake implements CloudStorageBloc {
   @override
   CloudStorageProvider? providerById(String? id) =>
       availableCloudStorage.where((storage) => storage.id == id).firstOrNull;
+
+  @override
+  CloudStorageProvider storageOfVault(String id) =>
+      providerById(id) ??
+      UnknownStorageProvider(
+        id: id,
+        helper: MemoryCloudHelper(),
+        similar: providerById(UnknownStorageProvider.typeOf(id)),
+      );
 }
 
 /// There are no announcements.

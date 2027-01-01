@@ -7,28 +7,28 @@ enum StorageExceptionType {
 }
 
 abstract class StorageException implements Exception {
-  StorageException._(this.type, this.details, {this.errorBody});
-  factory StorageException.conflict(String details, {String? errorBody}) =
-      StorageConflictException;
-  factory StorageException.unknown(String details, {String? errorBody}) =
-      StorageUnknownException;
+  StorageException._(this.type, this.details);
+  factory StorageException.conflict(String details) = StorageConflictException;
+  factory StorageException.unknown(String details) = StorageUnknownException;
   factory StorageException.authentication(String details) =
       AuthenticationException;
 
   final StorageExceptionType type;
+
+  /// Without addresses, names of files, and what the server sent. An error
+  /// dialog shows this, and offers to post it in the forum.
   final String details;
-  final String? errorBody;
 
   @NonNls
   @override
   String toString() {
-    return 'StorageException{type: $type, details: $details, errorBody: $errorBody}';
+    return 'StorageException{type: $type, details: $details}';
   }
 }
 
 class StorageConflictException extends StorageException {
-  StorageConflictException(String details, {String? errorBody})
-    : super._(StorageExceptionType.conflict, details, errorBody: errorBody);
+  StorageConflictException(String details)
+    : super._(StorageExceptionType.conflict, details);
 }
 
 class AuthenticationException extends StorageException {
@@ -48,8 +48,8 @@ class CloudSignInRequiredException extends AuthenticationException {
 }
 
 class StorageUnknownException extends StorageException {
-  StorageUnknownException(String details, {String? errorBody})
-    : super._(StorageExceptionType.unknown, details, errorBody: errorBody);
+  StorageUnknownException(String details)
+    : super._(StorageExceptionType.unknown, details);
 }
 
 /// A save found another version of the file which cannot be opened, for example
