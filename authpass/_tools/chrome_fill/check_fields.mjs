@@ -103,7 +103,11 @@ const pages = [
   ['OTP name and label without marker', '/code', "field.removeAttribute('autocomplete')", 'code'],
   ['no OTP hint', '/code', "form.innerHTML = '<input inputmode=numeric maxlength=6>'", false],
   ['unmarked authenticator code', '/code', "form.innerHTML = '<input name=authenticatorCode>'", 'code'],
-  ['unmarked security code on card', '/code', "form.innerHTML = '<input name=cardSecurityCode>'", false],
+  ...['cardSecurityCode', 'CVVSecurityCode', 'cvv2_verification_code', 'ccv_security_code', 'cvn_verification_code',
+    'cc_security_code', 'ccVerificationCode'].map(name =>
+    ['unmarked security code on card: ' + name, '/code', `form.innerHTML = '<input name=${name}>'`, false]),
+  ...['acc_verification_code', 'accVerificationCode'].map(name =>
+    ['a code for an account: ' + name, '/code', `form.innerHTML = '<input name=${name}>'`, 'code']),
   ['split OTP', '/code', "form.innerHTML = '" + split + "'", 'code'],
   ['partly filled split OTP', '/code', "form.innerHTML = '" + split + "'; form.elements[1].value='2'", false],
   ['disabled digit', '/code', "form.innerHTML = '" + split + "'; form.elements[4].disabled=true", false],

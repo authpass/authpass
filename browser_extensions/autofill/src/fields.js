@@ -78,7 +78,9 @@ function clues(field) {
     .join(' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
   const flat = text.replace(/[^a-z0-9]/g, '');
   const passcode = flat.includes('passcode');
-  const card = /(?:^|[^a-z])(?:cvv|cvc|csc)\d*(?:[^a-z]|$)/.test(text) ||
+  // "ccv" and "cc" need a start of a word, because "acc_verification_code" is for a code.
+  const card = /cvv|(?:^|[^a-z])(?:cvc|csc|ccv|cvn)\d*(?:[^a-z]|$)/.test(text) ||
+    /(?:^|[^a-z])cc[^a-z]*(?:security|verification)/.test(text) ||
     /cardnumber|creditcard|cardverification|cardsecurity/.test(flat) ||
     /(?:^|\s)cc-/.test(field.autocomplete);
   const otp = /(?:^|[^a-z])(?:otp|totp|mfa|2fa|tan)(?:[^a-z]|$)/.test(text) ||
