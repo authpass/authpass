@@ -126,6 +126,25 @@ class CredentialProviderViewController: ASCredentialProviderViewController {
     install(UINavigationController(autofillScreen: list))
   }
 
+  /// Reached from "AutoFill" in the menu of any text field. The system doesn't
+  /// say which website or app the field belongs to.
+  @available(iOS 18.0, *)
+  override func prepareInterfaceForUserChoosingTextToInsert() {
+    let attempt = AutofillOutcomes.Attempt()
+    let entries = InsertTextViewController(
+      attempt: attempt,
+      engine: engine,
+      onInsert: { [weak self] text in
+        self?.extensionContext.completeRequest(withTextToInsert: text)
+      },
+      onCancel: { [weak self] in
+        attempt.finish(.cancelled)
+        self?.cancel(.userCanceled)
+      }
+    )
+    install(UINavigationController(autofillScreen: entries))
+  }
+
   /// Reached from Settings > General > AutoFill & Passwords > AuthPass.
   override func prepareInterfaceForExtensionConfiguration() {
     isConfiguring = true

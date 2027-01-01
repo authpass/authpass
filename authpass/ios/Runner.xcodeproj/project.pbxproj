@@ -16,6 +16,7 @@
 		42B25D536626243B561151B9 /* AutofillApp.xcframework in Embed Autofill Module Frameworks */ = {isa = PBXBuildFile; fileRef = ED675E8E8F993B40F5696812 /* AutofillApp.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		5EB179FD0786EF0DA6F4DE70 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 64AC5B79B09ADC150C6CC609 /* Foundation.framework */; };
 		5A7E0C31D94F4B0E8C2D6F10 /* NewPasskeyViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E0C32D94F4B0E8C2D6F10 /* NewPasskeyViewController.swift */; };
+		5A7E0C41D94F4B0E8C2D6F10 /* InsertTextViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E0C42D94F4B0E8C2D6F10 /* InsertTextViewController.swift */; };
 		B7D2C4E1905F4A3C8E6D1F20 /* AutofillDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7D2C4E2905F4A3C8E6D1F20 /* AutofillDesign.swift */; };
 		B7D2C4E3905F4A3C8E6D1F20 /* AutofillText.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7D2C4E4905F4A3C8E6D1F20 /* AutofillText.swift */; };
 		671AF5899F10F45AB9D248FA /* CredentialListViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EE683980A00491170049B5F /* CredentialListViewController.swift */; };
@@ -101,6 +102,7 @@
 
 /* Begin PBXFileReference section */
 		5A7E0C32D94F4B0E8C2D6F10 /* NewPasskeyViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NewPasskeyViewController.swift; sourceTree = "<group>"; };
+		5A7E0C42D94F4B0E8C2D6F10 /* InsertTextViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InsertTextViewController.swift; sourceTree = "<group>"; };
 		B7D2C4E2905F4A3C8E6D1F20 /* AutofillDesign.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillDesign.swift; sourceTree = "<group>"; };
 		B7D2C4E4905F4A3C8E6D1F20 /* AutofillText.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AutofillText.swift; sourceTree = "<group>"; };
 		0EE683980A00491170049B5F /* CredentialListViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CredentialListViewController.swift; sourceTree = "<group>"; };
@@ -286,6 +288,7 @@
 				94CF69DB35C8631ECE665337 /* ConfigurationViewController.swift */,
 				0EE683980A00491170049B5F /* CredentialListViewController.swift */,
 				5A7E0C32D94F4B0E8C2D6F10 /* NewPasskeyViewController.swift */,
+				5A7E0C42D94F4B0E8C2D6F10 /* InsertTextViewController.swift */,
 				B7D2C4E2905F4A3C8E6D1F20 /* AutofillDesign.swift */,
 				B7D2C4E4905F4A3C8E6D1F20 /* AutofillText.swift */,
 				13FD746921883FEF5E356FA7 /* CredentialProviderViewController.swift */,
@@ -557,6 +560,7 @@
 				AB724763CD3FFA99C4E0B2A2 /* ConfigurationViewController.swift in Sources */,
 				671AF5899F10F45AB9D248FA /* CredentialListViewController.swift in Sources */,
 				5A7E0C31D94F4B0E8C2D6F10 /* NewPasskeyViewController.swift in Sources */,
+				5A7E0C41D94F4B0E8C2D6F10 /* InsertTextViewController.swift in Sources */,
 				B7D2C4E1905F4A3C8E6D1F20 /* AutofillDesign.swift in Sources */,
 				B7D2C4E3905F4A3C8E6D1F20 /* AutofillText.swift in Sources */,
 				C7FD1AB562E04075431D8629 /* CredentialProviderViewController.swift in Sources */,
