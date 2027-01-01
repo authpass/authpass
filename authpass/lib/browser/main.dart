@@ -593,6 +593,12 @@ Future<void> handle(
                     (active.cancelled || !demo.checkFiles()))))) {
       return;
     }
+    // The vault could have become read-only while sealing the reply.
+    if (active?.link case final link?) {
+      if (demo.pending != active || !demo.allows(profile, link.entry)) {
+        return;
+      }
+    }
     await socket.send(Frame.encode({'sealed': sealed}));
     delivered = true;
     outcome = switch (reply) {
@@ -712,7 +718,18 @@ Future<void> handle(
     // hold up either.
     Future<void>? remembered;
     if (remember case final entry?) {
-      remembered = demo.rememberSite(entry, active!.origin);
+      final link = active!.link;
+      if (link == null) {
+        remembered = demo.rememberSite(entry, active.origin);
+      } else if (!active.cancelled &&
+          generation == demo.generation &&
+          demo.profile == profile) {
+        remembered = demo.linkWebsite(link).then((_) {
+          if (shown && demo.pending == null && generation == demo.generation) {
+            visible.tell();
+          }
+        });
+      }
     }
     if (reserved) {
       demo.releaseSession();

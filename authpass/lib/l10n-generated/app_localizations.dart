@@ -838,6 +838,84 @@ abstract class AppLocalizations {
   /// **'Remember this website for this login'**
   String get chromeRememberSite;
 
+  /// Secondary action in the desktop browser chooser. Opens a review before adding a different website to the login.
+  ///
+  /// In en, this message translates to:
+  /// **'Link this website…'**
+  String get browserLinkWebsite;
+
+  /// Title above the two website addresses. The login is the entry title or username.
+  ///
+  /// In en, this message translates to:
+  /// **'Link this website to {login}?'**
+  String browserLinkReview(String login);
+
+  /// Above the saved address that stays in the login.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep original website'**
+  String get browserLinkKeep;
+
+  /// Above the address that will receive the login and be saved in the vault.
+  ///
+  /// In en, this message translates to:
+  /// **'Add for this login'**
+  String get browserLinkAdd;
+
+  /// Phishing warning before linking a login to a different domain.
+  ///
+  /// In en, this message translates to:
+  /// **'Only link if you know both websites use the same account. A fake sign-in page can steal your password.'**
+  String get browserLinkWarning;
+
+  /// Linking applies to the whole login even when only filling a username. Other clients can match a wider set of addresses.
+  ///
+  /// In en, this message translates to:
+  /// **'Both sites will share one saved password, including future changes. AuthPass can offer the password and sign-in codes here without this warning. Other apps and devices using this vault may also suggest them on related sites or other ports.'**
+  String get browserLinkEffect;
+
+  /// Explains why the browser chooser always asks for authentication when linking.
+  ///
+  /// In en, this message translates to:
+  /// **'Your device will ask you to verify again before filling and saving the link.'**
+  String get browserLinkVerify;
+
+  /// Confirms both filling now and saving a second website in the login.
+  ///
+  /// In en, this message translates to:
+  /// **'Link and fill'**
+  String get browserLinkFill;
+
+  /// Why an embedded browser form only offers a one-time fill.
+  ///
+  /// In en, this message translates to:
+  /// **'The embedded sign-in form receives your login. To link this website, open the sign-in page directly.'**
+  String get browserLinkEmbedded;
+
+  /// Why the chooser cannot add another website to the selected login right now.
+  ///
+  /// In en, this message translates to:
+  /// **'You can fill once. To link this website, the vault must be writable and have no unsaved changes.'**
+  String get browserLinkUnavailable;
+
+  /// Message in AutoFill settings after linking. Both websites are shown as origins without paths or queries.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {website} to the login for {savedWebsite}. Undo removes the link for future visits. It can’t take back a login you already filled.'**
+  String browserLinked(String website, String savedWebsite);
+
+  /// Removes the additional website just saved in a login.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo link'**
+  String get browserUndoLink;
+
+  /// Reason shown by the system before undoing a website link.
+  ///
+  /// In en, this message translates to:
+  /// **'remove {website} from this login'**
+  String browserUndoLinkReason(String website);
+
   /// Chrome account chooser: button to fill the login and add the website to it
   ///
   /// In en, this message translates to:

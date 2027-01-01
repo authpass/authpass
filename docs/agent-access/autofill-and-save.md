@@ -533,21 +533,35 @@ an older app never gets the username from the page.
 
 ### Remembering a website
 
-Decided 2026-12-26, the same rule as on
-[Android](../autofill/android-save-plan.md#websites). A remembered website is
-stored in the entry and then counts as a match on every device.
+A remembered website is stored in the entry and then counts as a match on
+every device. The checkbox follows the same rule as on
+[Android](../autofill/android-save-plan.md#websites).
 
 - **Remember this website for this login** is offered only if the login has no
   website yet, or one on the same registrable domain. A website in a protected
   field counts too, although it isn't shown.
 - Adding it is a save, so P15 applies. AuthPass asks once, before the fill.
-- If it has a website on another domain, the login can still be filled once,
-  after the confirmation that shows both addresses. Otherwise one wrong choice on
-  a fake page would give it the login for good.
-- Such a website can still be added by editing the entry.
+- For another domain the primary action stays **Fill once**. Choosing it never
+  saves an address.
+- **Link this website…** opens a separate review for a top-level login on
+  desktop. It shows a readable saved origin and the requesting HTTPS origin,
+  warns about fake sign-in pages and explains the effect on other devices.
+  Even a username-only fill links the entire login. Both websites share
+  future password updates in the vault. Other clients may suggest passwords
+  and codes for related hosts or different ports under their usual rules.
+  **Link and fill** asks for fresh device authentication even if ordinary
+  fills skip it. Embedded forms and requests for codes never offer this action.
+- After sending the fill, AuthPass adds the origin to the first free
+  `KP2A_URL` field, exactly as if the person had edited the entry. It keeps
+  the original URL and every other field. A failed save leaves the extra
+  address out. A change to the vault needs another review.
+- AutoFill settings offers **Undo link** for the last successful link in this
+  unlocked browser session, even if a later link failed. It asks for
+  authentication again and removes only the field just added. Later, the
+  person can remove that field by editing the entry.
 
-The chooser in the app does this since 2.0.0. `HumanAutofillMatcher.canRemember`
-has the rule, and `KdbxBloc.addAutofillWebsite` checks it again before saving.
+`HumanAutofillMatcher.canRemember` has the checkbox rule, and
+`KdbxBloc.addAutofillWebsite` checks it again before saving.
 Names of apps don't count as a website. Any other text does, because a single
 word can be the name of a computer at home.
 

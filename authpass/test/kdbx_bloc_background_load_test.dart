@@ -941,6 +941,62 @@ void main() {
       expect(entry.file.isDirty, isFalse);
     });
 
+    const unrelated = 'https://login.example.net:8443';
+    test('review adds a normal extra URL and undo only removes it', () async {
+      final link = WebsiteLink.review(entry, unrelated)!;
+      expect(link.saved, 'https://example.org');
+      final undo = await link.save(bloc);
+      expect(undo, isNotNull);
+      final saved = await _format.read(source.written!, _credentials);
+      final result = saved.body.rootGroup.getAllEntries().single;
+      expect(result.getString(KdbxKeyCommon.URL)?.getText(), link.saved);
+      expect(
+        result.getString(KdbxKey('kp2a_url'))?.getText(),
+        'https://other.example',
+      );
+      expect(result.getString(KdbxKey('KP2A_URL_1')), isA<ProtectedValue>());
+      expect(result.getString(alias)?.getText(), unrelated);
+      expect(result.autofillUrls, contains(unrelated));
+      expect(WebsiteLink.review(entry, unrelated), isNull);
+      expect(await link.save(bloc), isNull);
+      expect(await undo!(), isTrue);
+      expect(await undo(), isFalse);
+      final reopened = await _format.read(source.written!, _credentials);
+      final after = reopened.body.rootGroup.getAllEntries().single;
+      expect(after.getString(alias), isNull);
+      expect(after.getString(KdbxKeyCommon.URL)?.getText(), link.saved);
+      expect(after.getString(KdbxKey('KP2A_URL_1'))?.getText(), 'keep');
+    });
+
+    test('a rejected link or undo leaves the saved version active', () async {
+      final link = WebsiteLink.review(entry, unrelated)!;
+      source.readOnly = true;
+      expect(await link.save(bloc), isNull);
+      source.readOnly = false;
+      source.rejectWrite = true;
+      expect(await link.save(bloc), isNull);
+      expect(entry.getString(alias), isNull);
+      expect(entry.file.isDirty, isFalse);
+      source.rejectWrite = false;
+      final undo = await link.save(bloc);
+      source.rejectWrite = true;
+      expect(await undo!(), isFalse);
+      expect(entry.getString(alias)?.getText(), unrelated);
+      expect(entry.file.isDirty, isFalse);
+    });
+
+    test('neither link nor undo can overwrite another edit', () async {
+      final old = WebsiteLink.review(entry, unrelated)!;
+      entry.setString(KdbxKeyCommon.URL, PlainValue('https://new.example.org'));
+      await bloc.saveFile(entry.file);
+      expect(await old.save(bloc), isNull);
+      final undo = await WebsiteLink.review(entry, unrelated)!.save(bloc);
+      entry.setString(alias, PlainValue('https://keep.example.org'));
+      await bloc.saveFile(entry.file);
+      expect(await undo!(), isFalse);
+      expect(entry.getString(alias)?.getText(), 'https://keep.example.org');
+    });
+
     test('a website never replaces the saved one', () async {
       expect(await bloc.addAutofillWebsite(entry, link), isFalse);
       expect(await bloc.addAutofillWebsite(entry, site), isTrue);

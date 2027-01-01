@@ -35,6 +35,7 @@ abstract class ChromeFiles {
   /// touching anyone else's unsaved edits.
   bool canSave(KdbxFile file);
   Future<bool> addWebsite(KdbxEntry entry, String origin);
+  Future<UndoWebsiteLink?> linkWebsite(WebsiteLink link);
 
   /// Returns the new entry only once it is saved. Asks [isNew] again if this
   /// loaded a newer version of [file].
@@ -158,6 +159,9 @@ class SampleFiles implements ChromeFiles {
   Future<bool> addWebsite(KdbxEntry entry, String origin) async => false;
 
   @override
+  Future<UndoWebsiteLink?> linkWebsite(WebsiteLink link) async => null;
+
+  @override
   Future<KdbxEntry?> createLogin(
     KdbxFile file, {
     required String? clientVersion,
@@ -258,10 +262,8 @@ Iterable<KdbxEntry> searchableEntries(
   }
 }
 
-final _reference = RegExp('{REF:', caseSensitive: false);
-
 bool isFillable(String value) =>
-    value.isNotEmpty && !_reference.hasMatch(value);
+    value.isNotEmpty && !HumanAutofillMatcher.hasReference(value);
 
 // Only at the start: a bare host can carry another address in its query.
 final _scheme = RegExp('^[a-z][a-z0-9+.-]*://', caseSensitive: false);
@@ -276,7 +278,7 @@ final _host = RegExp(r'^[\p{L}\p{M}\p{N}._:-]+$', unicode: true);
 /// embedded user name. Null for other text somebody kept in a URL field.
 String? siteLabel(String url) {
   final saved = url.trim();
-  if (_reference.hasMatch(saved)) {
+  if (HumanAutofillMatcher.hasReference(saved)) {
     return null;
   }
   final bare = !_scheme.hasMatch(saved);
@@ -306,7 +308,7 @@ Iterable<String> savedSites(KdbxEntry entry) =>
 String? matchingUrl(HumanAutofillMatcher matcher, KdbxEntry entry) {
   String? related;
   for (final url in entry.unprotectedAutofillUrls) {
-    if (_reference.hasMatch(url)) {
+    if (HumanAutofillMatcher.hasReference(url)) {
       continue;
     }
     switch (matcher.matchUrl(url)) {
@@ -324,7 +326,5 @@ String? matchingUrl(HumanAutofillMatcher matcher, KdbxEntry entry) {
 // Only reveal the chosen password after approval and only when requested.
 String? samplePasswordForFill(KdbxEntry entry) {
   final value = entry.getString(KdbxKeyCommon.PASSWORD)?.getText();
-  return value == null || value.isEmpty || _reference.hasMatch(value)
-      ? null
-      : value;
+  return value != null && isFillable(value) ? value : null;
 }
