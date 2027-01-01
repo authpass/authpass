@@ -424,13 +424,13 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
       await response.stream.drain<void>();
       _logger.severe(
         'Error during call to webdav endpoint. '
-        '${response.request?.method} '
-        '${response.statusCode} ${response.reasonPhrase}',
+        '${response.request?.method} ${response.statusCode}',
       );
-      // Never with the answer of the server. It can have addresses and cookies,
-      // and somebody can post this error in the forum.
+      // Never with the answer of the server, also not its text for the status.
+      // It can have addresses and cookies, and somebody can post this error in
+      // the forum.
       throw StorageException.unknown(
-        'Error during request. (${response.statusCode} ${response.reasonPhrase})',
+        'Error during request. (${response.statusCode})',
       );
     }
   }

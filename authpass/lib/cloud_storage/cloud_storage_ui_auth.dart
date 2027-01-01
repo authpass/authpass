@@ -268,6 +268,7 @@ class CloudStorageAuthentication extends StatefulWidget {
         context,
         loc.cloudStorageAuthErrorTitle,
         loc.cloudStorageAuthErrorMessage(provider.displayName, e),
+        error: e,
       );
       return null;
     }

@@ -96,6 +96,7 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
         context,
         loc.signOutFailedTitle,
         loc.signOutFailedBody(provider.displayName),
+        error: e,
         routeAppend: 'signOutFailed',
       );
     }

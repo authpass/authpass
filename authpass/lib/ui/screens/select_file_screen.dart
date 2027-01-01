@@ -581,6 +581,7 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
           context,
           loc.errorLoadFileFromSourceTitle,
           loc.errorLoadFileFromSourceBody(source.displayPath, error),
+          error: error,
         ),
       );
       rethrow;
@@ -800,6 +801,7 @@ class _RecentVaultTile extends StatelessWidget {
           context,
           loc.errorLoadFileFromSourceTitle,
           loc.errorLoadFileFromSourceBody(source.displayPath, error),
+          error: error,
         );
       }
     }
@@ -1402,16 +1404,21 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           return;
         }
         _logger.fine('File already open.', e, stackTrace);
-        await _handleOpenError(
-          analytics: analytics,
-          result: TryUnlockResult.alreadyOpen,
-          errorTitle: loc.errorOpenFileAlreadyOpenTitle,
-          errorBody: loc.errorOpenFileAlreadyOpenBody(
+        analytics.trackTiming(
+          'tryUnlockFile',
+          stopWatch.elapsedMilliseconds,
+        );
+        analytics.events.trackTryUnlock(action: TryUnlockResult.alreadyOpen);
+        // Nothing went wrong, so there is nothing to report.
+        await DialogUtils.showSimpleAlertDialog(
+          context,
+          loc.errorOpenFileAlreadyOpenTitle,
+          loc.errorOpenFileAlreadyOpenBody(
             e.newFile.body.meta.databaseName.get()!,
             e.openFileSource.displayPath,
             e.newFileSource.displayPath,
           ),
-          stopWatch: stopWatch,
+          routeAppend: 'error/errorOpenFile',
         );
       } on InterruptedSaveException catch (e, stackTrace) {
         if (!mounted || attempt != _attempt) {
@@ -1427,6 +1434,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
             errorBody: loc.interruptedSaveOpenApp(
               widget.kdbxFilePath.displayName,
             ),
+            error: e,
             stopWatch: stopWatch,
           );
           return;
@@ -1453,6 +1461,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           errorBody: loc.errorOpenFileInvalidFileStructureBody(
             widget.kdbxFilePath.displayName,
           ),
+          error: e,
           stopWatch: stopWatch,
         );
       } on StorageUnreachableException catch (e) {
@@ -1489,6 +1498,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           errorBody: e is NotEnoughMemoryException
               ? loc.errorUnlockFileMemory(loc.vaultProtection)
               : loc.errorUnlockFileBody(e),
+          error: e,
           stopWatch: stopWatch,
         );
       } finally {
@@ -1549,6 +1559,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     required TryUnlockResult result,
     required String errorTitle,
     required String errorBody,
+    required Object error,
     required Stopwatch stopWatch,
   }) async {
     analytics.trackTiming(
@@ -1560,6 +1571,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
       context,
       errorTitle,
       errorBody,
+      error: error,
       routeAppend: 'errorOpenFile',
     );
   }

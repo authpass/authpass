@@ -93,6 +93,7 @@ Future<void> compareWithAnotherDatabase(
       e is NotEnoughMemoryException
           ? loc.errorUnlockFileMemory(loc.vaultProtection)
           : loc.compareDatabasesErrorBody,
+      error: e,
       routeAppend: 'compareDatabases',
     );
   }

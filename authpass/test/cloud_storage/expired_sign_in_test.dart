@@ -179,6 +179,7 @@ void main() {
       answer = (_) => http.Response(
         'https://webdav.example/dav/family.kdbx failed',
         status,
+        reasonPhrase: 'synthetic reason',
         headers: {
           'location': 'https://webdav.example/login',
           'set-cookie': 'session=synthetic',
@@ -206,6 +207,39 @@ void main() {
       expect('${errors[1]}', contains('$status'));
     }
     expect(log, isNotEmpty);
+  });
+
+  test('errors of Dropbox only have its codes', () async {
+    final provider = storages['Dropbox']!();
+    final file = CloudStorageEntity.fromSimpleFileInfo(const {
+      'id': 'id:1',
+      'name': 'family.kdbx',
+    });
+    for (final (summary, expected) in [
+      ('path/conflict/file/..', 'path/conflict/file/..'),
+      ('No space for family.kdbx', 'Error during request.'),
+      (null, 'Error during request.'),
+    ]) {
+      for (final status in [400, 409]) {
+        answer = (_) => http.Response(
+          json.encode({'error_summary': ?summary, 'user': 'family'}),
+          status,
+          headers: {'content-type': 'application/json'},
+        );
+        final errors = [
+          await errorOf(
+            () => provider.saveEntity(file, Uint8List(3), {'rev': '1'}),
+          ),
+          if (summary != null) ...[
+            await errorOf(() => provider.loadEntity(file)),
+          ],
+        ];
+        for (final error in errors) {
+          expect('$error', contains(expected));
+          expect('$error', isNot(contains('family')));
+        }
+      }
+    }
   });
 
   group('if the token of Dropbox has to be renewed', () {

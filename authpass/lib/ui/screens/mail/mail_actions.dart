@@ -31,6 +31,7 @@ Future<bool> tryMailAction(
         app,
         loc.genericErrorDialogTitle,
         loc.genericErrorDialogBody(error),
+        error: error,
       );
     }
     return false;

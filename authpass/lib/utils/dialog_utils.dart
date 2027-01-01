@@ -16,7 +16,7 @@ import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/extension_methods.dart';
 import 'package:authpass/utils/logging_utils.dart';
 import 'package:authpass/utils/platform.dart';
-import 'package:authpass/utils/private_log_file.dart';
+import 'package:authpass/utils/public_error.dart';
 import 'package:authpass/utils/secret_clipboard.dart';
 import 'package:file_picker_writable/file_picker_writable.dart';
 import 'package:flutter/services.dart';
@@ -115,12 +115,16 @@ class DialogUtils {
     }
   }
 
-  static Future<void> showAutofillRevocationError(BuildContext context) async {
+  static Future<void> showAutofillRevocationError(
+    BuildContext context,
+    Object error,
+  ) async {
     final loc = AppLocalizations.of(context);
     await showErrorDialog(
       context,
       loc.genericErrorDialogTitle,
       loc.genericErrorDialogBody(loc.databaseAutofill),
+      error: error,
     );
   }
 
@@ -174,6 +178,7 @@ class DialogUtils {
         NotEnoughMemoryException() => loc.errorWhileSavingMemory,
         _ => loc.errorWhileSavingBody(error),
       },
+      error: error,
     );
     return false;
   }
@@ -248,10 +253,16 @@ class DialogUtils {
     return cloud.tokenStatus == TokenStatus.confirmed;
   }
 
+  /// Shows an error, and offers to report it. [title] and [content] can name a
+  /// vault or a server. The report for the forum has neither of them, but the
+  /// [reportTitle] and what [describeForEverybody] says about the [error].
+  /// Without a [reportTitle], [title] has to be a fixed text.
   static Future<dynamic> showErrorDialog(
     BuildContext context,
     String? title,
     String? content, {
+    required Object? error,
+    String? reportTitle,
     @NonNls String? routeAppend,
   }) async {
     if (_errorDialogShown) {
@@ -290,8 +301,8 @@ class DialogUtils {
               final forumUrl = errorReportUrl(
                 env,
                 loc,
-                title: title,
-                content: content,
+                title: reportTitle ?? title,
+                error: error,
                 system: nonNls(
                   'OS: ${AuthPassPlatform.operatingSystem} '
                   '${AuthPassPlatform.operatingSystemVersion}\n'
@@ -299,7 +310,7 @@ class DialogUtils {
                   'Device: ${await LoggingUtils.getDebugDeviceInfo()}',
                 ),
               );
-              _logger.finer('Opening forum url (${forumUrl.length}) $forumUrl');
+              _logger.finer('Opening the forum (${forumUrl.length}).');
               await DialogUtils.openUrl(forumUrl);
             },
             child: Text(loc.dialogReportErrorForum),
@@ -311,26 +322,27 @@ class DialogUtils {
     }
   }
 
-  /// Starts a post in the forum about an error. Everybody can read it, so it
-  /// leaves out names of vaults and servers. The dialog itself can have them.
+  /// Starts a post in the forum about an [error]. Everybody can read it, and
+  /// the browser gets it even if nobody sends it in the end.
   @visibleForTesting
   static String errorReportUrl(
     Env env,
     AppLocalizations loc, {
     required String? title,
-    required String? content,
+    required Object? error,
     required String system,
   }) {
-    final publicTitle = title?.let(withoutPrivateNames);
-    final publicContent = content?.let(withoutPrivateNames);
+    final description = nonNls(
+      error == null ? 'none' : describeForEverybody(error),
+    );
     return env.forumUrlNewTopic(
-      title: nonNls('Error Dialog: ${publicTitle ?? publicContent}'),
+      title: nonNls('Error Dialog: ${title ?? error?.runtimeType}'),
       // The forum holds back the first post of somebody who typed nothing, so
       // ask for an answer.
       body: nonNls(
         '${loc.forumReportQuestion}\n\n\n\n'
-        'title:$publicTitle\n'
-        'content: $publicContent\n'
+        'title: $title\n'
+        'error: $description\n'
         '$system',
       ),
       category: 11,
@@ -458,6 +470,7 @@ extension BuildContextError on BuildContext {
         this,
         loc.genericErrorDialogTitle,
         loc.genericErrorDialogBody(error),
+        error: error,
       );
       rethrow;
     }

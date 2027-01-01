@@ -120,6 +120,9 @@ class SetupBloc extends KdbxBloc {
   /// What the last attempt asked for.
   bool? addToQuickUnlock;
 
+  /// Why every attempt fails.
+  Object? openError;
+
   /// Opens the vault, which has to be open already.
   String? password;
 
@@ -153,6 +156,9 @@ class SetupBloc extends KdbxBloc {
       keyFile == null ? null : String.fromCharCodes(keyFile),
     ));
     this.addToQuickUnlock = addToQuickUnlock;
+    if (openError case final error?) {
+      return Stream.error(error);
+    }
     if (password != this.password) {
       return Stream.error(KdbxInvalidKeyException());
     }
