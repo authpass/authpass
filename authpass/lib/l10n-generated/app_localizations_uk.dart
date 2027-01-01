@@ -2619,6 +2619,9 @@ class AppLocalizationsUk extends AppLocalizations {
       'Повідомити про помилку на форумі/центрі допомоги';
 
   @override
+  String get forumReportQuestion => 'What were you doing when this happened?';
+
+  @override
   String get editAction => 'Редагувати';
 
   @override

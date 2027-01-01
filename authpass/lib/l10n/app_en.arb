@@ -2873,6 +2873,10 @@
   "@dialogReportErrorForum": {
     "description": "action button in error dialog to open forum and create new topic."
   },
+  "forumReportQuestion": "What were you doing when this happened?",
+  "@forumReportQuestion": {
+    "description": "First line of the text which is filled in when somebody reports an error in the forum. The user writes the answer below it, before the technical details."
+  },
   "editAction": "Edit",
   "@editAction": {
     "description": "menu action: edit item (e.g. delete a group)"
