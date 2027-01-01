@@ -123,6 +123,28 @@ Then a login form in Safari offers entries from that database.
   counts as switched off, and Safari only offers Apple's own passwords. Filling
   needs a real iPhone there. Tried on 2026-12-30.
 
+### One-time codes (TOTP) need a code in Apple's Passwords app
+
+Tried on 2027-01-01 with an iPhone XR (iOS 18.7.12), Safari and a debug build.
+
+Safari suggested the code of AuthPass only while Apple's Passwords app had a
+login with a code itself. Without one, nothing appeared above the keyboard,
+although AuthPass had registered its codes and Safari suggested its passwords.
+After a login with a code for the same website was added there, Safari offered
+"Bestätigungscode für diese Website – AuthPass", and the right code was filled
+after Face ID. Once that login was deleted, the suggestion was gone again.
+
+These made no difference: other identifiers and labels for the registered
+codes, `ProvidesTextToInsert`, other code fields, restarting Safari, and turning
+AuthPass off and on in Settings.
+
+Still unknown: whether a code for any other website in Apple's app is enough,
+and whether other versions of iOS, or macOS, do the same.
+
+For a code field, "AutoFill › Passwords" in the menu of the field opened Apple's
+list, without AuthPass. That was without `ProvidesTextToInsert`, which other
+password managers declare.
+
 ### The quick-unlock migration is not needed
 
 plan.md lists one, on the assumption that the existing quick-unlock items would
