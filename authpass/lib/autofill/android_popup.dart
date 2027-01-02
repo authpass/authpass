@@ -7,6 +7,9 @@ import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/ui/entry_search.dart';
+import 'package:authpass/ui/screens/password_list.dart';
+import 'package:authpass/utils/constants.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:kdbx/kdbx.dart';
@@ -108,6 +111,11 @@ class AndroidPopupSession {
   @NonNls
   static Future<bool> setInline(bool enabled) async =>
       await _channel.invokeMethod<bool>('setInline', enabled) == true;
+
+  /// Tells the windows of AutoFill about the setting for screenshots.
+  @NonNls
+  static Future<void> allowScreenshots(bool allowed) =>
+      _channel.invokeMethod<void>('allowScreenshots', allowed);
 
   /// Whether Android asks to save a login after signing in. Null if nobody has
   /// chosen yet. It is off then, but a later version may turn it on.
@@ -256,6 +264,12 @@ class AndroidPopupSession {
   late final StreamSubscription<OpenedKdbxFiles> _files;
   final _edits = <StreamSubscription<Object?>>[];
   AppLocalizations? localizations;
+
+  /// The setting for where the search of AuthPass looks.
+  String? searchFields;
+
+  /// What the search goes through. Only kept until the request is over.
+  List<EntryViewModel>? _searched;
   final _choices = <_Choice>[];
   final _results = <_Choice>[];
   int _revision = 0;
@@ -297,6 +311,7 @@ class AndroidPopupSession {
     _request = null;
     _choices.clear();
     _results.clear();
+    _searched = null;
     _revision = 0;
   }
 
@@ -440,6 +455,7 @@ class AndroidPopupSession {
             } else if (revision >= _revision) {
               _revision = revision;
               _results.clear();
+              _searched = null;
             }
           }
           return null;
@@ -453,6 +469,8 @@ class AndroidPopupSession {
           );
         case 'remember':
           return await _remember(id);
+        case 'names':
+          return _names(id, args['index'] as int);
         case 'resolve':
           return _resolve(id, args['index'] as int);
       }
@@ -497,15 +515,13 @@ class AndroidPopupSession {
       if (!request.matchesPreview(entry)) {
         continue;
       }
-      if (_label(entry) != null) {
-        entries.add(entry);
-      }
+      entries.add(entry);
     }
     // Leave the third visible row for Search. The text of a row depends on all
     // of them, so that nobody takes it for one which isn't there.
     final texts = _tellApart(entries);
     for (final (index, entry) in entries.take(2).indexed) {
-      _choices.add(_Choice(entry, _label(entry)!, text: texts[index]));
+      _choices.add(_Choice(entry, _label(entry), text: texts[index]));
     }
     _request = (id: id, target: request, fields: fields);
     final key = args['loginKey'] as Uint8List;
@@ -579,9 +595,8 @@ class AndroidPopupSession {
       key,
       account: account,
     );
-    final label = entry == null ? null : _label(entry);
-    if (entry != null && label != null) {
-      _results.add(_Choice(entry, label, destination: _saved(entry)));
+    if (entry != null) {
+      _results.add(_Choice(entry, _label(entry), destination: _saved(entry)));
     }
     return {
       'rows': _results.map((result) => _row(request.target, result)).toList(),
@@ -590,13 +605,13 @@ class AndroidPopupSession {
 
   /// A result for the protected window, which decides whether to ask.
   @NonNls
-  static Map<String, Object> _row(
+  Map<String, Object> _row(
     AndroidAutofillRequest target,
     _Choice result,
   ) {
     final entry = result.reference.target!;
     return {
-      'label': result.text,
+      ..._fullNames(entry, number: result.number),
       'saved': result.destination!,
       'permit': ?target.permit(entry),
       if (target.isVerified(entry)) ...{
@@ -633,27 +648,36 @@ class AndroidPopupSession {
     }
     _revision = revision;
     _results.clear();
-    final term = query.trim().toLowerCase();
-    final found = <KdbxEntry>[];
-    if (term.isNotEmpty && query.length <= 128) {
-      for (final entry in _eligible(request.fields)) {
-        if (!_contains(entry, KdbxKeyCommon.TITLE, term) &&
-            !_contains(entry, KdbxKeyCommon.USER_NAME, term)) {
-          continue;
-        }
-        if (_label(entry) != null) {
-          found.add(entry);
-        }
-      }
+    final search = EntrySearch(query, fields: searchFields);
+    final found = query.trim().isEmpty || query.length > 128
+        ? const <KdbxEntry>[]
+        : search
+              .filter(
+                _searched ??= [
+                  for (final entry in _eligible(request.fields)) ...[
+                    EntryViewModel(entry, _bloc),
+                  ],
+                ],
+              )
+              .map((vm) => vm.entry)
+              .toList();
+    // A number for those which look the same in every way.
+    final counts = <String, int>{};
+    String looks(KdbxEntry entry) =>
+        [..._fullNames(entry).values, _saved(entry)].join('\u0000');
+    for (final entry in found) {
+      counts.update(looks(entry), (count) => count + 1, ifAbsent: () => 1);
     }
-    // Each row also shows where its login belongs.
-    final texts = _tellApart(found, place: _saved);
-    for (final (index, entry) in found.take(_searchRows).indexed) {
+    final numbers = <String, int>{};
+    for (final entry in found.take(_searchRows)) {
+      final look = looks(entry);
       _results.add(
         _Choice(
           entry,
-          _label(entry)!,
-          text: texts[index],
+          _label(entry),
+          number: counts[look]! > 1
+              ? numbers.update(look, (number) => number + 1, ifAbsent: () => 1)
+              : null,
           destination: _saved(entry),
           link: _newLink(request.target, entry, request.fields),
         ),
@@ -666,11 +690,46 @@ class AndroidPopupSession {
     };
   }
 
-  static bool _contains(KdbxEntry entry, KdbxKey key, String term) {
-    final value = entry.getString(key);
-    return value is PlainValue &&
-        (value.text?.toLowerCase().contains(term) ?? false);
+  /// The names of a suggestion, for the question in the window of AuthPass.
+  Map<String, String>? _names(int id, int index) {
+    final choice = _request?.id == id ? _choices.elementAtOrNull(index) : null;
+    final entry = choice?.reference.target;
+    return entry == null ? null : _fullNames(entry);
   }
+
+  /// What the windows of AuthPass show of [entry], like its own list. Nothing
+  /// says that a username is missing or protected.
+  // AutoFill rule: names-in-suggestions (docs/autofill/rules.md)
+  @NonNls
+  Map<String, String> _fullNames(KdbxEntry entry, {int? number}) {
+    final title = _plain(entry, KdbxKeyCommon.TITLE);
+    final user = _plain(entry, KdbxKeyCommon.USER_NAME);
+    return {
+      'label': [
+        title.isEmpty ? _otherName(entry) : title,
+        if (number != null) ...['($number)'],
+      ].join(' '),
+      if (user.isNotEmpty) ...{'user': user},
+    };
+  }
+
+  /// Empty if it is missing or protected.
+  // AutoFill rule: protected-names (docs/autofill/rules.md)
+  static String _plain(KdbxEntry entry, KdbxKey key) =>
+      switch (entry.getString(key)) {
+        PlainValue(:final text?) => AndroidAutofillRequest.wholeName(text),
+        _ => CharConstants.empty,
+      };
+
+  /// For an entry without a title, or with a protected one. Only for the
+  /// windows of AuthPass.
+  @NonNls
+  String _otherName(KdbxEntry entry) =>
+      AndroidAutofillRequest.savedDestinations(entry)
+          .where((saved) => !saved.startsWith('androidapp://'))
+          .map(EntrySearch.withoutScheme)
+          .firstOrNull ??
+      localizations!.noTitle;
 
   @NonNls
   static String _saved(KdbxEntry entry) =>
@@ -678,28 +737,20 @@ class AndroidPopupSession {
 
   static const _searchRows = 10;
 
-  /// The text of the row for each of [entries], which all have a [_label]. Those
-  /// with the same one in the same [place] show a second letter of the username.
-  /// If they still look the same, or if that doesn't help, they get a number.
+  /// The text of the suggestion for each of [entries]. Those with the same
+  /// [_label] show a second letter of the username. If they still look the same,
+  /// or if that doesn't help, they get a number.
   @NonNls
-  static List<String> _tellApart(
-    List<KdbxEntry> entries, {
-    String Function(KdbxEntry entry)? place,
-  }) {
-    final places = [
-      for (final entry in entries) ...[
-        place?.call(entry) ?? '',
-      ],
-    ];
+  List<String> _tellApart(List<KdbxEntry> entries) {
     final texts = [
       for (final entry in entries) ...[
-        _label(entry)!,
+        _label(entry),
       ],
     ];
-    Map<(String, String), List<int>> groups() {
-      final groups = <(String, String), List<int>>{};
+    Map<String, List<int>> groups() {
+      final groups = <String, List<int>>{};
       for (final (index, text) in texts.indexed) {
-        groups.putIfAbsent((places[index], text), () => []).add(index);
+        groups.putIfAbsent(text, () => []).add(index);
       }
       return groups;
     }
@@ -707,7 +758,7 @@ class AndroidPopupSession {
     for (final same in groups().values) {
       final longer = [
         for (final index in same) ...[
-          _label(entries[index], letters: 2)!,
+          _label(entries[index], letters: 2),
         ],
       ];
       // Not a letter more than necessary.
@@ -719,7 +770,7 @@ class AndroidPopupSession {
     }
     final found = groups();
     final taken = found.keys.toSet();
-    for (final MapEntry(key: (place, text), value: same) in found.entries) {
+    for (final MapEntry(key: text, value: same) in found.entries) {
       if (same.length < 2) {
         continue;
       }
@@ -729,31 +780,26 @@ class AndroidPopupSession {
         do {
           number++;
           texts[index] = '$text ($number)';
-        } while (!taken.add((place, texts[index])));
+        } while (!taken.add(texts[index]));
       }
     }
     return texts;
   }
 
-  /// What a row shows of [entry], or null if it can't have one. Shows [letters]
-  /// of the username, but never more than half of it.
-  // AutoFill rule: protected-names (docs/autofill/rules.md)
+  /// What a suggestion shows of [entry], with [letters] of the username, but
+  /// never more than half of it.
+  // AutoFill rule: names-in-suggestions (docs/autofill/rules.md)
   @NonNls
-  static String? _label(KdbxEntry entry, {int letters = 1}) {
-    final title = entry.getString(KdbxKeyCommon.TITLE);
-    final user = entry.getString(KdbxKeyCommon.USER_NAME);
-    if (title == null || title is ProtectedValue) {
-      return null;
-    }
-    final name = title.getText()?.trim() ?? '';
-    if (!AndroidAutofillRequest.canShowTitle(name)) {
-      return null;
-    }
-    if (user == null || user is ProtectedValue) {
-      return name;
-    }
-    final local = user.getText()?.split('@').first ?? '';
-    if (local.length < 3 || AndroidAutofillRequest.unsafe.hasMatch(local)) {
+  String _label(KdbxEntry entry, {int letters = 1}) {
+    final user = _plain(entry, KdbxKeyCommon.USER_NAME);
+    final title = AndroidAutofillRequest.suggestedTitle(
+      _plain(entry, KdbxKeyCommon.TITLE),
+      username: user,
+    );
+    // Never an address instead, as it can be another one than the one asking.
+    final name = title.isEmpty ? localizations!.noTitle : title;
+    final local = user.split('@').first;
+    if (local.length < 3 || local.contains(CharConstants.newLine)) {
       return name;
     }
     final runes = local.runes.toList();
@@ -850,6 +896,7 @@ class _Choice {
     KdbxEntry entry,
     this.label, {
     String? text,
+    this.number,
     this.destination,
     this.link,
   }) : reference = WeakReference(entry),
@@ -862,8 +909,11 @@ class _Choice {
   /// Of the entry alone, to notice if that changes.
   final String label;
 
-  /// What the row shows. It can differ if others look the same.
+  /// What the suggestion shows. It can differ if others look the same.
   final String text;
+
+  /// Tells apart results which look the same.
+  final int? number;
   final String? destination;
   final String? link;
 }

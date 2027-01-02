@@ -946,7 +946,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get reuseHelp =>
-      'Starts when you leave AuthPass or fill after unlocking. Locking ends reuse. Immediate locking always asks for an unlock.';
+      'The time starts when you leave AuthPass or fill after unlocking. Locking ends reuse. Immediate locking always asks for an unlock.';
 
   @override
   String get lockImmediately => 'Immediately on leaving AuthPass';
@@ -956,6 +956,9 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get reuseDisabled => 'Ask every time';
+
+  @override
+  String get reuseUntilLock => 'Until AuthPass locks';
 
   @override
   String get timeoutHalfMinute => '30 seconds';
@@ -1825,7 +1828,7 @@ class AppLocalizationsFi extends AppLocalizations {
   String get autofillSearch => 'Search AuthPass';
 
   @override
-  String get autofillSearchHint => 'Title or username';
+  String get autofillSearchHint => 'Title, username or website';
 
   @override
   String get autofillSearchEmpty => 'No matching logins';

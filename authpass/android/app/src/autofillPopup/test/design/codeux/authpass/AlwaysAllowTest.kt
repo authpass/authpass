@@ -509,6 +509,41 @@ class AlwaysAllowTest : PopupWindow() {
         assertEquals(emptyList<Any>(), app.permissions.apps())
     }
 
+    // AutoFill rule: names-in-suggestions
+    @Test
+    fun theSearchAndItsQuestionShowTheWholeUsername() {
+        suggest(website)
+        val activity = tap(app.menu!!.tokens.last(), website).get()
+        texts(activity).filterIsInstance<EditText>().single().setText("acc")
+        idle(1)
+        flutter.answer("search", mapOf("revision" to flutter.arguments("search")["revision"]!!, "refine" to false,
+            "rows" to listOf(mapOf("label" to "First\nSecond", "user" to "mia@one.example", "saved" to ""))))
+        assertTrue(shows(activity, "First\nSecond"))
+        var view = texts(activity).single { it.text.toString() == "mia@one.example" } as View
+        assertEquals(View.VISIBLE, view.visibility)
+        while (!view.hasOnClickListeners()) view = view.parent as View
+        view.performClick()
+        assertAsks(activity)
+        assertTrue(shows(activity, "First\nSecond"))
+        assertTrue(shows(activity, "mia@one.example"))
+    }
+
+    // AutoFill rule: names-in-suggestions
+    @Test
+    fun theQuestionAfterASuggestionGetsTheWholeNames() {
+        val activity = tap(suggest(), login).get()
+        assertAsks(activity)
+        // What Android knew already, until Dart answers.
+        assertTrue(shows(activity, "Account"))
+        assertEquals(0, flutter.arguments("names")["index"])
+        flutter.answer("names", mapOf("label" to "Whole account", "user" to "mia@one.example"))
+        assertFalse(shows(activity, "Account"))
+        assertTrue(shows(activity, "Whole account"))
+        assertEquals(View.VISIBLE, texts(activity).single { it.text.toString() == "mia@one.example" }.visibility)
+        click(activity, "share")
+        assertFills(activity, "resolve")
+    }
+
     // AutoFill rule: embedded-forms
     @Test
     fun theQuestionNamesThePageAroundAnEmbeddedForm() {

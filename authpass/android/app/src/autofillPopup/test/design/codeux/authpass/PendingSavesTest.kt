@@ -14,6 +14,7 @@ import android.os.CancellationSignal
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.EditText
 import android.widget.TextView
 import android.window.OnBackInvokedCallback
@@ -211,6 +212,35 @@ class PendingSavesTest {
         idle(1)
         assertEquals(false, dart.tell("setOfferSave", false))
         assertTrue(app.offerSave)
+    }
+
+    @Test
+    fun followsTheSettingForScreenshots() {
+        fun protected() =
+            open(request()).get().window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
+        openVault()
+        assertTrue(protected())
+        dart.tell("allowScreenshots", true)
+        assertFalse(protected())
+        // The setting is from AuthPass itself, so the lock doesn't matter.
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        idle(1)
+        dart.tell("allowScreenshots", false)
+        assertTrue(protected())
+    }
+
+    @Test
+    fun remembersOnlyTheTimeWhichWasChosen() {
+        openVault()
+        val stored = app.getSharedPreferences("vault_timeouts", 0)
+        assertEquals(true, dart.tell("setTimeouts", mapOf("idle" to 900, "reuse" to -1)))
+        assertEquals(LockPolicy(900, -1), app.lockPolicy)
+        assertEquals(900, stored.getInt("idle", 0))
+        assertFalse(stored.contains("reuse"))
+        assertEquals(true, dart.tell("setTimeouts", mapOf("idle" to 900, "reuse" to 30)))
+        assertEquals(30, stored.getInt("reuse", 0))
+        assertEquals(true, dart.tell("setTimeouts", mapOf("idle" to 900, "reuse" to -1)))
+        assertEquals(-1, stored.getInt("reuse", 0))
     }
 
     // The way to "Saved"

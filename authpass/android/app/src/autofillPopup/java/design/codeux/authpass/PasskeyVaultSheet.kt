@@ -14,7 +14,6 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.ViewOutlineProvider
 import android.view.WindowInsets
-import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -108,7 +107,7 @@ internal class PasskeyVaultSheet(
         // Not visible. TalkBack says it when the sheet opens.
         setTitle(R.string.passkey_choose_database)
         window!!.apply {
-            addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            protectScreen()
             decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
             decorView.importantForContentCapture = View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS
             setDecorFitsSystemWindows(false)

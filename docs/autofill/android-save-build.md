@@ -49,9 +49,9 @@ Android ── onSaveRequest ──> PopupService ──> PendingSaves (applicat
   the target (app or website), username, password and a state: `asking`, `saving`,
   `saved`, `failed`. Windows only draw that state.
 - **`SaveActivity`** is a native window like `PopupSelectionActivity`: protected
-  against screenshots and against windows on top of it. Its intent has only the
-  token, and it puts nothing into its saved state. It stays below the unlock window,
-  so a lock leads back to it.
+  against screenshots, unless the settings allow them, and against windows on top
+  of it. Its intent has only the token, and it puts nothing into its saved state.
+  It stays below the unlock window, so a lock leads back to it.
 - **`SaveUnlockActivity`** opens a vault in its own engine, like
   `PasskeyUnlockActivity`. The write happens there while the window is attached,
   because cloud storage may have to ask the user something.
