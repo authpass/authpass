@@ -1,6 +1,6 @@
 [Desktop Entry]
 Version=1.0
-Name=authpass
+Name=AuthPass
 GenericName=Password Manager
 Comment=Manage your passwords
 Exec=/usr/bin/authpass
