@@ -23,9 +23,9 @@ import android.widget.ScrollView
 private const val SAVED_MS = 5_000
 private const val UNDO_MS = 8_000
 
-/** A small window with a [SavePanel], which nobody can photograph or read. */
+/** A small window with a [SavePanel], which other apps can't read. */
 internal fun Window.holdSavePanel() {
-    addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    protectScreen()
     setLayout(context.dp(minOf(328, context.resources.configuration.screenWidthDp - 32)),
         WindowManager.LayoutParams.WRAP_CONTENT)
     setBackgroundDrawable(context.rounded(R.color.popup_background, 20))
@@ -74,7 +74,7 @@ internal class SavePanel(
                 if (resumed && discard === current) close()
             }
             .create()
-        dialog.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        dialog.window?.protectScreen()
         dialog.setOnDismissListener { if (discard === dialog) discard = null }
         discard = dialog
         dialog.show()

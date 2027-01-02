@@ -14,6 +14,7 @@ import android.os.CancellationSignal
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.EditText
 import android.widget.TextView
 import android.window.OnBackInvokedCallback
@@ -211,6 +212,21 @@ class PendingSavesTest {
         idle(1)
         assertEquals(false, dart.tell("setOfferSave", false))
         assertTrue(app.offerSave)
+    }
+
+    @Test
+    fun followsTheSettingForScreenshots() {
+        fun protected() =
+            open(request()).get().window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
+        openVault()
+        assertTrue(protected())
+        dart.tell("allowScreenshots", true)
+        assertFalse(protected())
+        // The setting is from AuthPass itself, so the lock doesn't matter.
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        idle(1)
+        dart.tell("allowScreenshots", false)
+        assertTrue(protected())
     }
 
     // The way to "Saved"

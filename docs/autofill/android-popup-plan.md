@@ -927,6 +927,8 @@ Protect the selection and search windows before drawing any content.
 Honor the app's secure-window preference, defaulting to protected until
 known. Dismiss and clear results on lock, expiry or revocation, including
 while the sheet is already visible. Test screenshots and Recents.
+All windows do this with `Window.protectScreen`. Dart tells `PopupApplication`
+the setting whenever AuthPass starts or the setting changes.
 
 For exact HTTPS the native activity can return immediately after the final
 check. For native apps show the requester, saved destination and **Share

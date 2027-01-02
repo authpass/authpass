@@ -109,6 +109,11 @@ class AndroidPopupSession {
   static Future<bool> setInline(bool enabled) async =>
       await _channel.invokeMethod<bool>('setInline', enabled) == true;
 
+  /// Tells the windows of AutoFill about the setting for screenshots.
+  @NonNls
+  static Future<void> allowScreenshots(bool allowed) =>
+      _channel.invokeMethod<void>('allowScreenshots', allowed);
+
   /// Whether Android asks to save a login after signing in. Null if nobody has
   /// chosen yet. It is off then, but a later version may turn it on.
   @NonNls

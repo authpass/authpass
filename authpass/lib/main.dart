@@ -532,7 +532,8 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
     );
     // One setting, two mechanisms: Android has a window flag for this, iOS
     // needs the native side to cover the window while the system photographs
-    // it for the app switcher. Both default to off.
+    // it for the app switcher. Both default to off. The windows of AutoFill on
+    // Android are protected until they know the setting.
     if (AuthPassPlatform.isAndroid || AuthPassPlatform.isIOS) {
       handleSubscription(
         _deps.appDataBloc.store.onValueChangedAndLoad
@@ -540,13 +541,20 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
             .distinct()
             .listen((secureWindowOrDefault) {
               if (AuthPassPlatform.isAndroid) {
-                if (secureWindowOrDefault || AndroidPopupSession.isAutofill) {
+                if (secureWindowOrDefault) {
                   FlutterWindowManager.addFlags(
                     FlutterWindowManager.FLAG_SECURE,
                   );
                 } else {
                   FlutterWindowManager.clearFlags(
                     FlutterWindowManager.FLAG_SECURE,
+                  );
+                }
+                if (AndroidPopupSession.isLauncher) {
+                  unawaited(
+                    AndroidPopupSession.allowScreenshots(
+                      !secureWindowOrDefault,
+                    ),
                   );
                 }
               } else {

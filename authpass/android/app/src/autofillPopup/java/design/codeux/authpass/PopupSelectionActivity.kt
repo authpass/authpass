@@ -34,7 +34,7 @@ class PopupSelectionActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestWindowFeature(Window.FEATURE_NO_TITLE)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        window.protectScreen()
         setResult(RESULT_CANCELED, Intent().putExtras(Bundle.EMPTY))
         if (Build.VERSION.SDK_INT < 31) return finish()
         val width = resources.configuration.screenWidthDp

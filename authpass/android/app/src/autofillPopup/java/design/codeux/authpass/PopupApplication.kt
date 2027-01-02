@@ -113,6 +113,9 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
     /** Suggestions in the keyboard instead of the dropdown. */
     internal val inline get() = settings.getBoolean("inline", false)
 
+    /** The setting of AuthPass, as Dart last told it. Protected until then. */
+    internal val allowScreenshots get() = settings.getBoolean("allowScreenshots", false)
+
     /** Off until somebody turns it on. If nothing is stored, nobody chose yet. */
     internal val offerSave get() = settings.getBoolean("offerSave", false)
     private var policy = LockPolicy()
@@ -203,6 +206,10 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                     }
                     settings.edit().putBoolean(key, enabled).apply()
                     return@setMethodCallHandler result.success(true)
+                }
+                // Dart already stored it, so this also counts while AuthPass is locked.
+                "allowScreenshots" -> (call.arguments as? Boolean)?.let {
+                    settings.edit().putBoolean("allowScreenshots", it).apply()
                 }
                 // Dart asks once somebody opened AuthPass and unlocked a vault.
                 "lostLogins" -> {

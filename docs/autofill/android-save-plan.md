@@ -248,7 +248,7 @@ without a permission. Measured with an optimized build, five requests each.
 **Untested**
 
 - Adding a website to a cloud vault.
-- How the native window looks with large text. It blocks screenshots, so only the
+- How the native window looks with large text. It blocked screenshots then, so only the
   order of its elements and the scrolling were checked.
 
 ## 3. Save after signing in
