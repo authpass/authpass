@@ -640,6 +640,7 @@ void main() {
           providers: [
             Provider<KdbxBloc>.value(value: bloc),
             Provider<CloudStorageBloc>.value(value: cloudStorage),
+            Provider<AppData>.value(value: AppData()),
           ],
           child: MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
