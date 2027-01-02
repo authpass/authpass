@@ -44,6 +44,10 @@ internal fun FlutterEngine.popupChannel() =
 
 private class RetainedPicker(val engine: FlutterEngine, val channel: MethodChannel)
 
+/** The form belongs to another website than the page around it.
+ * AutoFill rule: embedded-forms (docs/autofill/rules.md) */
+internal val Map<*, *>?.isRefused get() = this?.get("refused") == true
+
 internal class Menu(
     val id: Int, val plan: PopupPlan, val data: Map<*, *>, val labels: List<String>,
     val next: NextLogin? = null,

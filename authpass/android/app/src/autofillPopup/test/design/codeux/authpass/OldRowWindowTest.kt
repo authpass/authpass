@@ -62,6 +62,17 @@ class OldRowWindowTest : PopupWindow() {
         assertSame(offer, app.unlock)
     }
 
+    // AutoFill rule: embedded-forms
+    @Test
+    fun closesIfTheFormBelongsToAnotherWebsite() {
+        val activity = tap().get()
+        flutter.answer("matches", mapOf("refused" to true))
+        assertTrue(activity.isFinishing)
+        assertNull(app.menu)
+        idle(2)
+        assertVaultStaysOpen(activity)
+    }
+
     @Test
     fun unlocksAClosedVaultAtOnce() {
         // Closes the vault that was open.

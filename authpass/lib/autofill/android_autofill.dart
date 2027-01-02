@@ -128,6 +128,7 @@ class AndroidAutofillRequest {
     this._browser,
     this._webTargetsCovered,
     this._claims,
+    this._page,
     this.popupFields,
     this._account,
     this._old,
@@ -140,6 +141,7 @@ class AndroidAutofillRequest {
   factory AndroidAutofillRequest.fromMetadata(Map<String, dynamic> data) {
     final package = data['requester'] as String?; // NON-NLS
     final domains = data['webDomains'] as List<dynamic>; // NON-NLS
+    final page = data['page'] as Map<dynamic, dynamic>?; // NON-NLS
     final permission = data['permission']; // NON-NLS
     return AndroidAutofillRequest._(
       package != null && _package.hasMatch(package) ? package : null,
@@ -151,6 +153,10 @@ class AndroidAutofillRequest {
         );
         return _claim(domain);
       }).toList(),
+      // An address that can't be read belongs to another website.
+      page == null
+          ? null
+          : _claim(AutofillWebDomain.fromJson(page)) ?? '', // NON-NLS
       AndroidFillFields.fromMetadata(data),
       data['account'] as String?, // NON-NLS
       data['old'] == true, // NON-NLS
@@ -178,6 +184,9 @@ class AndroidAutofillRequest {
   final bool _browser;
   final bool _webTargetsCovered;
   final List<String?> _claims;
+
+  /// The page around an embedded form, if that has another address.
+  final String? _page;
   // Null selects the legacy plugin. Only the private picker supplies a plan.
   final AndroidFillFields? popupFields;
   final String? _account;
@@ -402,6 +411,26 @@ class AndroidAutofillRequest {
         ),
       };
 
+  /// Whether the form belongs to another website than the page around it. Two
+  /// customers of a shared host do, and only the public suffix list tells.
+  // AutoFill rule: embedded-forms (docs/autofill/rules.md)
+  @NonNls
+  late final bool isRefused = switch ((_page, _claims.singleOrNull)) {
+    (null, _) => false,
+    (final page?, final site?) =>
+      !page.startsWith('https://') ||
+          !site.startsWith('https://') ||
+          _domain(site) == null ||
+          _domain(page) != _domain(site),
+    _ => true,
+  };
+
+  /// Names the page around an embedded form, because the browser shows that.
+  String? embedded(AppLocalizations loc) => switch (_page) {
+    final page? when !isRefused => loc.autofillEmbedded(page),
+    _ => null,
+  };
+
   /// Older Android versions may omit the scheme. A signed browser can
   /// suggest entries for that host, but still needs confirmation to fill.
   @NonNls
@@ -412,7 +441,7 @@ class AndroidAutofillRequest {
     if (!_browser) {
       return _claims.isEmpty ? requester : null;
     }
-    if (!_webTargetsCovered) {
+    if (!_webTargetsCovered || isRefused) {
       return null;
     }
     final claim = _claims.singleOrNull;
@@ -612,7 +641,7 @@ class AndroidAutofillRequest {
     ValueChanged<AutofillOutcome> onOutcome,
   ) async {
     final wanted = popupFields;
-    if (_busyOrSent || !_live(context, entry)) {
+    if (_busyOrSent || isRefused || !_live(context, entry)) {
       return false;
     }
     _busyOrSent = true;
@@ -752,6 +781,9 @@ class AndroidAutofillRequest {
                 claims.isEmpty ? loc.autofillUnknown : claims.join(Nls.NL),
                 textDirection: TextDirection.ltr,
               ),
+              if (embedded(loc) case final text?) ...[
+                Text(text),
+              ],
               const SizedBox(height: 12),
               Text(loc.autofillDestination, style: heading),
               Text(

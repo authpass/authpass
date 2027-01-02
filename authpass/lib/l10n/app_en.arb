@@ -1889,6 +1889,20 @@
   "@autofillClaim": {
     "description": "Heading above one or more claimed web origins. The app’s claim may be false."
   },
+  "autofillEmbedded": "Embedded in {page}",
+  "@autofillEmbedded": {
+    "description": "Below the address that gets the login, if its sign-in form is part of a page with another address",
+    "placeholders": {
+      "page": {
+        "type": "String",
+        "example": "https://www.example.com"
+      }
+    }
+  },
+  "autofillEmbeddedRefused": "This form is embedded in a page of another website. AuthPass doesn’t fill it.",
+  "@autofillEmbeddedRefused": {
+    "description": "Above the list of logins on Android, instead of the request to choose one. Nothing can be filled."
+  },
   "autofillDestination": "Saved for",
   "@autofillDestination": {
     "description": "Heading above the websites or Android packages saved in the selected entry."

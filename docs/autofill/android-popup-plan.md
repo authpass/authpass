@@ -878,7 +878,9 @@ sequenceDiagram
   Browser rows require a verified signer, one HTTPS host covering every
   target and an exact saved destination under the existing policy.
   Related domains, HTTP, unknown schemes and conflicting claims never
-  qualify for direct release. Android's host information cannot establish
+  qualify for direct release. A form embedded from another address of the
+  same website is the only exception to the one host. It counts by its own
+  address, see [embedded-forms](rules.md#embedded-forms). Android's host information cannot establish
   a non-default requesting port. Preserve this limitation in tests.
 - Read [KdbxBloc.openedFiles](../../authpass/lib/bloc/kdbx_bloc.dart#L399)
   at call time. Respect vault exclusions. The current per-vault switch
