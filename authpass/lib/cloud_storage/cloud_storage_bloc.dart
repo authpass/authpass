@@ -180,6 +180,9 @@ class CloudStorageBloc {
     unawaited(_learnFirst(kind));
     final adding = NewStorageAccount._(this, kind, used);
     _isNew[adding.provider] = true;
+    // So that the storage asks which account it is.
+    (adding.provider as CloudStorageWithAccounts).isOneOfSeveral =
+        !_isFirstFree(kind, used);
     return adding;
   }
 
