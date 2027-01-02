@@ -4143,6 +4143,19 @@
   "@cloudStorageAuthCodeLabel": {
     "description": ""
   },
+  "cloudStorageSignInNotStoredTitle": "Sign-in not saved",
+  "@cloudStorageSignInNotStoredTitle": {
+    "description": "Title of the message cloudStorageSignInNotStoredBody."
+  },
+  "cloudStorageSignInNotStoredBody": "You’re signed in to {cloudStorageName}, but AuthPass couldn’t save that on this device. After you close AuthPass, you’ll have to sign in again.",
+  "@cloudStorageSignInNotStoredBody": {
+    "description": "Shown right after the user signed in to a cloud storage, if the encrypted storage of the system didn’t accept the sign-in.",
+    "placeholders": {
+      "cloudStorageName": {
+        "example": "Dropbox"
+      }
+    }
+  },
   "cloudStorageAuthErrorTitle": "Error while authenticating",
   "@cloudStorageAuthErrorTitle": {
     "description": ""

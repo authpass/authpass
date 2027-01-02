@@ -83,14 +83,14 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient>
   //  }
 
   @override
-  OAuthClient clientWithStoredCredentials(String stored) =>
-      _createClient(oauth2.Credentials.fromJson(stored));
-
-  OAuthClient _createClient(oauth2.Credentials credentials) => OAuthClient(
+  OAuthClient createClient(
+    oauth2.Credentials credentials,
+    oauth2.CredentialsRefreshedCallback onCredentialsRefreshed,
+  ) => OAuthClient(
     credentials,
     identifier: env.secrets!.dropboxKey,
     secret: env.secrets!.dropboxSecret,
-    onCredentialsRefreshed: _onCredentialsRefreshed,
+    onCredentialsRefreshed: onCredentialsRefreshed,
   );
 
   @override
@@ -122,14 +122,7 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient>
       _logger.warning('User cancelled authorization. (did not provide code)');
       return null;
     }
-    final credentials = await OAuthClient.login(grant, code);
-    _onCredentialsRefreshed(credentials);
-    return _createClient(credentials);
-  }
-
-  void _onCredentialsRefreshed(oauth2.Credentials credentials) {
-    _logger.fine('Received new credentials from oauth.');
-    storeCredentials(credentials.toJson());
+    return await useNewSignIn(await OAuthClient.login(grant, code));
   }
 
   @override
