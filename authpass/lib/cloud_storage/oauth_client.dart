@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'dart:io' show HttpStatus;
 
 import 'package:authpass/autofill/android_popup.dart';
+import 'package:authpass/cloud_storage/account_sign_in.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:flutter/foundation.dart' show protected;
 import 'package:http/http.dart' show Client, Response;
@@ -29,13 +32,44 @@ class OAuthTokenException extends ExceptionWithMessage {
 /// [FormatException] for an invalid response, and that body can contain valid
 /// tokens. Use [OAuthClient.login] instead of
 /// [oauth2.AuthorizationCodeGrant.handleAuthorizationCode] for the same reason.
-class OAuthClient extends oauth2.Client {
+class OAuthClient extends oauth2.Client implements AccountClient {
   OAuthClient(
     super.credentials, {
     super.identifier,
     super.secret,
     super.onCredentialsRefreshed,
+    this.account,
   });
+
+  /// Also null for a storage which has only one account.
+  @override
+  StorageAccount? account;
+
+  @override
+  String? toStored() => storedWith(credentials);
+
+  /// What to store for these [credentials] of the same sign-in.
+  ///
+  /// Has the format of earlier versions, which renew the expired access token
+  /// and ignore the [account].
+  String? storedWith(oauth2.Credentials credentials) {
+    final stored = credentials.canRefresh
+        ? oauth2.Credentials(
+            CharConstants.empty,
+            refreshToken: credentials.refreshToken,
+            tokenEndpoint: credentials.tokenEndpoint,
+            scopes: credentials.scopes,
+            expiration: DateTime.fromMillisecondsSinceEpoch(0),
+          ).toJson()
+        // Without a refresh token, the access token is all there is.
+        : credentials.toJson();
+    return account == null
+        ? stored
+        : json.encode({
+            ...json.decode(stored) as Map<String, dynamic>,
+            ...accountToStored(account),
+          });
+  }
 
   /// Exchanges [code] for credentials and closes [grant].
   static Future<oauth2.Credentials> login(
@@ -97,20 +131,32 @@ mixin OAuthSignedIn on CloudStorageProviderClientBase<OAuthClient> {
 
   @override
   OAuthClient clientWithStoredCredentials(String stored) =>
-      _clientFor(oauth2.Credentials.fromJson(stored), stored: stored);
+      _clientFor(oauth2.Credentials.fromJson(stored), stored: stored)
+        ..account = accountFromStored(
+          json.decode(stored) as Map<String, dynamic>,
+        );
 
-  /// Uses the [credentials] of a new sign-in and stores them. Throws
+  /// The client for a new sign-in, see [useNewSignIn]. Not as stored, so that
+  /// its first renewal is, even if storing it now fails.
+  @protected
+  OAuthClient newClient(oauth2.Credentials credentials) =>
+      _clientFor(credentials);
+
+  /// Uses the [client] of a new sign-in and stores it. Throws
   /// [SignInNotStoredException] if only the latter failed. Returns null if
   /// somebody signed out in the meantime.
   @protected
-  Future<OAuthClient?> useNewSignIn(oauth2.Credentials credentials) async {
-    // Not as stored, so that its first renewal is, even if this fails.
-    final client = _clientFor(credentials);
+  Future<OAuthClient?> useNewSignIn(OAuthClient client) async {
     // First, so that the sign-in from before can no longer replace this one.
     useClient(client);
     var stored = true;
     try {
-      await storeCredentials(_toStored(credentials));
+      final signIn = client.toStored()!;
+      if (client.account case final account?) {
+        await helper.saveSignIn(id, signIn, account: account);
+      } else {
+        await storeCredentials(signIn);
+      }
     } catch (e) {
       // For example a locked keyring. Without the message, which could have a
       // part of the credentials.
@@ -133,7 +179,7 @@ mixin OAuthSignedIn on CloudStorageProviderClientBase<OAuthClient> {
     return client = createClient(credentials, (renewed) async {
       _logger.fine('Received new credentials for $displayName.');
       final before = last;
-      final value = _toStored(renewed);
+      final value = client.storedWith(renewed)!;
       // Another client means that somebody signed out or in again.
       if (value == before || !identical(client, signInMarker)) {
         return;
@@ -164,19 +210,6 @@ mixin OAuthSignedIn on CloudStorageProviderClientBase<OAuthClient> {
       before != null &&
       await loadCredentials() == before &&
       identical(client, signInMarker);
-
-  /// Has the format of earlier versions, which renew the expired access token.
-  static String _toStored(oauth2.Credentials credentials) =>
-      credentials.canRefresh
-      ? oauth2.Credentials(
-          CharConstants.empty,
-          refreshToken: credentials.refreshToken,
-          tokenEndpoint: credentials.tokenEndpoint,
-          scopes: credentials.scopes,
-          expiration: DateTime.fromMillisecondsSinceEpoch(0),
-        ).toJson()
-      // Without a refresh token, the access token is all there is.
-      : credentials.toJson();
 
   /// What OAuth calls it if only a new sign-in helps.
   @NonNls

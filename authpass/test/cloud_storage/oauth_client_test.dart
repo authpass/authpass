@@ -7,6 +7,7 @@ import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/dropbox/dropbox_provider.dart';
 import 'package:authpass/cloud_storage/oauth_client.dart';
 import 'package:authpass/cloud_storage/onedrive/onedrive_provider.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/utils/path_util.dart';
@@ -65,6 +66,9 @@ class _MemoryHelper extends Fake implements CloudStorageHelperBase {
   /// If set, writing waits for it, like for the password of a keyring.
   Completer<void>? storing;
 
+  /// If set, reading waits for it, and still has what was there before.
+  Completer<void>? loading;
+
   @override
   Future<void> deleteCredentials(String cloudStorageId) async {
     credentials.remove(cloudStorageId);
@@ -74,8 +78,21 @@ class _MemoryHelper extends Fake implements CloudStorageHelperBase {
   final PathUtil pathUtil = _MemoryPathUtil();
 
   @override
-  Future<String?> loadCredentials(String cloudStorageId) async =>
-      credentials[cloudStorageId];
+  Future<String?> loadCredentials(String cloudStorageId) async {
+    final stored = credentials[cloudStorageId];
+    await loading?.future;
+    return stored;
+  }
+
+  @override
+  Future<StorageAccount?> loadAccount(String cloudStorageId) async => null;
+
+  @override
+  Future<void> saveSignIn(
+    String cloudStorageId,
+    String data, {
+    required StorageAccount account,
+  }) => saveCredentials(cloudStorageId, data);
 
   @override
   Future<void> saveCredentials(String cloudStorageId, String data) async {
@@ -176,6 +193,13 @@ void main() {
       Future<T> withServer<T>(Future<T> Function() body) => http.runWithClient(
         body,
         () => MockClient((request) async {
+          if (request.url.path.endsWith('/get_current_account')) {
+            // Not every storage asks that.
+            return _tokenResponse(const {
+              'account_id': 'dbid:1',
+              'email': 'anna@example.com',
+            });
+          }
           requests.add(request);
           if (request.url.path.endsWith('/token')) {
             return tokenResponse();
@@ -191,17 +215,30 @@ void main() {
               OAuthTokenFlowPromptData
             >) {
           prompt.result(OAuthTokenResult('test-code'));
+        } else if (prompt
+            is UserAuthenticationPrompt<
+              AccountPromptResult,
+              AccountPromptData
+            >) {
+          prompt.result(AccountPromptResult(isSame: true));
         }
       });
 
       /// Stores credentials which have to be refreshed before the next request.
-      String storeExpiredCredentials() =>
-          helper.credentials[provider.id] = oauth2.Credentials(
-            _secret,
-            refreshToken: _secret,
-            tokenEndpoint: Uri.parse('https://example.com/token'),
-            expiration: DateTime.utc(2020),
-          ).toJson();
+      String storeExpiredCredentials({String? account}) =>
+          helper.credentials[provider.id] = json.encode({
+            ...json.decode(
+                  oauth2.Credentials(
+                    _secret,
+                    refreshToken: _secret,
+                    tokenEndpoint: Uri.parse('https://example.com/token'),
+                    expiration: DateTime.utc(2020),
+                  ).toJson(),
+                )
+                as Map<String, dynamic>,
+            'account': ?account,
+            'accountId': ?account,
+          });
 
       for (final MapEntry(key: description, value: (:response, :expected))
           in invalidResponses.entries) {
@@ -462,11 +499,18 @@ void main() {
               await pumpEventQueue();
             },
             () => MockClient((request) {
-              if (request.bodyFields['grant_type'] == 'refresh_token') {
+              if (request.body.contains('grant_type=refresh_token')) {
                 started.complete();
                 return answer.future;
               }
-              return Future.value(tokens('new', expiresIn: 3600));
+              return Future.value(
+                request.url.path.endsWith('/token')
+                    ? tokens('new', expiresIn: 3600)
+                    : _tokenResponse(const {
+                        'account_id': 'dbid:1',
+                        'email': 'anna@example.com',
+                      }),
+              );
             }),
           );
         }
@@ -476,7 +520,7 @@ void main() {
         expect(helper.credentials, isEmpty);
         expect(provider.isAuthenticated, isFalse);
 
-        storeExpiredCredentials();
+        storeExpiredCredentials(account: 'synthetic');
         await renewDuring(() async => expect(await login(), isTrue));
         expect(stored().refreshToken, 'new');
       });
@@ -531,6 +575,36 @@ void main() {
         tokenResponse = () => tokens('r3');
         await withServer(request);
         expect(stored().refreshToken, 'r3');
+      });
+
+      test('AutoFill stores no renewal of what it could not store', () async {
+        await asAutoFill();
+        helper.fails = true;
+        tokenResponse = () => tokens('r1');
+        await withServer(
+          () => expectLater(login(), throwsA(isA<SignInNotStoredException>())),
+        );
+        helper.fails = false;
+        tokenResponse = () => tokens('r2');
+        // The app can have signed out in the meantime.
+        await withServer(request);
+        expect(helper.credentials, isEmpty);
+      });
+
+      test('signing out wins while AutoFill looks what is stored', () async {
+        await asAutoFill();
+        storeExpiredCredentials();
+        tokenResponse = () => tokens('r1');
+        await withServer(() async {
+          await request();
+          final loading = helper.loading = Completer<void>();
+          tokenResponse = () => tokens('r2');
+          await request();
+          await provider.logout();
+          loading.complete();
+          await pumpEventQueue();
+        });
+        expect(helper.credentials, isEmpty);
       });
 
       test('needs a new sign-in when the server rejects a refresh', () async {
