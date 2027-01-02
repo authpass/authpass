@@ -7,5 +7,5 @@ Exec=/usr/bin/authpass
 StartupNotify=true
 Terminal=false
 Type=Application
-Categories=Network;
+Categories=Utility;Security;
 Icon=/opt/authpass/icon.svg

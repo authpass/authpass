@@ -17,7 +17,6 @@ if [ -f "$app/app.authpass.policy" ]; then
 fi
 
 version=$(cat "$app/version.txt")
-sed -i "s/^Version=1.0/Version=${version}/g" "$work/package/usr/share/applications/authpass.desktop"
 sed -i "s/^Version: 1.0/Version: ${version}/g" "$work/package/DEBIAN/control"
 filename="authpass-linux-${version/+/_}.deb"
 dpkg-deb --build --root-owner-group "$work/package" "$filename" >&2
