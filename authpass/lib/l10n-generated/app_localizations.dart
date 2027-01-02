@@ -328,6 +328,18 @@ abstract class AppLocalizations {
   /// **'Compare the codes in AuthPass and the selected browser. Then choose which vaults to share.'**
   String get chromePairStepInfo;
 
+  /// Note in the browser part of the AutoFill page on a Mac. There is no separate lock for the browser
+  ///
+  /// In en, this message translates to:
+  /// **'Opening a vault in AuthPass also unlocks it for your browser. Locking AuthPass locks both.'**
+  String get chromeFollowsLock;
+
+  /// Below chromeAskMac on a Mac if “Never” is selected, which is what new pairings start with
+  ///
+  /// In en, this message translates to:
+  /// **'While a vault is open, another program on this Mac could ask AuthPass for its passwords. Choose a check if you run programs which you don’t fully trust.'**
+  String get chromeNeverMac;
+
   /// Note in the Chrome part of the AutoFill page. “Its button” is the one of AuthPass, in a login field or in Chrome’s toolbar. “After each start” means of AuthPass
   ///
   /// In en, this message translates to:
@@ -1612,11 +1624,23 @@ abstract class AppLocalizations {
   /// **'Lock all open vaults'**
   String get lockAllFiles;
 
-  /// Android preference for the idle time before locking open vaults.
+  /// Preference on Android and the Mac for the idle time before locking open vaults.
   ///
   /// In en, this message translates to:
   /// **'Lock AuthPass after inactivity'**
   String get idleLockTitle;
+
+  /// Explains idleLockTitle on a Mac. “Your browser” is Chrome, Edge or Firefox with the extension of AuthPass.
+  ///
+  /// In en, this message translates to:
+  /// **'The time starts when nobody uses the keyboard or mouse, in any app. AuthPass also locks when your Mac goes to sleep or locks its screen. Your browser can only use vaults while they are open.'**
+  String get macIdleLockHelp;
+
+  /// On the lock screen of a Mac, below “AuthPass is locked”. Says why it locked by itself.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Nobody used this Mac for 1 minute.} other{Nobody used this Mac for {count} minutes.}} You can change this time in the settings under “Security and privacy”.'**
+  String autoLockedIdle(int count);
 
   /// Explains the Android inactivity timer and screen-off rule.
   ///
@@ -1666,7 +1690,7 @@ abstract class AppLocalizations {
   /// **'30 seconds'**
   String get timeoutHalfMinute;
 
-  /// Android auto-lock and autofill reuse time in minutes.
+  /// Time until AuthPass locks by itself on Android and a Mac, and autofill reuse time on Android, in minutes.
   ///
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 minute} other{{count} minutes}}'**
@@ -2554,7 +2578,7 @@ abstract class AppLocalizations {
   /// **'Couldn’t change the lock settings.'**
   String get timeoutUpdateFailed;
 
-  /// After Android auto-lock, confirm each open vault before resuming an edit or save.
+  /// After AuthPass locked by itself on Android or a Mac, confirm each open vault before resuming an edit or save.
   ///
   /// In en, this message translates to:
   /// **'Your changes are still open. Unlock each vault to continue.'**

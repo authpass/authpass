@@ -21,6 +21,7 @@ class AutofillPage extends StatefulWidget {
     required this.visible,
     required this.openDatabase,
     this.chromeFailed = false,
+    this.locksByItself = false,
     super.key,
   });
 
@@ -31,6 +32,9 @@ class AutofillPage extends StatefulWidget {
 
   /// Whether this build could connect Chrome, but it didn't work here.
   final bool chromeFailed;
+
+  /// Whether AuthPass locks after some time without input, where it can.
+  final bool locksByItself;
 
   /// Leads to the databases in AuthPass.
   final VoidCallback openDatabase;
@@ -98,6 +102,7 @@ class _AutofillPageState extends State<AutofillPage> {
           demo,
           openDatabase: widget.openDatabase,
           visible: widget.visible,
+          locksByItself: widget.locksByItself,
         ),
       ],
     ];

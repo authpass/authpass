@@ -374,6 +374,14 @@ extension-plus-native-host designs in general. Defences:
 - the residual is stated in the pairing dialog, for people as plainly as
   for agents, and in the threat table below.
 
+**Revised 2027-01-02, for the Mac only:** AuthPass now locks by itself after
+15 minutes without input, on sleep and when the screen locks. Opening a vault
+there also opens it for the browser, and the check before filling is a choice
+which is off for new pairings. It asked a second time right after somebody had
+opened the vault, which is hard over remote desktop, where Touch ID doesn't
+work. The risk above exists while a vault is open. See
+[auto-lock.md](../../authpass/docs/auto-lock.md).
+
 ## Saving back from Chrome
 
 1. The content script notices a login being submitted, or a password change:
@@ -1025,7 +1033,7 @@ kind of write undermines the origin binding itself.
 | An agent creating entries in bulk | Every create is prompted with Mac presence, rate-limited and audit-logged |
 | An agent-made password the site rejected | The entry is tagged unconfirmed; you can see and delete it (P13) |
 | A human-fill path used by an agent | No injected menu; agent tabs get the agent path; OS-level control remains (P14, S7, S9) |
-| A process running as you takes the human extension's pairing key and asks for passwords | The native host checks that Chrome, signed by Google, started it; a presence check on the first fill after 15 minutes without one, on by default wherever Touch ID or a Watch exists (P24). **Residual**: a relaunched Chrome with a changed profile, between presence checks; stated in the pairing dialog |
+| A process running as you takes the human extension's pairing key and asks for passwords | The native host checks that Chrome, signed by Google, started it; on Windows and Linux, a presence check on the first fill after 15 minutes without one (P24). On the Mac, AuthPass locks by itself and the check is a choice. **Residual**: a relaunched Chrome with a changed profile, while a vault is open or between presence checks; stated in the settings |
 | A person's looser fill rules used against them (P23) | A cross-origin or `GET` form needs a confirmation in the popup naming the target; the binding rules are the agent path's. **Residual**: a person who confirms a lookalike target; the popup names it in full |
 | A staged edit from the iOS or macOS extension merging silently | P17: staged edits to existing entries are shown as a diff at merge |
 | A page asking for a passkey that belongs to another site | The relying-party id is checked, by a component of its own written to WebAuthn's rules (not the password matcher), against the origin Chrome reports, credentials are looked up by stored relying party, and the client data is built from that origin, never from the page |
@@ -1074,7 +1082,9 @@ scope (mode-a-trusted-fill.md, *Pairing the extension*).
   password silently. Revised 2026-12-23: a Mac with neither Touch ID nor a
   Watch asks for the login password instead of staying at *Never*, so
   Chrome can be paired there at all. Where either is set up, the password
-  is never offered.
+  is never offered. Revised 2027-01-02: on the Mac, the browser follows the
+  lock of AuthPass, which locks by itself. The check is off for new pairings
+  unless somebody turns the automatic lock off.
 
 - **P13. Unconfirmed entries. Decided 2026-12-21: the tag clears only by
   hand.** Saved before the fill and tagged unconfirmed. A submitted fill does

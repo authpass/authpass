@@ -15,6 +15,8 @@ notes for Android and Windows short:
 * [android] Fill Chrome’s sign-in dialogs for websites that use Basic Auth over HTTPS.
 * [android, ios, macos] Improved suggestions for one-time codes and passwords.
 * [android, ios, linux, macos, windows] Use several Google Drive accounts, WebDAV or Nextcloud servers. Settings → Storage accounts lists them, changes the address of a server that moved, and signs you out.
+* [macos] AuthPass locks after 15 minutes without input, when your Mac sleeps and when its screen locks. Change the time in Settings → Security and privacy.
+* [macos] Opening a vault in AuthPass also unlocks it for your browser, without another Touch ID.
 * [linux, macos, windows] When a login works on two websites, you can now link the second site from the browser login chooser. Check both addresses before linking. Choose Fill once to leave the login unchanged.
 * [linux, macos, windows] With version 1.1.0 of the Chrome or Firefox extension, fill and save logins across separate username and password pages.
 

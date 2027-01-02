@@ -42,6 +42,10 @@ class _Bloc extends Fake implements KdbxBloc {
   @override
   ValueStream<OpenedKdbxFiles> get openedFilesChanged => _files.stream;
 
+  List<KdbxFile> openedFilesKdbxOf(OpenedKdbxFiles files) => [
+    for (final opened in files.values) ...[opened.kdbxFile],
+  ];
+
   Future<void> publish(
     KdbxFile file, {
     String uuid = 'source',
@@ -316,6 +320,168 @@ void main() {
     await pumpEventQueue();
     expect(demo.locked, isTrue);
     expect(asked, 1);
+  });
+
+  group('with the lock of AuthPass', () {
+    const origin = 'https://shop.example';
+    late _Bloc bloc;
+    late Demo demo;
+    late OpenedKdbxFiles first;
+    late OpenedKdbxFiles both;
+    final closed = OpenedKdbxFiles({});
+    late int asked;
+    late int now;
+
+    Future<void> open(OpenedKdbxFiles files) async {
+      bloc.openedFiles = files;
+      demo.filesChanged();
+      await pumpEventQueue();
+    }
+
+    Future<void> start({String frequency = 'never'}) async {
+      bloc = _Bloc();
+      final files = OpenFiles(bloc);
+      await bloc.publish(sample());
+      first = bloc.openedFiles;
+      await bloc.publish(sample(), uuid: 'other', path: 'other.kdbx');
+      both = together(first, bloc.openedFiles);
+      bloc.openedFiles = both;
+      final scope = files.available.toSet();
+      asked = now = 0;
+      final channel = demoChannel;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        switch (call.method) {
+          case 'restore':
+            return {
+              'scope': scope.map((db) => db.name).join(','),
+              'app': 'paired',
+              'frequency': frequency,
+              'files': files.identity(scope),
+              'configured': 'true',
+            };
+          case 'authenticate':
+            asked++;
+            return true;
+          case 'elapsed':
+            return now;
+          default:
+            return true;
+        }
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      demo = Demo(
+        'run',
+        'https://login.example.com:8443',
+        files,
+        configured: true,
+        followsApp: true,
+      );
+      addTearDown(demo.dispose);
+      bloc.openedFiles = closed;
+      await demo.restore();
+      await pumpEventQueue();
+      expect(demo.locked, isTrue);
+    }
+
+    test('opening and closing vaults decides what the browser gets', () async {
+      await start();
+      await open(first);
+      expect(demo.databases, hasLength(1));
+      await open(both);
+      expect(demo.databases, hasLength(2));
+      await open(first);
+      expect(demo.databases, hasLength(1));
+      await open(closed);
+      expect(demo.locked, isTrue);
+      expect(asked, 0);
+    });
+
+    test('a waiting browser goes on once a vault is open', () async {
+      await start();
+      final request = demo.requestUnlock(origin);
+      unawaited(demo.unlockFor(request));
+      await pumpEventQueue();
+      expect(demo.locked, isTrue);
+      await open(first);
+      expect(await request, isTrue);
+      expect(demo.locked, isFalse);
+      expect(asked, 0);
+    });
+
+    test(
+      'a locked AuthPass gives nothing of a vault kept for an edit',
+      () async {
+        await start(frequency: 'recent');
+        await open(both);
+        final fill = demo.pending = Request(demo.origin, 'both', []);
+        demo.appLocked = true;
+        await pumpEventQueue();
+        expect(demo.locked, isTrue);
+        expect(demo.ready, isFalse);
+        expect(fill.cancelled, isTrue);
+        // Neither another change nor a request opens it.
+        await open(both);
+        final request = demo.requestUnlock(origin);
+        await pumpEventQueue();
+        expect(demo.locked, isTrue);
+        expect(await demo.unlock(), isFalse);
+        demo.appLocked = false;
+        await pumpEventQueue();
+        expect(await request, isTrue);
+        expect(demo.databases, hasLength(2));
+        // Whoever unlocked AuthPass was checked just now.
+        expect(await demo.profile!.presence.fill(origin), isTrue);
+        expect(asked, 0);
+      },
+    );
+
+    test('the settings stay away from a locked AuthPass', () {
+      final visible = PreviewVisibility(true);
+      addTearDown(visible.dispose);
+      visible.appLocked = true;
+      expect(visible.value, isFalse);
+      visible.toggle();
+      visible.value = true;
+      expect(visible.value, isFalse);
+      visible.appLocked = false;
+      expect(visible.value, isFalse);
+      visible.toggle();
+      expect(visible.value, isTrue);
+    });
+
+    test('only opening a vault counts as a check, not a change', () async {
+      await start(frequency: 'recent');
+      await open(first);
+      now = const Duration(minutes: 14).inMilliseconds;
+      await open(first);
+      expect(await demo.profile!.presence.fill(origin), isTrue);
+      expect(asked, 0);
+      now = const Duration(minutes: 15).inMilliseconds;
+      await open(first);
+      expect(await demo.profile!.presence.fill(origin), isTrue);
+      expect(asked, 1);
+      // A lock forgets it, and the next opening counts again.
+      await open(closed);
+      await open(first);
+      expect(await demo.profile!.presence.fill(origin), isTrue);
+      expect(asked, 1);
+    });
+
+    test('an edit pauses a vault until it is saved', () async {
+      await start();
+      await open(first);
+      final file = bloc.openedFilesKdbxOf(first).single;
+      file.body.rootGroup.name.set('changed');
+      await pumpEventQueue();
+      expect(demo.locked, isTrue);
+      await file.save();
+      demo.contentsChanged();
+      await pumpEventQueue();
+      expect(demo.locked, isFalse);
+      expect(asked, 0);
+    });
   });
 
   testWidgets('Preferences exposes only an attached bridge', (tester) async {

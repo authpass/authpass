@@ -11,9 +11,14 @@ import 'package:provider/provider.dart';
 final _logger = Logger('locked_screen');
 
 class LockedScreen extends StatelessWidget {
+  const LockedScreen({super.key, this.idleMinutes});
+
+  /// Set if AuthPass locked by itself after this time without input.
+  final int? idleMinutes;
+
   static MaterialPageRoute<void> route() => MaterialPageRoute<void>(
     settings: const RouteSettings(name: '/lock'),
-    builder: (context) => LockedScreen(),
+    builder: (context) => const LockedScreen(),
   );
 
   @override
@@ -23,7 +28,8 @@ class LockedScreen extends StatelessWidget {
     final colors = theme.colorScheme;
     final kdbxBloc = context.watch<KdbxBloc>();
 
-    if (!kdbxBloc.hasQuickUnlockOpen()) {
+    // Otherwise nobody would learn why it locked.
+    if (!kdbxBloc.hasQuickUnlockOpen() && idleMinutes == null) {
       _logger.fine('hasQuickUnlock: false');
       WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
         SelectFileScreen.navigate(context);
@@ -61,6 +67,13 @@ class LockedScreen extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (idleMinutes case final minutes?) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      loc.autoLockedIdle(minutes),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
                   const SizedBox(height: 24),
                   SetupButton(
                     icon: AppIcons.lock,

@@ -92,6 +92,9 @@ Future<void> _serve(
         await demoChannel.invokeMethod<bool>('configured') == true, // NON-NLS
     // On a Mac, the system asks AuthPass itself.
     passkeys: Platform.isWindows || Platform.isLinux,
+    // Only there AuthPass also locks by itself. The smoke test checks the
+    // separate lock, which all other systems have.
+    followsApp: Platform.isMacOS && !smoke,
   );
   if (smoke && !Platform.isMacOS && DesktopBrowser.firefox.available) {
     demo.browser = DesktopBrowser.firefox;
@@ -111,7 +114,9 @@ Future<void> _serve(
 
   demoChannel.setMethodCallHandler((call) async {
     if (call.method == nonNls('lock')) {
-      demo.lock();
+      if (!demo.followsApp) {
+        demo.lock();
+      }
     } else if (call.method == nonNls('link')) {
       await showLink();
     }

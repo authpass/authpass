@@ -21,6 +21,8 @@ class PlatformMenuBarWrapper extends StatelessWidget {
   Widget build(BuildContext context) {
     final deps = context.read<Deps>();
     final loc = AppLocalizations.of(context);
+    // Whatever opens now would be behind the lock.
+    bool locked() => deps.kdbxBloc.lockedWithOpenVaults.value;
     return PlatformMenuBar(
       menus: [
         PlatformMenu(
@@ -31,6 +33,9 @@ class PlatformMenuBarWrapper extends StatelessWidget {
                 PlatformMenuItem(
                   label: loc.menuItemAbout,
                   onSelected: () {
+                    if (locked()) {
+                      return;
+                    }
                     AuthPassAboutDialog.openDialog(
                       navigatorKey.currentContext!,
                     );
@@ -43,6 +48,9 @@ class PlatformMenuBarWrapper extends StatelessWidget {
                 PlatformMenuItem(
                   label: loc.menuItemPreferences,
                   onSelected: () {
+                    if (locked()) {
+                      return;
+                    }
                     navigatorKey.currentState?.push(PreferencesScreen.route());
                   },
                   shortcut: const SingleActivator(

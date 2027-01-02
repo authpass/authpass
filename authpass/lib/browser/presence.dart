@@ -182,6 +182,22 @@ class MacPresence extends ChangeNotifier {
     }
   }
 
+  /// Somebody opened a vault in AuthPass with its password or the system,
+  /// which shows just as well who is there as a check.
+  Future<void> opened() async {
+    final operation = _opened = Object();
+    try {
+      final now = await _elapsed();
+      if (!_revoked && _opened == operation) {
+        _lastCheck = now;
+      }
+    } on Exception {
+      // The next fill asks.
+    }
+  }
+
+  Object? _opened;
+
   void cancel() {
     if (checking) {
       _operation = null;
@@ -199,6 +215,7 @@ class MacPresence extends ChangeNotifier {
 
   void lock() {
     _lastCheck = null;
+    _opened = null;
     cancel();
   }
 }

@@ -20,8 +20,12 @@ import 'smoke.dart';
 /// Connects Chrome and says when it has to ask. The databases it may use are
 /// in the list that Safari and other apps share with it.
 class Setup extends StatefulWidget {
-  Setup(this.demo, {required this.openDatabase, required this.visible})
-    : super(key: ObjectKey(demo.profile));
+  Setup(
+    this.demo, {
+    required this.openDatabase,
+    required this.visible,
+    this.locksByItself = false,
+  }) : super(key: ObjectKey(demo.profile));
 
   final Demo demo;
 
@@ -31,13 +35,24 @@ class Setup extends StatefulWidget {
   /// Whether these settings are on screen. They stay built while hidden.
   final ValueListenable<bool> visible;
 
+  /// Whether AuthPass locks after some time without input.
+  final bool locksByItself;
+
   @override
   State<Setup> createState() => _SetupState();
 }
 
 class _SetupState extends State<Setup> {
   final selected = <Database>{};
-  Frequency frequency = Frequency.recent;
+  Frequency? _chosen;
+
+  /// Opening the vault shows who is there. Until AuthPass locks again, another
+  /// check is for people who want to be stricter.
+  Frequency get frequency =>
+      _chosen ??
+      (widget.demo.followsApp && widget.locksByItself
+          ? Frequency.never
+          : Frequency.recent);
   String? installation;
   bool installationFailed = false;
   String? hostStatus;
@@ -284,11 +299,13 @@ class _SetupState extends State<Setup> {
                         if (paired) {
                           unawaited(widget.demo.changeFrequency(choice.single));
                         } else {
-                          setState(() => frequency = choice.single);
+                          setState(() => _chosen = choice.single);
                         }
                       },
               ),
-              if (current == Frequency.never) ...[
+              if (current == Frequency.never && widget.demo.followsApp) ...[
+                Hint(loc.chromeNeverMac),
+              ] else if (current == Frequency.never) ...[
                 Notice(
                   loc.chromeNeverWarning,
                   error: true,
@@ -513,7 +530,7 @@ class _SetupState extends State<Setup> {
           ),
         ],
       ),
-      Hint(loc.chromeAfterStart),
+      Hint(_whenUnlocked(loc, widget.demo)),
       ..._unregister(loc),
     ];
   }
@@ -542,17 +559,19 @@ class _SetupState extends State<Setup> {
         AppIcons.check,
         loc.browserPaired(browser.label),
         details: loc.chromeUsing(demo.databases.length, profile.scope.length),
-        action: OutlinedButton.icon(
-          key: smokeKey('lock'), // NON-NLS
-          onPressed: demo.lock,
-          icon: const Icon(AppIcons.lock),
-          label: Text(loc.chromeLock),
-        ),
+        action: demo.followsApp
+            ? null
+            : OutlinedButton.icon(
+                key: smokeKey('lock'), // NON-NLS
+                onPressed: demo.lock,
+                icon: const Icon(AppIcons.lock),
+                label: Text(loc.chromeLock),
+              ),
       ),
       Text(
         browser == DesktopBrowser.firefox ? loc.firefoxFill : loc.chromeField,
       ),
-      Hint(loc.chromeAfterStart),
+      Hint(_whenUnlocked(loc, demo)),
       SettingsCard(
         children: [
           if (!smoke) ...[
@@ -853,6 +872,9 @@ class _Disconnect extends StatelessWidget {
   }
 }
 
+String _whenUnlocked(AppLocalizations loc, Demo demo) =>
+    demo.followsApp ? loc.chromeFollowsLock : loc.chromeAfterStart;
+
 class _Unlock extends StatelessWidget {
   const _Unlock(
     this.demo,
@@ -931,7 +953,7 @@ class _Unlock extends StatelessWidget {
               ],
             ],
           ),
-          Hint(loc.chromeAfterStart),
+          Hint(_whenUnlocked(loc, demo)),
           SettingsCard(children: [_Disconnect(demo)]),
         ],
       ),

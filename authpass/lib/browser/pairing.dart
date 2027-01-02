@@ -497,7 +497,108 @@ class Demo extends ChangeNotifier {
     this._files, {
     required this.configured,
     this.passkeys = false,
+    this.followsApp = false,
   });
+
+  /// Whether the vaults which are open in AuthPass are also open for the
+  /// browser. Otherwise somebody has to unlock that separately.
+  ///
+  /// This needs an app which locks by itself, see `AutoLock`.
+  final bool followsApp;
+
+  /// AuthPass is locked, but keeps vaults open behind that because of an edit.
+  /// Only with [followsApp].
+  bool get appLocked => _appLocked;
+  bool _appLocked = false;
+  set appLocked(bool value) {
+    if (_appLocked == value) {
+      return;
+    }
+    _appLocked = value;
+    if (value) {
+      lock();
+    }
+    filesChanged();
+  }
+
+  /// The paired vaults which were open when the files last changed.
+  Set<Database> _openVaults = const {};
+
+  Set<Database> get _openNow => {
+    if (!_appLocked) ...{
+      for (final MapEntry(key: db, value: state) in states.entries) ...{
+        if (state != DatabaseState.closed) ...{db},
+      },
+    },
+  };
+
+  /// Notices if somebody opened one of the paired vaults since the last time.
+  /// That counts like a check before filling.
+  void _noticeOpened() {
+    if (!followsApp || !isPaired) {
+      return;
+    }
+    final open = _openNow;
+    final presence = profile?.presence;
+    if (open.isEmpty) {
+      presence?.lock();
+    } else if (!_openVaults.containsAll(open)) {
+      unawaited(presence?.opened());
+    }
+    _openVaults = open;
+  }
+
+  /// Lets the browser use the vaults which are open and saved, if
+  /// [followsApp]. They can change at any time, so this runs after everything
+  /// that ended the last session.
+  Future<void> _follow() async {
+    final current = profile;
+    final usable = _usable;
+    if (!followsApp ||
+        _disposed ||
+        current == null ||
+        usable.isEmpty ||
+        !locked ||
+        opening ||
+        saving ||
+        writing ||
+        storageError ||
+        !configured ||
+        current.presence.checking) {
+      return;
+    }
+    final before = generation;
+    _approving = usable;
+    final opened = await _open(usable);
+    if (identical(_approving, usable)) {
+      _approving = null;
+    }
+    if (generation != before || profile != current) {
+      return;
+    }
+    if (!opened) {
+      // Trying again can't fix a broken file. The next change of one can.
+      // The settings say why one isn't ready any more.
+      fileError = fileError && _usable.containsAll(usable);
+      _unlock?.complete(false);
+      _unlock = null;
+      notifyListeners();
+      return;
+    }
+    _unlock?.complete(true);
+    _unlock = null;
+    saveFailed = false;
+    savedOnly = false;
+    notifyListeners();
+  }
+
+  void _followSoon() {
+    if (followsApp) {
+      scheduleMicrotask(() => unawaited(_follow()));
+    }
+  }
+
+  bool _disposed = false;
 
   /// Whether Chrome may ask for passkeys. Not on a Mac, where Chrome gets
   /// them from the system.
@@ -555,8 +656,10 @@ class Demo extends ChangeNotifier {
       _files.find(profile?.scope ?? const {});
 
   Set<Database> get _usable => {
-    for (final MapEntry(key: db, value: state) in states.entries) ...{
-      if (state == DatabaseState.ready) ...{db},
+    if (!_appLocked) ...{
+      for (final MapEntry(key: db, value: state) in states.entries) ...{
+        if (state == DatabaseState.ready) ...{db},
+      },
     },
   };
 
@@ -806,6 +909,7 @@ class Demo extends ChangeNotifier {
       _approving != null && _usable.containsAll(_approving!);
 
   void filesChanged() {
+    _noticeOpened();
     if (profile != null &&
         (profile!.scope.isEmpty || (opening && !_stillApproving))) {
       lock();
@@ -852,6 +956,7 @@ class Demo extends ChangeNotifier {
       fileError = false;
     }
     notifyListeners();
+    _followSoon();
     // With only some of them, the next one would need another question.
     final request = _askWhenOpen;
     if (request != null && ready && _usable.length == states.length) {
@@ -889,6 +994,7 @@ class Demo extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _timeout?.cancel();
     _close();
     super.dispose();
@@ -904,11 +1010,22 @@ class Demo extends ChangeNotifier {
       return;
     }
     _close();
-    current.presence.lock();
+    _endCheck(current);
     _pending?._cancel();
     _unlock?.complete(false);
     _unlock = null;
     notifyListeners();
+    _followSoon();
+  }
+
+  /// With [followsApp], the session also ends when a vault changes. What
+  /// somebody confirmed stays valid until AuthPass locks.
+  void _endCheck(Profile current) {
+    if (followsApp && _openNow.isNotEmpty) {
+      current.presence.cancel();
+    } else {
+      current.presence.lock();
+    }
   }
 
   /// Ends the session because a save loaded another version of a vault. A
@@ -921,7 +1038,9 @@ class Demo extends ChangeNotifier {
       return;
     }
     _close();
-    profile?.presence.lock();
+    if (profile case final current?) {
+      _endCheck(current);
+    }
     notifyListeners();
   }
 
@@ -932,6 +1051,7 @@ class Demo extends ChangeNotifier {
     _wasReady = ready;
     final request = _unlock = Completer<bool>();
     notifyListeners();
+    _followSoon();
     return request.future;
   }
 
@@ -945,7 +1065,8 @@ class Demo extends ChangeNotifier {
   /// a click in AuthPass for a while.
   Future<void> unlockFor(Future<bool> request) async {
     final last = _unanswered;
-    if (_unlock?.future != request) {
+    // With [followsApp], it goes on once a vault is open.
+    if (_unlock?.future != request || followsApp) {
       return;
     }
     if (!ready) {
@@ -1077,6 +1198,7 @@ class Demo extends ChangeNotifier {
         lock();
       }
       notifyListeners();
+      _followSoon();
     }
   }
 
@@ -1186,6 +1308,7 @@ class Demo extends ChangeNotifier {
     } finally {
       saving = false;
       notifyListeners();
+      _followSoon();
     }
   }
 
@@ -1316,6 +1439,8 @@ class Demo extends ChangeNotifier {
     _timeout?.cancel();
     attempt._challenge = null;
     attempt._scope = selected;
+    // Pairing just asked.
+    _openVaults = _openNow;
     notifyListeners();
     return true;
   }
@@ -1490,6 +1615,7 @@ class Demo extends ChangeNotifier {
       }
       notifyListeners();
       write.complete();
+      _followSoon();
     }
     return before == generation ? result : null;
   }
