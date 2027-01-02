@@ -1,10 +1,16 @@
+import 'dart:async';
+
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
+import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_authpass_cloud.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
+import 'package:authpass/cloud_storage/storage_place.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -28,10 +34,15 @@ class CloudStorageSelector extends StatefulWidget {
     super.key,
     required this.provider,
     this.browserConfig,
+    this.adding,
   });
 
   final CloudStorageProvider provider;
   final CloudStorageSelectorConfig? browserConfig;
+
+  /// Set if somebody first has to sign in to an account which isn't in the list
+  /// of accounts yet. Then [provider] is only for that.
+  final NewStorageAccount? adding;
 
   @override
   _CloudStorageSelectorState createState() => _CloudStorageSelectorState();
@@ -39,17 +50,45 @@ class CloudStorageSelector extends StatefulWidget {
   static Route<T> route<T extends CloudStorageSelectorResult>(
     CloudStorageProvider provider, [
     CloudStorageSelectorConfig<T>? browserConfig,
+  ]) => _route(provider, browserConfig);
+
+  /// Like [route], for a new account.
+  static Route<T> routeToAdd<T extends CloudStorageSelectorResult>(
+    NewStorageAccount adding, [
+    CloudStorageSelectorConfig<T>? browserConfig,
+  ]) => _route(adding.provider, browserConfig, adding);
+
+  static Route<T> _route<T extends CloudStorageSelectorResult>(
+    CloudStorageProvider provider,
+    CloudStorageSelectorConfig<T>? browserConfig, [
+    NewStorageAccount? adding,
   ]) => MaterialPageRoute<T>(
     settings: RouteSettings(name: '/cloudStorage/selector/${provider.type}'),
     builder: (context) => CloudStorageSelector(
       provider: provider,
       browserConfig: browserConfig,
+      adding: adding,
     ),
   );
 }
 
 class _CloudStorageSelectorState extends State<CloudStorageSelector> {
   late bool _isSearch;
+
+  /// Another one than that of the widget once a new account was added.
+  late CloudStorageProvider _provider = widget.provider;
+
+  /// Whether [_provider] is only for signing in to a new account.
+  late bool _isAdding = widget.adding != null;
+
+  /// Somebody signed in to the new account, which AuthPass now stores.
+  bool _isStoring = false;
+
+  /// Only there if somebody can have several accounts. Needed after the page is
+  /// gone.
+  CloudStorageBloc? _storages;
+  late AppDataBloc _appData;
+  late KdbxBloc _vaults;
 
   /// The folder which the list shows.
   CloudStorageEntity? _folder;
@@ -58,17 +97,72 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
   /// example that of WebDAV, where the password can be right again later.
   bool _signInRefused = false;
 
-  bool get _isSignedIn => widget.provider.isAuthenticated && !_signInRefused;
+  bool get _isSignedIn =>
+      !_isAdding && _provider.isAuthenticated && !_signInRefused;
 
   @override
   void initState() {
     super.initState();
-    widget.provider.loadSavedAuth().then((_) => _update());
+    _provider.loadSavedAuth().then((_) => _update());
     if (widget.browserConfig is CloudStorageBrowserConfig ||
-        !(widget.provider.supportSearch)) {
+        !(_provider.supportSearch)) {
       _isSearch = false;
     } else {
       _isSearch = true;
+    }
+    if (_provider is CloudStorageWithAccounts) {
+      _storages = context.read<CloudStorageBloc>();
+      _appData = context.read<AppDataBloc>();
+      _vaults = context.read<KdbxBloc>();
+      if (!_isAdding) {
+        _storages!.enteredAccount(_provider.id);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_storages case final storages? when !_isAdding) {
+      unawaited(
+        storages.leftAccount(
+          _provider.id,
+          used: () async => storagesInUse(await _appData.load(), _vaults),
+        ),
+      );
+    }
+    super.dispose();
+  }
+
+  Future<void> _onSignedIn() async {
+    final adding = widget.adding;
+    if (adding == null || !_isAdding) {
+      setState(() => _signInRefused = false);
+      return;
+    }
+    setState(() => _isStoring = true);
+    try {
+      final (:provider, :isStored) = await adding.finish();
+      if (!mounted) {
+        return;
+      }
+      _storages!.enteredAccount(provider.id);
+      setState(() {
+        _provider = provider;
+        _isAdding = false;
+        _isStoring = false;
+      });
+      if (!isStored) {
+        await CloudStorageAuthentication.showNotStored(context, provider);
+      }
+    } catch (e) {
+      // Without the message, which could have a part of a record.
+      _logger.severe('Unable to add an account (${e.runtimeType}).');
+      // So that the next try starts from the beginning.
+      await _provider.logout();
+      if (mounted) {
+        setState(() => _isStoring = false);
+        await StoragePlace.showNotAdded(context, e);
+      }
     }
   }
 
@@ -87,7 +181,12 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
   });
 
   Future<void> _signOut() async {
-    final provider = widget.provider;
+    final provider = _provider;
+    // Its vaults still need to know whose account it was.
+    await _storages?.loadAccounts();
+    if (!mounted) {
+      return;
+    }
     try {
       final done = provider.logout();
       _update();
@@ -112,7 +211,7 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
       await DialogUtils.showErrorDialog(
         context,
         loc.signOutFailedTitle,
-        loc.signOutFailedBody(provider.displayName),
+        loc.signOutFailedBody(provider.nameOnScreen),
         error: e,
         routeAppend: 'signOutFailed',
       );
@@ -122,7 +221,7 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
   void _open(CloudStorageEntity file) => Navigator.of(context).pop(
     CloudStorageSelectorLoadResult(
       FileSourceCloudStorage(
-        provider: widget.provider,
+        provider: _provider,
         fileInfo: file.toSimpleFileInfo(),
         uuid: AppDataBloc.createUuid(),
       ),
@@ -134,20 +233,31 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
     final config = widget.browserConfig;
     final analytics = context.watch<Analytics>();
     final loc = AppLocalizations.of(context);
+    final provider = _provider;
+    if (provider is CloudStorageWithAccounts) {
+      // For the name of the account.
+      context.watch<CloudStorageBloc>();
+    }
     return Scaffold(
       appBar: AppBar(
-        title: Text(loc.cloudStorageAppBarTitle(widget.provider.displayName)),
+        title: Text(
+          // On a phone, there is no place for more than the name of a server.
+          switch (provider) {
+            CloudStorageWithAccounts(:final accountName?) => accountName,
+            _ => loc.cloudStorageAppBarTitle(provider.displayName),
+          },
+        ),
         actions: !_isSignedIn
             ? null
             : <Widget>[
-                if (widget.provider is AuthPassCloudProvider) ...[
+                if (provider is AuthPassCloudProvider) ...[
                   IconButton(
                     tooltip: loc.authPassCloudOpenWithShareCodeTooltip,
                     icon: const Icon(AppIcons.qrCode),
                     onPressed: () {
                       ShareCodeInputDialog.show(
                         context,
-                        provider: widget.provider as AuthPassCloudProvider,
+                        provider: provider,
                       );
                     },
                   ),
@@ -157,13 +267,13 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
                     tooltip: loc.createNewFile,
                     onPressed: () async {
                       analytics.events.trackCreateFileAt(
-                        cloudStorageId: widget.provider.type,
+                        cloudStorageId: provider.type,
                         category: 'appbar',
                       );
                       await Navigator.of(context).push(
                         CreateFile.route(
                           target: CloudStorageSaveTarget(
-                            provider: widget.provider,
+                            provider: provider,
                             parent: _folder,
                           ),
                         ),
@@ -184,13 +294,13 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
           ? FloatingActionButton(
               onPressed: () async {
                 analytics.events.trackCreateFileAt(
-                  cloudStorageId: widget.provider.type,
+                  cloudStorageId: provider.type,
                   category: 'fab',
                 );
                 await Navigator.of(context).push(
                   CreateFile.route(
                     target: CloudStorageSaveTarget(
-                      provider: widget.provider,
+                      provider: provider,
                       parent: _folder,
                     ),
                   ),
@@ -200,20 +310,22 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
               child: const Icon(AppIcons.add),
             )
           : null,
-      body: !_isSignedIn
+      body: _isStoring
+          ? const Center(child: CircularProgressIndicator())
+          : !_isSignedIn
           ? Center(
               child: CloudStorageAuthentication(
-                provider: widget.provider,
-                onSuccess: () => setState(() => _signInRefused = false),
+                provider: provider,
+                onSuccess: _onSignedIn,
                 onFileChosen: config is CloudStorageOpenConfig ? _open : null,
               ),
             )
           : Center(
               child:
-                  widget.provider is CloudStorageFileChooser &&
+                  provider is CloudStorageFileChooser &&
                       config is CloudStorageOpenConfig
                   ? CloudStorageChosenFiles(
-                      provider: widget.provider,
+                      provider: provider,
                       onSignInRefused: _onSignInRefused,
                       onChosen: _open,
                     )
@@ -221,13 +333,13 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
                   ? CloudStorageBrowser(
                       onFolderChanged: (folder) => _folder = folder,
                       onSignInRefused: _onSignInRefused,
-                      provider: widget.provider,
+                      provider: provider,
                       config: config is CloudStorageBrowserConfig
                           ? config
                           : CloudStorageBrowserConfig(isSave: false),
                     )
                   : CloudStorageSearch(
-                      provider: widget.provider,
+                      provider: provider,
                       onSignInRefused: _onSignInRefused,
                     ),
             ),
@@ -324,8 +436,8 @@ class _CloudStorageChosenFilesState extends State<CloudStorageChosenFiles>
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Text(
               files != null && files.isEmpty
-                  ? loc.cloudStorageNoChosenVaults(widget.provider.displayName)
-                  : loc.cloudStorageChosenVaults(widget.provider.displayName),
+                  ? loc.cloudStorageNoChosenVaults(widget.provider.nameOnScreen)
+                  : loc.cloudStorageChosenVaults(widget.provider.nameOnScreen),
               style: theme.textTheme.bodyMedium,
             ),
           ),
@@ -727,6 +839,7 @@ class _CloudStorageBrowserState extends State<CloudStorageBrowser>
                             CloudStorageSelectorSaveResult(
                               breadcrumbs.lastOrNull,
                               _fileNameController.text,
+                              provider: widget.provider,
                             ),
                           ),
                     child: Text(loc.saveButtonLabel),

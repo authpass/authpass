@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui.dart';
@@ -17,7 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../util/memory_cloud_helper.dart';
-import '../util/test_util.dart';
+import '../util/no_accounts_util.dart';
 
 /// An answer of WebDAV with the [folders] and [files] in [parent].
 http.Response _listing(
@@ -75,8 +74,8 @@ void main() {
     await runZonedGuarded(
       () => http.runWithClient(() async {
         await tester.pumpWidget(
-          Provider<Analytics>.value(
-            value: MockAnalytics() as Analytics,
+          MultiProvider(
+            providers: storageSelectorProviders(),
             child: MaterialApp(
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               home: Builder(
@@ -232,13 +231,10 @@ void main() {
 
       await tester.tap(login);
       await tester.pumpAndSettle();
-      for (final (index, text) in [
-        'https://webdav.example/dav/',
-        'alex',
-        'new',
-      ].indexed) {
-        await tester.enterText(find.byType(TextFormField).at(index), text);
-      }
+      // It is clear which account the vaults need, so nobody can change it.
+      expect(find.text('https://webdav.example/dav/'), findsOneWidget);
+      expect(find.text('alex'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField), 'new');
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
       expect(login, findsNothing);

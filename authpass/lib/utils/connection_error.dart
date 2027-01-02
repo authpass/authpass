@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/oauth_client.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:googleapis/drive/v3.dart' show DetailedApiRequestError;
 import 'package:http/http.dart' as http;
@@ -78,7 +79,7 @@ extension ReachCloudStorage on CloudStorageProvider {
         rethrow;
       }
       Error.throwWithStackTrace(
-        StorageUnreachableException(displayName, e),
+        StorageUnreachableException(displayName, e, nameOnScreen: nameOnScreen),
         stackTrace,
       );
     }

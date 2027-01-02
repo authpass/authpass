@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
@@ -13,15 +14,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../../util/no_accounts_util.dart';
+
 class _File extends Fake implements KdbxOpenedFile {}
 
-class _CloudStorage extends Fake implements CloudStorageBloc {
+class _CloudStorage extends Fake
+    with NoStorageAccounts
+    implements CloudStorageBloc {
   @override
   Set<CloudStorageProvider> get availableCloudStorage => {};
 }
 
 class _Bloc extends Fake implements KdbxBloc {
   final saves = <Completer<KdbxOpenedFile?>>[];
+
+  @override
+  final OpenedKdbxFiles openedFiles = OpenedKdbxFiles({});
 
   @override
   Future<KdbxOpenedFile?> saveAsPickedFile(
@@ -54,6 +62,7 @@ void main() {
         providers: [
           Provider<KdbxBloc>.value(value: bloc),
           Provider<CloudStorageBloc>.value(value: _CloudStorage()),
+          Provider<AppData>.value(value: AppData()),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,

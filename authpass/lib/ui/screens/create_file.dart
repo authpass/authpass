@@ -12,6 +12,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/bloc/onboarding_progress.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/import/import_into_vault.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
@@ -521,7 +522,7 @@ class _CreateFileState extends State<CreateFile> with FutureTaskStateMixin {
           Expanded(
             child: Text(
               [
-                target.provider.displayName,
+                target.provider.nameOnScreen,
                 if (parent != null) ...[
                   parent.pathOrBaseName,
                 ],

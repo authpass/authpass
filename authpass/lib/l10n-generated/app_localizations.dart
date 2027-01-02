@@ -4403,6 +4403,30 @@ abstract class AppLocalizations {
   /// **'Password'**
   String get webDavAuthPassword;
 
+  /// In a list of places to open or save a vault, below the servers which are already there. Leads to signing in to another server or account. WebDAV and Nextcloud are product names.
+  ///
+  /// In en, this message translates to:
+  /// **'Add WebDAV or Nextcloud'**
+  String get storageAddWebDav;
+
+  /// Title of a message, after somebody tried to add another server or account of a cloud storage. storageNotAddedText or storageTooManyAccounts follows.
+  ///
+  /// In en, this message translates to:
+  /// **'Not added'**
+  String get storageNotAddedTitle;
+
+  /// Below storageNotAddedTitle, if the encrypted storage of the system didn’t accept the sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass couldn’t save the new account on this device. Your other accounts are unchanged.'**
+  String get storageNotAddedText;
+
+  /// Below storageNotAddedTitle. An account goes away once somebody signed out and the list of recent vaults has no vault of it.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t keep any more accounts on this device. Sign out of one which you no longer need, and remove its vaults from the list.'**
+  String get storageTooManyAccounts;
+
   ///
   ///
   /// In en, this message translates to:

@@ -13,6 +13,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/storage_place.dart';
 import 'package:authpass/cloud_storage/webdav/webdav_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -100,6 +101,7 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
     _analytics = context.read<Analytics>();
     _kdbxBloc = context.read<KdbxBloc>();
     _cloudBloc = context.read<AuthPassCloudBloc>();
+    unawaited(context.read<CloudStorageBloc>().loadAccounts());
     _linkSentAt = widget.progress.setup.cloudLinkSentAt;
     _page = _firstPage();
     _pageSeen();
@@ -467,13 +469,17 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
     }
   }
 
-  Future<void> _saveInOther(CloudStorageProvider provider) async {
-    final chosen = await chooseCloudPlace(context, _vault, provider);
+  Future<void> _saveInOther(StoragePlace place) async {
+    final chosen = await chooseCloudPlace(context, _vault, place);
     if (chosen == null || !mounted) {
       return;
     }
     await _saveWith(() async {
-      await _kdbxBloc.saveAsNewFile(_vault, chosen, provider);
+      await _kdbxBloc.saveAsNewFile(
+        _vault,
+        chosen,
+        chosen.provider ?? place.provider,
+      );
       return null;
     }, OnboardingOutcome.other);
   }
@@ -577,7 +583,7 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
         content: Text(
           switch (outcome) {
             SecondPlaceOutcome.saved => loc.placeSavedTitle(
-              source.storageName(loc) ?? source.displayName,
+              source.storageNameOnScreen(loc) ?? source.displayName,
             ),
             SecondPlaceOutcome.asks => loc.placeExistsMessage,
             SecondPlaceOutcome.failed ||
@@ -840,15 +846,18 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
     title: loc.placeOther,
     lead: loc.placeOtherLead(thisDevice),
     children: [
-      for (final provider in _providers) ...[
-        if (provider is! AuthPassCloudProvider) ...[
+      for (final place in StoragePlace.of(context)) ...[
+        if (place.provider is! AuthPassCloudProvider) ...[
           SetupChoice(
-            icon: provider.displayIcon.iconData.widget(),
-            title: provider.displayName,
-            subtitle: provider is WebDavProvider
-                ? loc.placeOtherWebDav
-                : loc.placeOtherSignIn,
-            onTap: () => _saveInOther(provider),
+            key: place.key,
+            icon: place.provider.displayIcon.iconData.widget(),
+            title: place.name(loc),
+            subtitle: switch (place.provider) {
+              WebDavProvider() when place.isKnownAccount => loc.openVaultWebDav,
+              WebDavProvider() => loc.placeOtherWebDav,
+              _ => loc.placeOtherSignIn,
+            },
+            onTap: () => _saveInOther(place),
           ),
         ],
       ],
@@ -865,7 +874,7 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
   Widget _savedPage(AppLocalizations loc) {
     final progress = _progress ?? widget.progress;
     final source = progress.vault.fileSource;
-    final place = source.storageName(loc) ?? source.displayName;
+    final place = source.storageNameOnScreen(loc) ?? source.displayName;
     final isComplete = progress.keyParts.length == KeyPart.values.length;
     final howTo = progress.isInAuthPassCloud
         ? loc.placeSavedCloud(loc.setupOpen)

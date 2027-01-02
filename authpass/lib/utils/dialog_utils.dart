@@ -142,10 +142,10 @@ class DialogUtils {
       await showNoConnection(
         context,
         switch (change) {
-          UnsavedChange.kept => loc.noConnectionChangesKept(error.storageName),
-          UnsavedChange.undone => loc.noConnectionNotSaved(error.storageName),
+          UnsavedChange.kept => loc.noConnectionChangesKept(error.nameOnScreen),
+          UnsavedChange.undone => loc.noConnectionNotSaved(error.nameOnScreen),
           UnsavedChange.masterPassword => loc.noConnectionPassword(
-            error.storageName,
+            error.nameOnScreen,
           ),
         },
       );

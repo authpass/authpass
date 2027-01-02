@@ -404,8 +404,8 @@ void main() {
 
       await bloc.loadAccounts();
       await pumpEventQueue();
-      expect(bloc.accountsOf(webDav), isEmpty);
-      expect(bloc.accountsOf(cloud), [cloud]);
+      expect(bloc.accountsOf(webDav, used: {}), isEmpty);
+      expect(bloc.accountsOf(cloud, used: {}), [cloud]);
       expect(changes, 0);
 
       await add('$_type:a1', 'two.example');
@@ -413,7 +413,9 @@ void main() {
       await add('OtherProvider:c3', 'other.example');
       await bloc.loadAccounts();
       await pumpEventQueue();
-      expect(bloc.accountsOf(webDav), [bloc.providerById('$_type:a1')]);
+      expect(bloc.accountsOf(webDav, used: {}), [
+        bloc.providerById('$_type:a1'),
+      ]);
       expect(bloc.accountById('$_type:a1'), _account('two.example'));
       expect(changes, 1);
 
@@ -429,7 +431,7 @@ void main() {
       final bloc = createBloc();
       await bloc.loadAccounts();
       final webDav = bloc.providerById(_type)!;
-      expect(bloc.accountsOf(webDav), [
+      expect(bloc.accountsOf(webDav, used: {}), [
         webDav,
         bloc.providerById('$_type:a1'),
       ]);
@@ -518,7 +520,10 @@ void main() {
       await bloc.loadAccounts();
       expect(storage.records, before);
       expect(bloc.accountById(_type), _account('one.example'));
-      expect(bloc.accountsOf(bloc.providerById(_type)!), hasLength(2));
+      expect(
+        bloc.accountsOf(bloc.providerById(_type)!, used: {}),
+        hasLength(2),
+      );
     });
 
     test('forgets no account because of a locked keyring', () async {
@@ -527,7 +532,10 @@ void main() {
       await bloc.loadAccounts();
       storage.unreadable.addAll([...storage.records.keys, _unfinished]);
       await bloc.loadAccounts();
-      expect(bloc.accountsOf(bloc.providerById(_type)!), hasLength(1));
+      expect(
+        bloc.accountsOf(bloc.providerById(_type)!, used: {}),
+        hasLength(1),
+      );
       expect(bloc.accountById('$_type:a1'), _account('two.example'));
     });
 
@@ -551,7 +559,7 @@ void main() {
       await bloc.loadAccounts();
       expect(namesWith(':c3'), isEmpty);
       // It is there, but nobody knows whose it is.
-      expect(bloc.accountsOf(bloc.providerById(_type)!), [
+      expect(bloc.accountsOf(bloc.providerById(_type)!, used: {}), [
         bloc.providerById('$_type:a1'),
       ]);
       expect(bloc.accountById('$_type:a1'), isNull);

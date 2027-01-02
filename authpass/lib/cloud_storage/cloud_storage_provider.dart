@@ -5,6 +5,7 @@ import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/cloud_storage/oauth_redirect.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/path_util.dart';
 import 'package:built_collection/built_collection.dart';
@@ -211,7 +212,11 @@ class OAuthBrowserPromptData
 /// Right now this is a pretty WebDAV specific prompt. But anyway.
 class UrlUsernamePasswordPromptData
     extends UserAuthenticationPromptData<UrlUsernamePasswordResult> {
-  UrlUsernamePasswordPromptData();
+  UrlUsernamePasswordPromptData({this.account});
+
+  /// Set if somebody signs in again. Only the password is asked for then, as the
+  /// vaults of this account must not lead to another one.
+  final StorageAccount? account;
 
   @override
   PromptType get type => PromptType.urlUsernamePassword;
@@ -430,9 +435,23 @@ abstract class CloudStorageHelperBase {
   Analytics get analytics;
   Future<String?> loadCredentials(String cloudStorageId);
 
+  /// Replaces the sign-in of an account which is there, for example after
+  /// renewing it.
   Future<void> saveCredentials(String cloudStorageId, String data);
 
+  /// Stores the sign-in which somebody just made, and whose it is. A vault can
+  /// need an account which isn't there: a backup of a phone has the list of
+  /// vaults, but no sign-ins and accounts.
+  Future<void> saveSignIn(
+    String cloudStorageId,
+    String data, {
+    required StorageAccount account,
+  });
+
   Future<void> deleteCredentials(String cloudStorageId);
+
+  /// Who the account belongs to, also after signing out. Null if nobody knows.
+  Future<StorageAccount?> loadAccount(String cloudStorageId);
 }
 
 abstract class CloudStorageProviderClientBase<CLIENT>
@@ -443,6 +462,11 @@ abstract class CloudStorageProviderClientBase<CLIENT>
 
   /// Counts [logout].
   int _signOuts = 0;
+
+  /// Changes with each [logout]. Somebody can sign out or remove the account
+  /// while a sign-in still waits for its answer, which must not count then.
+  @protected
+  int get signOuts => _signOuts;
 
   @override
   bool get isAuthenticated => _client != null;
@@ -468,6 +492,10 @@ abstract class CloudStorageProviderClientBase<CLIENT>
   /// Signs in with [client].
   @protected
   void useClient(CLIENT client) => _client = client;
+
+  /// See [CloudStorageWithAccounts.useSignIn].
+  void useSignIn(String stored) =>
+      useClient(clientWithStoredCredentials(stored));
 
   @protected
   Future<String?> oAuthTokenPrompt(PromptUserForCode prompt, String uri) async {
@@ -593,9 +621,12 @@ abstract class CloudStorageProviderClientBase<CLIENT>
 abstract class CloudStorageSelectorResult {}
 
 class CloudStorageSelectorSaveResult implements CloudStorageSelectorResult {
-  CloudStorageSelectorSaveResult(this.parent, this.fileName);
+  CloudStorageSelectorSaveResult(this.parent, this.fileName, {this.provider});
   final CloudStorageEntity? parent;
   final String fileName;
+
+  /// The account which somebody chose. It can be a new one.
+  final CloudStorageProvider? provider;
 }
 
 class CloudStorageSelectorLoadResult implements CloudStorageSelectorResult {

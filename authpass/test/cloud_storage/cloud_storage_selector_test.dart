@@ -13,6 +13,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../util/no_accounts_util.dart';
 import '../util/test_util.dart';
 
 class _FakeProvider extends Fake implements CloudStorageProvider {
@@ -53,7 +54,10 @@ class _FakeProvider extends Fake implements CloudStorageProvider {
   }
 }
 
-class _FakeWebDav extends _FakeProvider implements WebDavProvider {}
+class _FakeWebDav extends _FakeProvider implements WebDavProvider {
+  @override
+  String? accountName;
+}
 
 class _OfflineProvider extends _FakeProvider {
   @override
@@ -141,8 +145,8 @@ void main() {
     }) async {
       final failing = (provider ?? _FakeProvider())..isAuthenticated = false;
       await tester.pumpWidget(
-        Provider<Analytics>.value(
-          value: MockAnalytics() as Analytics,
+        MultiProvider(
+          providers: storageSelectorProviders(),
           child: MaterialApp(
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             home: CloudStorageSelector(
