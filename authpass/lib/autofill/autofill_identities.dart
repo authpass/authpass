@@ -78,14 +78,19 @@ class AutofillIdentities {
 
   /// Publishes every entry of every enabled vault, replacing what was there.
   ///
-  /// Replace rather than merge: this is the only moment the whole set is known,
-  /// and an entry the user deleted has to stop being offered.
+  /// Replace rather than merge, because an entry the user deleted has to stop
+  /// being offered.
+  ///
+  /// [keep] are the uuids of the vaults which are still offered, but locked, so
+  /// nobody can read their entries. What was published for them stays. iOS
+  /// before 17.4 and macOS before 14.4 cannot do that and drop it.
   ///
   /// [waiting] are the new passkeys which the extension created for these vaults
   /// and which are not in them yet.
   Future<void> publish(
     Map<String, KdbxFile> filesByUuid, {
     Map<String, List<KdbxEntry>> waiting = const {},
+    Set<String> keep = const {},
   }) async {
     if (!_isAvailable) {
       return;
@@ -158,6 +163,7 @@ class AutofillIdentities {
         'identities': identities,
         'codes': codes, // NON-NLS
         'passkeys': passkeys, // NON-NLS
+        'keep': keep.toList(), // NON-NLS
       });
       _logger.fine(
         'published ${identities.length} passwords, ${codes.length} codes and '

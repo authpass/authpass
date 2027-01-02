@@ -121,8 +121,9 @@ it, and option A does not need one.
 This follows the existing code for iOS. Closing a database deletes its mirrored
 copy and key, and so does closing everything and forgetting quick unlock.
 Hiding it in the list of vaults does the same, whether it is locked or open.
-The suggestions of the other vaults stay, except before macOS 14.4 and iOS 17.4,
-where they come back once those vaults are opened.
+The suggestions of the other vaults stay, also of those which are locked. Before
+macOS 14.4 and iOS 17.4, opening, saving, closing or hiding one vault drops the
+suggestions of the locked ones until they are opened.
 Locking deliberately keeps the copy and key (**confirmed**, `closeAllFiles` in
 `kdbx_bloc.dart`). Quitting keeps them too (inferred: the Mac app has no code
 that removes them on exit).

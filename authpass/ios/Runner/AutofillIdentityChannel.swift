@@ -234,28 +234,47 @@ enum AutofillIdentityChannel {
     // One list, because replacing removes everything that is not in it.
     let identities = passwords + codes + passkeys
 
-    // Replace rather than save: the app knows the whole set, and replacing is
-    // the only way an entry the user deleted stops being offered. Incremental
-    // saves would leave removed credentials behind forever.
-    ASCredentialIdentityStore.shared.replaceCredentialIdentities(identities) {
-      success, error in
-      if let error {
-        log("replace failed: \(error.localizedDescription)")
-        result(
-          FlutterError(
-            code: "STORE_FAILED", message: error.localizedDescription,
-            details: nil))
-        return
+    // Replace rather than save: replacing is the only way an entry the user
+    // deleted stops being offered. Incremental saves would leave removed
+    // credentials behind forever.
+    func replace(keeping kept: [any ASCredentialIdentity]) {
+      ASCredentialIdentityStore.shared.replaceCredentialIdentities(identities + kept) {
+        success, error in
+        if let error {
+          log("replace failed: \(error.localizedDescription)")
+          result(
+            FlutterError(
+              code: "STORE_FAILED", message: error.localizedDescription,
+              details: nil))
+          return
+        }
+        log(
+          "published \(passwords.count) passwords, \(codes.count) codes and \(passkeys.count) passkeys, kept \(kept.count)")
+        result(success)
       }
-      log(
-        "published \(passwords.count) passwords, \(codes.count) codes and \(passkeys.count) passkeys")
-      result(success)
+    }
+
+    // Locked vaults: the app cannot read their entries, so it cannot send them.
+    let keep = arguments["keep"] as? [String] ?? []
+    guard !keep.isEmpty, #available(iOS 17.4, macOS 14.4, *) else {
+      replace(keeping: [])
+      return
+    }
+    Task { @MainActor in
+      let published = await ASCredentialIdentityStore.shared.credentialIdentities(
+        forService: nil, credentialIdentityTypes: [])
+      replace(keeping: published.filter { isOf(keep, $0) })
     }
   }
 
-  /// Removes what was published for one vault, see `recordIdentifier` in
-  /// autofill_identities.dart. The app knows only the entries of open vaults, so
-  /// replacing would also remove the others which are locked.
+  /// Whether `identity` was published for one of `vaults`, see
+  /// `recordIdentifier` in autofill_identities.dart.
+  @available(iOS 17.0, macOS 14.0, *)
+  private static func isOf(_ vaults: [String], _ identity: any ASCredentialIdentity) -> Bool {
+    vaults.contains { identity.recordIdentifier?.hasPrefix("\($0):") == true }
+  }
+
+  /// Removes what was published for one vault, which can be locked.
   ///
   /// Answers false where the store cannot be read, or if it failed.
   private static func removeVault(_ fileUuid: String?, result: @escaping FlutterResult) {
@@ -268,7 +287,7 @@ enum AutofillIdentityChannel {
       let store = ASCredentialIdentityStore.shared
       let published = await store.credentialIdentities(
         forService: nil, credentialIdentityTypes: [])
-      let own = published.filter { $0.recordIdentifier?.hasPrefix("\(fileUuid):") == true }
+      let own = published.filter { isOf([fileUuid], $0) }
       do {
         if !own.isEmpty {
           try await store.removeCredentialIdentities(own)
