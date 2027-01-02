@@ -186,7 +186,7 @@ What the design didn't say:
 - **Unsaved changes of a vault which stays in the list:** it stays open after signing out without saving, so the changes are only lost once it is closed. Until then, somebody can sign in again and save.
 - **If saving was refused** and not only out of reach, the page offers to sign in again and to save then. Signing out without saving is possible after any failed save.
 - **Signing out comes before removing the vaults.** If the sign-in can't be deleted, everything stays. A change which arrives in between, for example from AutoFill, keeps its vault open.
-- **A vault which may only be up to date here** (`StoredVault.mayBeOnlyHere`): its server has another address and AuthPass didn't find it there or couldn't compare it, or nobody can tell, for example with a locked keyring. Removing asks about it separately, also if nothing is unsaved, and suggests to keep it.
+- **A vault which may only be up to date here** (`StoredVault.mayBeOnlyHere`): its server has another address and AuthPass didn't find it there or couldn't compare it, or nobody can tell, for example with a locked keyring. Only a server can move, so this is never about the other storages. Removing asks about it separately, also if nothing is unsaved, and suggests to keep it.
 - **If a vault can't be removed,** the others still are, and a message names it. The account is signed out by then.
 
 `StoragesInUseBuilder` loads the accounts for these pages (`storage_in_use.dart`), and `signOutOfStorage` has the questions. Tests: `storage_accounts_test.dart` in `test/ui/screens`.
