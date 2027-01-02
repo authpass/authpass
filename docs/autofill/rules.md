@@ -94,8 +94,8 @@ saved for the page around it.** App Store Connect shows the sign-in form of
 `idmsa.apple.com` inside `appstoreconnect.apple.com`, for example.
 
 - Both have to be https and belong to the same website, by the public suffix
-  list. Two customers of a shared host such as `github.io` don't. Anything else
-  gets nothing.
+  list. Two customers of a shared host such as `github.io` don't. Nothing else is
+  ever filled.
 - Somebody else can run a host of the website, such as a help desk at
   `help.example.com`. So a login that isn't saved for the address of the form
   always needs a question, which names that address and the page around it. Only
@@ -107,7 +107,7 @@ saved for the page around it.** App Store Connect shows the sign-in form of
 
 | Platform | State |
 | --- | --- |
-| Android | In Chrome, Edge, Brave and Samsung Internet it follows this, in `embeddedTarget` of `PopupPlan.kt` and `isRefused` of `android_autofill.dart`. Before the address is saved there is only "Search", and the question offers to always allow the address. Afterwards the login is suggested by name if "Show matching accounts" is on, which it isn't at first. Without that, the search fills it without a question. All fields have to come from the same address, so a page with a form of its own next to the frame gets nothing. Android doesn't tell about pages between the top one and the form. **Gap:** after unlocking a vault for the request, the address can't be added yet. **Gap:** Firefox only reports the address of the form, so AuthPass can neither check nor name the page around it. Tried with Chrome 159 on a Galaxy A54 (Android 17) on 2027-01-02: App Store Connect gets the username, with and without the saved address, and its hidden password field is filled at the same time. A sandboxed frame and the other browsers are untested. What Firefox does was only read in its source code. |
+| Android | In Chrome, Edge, Brave and Samsung Internet it follows this, in `embeddedTarget` of `PopupPlan.kt` and `isRefused` of `android_autofill.dart`. Before the address is saved there is only "Search", and the question offers to always allow the address. Afterwards the login is suggested by name if "Show matching accounts" is on, which it isn't at first. Without that, the search fills it without a question. All fields of the login have to come from the same address, so a page with a login form of its own next to the frame gets nothing. For two customers of a shared host a locked vault still shows "Unlock AuthPass", and after that the reason why nothing can be filled. Android doesn't tell about pages between the top one and the form. **Gap:** after unlocking a vault for the request, the address can't be added yet. **Gap:** Firefox only reports the address of the form, so AuthPass can neither check nor name the page around it. Tried with Chrome 159 on a Galaxy A54 (Android 17) on 2027-01-02: App Store Connect gets the username, with and without the saved address, and its hidden password field is filled at the same time. A sandboxed frame and the other browsers are untested. What Firefox does was only read in its source code. |
 | Chrome, Edge, Brave | Follows it, and checks each page above the form, see [Embedded sign-in forms](../agent-access/autofill-and-save.md#embedded-sign-in-forms). The question doesn't offer to remember the address. |
 | Firefox | **Gap:** only the page in the address bar, so an embedded form gets nothing. |
 | iPhone, Mac | The system finds the form and says who asks, but not that it is in a frame. Safari on iOS 27.3 has the password button in the form of App Store Connect, seen in the simulator. Logins of every address of the same website match there, and the list names the address from the system instead of asking again. **Not known:** whether that is the address of the form or of the page. Trying it needs a real device. |
