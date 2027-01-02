@@ -354,14 +354,11 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
         );
       case OpenedFilesSourceType.CloudStorage:
         final sourceInfo = json.decode(sourcePath) as Map<String, dynamic>;
-        final storageId = sourceInfo[SOURCE_CLOUD_STORAGE_ID] as String?;
-        final provider = cloudStorageBloc.providerById(storageId);
-        if (provider == null) {
-          throw StateError(
-            'Invalid cloud storage provider id $storageId '
-            '(${cloudStorageBloc.availableCloudStorage.map((e) => e.id).join(',')})',
-          );
-        }
+        // Never throw for an unknown storage: the other vaults in the list have
+        // nothing to do with it.
+        final provider = cloudStorageBloc.storageOfVault(
+          sourceInfo[SOURCE_CLOUD_STORAGE_ID] as String? ?? CharConstants.empty,
+        );
         return provider.toFileSourceFromFileInfo(
           (sourceInfo[SOURCE_CLOUD_STORAGE_DATA] as Map)
               .cast<String, String?>(),

@@ -4343,6 +4343,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get noConnectionAddress =>
+      'AuthPass can’t reach the server. Check its address and your connection.';
+
+  @override
   String get offlineNotLoaded => 'AuthPass couldn’t load the current version.';
 
   @override
@@ -4406,6 +4410,14 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String serverTroubleNoCopy(String name) {
     return 'There is no copy of “$name” on this device. Try again later.';
+  }
+
+  @override
+  String get unknownStorageTitle => 'This version can’t open the vault';
+
+  @override
+  String unknownStorageText(String name) {
+    return '“$name” was probably added with a newer version of AuthPass, which supports more storages. Update AuthPass and try again. Nothing happened to the vault itself.';
   }
 
   @override

@@ -1,0 +1,139 @@
+# Several accounts of the same storage
+
+AuthPass remembers one sign-in for each storage. Whoever has vaults on two WebDAV servers, or in two Dropbox accounts, can't use both ([#243](https://github.com/authpass/authpass/issues/243), [#287](https://github.com/authpass/authpass/issues/287)). This is the plan to change that: first for WebDAV, then for Google Drive, OneDrive and Dropbox. Only the first fix of step 1 is built.
+
+## What goes wrong today
+
+A vault remembers the storage and its path there, but not the server or account. If somebody signs in to a second WebDAV server, AuthPass looks for the vaults of the first one there, too. Usually it finds nothing. If both servers have a file at the same path, it takes the one for the other.
+
+With Dropbox and OneDrive, each file has its own id, so AuthPass finds nothing instead of the wrong file. The vault is still out of reach until somebody signs in to the first account again.
+
+## The idea
+
+**Each account is its own `CloudStorageProvider`.** A vault already stores the id of its provider, and each provider has its own client and sign-in. So loading, saving, the copy for reading offline, conflicts and noticing changes can stay as they are.
+
+The id gets two parts:
+
+| | Example | For |
+| --- | --- | --- |
+| `type` (new) | `WebDavProvider` | Which kind of storage: statistics, route names, icons |
+| `id` | `WebDavProvider` or `WebDavProvider:6f1c…` | Which account: the vault, its sign-in, AutoFill in the browser |
+
+The first account keeps the id without an addition. So nobody has to sign in again, and browsers stay paired with the vaults in it. The addition is random and says nothing about the account.
+
+`CloudStorageBloc.providerById` makes the provider of a known type when a vault asks for it, always the same object for the same id. It needs no list for that, so vaults can open before the accounts are loaded.
+
+## Where the sign-ins are kept
+
+Today all storages share one record, `CloudProviderCreds`. Windows allows at most 2560 bytes for a record, and our plugin doesn't split larger ones. Several accounts would soon be too much.
+
+- **The sign-in of the first account stays in the shared record.** Nothing is moved, so nothing can get lost on the way, and an older version still finds it. Further accounts don't make that record larger.
+- **Each further account gets its own record** with its sign-in.
+- **What to show**, such as the address of the server and the user name, is in a record for each account, too, also for the first one. It stays after signing out, so that AuthPass still knows which account a vault needs.
+- **One small record lists the ids** of the accounts, and nothing else. The plugin can't list records, so this is the only way to find them. About 40 accounts fit on Windows.
+
+A record which can't be read, for example because the keyring is locked, isn't an empty one. AuthPass must not replace the list or remove an account because of that. AutoFill on Android runs next to the app with its own objects, so it only reads the list.
+
+AuthPass can be closed between two writes, and each of them can fail:
+
+- **Adding** writes the sign-in first, then what to show, and the list last. A further account only exists once it is in the list. The first account doesn't need the list, because its id is fixed. If a step fails, AuthPass deletes what it wrote and says so, and the other accounts are as before.
+- **A sign-in which is left over** isn't in the list, so nobody would find it. So its id is written into a second list before, and removed from there at the end. At the next start, AuthPass deletes what is still in it and not in the list of accounts. It only does that if it could read both lists.
+- **Removing** goes the other way: the id goes into the second list, then it leaves the first one, then the records are deleted, and at last it leaves the second list, too.
+- **A full list** is noticed before the sign-in, not after it.
+- **A new token which arrives late** must not bring back an account. Each request remembers with which sign-in it started (`signInMarker`). After signing out or in again, its token is thrown away.
+- **Writing waits** for the write before it. The shared record belongs to several storages, so all of them wait for each other there. AutoFill on Android has its own objects, so it can't wait. It must never write a sign-in, only use a new token until it is done. If a storage gives out a new refresh token each time, as OneDrive can, this needs a look first.
+
+These records are in the encrypted storage of the system. On the web there is none, but there is also no WebDAV.
+
+## Rules for every storage
+
+1. **Adding is not signing in again.** Adding makes a new account. Signing in again is only for the account the vault belongs to, and must never lead its vaults to another one.
+2. **The same account exists only once.** Adding it again updates its sign-in.
+3. **A wrong account is noticed before its sign-in is stored.** Today each provider stores it at once. Instead, it first finds out which account it is. If it is another one, the vaults stay with theirs, and AuthPass offers to add the other one. For an existing account, AuthPass learns who it is from the stored sign-in.
+4. **Signing out keeps the vaults.** They stay in the list and ask for a sign-in. An account without a sign-in and without vaults disappears once somebody leaves its list of files, not while it is open.
+5. **Names are only for the screen.** Addresses of servers and accounts never go into logs, statistics, exceptions or error reports. Nor into the name of a vault for the browser, which the browser stores. `storageName`, and the texts of `StorageUnreachableException` and `StorageAccessRequiredException`, have `displayName` in them today. So the name of an account needs its own getter.
+
+## Steps
+
+### 1. Fixes which help on their own
+
+Two small pull requests, which can be released before the rest.
+
+**An unknown storage must not break the app (built).** Up to 2.0.1, `OpenedFile.toFileSource` throws if it doesn't know the storage of a vault. One such vault is enough, and neither the list of recent vaults nor Quick Unlock works, not even for other vaults. This happens to whoever adds a second server and then goes back to an older version. Now such a vault gets an `UnknownStorageProvider`, and only this vault says that this version can't open it. The earlier this is released, the fewer versions have the problem. It can't be fixed for versions which are already out.
+
+One thing gets lost: Quick Unlock only keeps the vaults which are open. If the older version changes that, for example because Quick Unlock is turned on for another vault, it forgets the one it can't open. After the update, that vault needs its master password once. It is the same for any vault which couldn't be opened. Step 2 tests going back, changing Quick Unlock and updating again.
+
+Also built: a report for the forum, which everybody can read, no longer has the text of the dialog. It only has the kind of error and its own text, if AuthPass knows that there is no name in it (`describeForEverybody`). The dialog still shows everything. Errors of WebDAV no longer have the answer of the server. Without a connection, signing in and the list of files now say that, and there is nothing to report.
+
+**Dropbox and OneDrive keep only the refresh token**, like Google Drive. Dropbox is offered on Windows and stores its access token as well, which can be larger than 1 KB. Together with other storages, it may already be too much for the record. AuthPass doesn't wait for the result, so nobody would notice until the sign-in is gone after a restart. So it also has to wait for it. The format stays the same with an empty, expired access token, so that an older version can read it. Needs a test by hand with real accounts.
+
+### 2. Several WebDAV servers
+
+This is the largest step. If it gets too big, the groundwork becomes its own pull request.
+
+Groundwork:
+
+- `type` next to `id`. Statistics, `StorageBackend.cloud` and route names use `type`, or each further account would count as "other".
+- `CloudStorageBloc` keeps the accounts, makes providers by id and tells the screens about changes. What can be added and what is there become two lists.
+- The records for further accounts.
+
+For users:
+
+- **Open a vault:** one row for each server, named by its host, then "Add WebDAV or Nextcloud". If two accounts have the same host, the row also has what tells them apart: the user name, or else the port or path. Without a server, everything looks like today.
+- **Save as, second place, new vault:** the same list.
+- **Recent vaults and the page of a vault:** the host instead of "WebDAV".
+- **Sign in again:** shows the address and the user name, and only asks for the password.
+- **Moved server:** "Change address" for the server, as it is no longer part of signing in. See below.
+- **The same account** is the same address and user name. Upper case in the host, the usual port and a slash at the end make no difference.
+
+**Changing the address of a server** is not only a new address for the account. A vault remembers its file as the server wrote it, and WebDAV allows two ways: with the whole address (`https://old.example/dav/a.kdbx`) or only the path (`/dav/a.kdbx`). With a new address, the first one still leads to the old server, and the second one to the old path. So:
+
+- Each vault gets its new place by itself: the part after the old address of the account, added to the new one. If a file is not below the old address, the vault has to be chosen again.
+- AuthPass loads the file there and compares the id of the vault before it changes the record. That id is encrypted, so for a vault which isn't open this only happens the next time somebody opens it. Until then, the record keeps the old place and a note that the server moved, and the copy for reading offline still opens. If it is another vault or none, the record stays, and AuthPass says so.
+- The stored version of the file is thrown away. Another server can have the same one (`ETag`) for another content, and AuthPass would save without looking.
+- Nothing is saved or merged before that is done.
+- Independent of moving: AuthPass never sends a sign-in to another host than the one of the account, even if a stored file says so.
+
+This can also be a pull request of its own after step 2. Until then, a moved server is added as a new one.
+
+Tests for that: both ways to write a file, the same `ETag` on both servers, another vault at the same path. Tests for the accounts: two servers in the test itself, once with different vaults at the same path, once with a copy of the same vault. Open, save, sign out of one, sign in again and read offline, each time without touching the other. An unreadable record removes nothing. Closing AuthPass after each single write leaves all earlier accounts usable. The same if a write fails, or if the list is full. A late token doesn't bring back an account. Going back to an older version, changing Quick Unlock there and updating again only costs the one vault its Quick Unlock. Then once by hand with two real servers.
+
+**A copy of the same vault (#287):** the report is about a vault with a backup of it on a second server. AuthPass refuses to open the same vault from two places at once, whatever the servers are. After this step, both copies are in the list and each opens, but not at the same time. The message about it has to name the servers, because today it only shows two equal paths.
+
+**Not solved:** AuthPass can't know that an existing vault in the list belongs to an earlier server. Whoever switched between servers adds the other one, opens the vault from there and removes the old entry.
+
+### 3. to 5. Google Drive, OneDrive, Dropbox
+
+After step 2, a storage only has to answer three questions. Accounts, records, screens and rules are there.
+
+| | Choose another account | Name of the account | Recognize the same account |
+| --- | --- | --- | --- |
+| **Google Drive** in the browser and on iPhone | `select_account` next to `consent` | Email address, already loaded | Probably `permissionId` of the user, see below |
+| **Google Drive** on Android | Google already asks for the account each time | Email address, already stored | The same |
+| **OneDrive** | `prompt=select_account` | Name of the owner from `/me/drive`, allowed with our permission | Id of the drive |
+| **Dropbox** | `force_reauthentication=true` | `/users/get_current_account` | `account_id`, which comes with the sign-in |
+
+To sign in again, Google and Microsoft can be told which account it is (`login_hint`).
+
+If AuthPass can't find out which account it is, for example because the connection is gone, it doesn't guess. The vaults stay with their account, the new sign-in isn't stored, and the user can try again.
+
+One case can't wait for that: a sign-in from before this change which has already expired. AuthPass never learned who it was. Then it signs in, and compares the vaults of the account: if it finds one of them by its id in the storage, it is the same account. Otherwise it asks the user. To make this rare, AuthPass stores the id of the account as soon as it has this version and a sign-in which works.
+
+**To find out:**
+
+- **Google Drive:** the email address only is for the screen and for `login_hint`. [Google warns](https://developers.google.com/identity/openid-connect/openid-connect) that it can change, and on Android AuthPass may not have it at all. `about.get` has the [`permissionId`](https://developers.google.com/workspace/drive/api/reference/rest/v3/User) of the user, also with `drive.file`. Google doesn't say that it always stays the same, so this needs a look first. The `sub` of an ID token does, but needs the permission `openid`.
+- **OneDrive:** Microsoft only documents the name of the owner, no email address. Two accounts can have the same name, so they need something else to tell them apart, perhaps a name by the user.
+- **Dropbox:** whether our app has the permission `account_info.read`, which is only needed for the name. The package for OAuth drops `account_id`, so we have to read it ourselves. `force_reauthentication` signs the user out of Dropbox in the browser, and people reported errors with it in the past.
+
+**Order:** Google Drive first, as it needs the least. Then OneDrive, which is common at work. Dropbox last, because of the open questions.
+
+## What stays as it is
+
+- **AuthPass Cloud** has one account. Mail, attachments and sharing depend on it, and `CloudOtherAccountScreen` already explains a vault of another account.
+- **Google Drive on the web**, and on a Mac without a client of its own, uses the Google Sign-In plugin, which only knows one account.
+
+## To decide
+
+1. **Open two copies of the same vault at once?** Suggestion: no, only a better message. AuthPass recognizes an open vault by its id, and two copies have the same one.
+2. **Own names for servers**, such as "Work"? Suggestion: not at first, the host is enough. OneDrive may need them later.
+3. **A page for all storages in the settings?** Suggestion: not at first. Signing out stays in the list of files of each storage, as today. It makes more sense after step 3.

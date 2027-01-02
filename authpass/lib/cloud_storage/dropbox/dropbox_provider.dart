@@ -223,6 +223,17 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient>
   static const _apiArgPath = 'path'; // NON-NLS
   static const _apiResponseErrorSummary = 'error_summary'; // NON-NLS
 
+  /// What Dropbox says about an error, if it is one of its codes, such as
+  /// `path/conflict/file/..`. Never another text, as somebody can post this
+  /// error in the forum.
+  @NonNls
+  static String _errorOf(int status, Map<String, dynamic> answer) {
+    final summary = answer[_apiResponseErrorSummary];
+    return summary is String && RegExp(r'^[a-z_/.]+$').hasMatch(summary)
+        ? summary
+        : 'Error during request. ($status)';
+  }
+
   @override
   Future<FileContent> loadEntity(CloudStorageEntity file) async {
     final downloadUrl = Uri.parse(_dropboxApiUrlDownload);
@@ -248,9 +259,7 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient>
       if (contentType.subType == ContentType.json.subType) {
         final jsonBody = json.decode(response.body) as Map<String, dynamic>;
         if (jsonBody[_apiResponseErrorSummary] != null) {
-          throw LoadFileException(
-            jsonBody[_apiResponseErrorSummary].toString(),
-          );
+          throw LoadFileException(_errorOf(response.statusCode, jsonBody));
         }
         _logger.severe('got a json response?!');
         _logger.info('Got content type: $contentType');
@@ -368,13 +377,9 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient>
       if (response.statusCode == HttpStatus.conflict) {
         // @NonNls
         // final dynamic error = info['error'];
-        throw StorageException.conflict(
-          info[nonNls('error_summary')].toString(),
-        );
+        throw StorageException.conflict(_errorOf(response.statusCode, info));
       }
-      throw StorageException.unknown(
-        info['error_summary']?.toString() ?? info.toString(),
-      );
+      throw StorageException.unknown(_errorOf(response.statusCode, info));
     }
     final metadataJson = json.decode(response.body) as Map<String, dynamic>;
     final metadata = FileMetadata.fromJson(metadataJson);

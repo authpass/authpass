@@ -57,6 +57,7 @@ Future<void> openEntryUrl(BuildContext context, String url) async {
   context.events.trackEntryAction(EntryActionType.openUrl);
   final loc = AppLocalizations.of(context);
   String? openError;
+  Object? cause;
   try {
     var parsed = Uri.parse(url);
     if (!parsed.hasScheme) {
@@ -70,6 +71,7 @@ Future<void> openEntryUrl(BuildContext context, String url) async {
       openError = loc.unableToLaunchUrlNoHandler;
     }
   } catch (e, stackTrace) {
+    cause = e;
     openError = e.toString();
     _logger.severe('Unable to open url.', e, stackTrace);
   }
@@ -78,6 +80,7 @@ Future<void> openEntryUrl(BuildContext context, String url) async {
       context,
       loc.unableToLaunchUrlTitle,
       loc.unableToLaunchUrlDescription(url, openError),
+      error: cause,
     );
   }
 }

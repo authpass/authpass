@@ -7,6 +7,7 @@ import 'package:authpass/cloud_storage/google_drive/google_drive_android_provide
 import 'package:authpass/cloud_storage/google_drive/google_drive_browser_provider.dart';
 import 'package:authpass/cloud_storage/google_drive/google_drive_provider.dart';
 import 'package:authpass/cloud_storage/onedrive/onedrive_provider.dart';
+import 'package:authpass/cloud_storage/unknown_storage_provider.dart';
 import 'package:authpass/cloud_storage/webdav/webdav_provider.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/path_util.dart';
@@ -63,5 +64,15 @@ class CloudStorageBloc {
       .followedBy(_notOffered)
       .firstWhereOrNull(
         (p) => p.id == id,
+      );
+
+  /// The storage a vault remembers as [id]. If only a newer version knows it,
+  /// this is an [UnknownStorageProvider].
+  CloudStorageProvider storageOfVault(String id) =>
+      providerById(id) ??
+      UnknownStorageProvider(
+        id: id,
+        helper: _helper,
+        similar: providerById(UnknownStorageProvider.typeOf(id)),
       );
 }

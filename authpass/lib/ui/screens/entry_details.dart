@@ -1224,6 +1224,7 @@ class _EntryDetailsState extends State<EntryDetails> {
               context,
               loc.otpUnsupportedMigrationTitle,
               loc.otpUnsupportedMigrationBody(uris.length),
+              error: null,
               routeAppend: 'invalidTotpMigration',
             );
             return null;
