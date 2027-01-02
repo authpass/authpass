@@ -254,7 +254,28 @@ abstract class CloudStorageProvider {
   /// it: whoever knows which sign-in was refused doesn't have to use it again.
   Object? get signInMarker;
 
+  /// Which account of which storage this is. A vault remembers it. The first
+  /// account of a storage only has the [type], and a further one has something
+  /// random after it, which says nothing about the account.
   String get id;
+
+  /// Which kind of storage this is, the same for all of its accounts.
+  String get type => typeOf(id);
+
+  /// The kind of storage which [id] belongs to.
+  static String typeOf(String id) => id.split(_accountSeparator).first;
+
+  /// Whether [id] belongs to a further account, and not to the first one.
+  static bool isFurtherAccount(String id) => id.contains(_accountSeparator);
+
+  /// The id for a further account of this [type], with something random.
+  static String idOfAccount(String type, String random) =>
+      '$type$_accountSeparator$random'; // NON-NLS
+
+  static const _accountSeparator = ':'; // NON-NLS
+
+  /// The name of the storage, never that of an account. It can end up in logs
+  /// and reports.
   String get displayName;
   FileSourceIcon get displayIcon;
 

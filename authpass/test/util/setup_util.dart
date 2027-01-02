@@ -48,6 +48,9 @@ class FakeCloud extends Fake implements CloudStorageProvider {
 
   @override
   String get id => displayName;
+
+  @override
+  String get type => id;
 }
 
 class FakeWebDav extends FakeCloud implements WebDavProvider {

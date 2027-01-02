@@ -40,7 +40,7 @@ class CloudStorageSelector extends StatefulWidget {
     CloudStorageProvider provider, [
     CloudStorageSelectorConfig<T>? browserConfig,
   ]) => MaterialPageRoute<T>(
-    settings: RouteSettings(name: '/cloudStorage/selector/${provider.id}'),
+    settings: RouteSettings(name: '/cloudStorage/selector/${provider.type}'),
     builder: (context) => CloudStorageSelector(
       provider: provider,
       browserConfig: browserConfig,
@@ -157,7 +157,7 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
                     tooltip: loc.createNewFile,
                     onPressed: () async {
                       analytics.events.trackCreateFileAt(
-                        cloudStorageId: widget.provider.id,
+                        cloudStorageId: widget.provider.type,
                         category: 'appbar',
                       );
                       await Navigator.of(context).push(
@@ -184,7 +184,7 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
           ? FloatingActionButton(
               onPressed: () async {
                 analytics.events.trackCreateFileAt(
-                  cloudStorageId: widget.provider.id,
+                  cloudStorageId: widget.provider.type,
                   category: 'fab',
                 );
                 await Navigator.of(context).push(

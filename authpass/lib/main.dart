@@ -686,7 +686,13 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
         Provider<Env>.value(value: _deps.env),
         Provider<Deps>.value(value: _deps),
         Provider<Analytics>.value(value: _deps.analytics),
-        Provider<CloudStorageBloc>.value(value: _deps.cloudStorageBloc),
+        StreamProvider<CloudStorageBloc>(
+          create: (_) => _deps.cloudStorageBloc.accountsChanged.map(
+            (_) => _deps.cloudStorageBloc,
+          ),
+          updateShouldNotify: (_, _) => true,
+          initialData: _deps.cloudStorageBloc,
+        ),
         Provider<AppDataBloc>.value(value: _deps.appDataBloc),
         Provider<AuthPassCacheManager>(
           create: (context) => AuthPassCacheManager(

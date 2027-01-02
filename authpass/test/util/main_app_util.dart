@@ -409,7 +409,7 @@ class _CloudStorage extends Fake implements CloudStorageBloc {
       UnknownStorageProvider(
         id: id,
         helper: MemoryCloudHelper(),
-        similar: providerById(UnknownStorageProvider.typeOf(id)),
+        similar: providerById(CloudStorageProvider.typeOf(id)),
       );
 }
 
