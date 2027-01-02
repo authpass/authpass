@@ -142,6 +142,8 @@ internal class PopupSearch(
                     }
                     findViewById<TextView>(R.id.popup_user).apply {
                         text = choice.user
+                        maxLines = 2
+                        ellipsize = TextUtils.TruncateAt.END
                         visibility = if (choice.user == null) GONE else VISIBLE
                     }
                     findViewById<TextView>(R.id.popup_detail).text = menu.destinations(choice)

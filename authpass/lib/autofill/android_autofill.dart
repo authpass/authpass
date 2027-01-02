@@ -327,6 +327,8 @@ class AndroidAutofillRequest {
   @NonNls
   static final _email = RegExp(r'([^\s@])[^\s@]*@[^\s@]+', unicode: true);
   @NonNls
+  static final _handle = RegExp(r'(?<!\S)@(\S)\S*', unicode: true);
+  @NonNls
   static final _scheme = RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://');
 
   /// One line which can't pass for a website or an account.
@@ -343,15 +345,33 @@ class AndroidAutofillRequest {
   }
 
   /// The [title] of a login for a suggestion, which Android and the keyboard
-  /// get to see. Only its first line, and never a whole email address.
+  /// get to see. Only its first line, and never a whole email address or the
+  /// whole [username].
   // AutoFill rule: names-in-suggestions (docs/autofill/rules.md)
   @NonNls
-  static String suggestedTitle(String title) => _short(
-    _lines(title).firstOrNull
-            ?.replaceFirst(_scheme, '')
-            .replaceAllMapped(_email, (match) => '${match[1]}•••') ??
-        '',
-  );
+  static String suggestedTitle(String title, {String username = ''}) {
+    String mask(Match match) => '${match[1]}•••';
+    var line = _lines(title).firstOrNull ?? '';
+    final name = username.runes.toList();
+    if (name.length >= 3) {
+      final start = RegExp.escape(String.fromCharCode(name.first));
+      final rest = RegExp.escape(String.fromCharCodes(name.skip(1)));
+      line = line.replaceAllMapped(
+        RegExp(
+          '(?<![\\p{L}\\p{N}])($start)$rest(?![\\p{L}\\p{N}])',
+          caseSensitive: false,
+          unicode: true,
+        ),
+        mask,
+      );
+    }
+    return _short(
+      line
+          .replaceFirst(_scheme, '')
+          .replaceAllMapped(_email, mask)
+          .replaceAllMapped(_handle, mask),
+    );
+  }
 
   /// A title or username for a window of AuthPass, which shows all of it.
   static String wholeName(String name) =>

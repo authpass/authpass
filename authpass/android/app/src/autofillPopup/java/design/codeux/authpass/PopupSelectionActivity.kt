@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.service.autofill.Dataset
+import android.text.TextUtils
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -180,6 +181,12 @@ class PopupSelectionActivity : Activity() {
                 visibility = if (choice.user == null) View.GONE else View.VISIBLE
             }
             val name = caption(choice.label, 17f)
+            for (text in listOf(name, user)) {
+                text.maxLines = 8
+                text.ellipsize = TextUtils.TruncateAt.END
+                // So that TalkBack also reads the whole names.
+                text.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            }
             addView(name.apply {
                 setTypeface(typeface, Typeface.BOLD)
                 val key = context.getDrawable(R.drawable.ic_logo)?.apply {

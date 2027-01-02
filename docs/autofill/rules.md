@@ -146,7 +146,7 @@ there is no username.
 
 | Platform | State |
 | --- | --- |
-| Android | Follows it for logins, passkeys and saving. |
+| Android | Follows it for logins, passkeys and saving. Searching by a protected title or username still finds the login, with its website as the name. |
 | iPhone, Mac | Follows it for suggestions, including retries, and in the extension's list. Searching by a protected username still finds the login or passkey on Mac, and the entry in the list for any text field on iPhone. |
 | Windows | Follows it, in `WindowsPasskeys.nameOf`. |
 | Chrome, Edge, Brave, Firefox | The desktop chooser excludes logins with a protected username. **Gap for Chromium passkeys:** `PasskeyMatch` shows a protected title or username of a passkey. Firefox has no extension passkey flow. |
@@ -156,8 +156,9 @@ there is no username.
 **Never leave out a login because of its title. Where AuthPass writes the
 suggestions itself, they never show a whole username or email address.** The
 system, the keyboard and whoever looks at the screen see suggestions before
-anybody chose one. The windows of AuthPass show whole names, because people have to tell their
-logins apart there.
+anybody chose one. They also never show another website than the one which is
+asking. The windows of AuthPass show whole names, because people have to tell
+their logins apart there.
 
 | Platform | State |
 | --- | --- |

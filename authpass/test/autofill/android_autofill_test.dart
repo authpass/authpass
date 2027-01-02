@@ -1885,6 +1885,9 @@ void main() {
         ('Mail of mia@one.example', 'Mail of m•••'),
         ('https://shop.example/login', 'shop.example login'),
         ('Mia @ work', 'Mia work'),
+        ('Chat @miasmith', 'Chat m•••'),
+        ('Synthetic at work', 'S••• at work'),
+        ('Synthetics', 'Synthetics'),
         ('\u202eShop', 'Shop'),
         ('long ' * 12, '${'long ' * 9}lo…'),
         ('', '(no title)'),
@@ -1930,6 +1933,18 @@ void main() {
       });
       expect(await invoke('names', {'id': 2, 'index': 0}), isNull);
       expect(await invoke('names', {'id': 1, 'index': 1}), isNull);
+    });
+
+    // AutoFill rule: names-in-suggestions
+    test('a suggestion never names another website of the login', () async {
+      add('Secret', 'https://intranet.example')
+        ..setString(KdbxKeyCommon.TITLE, ProtectedValue.fromString('Secret'))
+        ..setString(KdbxKey('KP2A_URL_1'), PlainValue(link));
+      await pumpEventQueue();
+      final matches = await menu(1) as Map<Object?, Object?>;
+      expect(matches['labels'], ['(no title) · s•••']);
+      expect('$matches', isNot(contains('intranet')));
+      expect('$matches', isNot(contains('Secret')));
     });
 
     // AutoFill rule: protected-names

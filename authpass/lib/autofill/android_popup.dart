@@ -721,7 +721,8 @@ class AndroidPopupSession {
         _ => CharConstants.empty,
       };
 
-  /// For an entry without a title, or with a protected one.
+  /// For an entry without a title, or with a protected one. Only for the
+  /// windows of AuthPass.
   @NonNls
   String _otherName(KdbxEntry entry) =>
       AndroidAutofillRequest.savedDestinations(entry)
@@ -790,11 +791,13 @@ class AndroidPopupSession {
   // AutoFill rule: names-in-suggestions (docs/autofill/rules.md)
   @NonNls
   String _label(KdbxEntry entry, {int letters = 1}) {
+    final user = _plain(entry, KdbxKeyCommon.USER_NAME);
     final title = AndroidAutofillRequest.suggestedTitle(
       _plain(entry, KdbxKeyCommon.TITLE),
+      username: user,
     );
-    final name = title.isEmpty ? _otherName(entry) : title;
-    final user = _plain(entry, KdbxKeyCommon.USER_NAME);
+    // Never an address instead, as it can be another one than the one asking.
+    final name = title.isEmpty ? localizations!.noTitle : title;
     final local = user.split('@').first;
     if (local.length < 3 || local.contains(CharConstants.newLine)) {
       return name;
