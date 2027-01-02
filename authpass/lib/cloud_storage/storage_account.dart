@@ -286,7 +286,8 @@ class SignedInAccount {
   ///
   /// A storage doesn't promise that the [StorageAccount.identity] never changes.
   /// So with the same name, the files count as well. With another name they
-  /// don't, as two people can share a file.
+  /// don't, as two people can share a file. For the same reason, all of them have
+  /// to be there if the name isn't known.
   Future<AccountMatch> compareWith(
     StorageAccount? known, {
     required Iterable<Map<String, String?>> files,
@@ -294,15 +295,22 @@ class SignedInAccount {
     if (known?.identity == account.identity) {
       return AccountMatch.same;
     }
-    if (known != null && known.name != account.name) {
-      return AccountMatch.other;
+    if (known == null) {
+      for (final file in files) {
+        if (!await hasFile(file)) {
+          return AccountMatch.unknown;
+        }
+      }
+      return files.isEmpty ? AccountMatch.unknown : AccountMatch.same;
     }
-    for (final file in files) {
-      if (await hasFile(file)) {
-        return AccountMatch.same;
+    if (known.name == account.name) {
+      for (final file in files) {
+        if (await hasFile(file)) {
+          return AccountMatch.same;
+        }
       }
     }
-    return known == null ? AccountMatch.unknown : AccountMatch.other;
+    return AccountMatch.other;
   }
 }
 

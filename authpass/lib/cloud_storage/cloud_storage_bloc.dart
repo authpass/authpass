@@ -91,7 +91,9 @@ class CloudStorageBloc {
   Map<String, StorageAccount> _accounts = {};
 
   /// The ids of accounts with a sign-in from a version which didn't store whose
-  /// it is. Only first accounts, as there were no others then.
+  /// it is. Only first accounts, as there were no others then. They can be in
+  /// [_accounts] as well, if somebody went back to such a version. That one can
+  /// have signed in to another account.
   Set<String> _unnamed = {};
 
   final _accountsChanged = StreamController<void>.broadcast();
@@ -173,9 +175,24 @@ class CloudStorageBloc {
     if (!_isFirstFree(kind, used)) {
       await _helper.accounts.checkSpace();
     }
+    // Before somebody chooses another account, as Google Play services may take
+    // that one from then on.
+    unawaited(_learnFirst(kind));
     final adding = NewStorageAccount._(this, kind, used);
     _isNew[adding.provider] = true;
     return adding;
+  }
+
+  /// Finds out whose sign-in an earlier version stored. Never throws.
+  Future<void> _learnFirst(CloudStorageProvider kind) async {
+    if (!_unnamed.contains(kind.id)) {
+      return;
+    }
+    try {
+      await (kind as CloudStorageWithAccounts).learnAccount();
+    } catch (e) {
+      _logger.info('Unable to find out an account (${e.runtimeType}).');
+    }
   }
 
   /// The providers of [NewStorageAccount].
@@ -192,16 +209,19 @@ class CloudStorageBloc {
     if (_isNew[provider] ?? false) {
       return AccountMatch.same;
     }
-    final match = await data.signedIn.compareWith(data.known, files: files);
-    if (match != AccountMatch.unknown) {
+    final AccountPromptData(:signedIn, :known) = data;
+    final match = await signedIn.compareWith(known, files: files);
+    if (match == AccountMatch.same ||
+        (known != null && known.name != signedIn.account.name)) {
       return match;
     }
     await loadAccounts();
-    return isThere(data.signedIn.account, besides: provider)
+    return isThere(signedIn.account, besides: provider)
         ? AccountMatch.other
+        // There is nothing which could get to the wrong account.
         : files.isEmpty
         ? AccountMatch.same
-        : AccountMatch.unknown;
+        : match;
   }
 
   /// Whether the [account] is there, [besides] the one of that provider.
@@ -259,13 +279,7 @@ class CloudStorageBloc {
     required Set<String> used,
     required StoredFiles files,
   }) async {
-    if (_unnamed.contains(kind.id)) {
-      try {
-        await (kind as CloudStorageWithAccounts).learnAccount();
-      } catch (e) {
-        _logger.info('Unable to find out an account (${e.runtimeType}).');
-      }
-    }
+    await _learnFirst(kind);
     await loadAccounts();
     final accounts = accountsOf(kind, used: used);
     final same = accounts.firstWhereOrNull(
@@ -517,7 +531,8 @@ class CloudStorageBloc {
       if (kind is CloudStorageWithAccounts) {
         if (await _loadAccountOf(kind) case final account?) {
           accounts[kind.id] = account;
-        } else if (await _hasSignIn(kind)) {
+        }
+        if (await _isUnnamed(kind)) {
           unnamed.add(kind.id);
         }
       }
@@ -532,9 +547,10 @@ class CloudStorageBloc {
     _setAccounts(ids, accounts, unnamed);
   }
 
-  Future<bool> _hasSignIn(CloudStorageProvider provider) async {
+  Future<bool> _isUnnamed(CloudStorageProvider provider) async {
     try {
-      return await provider.loadSavedAuth();
+      return await provider.loadSavedAuth() &&
+          await (provider as CloudStorageWithAccounts).loadAccount() == null;
     } catch (e) {
       _logger.warning('Unable to load a sign-in (${e.runtimeType}).');
       return _unnamed.contains(provider.id);
@@ -558,12 +574,15 @@ class CloudStorageBloc {
     final all = {...ids, ...accounts.keys, ...unnamed};
     for (final id in {...before, ...all}) {
       if (providerById(id) case final CloudStorageWithAccounts provider) {
-        provider.isOneOfSeveral = all.any(
-          (other) =>
-              other != id &&
-              CloudStorageProvider.typeOf(other) ==
-                  CloudStorageProvider.typeOf(id),
-        );
+        provider.isOneOfSeveral =
+            // Nobody may know the first one any more, and it still has vaults.
+            CloudStorageProvider.isFurtherAccount(id) ||
+            all.any(
+              (other) =>
+                  other != id &&
+                  CloudStorageProvider.typeOf(other) ==
+                      CloudStorageProvider.typeOf(id),
+            );
         provider.accountName = switch (accounts[id]) {
           null => null,
           final account => account.nameAmong([

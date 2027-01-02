@@ -139,12 +139,14 @@ Built, also for iPhone and Android. It needs no other permission than before (`d
 - Another id and another email address is another account, even if it can reach a vault. Two people can share a file.
 - If Google doesn't say whose it is, nothing is stored, and somebody can try again.
 
-**A sign-in from before 2.0.1** has no id, and on Android perhaps no email address. AuthPass asks for it with the first request which works, before signing in again, and before it looks whether an added account is already there. If the sign-in has expired by then, nobody knows whose it was (`CloudStorageBloc.matchSignIn`):
+**A sign-in from before 2.0.1** has no id, and on Android perhaps no email address. AuthPass asks for it with the first request which works, before signing in again, and before somebody adds another account. If the sign-in has expired by then, nobody knows whose it was (`CloudStorageBloc.matchSignIn`):
 
-- The new sign-in can reach one of its vaults: it is the same account.
+- The new sign-in can reach all of its vaults: it is the same account. One of them isn't enough, as two people can share a file.
 - The new sign-in belongs to another account in the list: it is another one.
 - There are no vaults: there is nothing to lose, so it is used.
-- Otherwise AuthPass says which vaults there are, and asks.
+- Otherwise AuthPass says which vaults it didn't find, and asks.
+
+It is the same after somebody went back to an older version and signed in there. AuthPass still remembers who the account was, but that version can have signed in to another one.
 
 **The wrong account.** Each provider asks with an `AccountPromptData` before it uses or stores a sign-in, and `isSameAccount` answers. If it is another account, a dialog says which one and which vaults stay where they are, and offers to add it. Nothing else changes: somebody has to sign in again to open a vault of the first one.
 

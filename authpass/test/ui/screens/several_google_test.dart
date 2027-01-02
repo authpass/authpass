@@ -450,6 +450,22 @@ void main() {
         expect(isSame, isTrue);
       });
 
+      testWidgets('explains the same address without the vault', (
+        tester,
+      ) async {
+        await signIn(
+          tester,
+          found: StorageAccount(identity: 'other', name: _anna.name),
+        );
+        expect(find.text(loc.storageOtherAccountTitle), findsOneWidget);
+        expect(
+          find.text(loc.storageOtherAccountVaults(_anna.name, 'Family')),
+          findsOneWidget,
+        );
+        await tap(tester, 'Cancel');
+        expect(isSame, isFalse);
+      });
+
       testWidgets('asks, and adds it', (tester) async {
         await signIn(tester, found: _team, known: null, accounts: []);
         await tap(tester, loc.storageOtherAccountAddButton);

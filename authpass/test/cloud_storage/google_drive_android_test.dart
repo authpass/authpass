@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io' show SocketException;
 
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/google_drive/google_authorization.dart';
 import 'package:authpass/cloud_storage/google_drive/google_drive_android_provider.dart';
@@ -228,6 +229,26 @@ void main() {
       });
     });
   }
+
+  test('AutoFill learns whose sign-in it is, but does not store it', () async {
+    // The app runs next to it, and can have another sign-in by now.
+    const popup = MethodChannel('app.authpass/popup/v1');
+    messenger.setMockMethodCallHandler(popup, (_) async => 'legacy');
+    await AndroidPopupSession.initialize();
+    addTearDown(() async {
+      messenger.setMockMethodCallHandler(popup, (_) async => null);
+      await AndroidPopupSession.initialize();
+      messenger.setMockMethodCallHandler(popup, null);
+    });
+    final stored = helper.credentials[_id] = json.encode({'account': null});
+    final provider = create();
+    await withGoogle(() async {
+      await provider.list();
+      await pumpEventQueue();
+      expect((await provider.learnAccount())!.name, 'someone@example.com');
+    });
+    expect(helper.credentials, {_id: stored});
+  });
 
   test('says why Google Play services failed', () async {
     page = () => throw PlatformException(code: 'failed', message: 'status 10');

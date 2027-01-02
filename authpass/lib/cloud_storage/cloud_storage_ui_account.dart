@@ -51,6 +51,20 @@ Future<bool> isSameAccount(
     return false;
   }
   final found = prompt.signedIn.account;
+  // Only these are missing, if it isn't about another name.
+  final known = prompt.known;
+  final missing = known != null && known.name != found.name
+      ? stored
+      : [
+          for (final vault in stored) ...[
+            if (!await prompt.signedIn.hasFile(vault.source.fileInfo)) ...[
+              vault,
+            ],
+          ],
+        ];
+  if (!context.mounted) {
+    return false;
+  }
   final isThere = storages.isThere(found, besides: provider);
   final kind = storages.providerById(provider.type);
   final choice = await showDialog<_Choice>(
@@ -59,8 +73,8 @@ Future<bool> isSameAccount(
     builder: (_) => _OtherAccountDialog(
       match: match,
       found: found,
-      known: prompt.known,
-      vaults: stored,
+      known: known,
+      vaults: missing,
       isThere: isThere,
       canAdd:
           !isThere &&
@@ -142,7 +156,8 @@ class _OtherAccountDialog extends StatelessWidget {
     final matLoc = MaterialLocalizations.of(context);
     final isUnsure = match == AccountMatch.unknown;
     final texts = [
-      if (known case final known?) ...[
+      // Google can give the same address to somebody else.
+      if (known case final known? when known.name != found.name) ...[
         loc.storageOtherAccount(found.name, known.name),
       ] else if (isUnsure) ...[
         loc.storageUnsureAccount(

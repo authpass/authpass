@@ -54,6 +54,12 @@ class MemoryGoogle {
   /// No request gets through.
   bool isOffline = false;
 
+  /// Whether each renewal gives out another refresh token.
+  bool changesTokens = false;
+
+  /// Runs before each answer.
+  Future<void> Function(http.Request request)? beforeAnswer;
+
   /// What AuthPass asked because the account can be another one.
   final asked = <AccountPromptData>[];
 
@@ -71,6 +77,7 @@ class MemoryGoogle {
       throw http.ClientException('Connection failed', request.url);
     }
     requests.add(request);
+    await beforeAnswer?.call(request);
     return request.url.path == '/token' ? _token(request) : _drive(request);
   });
 
@@ -84,6 +91,8 @@ class MemoryGoogle {
       'access_token': 'access-$key',
       if (fields['code'] != null) ...{
         'refresh_token': 'refresh-$key',
+      } else if (changesTokens) ...{
+        'refresh_token': 'refresh-changed-$key',
       },
       'token_type': 'Bearer',
       'expires_in': 3600,

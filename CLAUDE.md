@@ -118,7 +118,7 @@ The plan and its rules are in [passkeys.md](docs/autofill/passkeys.md). `authpas
 
 `lib/cloud_storage/` implements `CloudStorageProvider` for Dropbox, Google Drive, OneDrive, WebDAV and AuthPass Cloud. Providers declare their auth style via `UserAuthenticationPrompt` (`OAuthTokenFlowPromptData`, `OAuthBrowserPromptData` or `UrlUsernamePasswordPromptData`) and the shared UI in `cloud_storage_ui*.dart` renders the right flow — a new provider should not need its own auth screen.
 
-Google Drive has three providers with the same id. Those which extend `GoogleDriveChosenProvider` only get access to the vaults the user chooses on a page of Google (`drive.file`) and to those AuthPass creates. Never ask for more: access to all files needs an approval by Google, and without it only 100 people can ever sign in. Each needs an OAuth client. `GoogleDriveBrowserProvider` uses the user's browser:
+Google Drive has three providers with the same `type`. Those which extend `GoogleDriveChosenProvider` only get access to the vaults the user chooses on a page of Google (`drive.file`) and to those AuthPass creates. Never ask for more: access to all files needs an approval by Google, and without it only 100 people can ever sign in. Each needs an OAuth client. `GoogleDriveBrowserProvider` uses the user's browser:
 
 - Windows, Linux and macOS: `googleDesktopClientId` and `googleDesktopClientSecret` in `EnvSecrets`, of the type "Desktop app". The browser returns to `OAuthLoopbackRedirect`.
 - iOS: `Env.googleIosClientId`, of the type "iOS". It has no secret. The page opens in the window iOS has for signing in, see `OAuthSignInWindow`. `ios/Runner/Info.plist` has to contain its scheme.

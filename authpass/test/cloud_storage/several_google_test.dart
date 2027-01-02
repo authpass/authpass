@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -220,6 +221,100 @@ void main() {
     );
   });
 
+  testWith('signing in does not bring back an account which was removed '
+      'meanwhile', () async {
+    await add('anna');
+    final second = await add('team');
+    final before = {...storage.records};
+    // So that AuthPass has to ask.
+    team.identity = 'changed';
+    clouds.enteredAccount(second.id);
+    google
+      ..choice = 'team'
+      ..onAsked = (_) async {
+        await clouds.signOut(second);
+        await clouds.leftAccount(second.id, used: () async => {});
+        return true;
+      };
+    expect(await second.startAuth(google.prompt), isFalse);
+    expect(second.isAuthenticated, isFalse);
+    await clouds.loadAccounts();
+    expect(accounts(), [kind()]);
+    expect(storage.records, isNot(before));
+    expect(storage.records.values, everyElement(isNot(contains(team.email))));
+  });
+
+  testWith('signing out wins while a sign-in is stored', () async {
+    final first = await add('anna');
+    anna.identity = 'changed';
+    google
+      ..choice = 'anna'
+      ..onAsked = (_) async {
+        // The next one is reading the record which gets the sign-in.
+        storage.beforeRead = (_) async {
+          storage.beforeRead = null;
+          unawaited(first.logout());
+        };
+        return true;
+      };
+    expect(await first.startAuth(google.prompt), isFalse);
+    await pumpEventQueue();
+    expect(storage.beforeRead, isNull);
+    expect(first.isAuthenticated, isFalse);
+    expect(storage.records.values, everyElement(isNot(contains('refresh-'))));
+  });
+
+  testWith('a new token does not bring back an account', () async {
+    for (final isSignedOut in [false, true]) {
+      await add('anna');
+      await start();
+      google
+        ..changesTokens = true
+        ..beforeAnswer = (request) async {
+          if (isSignedOut && request.url.path == '/token') {
+            await clouds.signOut(kind());
+          }
+        };
+      try {
+        await list(kind());
+      } catch (_) {
+        // The client is closed by then.
+        expect(isSignedOut, isTrue);
+      }
+      await pumpEventQueue();
+      expect(
+        storage.records.values,
+        isSignedOut
+            ? everyElement(isNot(contains('refresh-')))
+            : contains(contains('refresh-changed-anna')),
+      );
+    }
+  });
+
+  testWith('going back to an earlier version and signing in to another account '
+      'there', () async {
+    await add('anna');
+    vaults = {
+      googleType: ['work'],
+    };
+    // Keeps what it doesn't know.
+    await startWithOld('team');
+    final added = await add('anna');
+    expect(accounts(), [kind(), added]);
+    expect(names(), [
+      'Google Drive (${team.email})',
+      'Google Drive (${anna.email})',
+    ]);
+    expect(await list(kind()), ['work.kdbx']);
+    expect(await list(added), ['family.kdbx']);
+  });
+
+  testWith('the same address without vaults is the same account', () async {
+    final first = await add('anna');
+    anna.identity = 'changed';
+    expect(await signInTo(first, 'anna'), AccountMatch.same);
+  });
+
   testWith('choosing a vault of another account opens nothing', () async {
     final first = await add('anna') as GoogleDriveBrowserProvider;
     google
@@ -249,6 +344,15 @@ void main() {
         'Google Drive (${anna.email})',
         'Google Drive (${team.email})',
       ]);
+    });
+
+    testWith('tells whose it is before somebody chooses another', () async {
+      await startWithOld('anna');
+      await clouds.startAdding(kind(), used: used());
+      await pumpEventQueue();
+      expect(google.pages, isEmpty);
+      await clouds.loadAccounts();
+      expect(clouds.accountById(googleType)!.name, anna.email);
     });
 
     testWith('still tells whose it was after Google refused it', () async {
@@ -295,6 +399,18 @@ void main() {
           expect(accounts(), [kind()]);
         });
 
+        testWith('asks if only one of two vaults is there', () async {
+          vaults = {
+            googleType: ['family', 'private'],
+          };
+          // Somebody shared it.
+          team.files['family'] = 'family.kdbx';
+          expect(await signInTo(kind(), 'team'), AccountMatch.unknown);
+          expect(await add('team'), isNot(kind()));
+          expect(accounts(), hasLength(2));
+          expect(clouds.accountById(googleType), isNull);
+        });
+
         testWith('asks if it has no vault', () async {
           expect(await signInTo(kind(), 'team'), AccountMatch.unknown);
           expect(clouds.accountById(googleType), isNull);
@@ -309,6 +425,8 @@ void main() {
         testWith('is another one if that is already there', () async {
           await add('team');
           expect(accounts(), hasLength(2));
+          // Nobody can know more about the first one.
+          expect(names(), ['Google Drive', 'Google Drive (${team.email})']);
           expect(await signInTo(kind(), 'team'), AccountMatch.other);
           expect(clouds.accountById(googleType), isNull);
         });
