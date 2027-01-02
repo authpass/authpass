@@ -1633,7 +1633,7 @@ abstract class AppLocalizations {
   /// Explains the fixed autofill window and its interaction with app locking.
   ///
   /// In en, this message translates to:
-  /// **'Starts when you leave AuthPass or fill after unlocking. Locking ends reuse. Immediate locking always asks for an unlock.'**
+  /// **'The time starts when you leave AuthPass or fill after unlocking. Locking ends reuse. Immediate locking always asks for an unlock.'**
   String get reuseHelp;
 
   /// Lock as soon as the Android app goes into the background.
@@ -1653,6 +1653,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ask every time'**
   String get reuseDisabled;
+
+  /// Android autofill can use an unlocked vault for as long as AuthPass stays unlocked. The default.
+  ///
+  /// In en, this message translates to:
+  /// **'Until AuthPass locks'**
+  String get reuseUntilLock;
 
   /// Short Android autofill reuse duration.
   ///
@@ -3082,7 +3088,7 @@ abstract class AppLocalizations {
   /// Placeholder for searching unlocked vaults during Android autofill.
   ///
   /// In en, this message translates to:
-  /// **'Title or username'**
+  /// **'Title, username or website'**
   String get autofillSearchHint;
 
   /// No eligible entries match the Android autofill search.

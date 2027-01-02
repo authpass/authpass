@@ -5,6 +5,7 @@ import android.graphics.drawable.ColorDrawable
 import android.text.Editable
 import android.text.InputFilter
 import android.text.InputType
+import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -19,6 +20,8 @@ internal data class Selection(
     val label: String,
     val saved: String,
     val revision: Int? = null,
+    /** Only for the windows of AuthPass. Android gets a part of it in [label] of a suggestion. */
+    val user: String? = null,
     /** The app or website can be added to this login in the vault. */
     val canRemember: Boolean = false,
     /** Saved for exactly the website that asks. */
@@ -120,7 +123,7 @@ internal class PopupSearch(
                 val label = row["label"] as? String ?: return@call activity.finish()
                 val saved = row["saved"] as? String ?: return@call activity.finish()
                 val choice = Selection(
-                    index, label, saved, revision,
+                    index, label, saved, revision, row["user"] as? String,
                     canRemember = row["canRemember"] == true,
                     verified = row["verified"] == true && menu.plan.isSavedIn(row["addresses"]),
                     permit = row["permit"] as? String,
@@ -132,7 +135,17 @@ internal class PopupSearch(
                     context.theme.resolveAttribute(android.R.attr.selectableItemBackground, attr, true)
                     setBackgroundResource(attr.resourceId)
                     findViewById<ImageView>(R.id.popup_icon).setImageResource(choice.icon)
-                    findViewById<TextView>(R.id.popup_label).text = label
+                    findViewById<TextView>(R.id.popup_label).apply {
+                        text = label
+                        maxLines = 4
+                        ellipsize = TextUtils.TruncateAt.END
+                    }
+                    findViewById<TextView>(R.id.popup_user).apply {
+                        text = choice.user
+                        maxLines = 2
+                        ellipsize = TextUtils.TruncateAt.END
+                        visibility = if (choice.user == null) GONE else VISIBLE
+                    }
                     findViewById<TextView>(R.id.popup_detail).text = menu.destinations(choice)
                     filterTouchesWhenObscured = true
                     isFocusable = true

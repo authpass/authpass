@@ -3,7 +3,6 @@ package design.codeux.authpass
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import android.view.WindowManager
 import androidx.annotation.CallSuper
 import io.flutter.embedding.android.FlutterFragment
 import io.flutter.embedding.engine.FlutterEngine
@@ -40,7 +39,7 @@ abstract class VaultUnlockActivity : MainActivity(), EngineKeeper, VaultSaver {
             .build<PopupUnlockFragment>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        window.protectScreen()
         super.onCreate(savedInstanceState)
         setResult(RESULT_CANCELED)
         if (savedInstanceState != null) return finish()

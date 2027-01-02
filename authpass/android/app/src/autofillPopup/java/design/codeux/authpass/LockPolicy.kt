@@ -1,10 +1,11 @@
 package design.codeux.authpass
 
 // Seconds on disk and over the channel. The monotonic clock uses milliseconds.
-internal data class LockPolicy(val idle: Int = 300, val reuse: Int = 60) {
+// An [idle] of -1 never locks, and a [reuse] of -1 lasts until the lock.
+internal data class LockPolicy(val idle: Int = 300, val reuse: Int = -1) {
     companion object {
         val idleOptions = listOf(0, 60, 300, 900, 1800, -1)
-        val reuseOptions = listOf(0, 30, 60, 300)
+        val reuseOptions = listOf(0, 30, 60, 300, -1)
     }
 
     init {
@@ -17,10 +18,13 @@ internal data class LockPolicy(val idle: Int = 300, val reuse: Int = 60) {
     }
 
     // Another app can request rows before Android delivers onStop.
-    val allowsReuse get() = idle != 0 && reuse > 0
+    val allowsReuse get() = idle != 0 && reuse != 0
 
-    fun reuseDeadline(now: Long, lockAt: Long) =
-        if (allowsReuse) minOf(now + reuse * 1000L, lockAt) else now
+    fun reuseDeadline(now: Long, lockAt: Long) = when {
+        !allowsReuse -> now
+        reuse < 0 -> lockAt
+        else -> minOf(now + reuse * 1000L, lockAt)
+    }
 
     // A cold picker has no activity once the fill result has been delivered.
     fun pickerDeadline(now: Long) = reuseDeadline(now, idleDeadline(now, visible = false))

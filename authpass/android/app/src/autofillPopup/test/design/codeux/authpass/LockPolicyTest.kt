@@ -6,7 +6,7 @@ import org.junit.Test
 class LockPolicyTest {
     @Test
     fun inactivityIncludesTheTimeAlreadySpentInTheApp() {
-        val policy = LockPolicy()
+        val policy = LockPolicy(reuse = 60)
         val lockAt = policy.idleDeadline(1000, visible = false)
         assertEquals(301000L, lockAt)
         assertEquals(61000L, policy.reuseDeadline(1000, lockAt))
@@ -14,7 +14,18 @@ class LockPolicyTest {
     }
 
     @Test
-    fun neverLeavesAutofillBounded() {
+    fun reuseLastsUntilTheLockByDefault() {
+        val policy = LockPolicy()
+        assertEquals(true, policy.allowsReuse)
+        assertEquals(301000L, policy.reuseDeadline(2000, policy.idleDeadline(1000, visible = false)))
+        // Without the app, the time starts with the fill.
+        assertEquals(302000L, policy.pickerDeadline(2000))
+        assertEquals(Long.MAX_VALUE, LockPolicy(idle = -1).pickerDeadline(2000))
+        assertEquals(2000L, LockPolicy(idle = 0).pickerDeadline(2000))
+    }
+
+    @Test
+    fun neverLeavesAChosenReuseBounded() {
         val policy = LockPolicy(-1, 30)
         val deadline = policy.idleDeadline(0, visible = false)
         assertEquals(Long.MAX_VALUE, deadline)

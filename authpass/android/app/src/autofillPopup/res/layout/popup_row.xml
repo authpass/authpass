@@ -26,6 +26,15 @@
             android:textSize="16sp"
             android:textStyle="bold"
             android:textColor="@color/popup_text" />
+        <!-- Only in the search, never in a suggestion. -->
+        <TextView
+            android:id="@+id/popup_user"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textSize="14sp"
+            android:textColor="@color/popup_text"
+            android:visibility="gone" />
         <TextView
             android:id="@+id/popup_detail"
             android:layout_width="wrap_content"

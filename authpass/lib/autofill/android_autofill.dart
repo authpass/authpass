@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/common_fields.dart';
+import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/format_utils.dart';
 import 'package:authpass_totp/fillable_code.dart';
 import 'package:autofill_service/autofill_service.dart';
@@ -285,8 +286,7 @@ class AndroidAutofillRequest {
             .any((url) => url == site || 'https://$url' == site);
   }
 
-  /// The title for a new login. It follows [canShowTitle], or the login would
-  /// never be suggested.
+  /// The title for a new login.
   @NonNls
   String? get newTitle {
     final host = switch (_httpsSite) {
@@ -294,15 +294,9 @@ class AndroidAutofillRequest {
       null => null,
     };
     for (final name in [host ?? _appName, requester]) {
-      final title = (name ?? '')
-          .replaceAll(RegExp(r'[/\\@]'), ' ')
-          .replaceAll(unsafe, '')
-          .replaceAll(RegExp(r'\s+'), ' ')
-          .trim();
+      final title = _short(name ?? '');
       if (title.isNotEmpty) {
-        return title.length <= _titleLength
-            ? title
-            : '${_shorten(title, _titleLength - 1)}…';
+        return title;
       }
     }
     return null;
@@ -322,18 +316,72 @@ class AndroidAutofillRequest {
   }
 
   static const _titleLength = 48;
-  @NonNls
-  static final unsafe = RegExp(
-    r'[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069@]',
-  );
 
-  /// Android's menu shows no title which could pass for a website or an account,
-  /// or which hides a part of itself.
-  static bool canShowTitle(String title) =>
-      title.isNotEmpty &&
-      title.length <= _titleLength &&
-      !title.contains(RegExp(r'[/\\]')) &&
-      !unsafe.hasMatch(title);
+  /// Control characters, and those which change the direction of a text.
+  @NonNls
+  static final _unsafe = RegExp(
+    r'[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]',
+  );
+  @NonNls
+  static final _line = RegExp(r'[\r\n]+');
+  @NonNls
+  static final _email = RegExp(r'([^\s@])[^\s@]*@[^\s@]+', unicode: true);
+  @NonNls
+  static final _handle = RegExp(r'(?<!\S)@(\S)\S*', unicode: true);
+  @NonNls
+  static final _scheme = RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://');
+
+  /// One line which can't pass for a website or an account.
+  @NonNls
+  static String _short(String text) {
+    final title = text
+        .replaceAll(RegExp(r'[/\\@]'), ' ')
+        .replaceAll(_unsafe, '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return title.length <= _titleLength
+        ? title
+        : '${_shorten(title, _titleLength - 1)}…';
+  }
+
+  /// The [title] of a login for a suggestion, which Android and the keyboard
+  /// get to see. Only its first line, and never a whole email address or the
+  /// whole [username].
+  // AutoFill rule: names-in-suggestions (docs/autofill/rules.md)
+  @NonNls
+  static String suggestedTitle(String title, {String username = ''}) {
+    String mask(Match match) => '${match[1]}•••';
+    var line = _lines(title).firstOrNull ?? '';
+    final name = username.runes.toList();
+    if (name.length >= 3) {
+      final start = RegExp.escape(String.fromCharCode(name.first));
+      final rest = RegExp.escape(String.fromCharCodes(name.skip(1)));
+      line = line.replaceAllMapped(
+        RegExp(
+          '(?<![\\p{L}\\p{N}])($start)$rest(?![\\p{L}\\p{N}])',
+          caseSensitive: false,
+          unicode: true,
+        ),
+        mask,
+      );
+    }
+    return _short(
+      line
+          .replaceFirst(_scheme, '')
+          .replaceAllMapped(_email, mask)
+          .replaceAllMapped(_handle, mask),
+    );
+  }
+
+  /// A title or username for a window of AuthPass, which shows all of it.
+  static String wholeName(String name) =>
+      _lines(name).join(CharConstants.newLine);
+
+  @NonNls
+  static Iterable<String> _lines(String text) => text
+      .split(_line)
+      .map((line) => line.replaceAll(_unsafe, '').trim())
+      .where((line) => line.isNotEmpty);
 
   /// The website to add to [entry], if that is safe to offer. A fake page looks
   /// like the real one, so a login for another domain never gets it here.

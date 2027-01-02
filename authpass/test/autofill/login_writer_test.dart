@@ -168,7 +168,7 @@ void main() {
     ]) {
       final request = fromApp(name);
       expect(request.newTitle, title);
-      expect(AndroidAutofillRequest.canShowTitle(title), isTrue);
+      expect(AndroidAutofillRequest.suggestedTitle(title), title);
     }
     expect(await save(typed(request: fromApp())), isA<LoginIsSaved>());
     final entry = (await stored('androidapp://$app')).single;
@@ -189,12 +189,8 @@ void main() {
         AndroidAutofillRequest.canSuggest(entry, AndroidFillFields.login),
         isTrue,
       );
-      expect(
-        AndroidAutofillRequest.canShowTitle(
-          text(entry, KdbxKeyCommon.TITLE)!,
-        ),
-        isTrue,
-      );
+      final title = text(entry, KdbxKeyCommon.TITLE)!;
+      expect(AndroidAutofillRequest.suggestedTitle(title), title);
     }
   });
 
