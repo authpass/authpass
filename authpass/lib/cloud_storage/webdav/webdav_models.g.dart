@@ -12,6 +12,7 @@ UserNamePasswordCredentials _$UserNamePasswordCredentialsFromJson(
   baseUrl: json['baseUrl'] as String,
   username: json['username'] as String?,
   password: json['password'] as String?,
+  moves: (json['moves'] as List<dynamic>?)?.map(StorageMove.fromJson).toList(),
 );
 
 Map<String, dynamic> _$UserNamePasswordCredentialsToJson(
@@ -20,6 +21,7 @@ Map<String, dynamic> _$UserNamePasswordCredentialsToJson(
   'baseUrl': instance.baseUrl,
   'username': instance.username,
   'password': instance.password,
+  'moves': ?instance.moves,
 };
 
 WebDavFileMetadata _$WebDavFileMetadataFromJson(Map<String, dynamic> json) =>

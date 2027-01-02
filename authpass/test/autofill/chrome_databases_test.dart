@@ -103,6 +103,9 @@ class _Bloc extends Fake implements KdbxBloc {
 /// Like Google Drive, whose IDs belong to one file whatever its name is.
 class _Drive extends Fake implements CloudStorageProvider {
   @override
+  Object? get signInMarker => null;
+
+  @override
   String get id => 'drive';
 
   @override

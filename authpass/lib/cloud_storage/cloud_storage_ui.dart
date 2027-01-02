@@ -180,6 +180,24 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
     _folder = null;
   });
 
+  /// Changes with the address of the server, as the list shows what was at the
+  /// one before.
+  int _addresses = 0;
+
+  Future<void> _changeAddress() async {
+    final isChanged = await CloudStorageAuthentication.changeAddress(
+      context,
+      _provider,
+    );
+    if (isChanged && mounted) {
+      setState(() {
+        _addresses++;
+        _signInRefused = false;
+        _folder = null;
+      });
+    }
+  }
+
   Future<void> _signOut() async {
     final provider = _provider;
     // Its vaults still need to know whose account it was.
@@ -191,6 +209,7 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
       final done = provider.logout();
       _update();
       await done;
+      provider.forgetRefusedSignIn();
       // Not earlier, as a folder can still finish loading until then.
       _folder = null;
       _update();
@@ -247,47 +266,61 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
             _ => loc.cloudStorageAppBarTitle(provider.displayName),
           },
         ),
-        actions: !_isSignedIn
-            ? null
-            : <Widget>[
-                if (provider is AuthPassCloudProvider) ...[
-                  IconButton(
-                    tooltip: loc.authPassCloudOpenWithShareCodeTooltip,
-                    icon: const Icon(AppIcons.qrCode),
-                    onPressed: () {
-                      ShareCodeInputDialog.show(
-                        context,
+        actions: <Widget>[
+          if (_isSignedIn) ...[
+            if (provider is AuthPassCloudProvider) ...[
+              IconButton(
+                tooltip: loc.authPassCloudOpenWithShareCodeTooltip,
+                icon: const Icon(AppIcons.qrCode),
+                onPressed: () {
+                  ShareCodeInputDialog.show(
+                    context,
+                    provider: provider,
+                  );
+                },
+              ),
+            ],
+            if (widget.browserConfig is CloudStorageOpenConfig) ...[
+              IconButton(
+                tooltip: loc.createNewFile,
+                onPressed: () async {
+                  analytics.events.trackCreateFileAt(
+                    cloudStorageId: provider.type,
+                    category: 'appbar',
+                  );
+                  await Navigator.of(context).push(
+                    CreateFile.route(
+                      target: CloudStorageSaveTarget(
                         provider: provider,
-                      );
-                    },
-                  ),
-                ],
-                if (widget.browserConfig is CloudStorageOpenConfig) ...[
-                  IconButton(
-                    tooltip: loc.createNewFile,
-                    onPressed: () async {
-                      analytics.events.trackCreateFileAt(
-                        cloudStorageId: provider.type,
-                        category: 'appbar',
-                      );
-                      await Navigator.of(context).push(
-                        CreateFile.route(
-                          target: CloudStorageSaveTarget(
-                            provider: provider,
-                            parent: _folder,
-                          ),
-                        ),
-                      );
-                    },
-                    icon: const Icon(AppIcons.add),
-                  ),
-                ],
-                IconButton(
-                  tooltip: loc.logoutTooltip,
-                  onPressed: _signOut,
-                  icon: const Icon(AppIcons.signOut),
+                        parent: _folder,
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(AppIcons.add),
+              ),
+            ],
+            IconButton(
+              tooltip: loc.logoutTooltip,
+              onPressed: _signOut,
+              icon: const Icon(AppIcons.signOut),
+            ),
+          ],
+          // Also without a sign-in, as a server which moved accepts none.
+          if (!_isAdding &&
+              (_storages?.canChangeAddress(provider) ?? false)) ...[
+            PopupMenuButton<VoidCallback>(
+              icon: const Icon(AppIcons.more),
+              onSelected: (action) => action(),
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: _changeAddress,
+                  child: Text(loc.storageChangeAddress),
                 ),
               ],
+            ),
+          ],
+        ],
       ),
       floatingActionButton:
           widget.browserConfig is CloudStorageOpenConfig && _isSignedIn
@@ -331,6 +364,7 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
                     )
                   : !_isSearch
                   ? CloudStorageBrowser(
+                      key: ValueKey(_addresses),
                       onFolderChanged: (folder) => _folder = folder,
                       onSignInRefused: _onSignInRefused,
                       provider: provider,

@@ -2838,8 +2838,9 @@ class KdbxBloc {
   Future<void> _addOfflineCopy(
     FileSource source,
     FileContent? accepted,
-    OfflineReason reason,
-  ) async {
+    OfflineReason reason, {
+    bool needsUser = false,
+  }) async {
     if (source is! FileSourceCloudStorage) {
       return;
     }
@@ -2853,6 +2854,7 @@ class KdbxBloc {
           savedAt: savedAt,
           reason: reason,
           signInMarker: source.provider.signInMarker,
+          needsUser: needsUser,
         ),
       };
     }
@@ -2970,7 +2972,11 @@ class KdbxBloc {
           if (!isOpen()) {
             continue;
           }
-          _setOfflineReason(source, reason);
+          _setOfflineReason(
+            source,
+            reason,
+            needsUser: reason == OfflineReason.moved,
+          );
           switch (reason) {
             case OfflineReason.noConnection:
               result = OfflineLoadResult.offline;
@@ -2978,7 +2984,7 @@ class KdbxBloc {
               if (result != OfflineLoadResult.offline) {
                 result = OfflineLoadResult.serverTrouble;
               }
-            case OfflineReason.otherAccount:
+            case OfflineReason.otherAccount || OfflineReason.moved:
               // The notice explains it.
               break;
             case OfflineReason.noAccess:
@@ -3020,6 +3026,9 @@ class KdbxBloc {
     if (isBusy()) {
       return OfflineLoadResult.editing;
     }
+    if (await _mustFollow(source)) {
+      return await _follow(source);
+    }
     if (!file.isDirty && !_saveAttempted.contains(file)) {
       // Merging would leave something to save, although nobody changed it.
       if (await _refreshOfflineCopy(source, opened)) {
@@ -3040,6 +3049,217 @@ class KdbxBloc {
     } on StorageConflictException {
       // Somebody started to edit an entry meanwhile.
       return OfflineLoadResult.editing;
+    }
+  }
+
+  /// Whether the server of [source] has another address, and the vault still has
+  /// to be found there or to be merged with what is there.
+  static Future<bool> _mustFollow(FileSourceCloudStorage source) async =>
+      source.hasNewPlace || await source.findNewPlace() != null;
+
+  /// Call this after the server of [provider] got another address. Looks for the
+  /// open vaults at their new places. Those which aren't there stay open with
+  /// what this device has of them, see [offlineCopies]. Never throws.
+  ///
+  /// A vault which isn't open does the same the next time somebody opens it.
+  Future<void> followMovedVaults(CloudStorageProvider provider) async {
+    for (final opened in _openedFiles.value.values.toList()) {
+      final source = opened.fileSource;
+      if (source is FileSourceCloudStorage &&
+          identical(source.provider, provider)) {
+        await _followOrKeepCopy(
+          source,
+          _openedFiles.value[source]?._acceptedOrigin,
+        );
+      }
+    }
+  }
+
+  /// [accepted] is what was open when loading started.
+  Future<void> _followOrKeepCopy(
+    FileSourceCloudStorage source,
+    FileContent? accepted,
+  ) async {
+    var reason = OfflineReason.notLoaded;
+    var needsUser = false;
+    try {
+      if (!await _mustFollow(source)) {
+        return;
+      }
+      switch (await _follow(source)) {
+        case OfflineLoadResult.done:
+          return;
+        case final result:
+          needsUser = result == OfflineLoadResult.needsRepair;
+      }
+    } catch (e) {
+      // Only the type, as the message can have the location of the file.
+      _logger.info('Unable to follow $source. ${e.runtimeType}');
+      reason = OfflineReason.of(e) ?? reason;
+      needsUser = reason == OfflineReason.moved;
+    }
+    await _addOfflineCopy(source, accepted, reason, needsUser: needsUser);
+  }
+
+  /// One after the other for each vault, as a save can need it meanwhile.
+  final _following = <FileSourceCloudStorage, Future<OfflineLoadResult>>{};
+
+  /// Looks for the open vault from [source] at the new address of its server,
+  /// and takes over what is there. Throws a [StorageMovedException] if there is
+  /// no such vault, or nobody can tell. Everything is as before then.
+  Future<OfflineLoadResult> _follow(FileSourceCloudStorage source) =>
+      _following[source] ??= _lookAtNewPlace(source).whenComplete(() {
+        // Without returning it, as this would wait for itself.
+        unawaited(_following.remove(source));
+      });
+
+  Future<OfflineLoadResult> _lookAtNewPlace(
+    FileSourceCloudStorage source,
+  ) async {
+    final place = await source.findNewPlace() ?? source.fileInfo;
+    final origin = await source.loadFrom(place);
+    final opened = _openedFiles.value[source];
+    if (opened == null) {
+      return OfflineLoadResult.done;
+    }
+    final file = opened.kdbxFile;
+    final KdbxFile stored;
+    // A save can be changing the master password.
+    while (file.saveLock.locked) {
+      await file.saveLock.synchronized(() {});
+    }
+    try {
+      stored = await _readStored(file, origin.content);
+    } on NotEnoughMemoryException {
+      // Then nobody knows which vault it is.
+      rethrow;
+    } catch (e) {
+      // Not a vault, or one with another master password.
+      _logger.info('Nobody knows what is at the new place. (${e.runtimeType})');
+      throw StorageMovedException(source);
+    }
+    final bool isNewer;
+    final bool hasOtherPassword;
+    final KdbxOpenedFile current;
+    try {
+      if (stored.body.rootGroup.uuid != file.body.rootGroup.uuid) {
+        _logger.info('There is another vault at the new place.');
+        throw StorageMovedException(source);
+      }
+      // A save to the old server can still be running. What it stored there is
+      // missing here, and its answer has a version of the old server.
+      final latest = await file.saveLock.synchronized(() {
+        final latest = _openedFiles.value[source];
+        if (latest == null || !identical(latest.kdbxFile, file)) {
+          return null;
+        }
+        // Its version means nothing on this server. So each save which waits,
+        // and the next one, has to merge, whatever happens to the rest of this.
+        _needsReconciliation[latest._acceptedOrigin] = true;
+        source.moveTo(place);
+        return latest;
+      });
+      if (latest == null) {
+        return OfflineLoadResult.done;
+      }
+      current = latest;
+      hasOtherPassword = !identical(stored.credentials, file.credentials);
+      // Somebody can have copied an older version to the new server.
+      isNewer = _hasMore(stored, file);
+    } finally {
+      stored.dispose();
+    }
+    final accepted = current._acceptedOrigin;
+
+    if (!isNewer &&
+        !hasOtherPassword &&
+        !file.isDirty &&
+        !ByteUtils.eq(accepted.content, origin.content) &&
+        await _refreshFromOrigin(source, current, origin) != null) {
+      await _placeFollowed(source, origin);
+      return OfflineLoadResult.done;
+    }
+    final latest = _openedFiles.value[source];
+    if (latest == null || !identical(latest.kdbxFile, file)) {
+      return OfflineLoadResult.done;
+    }
+    final ReloadStatus status;
+    try {
+      status = await reload(
+        latest,
+        downloaded: (accepted: accepted, origin: origin),
+      ).last;
+    } on StorageConflictException {
+      // Somebody started to edit an entry meanwhile.
+      return OfflineLoadResult.editing;
+    }
+    if (status == ReloadStatus.error) {
+      return OfflineLoadResult.needsRepair;
+    }
+    if (!identical(_openedFiles.value[source]?._acceptedOrigin, origin)) {
+      // A save was faster.
+      return OfflineLoadResult.done;
+    }
+    if (isNewer && !file.hasChangesToSave) {
+      // Nobody changed it here, but only this device has it.
+      file.body.meta.modify(() {});
+    }
+    await _placeFollowed(source, origin);
+    return OfflineLoadResult.done;
+  }
+
+  static bool _hasMore(KdbxFile stored, KdbxFile file) {
+    try {
+      return hasChangesMissingIn(stored, file);
+    } on KdbxMergeException {
+      // Merging finds out what has to be repaired.
+      return true;
+    }
+  }
+
+  /// [stored] is at the new place of [source], and open. What isn't there yet
+  /// must be found again after a start, so the old place stays until a save.
+  Future<void> _placeFollowed(
+    FileSourceCloudStorage source,
+    FileContent stored,
+  ) async {
+    final opened = _openedFiles.value[source];
+    if (opened == null || opened.kdbxFile.hasChangesToSave) {
+      return;
+    }
+    if (identical(opened._acceptedOrigin, stored)) {
+      await source.keepCopyOfNewPlace(stored);
+    }
+    await _storePlace(source);
+  }
+
+  Future<void> _storePlace(FileSourceCloudStorage source) async {
+    if (source.hasEarlierCopy) {
+      // It is found again after the next start.
+      return;
+    }
+    try {
+      await appDataBloc.storePlace(source);
+      source.placeStored();
+      if (_openedFiles.value[source] case final opened?) {
+        _openedFiles.add(
+          OpenedKdbxFiles({
+            ..._openedFiles.value._files,
+            opened.fileSource: KdbxOpenedFile(
+              fileSource: opened.fileSource,
+              openedFile: opened.openedFile.rebuild(
+                (b) => b.sourcePath = OpenedFile.cloudSourcePath(source),
+              ),
+              kdbxFile: opened.kdbxFile,
+              kdbxFileContent: opened.kdbxFileContent,
+              acceptedOrigin: opened._acceptedOrigin,
+            ),
+          }),
+        );
+      }
+    } catch (e) {
+      // It is found again after the next start.
+      _logger.warning('Unable to store a place. (${e.runtimeType})');
     }
   }
 
@@ -3292,6 +3512,10 @@ class KdbxBloc {
         _logger.fine('load:$debugName new data from ${r.fileContent!.source}');
       }
     } catch (e, stackTrace) {
+      if (e is StorageMovedException) {
+        await _followOrKeepCopy(e.source, accepted);
+        return;
+      }
       if (OfflineReason.of(e) case final reason?) {
         _logger.info('Only the copy of $fileSource is open. ($reason)');
         await _addOfflineCopy(fileSource, accepted, reason);
@@ -4456,6 +4680,21 @@ class KdbxBloc {
     ),
   );
 
+  /// Nothing may be saved at the new place of [source] before AuthPass knows that
+  /// it is the same vault.
+  Future<void> _followToSave(FileSourceCloudStorage source) async {
+    switch (await _follow(source)) {
+      case OfflineLoadResult.editing:
+        throw StorageConflictException('Uncommitted editor changes'); // NON-NLS
+      case OfflineLoadResult.needsRepair:
+        throw StorageConflictException('Duplicate entries'); // NON-NLS
+      case OfflineLoadResult.done ||
+          OfflineLoadResult.offline ||
+          OfflineLoadResult.serverTrouble:
+        break;
+    }
+  }
+
   Future<FileContent> _saveFile(
     KdbxFile file, {
     FileSource? toFileSource,
@@ -4468,6 +4707,13 @@ class KdbxBloc {
     // [allowMerge] is set.
     VoidCallback? onGivenUp,
   }) async {
+    if (toFileSource == null) {
+      if (fileForKdbxFile(file).fileSource
+          case final FileSourceCloudStorage source
+          when await _mustFollow(source)) {
+        await _followToSave(source);
+      }
+    }
     // A save takes these from the open file when it is its turn. So the new
     // ones must not be there before the waiting saves are done.
     final waits = updateCredentials != null || updateProtection != null;
@@ -4488,6 +4734,11 @@ class KdbxBloc {
     if (deferred) {
       _checkPendingForms(file);
     }
+    Map<String, String?>? placeOf() => switch (fileSource) {
+      FileSourceCloudStorage(:final fileInfo) => fileInfo,
+      _ => null,
+    };
+    Map<String, String?>? downloadedFrom;
 
     Future<FileContent> write(
       Uint8List bytes, {
@@ -4508,6 +4759,10 @@ class KdbxBloc {
         // would notice.
         throw StorageConflictException('Origin has changed'); // NON-NLS
       }
+      if (mergedOrigin != null && !identical(placeOf(), downloadedFrom)) {
+        // Its version belongs to another server.
+        throw StorageConflictException('Origin has moved'); // NON-NLS
+      }
       if (previous != null && await fileSource.wasReplaced(previous)) {
         throw StorageConflictException('Origin was replaced'); // NON-NLS
       }
@@ -4517,6 +4772,9 @@ class KdbxBloc {
         useCachedMetadata: previous == null,
       );
       onWritten?.call();
+      if (fileSource is FileSourceCloudStorage && fileSource.hasNewPlace) {
+        await _storePlace(fileSource);
+      }
       final current = _openedFileFor(file);
       if (current != null && current.fileSource == fileSource) {
         // Keep this inside saveTo's lock so the next save uses this revision.
@@ -4634,6 +4892,21 @@ class KdbxBloc {
           rethrow;
         }
         _logger.fine('Conflict while saving. Checking origin.', e, stackTrace);
+      } on StorageMovedException catch (e) {
+        if (toFileSource != null ||
+            updateCredentials != null ||
+            updateProtection != null ||
+            onGivenUp != null) {
+          rethrow;
+        }
+        // The server got its new address while this waited for its turn.
+        await _followToSave(e.source);
+        return await _saveFile(
+          file,
+          allowMerge: allowMerge,
+          stampSettings: stampSettings,
+          onWritten: onWritten,
+        );
       }
     }
 
@@ -4668,6 +4941,7 @@ class KdbxBloc {
       return current._acceptedOrigin;
     }
 
+    downloadedFrom = placeOf();
     final content = await fileSource.content(updateCache: false).last;
     if (content.source != FileContentSource.origin) {
       throw StorageConflictException('Origin unavailable'); // NON-NLS
@@ -5465,6 +5739,9 @@ enum OfflineReason {
   /// The account which is signed in doesn't have the vault.
   otherAccount,
 
+  /// The server has another address, and AuthPass didn't find the vault there.
+  moved,
+
   /// The storage has a problem itself, see [isServerTrouble].
   serverTrouble,
 
@@ -5480,6 +5757,7 @@ enum OfflineReason {
     StorageUnreachableException() => noConnection,
     StorageOtherAccountException() => otherAccount,
     StorageAccessRequiredException() => noAccess,
+    StorageMovedException() => moved,
     _ when isServerTrouble(error) => serverTrouble,
     _ => null,
   };

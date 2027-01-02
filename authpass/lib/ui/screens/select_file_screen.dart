@@ -13,6 +13,7 @@ import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
+import 'package:authpass/bloc/kdbx/forget_vault.dart';
 import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -523,7 +524,7 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
   }
 
   /// Opens the copy on this device. `OfflineCopyNotice` tells the reason then.
-  Future<void> _openCopy(FileSource source, OfflineReason reason) async {
+  Future<void> _openCopy(FileSource source, OfflineReason? reason) async {
     final accessible = await Navigator.of(
       context,
     ).push(CredentialsScreen.route(source, copyReason: reason));
@@ -564,7 +565,15 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
       }
       final reason = OfflineReason.of(error);
       if (reason != null && source.lastContent != null) {
-        return await _openCopy(source, reason);
+        return await _openCopy(
+          source,
+          // AuthPass only compares the vault with its copy once that is open, so
+          // nothing is wrong yet.
+          reason == OfflineReason.moved ? null : reason,
+        );
+      }
+      if (error is StorageMovedException) {
+        return await _showMovedNoCopy(context, error.source);
       }
       if (error is StorageAccessRequiredException) {
         unawaited(_regainAccessAndRetry(error.source));
@@ -730,25 +739,8 @@ class _RecentVaultTile extends StatelessWidget {
         },
       );
 
-  Future<void> _forget(AppDataBloc appDataBloc, KdbxBloc kdbxBloc) async {
-    await appDataBloc.update((builder, data) {
-      // Another tab can have changed its name.
-      builder.previousFiles.removeWhere((other) => other.uuid == file.uuid);
-    });
-    await kdbxBloc.onAutofillChanged?.call();
-    if (source case final FileSourceCloudStorage source) {
-      try {
-        await source.deleteCache();
-      } on Exception catch (error, stackTrace) {
-        // Without details, which can have the path.
-        _logger.warning(
-          'Unable to remove a copy. ${error.runtimeType}',
-          null,
-          stackTrace,
-        );
-      }
-    }
-  }
+  Future<void> _forget(AppDataBloc appDataBloc, KdbxBloc kdbxBloc) =>
+      forgetVault(appDataBloc, kdbxBloc, uuid: file.uuid, source: source);
 
   /// Deletes the copy in the browser, after offering to download it.
   Future<void> _delete(BuildContext context) async {
@@ -815,6 +807,21 @@ class _RecentVaultTile extends StatelessWidget {
     }
   }
 }
+
+/// Without a copy, nothing tells whether the vault at the new address of its
+/// server is the same one.
+Future<void> _showMovedNoCopy(
+  BuildContext context,
+  FileSourceCloudStorage source,
+) => DialogUtils.showSimpleAlertDialog(
+  context,
+  null,
+  AppLocalizations.of(context).storageMovedNoCopy(
+    source.provider.nameOnScreen,
+    source.displayName,
+  ),
+  routeAppend: 'storageMoved',
+);
 
 /// Tells that [source] can't be opened now, neither from its storage nor from a
 /// copy.
@@ -1476,6 +1483,12 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           error: e,
           stopWatch: stopWatch,
         );
+      } on StorageMovedException catch (e) {
+        if (!mounted || attempt != _attempt) {
+          return;
+        }
+        analytics.events.trackTryUnlock(action: TryUnlockResult.failure);
+        await _showMovedNoCopy(context, e.source);
       } on StorageUnreachableException catch (e) {
         if (!mounted || attempt != _attempt) {
           return;

@@ -2979,6 +2979,575 @@
   "@storageTooManyAccounts": {
     "description": "Below storageNotAddedTitle. An account goes away once somebody signed out and the list of recent vaults has no vault of it."
   },
+  "storageChangeAddress": "Change address",
+  "@storageChangeAddress": {
+    "description": "In the menu of the list of files on a WebDAV server, and the title of the page which it opens. For a server which moved to another address."
+  },
+  "storageChangeAddressText": "For a server which has moved. Your vaults stay in the list, and AuthPass looks for each of them in the same folder at the new address.",
+  "@storageChangeAddressText": {
+    "description": "At the top of the page storageChangeAddress. Below are fields for the new address and the password."
+  },
+  "storageAddressTaken": "You have already added {server}. Open your vaults from there.",
+  "@storageAddressTaken": {
+    "description": "After somebody entered the new address of a server with storageChangeAddress, but it is the one of another server in the list.",
+    "placeholders": {
+      "server": {
+        "type": "String",
+        "description": "Name of the other server.",
+        "example": "cloud.example.com"
+      }
+    }
+  },
+  "storageMovedNoCopy": "AuthPass only knows where “{name}” was at an earlier address of {server}. To keep using it, open it from the list of files there.",
+  "@storageMovedNoCopy": {
+    "description": "Somebody wants to open a vault from the list of recent vaults. Its server has another address since, see storageChangeAddress, and there is no copy on this device to compare with.",
+    "placeholders": {
+      "server": {
+        "type": "String",
+        "description": "Name of the server.",
+        "example": "cloud.example.com"
+      },
+      "name": {
+        "type": "String",
+        "description": "Name of the vault.",
+        "example": "Personal"
+      }
+    }
+  },
+  "storageMovedNotSaved": "AuthPass didn’t find this vault at the current address of {server}. Nothing was overwritten. To keep your changes, save them to another file with “{saveAs}”.",
+  "@storageMovedNotSaved": {
+    "description": "A vault can't be saved, because its server has another address, see storageChangeAddress, and the vault is missing there or another one has its place.",
+    "placeholders": {
+      "server": {
+        "type": "String",
+        "description": "Name of the server.",
+        "example": "cloud.example.com"
+      },
+      "saveAs": {
+        "type": "String",
+        "description": "Label of the button, see saveAs.",
+        "example": "Save In..."
+      }
+    }
+  },
+  "storageAccountsTitle": "Storage accounts",
+  "@storageAccountsTitle": {
+    "description": "Page in the settings. Lists the accounts of cloud storages and the servers where somebody keeps vaults."
+  },
+  "storageAccountsNeedSignIn": "{count, plural, =1{1 needs a sign-in} other{{count} need a sign-in}}",
+  "@storageAccountsNeedSignIn": {
+    "description": "Below storageAccountsTitle in the settings. How many of the accounts need a sign-in before something can be saved there.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "storageAccountsCount": "{count, plural, =0{No accounts yet} =1{1 account} other{{count} accounts}}",
+  "@storageAccountsCount": {
+    "description": "Below storageAccountsTitle in the settings, if no account needs a sign-in.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "storageAccountsToSignIn": "Sign in to save changes",
+  "@storageAccountsToSignIn": {
+    "description": "Heading on the page storageAccountsTitle, above the accounts which need a sign-in."
+  },
+  "storageAccountsSignedIn": "Signed in",
+  "@storageAccountsSignedIn": {
+    "description": "Heading on the page storageAccountsTitle, above all other accounts."
+  },
+  "storageAccountFor": "For {vaults}",
+  "@storageAccountFor": {
+    "description": "Below the name of an account on the page storageAccountsTitle. Says which vaults are stored there.",
+    "placeholders": {
+      "vaults": {
+        "type": "String",
+        "example": "Personal and Family"
+      }
+    }
+  },
+  "storageAccountOfFor": "{account}, for {vaults}",
+  "@storageAccountOfFor": {
+    "description": "Below the name of an account on the page storageAccountsTitle, for example “jane, for Personal and Family”. The account is a user name or the name of a storage such as Google Drive.",
+    "placeholders": {
+      "account": {
+        "type": "String",
+        "example": "jane"
+      },
+      "vaults": {
+        "type": "String",
+        "example": "Personal and Family"
+      }
+    }
+  },
+  "storageAccountNoVaults": "No vaults from here",
+  "@storageAccountNoVaults": {
+    "description": "Below the name of an account on the page storageAccountsTitle, if no vault on this device is stored there."
+  },
+  "storageVaultsTwo": "{first} and {second}",
+  "@storageVaultsTwo": {
+    "description": "The names of two vaults within a sentence.",
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "example": "Personal"
+      },
+      "second": {
+        "type": "String",
+        "example": "Family"
+      }
+    }
+  },
+  "storageVaultsMore": "{count, plural, =1{{first}, {second} and 1 more} other{{first}, {second} and {count} more}}",
+  "@storageVaultsMore": {
+    "description": "The names of two vaults within a sentence, and how many others there are.",
+    "placeholders": {
+      "first": {
+        "type": "String",
+        "example": "Personal"
+      },
+      "second": {
+        "type": "String",
+        "example": "Family"
+      },
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "storageSignInRefused": "Sign-in was refused",
+  "@storageSignInRefused": {
+    "description": "Below an account on the page storageAccountsTitle. The storage did not accept the sign-in the last time. Next to it is the button saveSignInButton."
+  },
+  "storageSignedOut": "Signed out",
+  "@storageSignedOut": {
+    "description": "Below an account on the page storageAccountsTitle. Next to it is the button saveSignInButton."
+  },
+  "storageSignInUnreadable": "Sign-in can’t be read on this device",
+  "@storageSignInUnreadable": {
+    "description": "Below an account on the page storageAccountsTitle, if the encrypted storage of the system doesn’t work, for example because the keyring is locked."
+  },
+  "storageAddAccount": "Add an account",
+  "@storageAddAccount": {
+    "description": "Button on the page storageAccountsTitle, and the title of the list which it opens. Leads to signing in to a storage."
+  },
+  "storageAddAccountHint": "Your own server, Google Drive and more",
+  "@storageAddAccountHint": {
+    "description": "Below storageAddAccount."
+  },
+  "storageAccountsNone": "You can keep a vault on your own server, or in a storage such as Google Drive, OneDrive or Dropbox. Then you can open it on your other devices, too.",
+  "@storageAccountsNone": {
+    "description": "On the page storageAccountsTitle, if there are no accounts yet. Above the button storageAddAccount."
+  },
+  "storageAccountsNoneServer": "You can keep a vault on your own server, with WebDAV or Nextcloud. Then you can open it on your other devices, too.",
+  "@storageAccountsNoneServer": {
+    "description": "Like storageAccountsNone, for a version of AuthPass which only has WebDAV."
+  },
+  "storageAccountsCloud": "Your AuthPass Cloud account has its own page",
+  "@storageAccountsCloud": {
+    "description": "Link at the end of the page storageAccountsTitle, leads to the page about the account of AuthPass Cloud."
+  },
+  "storageVaultsHere": "Vaults from here",
+  "@storageVaultsHere": {
+    "description": "Heading on the page about an account of a storage, above the vaults which are stored there."
+  },
+  "storageVaultOpen": "Open now",
+  "@storageVaultOpen": {
+    "description": "Below the name of a vault on the page about an account of a storage. The vault is unlocked."
+  },
+  "storageVaultLastOpened": "Last opened {time}",
+  "@storageVaultLastOpened": {
+    "description": "Below the name of a vault on the page about an account of a storage. The time is timeToday, timeYesterday or a date.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "yesterday, 18:20"
+      }
+    }
+  },
+  "storageVaultCopy": "Saved on this device, {time}",
+  "@storageVaultCopy": {
+    "description": "Below the name of a vault on the page about an account of a storage, if nobody is signed in there. When the copy for reading offline was saved. The time is timeToday, timeYesterday or a date.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "yesterday, 18:20"
+      }
+    }
+  },
+  "storageAccountHeading": "Account",
+  "@storageAccountHeading": {
+    "description": "Heading on the page about an account of a storage, above the user name and the address."
+  },
+  "storageAddress": "Address",
+  "@storageAddress": {
+    "description": "Above the address of a server on the page about an account of a storage."
+  },
+  "storageAddressChange": "Change",
+  "@storageAddressChange": {
+    "description": "Button next to storageAddress, opens the page storageChangeAddress."
+  },
+  "storageRefusedTitle": "{storage} refused the sign-in",
+  "@storageRefusedTitle": {
+    "description": "At the top of the page about an account of a storage.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "example": "cloud.example.org"
+      }
+    }
+  },
+  "storageSignedOutTitle": "You are signed out of {storage}",
+  "@storageSignedOutTitle": {
+    "description": "At the top of the page about an account of a storage.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "example": "cloud.example.org"
+      }
+    }
+  },
+  "storageUnreadableTitle": "AuthPass can’t read your sign-in on this device",
+  "@storageUnreadableTitle": {
+    "description": "At the top of the page about an account of a storage, if the encrypted storage of the system doesn’t work, for example because the keyring is locked."
+  },
+  "storageSignInToSave": "{count, plural, =1{{vaults} still opens with the copy saved on this device. To save changes, sign in again.} other{{vaults} still open with the copies saved on this device. To save changes, sign in again.}}",
+  "@storageSignInToSave": {
+    "description": "Below storageRefusedTitle, storageSignedOutTitle or storageUnreadableTitle. Names the vaults of the account.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      },
+      "vaults": {
+        "type": "String",
+        "example": "Personal and Family"
+      }
+    }
+  },
+  "storageSignInToOpen": "To open your vaults from here and to save changes, sign in again.",
+  "@storageSignInToOpen": {
+    "description": "Like storageSignInToSave, if there isn’t a copy of each vault on this device."
+  },
+  "storageSignInToUse": "To open a vault from here, sign in again.",
+  "@storageSignInToUse": {
+    "description": "Like storageSignInToSave, if no vault on this device is stored there."
+  },
+  "storageSignInAgain": "Sign in again",
+  "@storageSignInAgain": {
+    "description": "Button below storageSignInToSave, and below storageNotSavedSignIn."
+  },
+  "storageSignOutKeeps": "{count, plural, =1{{vault} can stay in your list} other{Your vaults can stay in your list}}",
+  "@storageSignOutKeeps": {
+    "description": "Below the row mailSignOut on the page about an account of a storage.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      },
+      "vault": {
+        "type": "String",
+        "example": "Personal"
+      }
+    }
+  },
+  "storageSignOutTitle": "Sign out of {storage}?",
+  "@storageSignOutTitle": {
+    "description": "Title of a question.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "example": "cloud.example.org"
+      }
+    }
+  },
+  "storageSignOutNoVaults": "None of the vaults on this device are stored there.",
+  "@storageSignOutNoVaults": {
+    "description": "Below storageSignOutTitle."
+  },
+  "storageSignOutVaults": "What should happen to {vaults}?",
+  "@storageSignOutVaults": {
+    "description": "Below storageSignOutTitle. The choices are storageSignOutKeep and storageSignOutRemove.",
+    "placeholders": {
+      "vaults": {
+        "type": "String",
+        "example": "Personal and Family"
+      }
+    }
+  },
+  "storageSignOutKeep": "{count, plural, =1{Keep it in the list} other{Keep them in the list}}",
+  "@storageSignOutKeep": {
+    "description": "Choice below storageSignOutVaults, chosen from the start. The list is the one of recent vaults.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "storageSignOutKeepText": "{count, plural, =1{It opens with the copy saved on this device. To save changes, sign in again.} other{They open with the copies saved on this device. To save changes, sign in again.}}",
+  "@storageSignOutKeepText": {
+    "description": "Below storageSignOutKeep.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "storageSignOutKeepNoCopy": "{count, plural, =1{To open it later, sign in again.} other{To open all of them later, sign in again.}}",
+  "@storageSignOutKeepNoCopy": {
+    "description": "Below storageSignOutKeep, if there isn't a copy on this device of each vault.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "storageOnlyHereTitle": "{count, plural, =1{{vaults} may only be up to date here} other{{vaults} may only be up to date here}}",
+  "@storageOnlyHereTitle": {
+    "description": "Title of a question while signing out of a storage and removing its vaults. This device may have the only current version of them.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      },
+      "vaults": {
+        "type": "String",
+        "example": "Personal"
+      }
+    }
+  },
+  "storageOnlyHereText": "{count, plural, =1{AuthPass hasn’t found {vaults} at the current address of {storage} yet, or couldn’t compare it. If you remove it, the copy on this device is deleted.} other{AuthPass hasn’t found {vaults} at the current address of {storage} yet, or couldn’t compare them. If you remove them, the copies on this device are deleted.}}",
+  "@storageOnlyHereText": {
+    "description": "Below storageOnlyHereTitle. The address of the server was changed.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      },
+      "vaults": {
+        "type": "String",
+        "example": "Personal"
+      },
+      "storage": {
+        "type": "String",
+        "example": "cloud.example.com"
+      }
+    }
+  },
+  "storageOnlyHereKeep": "{count, plural, =1{Keep it and sign out} other{Keep them and sign out}}",
+  "@storageOnlyHereKeep": {
+    "description": "Button below storageOnlyHereText.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "storageOnlyHereRemove": "Remove anyway",
+  "@storageOnlyHereRemove": {
+    "description": "Button below storageOnlyHereText. Signs out and deletes the copies."
+  },
+  "storageNotRemovedTitle": "Not everything was removed",
+  "@storageNotRemovedTitle": {
+    "description": "Title of a message after signing out of a storage."
+  },
+  "storageNotRemovedText": "{count, plural, =1{You are signed out, but AuthPass couldn’t remove {vaults} from this device.} other{You are signed out, but AuthPass couldn’t remove {vaults} from this device.}}",
+  "@storageNotRemovedText": {
+    "description": "Below storageNotRemovedTitle.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      },
+      "vaults": {
+        "type": "String",
+        "example": "Personal"
+      }
+    }
+  },
+  "storageSignOutRemove": "{count, plural, =1{Remove it from the list} other{Remove them from the list}}",
+  "@storageSignOutRemove": {
+    "description": "Choice below storageSignOutVaults.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "storageSignOutCloses": "{count, plural, =1{{vaults} is closed.} other{{vaults} are closed.}}",
+  "@storageSignOutCloses": {
+    "description": "Below storageSignOutRemove, says which vaults are open and get closed. Followed by storageSignOutRemoveText.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      },
+      "vaults": {
+        "type": "String",
+        "example": "Personal"
+      }
+    }
+  },
+  "storageSignOutRemoveText": "{count, plural, =1{The copy on this device is deleted. Nothing is deleted where the vault is stored.} other{The copies on this device are deleted. Nothing is deleted where the vaults are stored.}}",
+  "@storageSignOutRemoveText": {
+    "description": "Below storageSignOutRemove.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "storageSignOutRemoveButton": "{count, plural, =1{Sign out and remove vault} other{Sign out and remove vaults}}",
+  "@storageSignOutRemoveButton": {
+    "description": "Button if storageSignOutRemove is chosen.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "storageSaveFirstTitle": "Save {vaults} first?",
+  "@storageSaveFirstTitle": {
+    "description": "Title of a question while signing out of a storage.",
+    "placeholders": {
+      "vaults": {
+        "type": "String",
+        "example": "Personal"
+      }
+    }
+  },
+  "storageSaveFirstText": "{count, plural, =1{{vaults} has changes that aren’t saved yet. After signing out, they can’t be saved to {storage}.} other{{vaults} have changes that aren’t saved yet. After signing out, they can’t be saved to {storage}.}}",
+  "@storageSaveFirstText": {
+    "description": "Below storageSaveFirstTitle.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      },
+      "vaults": {
+        "type": "String",
+        "example": "Personal"
+      },
+      "storage": {
+        "type": "String",
+        "example": "cloud.example.org"
+      }
+    }
+  },
+  "storageSaveAndSignOut": "Save and sign out",
+  "@storageSaveAndSignOut": {
+    "description": "Button below storageSaveFirstText."
+  },
+  "storageNotSavedTitle": "{count, plural, =1{{vaults} wasn’t saved} other{{vaults} weren’t saved}}",
+  "@storageNotSavedTitle": {
+    "description": "Title after storageSaveAndSignOut did not work. Nobody is signed out yet.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      },
+      "vaults": {
+        "type": "String",
+        "example": "Personal"
+      }
+    }
+  },
+  "storageNotSavedOffline": "AuthPass can’t reach {storage} right now. You are still signed in.",
+  "@storageNotSavedOffline": {
+    "description": "Below storageNotSavedTitle, if there is no connection.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "example": "cloud.example.org"
+      }
+    }
+  },
+  "storageNotSavedSignIn": "{storage} needs you to sign in again before something can be saved.",
+  "@storageNotSavedSignIn": {
+    "description": "Below storageNotSavedTitle.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "example": "cloud.example.org"
+      }
+    }
+  },
+  "storageNotSavedOther": "Saving to {storage} didn’t work. You are still signed in.",
+  "@storageNotSavedOther": {
+    "description": "Below storageNotSavedTitle, for any other reason.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "example": "cloud.example.org"
+      }
+    }
+  },
+  "storageChangesLostClosed": "If you sign out without saving, your last changes in {vaults} are lost.",
+  "@storageChangesLostClosed": {
+    "description": "Below the reason why saving did not work, if the vaults get closed and removed from the list.",
+    "placeholders": {
+      "vaults": {
+        "type": "String",
+        "example": "Personal"
+      }
+    }
+  },
+  "storageChangesLostLater": "{count, plural, =1{If you sign out without saving, your last changes in {vaults} are lost once it is closed, unless you sign in again and save before.} other{If you sign out without saving, your last changes in {vaults} are lost once they are closed, unless you sign in again and save before.}}",
+  "@storageChangesLostLater": {
+    "description": "Below the reason why saving did not work, if the vaults stay open.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      },
+      "vaults": {
+        "type": "String",
+        "example": "Personal"
+      }
+    }
+  },
+  "storageSignOutWithoutSaving": "Sign out without saving",
+  "@storageSignOutWithoutSaving": {
+    "description": "Button below storageChangesLostClosed and storageChangesLostLater."
+  },
+  "storageAddressNow": "Current address",
+  "@storageAddressNow": {
+    "description": "On the page storageChangeAddress, above the address of the server."
+  },
+  "storageAddressNew": "New address",
+  "@storageAddressNew": {
+    "description": "Field on the page storageChangeAddress."
+  },
+  "storageAddressCheckedNow": "Checked now, as it is open",
+  "@storageAddressCheckedNow": {
+    "description": "Below the name of a vault on the page storageChangeAddress. AuthPass looks for the vault at the new address right away."
+  },
+  "storageAddressCheckedLater": "Checked the next time you open it",
+  "@storageAddressCheckedLater": {
+    "description": "Below the name of a vault on the page storageChangeAddress."
+  },
+  "storageAddressSafe": "AuthPass only uses the new address for a vault after finding the same vault there.",
+  "@storageAddressSafe": {
+    "description": "Below the vaults on the page storageChangeAddress."
+  },
+  "storageAddressCheck": "Check and change",
+  "@storageAddressCheck": {
+    "description": "Button on the page storageChangeAddress."
+  },
   "mergeSuccessDialogTitle": "Successfully merged vault",
   "@mergeSuccessDialogTitle": {
     "description": ""
@@ -5458,6 +6027,21 @@
   "offlineOtherAccountButton": "What to do",
   "@offlineOtherAccountButton": {
     "description": "Button of the notice with offlineOtherAccount. It opens a page which explains it."
+  },
+  "offlineMoved": "AuthPass didn’t find this vault at the current address of {storage}, at least not with the same master password.",
+  "@offlineMoved": {
+    "description": "Above the list of logins instead of offlineNotLoaded, after somebody changed the address of a server with storageChangeAddress. The vault is missing there, or another one has its place. offlineCopyToday or similar follows in the same paragraph.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "description": "Name of the server.",
+        "example": "cloud.example.com"
+      }
+    }
+  },
+  "offlineMovedSaving": "To save changes, open the vault from the list of files there.",
+  "@offlineMovedSaving": {
+    "description": "Last sentence of the paragraph which starts with offlineMoved. The button below it is offlineRetry."
   },
   "offlineSignedOut": "You are not signed in to {storage}.",
   "@offlineSignedOut": {

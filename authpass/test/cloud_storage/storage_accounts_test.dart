@@ -558,11 +558,18 @@ void main() {
       final bloc = createBloc();
       await bloc.loadAccounts();
       expect(namesWith(':c3'), isEmpty);
-      // It is there, but nobody knows whose it is.
+      // Its sign-in says whose it is.
       expect(bloc.accountsOf(bloc.providerById(_type)!, used: {}), [
         bloc.providerById('$_type:a1'),
       ]);
-      expect(bloc.accountById('$_type:a1'), isNull);
+      expect(
+        bloc.accountById('$_type:a1')?.address,
+        'https://two.example/dav/',
+      );
+      expect(
+        json.decode(storage.records['CloudAccount-$_type-a1']!),
+        containsPair('address', 'https://two.example/dav/'),
+      );
       expect(log.toString(), isNot(contains('example')));
     });
   });

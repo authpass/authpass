@@ -157,7 +157,10 @@ void main() {
       setUp(() {
         source = FileSourceCloudStorage(
           provider: storage.create(MemoryCloudHelper()),
-          fileInfo: const {'id': 'id:file', 'name': 'vault.kdbx'},
+          fileInfo: {
+            'id': name == 'WebDAV' ? '/dav/vault.kdbx' : 'id:file',
+            'name': 'vault.kdbx',
+          },
           uuid: 'file-uuid',
         );
       });

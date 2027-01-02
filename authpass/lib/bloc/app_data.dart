@@ -300,10 +300,7 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
       } else if (fileSource is FileSourceCloudStorage) {
         b
           ..sourceType = OpenedFilesSourceType.CloudStorage
-          ..sourcePath = json.encode({
-            SOURCE_CLOUD_STORAGE_ID: fileSource.provider.id,
-            SOURCE_CLOUD_STORAGE_DATA: fileSource.fileInfo,
-          })
+          ..sourcePath = cloudSourcePath(fileSource)
           ..name = dbName;
       } else {
         throw ArgumentError.value(
@@ -318,6 +315,12 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
     },
   );
 
+  /// The [sourcePath] of a vault in a cloud storage.
+  static String cloudSourcePath(FileSourceCloudStorage source) => json.encode({
+    SOURCE_CLOUD_STORAGE_ID: source.provider.id,
+    SOURCE_CLOUD_STORAGE_DATA: source.fileInfo,
+  });
+
   /// A vault stored in the browser of which only the [uuid] is known. It gets
   /// the [name] until it is opened, because its own is inside of it.
   static OpenedFile lostWebFile(String uuid, {required String name}) =>
@@ -329,7 +332,8 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
           ..name = name,
       );
 
-  String? get _cloudStorageId {
+  /// The id of its storage or account, or null if it is somewhere else.
+  String? get cloudStorageId {
     if (sourceType != OpenedFilesSourceType.CloudStorage) {
       return null;
     }
@@ -419,7 +423,7 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
   /// The ids of the storages and accounts which a vault in the list needs.
   Set<String> get cloudStorageIds => {
     for (final file in previousFiles) ...{
-      ?file._cloudStorageId,
+      ?file.cloudStorageId,
     },
   };
 
@@ -769,6 +773,12 @@ extension VaultSetups on AppDataBloc {
       updates(b.setup);
     }
   });
+
+  /// The server of [source] has another address, and the vault was found there.
+  Future<void> storePlace(FileSourceCloudStorage source) => _updateFile(
+    source.uuid,
+    (b) => b.sourcePath = OpenedFile.cloudSourcePath(source),
+  );
 
   Future<void> _updateFile(
     String uuid,

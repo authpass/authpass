@@ -52,14 +52,51 @@ class StorageOtherAccountException extends StorageAccessRequiredException {
   StorageOtherAccountException(super.source);
 }
 
+/// The server of [source] has another address by now. AuthPass first has to find
+/// out whether the vault is there, see [KdbxBloc.followMovedVaults]. It can also
+/// have looked already, and found nothing or something else.
+class StorageMovedException extends LoadFileException {
+  StorageMovedException(this.source)
+    : super('The vault is not at its new place.'); // NON-NLS
+
+  final FileSourceCloudStorage source;
+}
+
+/// Where the file of a vault is.
+class _Place {
+  _Place(this.fileInfo);
+
+  Map<String, String?> fileInfo;
+
+  /// See [FileSourceCloudStorage.hasNewPlace].
+  bool isNew = false;
+
+  /// See [FileSourceCloudStorage.hasEarlierCopy].
+  bool hasEarlierCopy = false;
+}
+
 class FileSourceCloudStorage extends FileSource {
   FileSourceCloudStorage({
+    required CloudStorageProvider provider,
+    required Map<String, String?> fileInfo,
+    String? databaseName,
+    required String uuid,
+    FileContent? initialCachedContent,
+  }) : this._(
+         provider: provider,
+         place: _Place(fileInfo),
+         databaseName: databaseName,
+         uuid: uuid,
+         initialCachedContent: initialCachedContent,
+       );
+
+  FileSourceCloudStorage._({
     required this.provider,
-    required this.fileInfo,
+    required _Place place,
     super.databaseName,
     required super.uuid,
     super.initialCachedContent,
-  });
+  }) : _place = place;
 
   /// Without a connection, this copy is all there is. So it must not be where
   /// the system cleans up.
@@ -73,7 +110,59 @@ class FileSourceCloudStorage extends FileSource {
 
   final CloudStorageProvider provider;
 
-  final Map<String, String?> fileInfo;
+  /// The same for all copies of this source, so that none of them is left
+  /// behind at the old place.
+  final _Place _place;
+
+  Map<String, String?> get fileInfo => _place.fileInfo;
+
+  /// Whether the server moved and the vault was found at its new place, but the
+  /// list of recent vaults still has the old one. Until [placeStored], this
+  /// device can have something which only was at the old place.
+  bool get hasNewPlace => _place.isNew;
+
+  /// The list of recent vaults has the place of this source now.
+  void placeStored() => _place.isNew = false;
+
+  /// Whether the copy for reading offline is still the one from before
+  /// [moveTo]. Its version belongs to the earlier place and can mean something
+  /// else at the new one, so the two must never be stored together.
+  bool get hasEarlierCopy => _place.hasEarlierCopy;
+
+  /// Where the vault should be now, if its server has another address and nobody
+  /// looked there. Null if there is nothing to look for. Throws a
+  /// [StorageMovedException] if nobody can know the place.
+  Future<Map<String, String?>?> findNewPlace() async {
+    try {
+      return switch (provider) {
+        final CloudStorageOnServer server => await server.findMovedFile(
+          fileInfo,
+        ),
+        _ => null,
+      };
+    } on FileMovedException catch (_, stackTrace) {
+      Error.throwWithStackTrace(StorageMovedException(this), stackTrace);
+    }
+  }
+
+  /// Reads the file at [place], which came from [findNewPlace]. Throws a
+  /// [StorageMovedException] if there is none.
+  Future<FileContent> loadFrom(Map<String, String?> place) async {
+    try {
+      return await provider.reach(() => provider.loadFile(place));
+    } on LoadFileNotFoundException catch (_, stackTrace) {
+      Error.throwWithStackTrace(StorageMovedException(this), stackTrace);
+    } on LoadFileException catch (e, stackTrace) {
+      _throwIfAccessRequired(e, stackTrace);
+      rethrow;
+    }
+  }
+
+  /// This is the vault which is now at [place].
+  void moveTo(Map<String, String?> place) => _place
+    ..fileInfo = place
+    ..isNew = true
+    ..hasEarlierCopy = true;
 
   /// Whether only a newer version of AuthPass can open this vault.
   bool get isStorageUnknown => provider is UnknownStorageProvider;
@@ -190,6 +279,9 @@ class FileSourceCloudStorage extends FileSource {
 
   /// Nothing the user does helps if this build doesn't support the storage.
   void _throwIfAccessRequired(LoadFileException e, StackTrace stackTrace) {
+    if (e is FileMovedException) {
+      Error.throwWithStackTrace(StorageMovedException(this), stackTrace);
+    }
     if (e is FileNotInAccountException) {
       Error.throwWithStackTrace(StorageOtherAccountException(this), stackTrace);
     }
@@ -226,7 +318,9 @@ class FileSourceCloudStorage extends FileSource {
         () => provider.loadFile(fileInfo),
       );
       yield freshContent;
-      unawaited(_writeCache(freshContent));
+      if (!hasNewPlace) {
+        unawaited(_writeCache(freshContent));
+      }
     } on StorageUnreachableException catch (e) {
       _logger.info('Unable to load ${toString()}. ${e.details}');
       rethrow;
@@ -240,6 +334,9 @@ class FileSourceCloudStorage extends FileSource {
       _logger.info('Unable to load ${toString()}. ${e.message}');
       rethrow;
     } on FileNotInAccountException catch (e, stackTrace) {
+      _logger.info('Unable to load ${toString()}. ${e.message}');
+      _throwIfAccessRequired(e, stackTrace);
+    } on FileMovedException catch (e, stackTrace) {
       _logger.info('Unable to load ${toString()}. ${e.message}');
       _throwIfAccessRequired(e, stackTrace);
     } on LoadFileException catch (e, stackTrace) {
@@ -318,6 +415,7 @@ class FileSourceCloudStorage extends FileSource {
 
   Future<void> _writeCache(FileContent freshContent) async {
     assert(freshContent.source == FileContentSource.origin);
+    final place = fileInfo;
     Directory? staging;
     try {
       final directory = await _getCacheDir();
@@ -339,6 +437,9 @@ class FileSourceCloudStorage extends FileSource {
       }
       // The cache must never fall back to writing the live record in place.
       final saved = await staged.rename(file.path);
+      if (identical(place, fileInfo)) {
+        _place.hasEarlierCopy = false;
+      }
       await removeAbandonedStaging(
         saved,
         directoryPrefix: _stagingPrefix,
@@ -362,10 +463,21 @@ class FileSourceCloudStorage extends FileSource {
     }
   }
 
+  /// Not while the vault [hasNewPlace]: then the copy can have something which
+  /// is missing there, and nobody would find it after a start.
   @override
   void keepCopy(FileContent loaded) {
+    if (hasNewPlace) {
+      return;
+    }
     super.keepCopy(loaded);
     unawaited(_writeCache(loaded));
+  }
+
+  /// Like [keepCopy] for a vault which [hasNewPlace], once everything is there.
+  Future<void> keepCopyOfNewPlace(FileContent loaded) async {
+    super.keepCopy(loaded);
+    await _writeCache(loaded);
   }
 
   @override
@@ -449,9 +561,9 @@ class FileSourceCloudStorage extends FileSource {
 
   @override
   FileSource copyWithDatabaseName(String databaseName) =>
-      FileSourceCloudStorage(
+      FileSourceCloudStorage._(
         provider: provider,
-        fileInfo: fileInfo,
+        place: _place,
         uuid: uuid,
         databaseName: databaseName,
         initialCachedContent: cached,
