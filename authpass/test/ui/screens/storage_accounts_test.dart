@@ -940,9 +940,20 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
         await tester.tap(find.text(loc.cancel));
         await tester.pump();
-        await tester.pump(const Duration(seconds: 1));
         gate.complete();
+        // It is saved before the question has disappeared.
+        for (var i = 0; i < 20; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump(const Duration(milliseconds: 1));
+        }
+        expect(
+          find.text(loc.storageSaveFirstTitle('Personal')),
+          findsOneWidget,
+        );
         await settle(tester);
+        expect(page, findsOneWidget);
         expect(clouds.providerById('WebDavProvider')!.isAuthenticated, isTrue);
         expect(openVaults(), {'Personal'});
         expect(recent('Personal'), isNotNull);
