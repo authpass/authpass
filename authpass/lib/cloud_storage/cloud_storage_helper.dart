@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/storage_account_records.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/path_util.dart';
 import 'package:biometric_storage/biometric_storage.dart';
@@ -11,8 +12,9 @@ import 'package:synchronized/synchronized.dart';
 
 final _logger = Logger('authpass.cloud_storage_helper');
 
-/// Common functionality shared across all cloud storages,
-/// right now simply storing of oauth tokens.
+/// Common functionality shared across all cloud storages, which is storing their
+/// sign-ins. Those of the first accounts are in one record. Each further account
+/// has its own, see [StorageAccountRecords].
 class CloudStorageHelper implements CloudStorageHelperBase {
   CloudStorageHelper(this.env, this.pathUtil, this.analytics);
 
@@ -21,19 +23,24 @@ class CloudStorageHelper implements CloudStorageHelperBase {
   final PathUtil pathUtil;
   @override
   final Analytics analytics;
-  BiometricStorageFile? _storageFile;
+  final _records = <String, BiometricStorageFile>{};
 
   /// All providers share one record, so changes must not overlap.
   final _lock = Lock();
 
-  Future<BiometricStorageFile> _getStorageFile() async =>
-      _storageFile ??= await BiometricStorage().getStorage(
-        nonNls('${env.storageNamespace ?? ''}CloudProviderCreds'),
+  late final accounts = StorageAccountRecords(_openRecord, _lock);
+
+  @NonNls
+  static const _sharedRecord = 'CloudProviderCreds';
+
+  Future<BiometricStorageFile> _openRecord(String name) async =>
+      _records[name] ??= await BiometricStorage().getStorage(
+        nonNls('${env.storageNamespace ?? ''}$name'),
         options: StorageFileInitOptions(authenticationRequired: false),
       );
 
   Future<Map<String, dynamic>> _readDataMap() async {
-    final file = await _getStorageFile();
+    final file = await _openRecord(_sharedRecord);
     final data = await file.read();
     if (data == null) {
       return <String, dynamic>{};
@@ -55,12 +62,15 @@ class CloudStorageHelper implements CloudStorageHelperBase {
   }
 
   Future<void> _writeDataMap(Map<String, dynamic> dataMap) async {
-    final file = await _getStorageFile();
+    final file = await _openRecord(_sharedRecord);
     await file.write(json.encode(dataMap));
   }
 
   @override
   Future<String?> loadCredentials(String cloudStorageId) async {
+    if (CloudStorageProvider.isFurtherAccount(cloudStorageId)) {
+      return await accounts.loadSignIn(cloudStorageId);
+    }
     final Object? credentials = (await _lock.synchronized(
       _readDataMap,
     ))[cloudStorageId];
@@ -75,20 +85,28 @@ class CloudStorageHelper implements CloudStorageHelperBase {
   }
 
   @override
-  Future<void> saveCredentials(String cloudStorageId, String data) =>
-      _lock.synchronized(() async {
-        final dataMap = await _readDataMap();
-        dataMap[cloudStorageId] = data;
-        await _writeDataMap(dataMap);
-      });
+  Future<void> saveCredentials(String cloudStorageId, String data) {
+    if (CloudStorageProvider.isFurtherAccount(cloudStorageId)) {
+      return accounts.saveSignIn(cloudStorageId, data);
+    }
+    return _lock.synchronized(() async {
+      final dataMap = await _readDataMap();
+      dataMap[cloudStorageId] = data;
+      await _writeDataMap(dataMap);
+    });
+  }
 
   @override
-  Future<void> deleteCredentials(String cloudStorageId) =>
-      _lock.synchronized(() async {
-        final dataMap = await _readDataMap();
-        if (dataMap.containsKey(cloudStorageId)) {
-          dataMap.remove(cloudStorageId);
-          await _writeDataMap(dataMap);
-        }
-      });
+  Future<void> deleteCredentials(String cloudStorageId) {
+    if (CloudStorageProvider.isFurtherAccount(cloudStorageId)) {
+      return accounts.deleteSignIn(cloudStorageId);
+    }
+    return _lock.synchronized(() async {
+      final dataMap = await _readDataMap();
+      if (dataMap.containsKey(cloudStorageId)) {
+        dataMap.remove(cloudStorageId);
+        await _writeDataMap(dataMap);
+      }
+    });
+  }
 }

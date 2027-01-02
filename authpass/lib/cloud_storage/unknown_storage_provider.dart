@@ -28,10 +28,6 @@ class UnknownStorageProvider extends CloudStorageProvider {
   /// The storage of the same kind, if this version knows that one.
   final CloudStorageProvider? similar;
 
-  /// The kind of storage [id] belongs to. Further accounts of it have
-  /// something after a colon.
-  static String typeOf(String id) => id.split(':').first; // NON-NLS
-
   @override
   String get displayName => similar?.displayName ?? 'Cloud'; // NON-NLS
 
