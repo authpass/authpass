@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/cloud_storage/storage_account_records.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/path_util.dart';
@@ -65,6 +66,10 @@ class CloudStorageHelper implements CloudStorageHelperBase {
     final file = await _openRecord(_sharedRecord);
     await file.write(json.encode(dataMap));
   }
+
+  @override
+  Future<StorageAccount?> loadAccount(String cloudStorageId) =>
+      accounts.loadAccount(cloudStorageId);
 
   @override
   Future<String?> loadCredentials(String cloudStorageId) async {

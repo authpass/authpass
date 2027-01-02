@@ -38,8 +38,13 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
   final String id;
 
   @override
-  WebDavProvider providerOfAccount(String id) =>
-      WebDavProvider(helper: helper, id: id);
+  String? accountName;
+
+  @override
+  WebDavProvider providerOfAccount(
+    String id, {
+    CloudStorageHelperBase? helper,
+  }) => WebDavProvider(helper: helper ?? this.helper, id: id);
 
   static const METHOD_HEAD = 'HEAD'; // NON-NLS
   static const METHOD_PUT = 'PUT'; // NON-NLS
@@ -91,7 +96,12 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
         await promptUser<
           UrlUsernamePasswordResult,
           UrlUsernamePasswordPromptData
-        >(urlPrompt, UrlUsernamePasswordPromptData());
+        >(
+          urlPrompt,
+          UrlUsernamePasswordPromptData(
+            account: await loadAccount() ?? await helper.loadAccount(id),
+          ),
+        );
     if (result == null) {
       _logger.finer('prompt was canceled by user.');
       return null;

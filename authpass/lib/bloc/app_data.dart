@@ -329,6 +329,14 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
           ..name = name,
       );
 
+  String? get _cloudStorageId =>
+      sourceType != OpenedFilesSourceType.CloudStorage
+      ? null
+      : switch (json.decode(sourcePath)) {
+          {SOURCE_CLOUD_STORAGE_ID: final String id} => id,
+          _ => null,
+        };
+
   FileSource toFileSource(CloudStorageBloc cloudStorageBloc) {
     switch (sourceType) {
       case OpenedFilesSourceType.Local:
@@ -400,6 +408,13 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
   Iterable<String> get lostWebUuids => FileSourceWeb.storedUuids.where(
     (uuid) => recentFileByUuid(uuid) == null,
   );
+
+  /// The ids of the storages and accounts which a vault in the list needs.
+  Set<String> get cloudStorageIds => {
+    for (final file in previousFiles) ...{
+      ?file._cloudStorageId,
+    },
+  };
 
   /// Whether nobody opened a vault here yet.
   bool get isFirstRun =>

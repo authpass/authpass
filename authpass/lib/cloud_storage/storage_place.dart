@@ -1,0 +1,133 @@
+import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
+import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/cloud_storage_ui.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
+import 'package:authpass/cloud_storage/storage_account_records.dart';
+import 'package:authpass/l10n-generated/app_localizations.dart';
+import 'package:authpass/utils/dialog_utils.dart';
+import 'package:flutter/foundation.dart';
+import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
+
+final _logger = Logger('authpass.storage_place');
+
+/// One row of a list in which somebody chooses a storage: an account which is
+/// already there, or adding one.
+@immutable
+class StoragePlace {
+  const StoragePlace._(
+    this.provider, {
+    this.adds = false,
+    this.hasOthers = false,
+  });
+
+  /// The account, or the kind of storage if this [adds] one.
+  final CloudStorageProvider provider;
+
+  /// Whether somebody signs in to an account which isn't in the list yet.
+  final bool adds;
+
+  /// Whether there are already accounts of the same kind.
+  final bool hasOthers;
+
+  /// All rows, in the order of the storages. The screen has to call
+  /// [CloudStorageBloc.loadAccounts] when it opens.
+  static List<StoragePlace> of(BuildContext context) {
+    final storages = context.watch<CloudStorageBloc>();
+    final used = context.watch<AppData>().cloudStorageIds;
+    return [
+      for (final kind in storages.availableCloudStorage) ...[
+        ..._ofKind(storages, kind, used),
+      ],
+    ];
+  }
+
+  static List<StoragePlace> _ofKind(
+    CloudStorageBloc storages,
+    CloudStorageProvider kind,
+    Set<String> used,
+  ) {
+    final accounts = storages.accountsOf(kind, used: used);
+    return [
+      for (final account in accounts) ...[
+        StoragePlace._(account, hasOthers: accounts.length > 1),
+      ],
+      if (storages.canAdd(kind, used: used)) ...[
+        StoragePlace._(kind, adds: true, hasOthers: accounts.isNotEmpty),
+      ],
+    ];
+  }
+
+  @NonNls
+  Key get key => ValueKey(adds && hasOthers ? 'add:$_id' : _id);
+
+  String get _id => provider.id;
+
+  /// Whether this is an account of which AuthPass knows who it is.
+  bool get isKnownAccount => !adds && provider.nameOnScreen != _kindName;
+
+  String get _kindName => provider.displayName;
+
+  /// What to call it. Without any account, it is just the kind of storage.
+  String name(AppLocalizations loc) => switch (this) {
+    StoragePlace(adds: true, hasOthers: true) => loc.storageAddWebDav,
+    StoragePlace(adds: true) => _kindName,
+    _ => provider.nameOnScreen,
+  };
+
+  /// Lets somebody sign in if that is needed, and choose a file or folder. Shows
+  /// errors itself.
+  Future<T?> choose<T extends CloudStorageSelectorResult>(
+    BuildContext context,
+    CloudStorageSelectorConfig<T> config,
+  ) async {
+    final navigator = Navigator.of(context);
+    if (!adds) {
+      return await navigator.push(CloudStorageSelector.route(provider, config));
+    }
+    final page = ModalRoute.of(context);
+    final storages = context.read<CloudStorageBloc>();
+    final used = context.read<AppData>().cloudStorageIds;
+    final NewStorageAccount adding;
+    try {
+      adding = await storages.startAdding(provider, used: used);
+    } catch (e) {
+      // Without the message, which could have a part of a record.
+      _logger.warning('Unable to add an account (${e.runtimeType}).');
+      if (context.mounted) {
+        await showNotAdded(context, e);
+      }
+      return null;
+    }
+    // Somebody can tap twice, or go back.
+    if (!context.mounted || !(page?.isCurrent ?? true)) {
+      return null;
+    }
+    return await navigator.push(
+      CloudStorageSelector.routeToAdd(adding, config),
+    );
+  }
+
+  /// Tells that a new account couldn't be stored.
+  static Future<void> showNotAdded(BuildContext context, Object error) {
+    final loc = AppLocalizations.of(context);
+    if (error is TooManyAccountsException) {
+      return DialogUtils.showSimpleAlertDialog(
+        context,
+        loc.storageNotAddedTitle,
+        loc.storageTooManyAccounts,
+        routeAppend: 'storageTooManyAccounts',
+      );
+    }
+    return DialogUtils.showErrorDialog(
+      context,
+      loc.storageNotAddedTitle,
+      loc.storageNotAddedText,
+      error: error,
+      routeAppend: 'storageNotAdded',
+    );
+  }
+}
