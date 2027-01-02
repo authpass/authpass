@@ -24,6 +24,9 @@ List<SingleChildWidget> storageSelectorProviders() => [
 /// Nobody added a server yet, so each storage is in the lists once.
 mixin NoStorageAccounts on Fake implements CloudStorageBloc {
   @override
+  bool canChangeAddress(CloudStorageProvider provider) => false;
+
+  @override
   Future<void> loadAccounts() async {}
 
   @override

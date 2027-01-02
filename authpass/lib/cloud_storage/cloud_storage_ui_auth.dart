@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
@@ -83,6 +84,47 @@ class CloudStorageAuthentication extends StatefulWidget {
       await showNotStored(context, provider);
     }
     return signedIn ?? false;
+  }
+
+  /// Lets somebody enter another address for the server of [provider], and its
+  /// vaults follow. Shows errors itself. Returns whether the address changed.
+  static Future<bool> changeAddress(
+    BuildContext context,
+    CloudStorageProvider provider,
+  ) async {
+    final storages = context.read<CloudStorageBloc>();
+    final vaults = context.read<KdbxBloc>();
+    AccountAlreadyThereException? taken;
+    final isChanged = await _run(
+      context,
+      provider,
+      (prompt) async {
+        try {
+          return await storages.changeAddress(
+            provider as CloudStorageOnServer,
+            prompt,
+          );
+        } on AccountAlreadyThereException catch (e) {
+          taken = e;
+          return false;
+        }
+      },
+    );
+    if (isChanged == true) {
+      // Downloads each vault which is open, and never throws.
+      unawaited(vaults.followMovedVaults(provider));
+      return true;
+    }
+    if (taken case final taken? when context.mounted) {
+      final loc = AppLocalizations.of(context);
+      await DialogUtils.showSimpleAlertDialog(
+        context,
+        loc.storageChangeAddress,
+        loc.storageAddressTaken(taken.provider.nameOnScreen),
+        routeAppend: 'storageAddressTaken',
+      );
+    }
+    return false;
   }
 
   /// Tells that somebody is only signed in until AuthPass is closed.
@@ -257,6 +299,7 @@ class CloudStorageAuthentication extends StatefulWidget {
             >) {
           final result = await UrlUsernamePasswordDialog(
             account: prompt.data.account,
+            changesAddress: prompt.data.changesAddress,
           ).show(context);
           prompt.result(result);
         } else if (prompt
@@ -345,6 +388,9 @@ class _CloudStorageAuthenticationState
     final file = await _whileBusy(
       () => CloudStorageAuthentication.chooseFile(context, widget.provider),
     );
+    if (!mounted) {
+      return;
+    }
     if (file != null) {
       widget.onFileChosen!(file);
     } else if (widget.provider.isAuthenticated) {
@@ -581,10 +627,17 @@ class _OAuthBrowserDialogState extends State<OAuthBrowserDialog> {
 }
 
 class UrlUsernamePasswordDialog extends StatefulWidget {
-  const UrlUsernamePasswordDialog({super.key, this.account});
+  const UrlUsernamePasswordDialog({
+    super.key,
+    this.account,
+    this.changesAddress = false,
+  });
 
   /// See [UrlUsernamePasswordPromptData.account].
   final StorageAccount? account;
+
+  /// See [UrlUsernamePasswordPromptData.changesAddress].
+  final bool changesAddress;
 
   Future<UrlUsernamePasswordResult?> show(BuildContext context) =>
       showDialog<UrlUsernamePasswordResult>(
@@ -626,8 +679,16 @@ class _UrlUsernamePasswordDialogState extends State<UrlUsernamePasswordDialog> {
   List<Widget> _accountLines(AppLocalizations loc, StorageAccount account) {
     final theme = Theme.of(context);
     return [
+      if (widget.changesAddress) ...[
+        Text(loc.storageChangeAddressText),
+        const SizedBox(height: 12),
+        _addressField(loc),
+        const SizedBox(height: 12),
+      ],
       for (final (label, value) in [
-        (loc.webDavUrlLabel, account.address),
+        if (!widget.changesAddress) ...[
+          (loc.webDavUrlLabel, account.address),
+        ],
         (loc.webDavAuthUser, account.user),
       ]) ...[
         if (value != null && value.isNotEmpty) ...[
@@ -639,24 +700,27 @@ class _UrlUsernamePasswordDialogState extends State<UrlUsernamePasswordDialog> {
     ];
   }
 
-  List<Widget> _accountFields(AppLocalizations loc) => [
-    TextFormField(
-      controller: _url,
-      keyboardType: TextInputType.url,
-      decoration: InputDecoration(
-        labelText: loc.webDavUrlLabel,
-        helperText: loc.webDavUrlHelperText,
-        hintText: nonNls('https://my.nextcloud.com/webdav'),
-      ),
-      autocorrect: false,
-      validator:
-          (SValidator.notEmpty(msg: loc.webDavUrlValidatorError) +
-                  SValidator.isTrue(
-                    (str) => _urlRegex.hasMatch(str!),
-                    loc.webDavUrlValidatorInvalidUrlError,
-                  ))
-              .call,
+  Widget _addressField(AppLocalizations loc) => TextFormField(
+    controller: _url,
+    keyboardType: TextInputType.url,
+    decoration: InputDecoration(
+      labelText: loc.webDavUrlLabel,
+      helperText: loc.webDavUrlHelperText,
+      hintText: nonNls('https://my.nextcloud.com/webdav'),
     ),
+    autocorrect: false,
+    autofocus: widget.changesAddress,
+    validator:
+        (SValidator.notEmpty(msg: loc.webDavUrlValidatorError) +
+                SValidator.isTrue(
+                  (str) => _urlRegex.hasMatch(str!),
+                  loc.webDavUrlValidatorInvalidUrlError,
+                ))
+            .call,
+  );
+
+  List<Widget> _accountFields(AppLocalizations loc) => [
+    _addressField(loc),
     TextFormField(
       controller: _username,
       keyboardType: TextInputType.emailAddress,
@@ -675,6 +739,8 @@ class _UrlUsernamePasswordDialogState extends State<UrlUsernamePasswordDialog> {
       title: Text(
         account == null
             ? loc.webDavSettings
+            : widget.changesAddress
+            ? loc.storageChangeAddress
             : loc.cloudStorageLogInActionLabel(account.name),
       ),
       scrollable: true,
@@ -692,7 +758,7 @@ class _UrlUsernamePasswordDialogState extends State<UrlUsernamePasswordDialog> {
             TextFormField(
               controller: _password,
               obscureText: true,
-              autofocus: account != null,
+              autofocus: account != null && !widget.changesAddress,
               decoration: InputDecoration(
                 labelText: loc.webDavAuthPassword,
               ),

@@ -15,13 +15,20 @@ class _$CloudStorageEntity extends CloudStorageEntity {
   final String? name;
   @override
   final String? path;
+  @override
+  final String? move;
 
   factory _$CloudStorageEntity([
     void Function(CloudStorageEntityBuilder)? updates,
   ]) => (CloudStorageEntityBuilder()..update(updates))._build();
 
-  _$CloudStorageEntity._({required this.id, this.type, this.name, this.path})
-    : super._();
+  _$CloudStorageEntity._({
+    required this.id,
+    this.type,
+    this.name,
+    this.path,
+    this.move,
+  }) : super._();
   @override
   CloudStorageEntity rebuild(
     void Function(CloudStorageEntityBuilder) updates,
@@ -38,7 +45,8 @@ class _$CloudStorageEntity extends CloudStorageEntity {
         id == other.id &&
         type == other.type &&
         name == other.name &&
-        path == other.path;
+        path == other.path &&
+        move == other.move;
   }
 
   @override
@@ -48,6 +56,7 @@ class _$CloudStorageEntity extends CloudStorageEntity {
     _$hash = $jc(_$hash, type.hashCode);
     _$hash = $jc(_$hash, name.hashCode);
     _$hash = $jc(_$hash, path.hashCode);
+    _$hash = $jc(_$hash, move.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -58,7 +67,8 @@ class _$CloudStorageEntity extends CloudStorageEntity {
           ..add('id', id)
           ..add('type', type)
           ..add('name', name)
-          ..add('path', path))
+          ..add('path', path)
+          ..add('move', move))
         .toString();
   }
 }
@@ -83,6 +93,10 @@ class CloudStorageEntityBuilder
   String? get path => _$this._path;
   set path(String? path) => _$this._path = path;
 
+  String? _move;
+  String? get move => _$this._move;
+  set move(String? move) => _$this._move = move;
+
   CloudStorageEntityBuilder();
 
   CloudStorageEntityBuilder get _$this {
@@ -92,6 +106,7 @@ class CloudStorageEntityBuilder
       _type = $v.type;
       _name = $v.name;
       _path = $v.path;
+      _move = $v.move;
       _$v = null;
     }
     return this;
@@ -122,6 +137,7 @@ class CloudStorageEntityBuilder
           type: type,
           name: name,
           path: path,
+          move: move,
         );
     replace(_$result);
     return _$result;

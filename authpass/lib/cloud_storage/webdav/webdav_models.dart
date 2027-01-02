@@ -17,6 +17,7 @@ class UserNamePasswordCredentials {
     required String baseUrl,
     required this.username,
     required this.password,
+    this.moves,
   }) : baseUrl = _ensureEndsWithSlash(baseUrl);
   factory UserNamePasswordCredentials.fromJson(Map<String, dynamic> json) =>
       _$UserNamePasswordCredentialsFromJson(json);
@@ -25,6 +26,19 @@ class UserNamePasswordCredentials {
   final String baseUrl;
   final String? username;
   final String? password;
+
+  /// See [StorageAccount.moves]. They are next to [baseUrl], because both have to
+  /// change at once. Null if there are none.
+  @JsonKey(includeIfNull: false)
+  final List<StorageMove>? moves;
+
+  UserNamePasswordCredentials withMoves(List<StorageMove>? moves) =>
+      UserNamePasswordCredentials(
+        baseUrl: baseUrl,
+        username: username,
+        password: password,
+        moves: moves == null || moves.isEmpty ? null : moves,
+      );
 
   /// Who this is. Null if [baseUrl] has no host, so that it can't work.
   StorageAccount? get account {
@@ -49,6 +63,7 @@ class UserNamePasswordCredentials {
       name: uri.host,
       user: username,
       address: uri.toString(),
+      moves: moves ?? const [],
     );
   }
 

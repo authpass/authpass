@@ -184,10 +184,13 @@ class CloudStorageBloc {
     );
     if (same != null) {
       // First, so that the sign-in from before can no longer replace this one.
-      (same as CloudStorageWithAccounts).useSignIn(signIn);
+      final own = (same as CloudStorageWithAccounts).useSignIn(
+        signIn,
+        known: _accounts[same.id],
+      );
       var isStored = true;
       try {
-        await _helper.saveCredentials(same.id, signIn);
+        await _helper.saveCredentials(same.id, own);
       } catch (e) {
         _logger.severe('Unable to store the sign-in (${e.runtimeType}).');
         isStored = false;
@@ -215,6 +218,46 @@ class CloudStorageBloc {
     );
     return (provider: provider, isStored: true);
   });
+
+  /// Whether somebody can tell AuthPass another address for the server of this
+  /// account.
+  bool canChangeAddress(CloudStorageProvider provider) =>
+      provider is CloudStorageOnServer &&
+      _accounts[provider.id]?.address != null &&
+      // It runs next to the app, which wouldn't notice.
+      !AndroidPopupSession.isAutofill;
+
+  /// Lets somebody sign in at another address of the server of this account. Its
+  /// vaults stay with it, and each has to look for its new place: call
+  /// `KdbxBloc.followMovedVaults` for those which are open.
+  ///
+  /// Throws an [AccountAlreadyThereException] if that is another account which is
+  /// already there. Returns false if nothing changed.
+  Future<bool> changeAddress(
+    CloudStorageOnServer provider,
+    PromptUserForCode<UrlUsernamePasswordResult, UrlUsernamePasswordPromptData>
+    prompt,
+  ) async {
+    final id = (provider as CloudStorageProvider).id;
+    await loadAccounts();
+    final isChanged = await provider.changeAddress(
+      prompt,
+      check: (account) {
+        for (final MapEntry(key: other, :value) in _accounts.entries) {
+          if (other != id &&
+              CloudStorageProvider.typeOf(other) ==
+                  CloudStorageProvider.typeOf(id) &&
+              value.identity == account.identity) {
+            throw AccountAlreadyThereException(providerById(other)!);
+          }
+        }
+      },
+    );
+    if (isChanged) {
+      await loadAccounts();
+    }
+    return isChanged;
+  }
 
   /// How many lists of files are open, by the id of their account.
   final _visits = <String, int>{};
@@ -296,14 +339,16 @@ class CloudStorageBloc {
     final accounts = <String, StorageAccount>{};
     for (final kind in availableCloudStorage) {
       if (kind is CloudStorageWithAccounts) {
-        if (await _loadFirstAccount(kind) case final account?) {
+        if (await _loadAccountOf(kind) case final account?) {
           accounts[kind.id] = account;
         }
       }
     }
     for (final id in ids) {
-      if (await _loadAccount(id) case final account?) {
-        accounts[id] = account;
+      if (providerById(id) case final provider?) {
+        if (await _loadAccountOf(provider) case final account?) {
+          accounts[id] = account;
+        }
       }
     }
     _setAccounts(ids, accounts);
@@ -347,16 +392,18 @@ class CloudStorageBloc {
 
   /// Versions which only knew one account stored its sign-in, but not who it is.
   /// Somebody can also go back to one of them, and sign in to another account
-  /// there. So the sign-in counts, if there is one.
-  Future<StorageAccount?> _loadFirstAccount(CloudStorageProvider kind) async {
-    final remembered = await _loadAccount(kind.id);
+  /// there. And AuthPass can be closed after it stored a sign-in at another
+  /// address, but before it remembered that. So the sign-in counts, if there is
+  /// one.
+  Future<StorageAccount?> _loadAccountOf(CloudStorageProvider provider) async {
+    final remembered = await _loadAccount(provider.id);
     StorageAccount? signedIn;
     try {
-      signedIn = await (kind as CloudStorageWithAccounts).loadAccount();
+      signedIn = await (provider as CloudStorageWithAccounts).loadAccount();
       if (signedIn != null &&
           signedIn != remembered &&
           !AndroidPopupSession.isAutofill) {
-        await _helper.accounts.saveAccount(kind.id, signedIn);
+        await _helper.accounts.saveAccount(provider.id, signedIn);
       }
     } catch (e) {
       _logger.warning('Unable to remember an account (${e.runtimeType}).');
@@ -386,6 +433,14 @@ class CloudStorageBloc {
         helper: _helper,
         similar: providerById(CloudStorageProvider.typeOf(id)),
       );
+}
+
+/// Somebody gave a server the address of another one which they already added.
+class AccountAlreadyThereException extends ExceptionWithMessage {
+  AccountAlreadyThereException(this.provider)
+    : super('The account is already there.'); // NON-NLS
+
+  final CloudStorageProvider provider;
 }
 
 /// An account which somebody is adding. AuthPass doesn't know who it is until
