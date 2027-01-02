@@ -444,6 +444,10 @@ void main() {
           storage.restart();
           await start();
           expect(accounts().take(earlier), ids, reason: 'step $step');
+          // Whatever is there works, and there is never half an account.
+          for (final id in accounts().skip(earlier)) {
+            await clouds.providerById(id)!.list();
+          }
           if (failed && !closes) {
             expect(accounts(), ids, reason: 'step $step');
           }
@@ -550,6 +554,26 @@ void main() {
         );
       });
     }
+
+    test('does not count while it is being stored either', () async {
+      final provider = await add(addressTwo, two);
+      await provider.logout();
+      Future<void>? left;
+      storage.beforeRead = (_) async {
+        // The server has answered, and the sign-in is about to be stored.
+        if (two.requests.length == 2) {
+          left ??= provider.logout();
+        }
+      };
+      two.requests.removeRange(1, two.requests.length);
+      final signedIn = await signInLate(provider, () async {});
+      storage.beforeRead = null;
+      expect(left, isNotNull);
+      await left;
+      expect(signedIn, isFalse);
+      expect(provider.isAuthenticated, isFalse);
+      expect(await provider.loadSavedAuth(), isFalse);
+    });
 
     test('counts if somebody opened the list again', () async {
       final provider = await add(addressTwo, two);

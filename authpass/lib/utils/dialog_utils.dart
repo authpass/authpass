@@ -6,6 +6,7 @@ import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -160,6 +161,19 @@ class DialogUtils {
         error.source,
         isSaving: true,
       );
+    }
+    if (error is StorageMovedException) {
+      final loc = AppLocalizations.of(context);
+      await showSimpleAlertDialog(
+        context,
+        loc.errorWhileSavingTitle,
+        loc.storageMovedNotSaved(
+          error.source.provider.nameOnScreen,
+          loc.saveAs,
+        ),
+        routeAppend: 'storageMoved',
+      );
+      return false;
     }
     if (error is StorageAccessRequiredException) {
       return await CloudStorageAuthentication.regainAccessTo(

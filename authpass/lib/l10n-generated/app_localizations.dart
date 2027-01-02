@@ -4439,6 +4439,36 @@ abstract class AppLocalizations {
   /// **'AuthPass can’t keep any more accounts on this device. Sign out of one which you no longer need, and remove its vaults from the list.'**
   String get storageTooManyAccounts;
 
+  /// In the menu of the list of files on a WebDAV server, and the title of the window which it opens. For a server which moved to another address.
+  ///
+  /// In en, this message translates to:
+  /// **'Change address'**
+  String get storageChangeAddress;
+
+  /// At the top of the window with the title storageChangeAddress. Below are fields for the new address and the password.
+  ///
+  /// In en, this message translates to:
+  /// **'For a server which has moved. Your vaults stay in the list, and AuthPass looks for each of them in the same folder at the new address.'**
+  String get storageChangeAddressText;
+
+  /// After somebody entered the new address of a server with storageChangeAddress, but it is the one of another server in the list.
+  ///
+  /// In en, this message translates to:
+  /// **'You have already added {server}. Open your vaults from there.'**
+  String storageAddressTaken(String server);
+
+  /// Somebody wants to open a vault from the list of recent vaults. Its server has another address since, see storageChangeAddress, and there is no copy on this device to compare with.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass only knows where “{name}” was at an earlier address of {server}. To keep using it, open it from the list of files there.'**
+  String storageMovedNoCopy(String server, String name);
+
+  /// A vault can't be saved, because its server has another address, see storageChangeAddress, and the vault is missing there or another one has its place.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass didn’t find this vault at the current address of {server}. Nothing was overwritten. To keep your changes, save them to another file with “{saveAs}”.'**
+  String storageMovedNotSaved(String server, String saveAs);
+
   ///
   ///
   /// In en, this message translates to:
@@ -7058,6 +7088,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'What to do'**
   String get offlineOtherAccountButton;
+
+  /// Above the list of logins instead of offlineNotLoaded, after somebody changed the address of a server with storageChangeAddress. The vault is missing there, or another one has its place. offlineCopyToday or similar follows in the same paragraph.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass didn’t find this vault at the current address of {storage}, at least not with the same master password.'**
+  String offlineMoved(String storage);
+
+  /// Last sentence of the paragraph which starts with offlineMoved. The button below it is offlineRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'To save changes, open the vault from the list of files there.'**
+  String get offlineMovedSaving;
 
   /// Above the list of logins instead of offlineNotLoaded, if somebody signed out of the cloud storage, or the sign-in ended. offlineCopyToday or similar follows in the same paragraph.
   ///

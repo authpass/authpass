@@ -2701,6 +2701,28 @@ class AppLocalizationsPt extends AppLocalizations {
       'AuthPass can’t keep any more accounts on this device. Sign out of one which you no longer need, and remove its vaults from the list.';
 
   @override
+  String get storageChangeAddress => 'Change address';
+
+  @override
+  String get storageChangeAddressText =>
+      'For a server which has moved. Your vaults stay in the list, and AuthPass looks for each of them in the same folder at the new address.';
+
+  @override
+  String storageAddressTaken(String server) {
+    return 'You have already added $server. Open your vaults from there.';
+  }
+
+  @override
+  String storageMovedNoCopy(String server, String name) {
+    return 'AuthPass only knows where “$name” was at an earlier address of $server. To keep using it, open it from the list of files there.';
+  }
+
+  @override
+  String storageMovedNotSaved(String server, String saveAs) {
+    return 'AuthPass didn’t find this vault at the current address of $server. Nothing was overwritten. To keep your changes, save them to another file with “$saveAs”.';
+  }
+
+  @override
   String get mergeSuccessDialogTitle => 'Successfully merged vault';
 
   @override
@@ -4497,6 +4519,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get offlineOtherAccountButton => 'What to do';
+
+  @override
+  String offlineMoved(String storage) {
+    return 'AuthPass didn’t find this vault at the current address of $storage, at least not with the same master password.';
+  }
+
+  @override
+  String get offlineMovedSaving =>
+      'To save changes, open the vault from the list of files there.';
 
   @override
   String offlineSignedOut(String storage) {
