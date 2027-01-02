@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show HttpHeaders, HttpStatus;
 
+import 'package:authpass/cloud_storage/account_sign_in.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/google_drive/google_authorization.dart';
 import 'package:authpass/cloud_storage/google_drive/google_drive_chosen_provider.dart';
@@ -52,7 +53,7 @@ class GoogleDriveAndroidProvider extends GoogleDriveChosenProvider {
   bool get supportsEnteringCode => false;
 
   @override
-  Future<({GoogleDriveClient client, List<String> files})?> askGoogle<
+  Future<({AccountClient client, List<String> files})?> askGoogle<
     RESULT extends UserAuthenticationPromptResult,
     DATA extends UserAuthenticationPromptData<RESULT>
   >(
@@ -71,7 +72,7 @@ class GoogleDriveAndroidProvider extends GoogleDriveChosenProvider {
     return (client: _createClient(first: access.token), files: access.files);
   }
 
-  GoogleDriveClient _createClient({
+  AccountClient _createClient({
     StorageAccount? account,
     String? email,
     String? first,
@@ -87,7 +88,7 @@ class GoogleDriveAndroidProvider extends GoogleDriveChosenProvider {
   }
 
   @override
-  GoogleDriveClient clientWithStoredCredentials(String stored) {
+  AccountClient clientWithStoredCredentials(String stored) {
     final data = json.decode(stored) as Map<String, dynamic>;
     if (!data.containsKey(_KEY_ACCOUNT)) {
       throw const FormatException('Stored by another kind of sign-in.');
@@ -107,7 +108,7 @@ class GoogleDriveAndroidProvider extends GoogleDriveChosenProvider {
 }
 
 /// Gets its tokens from Google Play services.
-class _GooglePlayClient extends BaseClient implements GoogleDriveClient {
+class _GooglePlayClient extends BaseClient implements AccountClient {
   _GooglePlayClient(
     this.authorization, {
     required this.account,

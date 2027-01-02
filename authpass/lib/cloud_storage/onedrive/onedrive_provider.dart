@@ -82,7 +82,7 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient>
       _logger.warning('User cancelled authorization. (did not provide code)');
       return null;
     }
-    return await useNewSignIn(await OAuthClient.login(grant, code));
+    return await useNewSignIn(newClient(await OAuthClient.login(grant, code)));
   }
 
   @override

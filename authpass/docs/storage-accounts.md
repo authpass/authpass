@@ -1,6 +1,6 @@
 # Several accounts of the same storage
 
-AuthPass remembers one sign-in for each storage. Whoever has vaults on two WebDAV servers, or in two Dropbox accounts, can't use both ([#243](https://github.com/authpass/authpass/issues/243), [#287](https://github.com/authpass/authpass/issues/287)). This is the plan to change that: first for WebDAV, then for Google Drive, OneDrive and Dropbox. Steps 1 to 3 are built. So several WebDAV servers and several accounts of Google Drive work, while OneDrive and Dropbox still have one account.
+AuthPass remembers one sign-in for each storage. Whoever has vaults on two WebDAV servers, or in two Dropbox accounts, can't use both ([#243](https://github.com/authpass/authpass/issues/243), [#287](https://github.com/authpass/authpass/issues/287)). This is the plan to change that: first for WebDAV, then for Google Drive, Dropbox and OneDrive. Steps 1 to 4 are built. So several WebDAV servers and several accounts of Google Drive and Dropbox work, while OneDrive still has one account.
 
 ## What goes wrong without it
 
@@ -23,7 +23,7 @@ The first account keeps the id without an addition. So nobody has to sign in aga
 
 `CloudStorageBloc.providerById` makes the provider of a known type when a vault asks for it, always the same object for the same id. It needs no list for that, so vaults can open before the accounts are loaded.
 
-A storage which can have several accounts implements `CloudStorageWithAccounts`. WebDAV and Google Drive do so far. For any other, an id with an addition still is an `UnknownStorageProvider`.
+A storage which can have several accounts implements `CloudStorageWithAccounts`. WebDAV, Google Drive and Dropbox do so far. For any other, an id with an addition still is an `UnknownStorageProvider`.
 
 ## Where the sign-ins are kept
 
@@ -158,27 +158,29 @@ Somebody can also go back to an older version and sign in to another account the
 
 **Tests:** `several_google_test.dart`, both for the accounts and for the screens, have a made-up Google with two accounts. Not tested with real ones: two accounts in the browser, on an iPhone and on Android, and a sign-in of 2.0.0 after an update.
 
-### 4. and 5. OneDrive, Dropbox
+### 4. Dropbox
 
-A storage only has to answer three questions. Accounts, records, screens and rules are there.
+Built. Everything about a wrong account and about sign-ins of earlier versions is the same as for Google Drive, and is now in one place, `AccountSignIn`. A storage only has to answer three questions: who somebody signed in as (`accountOf`), whether that account has a file (`hasFileWith`), and how somebody can choose another account.
 
-| | Choose another account | Name of the account | Recognize the same account |
-| --- | --- | --- | --- |
-| **OneDrive** | `prompt=select_account` | Name of the owner from `/me/drive`, allowed with our permission | Id of the drive |
-| **Dropbox** | `force_reauthentication=true` | `/users/get_current_account` | `account_id`, which comes with the sign-in |
+**Who an account is.** AuthPass asks Dropbox right after each sign-in (`/users/get_current_account`) and stores the answer with the sign-in: the `account_id`, which never changes, and the email address for the screen. Older versions ignore both, so somebody can go back to one. The question needs the permission `account_info.read`. Dropbox [requires it for every app which signs in users](https://dropbox.tech/developers/customizing-scopes-in-oauth-flow), and AuthPass always asked for all permissions of its app. So nobody has to agree to anything new.
+
+**Choosing the account.** Dropbox takes the account the browser is signed in to, and has no page to choose another one. `force_reauthentication` signs the browser out of Dropbox first. That is a nuisance, so AuthPass only does it if there are several accounts, or right after somebody signed in with the wrong one.
+
+**If Dropbox doesn't answer.** Before somebody signs in again, AuthPass asks whose the sign-in from before is. It waits five seconds for that at most, also with Google Drive. Without an answer, the vaults have to tell.
+
+**Tests:** `several_dropbox_test.dart`, both for the accounts and for the screens, have a made-up Dropbox with two accounts. Not tested with real ones: two accounts, above all with `force_reauthentication`, about which people [reported errors](https://community.dropbox.com/en/discussion/831154/oauth-broken-missing-client-id-if-force-reauthentication-true) in the past, and a sign-in of 2.0.0 after an update.
+
+### 5. OneDrive
+
+`AccountSignIn` has everything but these answers:
+
+| Choose another account | Name of the account | Recognize the same account |
+| --- | --- | --- |
+| `prompt=select_account` | Name of the owner from `/me/drive`, allowed with our permission | Id of the drive |
 
 To sign in again, Microsoft can be told which account it is (`login_hint`).
 
-If AuthPass can't find out which account it is, for example because the connection is gone, it doesn't guess. The vaults stay with their account, the new sign-in isn't stored, and the user can try again.
-
-One case can't wait for that: a sign-in from before this change which has already expired. AuthPass never learned who it was. Then it signs in, and compares the vaults of the account: if it finds one of them by its id in the storage, it is the same account. Otherwise it asks the user. To make this rare, AuthPass stores the id of the account as soon as it has this version and a sign-in which works.
-
-**To find out:**
-
-- **OneDrive:** Microsoft only documents the name of the owner, no email address. Two accounts can have the same name, so they need something else to tell them apart, perhaps a name by the user.
-- **Dropbox:** whether our app has the permission `account_info.read`, which is only needed for the name. The package for OAuth drops `account_id`, so we have to read it ourselves. `force_reauthentication` signs the user out of Dropbox in the browser, and people reported errors with it in the past.
-
-**Order:** OneDrive first, which is common at work. Dropbox last, because of the open questions.
+**To find out:** Microsoft only documents the name of the owner, no email address. Two accounts can have the same name, so they need something else to tell them apart, perhaps a name by the user.
 
 ## What stays as it is
 
@@ -207,7 +209,7 @@ What the design didn't say:
 
 - **A refused sign-in** is only known until AuthPass is closed (`isSignInRefused`), as nothing stores it. Google Drive forgets a sign-in which was refused, so after the next start it says "Signed out".
 - **A sign-in which can't be read**, for example with a locked keyring, is among those which need a sign-in, and says so.
-- **Storages with one account** (OneDrive and Dropbox for now) are only there if somebody is signed in or has a vault from there. Otherwise they are below "Add an account".
+- **Storages with one account** (OneDrive for now) are only there if somebody is signed in or has a vault from there. Otherwise they are below "Add an account".
 - **Many accounts or vaults:** the list scrolls, and a row names two vaults and says how many others there are.
 - **Without vaults,** signing out only asks once, and the account is gone then. An account which is already signed out has no "Sign out".
 - **Unsaved changes of a vault which stays in the list:** it stays open after signing out without saving, so the changes are only lost once it is closed. Until then, somebody can sign in again and save.

@@ -3,30 +3,25 @@ import 'dart:convert';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
-import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_helper.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
-import 'package:authpass/cloud_storage/cloud_storage_ui.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_account.dart';
 import 'package:authpass/cloud_storage/google_drive/google_drive_android_provider.dart';
 import 'package:authpass/cloud_storage/storage_account.dart';
-import 'package:authpass/cloud_storage/storage_place.dart';
-import 'package:authpass/env/_base.dart';
-import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/ui/screens/open_vault_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
 import '../../util/google_drive_util.dart';
 import '../../util/kdbx4_upgrade_util.dart';
 import '../../util/memory_cloud_helper.dart';
 import '../../util/secure_storage_util.dart';
 import '../../util/setup_util.dart';
+import '../../util/storage_places_util.dart';
 import '../../util/test_util.dart';
 
 const _anna = StorageAccount(identity: '1', name: 'anna@example.com');
@@ -38,32 +33,6 @@ String _signInOf(StorageAccount account) => json.encode({
   'accountId': account.identity,
   'account': account.name,
 });
-
-/// Where somebody chooses a storage, and then a vault.
-class _Places extends StatelessWidget {
-  const _Places({required this.onChosen});
-
-  final ValueChanged<CloudStorageSelectorLoadResult?> onChosen;
-
-  @override
-  Widget build(BuildContext context) {
-    final loc = AppLocalizations.of(context);
-    return Scaffold(
-      body: Column(
-        children: [
-          for (final place in StoragePlace.of(context)) ...[
-            TextButton(
-              onPressed: () async => onChosen(
-                await place.choose(context, CloudStorageOpenConfig()),
-              ),
-              child: Text(place.name(loc)),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
 
 /// What the screens say about accounts of Google Drive, which is made-up.
 void main() {
@@ -113,32 +82,15 @@ void main() {
         files: (_) => [],
       );
     }
-    tester.view
-      ..physicalSize = const Size(1000, 2400)
-      ..devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          Provider<Env>.value(value: GoogleEnv()),
-          Provider<Analytics>.value(value: analytics),
-          Provider<KdbxBloc>.value(value: vaults),
-          Provider<AppDataBloc>.value(value: appData),
-          ValueListenableProvider<AppData>.value(value: appData.changes),
-          StreamProvider<CloudStorageBloc>(
-            create: (_) => clouds.accountsChanged.map((_) => clouds),
-            updateShouldNotify: (_, _) => true,
-            initialData: clouds,
-          ),
-        ],
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: screen,
-        ),
-      ),
+    await pumpWithStorages(
+      tester,
+      env: env,
+      analytics: analytics,
+      clouds: clouds,
+      vaults: vaults,
+      appData: appData,
+      screen: screen,
     );
-    await tester.pumpAndSettle();
   }
 
   group('on Android', () {
@@ -180,7 +132,7 @@ void main() {
         tester,
         accounts: [],
         isAndroid: true,
-        screen: _Places(
+        screen: StoragePlaces(
           onChosen: (result) =>
               opened = result?.fileSource as FileSourceCloudStorage?,
         ),

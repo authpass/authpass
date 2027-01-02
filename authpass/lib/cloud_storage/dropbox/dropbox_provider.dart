@@ -7,12 +7,15 @@ import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
+import 'package:authpass/cloud_storage/account_sign_in.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/dropbox/dropbox_models.dart';
 import 'package:authpass/cloud_storage/oauth_client.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/constants.dart';
+import 'package:http/http.dart' show Client, Response;
 import 'package:logging/logging.dart';
 import 'package:oauth2/oauth2.dart' as oauth2;
 import 'package:path/path.dart' as path;
@@ -28,12 +31,23 @@ const _METADATA_KEY_DROPBOX_DATA = 'dropbox.file_metadata';
 const _HEADER_DOWNLOAD_METADATA = 'Dropbox-API-Result';
 
 class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient>
-    with OAuthSignedIn {
-  DropboxProvider({required this.env, required super.helper});
+    with OAuthSignedIn, AccountSignIn<OAuthClient> {
+  DropboxProvider({
+    required this.env,
+    required super.helper,
+    this.id = _firstId,
+  });
 
-  @NonNls
+  static const _firstId = 'DropboxProvider'; // NON-NLS
+
   @override
-  final String id = 'DropboxProvider';
+  final String id;
+
+  @override
+  DropboxProvider providerOfAccount(
+    String id, {
+    CloudStorageHelperBase? helper,
+  }) => DropboxProvider(env: env, helper: helper ?? this.helper, id: id);
 
   static const _oauthEndpoint =
       'https://www.dropbox.com/oauth2/authorize'; // NON-NLS
@@ -45,42 +59,18 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient>
       'https://api.dropboxapi.com/2/files/list_folder'; // NON-NLS
   static const _dropboxApiUrlMetadata =
       'https://api.dropboxapi.com/2/files/get_metadata'; // NON-NLS
+  static const _dropboxApiUrlAccount =
+      'https://api.dropboxapi.com/2/users/get_current_account'; // NON-NLS
   static const _dropboxApiUrlDownload =
       'https://content.dropboxapi.com/2/files/download'; // NON-NLS
   static const _dropboxApiUrlUpload =
       'https://content.dropboxapi.com/2/files/upload'; // NON-NLS
 
-  Env env;
+  final Env env;
 
-  //  Future<oauth2.Client> _requireAuthenticatedClient() async {
-  //    return _client ??= await _loadStoredCredentials().then((client) async {
-  //      if (client == null) {
-  //        throw LoadFileException('Unable to load dropbox credentials.');
-  //      }
-  //      return client;
-  //    });
-  //  }
-  //
-  //  Future<oauth2.Client> _loadStoredCredentials() async {
-  //    final credentialsJson = await loadCredentials();
-  //    _logger.finer('Tried to load auth. ${credentialsJson == null ? 'not found' : 'found'}');
-  //    if (credentialsJson == null) {
-  //      return null;
-  //    }
-  //    final credentials = oauth2.Credentials.fromJson(credentialsJson);
-  //    return oauth2.Client(
-  //      credentials,
-  //      identifier: env.secrets.dropboxKey,
-  //      secret: env.secrets.dropboxSecret,
-  //      onCredentialsRefreshed: _onCredentialsRefreshed,
-  //    );
-  //  }
-  //
-  //  @override
-  //  Future<bool> loadSavedAuth() async {
-  //    _client = await _loadStoredCredentials();
-  //    return isAuthenticated;
-  //  }
+  /// Whether somebody just signed in to another account than they had to. The
+  /// browser stays signed in there, and would take that one again.
+  bool _wasOtherAccount = false;
 
   @override
   OAuthClient createClient(
@@ -97,7 +87,9 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient>
   Future<OAuthClient?> clientFromAuthenticationFlow<
     TF extends UserAuthenticationPromptResult,
     UF extends UserAuthenticationPromptData<TF>
-  >(prompt) async {
+  >(PromptUserForCode<TF, UF> prompt) async {
+    final known = await knownAccount();
+    final signOuts = this.signOuts;
     final grant = oauth2.AuthorizationCodeGrant(
       env.secrets!.dropboxKey!,
       Uri.parse(_oauthEndpoint),
@@ -112,6 +104,11 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient>
     final params = <String, String>{
       ...authUrl.queryParameters,
       'token_access_type': 'offline',
+      // Otherwise Dropbox takes the account the browser is signed in to. But it
+      // signs out of that one, so not if there is just one account.
+      if (isOneOfSeveral || _wasOtherAccount) ...{
+        'force_reauthentication': 'true',
+      },
     }; //..remove('redirect_uri');
     final url = authUrl.replace(queryParameters: params);
     final code = await oAuthTokenPrompt(
@@ -122,8 +119,99 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient>
       _logger.warning('User cancelled authorization. (did not provide code)');
       return null;
     }
-    return await useNewSignIn(await OAuthClient.login(grant, code));
+    final client = newClient(await OAuthClient.login(grant, code));
+    var isUsed = false;
+    try {
+      final isSame = await isForThisAccount(prompt, client, known: known);
+      _wasOtherAccount = !isSame;
+      // Somebody can have removed the account in the meantime.
+      isUsed = isSame && signOuts == this.signOuts;
+    } finally {
+      if (!isUsed) {
+        client.close();
+      }
+    }
+    return isUsed ? await useNewSignIn(client) : null;
   }
+
+  @override
+  Future<Response> signedIn(
+    Future<Response> Function(Client client) request,
+  ) async {
+    final response = await super.signedIn(request);
+    if (response.statusCode ~/ 100 == 2) {
+      learnAccountSoon();
+    }
+    return response;
+  }
+
+  /// Needs the permission `account_info.read`, which every app has that signs in
+  /// users. Dropbox promises that the `account_id` never changes.
+  @NonNls
+  @override
+  Future<StorageAccount> accountOf(Client client) async {
+    final response = await _ask(client, _dropboxApiUrlAccount, null);
+    if (isServerErrorStatus(response.statusCode)) {
+      throw StorageServerException(response.statusCode);
+    }
+    if (response.statusCode ~/ 100 == 2) {
+      if (json.decode(response.body) case {
+        'account_id': final String identity,
+        'email': final String name,
+      }) {
+        return StorageAccount(identity: identity, name: name);
+      }
+    }
+    throw LoadFileException(
+      'Dropbox did not say whose account it is (${response.statusCode}).',
+    );
+  }
+
+  @override
+  Future<bool> hasFileWith(
+    Client client,
+    Map<String, String?> fileInfo,
+  ) async {
+    final response = await _ask(client, _dropboxApiUrlMetadata, {
+      _apiArgPath: CloudStorageEntity.fromSimpleFileInfo(fileInfo).id,
+    });
+    if (isServerErrorStatus(response.statusCode)) {
+      throw StorageServerException(response.statusCode);
+    }
+    return switch (response.statusCode) {
+      HttpStatus.ok => true,
+      // What Dropbox answers if there is no such file.
+      HttpStatus.conflict => false,
+      final status => throw LoadFileException(
+        'Unable to look for a file on Dropbox. ' // NON-NLS
+        'Unexpected error code $status',
+      ),
+    };
+  }
+
+  /// Like [_post], outside of [signedIn]: the [client] can be one which isn't in
+  /// use yet.
+  static Future<Response> _ask(
+    Client client,
+    String url,
+    Object? argument,
+  ) async {
+    try {
+      return await _post(client, url, argument);
+    } on oauth2.AuthorizationException {
+      // Has the text of the server.
+      throw LoadFileException('Dropbox refused the sign-in.'); // NON-NLS
+    }
+  }
+
+  static Future<Response> _post(Client client, String url, Object? argument) =>
+      client.post(
+        Uri.parse(url),
+        headers: {
+          HttpHeaders.contentTypeHeader: ContentType.json.toString(),
+        },
+        body: json.encode(argument),
+      );
 
   @override
   bool get supportSearch => true;
@@ -278,13 +366,9 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient>
   Future<String?> loadVersion(Map<String, String?> fileInfo) async {
     final entity = CloudStorageEntity.fromSimpleFileInfo(fileInfo);
     final response = await signedIn(
-      (client) => client.post(
-        Uri.parse(_dropboxApiUrlMetadata),
-        headers: {
-          HttpHeaders.contentTypeHeader: ContentType.json.toString(),
-        },
-        body: json.encode(<String, String>{_apiArgPath: entity.id}),
-      ),
+      (client) => _post(client, _dropboxApiUrlMetadata, {
+        _apiArgPath: entity.id,
+      }),
     );
     if (isServerErrorStatus(response.statusCode)) {
       throw StorageServerException(response.statusCode);
