@@ -2703,12 +2703,12 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String storageMovedNoCopy(String server, String name) {
-    return '$server has a new address. To keep using “$name”, open it from the list of files on the server.';
+    return 'AuthPass only knows where “$name” was at an earlier address of $server. To keep using it, open it from the list of files there.';
   }
 
   @override
   String storageMovedNotSaved(String server, String saveAs) {
-    return '$server has a new address, and AuthPass didn’t find this vault there. Nothing was overwritten. To keep your changes, save them to another file with “$saveAs”.';
+    return 'AuthPass didn’t find this vault at the current address of $server. Nothing was overwritten. To keep your changes, save them to another file with “$saveAs”.';
   }
 
   @override
@@ -4508,12 +4508,12 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String offlineMoved(String storage) {
-    return '$storage has a new address, and AuthPass didn’t find this vault there.';
+    return 'AuthPass didn’t find this vault at the current address of $storage, at least not with the same master password.';
   }
 
   @override
   String get offlineMovedSaving =>
-      'To save changes, open the vault from its new place.';
+      'To save changes, open the vault from the list of files there.';
 
   @override
   String offlineSignedOut(String storage) {

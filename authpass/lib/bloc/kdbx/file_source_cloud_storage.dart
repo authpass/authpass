@@ -70,6 +70,9 @@ class _Place {
 
   /// See [FileSourceCloudStorage.hasNewPlace].
   bool isNew = false;
+
+  /// See [FileSourceCloudStorage.hasEarlierCopy].
+  bool hasEarlierCopy = false;
 }
 
 class FileSourceCloudStorage extends FileSource {
@@ -121,6 +124,11 @@ class FileSourceCloudStorage extends FileSource {
   /// The list of recent vaults has the place of this source now.
   void placeStored() => _place.isNew = false;
 
+  /// Whether the copy for reading offline is still the one from before
+  /// [moveTo]. Its version belongs to the earlier place and can mean something
+  /// else at the new one, so the two must never be stored together.
+  bool get hasEarlierCopy => _place.hasEarlierCopy;
+
   /// Where the vault should be now, if its server has another address and nobody
   /// looked there. Null if there is nothing to look for. Throws a
   /// [StorageMovedException] if nobody can know the place.
@@ -153,7 +161,8 @@ class FileSourceCloudStorage extends FileSource {
   /// This is the vault which is now at [place].
   void moveTo(Map<String, String?> place) => _place
     ..fileInfo = place
-    ..isNew = true;
+    ..isNew = true
+    ..hasEarlierCopy = true;
 
   /// Whether only a newer version of AuthPass can open this vault.
   bool get isStorageUnknown => provider is UnknownStorageProvider;
@@ -309,7 +318,9 @@ class FileSourceCloudStorage extends FileSource {
         () => provider.loadFile(fileInfo),
       );
       yield freshContent;
-      unawaited(_writeCache(freshContent));
+      if (!hasNewPlace) {
+        unawaited(_writeCache(freshContent));
+      }
     } on StorageUnreachableException catch (e) {
       _logger.info('Unable to load ${toString()}. ${e.details}');
       rethrow;
@@ -404,6 +415,7 @@ class FileSourceCloudStorage extends FileSource {
 
   Future<void> _writeCache(FileContent freshContent) async {
     assert(freshContent.source == FileContentSource.origin);
+    final place = fileInfo;
     Directory? staging;
     try {
       final directory = await _getCacheDir();
@@ -425,6 +437,9 @@ class FileSourceCloudStorage extends FileSource {
       }
       // The cache must never fall back to writing the live record in place.
       final saved = await staged.rename(file.path);
+      if (identical(place, fileInfo)) {
+        _place.hasEarlierCopy = false;
+      }
       await removeAbandonedStaging(
         saved,
         directoryPrefix: _stagingPrefix,
@@ -448,10 +463,21 @@ class FileSourceCloudStorage extends FileSource {
     }
   }
 
+  /// Not while the vault [hasNewPlace]: then the copy can have something which
+  /// is missing there, and nobody would find it after a start.
   @override
   void keepCopy(FileContent loaded) {
+    if (hasNewPlace) {
+      return;
+    }
     super.keepCopy(loaded);
     unawaited(_writeCache(loaded));
+  }
+
+  /// Like [keepCopy] for a vault which [hasNewPlace], once everything is there.
+  Future<void> keepCopyOfNewPlace(FileContent loaded) async {
+    super.keepCopy(loaded);
+    await _writeCache(loaded);
   }
 
   @override

@@ -115,8 +115,9 @@ How it is built:
 - Each change of the address is a `StorageMove` with a random id and the address before. They are stored with the sign-in, so that both change in one write, and with what to show, which stays after signing out.
 - A vault has the id of the last move it followed (`CloudStorageEntity.move`). If the account has a newer one, the provider throws a `FileMovedException` for every request about that file. So no way of loading or saving can forget about it.
 - `findMovedFile` says where the file should be. `KdbxBloc` looks there, compares and goes on: right after the change for open vaults (`followMovedVaults`), otherwise when opening, and at the latest before saving.
-- The new place is only stored once the vault there has everything. If the one on the new server is older, somebody has to save first. Until then, a restart does the same again.
-- An account remembers five moves. Whoever opens a vault even later opens it from the list of files.
+- The new place is only stored once the vault there has everything. If the one on the new server is older, somebody has to save first. Until then, a restart does the same again, and nothing replaces the copy for reading offline. That copy comes first, as its version must never be taken for one of the new server.
+- A file which is stored with another host is treated the same way, even if the address never changed: a server can call itself something else, or the record is from a time when somebody switched between two servers. AuthPass looks at the same path of the server it knows.
+- An account remembers five moves, about 120 bytes each. Those of the first account are in the shared record, too. If that gets too large for Windows, the address stays as it was, and AuthPass says so. Whoever opens a vault even later opens it from the list of files.
 - A server can't get the address of another account which is already there.
 
 A browser can ask to be paired again with a vault whose server moved, as the address is part of how it recognizes the vault. AutoFill on Android can't change an address. Somebody who goes back to an older version and signs in there loses the moves, and has to open the vaults from the list of files.
@@ -157,8 +158,19 @@ One case can't wait for that: a sign-in from before this change which has alread
 - **AuthPass Cloud** has one account. Mail, attachments and sharing depend on it, and `CloudOtherAccountScreen` already explains a vault of another account.
 - **Google Drive on the web**, and on a Mac without a client of its own, uses the Google Sign-In plugin, which only knows one account.
 
-## To decide
+## Decided
 
-1. **Open two copies of the same vault at once?** Suggestion: no, only a better message. AuthPass recognizes an open vault by its id, and two copies have the same one.
-2. **Own names for servers**, such as "Work"? Suggestion: not at first, the host is enough. OneDrive may need them later.
-3. **A page for all storages in the settings?** Suggestion: not at first. Signing out stays in the list of files of each storage, as today. It makes more sense after step 3.
+1. **Two copies of the same vault are never open at once.** AuthPass recognizes an open vault by its id, and two copies have the same one. The message about it names the servers.
+2. **Own names for servers**, such as "Work": not now, the host is enough. They may be useful later, for example for OneDrive, so nothing should rule them out.
+3. **A page for all storages in the settings:** yes, "Storage accounts". It is the next step after changing an address, and comes before Google Drive. See below.
+
+### The page "Storage accounts"
+
+Not built yet. It is a `SettingsPage` after "Vaults", and its line in the overview says how many accounts need a sign-in.
+
+- **The list** starts with the accounts which need a sign-in, each with the reason and a button. Then those which are signed in, and at last "Add an account". Each row names its vaults.
+- **It only says what AuthPass knows.** Nobody knows whether a sign-in still works without asking the server, and this page doesn't ask just for that.
+- **An account** has its vaults, "Open another vault", the user name, the address (only WebDAV can change it) and "Sign out".
+- **Signing out asks what happens to the vaults.** They stay in the list unless somebody chooses otherwise: the copies on this device still open, and saving needs a sign-in. Removing them closes those which are open and deletes their copies here. Nothing is deleted on the server.
+- **Unsaved changes** are saved before signing out. If that fails because the server can't be reached, somebody can sign out without saving, and the page says what gets lost. Nothing is lost without that choice, and a failed save leaves everything as it was.
+- **AuthPass Cloud** keeps its own page, and this one links to it.

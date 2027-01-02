@@ -26,6 +26,10 @@ class MemoryDav {
   final String user;
   String password;
 
+  /// Whether it has the new `ETag` in its answer to a save. Not every server
+  /// does.
+  bool tellsVersionOfSave = true;
+
   /// By their path.
   final files = <String, Uint8List>{};
   final _revisions = <String, int>{};
@@ -84,7 +88,11 @@ class MemoryDav {
       return http.Response(
         '',
         HttpStatus.created,
-        headers: {'etag': _etag(path)},
+        headers: {
+          if (tellsVersionOfSave) ...{
+            'etag': _etag(path),
+          },
+        },
       );
     }
     final file = files[path];

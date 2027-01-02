@@ -107,6 +107,11 @@ void main() {
   late MemoryDav after;
   late MemoryDav other;
 
+  void Function(Uri uri)? onRequest;
+
+  /// Runs before something is saved.
+  void Function()? onSave;
+
   /// Holds back saving until it completes.
   Completer<void>? saveGate;
 
@@ -137,6 +142,7 @@ void main() {
     after = MemoryDav(folder: '/files/somebody/');
     other = MemoryDav();
     saveGate = null;
+    onSave = null;
   });
 
   /// Everything in [body] reaches the servers by their names.
@@ -154,7 +160,9 @@ void main() {
           'other.example': other,
         },
         before: (request) async {
+          onRequest?.call(request.url);
           if (request.method == 'PUT') {
+            onSave?.call();
             await saveGate?.future;
           }
         },
@@ -397,6 +405,46 @@ void main() {
       expect(await titlesAfter(), {'One', 'Only here'});
       expect(storedPlace(), isNot(place));
     });
+
+    for (final isSaving in [false, true]) {
+      testMoved('can change before somebody saves what it does not have'
+          '${isSaving ? ', also if saving fails' : ''}', () async {
+        final (_, file) = await openFirst();
+        _addEntry(file, 'Only here');
+        await vaults.saveFile(file);
+        putAfter(vault);
+        await move(_after, after);
+        await vaults.followMovedVaults(provider());
+        putAfter(await _changed(vault, 'Elsewhere'));
+        final source = vaults.openedFiles.values.single.fileSource;
+        if (isSaving) {
+          final newer = await _changed(vault, 'Elsewhere');
+          var saves = 0;
+          onSave = () {
+            // Somebody is faster, and then the connection is lost.
+            if (++saves > 1) {
+              throw http.ClientException('Connection reset by peer');
+            }
+            putAfter(newer);
+          };
+          await expectLater(vaults.saveFile(file), throwsA(anything));
+          expect(saves, 2);
+          onSave = null;
+        } else {
+          expect(await vaults.loadChange(source), LoadedChange.merged);
+        }
+        await pumpEventQueue();
+        expect(_titles(file), {'One', 'Only here', 'Elsewhere'});
+
+        // AuthPass is closed before somebody saves it.
+        await start();
+        final again = await open(recent());
+        expect(_titles(again), {'One', 'Only here', 'Elsewhere'});
+        expect(again.hasChangesToSave, isTrue);
+        await vaults.saveFile(again);
+        expect(await titlesAfter(), {'One', 'Only here', 'Elsewhere'});
+      });
+    }
 
     testMoved('is merged with changes which are not saved yet', () async {
       final (source, file) = await openFirst();
@@ -673,6 +721,49 @@ void main() {
       );
       expect(other.requests, isEmpty);
       expect(other.refused, 0);
+    });
+
+    testMoved('also if it changes during a save', () async {
+      putBefore(await _vault('One'));
+      before.tellsVersionOfSave = false;
+      after.password = 'another';
+      final (_, file) = await openFirst();
+      final gate = saveGate = Completer<void>();
+      _addEntry(file, 'New');
+      final save = vaults.saveFile(file);
+      await pumpEventQueue();
+      await move(_after, after);
+      gate.complete();
+      await save;
+      expect(before.refused, 0);
+      expect(before.requests.last, 'HEAD ${Uri.encodeFull(_pathBefore)}');
+    });
+
+    testMoved('with the address which somebody entered', () async {
+      putBefore(await _vault('One'));
+      await openFirst();
+      for (final host in ['before.example:8080', 'www.before.example']) {
+        await start();
+        final asked = <Uri>[];
+        onRequest = asked.add;
+        final source = FileSourceCloudStorage(
+          provider: provider(),
+          fileInfo: {
+            'id': 'http://$host${Uri.encodeFull(_pathBefore)}',
+            'name': 'vault.kdbx',
+          },
+          uuid: 'vault',
+        );
+        expect(_titles(await open(source)), {'One'});
+        expect(reason(source), isNull);
+        expect(asked, isNotEmpty);
+        for (final uri in asked) {
+          expect(uri.origin, 'https://before.example');
+        }
+        onRequest = null;
+      }
+      // The list has the right place by now.
+      expect(storedPlace()['id'], Uri.encodeFull(_pathBefore));
     });
 
     testMoved('whatever the server calls itself', () async {

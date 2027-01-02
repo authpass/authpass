@@ -4448,13 +4448,13 @@ abstract class AppLocalizations {
   /// Somebody wants to open a vault from the list of recent vaults. Its server has another address since, see storageChangeAddress, and there is no copy on this device to compare with.
   ///
   /// In en, this message translates to:
-  /// **'{server} has a new address. To keep using “{name}”, open it from the list of files on the server.'**
+  /// **'AuthPass only knows where “{name}” was at an earlier address of {server}. To keep using it, open it from the list of files there.'**
   String storageMovedNoCopy(String server, String name);
 
   /// A vault can't be saved, because its server has another address, see storageChangeAddress, and the vault is missing there or another one has its place.
   ///
   /// In en, this message translates to:
-  /// **'{server} has a new address, and AuthPass didn’t find this vault there. Nothing was overwritten. To keep your changes, save them to another file with “{saveAs}”.'**
+  /// **'AuthPass didn’t find this vault at the current address of {server}. Nothing was overwritten. To keep your changes, save them to another file with “{saveAs}”.'**
   String storageMovedNotSaved(String server, String saveAs);
 
   ///
@@ -7080,13 +7080,13 @@ abstract class AppLocalizations {
   /// Above the list of logins instead of offlineNotLoaded, after somebody changed the address of a server with storageChangeAddress. The vault is missing there, or another one has its place. offlineCopyToday or similar follows in the same paragraph.
   ///
   /// In en, this message translates to:
-  /// **'{storage} has a new address, and AuthPass didn’t find this vault there.'**
+  /// **'AuthPass didn’t find this vault at the current address of {storage}, at least not with the same master password.'**
   String offlineMoved(String storage);
 
   /// Last sentence of the paragraph which starts with offlineMoved. The button below it is offlineRetry.
   ///
   /// In en, this message translates to:
-  /// **'To save changes, open the vault from its new place.'**
+  /// **'To save changes, open the vault from the list of files there.'**
   String get offlineMovedSaving;
 
   /// Above the list of logins instead of offlineNotLoaded, if somebody signed out of the cloud storage, or the sign-in ended. offlineCopyToday or similar follows in the same paragraph.

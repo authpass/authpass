@@ -225,7 +225,7 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
     await _expectSuccessResponse(response);
     final etag =
         response.headers[HttpHeaders.etagHeader] ??
-        await _refetchEtagFromHead(uri);
+        await _refetchEtagFromHead(client, uri);
     final newMetadata = WebDavFileMetadata(etag: etag);
     _logger.finer(
       'Successfully created entity. new metadata: ${newMetadata.toJson()}',
@@ -241,8 +241,9 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
     );
   }
 
-  Future<String?> _refetchEtagFromHead(Uri uri) async {
-    final client = await requireAuthenticatedClient();
+  /// With the [client] which just saved. Another one can have the password for
+  /// another address by now.
+  Future<String?> _refetchEtagFromHead(WebDavClient client, Uri uri) async {
     _logger.info('No etag on PUT, fetch HEAD.');
     final headResponse = await client.send(Request(METHOD_HEAD, uri));
     await _expectSuccessResponse(headResponse);
@@ -285,8 +286,8 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
     return json.encode([uri.toString(), client.credentials.username]);
   }
 
-  /// Throws if the [entity] is not on the server of the [client]. So its
-  /// password never goes to another one.
+  /// Throws a [FileMovedException] if the [entity] is not on the server of the
+  /// [client]. So its password never goes to another one.
   Uri _uriForEntity(WebDavClient client, CloudStorageEntity? entity) {
     final base = Uri.parse(client.credentials.baseUrl);
     if (entity == null) {
@@ -301,7 +302,7 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
           : entity.id,
     );
     if (uri.host != base.host) {
-      throw LoadFileException('The file is on another server.');
+      throw FileMovedException();
     }
     if (uri.scheme == base.scheme && uri.port == base.port) {
       return uri;
@@ -336,20 +337,20 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
     }
     final client = await requireAuthenticatedClient();
     final file = CloudStorageEntity.fromSimpleFileInfo(fileInfo);
+    final now = Uri.parse(client.credentials.baseUrl);
     final move = _pendingMove(client, file.move);
-    if (move == null) {
+    // Without a move, the server can call itself something else, or the file is
+    // from a time when AuthPass only knew one server.
+    if (move == null && now.resolve(file.id).host == now.host) {
       return null;
     }
-    final before = Uri.parse(move.from);
-    final place = before.resolve(file.id);
+    final before = move == null ? now : Uri.parse(move.from);
     final folder = _names(before);
-    final names = _names(place);
-    if (place.host != before.host ||
-        names.length <= folder.length ||
+    final names = _names(before.resolve(file.id));
+    if (names.length <= folder.length ||
         !listEquals(names.sublist(0, folder.length), folder)) {
       throw FileMovedException();
     }
-    final now = Uri.parse(client.credentials.baseUrl);
     return _toCloudStorageEntity(
       client,
       // Only the path, which fits whatever the server calls itself.
@@ -586,7 +587,7 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
     await _expectSuccessResponse(response);
     final etag =
         response.headers[HttpHeaders.etagHeader] ??
-        await _refetchEtagFromHead(uri);
+        await _refetchEtagFromHead(client, uri);
     final newMetadata = WebDavFileMetadata(etag: etag);
     _logger.finer(
       'Successfully saved entity. new metadata: ${newMetadata.toJson()}',

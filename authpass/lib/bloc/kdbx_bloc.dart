@@ -3124,6 +3124,10 @@ class KdbxBloc {
     }
     final file = opened.kdbxFile;
     final KdbxFile stored;
+    // A save can be changing the master password.
+    while (file.saveLock.locked) {
+      await file.saveLock.synchronized(() {});
+    }
     try {
       stored = await _readStored(file, origin.content);
     } on NotEnoughMemoryException {
@@ -3224,12 +3228,16 @@ class KdbxBloc {
       return;
     }
     if (identical(opened._acceptedOrigin, stored)) {
-      source.keepCopy(stored);
+      await source.keepCopyOfNewPlace(stored);
     }
     await _storePlace(source);
   }
 
   Future<void> _storePlace(FileSourceCloudStorage source) async {
+    if (source.hasEarlierCopy) {
+      // It is found again after the next start.
+      return;
+    }
     try {
       await appDataBloc.storePlace(source);
       source.placeStored();
