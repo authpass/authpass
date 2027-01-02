@@ -3501,6 +3501,14 @@ class AppLocalizationsIt extends AppLocalizations {
   String get cloudStorageAuthCodeLabel => 'Codice Di Autenticazione';
 
   @override
+  String get cloudStorageSignInNotStoredTitle => 'Sign-in not saved';
+
+  @override
+  String cloudStorageSignInNotStoredBody(Object cloudStorageName) {
+    return 'You’re signed in to $cloudStorageName, but AuthPass couldn’t save that on this device. After you close AuthPass, you’ll have to sign in again.';
+  }
+
+  @override
   String get cloudStorageAuthErrorTitle => 'Errore durante l\'autenticazione';
 
   @override

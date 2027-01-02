@@ -1,6 +1,9 @@
 import 'dart:io' show HttpStatus;
 
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/utils/constants.dart';
+import 'package:flutter/foundation.dart' show protected;
 import 'package:http/http.dart' show Client, Response;
 import 'package:logging/logging.dart';
 import 'package:oauth2/oauth2.dart' as oauth2;
@@ -79,7 +82,102 @@ class OAuthClient extends oauth2.Client {
   );
 }
 
+/// A storage whose sign-in is the refresh token of OAuth.
+///
+/// Only that is stored. The access token only lasts for a few hours and can be
+/// larger than 1 KB, while Windows allows 2560 bytes for the sign-ins of all
+/// storages together. So the first request after a start gets a new one.
 mixin OAuthSignedIn on CloudStorageProviderClientBase<OAuthClient> {
+  /// Creates a client which calls [onCredentialsRefreshed] after each renewal.
+  @protected
+  OAuthClient createClient(
+    oauth2.Credentials credentials,
+    oauth2.CredentialsRefreshedCallback onCredentialsRefreshed,
+  );
+
+  @override
+  OAuthClient clientWithStoredCredentials(String stored) =>
+      _clientFor(oauth2.Credentials.fromJson(stored), stored: stored);
+
+  /// Uses the [credentials] of a new sign-in and stores them. Throws
+  /// [SignInNotStoredException] if only the latter failed. Returns null if
+  /// somebody signed out in the meantime.
+  @protected
+  Future<OAuthClient?> useNewSignIn(oauth2.Credentials credentials) async {
+    // Not as stored, so that its first renewal is, even if this fails.
+    final client = _clientFor(credentials);
+    // First, so that the sign-in from before can no longer replace this one.
+    useClient(client);
+    var stored = true;
+    try {
+      await storeCredentials(_toStored(credentials));
+    } catch (e) {
+      // For example a locked keyring. Without the message, which could have a
+      // part of the credentials.
+      _logger.severe('Unable to store the sign-in (${e.runtimeType}).');
+      stored = false;
+    }
+    if (!identical(client, signInMarker)) {
+      return null;
+    }
+    if (!stored) {
+      throw SignInNotStoredException();
+    }
+    return client;
+  }
+
+  /// [stored] is what the encrypted storage has for [credentials].
+  OAuthClient _clientFor(oauth2.Credentials credentials, {String? stored}) {
+    var last = stored;
+    late final OAuthClient client;
+    return client = createClient(credentials, (renewed) async {
+      _logger.fine('Received new credentials for $displayName.');
+      final before = last;
+      final value = _toStored(renewed);
+      // Another client means that somebody signed out or in again.
+      if (value == before || !identical(client, signInMarker)) {
+        return;
+      }
+      last = value;
+      try {
+        // The request doesn't wait for this, as it works without.
+        if (AndroidPopupSession.isAutofill &&
+            !await _isStillStored(client, before)) {
+          return;
+        }
+        await storeCredentials(value);
+      } catch (e) {
+        _logger.severe(
+          'Unable to store the renewed sign-in (${e.runtimeType}).',
+        );
+        // Tries again after the next renewal.
+        last = before;
+      }
+    });
+  }
+
+  /// AutoFill runs next to the app, which can have signed out, or stored another
+  /// sign-in. It must not undo that. Otherwise it has to store a renewal, too:
+  /// the refresh token of OneDrive only lasts for 90 days, and somebody may
+  /// never open the app.
+  Future<bool> _isStillStored(OAuthClient client, String? before) async =>
+      before != null &&
+      await loadCredentials() == before &&
+      identical(client, signInMarker);
+
+  /// Has the format of earlier versions, which renew the expired access token.
+  static String _toStored(oauth2.Credentials credentials) =>
+      credentials.canRefresh
+      ? oauth2.Credentials(
+          CharConstants.empty,
+          refreshToken: credentials.refreshToken,
+          tokenEndpoint: credentials.tokenEndpoint,
+          scopes: credentials.scopes,
+          expiration: DateTime.fromMillisecondsSinceEpoch(0),
+        ).toJson()
+      // Without a refresh token, the access token is all there is.
+      : credentials.toJson();
+
   /// What OAuth calls it if only a new sign-in helps.
   @NonNls
   static const _signInErrors = {
