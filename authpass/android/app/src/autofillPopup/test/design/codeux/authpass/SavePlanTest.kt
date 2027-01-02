@@ -1025,6 +1025,8 @@ class SavePlanTest : PopupWindow() {
         assertTrue(split.valid(password, next))
         assertNull(split.earlier(password, both))
         assertFalse(split.valid(password.copy(site = null), next))
+        // AutoFill rule: embedded-forms. The same form inside of another page.
+        assertFalse(split.valid(password.copy(page = WebDomain("https", "www.example.com")), next))
         val code = app.popupPlan(webForm(input("text", "one-time-code")))!!
         assertEquals(false, code.arguments(1)["usernameOnly"])
         assertNull(split.begin(code, both, true))

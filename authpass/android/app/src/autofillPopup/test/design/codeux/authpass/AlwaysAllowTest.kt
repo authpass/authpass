@@ -520,7 +520,8 @@ class AlwaysAllowTest : PopupWindow() {
         app.shownRows.add(plan, menu.logins, SystemClock.elapsedRealtime())
         val activity = tap(menu.tokens.first(), website).get()
         assertAsks(activity)
-        assertTrue(shows(activity, "https://$SITE\nin page"))
+        assertTrue(shows(activity, "https://$SITE"))
+        assertTrue(shows(activity, "in page"))
     }
 
     @Test

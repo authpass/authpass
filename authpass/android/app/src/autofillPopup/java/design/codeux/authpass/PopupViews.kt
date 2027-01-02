@@ -79,8 +79,11 @@ internal fun LinearLayout.plain(label: String, action: () -> Unit) =
         this@plain.addView(this)
     }
 
-/** [name] is on a line of its own, so that it can't look like a part of [value]. */
-internal fun LinearLayout.detail(icon: Int, title: String, value: String, name: String? = null) {
+/** [name] and [note] are on lines of their own, so that they can't look like a part
+ * of [value]. */
+internal fun LinearLayout.detail(
+    icon: Int, title: String, value: String, name: String? = null, note: String? = null,
+) {
     addView(LinearLayout(context).apply {
         gravity = Gravity.CENTER_VERTICAL
         setPadding(0, context.dp(6), 0, context.dp(8))
@@ -94,6 +97,7 @@ internal fun LinearLayout.detail(icon: Int, title: String, value: String, name: 
                 ellipsize = TextUtils.TruncateAt.END
             })
             addView(context.caption(value, 15f).apply { textDirection = View.TEXT_DIRECTION_LTR })
+            if (note != null) addView(context.caption(note, 15f))
         })
     })
 }
@@ -104,8 +108,8 @@ internal fun LinearLayout.recipient(menu: Menu) {
     detail(R.drawable.popup_app, menu.data["requester"] as String, app, name)
     if (menu.plan.site != null) {
         // The browser shows the address of the page, so name both.
-        detail(R.drawable.popup_web, menu.data["claim"] as String,
-            listOfNotNull(menu.data["target"] as String, menu.data["embedded"] as? String).joinToString("\n"))
+        detail(R.drawable.popup_web, menu.data["claim"] as String, menu.data["target"] as String,
+            note = menu.data["embedded"] as? String)
     }
 }
 
