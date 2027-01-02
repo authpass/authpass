@@ -1825,7 +1825,7 @@ class AppLocalizationsFi extends AppLocalizations {
   String get autofillSearch => 'Search AuthPass';
 
   @override
-  String get autofillSearchHint => 'Title or username';
+  String get autofillSearchHint => 'Title, username or website';
 
   @override
   String get autofillSearchEmpty => 'No matching logins';

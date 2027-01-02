@@ -785,7 +785,9 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
           final locale = Localizations.localeOf(context);
           final localizations = AppLocalizations.of(context);
           _languageTag = locale.toLanguageTag();
-          _popup?.localizations = localizations;
+          _popup
+            ?..localizations = localizations
+            ..searchFields = _appData?.searchFields;
           final Widget ret = OldMaterialBridge(
             child: MultiProvider(
               providers: [

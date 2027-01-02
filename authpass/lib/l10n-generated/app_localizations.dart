@@ -3082,7 +3082,7 @@ abstract class AppLocalizations {
   /// Placeholder for searching unlocked vaults during Android autofill.
   ///
   /// In en, this message translates to:
-  /// **'Title or username'**
+  /// **'Title, username or website'**
   String get autofillSearchHint;
 
   /// No eligible entries match the Android autofill search.

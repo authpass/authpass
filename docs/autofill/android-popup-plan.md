@@ -558,13 +558,13 @@ Use the same debug flag. A supported login with a live session now gets
 Only that action opens the [protected search window](../../authpass/android/app/src/autofillPopup/java/design/codeux/authpass/PopupSearch.kt).
 Search leaves the receiving app and, for browsers, the HTTPS origin visible.
 
-The existing launcher isolate searches eligible open files by unprotected
-title or username. A blank query lists nothing. Results use the same safe
-title and masked username rules as previews. This excludes entries without
-a usable title. The window shows at most ten distinct choices and up to
-three sanitized destinations per entry. It asks for a narrower query when
-results are indistinguishable or exceed the limit. The system dropdown
-never receives the query or manual result labels.
+The existing launcher isolate searches eligible open files like the list of
+the app, with the same setting for where to look. A blank query lists nothing.
+Results show whole titles and usernames, see
+[names-in-suggestions](rules.md#names-in-suggestions). The window shows at most
+ten choices and up to three sanitized destinations per entry. Results which look
+the same get a number. It asks for a narrower query if there are more. The
+system dropdown never receives the query or manual result labels.
 
 Every manual choice needs **Share once**, even in Chrome. The confirmation
 shows the selected entry's saved destination separately from the recipient.

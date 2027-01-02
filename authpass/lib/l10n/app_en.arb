@@ -1841,7 +1841,7 @@
   "@autofillSearch": {
     "description": "Android autofill menu action and title of the private search window for open vaults."
   },
-  "autofillSearchHint": "Title or username",
+  "autofillSearchHint": "Title, username or website",
   "@autofillSearchHint": {
     "description": "Placeholder for searching unlocked vaults during Android autofill."
   },
