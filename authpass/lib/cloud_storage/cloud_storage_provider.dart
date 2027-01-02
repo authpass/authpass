@@ -463,6 +463,11 @@ abstract class CloudStorageProviderClientBase<CLIENT>
   /// Counts [logout].
   int _signOuts = 0;
 
+  /// Changes with each [logout]. Somebody can sign out or remove the account
+  /// while a sign-in still waits for its answer, which must not count then.
+  @protected
+  int get signOuts => _signOuts;
+
   @override
   bool get isAuthenticated => _client != null;
 

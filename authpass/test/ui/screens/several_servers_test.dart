@@ -92,8 +92,12 @@ void main() {
   late SetupBloc vaults;
   late Map<String, MemoryDav> servers;
 
+  /// The servers only answer after this.
+  Completer<void>? answering;
+
   setUp(() async {
     storage = FakeSecureStorage();
+    answering = null;
     clouds = CloudStorageBloc(
       _WebDavEnv(),
       MemoryCloudHelper().pathUtil,
@@ -144,7 +148,7 @@ void main() {
     // Closes the pages, which then look whether an account is still needed.
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
-  }, () => davClient(servers));
+  }, () => davClient(servers, before: () async => answering?.future));
 
   Future<void> tap(WidgetTester tester, Finder finder) async {
     await tester.tap(finder);
@@ -198,7 +202,7 @@ void main() {
       await tap(tester, find.text(loc.openVaultWebDav));
       await signIn(tester, 'one.example');
       expect(
-        find.text(loc.cloudStorageAppBarTitle('one.example')),
+        find.text('one.example'),
         findsOneWidget,
       );
       expect(find.text('one.kdbx'), findsOneWidget);
@@ -253,6 +257,80 @@ void main() {
       expect(find.text('one.kdbx'), findsOneWidget);
     });
   });
+
+  testWidgets('a tap before several accounts are there lets one choose', (
+    tester,
+  ) async {
+    await withScreen(tester, const OpenVaultScreen(), () async {
+      await addOne(tester);
+      await tap(tester, addAnother);
+      await signIn(tester, 'two.example');
+      await back(tester);
+    });
+    clouds = CloudStorageBloc(
+      _WebDavEnv(),
+      MemoryCloudHelper().pathUtil,
+      MockAnalytics() as Analytics,
+    );
+    final gate = Completer<void>();
+    storage.beforeRead = (_) => gate.future;
+    await withScreen(tester, const OpenVaultScreen(), () async {
+      await tap(tester, find.text(loc.openVaultWebDav));
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(OpenVaultScreen), findsOneWidget);
+      expect(find.text('one.example'), findsOneWidget);
+      expect(find.text('two.example'), findsOneWidget);
+    });
+  });
+
+  for (final isNew in [true, false]) {
+    testWidgets('going back while signing in to '
+        '${isNew ? 'a new' : 'an earlier'} server leaves nothing', (
+      tester,
+    ) async {
+      await withScreen(tester, const OpenVaultScreen(), () async {
+        if (isNew) {
+          await tap(tester, find.text(loc.openVaultWebDav));
+        } else {
+          await addOne(tester);
+          await tap(tester, find.text('one.example'));
+          await tap(tester, find.byTooltip(loc.logoutTooltip));
+        }
+        await tap(
+          tester,
+          find.text(
+            loc.cloudStorageLogInActionLabel(isNew ? 'WebDAV' : 'one.example'),
+          ),
+        );
+        for (final (index, text) in [
+          if (isNew) ...[
+            'https://one.example/dav/',
+            'somebody',
+          ],
+          'synthetic',
+        ].indexed) {
+          await tester.enterText(password.at(index), text);
+        }
+        final answer = answering = Completer<void>();
+        await tester.tap(find.text('OK'));
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        await tester.tap(find.byType(BackButton));
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        answer.complete();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('one.example'), findsNothing);
+        expect(find.text(loc.openVaultWebDavHint), findsOneWidget);
+        expect(
+          storage.records.values,
+          everyElement(isNot(contains('one.example'))),
+        );
+      });
+    });
+  }
 
   testWidgets('a wrong password adds nothing', (tester) async {
     await withScreen(tester, const OpenVaultScreen(), () async {

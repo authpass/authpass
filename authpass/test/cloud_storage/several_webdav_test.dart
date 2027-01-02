@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
+import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -11,6 +12,7 @@ import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/cloud_storage/storage_account_records.dart';
+import 'package:authpass/cloud_storage/webdav/webdav_models.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/path_util.dart';
@@ -23,6 +25,7 @@ import '../util/kdbx3_fixture.dart';
 import '../util/kdbx4_upgrade_util.dart';
 import '../util/memory_cloud_helper.dart';
 import '../util/secure_storage_util.dart';
+import '../util/setup_util.dart';
 import '../util/test_util.dart';
 import '../util/webdav_server_util.dart';
 
@@ -315,6 +318,57 @@ void main() {
     expect(second.displayName, 'WebDAV');
   });
 
+  test('the port or the path tells servers with the same user apart', () {
+    StorageAccount account(String address) => UserNamePasswordCredentials(
+      baseUrl: address,
+      username: 'somebody',
+      password: 'synthetic',
+    ).account!;
+    List<String> names(List<String> addresses) {
+      final accounts = addresses.map(account).toList();
+      return [
+        for (final account in accounts) ...[
+          account.nameAmong(
+            accounts.where((other) => other.identity != account.identity),
+          ),
+        ],
+      ];
+    }
+
+    expect(
+      names([
+        'https://dav.example/',
+        'https://dav.example:8443/',
+        'https://dav.example/team/',
+        'https://other.example/team/',
+      ]),
+      [
+        'dav.example',
+        'dav.example:8443',
+        'dav.example/team',
+        'other.example',
+      ],
+    );
+  });
+
+  test('a recent vault which makes no sense does not hide the others', () {
+    OpenedFile vault(String path) => OpenedFile(
+      (b) => b
+        ..uuid = path
+        ..name = 'Vault'
+        ..sourceType = OpenedFilesSourceType.CloudStorage
+        ..sourcePath = path
+        ..lastOpenedAt = DateTime.utc(2026),
+    );
+    expect(
+      recentVaults([
+        vault('not json'),
+        vault(json.encode({OpenedFile.SOURCE_CLOUD_STORAGE_ID: _type})),
+      ]).cloudStorageIds,
+      {_type},
+    );
+  });
+
   test('adding an account again only updates its sign-in', () async {
     final first = await add(addressOne, one);
     final second = await add(addressTwo, two);
@@ -341,42 +395,71 @@ void main() {
     expect((await add(addressOne, one, used: {_type})).id, isNot(_type));
   });
 
-  test('whatever fails, the earlier accounts are as before', () async {
-    final first = await add(addressOne, one);
-    final second = await add(addressTwo, two);
-    final three = MemoryDav();
-    final addressThree = await three.listen();
-    for (var failing = 1; ; failing++) {
-      storage
-        ..restart()
-        ..failingChange = failing;
-      var failed = false;
-      try {
-        await add(addressThree, three);
-      } on PlatformException {
-        failed = true;
-      }
-      if (storage.changes < failing) {
-        break;
-      }
-      storage.restart();
-      if (failed) {
-        expect(
-          clouds.accountsOf(kind(), used: {}).map((account) => account.id),
-          [first.id, second.id],
-        );
-      }
-      await start();
-      for (final (id, server) in [(first.id, one), (second.id, two)]) {
-        server.requests.clear();
-        await clouds.providerById(id)!.list();
-        expect(server.requests, hasLength(1));
-      }
-      if (!failed) {
-        break;
-      }
+  for (final earlier in [0, 2]) {
+    for (final closes in [false, true]) {
+      test('whatever fails${closes ? ', also if AuthPass is closed' : ''}, '
+          '$earlier earlier accounts are as before', () async {
+        final before = [
+          if (earlier > 0) ...[
+            (await add(addressOne, one), one),
+            (await add(addressTwo, two), two),
+          ],
+        ];
+        final ids = [
+          for (final (provider, _) in before) ...[
+            provider.id,
+          ],
+        ];
+        final records = {...storage.records};
+        final three = MemoryDav();
+        final addressThree = await three.listen();
+        for (var step = 1; ; step++) {
+          storage
+            ..restart()
+            ..records.clear()
+            ..records.addAll(records);
+          await start();
+          storage.changes = 0;
+          if (closes) {
+            storage.closedAfter = step;
+          } else {
+            storage.failingChange = step;
+          }
+          var failed = false;
+          try {
+            await add(addressThree, three);
+          } catch (_) {
+            failed = true;
+          }
+          // Also a failure which was no problem.
+          final isOver = storage.changes < step;
+          List<String> accounts() => [
+            for (final account in clouds.accountsOf(kind(), used: {})) ...[
+              account.id,
+            ],
+          ];
+          if (failed && !closes) {
+            expect(accounts(), ids, reason: 'step $step');
+          }
+          storage.restart();
+          await start();
+          expect(accounts().take(earlier), ids, reason: 'step $step');
+          if (failed && !closes) {
+            expect(accounts(), ids, reason: 'step $step');
+          }
+          for (final (provider, server) in before) {
+            server.requests.clear();
+            await clouds.providerById(provider.id)!.list();
+            expect(server.requests, hasLength(1), reason: 'step $step');
+          }
+          if (isOver) {
+            expect(step, greaterThan(1));
+            break;
+          }
+        }
+      });
     }
-  });
+  }
 
   test('a full list is noticed before somebody signs in', () async {
     final first = await add(addressOne, one);
@@ -398,20 +481,23 @@ void main() {
         final first = await add(addressOne, one);
         final second = await add(addressTwo, two);
         for (final provider in [second, first]) {
-          await clouds.leftAccount(provider.id, used: {});
+          await clouds.leftAccount(provider.id, used: () async => {});
           expect(
             clouds.accountsOf(kind(), used: {}),
             contains(provider),
             reason: 'is signed in',
           );
           await provider.logout();
-          await clouds.leftAccount(provider.id, used: {provider.id});
+          await clouds.leftAccount(
+            provider.id,
+            used: () async => {provider.id},
+          );
           expect(
             clouds.accountsOf(kind(), used: {}),
             contains(provider),
             reason: 'has a vault',
           );
-          await clouds.leftAccount(provider.id, used: {});
+          await clouds.leftAccount(provider.id, used: () async => {});
           expect(
             clouds.accountsOf(kind(), used: {}),
             isNot(contains(provider)),
@@ -421,6 +507,81 @@ void main() {
         expect(storage.records.values, everyElement(isNot(contains('http'))));
       }
     });
+  });
+
+  group('a sign-in which is answered late', () {
+    /// Starts to sign in again, and runs [meanwhile] before the server answers.
+    Future<bool> signInLate(
+      CloudStorageProvider provider,
+      Future<void> Function() meanwhile,
+    ) => provider
+        .startAuth<UrlUsernamePasswordResult, UrlUsernamePasswordPromptData>((
+          prompt,
+        ) async {
+          await meanwhile();
+          prompt.result(
+            UrlUsernamePasswordResult(addressTwo, two.user, two.password),
+          );
+        });
+
+    for (final isFurther in [false, true]) {
+      test('does not bring back a removed '
+          '${isFurther ? 'further' : 'first'} account', () async {
+        if (isFurther) {
+          await add(addressOne, one);
+        }
+        final provider = await add(addressTwo, two);
+        expect(CloudStorageProvider.isFurtherAccount(provider.id), isFurther);
+        await provider.logout();
+        final signedIn = await signInLate(
+          provider,
+          () => clouds.leftAccount(provider.id, used: () async => {}),
+        );
+        expect(signedIn, isFalse);
+        expect(provider.isAuthenticated, isFalse);
+        expect(
+          clouds.accountsOf(kind(), used: {}),
+          hasLength(isFurther ? 1 : 0),
+        );
+        await start();
+        expect(
+          clouds.accountsOf(kind(), used: {}),
+          hasLength(isFurther ? 1 : 0),
+        );
+      });
+    }
+
+    test('counts if somebody opened the list again', () async {
+      final provider = await add(addressTwo, two);
+      await provider.logout();
+      clouds
+        ..enteredAccount(provider.id)
+        ..enteredAccount(provider.id);
+      final signedIn = await signInLate(
+        provider,
+        () => clouds.leftAccount(provider.id, used: () async => {}),
+      );
+      expect(signedIn, isTrue);
+      expect(clouds.accountsOf(kind(), used: {}), [provider]);
+    });
+  });
+
+  test('signing in again never leads to another account', () async {
+    final provider = await add(addressOne, one);
+    final before = {...storage.records};
+    await expectLater(
+      signInToDav(provider, addressTwo, two),
+      throwsA(
+        isA<StateError>().having(
+          (e) => '$e',
+          'for a log',
+          isNot(contains('127.0.0.1')),
+        ),
+      ),
+    );
+    expect(two.requests, isEmpty);
+    expect(storage.records, before);
+    await provider.list();
   });
 
   test('a vault from the backup of a phone gets its account back', () async {
@@ -479,17 +640,20 @@ void main() {
     expect(storage.records['CloudAccounts'], '[]');
   });
 
-  test('an unreachable server has no name in the message', () async {
+  test('an unreachable server only has its name on the screen', () async {
     final provider = await add(addressOne, one);
     expect(provider.nameOnScreen, isNot('WebDAV'));
     await expectLater(
       provider.reach(() async => throw const SocketException('synthetic')),
       throwsA(
-        isA<StorageUnreachableException>().having(
-          (e) => e.storageName,
-          'storageName',
-          'WebDAV',
-        ),
+        isA<StorageUnreachableException>()
+            .having(
+              (e) => e.storageName,
+              'storageName',
+              'WebDAV',
+            )
+            .having((e) => '$e', 'for a log', isNot(contains('127.0.0.1')))
+            .having((e) => e.nameOnScreen, 'on screen', provider.nameOnScreen),
       ),
     );
   });

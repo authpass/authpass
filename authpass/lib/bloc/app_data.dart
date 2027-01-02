@@ -329,13 +329,20 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
           ..name = name,
       );
 
-  String? get _cloudStorageId =>
-      sourceType != OpenedFilesSourceType.CloudStorage
-      ? null
-      : switch (json.decode(sourcePath)) {
-          {SOURCE_CLOUD_STORAGE_ID: final String id} => id,
-          _ => null,
-        };
+  String? get _cloudStorageId {
+    if (sourceType != OpenedFilesSourceType.CloudStorage) {
+      return null;
+    }
+    try {
+      return switch (json.decode(sourcePath)) {
+        {SOURCE_CLOUD_STORAGE_ID: final String id} => id,
+        _ => null,
+      };
+    } on FormatException {
+      // One broken vault must not hide all storages.
+      return null;
+    }
+  }
 
   FileSource toFileSource(CloudStorageBloc cloudStorageBloc) {
     switch (sourceType) {

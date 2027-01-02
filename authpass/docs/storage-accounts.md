@@ -44,7 +44,7 @@ AuthPass can be closed between two writes, and each of them can fail:
 - **A sign-in which is left over** isn't in the list, so nobody would find it. So its id is written into a second list before, and removed from there at the end. The next time AuthPass loads the accounts after a start, it deletes what is still in it and not in the list of accounts. It only does that if it could read both lists. AutoFill on Android never does.
 - **Removing** goes the other way: the id goes into the second list, then it leaves the first one, then the records are deleted, and at last it leaves the second list, too.
 - **A full list** is noticed before the sign-in, not after it.
-- **A new token which arrives late** must not bring back an account. Each request remembers with which sign-in it started (`signInMarker`). After signing out or in again, its token is thrown away.
+- **A new token which arrives late** must not bring back an account. Each request remembers with which sign-in it started (`signInMarker`). After signing out or in again, its token is thrown away. The same goes for a sign-in which is answered after its account was removed (`signOuts`).
 - **Writing waits** for the write before it. The shared record belongs to several storages, so all of them wait for each other there. AutoFill on Android has its own objects, so it can't wait. It only stores a renewed sign-in if the one it started with is still stored. Otherwise, the app signed in again or out, and AutoFill uses the new token until it is done. It can't just never store one: OneDrive gives out a new refresh token each time, and while the earlier one [still works](https://learn.microsoft.com/en-us/entra/identity-platform/refresh-tokens), each only lasts for 90 days. Whoever only uses AutoFill would have to sign in again. Both writing in the same moment stays possible, as before.
 
 These records are in the encrypted storage of the system. On the web there is none, but there is also no WebDAV.
@@ -98,7 +98,7 @@ How it works:
 
 - A list of storages is made of `StoragePlace`s: an account, or adding one. Whoever chooses one gets `StoragePlace.choose`, which opens the list of files.
 - Somebody who adds an account signs in to a provider of its own, which keeps the sign-in in memory (`NewStorageAccount`). Only then AuthPass knows whether that account is already there. `finish` stores it, and the page goes on with the real provider. So `CloudStorageSelectorSaveResult.provider` can be another one than the one which was chosen.
-- `nameOnScreen` is the name of the account. Errors without a connection only have "WebDAV" in their own text, because of rule 5. The screens which know the vault say the server.
+- `nameOnScreen` is the name of the account. Errors without a connection only have "WebDAV" in their own text, because of rule 5. Messages say the server, with `StorageUnreachableException.nameOnScreen`.
 - The backup of a phone has the list of vaults, but no sign-ins and accounts. Such a vault asks for the address once more, and its account is then there again with the same id (`CloudStorageHelperBase.saveSignIn`). If somebody added the same server anew before, it is in the list twice.
 - AutoFill on Android can sign in again, but not add an account.
 

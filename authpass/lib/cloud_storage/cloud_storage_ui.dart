@@ -114,33 +114,23 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
       _storages = context.read<CloudStorageBloc>();
       _appData = context.read<AppDataBloc>();
       _vaults = context.read<KdbxBloc>();
+      if (!_isAdding) {
+        _storages!.enteredAccount(_provider.id);
+      }
     }
   }
 
   @override
   void dispose() {
     if (_storages case final storages? when !_isAdding) {
-      unawaited(_left(storages));
+      unawaited(
+        storages.leftAccount(
+          _provider.id,
+          used: () async => storagesInUse(await _appData.load(), _vaults),
+        ),
+      );
     }
     super.dispose();
-  }
-
-  Future<void> _left(CloudStorageBloc storages) async {
-    try {
-      await storages.leftAccount(
-        _provider.id,
-        used: {
-          ...(await _appData.load()).cloudStorageIds,
-          for (final vault in _vaults.openedFiles.entries) ...{
-            if (vault.key case FileSourceCloudStorage(:final provider)) ...{
-              provider.id,
-            },
-          },
-        },
-      );
-    } catch (e) {
-      _logger.warning('Unable to look for unused accounts (${e.runtimeType}).');
-    }
   }
 
   Future<void> _onSignedIn() async {
@@ -155,6 +145,7 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
       if (!mounted) {
         return;
       }
+      _storages!.enteredAccount(provider.id);
       setState(() {
         _provider = provider;
         _isAdding = false;
@@ -249,7 +240,13 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
     }
     return Scaffold(
       appBar: AppBar(
-        title: Text(loc.cloudStorageAppBarTitle(provider.nameOnScreen)),
+        title: Text(
+          // On a phone, there is no place for more than the name of a server.
+          switch (provider) {
+            CloudStorageWithAccounts(:final accountName?) => accountName,
+            _ => loc.cloudStorageAppBarTitle(provider.displayName),
+          },
+        ),
         actions: !_isSignedIn
             ? null
             : <Widget>[

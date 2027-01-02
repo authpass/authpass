@@ -27,7 +27,13 @@ mixin NoStorageAccounts on Fake implements CloudStorageBloc {
   Future<void> loadAccounts() async {}
 
   @override
-  Future<void> leftAccount(String id, {required Set<String> used}) async {}
+  void enteredAccount(String id) {}
+
+  @override
+  Future<void> leftAccount(
+    String id, {
+    required Future<Set<String>> Function() used,
+  }) async {}
 
   @override
   List<CloudStorageProvider> accountsOf(

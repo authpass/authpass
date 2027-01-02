@@ -335,7 +335,8 @@ class _CloudStorageAuthenticationState
         forceNoOpenUrl: forceNoOpenUrl,
       ),
     );
-    if (signedIn) {
+    // Somebody can have closed the page meanwhile.
+    if (signedIn && mounted) {
       widget.onSuccess();
     }
   }

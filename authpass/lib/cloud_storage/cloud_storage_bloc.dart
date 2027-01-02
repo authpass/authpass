@@ -216,22 +216,39 @@ class CloudStorageBloc {
     return (provider: provider, isStored: true);
   });
 
-  /// Call it once somebody leaves the list of files of an account. Whoever signed
-  /// out there and has no vault in it doesn't need the account any more.
-  Future<void> leftAccount(String id, {required Set<String> used}) async {
+  /// How many lists of files are open, by the id of their account.
+  final _visits = <String, int>{};
+
+  /// Call it once the list of files of an account opens, and [leftAccount] when
+  /// that closes.
+  void enteredAccount(String id) =>
+      _visits.update(id, (count) => count + 1, ifAbsent: () => 1);
+
+  /// Whoever signed out in the list of files and has no vault in the account
+  /// doesn't need it any more, once [enteredAccount] is over.
+  Future<void> leftAccount(
+    String id, {
+    required Future<Set<String>> Function() used,
+  }) async {
+    _visits.update(id, (count) => count - 1, ifAbsent: () => 0);
     await loadAccounts();
     await _loading.synchronized(() async {
       final provider = providerById(id);
       if (provider is! CloudStorageWithAccounts ||
           !_isThere(id) ||
-          used.contains(id) ||
           AndroidPopupSession.isAutofill) {
         return;
       }
       try {
-        if (await provider!.loadSavedAuth()) {
+        if (await provider!.loadSavedAuth() || (await used()).contains(id)) {
           return;
         }
+        if (_visits[id]! > 0) {
+          // Somebody came back, and can be signing in again.
+          return;
+        }
+        // What is still signing in must not bring it back.
+        await provider.logout();
         if (CloudStorageProvider.isFurtherAccount(id)) {
           await _helper.accounts.remove(id);
         } else {

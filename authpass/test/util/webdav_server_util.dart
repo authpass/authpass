@@ -115,19 +115,23 @@ class MemoryDav {
   }
 }
 
-/// Answers for [servers] by their host, without any connection.
-http.Client davClient(Map<String, MemoryDav> servers) =>
-    MockClient((request) async {
-      final server = servers[request.url.host];
-      if (server == null) {
-        throw http.ClientException('Failed host lookup: synthetic');
-      }
-      return server.answer(request.method, request.url.path, {
-        for (final MapEntry(:key, :value) in request.headers.entries) ...{
-          key.toLowerCase(): value,
-        },
-      }, request.bodyBytes);
-    });
+/// Answers for [servers] by their host, without any connection. Runs [before]
+/// each answer.
+http.Client davClient(
+  Map<String, MemoryDav> servers, {
+  Future<void> Function()? before,
+}) => MockClient((request) async {
+  await before?.call();
+  final server = servers[request.url.host];
+  if (server == null) {
+    throw http.ClientException('Failed host lookup: synthetic');
+  }
+  return server.answer(request.method, request.url.path, {
+    for (final MapEntry(:key, :value) in request.headers.entries) ...{
+      key.toLowerCase(): value,
+    },
+  }, request.bodyBytes);
+});
 
 /// Signs in to [provider] without a dialog. Returns what it already knew about
 /// the account.

@@ -29,6 +29,9 @@ class _Bloc extends Fake implements KdbxBloc {
   final saves = <Completer<KdbxOpenedFile?>>[];
 
   @override
+  final OpenedKdbxFiles openedFiles = OpenedKdbxFiles({});
+
+  @override
   Future<KdbxOpenedFile?> saveAsPickedFile(
     KdbxOpenedFile oldFile,
     Future<FileSource?> Function(Uint8List bytes) create,

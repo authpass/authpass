@@ -1,4 +1,6 @@
 import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui.dart';
@@ -12,6 +14,17 @@ import 'package:provider/provider.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
 
 final _logger = Logger('authpass.storage_place');
+
+/// The ids of the storages and accounts which a vault needs, in the list of
+/// recent vaults or open.
+Set<String> storagesInUse(AppData appData, KdbxBloc vaults) => {
+  ...appData.cloudStorageIds,
+  for (final vault in vaults.openedFiles.entries) ...{
+    if (vault.key case FileSourceCloudStorage(:final provider)) ...{
+      provider.id,
+    },
+  },
+};
 
 /// One row of a list in which somebody chooses a storage: an account which is
 /// already there, or adding one.
@@ -36,7 +49,10 @@ class StoragePlace {
   /// [CloudStorageBloc.loadAccounts] when it opens.
   static List<StoragePlace> of(BuildContext context) {
     final storages = context.watch<CloudStorageBloc>();
-    final used = context.watch<AppData>().cloudStorageIds;
+    final used = storagesInUse(
+      context.watch<AppData>(),
+      context.read<KdbxBloc>(),
+    );
     return [
       for (final kind in storages.availableCloudStorage) ...[
         ..._ofKind(storages, kind, used),
@@ -94,7 +110,10 @@ class StoragePlace {
     }
     final page = ModalRoute.of(context);
     final storages = context.read<CloudStorageBloc>();
-    final used = context.read<AppData>().cloudStorageIds;
+    final used = storagesInUse(
+      context.read<AppData>(),
+      context.read<KdbxBloc>(),
+    );
     final NewStorageAccount adding;
     try {
       adding = await storages.startAdding(provider, used: used);
@@ -110,10 +129,15 @@ class StoragePlace {
     if (!context.mounted || !(page?.isCurrent ?? true)) {
       return null;
     }
-    final account = storages.accountsOf(provider, used: used).firstOrNull;
-    if (!hasOthers && account != null) {
+    final accounts = storages.accountsOf(provider, used: used);
+    if (!hasOthers && accounts.isNotEmpty) {
       // The accounts were still loading, so this row was not about adding one.
-      return await navigator.push(CloudStorageSelector.route(account, config));
+      // With several of them, the list now has a row for each to choose from.
+      return accounts.length > 1
+          ? null
+          : await navigator.push(
+              CloudStorageSelector.route(accounts.single, config),
+            );
     }
     return await navigator.push(
       CloudStorageSelector.routeToAdd(adding, config),
