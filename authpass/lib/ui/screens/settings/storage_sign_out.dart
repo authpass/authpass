@@ -260,6 +260,8 @@ class _ChoiceCard extends StatelessWidget {
           side: BorderSide(
             color: isSelected ? colors.primary : colors.outline,
             width: isSelected ? 2 : 1,
+            // So that the text stays where it is.
+            strokeAlign: BorderSide.strokeAlignOutside,
           ),
         ),
       ),

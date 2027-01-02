@@ -20,6 +20,7 @@ import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
 import 'package:authpass/ui/widgets/offline_copy.dart';
 import 'package:authpass/ui/widgets/setup_scaffold.dart';
+import 'package:authpass/utils/constants.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -245,14 +246,7 @@ class _AccountTileState extends State<_AccountTile> {
     final account = widget.account;
     final reason = account.signIn.reason(loc);
     return ListTile(
-      leading: SizedBox(
-        width: 24,
-        child: Center(
-          child: account.provider.displayIcon.iconData.widget(
-            color: colors.onSurfaceVariant,
-          ),
-        ),
-      ),
+      leading: _StorageIcon(account.provider),
       title: Text(account.provider.nameOnScreen),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -278,6 +272,23 @@ class _AccountTileState extends State<_AccountTile> {
       onTap: widget.onTap,
     );
   }
+}
+
+/// They don't all have the same width.
+class _StorageIcon extends StatelessWidget {
+  const _StorageIcon(this.provider);
+
+  final CloudStorageProvider provider;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 24,
+    child: Center(
+      child: provider.displayIcon.iconData.widget(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    ),
+  );
 }
 
 /// Signs in again, and loads the vaults which are open with their copy.
@@ -315,7 +326,11 @@ extension StorageInUseText on StorageInUse {
     final user = account == null
         ? provider.displayName
         : account?.user ?? provider.displayName;
-    final who = user.isEmpty || user == provider.nameOnScreen ? null : user;
+    final name = provider.nameOnScreen;
+    // It can have the user name as well, to tell two of the same host apart.
+    final isInName =
+        name == user || name.endsWith(CharConstants.middleDot + user);
+    final who = user.isEmpty || isInName ? null : user;
     if (vaults.isEmpty) {
       return who ?? loc.storageAccountNoVaults;
     }
@@ -362,7 +377,7 @@ class _PlacesSheet extends StatelessWidget {
             ListTile(
               key: place.key,
               contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-              leading: place.provider.displayIcon.iconData.widget(),
+              leading: _StorageIcon(place.provider),
               title: Text(
                 place.provider is WebDavProvider
                     ? loc.openVaultWebDav

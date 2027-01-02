@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -10,6 +9,7 @@ import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/cloud_storage/storage_in_use.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
@@ -717,6 +717,22 @@ void main() {
       },
     );
   }
+
+  test('the user name is not said twice', () {
+    String summary(String name) => StorageInUse(
+      provider: FakeWebDav()..accountName = name,
+      signIn: StorageSignIn.signedIn,
+      vaults: const [],
+      account: const StorageAccount(
+        identity: 'synthetic',
+        name: 'one.example',
+        user: 'jane',
+        address: 'https://one.example/dav/',
+      ),
+    ).summary(loc);
+    expect(summary('one.example'), 'jane');
+    expect(summary('one.example · jane'), loc.storageAccountNoVaults);
+  });
 
   testWidgets('a storage with one account is only there if it is used', (
     tester,
