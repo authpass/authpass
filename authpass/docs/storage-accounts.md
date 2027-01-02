@@ -1,6 +1,6 @@
 # Several accounts of the same storage
 
-AuthPass remembers one sign-in for each storage. Whoever has vaults on two WebDAV servers, or in two Dropbox accounts, can't use both ([#243](https://github.com/authpass/authpass/issues/243), [#287](https://github.com/authpass/authpass/issues/287)). This is the plan to change that: first for WebDAV, then for Google Drive, OneDrive and Dropbox. Only the first fix of step 1 is built.
+AuthPass remembers one sign-in for each storage. Whoever has vaults on two WebDAV servers, or in two Dropbox accounts, can't use both ([#243](https://github.com/authpass/authpass/issues/243), [#287](https://github.com/authpass/authpass/issues/287)). This is the plan to change that: first for WebDAV, then for Google Drive, OneDrive and Dropbox. Only step 1 is built.
 
 ## What goes wrong today
 
@@ -41,7 +41,7 @@ AuthPass can be closed between two writes, and each of them can fail:
 - **Removing** goes the other way: the id goes into the second list, then it leaves the first one, then the records are deleted, and at last it leaves the second list, too.
 - **A full list** is noticed before the sign-in, not after it.
 - **A new token which arrives late** must not bring back an account. Each request remembers with which sign-in it started (`signInMarker`). After signing out or in again, its token is thrown away.
-- **Writing waits** for the write before it. The shared record belongs to several storages, so all of them wait for each other there. AutoFill on Android has its own objects, so it can't wait. It must never write a sign-in, only use a new token until it is done. If a storage gives out a new refresh token each time, as OneDrive can, this needs a look first.
+- **Writing waits** for the write before it. The shared record belongs to several storages, so all of them wait for each other there. AutoFill on Android has its own objects, so it can't wait. It must never write a renewed sign-in, only use the new token until it is done. OneDrive gives out a new refresh token each time, but the earlier one [still works](https://learn.microsoft.com/en-us/entra/identity-platform/refresh-tokens).
 
 These records are in the encrypted storage of the system. On the web there is none, but there is also no WebDAV.
 
@@ -65,7 +65,11 @@ One thing gets lost: Quick Unlock only keeps the vaults which are open. If the o
 
 Also built: a report for the forum, which everybody can read, no longer has the text of the dialog. It only has the kind of error and its own text, if AuthPass knows that there is no name in it (`describeForEverybody`). The dialog still shows everything. Errors of WebDAV no longer have the answer of the server. Without a connection, signing in and the list of files now say that, and there is nothing to report.
 
-**Dropbox and OneDrive keep only the refresh token**, like Google Drive. Dropbox is offered on Windows and stores its access token as well, which can be larger than 1 KB. Together with other storages, it may already be too much for the record. AuthPass doesn't wait for the result, so nobody would notice until the sign-in is gone after a restart. So it also has to wait for it. The format stays the same with an empty, expired access token, so that an older version can read it. Needs a test by hand with real accounts.
+**Dropbox and OneDrive keep only the refresh token (built)**, like Google Drive. Dropbox is offered on Windows and stored its access token as well, which can be larger than 1 KB. Together with other storages, that could be too much for the record, and nobody noticed until the sign-in was gone after a restart. The format is the same as before with an empty, expired access token, so that an older version can read it. A sign-in which an earlier version stored gets smaller with its next renewal.
+
+AuthPass now waits until a new sign-in is stored. If that fails, it says so, and the sign-in works until AuthPass is closed. WebDAV still refuses such a sign-in, and Google Drive only logs it. A renewed token which can't be stored is only logged, as the one before still works, and the next renewal tries again. A token which arrives after signing out is thrown away.
+
+As the access token is no longer stored, AutoFill on Android renews it each time. It doesn't store the new token, see above. Microsoft documents that the refresh token from before still works then. Still needs a test by hand with real accounts.
 
 ### 2. Several WebDAV servers
 
