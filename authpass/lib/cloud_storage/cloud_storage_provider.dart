@@ -441,6 +441,9 @@ abstract class CloudStorageProviderClientBase<CLIENT>
 
   CLIENT? _client;
 
+  /// Counts [logout].
+  int _signOuts = 0;
+
   @override
   bool get isAuthenticated => _client != null;
 
@@ -451,6 +454,7 @@ abstract class CloudStorageProviderClientBase<CLIENT>
   /// also sign out AuthPass on the user's other devices.
   @override
   Future<void> logout() async {
+    _signOuts++;
     // First, so that nothing can load the sign-in in between.
     final deleted = helper.deleteCredentials(id);
     final c = _client;
@@ -504,16 +508,27 @@ abstract class CloudStorageProviderClientBase<CLIENT>
     if (_client case final client?) {
       return client;
     }
-    final stored = await _loadStoredCredentials();
-    // Several vaults can load at once. They share the first client, so that only
-    // that one has to renew its access.
-    final client = _client ??= stored;
+    final client = await _useStoredCredentials();
     if (client == null) {
       throw StorageSignInRequiredException(
         'Unable to load cloud storage credentials.',
       );
     }
     return client;
+  }
+
+  /// Signs in with what is stored. Somebody can sign out while it is loading,
+  /// and then it must not count any more.
+  ///
+  /// Several vaults can load at once. They share the first client, so that only
+  /// that one has to renew its access.
+  Future<CLIENT?> _useStoredCredentials() async {
+    final signOuts = _signOuts;
+    final stored = await _loadStoredCredentials();
+    if (signOuts == _signOuts) {
+      _client ??= stored;
+    }
+    return _client;
   }
 
   Future<CLIENT?> _loadStoredCredentials() async {
@@ -569,8 +584,7 @@ abstract class CloudStorageProviderClientBase<CLIENT>
   @override
   Future<bool> loadSavedAuth() async {
     if (!isAuthenticated) {
-      final stored = await _loadStoredCredentials();
-      _client ??= stored;
+      await _useStoredCredentials();
     }
     return isAuthenticated;
   }

@@ -14,6 +14,11 @@ class TooManyAccountsException extends ExceptionWithMessage {
   TooManyAccountsException() : super('There are too many accounts.'); // NON-NLS
 }
 
+/// The account isn't in the list of accounts, or no longer.
+class RemovedAccountException extends ExceptionWithMessage {
+  RemovedAccountException() : super('There is no such account.'); // NON-NLS
+}
+
 /// A record which is there, but which nobody can read. It must not be taken for
 /// an empty one.
 class UnreadableAccountsException extends ExceptionWithMessage {
@@ -79,8 +84,16 @@ class StorageAccountRecords {
   Future<String?> loadSignIn(String id) =>
       _lock.synchronized(() => _read(_signInRecord(id)));
 
+  /// Replaces the sign-in of an account which is there. Somebody can remove it
+  /// while it is signing in or renewing its access. What arrives after that
+  /// throws a [RemovedAccountException], as nothing could find the record again.
   Future<void> saveSignIn(String id, String signIn) =>
-      _lock.synchronized(() => _write(_signInRecord(id), signIn));
+      _lock.synchronized(() async {
+        if (!(await _readList(_list)).contains(id)) {
+          throw RemovedAccountException();
+        }
+        await _write(_signInRecord(id), signIn);
+      });
 
   Future<void> deleteSignIn(String id) =>
       _lock.synchronized(() => _delete(_signInRecord(id)));
@@ -92,7 +105,9 @@ class StorageAccountRecords {
   });
 
   /// Adds the further account [id], which only exists once it is in the list. If
-  /// that fails, everything is as before.
+  /// that fails, everything is as before. Only if writing the list fails but has
+  /// an effect, and undoing it fails as well, the account is there at the next
+  /// start.
   Future<void> add(
     String id, {
     required StorageAccount account,

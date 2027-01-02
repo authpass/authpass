@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
@@ -14,6 +15,7 @@ import 'package:authpass/cloud_storage/webdav/webdav_models.dart';
 import 'package:authpass/cloud_storage/webdav/webdav_provider.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:biometric_storage/biometric_storage.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart' show Credentials, ProtectedValue;
 import 'package:logging/logging.dart';
@@ -216,20 +218,65 @@ void main() {
       });
     }
 
-    for (var change = 1; change <= 4; change++) {
-      test('if change $change of adding fails, all is as before', () async {
-        await add('$_type:a1', 'two.example');
-        final before = {...storage.records};
-        storage
-          ..restart()
-          ..failingChange = change;
-        await expectLater(add('$_type:b2', 'three.example'), throwsException);
-        expect(storage.records, before);
-        // It works the next time.
-        await add('$_type:b2', 'three.example');
-        expect(await helper.accounts.loadIds(), ['$_type:a1', '$_type:b2']);
-      });
+    for (final afterwards in [false, true]) {
+      final how = afterwards ? 'fails afterwards' : 'fails';
+      for (var change = 1; change <= 4; change++) {
+        test('if change $change of adding $how, all is as before', () async {
+          await add('$_type:a1', 'two.example');
+          final before = {...storage.records};
+          storage
+            ..restart()
+            ..failsAfterwards = afterwards
+            ..failingChange = change;
+          await expectLater(add('$_type:b2', 'three.example'), throwsException);
+          // The second list can still have it, which the next start cleans up.
+          await helper.accounts.removeLeftovers();
+          expect(storage.records, before);
+          // It works the next time.
+          await add('$_type:b2', 'three.example');
+          expect(await helper.accounts.loadIds(), ['$_type:a1', '$_type:b2']);
+        });
+      }
+
+      // The second list, the list, the sign-in, who it is, the second list.
+      for (var change = 1; change <= 5; change++) {
+        test('if change $change of removing $how, nothing is left', () async {
+          await add('$_type:a1', 'two.example');
+          final before = {...storage.records};
+          await add('$_type:b2', 'three.example');
+          storage
+            ..restart()
+            ..failsAfterwards = afterwards
+            ..failingChange = change;
+          try {
+            await helper.accounts.remove('$_type:b2');
+          } on Exception catch (_) {
+            expect(change, lessThan(3));
+          }
+          await helper.accounts.removeLeftovers();
+          if ((await helper.accounts.loadIds()).contains('$_type:b2')) {
+            // It is still complete, and can be removed again.
+            expect(namesWith(':b2'), hasLength(2));
+            await helper.accounts.remove('$_type:b2');
+          }
+          expect(storage.records, before);
+        });
+      }
     }
+
+    test('a late sign-in does not bring back an account', () async {
+      await add('$_type:a1', 'two.example');
+      await add('$_type:b2', 'three.example');
+      await helper.saveCredentials('$_type:a1', 'renewed');
+      expect(await helper.loadCredentials('$_type:a1'), 'renewed');
+      await helper.accounts.remove('$_type:a1');
+      final before = {...storage.records};
+      await expectLater(
+        helper.saveCredentials('$_type:a1', 'late'),
+        throwsA(isA<RemovedAccountException>()),
+      );
+      expect(storage.records, before);
+    });
 
     for (final name in [_list, _unfinished]) {
       test('removes nothing if $name can not be read', () async {
@@ -405,6 +452,73 @@ void main() {
         await helper.accounts.loadAccount(_type),
         _account('two.example'),
       );
+    });
+
+    test('stays signed out if it was still loading the sign-in', () async {
+      await helper.saveCredentials(_type, _signIn('one.example'));
+      await add('$_type:a1', 'two.example');
+      for (final (id, record) in [
+        (_type, _shared),
+        ('$_type:a1', 'CloudSignIn-$_type-a1'),
+      ]) {
+        final provider = createBloc().providerById(id)!;
+        Future<void>? signedOut;
+        storage.beforeRead = (name) async {
+          if (name == record) {
+            storage.beforeRead = null;
+            signedOut = provider.logout();
+          }
+        };
+        expect(await provider.loadSavedAuth(), isFalse, reason: id);
+        await signedOut;
+        expect(provider.isAuthenticated, isFalse, reason: id);
+        expect(await provider.loadSavedAuth(), isFalse, reason: id);
+      }
+    });
+
+    test('tries again to clean up, but only until that worked', () async {
+      await add('$_type:a1', 'two.example');
+      storage.records[_unfinished] = json.encode(['$_type:c3']);
+      storage.records['CloudSignIn-$_type-c3'] = 'left over';
+      storage.unreadable.add(_unfinished);
+      final bloc = createBloc();
+      await bloc.loadAccounts();
+      expect(namesWith(':c3'), hasLength(1));
+
+      storage.unreadable.clear();
+      await bloc.loadAccounts();
+      expect(namesWith(':c3'), isEmpty);
+
+      final read = <String>[];
+      storage.beforeRead = (name) async => read.add(name);
+      await bloc.loadAccounts();
+      expect(read, contains(_list));
+      expect(read, isNot(contains(_unfinished)));
+    });
+
+    test('changes nothing in AutoFill on Android', () async {
+      const channel = MethodChannel('app.authpass/popup/v1');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      addTearDown(() async {
+        messenger.setMockMethodCallHandler(channel, null);
+        await AndroidPopupSession.initialize();
+      });
+      messenger.setMockMethodCallHandler(channel, (_) async => 'picker');
+      await AndroidPopupSession.initialize();
+      expect(AndroidPopupSession.isAutofill, isTrue);
+
+      await helper.saveCredentials(_type, _signIn('one.example'));
+      await add('$_type:a1', 'two.example');
+      // The app is adding one right now.
+      storage.records[_unfinished] = json.encode(['$_type:c3']);
+      storage.records['CloudSignIn-$_type-c3'] = 'new';
+      final before = {...storage.records};
+      final bloc = createBloc();
+      await bloc.loadAccounts();
+      expect(storage.records, before);
+      expect(bloc.accountById(_type), _account('one.example'));
+      expect(bloc.accountsOf(bloc.providerById(_type)!), hasLength(2));
     });
 
     test('forgets no account because of a locked keyring', () async {
