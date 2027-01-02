@@ -8,6 +8,8 @@ import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
+import android.view.Window
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -16,6 +18,13 @@ import android.widget.LinearLayout.LayoutParams
 import android.widget.LinearLayout.LayoutParams.WRAP_CONTENT
 import android.widget.TextView
 import kotlin.math.roundToInt
+
+/** Keeps a window of AutoFill out of screenshots and recordings, unless the
+ * settings of AuthPass allow them. Call it before there is any content. */
+internal fun Window.protectScreen() {
+    val app = context.applicationContext as? PopupApplication
+    if (app?.allowScreenshots != true) addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+}
 
 internal fun Context.dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 

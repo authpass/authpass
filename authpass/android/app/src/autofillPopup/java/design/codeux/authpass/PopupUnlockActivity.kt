@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import android.view.WindowManager
 import design.codeux.authpass.AppPermissions.State
 import io.flutter.embedding.android.FlutterFragment
 import io.flutter.embedding.engine.FlutterEngine
@@ -95,7 +94,7 @@ open class PopupUnlockActivity : MainActivity(), EngineKeeper {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        window.protectScreen()
         val request = app.unlock
         if (savedInstanceState == null && request != null && request.started &&
             intent.getIntExtra("request", -1) == request.id && app.canUnlock(request) &&

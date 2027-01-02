@@ -24,13 +24,14 @@ import android.widget.RemoteViews
 import design.codeux.autofill_service.AutofillDelegate
 
 private const val WARM_BUDGET_MS = 300L
-private const val IDLE_BUDGET_MS = 500L
+private const val IDLE_BUDGET_MS = 1_500L
 private const val IDLE_INTERVAL_MS = 30_000L
 private const val KEYGUARD_BUDGET_MS = 1_000L
 private const val RECHECK_MS = 32L
 
-// Android can freeze a cached process between requests. Allow one slower
-// lookup after a gap, without changing how long the vault stays eligible.
+// Android freezes a cached process after about a minute, and moves its memory
+// out. Otherwise an open vault would ask for an unlock. Allow one slower lookup
+// after a gap, without changing how long the vault stays eligible.
 // The application keeps this timestamp across service rebindings.
 internal class LookupBudget {
     private var lastLookup: Long? = null

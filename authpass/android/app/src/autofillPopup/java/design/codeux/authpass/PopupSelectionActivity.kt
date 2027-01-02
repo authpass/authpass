@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.service.autofill.Dataset
+import android.text.TextUtils
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -34,7 +35,7 @@ class PopupSelectionActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestWindowFeature(Window.FEATURE_NO_TITLE)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        window.protectScreen()
         setResult(RESULT_CANCELED, Intent().putExtras(Bundle.EMPTY))
         if (Build.VERSION.SDK_INT < 31) return finish()
         val width = resources.configuration.screenWidthDp
@@ -139,7 +140,7 @@ class PopupSelectionActivity : Activity() {
             val found = (reply?.get("rows") as? List<*>)?.singleOrNull() as? Map<*, *>
                 // It was deleted, or is for another app or website now.
                 ?: return@call search(menu, old = true)
-            val choice = Selection(0, found["label"] as String, found["saved"] as String, revision,
+            val choice = Selection(0, found["label"] as String, found["saved"] as String, revision, found["user"] as? String,
                 verified = found["verified"] == true && menu.plan.isSavedIn(found["addresses"]),
                 permit = found["permit"] as? String)
             if (next != null && next.linked && app.split.valid(menu.plan, next)) {
@@ -175,7 +176,18 @@ class PopupSelectionActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(padding, dp(10), padding, padding)
             heading(data["title"] as String, data["cancel"] as String) { finish() }
-            addView(caption(choice.label, 17f).apply {
+            val user = caption(choice.user.orEmpty(), 15f).apply {
+                setPaddingRelative(dp(34), 0, 0, dp(10))
+                visibility = if (choice.user == null) View.GONE else View.VISIBLE
+            }
+            val name = caption(choice.label, 17f)
+            for (text in listOf(name, user)) {
+                text.maxLines = 8
+                text.ellipsize = TextUtils.TruncateAt.END
+                // So that TalkBack also reads the whole names.
+                text.accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            }
+            addView(name.apply {
                 setTypeface(typeface, Typeface.BOLD)
                 val key = context.getDrawable(R.drawable.ic_logo)?.apply {
                     setBounds(0, 0, dp(22), dp(22))
@@ -184,6 +196,13 @@ class PopupSelectionActivity : Activity() {
                 compoundDrawablePadding = dp(12)
                 setPadding(0, dp(10), 0, dp(10))
             })
+            addView(user)
+            // A suggestion only had a part of the names. They follow at once.
+            if (choice.revision == null) app.call(menu.id, "names", mapOf("id" to menu.id, "index" to choice.index)) {
+                name.text = it?.get("label") as? String ?: return@call
+                user.text = it?.get("user") as? String ?: return@call
+                user.visibility = View.VISIBLE
+            }
             detail(choice.icon, data["destination"] as String, menu.destinations(choice))
             recipient(menu)
             val warning = when {
