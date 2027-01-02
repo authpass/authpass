@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/storage_account.dart';
@@ -99,6 +100,31 @@ class CloudStorageHelper implements CloudStorageHelperBase {
       dataMap[cloudStorageId] = data;
       await _writeDataMap(dataMap);
     });
+  }
+
+  @override
+  Future<void> saveSignIn(
+    String cloudStorageId,
+    String data, {
+    required StorageAccount account,
+  }) async {
+    try {
+      await saveCredentials(cloudStorageId, data);
+    } on RemovedAccountException {
+      // AutoFill on Android runs next to the app, so it must not change the list
+      // of accounts.
+      if (AndroidPopupSession.isAutofill) {
+        rethrow;
+      }
+      await accounts.add(cloudStorageId, account: account, signIn: data);
+      return;
+    }
+    try {
+      await accounts.saveAccount(cloudStorageId, account);
+    } catch (e) {
+      // Nothing is lost: it was there before, or the sign-in has it as well.
+      _logger.warning('Unable to remember an account (${e.runtimeType}).');
+    }
   }
 
   @override

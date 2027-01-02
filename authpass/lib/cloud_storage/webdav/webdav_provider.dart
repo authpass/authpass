@@ -116,7 +116,12 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
     // fetch root, to validate credentials.
     await propFind(client, null);
 
-    await storeCredentials(json.encode(credentials));
+    await helper.saveSignIn(
+      id,
+      json.encode(credentials),
+      // Without a host, it couldn't have answered.
+      account: credentials.account!,
+    );
     return client;
   }
 

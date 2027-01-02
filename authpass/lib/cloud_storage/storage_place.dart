@@ -6,7 +6,6 @@ import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/cloud_storage/storage_account_records.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/dialog_utils.dart';
-import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -67,14 +66,19 @@ class StoragePlace {
   String get _id => provider.id;
 
   /// Whether this is an account of which AuthPass knows who it is.
-  bool get isKnownAccount => !adds && provider.nameOnScreen != _kindName;
+  bool get isKnownAccount => switch (provider) {
+    CloudStorageWithAccounts(:final accountName) =>
+      !adds && accountName != null,
+    _ => false,
+  };
 
-  String get _kindName => provider.displayName;
+  /// Whether [name] says more than the kind of storage.
+  bool get hasOwnName => isKnownAccount || (adds && hasOthers);
 
   /// What to call it. Without any account, it is just the kind of storage.
   String name(AppLocalizations loc) => switch (this) {
     StoragePlace(adds: true, hasOthers: true) => loc.storageAddWebDav,
-    StoragePlace(adds: true) => _kindName,
+    StoragePlace(adds: true) => provider.displayName,
     _ => provider.nameOnScreen,
   };
 
@@ -105,6 +109,11 @@ class StoragePlace {
     // Somebody can tap twice, or go back.
     if (!context.mounted || !(page?.isCurrent ?? true)) {
       return null;
+    }
+    final account = storages.accountsOf(provider, used: used).firstOrNull;
+    if (!hasOthers && account != null) {
+      // The accounts were still loading, so this row was not about adding one.
+      return await navigator.push(CloudStorageSelector.route(account, config));
     }
     return await navigator.push(
       CloudStorageSelector.routeToAdd(adding, config),

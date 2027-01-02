@@ -1,10 +1,10 @@
 # Several accounts of the same storage
 
-AuthPass remembers one sign-in for each storage. Whoever has vaults on two WebDAV servers, or in two Dropbox accounts, can't use both ([#243](https://github.com/authpass/authpass/issues/243), [#287](https://github.com/authpass/authpass/issues/287)). This is the plan to change that: first for WebDAV, then for Google Drive, OneDrive and Dropbox. Step 1 and the groundwork of step 2 are built. Nobody can add a second account yet.
+AuthPass remembers one sign-in for each storage. Whoever has vaults on two WebDAV servers, or in two Dropbox accounts, can't use both ([#243](https://github.com/authpass/authpass/issues/243), [#287](https://github.com/authpass/authpass/issues/287)). This is the plan to change that: first for WebDAV, then for Google Drive, OneDrive and Dropbox. Steps 1 and 2 are built, except for changing the address of a server. So several WebDAV servers work, while the other storages still have one account.
 
-## What goes wrong today
+## What goes wrong without it
 
-A vault remembers the storage and its path there, but not the server or account. If somebody signs in to a second WebDAV server, AuthPass looks for the vaults of the first one there, too. Usually it finds nothing. If both servers have a file at the same path, it takes the one for the other.
+For WebDAV, this was so up to 2.0.1. A vault remembers the storage and its path there, but not the server or account. If somebody signs in to a second WebDAV server, AuthPass looks for the vaults of the first one there, too. Usually it finds nothing. If both servers have a file at the same path, it takes the one for the other.
 
 With Dropbox and OneDrive, each file has its own id, so AuthPass finds nothing instead of the wrong file. The vault is still out of reach until somebody signs in to the first account again.
 
@@ -85,14 +85,22 @@ Groundwork (built):
 - `CloudStorageBloc` keeps the accounts, makes providers by id and tells the screens about changes. What can be added (`availableCloudStorage`) and what is there (`accountsOf`) are two lists. The second one needs `loadAccounts`, which the screens call, and which never throws. It also remembers who the first account belongs to, as earlier versions only stored its sign-in.
 - The records for further accounts.
 
-For users:
+For users (built, except for the moved server):
 
-- **Open a vault:** one row for each server, named by its host, then "Add WebDAV or Nextcloud". If two accounts have the same host, the row also has what tells them apart: the user name, or else the port or path. Without a server, everything looks like today.
+- **Open a vault:** one row for each server, named by its host, then "Add WebDAV or Nextcloud". If two accounts have the same host, the row also has what tells them apart: the user name, or else the port or path. Without a server, everything looks like before.
 - **Save as, second place, new vault:** the same list.
 - **Recent vaults and the page of a vault:** the host instead of "WebDAV".
 - **Sign in again:** shows the address and the user name, and only asks for the password.
 - **Moved server:** "Change address" for the server, as it is no longer part of signing in. See below.
 - **The same account** is the same address and user name. Upper case in the host, the usual port and a slash at the end make no difference.
+
+How it works:
+
+- A list of storages is made of `StoragePlace`s: an account, or adding one. Whoever chooses one gets `StoragePlace.choose`, which opens the list of files.
+- Somebody who adds an account signs in to a provider of its own, which keeps the sign-in in memory (`NewStorageAccount`). Only then AuthPass knows whether that account is already there. `finish` stores it, and the page goes on with the real provider. So `CloudStorageSelectorSaveResult.provider` can be another one than the one which was chosen.
+- `nameOnScreen` is the name of the account. Errors without a connection only have "WebDAV" in their own text, because of rule 5. The screens which know the vault say the server.
+- The backup of a phone has the list of vaults, but no sign-ins and accounts. Such a vault asks for the address once more, and its account is then there again with the same id (`CloudStorageHelperBase.saveSignIn`). If somebody added the same server anew before, it is in the list twice.
+- AutoFill on Android can sign in again, but not add an account.
 
 **Changing the address of a server** is not only a new address for the account. A vault remembers its file as the server wrote it, and WebDAV allows two ways: with the whole address (`https://old.example/dav/a.kdbx`) or only the path (`/dav/a.kdbx`). With a new address, the first one still leads to the old server, and the second one to the old path. So:
 
@@ -102,11 +110,11 @@ For users:
 - Nothing is saved or merged before that is done.
 - Independent of moving: AuthPass never sends a sign-in to another host than the one of the account, even if a stored file says so.
 
-This can also be a pull request of its own after step 2. Until then, a moved server is added as a new one.
+This is a pull request of its own. Until then, a moved server is added as a new one.
 
-Tests for that: both ways to write a file, the same `ETag` on both servers, another vault at the same path. Tests for the accounts: two servers in the test itself, once with different vaults at the same path, once with a copy of the same vault. Open, save, sign out of one, sign in again and read offline, each time without touching the other. An unreadable record removes nothing. Closing AuthPass after each single write leaves all earlier accounts usable. The same if a write fails, or if the list is full. A late token doesn't bring back an account. Going back to an older version, changing Quick Unlock there and updating again only costs the one vault its Quick Unlock. Then once by hand with two real servers.
+Tests for that: both ways to write a file, the same `ETag` on both servers, another vault at the same path. Tests for the accounts (`several_webdav_test.dart`, `several_servers_test.dart` and `storage_accounts_test.dart`): two servers in the test itself, once with different vaults at the same path, once with a copy of the same vault. Open, save, sign out of one, sign in again and read offline, each time without touching the other. An unreadable record removes nothing. Closing AuthPass after each single write leaves all earlier accounts usable. The same if a write fails, or if the list is full. A late token doesn't bring back an account. Going back to an older version, changing Quick Unlock there and updating again only costs the one vault its Quick Unlock. Then once by hand with two real servers.
 
-**A copy of the same vault (#287):** the report is about a vault with a backup of it on a second server. AuthPass refuses to open the same vault from two places at once, whatever the servers are. After this step, both copies are in the list and each opens, but not at the same time. The message about it has to name the servers, because today it only shows two equal paths.
+**A copy of the same vault (#287):** the report is about a vault with a backup of it on a second server. AuthPass refuses to open the same vault from two places at once, whatever the servers are. Now both copies are in the list and each opens, but not at the same time. The message about it names the servers, as it only showed two equal paths before.
 
 **Not solved:** AuthPass can't know that an existing vault in the list belongs to an earlier server. Whoever switched between servers adds the other one, opens the vault from there and removes the old entry.
 

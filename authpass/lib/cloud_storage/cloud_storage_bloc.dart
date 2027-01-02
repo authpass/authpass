@@ -197,13 +197,7 @@ class CloudStorageBloc {
     final String id;
     if (_isFirstFree(kind, adding._used)) {
       id = kind.id;
-      await _helper.saveCredentials(id, signIn);
-      try {
-        await _helper.accounts.saveAccount(id, account);
-      } catch (e) {
-        // [_loadFirstAccount] finds it out again from the sign-in.
-        _logger.warning('Unable to remember an account (${e.runtimeType}).');
-      }
+      await _helper.saveSignIn(id, signIn, account: account);
     } else {
       id = adding.provider.id;
       await _helper.accounts.add(id, account: account, signIn: signIn);
@@ -388,25 +382,18 @@ class NewStorageAccount {
   late final _helper = _UnstoredSignIn(_bloc._helper);
 
   /// Only for signing in, never for a vault.
-  late final CloudStorageProvider provider =
-      (_kind as CloudStorageWithAccounts).providerOfAccount(
+  late final CloudStorageProvider provider = (_kind as CloudStorageWithAccounts)
+      .providerOfAccount(
         CloudStorageProvider.idOfAccount(_kind.type, UuidUtil.createUuid()),
         helper: _helper,
       );
-
-  /// The account, once [finish] is done.
-  CloudStorageProvider? get added => _added;
-  CloudStorageProvider? _added;
 
   /// Stores the sign-in of [provider]. Adding an account which is already there
   /// only updates its sign-in. If that can't be stored, it works until AuthPass
   /// is closed. A new account which can't be stored throws, and all accounts are
   /// as before.
-  Future<({CloudStorageProvider provider, bool isStored})> finish() async {
-    final result = await _bloc._finishAdding(this);
-    _added = result.provider;
-    return result;
-  }
+  Future<({CloudStorageProvider provider, bool isStored})> finish() =>
+      _bloc._finishAdding(this);
 }
 
 /// Keeps a sign-in in memory until it is clear whose it is.
@@ -428,6 +415,13 @@ class _UnstoredSignIn implements CloudStorageHelperBase {
   @override
   Future<void> saveCredentials(String cloudStorageId, String data) async =>
       signIn = data;
+
+  @override
+  Future<void> saveSignIn(
+    String cloudStorageId,
+    String data, {
+    required StorageAccount account,
+  }) async => signIn = data;
 
   @override
   Future<void> deleteCredentials(String cloudStorageId) async => signIn = null;

@@ -435,7 +435,18 @@ abstract class CloudStorageHelperBase {
   Analytics get analytics;
   Future<String?> loadCredentials(String cloudStorageId);
 
+  /// Replaces the sign-in of an account which is there, for example after
+  /// renewing it.
   Future<void> saveCredentials(String cloudStorageId, String data);
+
+  /// Stores the sign-in which somebody just made, and whose it is. A vault can
+  /// need an account which isn't there: a backup of a phone has the list of
+  /// vaults, but no sign-ins and accounts.
+  Future<void> saveSignIn(
+    String cloudStorageId,
+    String data, {
+    required StorageAccount account,
+  });
 
   Future<void> deleteCredentials(String cloudStorageId);
 
@@ -605,9 +616,12 @@ abstract class CloudStorageProviderClientBase<CLIENT>
 abstract class CloudStorageSelectorResult {}
 
 class CloudStorageSelectorSaveResult implements CloudStorageSelectorResult {
-  CloudStorageSelectorSaveResult(this.parent, this.fileName);
+  CloudStorageSelectorSaveResult(this.parent, this.fileName, {this.provider});
   final CloudStorageEntity? parent;
   final String fileName;
+
+  /// The account which somebody chose. It can be a new one.
+  final CloudStorageProvider? provider;
 }
 
 class CloudStorageSelectorLoadResult implements CloudStorageSelectorResult {

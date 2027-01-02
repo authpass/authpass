@@ -10,6 +10,7 @@ import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx/vault_protection.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/settings.dart';
+import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
 import 'package:authpass/env/_base.dart';
@@ -703,7 +704,7 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
     if (source is! FileSourceCloudStorage) {
       return;
     }
-    final storage = source.storageName(loc);
+    final storage = source.storageNameOnScreen(loc);
     switch (problem) {
       case OfflineReason.noConnection:
         await DialogUtils.showNoConnection(
@@ -848,9 +849,17 @@ class _FileLocationState extends State<_FileLocation> {
   late final Future<String?> _account = widget.fileSource.loadStorageAccount();
 
   @override
+  void initState() {
+    super.initState();
+    unawaited(context.read<CloudStorageBloc>().loadAccounts());
+  }
+
+  @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final storageName = widget.fileSource.storageName(loc);
+    // For the name of the account.
+    context.watch<CloudStorageBloc>();
+    final storageName = widget.fileSource.storageNameOnScreen(loc);
     return FutureBuilder<String?>(
       future: _account,
       builder: (context, snapshot) {
