@@ -37,6 +37,7 @@ import 'package:authpass/ui/screens/onboarding/onboarding.dart';
 import 'package:authpass/ui/screens/preferences.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/android_vault_lock.dart';
+import 'package:authpass/ui/widgets/auto_lock.dart';
 import 'package:authpass/ui/widgets/platform_menu_bar.dart';
 import 'package:authpass/ui/widgets/sane_view_insets.dart';
 import 'package:authpass/ui/widgets/savefile/save_csv_export.dart';
@@ -382,6 +383,9 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
     askForVault: _askForVaultOfPasskey,
   );
   final _vaultLock = GlobalKey<AndroidVaultLockState>();
+
+  /// It stays locked when another text size changes what is around it.
+  final _autoLock = GlobalKey();
 
   GlobalKey<NavigatorState>? get _navigatorKey => widget.navigatorKey;
 
@@ -802,6 +806,13 @@ class _AuthPassAppState extends State<AuthPassApp> with StreamSubscriberMixin {
                     ? AndroidVaultLock(
                         key: _vaultLock,
                         navigatorKey: widget.navigatorKey,
+                        child: child ?? const SizedBox.shrink(),
+                      )
+                    : AuthPassPlatform.isMacOS
+                    ? AutoLock(
+                        key: _autoLock,
+                        navigatorKey: widget.navigatorKey,
+                        timeout: (_appData ?? AppData()).idleTimeout,
                         child: child ?? const SizedBox.shrink(),
                       )
                     : _windowsPasskeys != null

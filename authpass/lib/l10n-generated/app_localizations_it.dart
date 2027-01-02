@@ -128,6 +128,14 @@ class AppLocalizationsIt extends AppLocalizations {
       'Compare the codes in AuthPass and the selected browser. Then choose which vaults to share.';
 
   @override
+  String get chromeFollowsLock =>
+      'Opening a vault in AuthPass also unlocks it for your browser. Locking AuthPass locks both.';
+
+  @override
+  String get chromeNeverMac =>
+      'While a vault is open, another program on this Mac could ask AuthPass for its passwords. Choose a check if you run programs which you don’t fully trust.';
+
+  @override
   String get chromeAfterStart =>
       'Click AuthPass in the browser to start the app. Open a vault and unlock browser access after each start.';
 
@@ -936,6 +944,21 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get idleLockTitle => 'Lock AuthPass after inactivity';
+
+  @override
+  String get macIdleLockHelp =>
+      'The time starts when nobody uses the keyboard or mouse, in any app. AuthPass also locks when your Mac goes to sleep or locks its screen. Your browser can only use vaults while they are open.';
+
+  @override
+  String autoLockedIdle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Nobody used this Mac for $count minutes.',
+      one: 'Nobody used this Mac for 1 minute.',
+    );
+    return '$_temp0 You can change this time in the settings under “Security and privacy”.';
+  }
 
   @override
   String get idleLockHelp =>

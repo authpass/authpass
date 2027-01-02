@@ -51,8 +51,19 @@ class PreviewVisibility extends ValueNotifier<bool> {
     if (!next) {
       _told = false;
     }
-    super.value = next;
+    super.value = next && !_appLocked;
   }
+
+  /// The settings lie over all of AuthPass, also over its lock. So they close
+  /// and can't open while it keeps vaults open behind that.
+  set appLocked(bool locked) {
+    _appLocked = locked;
+    if (locked) {
+      value = false;
+    }
+  }
+
+  bool _appLocked = false;
 
   /// Opens the settings to tell how a request ended. The next request puts
   /// back what was open before, unless the person left the settings.

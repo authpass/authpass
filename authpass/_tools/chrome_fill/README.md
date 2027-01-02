@@ -501,19 +501,22 @@ A failed or cancelled prompt denies the operation.
 The choice applies to this pairing. You can change it in the connected
 AuthPass window. Tightening takes effect immediately.
 
-- **Every 15 minutes** is the default. Pairing counts as a successful check.
+- **Every 15 minutes** is the default if AuthPass never locks by itself, and in
+  the preview. Pairing counts as a successful check. So does opening a paired
+  vault in AuthPass.
   The first fill at or beyond 15 minutes since the last successful check
   prompts again. Fills inside the window do not extend it. A continuous
   clock counts time asleep.
 - **Before every fill** asks after choosing the login, including after a
   **Fill once** confirmation for a related host.
-- **Never** skips fill authentication. Anyone controlling this profile and
-  the desktop could request and approve fills. Pairing, unlocking
-  Chrome access and saving still require device authentication.
+- **Never** skips fill authentication. It is the default for new pairings, as
+  AuthPass [locks by itself](../../docs/auto-lock.md). Anyone controlling this
+  profile and the desktop could request and approve fills while a vault is
+  open. Pairing and saving still require device authentication.
 
 Saving a new login and remembering a website ask every time, whatever this is set
-to. That check also covers the fill that belongs to it. If access is locked,
-unlocking it comes first and asks separately.
+to. That check also covers the fill that belongs to it. In the preview, unlocking
+access comes first if it is locked, and asks separately.
 
 To check the real prompt, pair and choose **Before every fill**. Cancel a
 fill and verify both fields remain empty. Try changing to **Never**, cancel,
@@ -679,7 +682,13 @@ reveals no account, pairing or lock state. Chrome checks the connection
 using a signed status request and an encrypted reply with the lock state.
 The extension never retries an interrupted fill. A status check never
 unlocks Chrome access. Each restart begins locked. The app must have
-at least one paired database open before the person can unlock Chrome access.
+at least one paired database open before Chrome gets access.
+
+AuthPass on a Mac has only one lock: opening a paired vault also opens it for
+Chrome, and locking AuthPass locks both, see
+[auto-lock.md](../../docs/auto-lock.md). The preview, Windows and Linux have a
+separate lock for Chrome, which works as follows.
+
 A request for a login asks for that by itself if one is open. If the person
 opens it only then, they choose **Unlock**. The same goes for 30 seconds after
 such a question ended without an approval, because a website can have its

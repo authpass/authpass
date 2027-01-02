@@ -1,3 +1,4 @@
+import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/widgets/shortcut/authpass_intents.dart';
 import 'package:authpass/ui/widgets/shortcut/shortcuts.dart';
@@ -100,6 +101,9 @@ class _KeyboardHandlerState extends State<KeyboardHandler> {
         keyDownHandler: (hotKey) {
           _logger.fine('received global hotkey $hotKey');
           WindowManager.instance.show();
+          if (_locked) {
+            return;
+          }
           if (KeyboardHandler.searchInstead case final search?) {
             search();
             return;
@@ -115,6 +119,10 @@ class _KeyboardHandlerState extends State<KeyboardHandler> {
       );
     }
   }
+
+  /// Whatever opens now would be behind the lock.
+  bool get _locked =>
+      mounted && context.read<KdbxBloc>().lockedWithOpenVaults.value;
 
   void _disposeSystemWideShortcuts() {
     if (KeyboardHandler.supportsSystemWideShortcuts) {

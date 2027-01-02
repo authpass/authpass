@@ -270,7 +270,7 @@ void main() {
           navigator.pushAndRemoveUntil<void>(
             PageRouteBuilder<void>(
               settings: const RouteSettings(name: '/lock'),
-              pageBuilder: (_, _, _) => LockedScreen(),
+              pageBuilder: (_, _, _) => const LockedScreen(),
             ),
             (_) => false,
           ),

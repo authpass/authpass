@@ -122,6 +122,18 @@ Future<void> _listen(
         onFiles: demo.filesChanged,
         onContents: demo.contentsChanged,
       );
+      if (demo.followsApp) {
+        void follow() {
+          final locked = bloc.lockedWithOpenVaults.value;
+          visible.appLocked = locked;
+          demo.appLocked = locked;
+        }
+
+        bloc.lockedWithOpenVaults.addListener(follow);
+        follow();
+        // Somebody can have opened a vault before this was ready.
+        demo.filesChanged();
+      }
       if (Platform.isWindows) {
         windows.monitor(demo);
       }

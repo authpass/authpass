@@ -62,6 +62,34 @@ void main() {
     expect(prompts, 3);
   });
 
+  test('opening a vault counts as a check until the next lock', () async {
+    await presence.pair(Frequency.recent, 'Personal');
+    prompts = 0;
+    presence.lock();
+    now = 1000000;
+    await presence.opened();
+    now += 899999;
+    expect(await presence.fill(origin), isTrue);
+    expect(prompts, 0);
+    now++;
+    expect(await presence.fill(origin), isTrue);
+    expect(prompts, 1);
+    presence.lock();
+    expect(await presence.fill(origin), isTrue);
+    expect(prompts, 2);
+    // A lock right after opening wins.
+    final late = presence.opened();
+    presence.lock();
+    await late;
+    expect(await presence.fill(origin), isTrue);
+    expect(prompts, 3);
+    // Stricter settings don't care.
+    await presence.change(Frequency.every);
+    await presence.opened();
+    expect(await presence.fill(origin), isTrue);
+    expect(prompts, 4);
+  });
+
   test('every fill prompts even immediately after pairing', () async {
     expect(await presence.pair(Frequency.every, 'Personal'), isTrue);
     expect(await presence.fill(origin), isTrue);

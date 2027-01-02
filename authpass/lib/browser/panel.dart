@@ -1,4 +1,5 @@
 import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/auto_lock.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -110,12 +111,14 @@ class ChromePanel extends StatelessWidget {
             child: child!,
           ),
         },
-        home: Builder(builder: _settings),
+        home: Builder(
+          builder: (context) => _settings(context, preferences),
+        ),
       );
     },
   );
 
-  Widget _settings(BuildContext context) {
+  Widget _settings(BuildContext context, AppData? preferences) {
     final loc = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
@@ -137,6 +140,7 @@ class ChromePanel extends StatelessWidget {
         openDatabase: () => visible.value = false,
         visible: visible,
         chromeFailed: chromeFailed,
+        locksByItself: preferences?.idleTimeout != IdleTimeout.never,
       ),
     );
   }

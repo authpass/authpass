@@ -678,6 +678,10 @@ class KdbxBloc {
   /// Different after every lock, also if it kept the files open.
   int get lockEpoch => _unlockEpoch;
 
+  /// Whether AuthPass is locked although vaults are open, because one of them
+  /// has a change which isn't saved. Nothing may use them then.
+  final lockedWithOpenVaults = ValueNotifier(false);
+
   /// A lock also revokes credentials submitted before the first read finishes.
   void cancelPendingUnlocks() {
     _unlockEpoch++;
@@ -689,6 +693,7 @@ class KdbxBloc {
     _unfinishedSavesChanged.close();
     _accessRequiredChanged.close();
     offlineCopies.dispose();
+    lockedWithOpenVaults.dispose();
     //    super.dispose();
   }
 

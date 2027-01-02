@@ -128,6 +128,14 @@
   "@chromePairStepInfo": {
     "description": "Explains the second step to connect Chrome, “Pair Chrome with AuthPass”. Both means Chrome and AuthPass"
   },
+  "chromeFollowsLock": "Opening a vault in AuthPass also unlocks it for your browser. Locking AuthPass locks both.",
+  "@chromeFollowsLock": {
+    "description": "Note in the browser part of the AutoFill page on a Mac. There is no separate lock for the browser"
+  },
+  "chromeNeverMac": "While a vault is open, another program on this Mac could ask AuthPass for its passwords. Choose a check if you run programs which you don’t fully trust.",
+  "@chromeNeverMac": {
+    "description": "Below chromeAskMac on a Mac if “Never” is selected, which is what new pairings start with"
+  },
   "chromeAfterStart": "Click AuthPass in the browser to start the app. Open a vault and unlock browser access after each start.",
   "@chromeAfterStart": {
     "description": "Note in the Chrome part of the AutoFill page. “Its button” is the one of AuthPass, in a login field or in Chrome’s toolbar. “After each start” means of AuthPass"
@@ -1175,7 +1183,14 @@
   "lockAllFiles": "Lock all open vaults",
   "@lockAllFiles": {},
   "idleLockTitle": "Lock AuthPass after inactivity",
-  "@idleLockTitle": {"description": "Android preference for the idle time before locking open vaults."},
+  "@idleLockTitle": {"description": "Preference on Android and the Mac for the idle time before locking open vaults."},
+  "macIdleLockHelp": "The time starts when nobody uses the keyboard or mouse, in any app. AuthPass also locks when your Mac goes to sleep or locks its screen. Your browser can only use vaults while they are open.",
+  "@macIdleLockHelp": {"description": "Explains idleLockTitle on a Mac. “Your browser” is Chrome, Edge or Firefox with the extension of AuthPass."},
+  "autoLockedIdle": "{count, plural, =1{Nobody used this Mac for 1 minute.} other{Nobody used this Mac for {count} minutes.}} You can change this time in the settings under “Security and privacy”.",
+  "@autoLockedIdle": {
+    "description": "On the lock screen of a Mac, below “AuthPass is locked”. Says why it locked by itself.",
+    "placeholders": {"count": {"type": "int"}}
+  },
   "idleLockHelp": "Time away from AuthPass counts. Turning off the screen always locks your vaults.",
   "@idleLockHelp": {"description": "Explains the Android inactivity timer and screen-off rule."},
   "reuseTitle": "Reuse unlocked vaults for autofill",
@@ -1194,7 +1209,7 @@
   "@timeoutHalfMinute": {"description": "Short Android autofill reuse duration."},
   "timeoutMinutes": "{count, plural, =1{1 minute} other{{count} minutes}}",
   "@timeoutMinutes": {
-    "description": "Android auto-lock and autofill reuse time in minutes.",
+    "description": "Time until AuthPass locks by itself on Android and a Mac, and autofill reuse time on Android, in minutes.",
     "placeholders": {"count": {"type": "int"}}
   },
   "macAutofillOff": "Off. Needs Touch ID, and vaults in the format KDBX 4.",
@@ -1531,7 +1546,7 @@
   "timeoutUpdateFailed": "Couldn’t change the lock settings.",
   "@timeoutUpdateFailed": {"description": "Android could not update a vault timeout preference."},
   "unlockDrafts": "Your changes are still open. Unlock each vault to continue.",
-  "@unlockDrafts": {"description": "After Android auto-lock, confirm each open vault before resuming an edit or save."},
+  "@unlockDrafts": {"description": "After AuthPass locked by itself on Android or a Mac, confirm each open vault before resuming an edit or save."},
   "preferenceAllowScreenshots": "Allow Screenshots of the App",
   "@preferenceAllowScreenshots": {},
   "androidAutofillTitle": "Use AuthPass for Android autofill",

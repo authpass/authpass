@@ -1,6 +1,7 @@
 import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/app_data.dart';
+import 'package:authpass/bloc/auto_lock.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -9,6 +10,7 @@ import 'package:authpass/ui/common_fields.dart';
 import 'package:authpass/ui/navigation/vault_actions.dart';
 import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/widgets/android_timeouts.dart';
+import 'package:authpass/ui/widgets/choice_tile.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -36,6 +38,27 @@ class SecuritySettings extends HookWidget {
       children: [
         if (AndroidPopupSession.isLauncher) ...[
           const AndroidTimeouts(),
+        ],
+        if (AuthPassPlatform.isMacOS) ...[
+          ChoiceTile<IdleTimeout>(
+            icon: AppIcons.lockTimer,
+            title: loc.idleLockTitle,
+            help: loc.macIdleLockHelp,
+            value: appData.idleTimeout,
+            choices: [
+              for (final option in IdleTimeout.values) ...[
+                Choice(
+                  option,
+                  option == IdleTimeout.never
+                      ? loc.lockNever
+                      : loc.timeoutMinutes(option.storedMinutes),
+                ),
+              ],
+            ],
+            onChanged: (option) => appDataBloc.update(
+              (builder, data) => builder.idleLockMinutes = option.storedMinutes,
+            ),
+          ),
         ],
         // iOS cannot stop a screenshot the user takes, only the one the system
         // takes for the app switcher. The setting is shared all the same —
