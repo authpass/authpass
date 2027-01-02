@@ -44,6 +44,9 @@ class FakeCloud extends Fake implements CloudStorageProvider {
   FakeCloud(this.displayName, [this.displayIcon = FileSourceIcon.dropbox]);
 
   @override
+  Object? get signInMarker => null;
+
+  @override
   final String displayName;
 
   @override

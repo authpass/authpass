@@ -13,6 +13,7 @@ import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
+import 'package:authpass/bloc/kdbx/forget_vault.dart';
 import 'package:authpass/bloc/kdbx/not_enough_memory_exception.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
@@ -738,25 +739,8 @@ class _RecentVaultTile extends StatelessWidget {
         },
       );
 
-  Future<void> _forget(AppDataBloc appDataBloc, KdbxBloc kdbxBloc) async {
-    await appDataBloc.update((builder, data) {
-      // Another tab can have changed its name.
-      builder.previousFiles.removeWhere((other) => other.uuid == file.uuid);
-    });
-    await kdbxBloc.onAutofillChanged?.call();
-    if (source case final FileSourceCloudStorage source) {
-      try {
-        await source.deleteCache();
-      } on Exception catch (error, stackTrace) {
-        // Without details, which can have the path.
-        _logger.warning(
-          'Unable to remove a copy. ${error.runtimeType}',
-          null,
-          stackTrace,
-        );
-      }
-    }
-  }
+  Future<void> _forget(AppDataBloc appDataBloc, KdbxBloc kdbxBloc) =>
+      forgetVault(appDataBloc, kdbxBloc, uuid: file.uuid, source: source);
 
   /// Deletes the copy in the browser, after offering to download it.
   Future<void> _delete(BuildContext context) async {
