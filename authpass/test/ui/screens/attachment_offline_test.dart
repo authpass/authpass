@@ -59,6 +59,9 @@ class _KdbxBloc extends MockKdbxBloc {
 const _address = 'cloud.example';
 
 class _Cloud extends Fake implements AuthPassCloudProvider {
+  @override
+  Object? get signInMarker => null;
+
   /// Ends with the error once this completes.
   final lost = Completer<void>();
 

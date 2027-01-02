@@ -6,6 +6,7 @@ import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui.dart';
 import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/cloud_storage/storage_account_records.dart';
+import 'package:authpass/cloud_storage/storage_in_use.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/dialog_utils.dart';
 import 'package:logging/logging.dart';
@@ -36,6 +37,9 @@ class StoragePlace {
     this.hasOthers = false,
   });
 
+  /// An account which is already there.
+  const StoragePlace.account(CloudStorageProvider account) : this._(account);
+
   /// The account, or the kind of storage if this [adds] one.
   final CloudStorageProvider provider;
 
@@ -56,6 +60,29 @@ class StoragePlace {
     return [
       for (final kind in storages.availableCloudStorage) ...[
         ..._ofKind(storages, kind, used),
+      ],
+    ];
+  }
+
+  /// What somebody can add, without AuthPass Cloud. [used] has the ids of the
+  /// accounts which are there. A storage with only one account isn't offered
+  /// again.
+  static List<StoragePlace> toAdd(
+    BuildContext context, {
+    required Set<String> used,
+  }) {
+    final storages = context.read<CloudStorageBloc>();
+    final inUse = storagesInUse(
+      context.read<AppData>(),
+      context.read<KdbxBloc>(),
+    );
+    return [
+      for (final kind in StorageInUse.kindsOf(storages)) ...[
+        if (storages.canAdd(kind, used: inUse)) ...[
+          ..._ofKind(storages, kind, inUse).where((place) => place.adds),
+        ] else if (!used.contains(kind.id)) ...[
+          StoragePlace._(kind),
+        ],
       ],
     ];
   }

@@ -18,6 +18,9 @@ import '../util/test_util.dart';
 
 class _FakeProvider extends Fake implements CloudStorageProvider {
   @override
+  Object? get signInMarker => null;
+
+  @override
   bool isAuthenticated = true;
 
   int signIns = 0;

@@ -695,6 +695,9 @@ class _RevisionCheckingProvider extends Fake implements CloudStorageProvider {
 
 class _CreatingCloudStorageProvider extends Fake
     implements CloudStorageProvider {
+  @override
+  Object? get signInMarker => null;
+
   final output = _PlainFileSource(uuid: 'cloud-destination');
   final createStarted = Completer<void>();
   Completer<void>? createGate;

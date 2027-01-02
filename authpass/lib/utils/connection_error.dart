@@ -68,13 +68,30 @@ const _otherErrors = [
   'Request to ',
 ];
 
+/// The [CloudStorageProvider.signInMarker] which a storage refused last.
+final _refusedSignIns = Expando<Object>();
+
 extension ReachCloudStorage on CloudStorageProvider {
   /// Runs a [request] to this storage. Throws [StorageUnreachableException] if
   /// there is no connection, whatever the storage has for that.
   Future<T> reach<T>(Future<T> Function() request) async {
+    final before = signInMarker;
     try {
-      return await request();
+      final result = await request();
+      if (identical(_refusedSignIns[this], signInMarker)) {
+        // A password can be right again later.
+        _refusedSignIns[this] = null;
+      }
+      return result;
     } catch (e, stackTrace) {
+      if (e is StorageSignInRequiredException) {
+        final now = signInMarker;
+        // It can only have been loaded for this request, and some storages
+        // forget it once it was refused. Another one was not asked about.
+        if (before == null || now == null || identical(before, now)) {
+          _refusedSignIns[this] = now ?? before;
+        }
+      }
       if (!isConnectionError(e)) {
         rethrow;
       }
@@ -84,4 +101,14 @@ extension ReachCloudStorage on CloudStorageProvider {
       );
     }
   }
+
+  /// Whether the storage didn't accept the sign-in the last time. AuthPass only
+  /// knows that until it is closed.
+  bool get isSignInRefused => switch (_refusedSignIns[this]) {
+    null => false,
+    final refused => signInMarker == null || identical(signInMarker, refused),
+  };
+
+  /// Somebody signed out, so that it no longer matters.
+  void forgetRefusedSignIn() => _refusedSignIns[this] = null;
 }

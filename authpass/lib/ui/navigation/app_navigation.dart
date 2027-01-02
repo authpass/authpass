@@ -226,6 +226,13 @@ enum SettingsPage {
   search,
   vaults,
 
+  /// The accounts of all storages but AuthPass Cloud.
+  storageAccounts,
+
+  /// One of them, see [AppNavigation.storageAccount]. Belongs to
+  /// [storageAccounts].
+  storageAccount,
+
   /// Belongs to [vaults] and [cloudAccount], which both lead there.
   cloudAttachments,
 
@@ -287,6 +294,16 @@ class AppNavigation extends ChangeNotifier {
     }
   }
 
+  /// The `CloudStorageProvider.id` for [SettingsPage.storageAccount].
+  String? get storageAccount => _storageAccount;
+  String? _storageAccount;
+
+  /// Leads to the page about the account with [id].
+  void showStorageAccount(@NonNls String id) {
+    _storageAccount = id;
+    showSettingsPage(SettingsPage.storageAccount);
+  }
+
   /// The vault whose page is open in the settings.
   FileSource? get settingsVault => _settingsVault;
   FileSource? _settingsVault;
@@ -301,7 +318,8 @@ class AppNavigation extends ChangeNotifier {
   /// Leads to the page about [vault].
   void showVault(FileSource vault) {
     if (_section != AppSection.settings ||
-        _settingsPage == SettingsPage.cloudAccount) {
+        _settingsPage == SettingsPage.cloudAccount ||
+        _settingsPage == SettingsPage.storageAccount) {
       _beforeVault = (section: _section, page: _settingsPage);
     }
     _section = AppSection.settings;

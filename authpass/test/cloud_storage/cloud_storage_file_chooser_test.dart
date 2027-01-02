@@ -24,6 +24,9 @@ CloudStorageEntity _file(String id) => CloudStorageEntity(
 class _FakeProvider extends Fake
     implements CloudStorageProvider, CloudStorageFileChooser {
   @override
+  Object? get signInMarker => null;
+
+  @override
   bool isAuthenticated = true;
 
   bool supported = true;
