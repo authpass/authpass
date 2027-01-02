@@ -509,6 +509,20 @@ class AlwaysAllowTest : PopupWindow() {
         assertEquals(emptyList<Any>(), app.permissions.apps())
     }
 
+    // AutoFill rule: embedded-forms
+    @Test
+    fun theQuestionNamesThePageAroundAnEmbeddedForm() {
+        suggest(website)
+        val plan = app.popupPlan(website)!!
+        val menu = Menu(app.begin(), plan, texts + mapOf("target" to "https://$SITE", "embedded" to "in page",
+            "permits" to listOf(null), "logins" to listOf("hash")), listOf("Account"))
+        app.publish(menu)
+        app.shownRows.add(plan, menu.logins, SystemClock.elapsedRealtime())
+        val activity = tap(menu.tokens.first(), website).get()
+        assertAsks(activity)
+        assertTrue(shows(activity, "https://$SITE\nin page"))
+    }
+
     @Test
     fun aWebsiteOfAnotherDomainHasNoCheckbox() {
         val activity = search(website, mapOf("saved" to "https://other.example"))

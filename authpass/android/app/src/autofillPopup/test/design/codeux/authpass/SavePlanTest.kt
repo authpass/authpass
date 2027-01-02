@@ -267,6 +267,79 @@ class SavePlanTest : PopupWindow() {
         assertTyped(read(together), "someone", "synthetic")
     }
 
+    /** As Chromium reports a form in a frame: the page around it has the form, and
+     * each field its own address. */
+    private fun embedded(
+        vararg fields: Pair<String, Field>, top: String = "www.example.com", scheme: String = "https",
+    ): AssistStructure {
+        fields.forEach { (site, field) ->
+            `when`(field.node.webDomain).thenReturn(site)
+            `when`(field.node.webScheme).thenReturn(scheme)
+        }
+        val form = parent(node("form", mapOf("name" to "")), fields.map { it.second.node })
+        `when`(form.webDomain).thenReturn(top)
+        `when`(form.webScheme).thenReturn("https")
+        return screen(CHROME, form)
+    }
+
+    // AutoFill rule: embedded-forms
+    @Test
+    fun fillsAnEmbeddedFormOfTheSameWebsiteButDoesNotSaveIt() {
+        // App Store Connect marks neither field as a password.
+        val username = input("text", "username webauthn", "account_name_text_field")
+        val password = input("password", "off", "password_text_field", label = "Password")
+        val form = embedded(SITE to username, SITE to password)
+        val plan = app.popupPlan(form)!!
+        assertEquals(WebDomain("https", SITE), plan.site)
+        assertEquals(WebDomain("https", "www.example.com"), plan.page)
+        assertEquals(listOf(username.id, password.id), plan.fields)
+        assertEquals(mapOf("scheme" to "https", "domain" to "www.example.com"), plan.arguments(1)["page"])
+        // Only the address of the form counts, not that of the page around it.
+        assertTrue(plan.isSavedIn(listOf("https://$SITE")))
+        assertFalse(plan.isSavedIn(listOf("https://www.example.com")))
+        assertRefused(form)
+        assertRefused(embedded(SITE to input("text", "username"), SITE to input("password", "new-password")))
+        assertNull(app.popupPlan(webForm(username, password))!!.page)
+
+        val code = input("text", "one-time-code")
+        assertEquals("www.example.com", app.popupPlan(embedded(SITE to code))!!.page!!.domain)
+        val first = input("text", "username", "username")
+        assertEquals("www.example.com", app.popupPlan(embedded(SITE to first))!!.page!!.domain)
+    }
+
+    // AutoFill rule: embedded-forms
+    @Test
+    fun refusesOtherEmbeddedForms() {
+        fun user() = input("text", "username")
+        fun secret() = input("password", "current-password")
+        val other = "login.other.example"
+        assertNotNull(app.popupPlan(embedded(SITE to user(), SITE to secret())))
+        // Another website, also if only one field or a field for something else is from there.
+        assertNull(app.popupPlan(embedded(other to user(), other to secret())))
+        assertNull(app.popupPlan(embedded(other to user(), SITE to secret())))
+        assertNull(app.popupPlan(embedded(SITE to user(), SITE to secret(), other to input("text"))))
+        // Two addresses of the same website for one login.
+        assertNull(app.popupPlan(embedded("www.example.com" to user(), SITE to secret())))
+        assertNull(app.popupPlan(embedded("help.example.com" to user(), SITE to secret())))
+        // The login of the page itself, next to a frame.
+        assertNull(app.popupPlan(embedded(SITE to user(), SITE to secret(), "a.example.com" to input("text"), top = SITE)))
+        assertNull(app.popupPlan(embedded(SITE to user(), SITE to secret(), scheme = "http")))
+    }
+
+    // AutoFill rule: embedded-forms
+    @Test
+    fun offersNothingIfDartSaysItIsAnotherWebsite() {
+        val form = embedded(
+            "a.github.io" to input("text", "username"), "a.github.io" to input("password", "current-password"),
+            top = "b.github.io",
+        )
+        val offered = answer(form) { flutter.answer("matches", texts + ("id" to sequence())) }
+        assertEquals(1, offered!!.rows)
+        assertNull(offered.save)
+        flutter.calls.clear()
+        assertNull(answer(form) { flutter.answer("matches", mapOf("refused" to true)) })
+    }
+
     /** Some websites call their password that. */
     @Test
     fun fillsAPasscodeButDoesNotSaveIt() {

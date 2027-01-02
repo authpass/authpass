@@ -103,7 +103,9 @@ internal fun LinearLayout.recipient(menu: Menu) {
     val name = (context.applicationContext as PopupApplication).permissions.name(app)
     detail(R.drawable.popup_app, menu.data["requester"] as String, app, name)
     if (menu.plan.site != null) {
-        detail(R.drawable.popup_web, menu.data["claim"] as String, menu.data["target"] as String)
+        // The browser shows the address of the page, so name both.
+        detail(R.drawable.popup_web, menu.data["claim"] as String,
+            listOfNotNull(menu.data["target"] as String, menu.data["embedded"] as? String).joinToString("\n"))
     }
 }
 

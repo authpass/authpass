@@ -1859,6 +1859,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get autofillClaim => 'Website reported by the app';
 
   @override
+  String autofillEmbedded(String page) {
+    return 'Embedded in $page';
+  }
+
+  @override
+  String get autofillEmbeddedRefused =>
+      'This form is embedded in a page of another website. AuthPass doesn’t fill it.';
+
+  @override
   String get autofillDestination => 'Saved for';
 
   @override

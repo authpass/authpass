@@ -103,7 +103,7 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
         val canSave = app.offerSave && request.flags and FillRequest.FLAG_COMPATIBILITY_MODE_REQUEST == 0
         val contexts = request.fillContexts
         val next = plan?.let { app.split.begin(it, contexts, canSave) }
-        val delay = plan?.username?.takeIf { canSave && plan.password == null }
+        val delay = plan?.username?.takeIf { canSave && plan.password == null && plan.page == null }
         val ask = canSave && delay == null && plan?.httpAuth != true
         val incoming = if (ask) SaveState.of(request.clientState) else null
         val current = if (ask) runCatching { form?.savePlan() }.getOrNull() else null
@@ -142,6 +142,10 @@ internal class PopupService(private val app: PopupApplication) : ContextWrapper(
             done = true
             signal.setOnCancelListener(null)
             if (signal.isCanceled) return
+            if (app.valid(id) && data.isRefused) {
+                Log.i(TAG, "refused ${elapsed()}ms")
+                return callback.onSuccess(nothingToFill())
+            }
             val response = if (data != null && data["id"] == id && app.valid(id) && elapsed() < budget) {
                 runCatching {
                     val labels = (data["labels"] as List<*>).map { it as String }
