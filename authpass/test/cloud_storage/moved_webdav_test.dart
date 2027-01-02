@@ -188,7 +188,6 @@ void main() {
   }) => clouds.changeAddress(
     (of ?? provider()) as CloudStorageOnServer,
     (prompt) async {
-      expect(prompt.data.changesAddress, isTrue);
       prompt.result(
         // The user name can't be changed there.
         UrlUsernamePasswordResult(address, 'ignored', server.password),

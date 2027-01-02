@@ -27,6 +27,12 @@ mixin NoStorageAccounts on Fake implements CloudStorageBloc {
   bool canChangeAddress(CloudStorageProvider provider) => false;
 
   @override
+  void signInChanged() {}
+
+  @override
+  StorageAccount? accountById(String id) => null;
+
+  @override
   Future<void> loadAccounts() async {}
 
   @override

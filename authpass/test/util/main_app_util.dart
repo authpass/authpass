@@ -423,7 +423,7 @@ class _Diac extends Fake implements DiacBloc {
 }
 
 /// Shows the list and the entry of the files which are open in [bloc], or
-/// [home] instead.
+/// [home] instead. Uses [clouds] if it is set, and otherwise only [storages].
 Future<void> pumpMainApp(
   WidgetTester tester,
   KdbxBloc bloc, {
@@ -436,6 +436,7 @@ Future<void> pumpMainApp(
   FakeAnalytics? analytics,
   bool liveAppData = false,
   Set<CloudStorageProvider> storages = const {},
+  CloudStorageBloc? clouds,
   Widget Function(Widget child)? wrapApp,
 }) async {
   await initializeDateFormatting('en');
@@ -447,7 +448,16 @@ Future<void> pumpMainApp(
       providers: [
         Provider<Env>.value(value: TestEnv(EnvSecretsFake(null))),
         Provider<Deps>.value(value: _Deps(bloc, analytics)),
-        Provider<CloudStorageBloc>.value(value: _CloudStorage(storages)),
+        if (clouds != null) ...[
+          // Like in the app.
+          StreamProvider<CloudStorageBloc>(
+            create: (_) => clouds.accountsChanged.map((_) => clouds),
+            updateShouldNotify: (_, _) => true,
+            initialData: clouds,
+          ),
+        ] else ...[
+          Provider<CloudStorageBloc>.value(value: _CloudStorage(storages)),
+        ],
         Provider<Analytics>.value(value: analytics),
         if (liveAppData) ...[
           ValueListenableProvider<AppData>.value(

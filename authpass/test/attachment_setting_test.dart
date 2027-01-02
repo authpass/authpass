@@ -42,6 +42,10 @@ class _Helper extends Fake implements CloudStorageHelperBase {}
 
 class _Cloud extends AuthPassCloudProvider {
   _Cloud() : super(helper: _Helper());
+
+  @override
+  Object? get signInMarker => null;
+
   @override
   Future<Uint8List> loadAttachment(AuthPassExternalAttachment info) async =>
       utf8.encode('content');

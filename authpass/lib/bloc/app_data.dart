@@ -332,7 +332,8 @@ abstract class OpenedFile implements Built<OpenedFile, OpenedFileBuilder> {
           ..name = name,
       );
 
-  String? get _cloudStorageId {
+  /// The id of its storage or account, or null if it is somewhere else.
+  String? get cloudStorageId {
     if (sourceType != OpenedFilesSourceType.CloudStorage) {
       return null;
     }
@@ -422,7 +423,7 @@ abstract class AppData implements Built<AppData, AppDataBuilder>, HasToJson {
   /// The ids of the storages and accounts which a vault in the list needs.
   Set<String> get cloudStorageIds => {
     for (final file in previousFiles) ...{
-      ?file._cloudStorageId,
+      ?file.cloudStorageId,
     },
   };
 
