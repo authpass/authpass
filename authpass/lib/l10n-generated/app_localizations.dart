@@ -4421,6 +4421,72 @@ abstract class AppLocalizations {
   /// **'Add WebDAV or Nextcloud'**
   String get storageAddWebDav;
 
+  /// In a list of places to open or save a vault, below the accounts which are already there. Leads to signing in to another account of the same storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Add another {storage} account'**
+  String storageAddAnother(String storage);
+
+  /// Title of a dialog. Somebody had to sign in to an account again, but chose another account.
+  ///
+  /// In en, this message translates to:
+  /// **'This is another account'**
+  String get storageOtherAccountTitle;
+
+  /// Text of a dialog. Somebody had to sign in to an account again, but chose another account.
+  ///
+  /// In en, this message translates to:
+  /// **'You signed in as {account}, but AuthPass asked for {expected}. Nothing changed for the vaults there.'**
+  String storageOtherAccount(String account, String expected);
+
+  /// Text of a dialog. Somebody had to sign in to open their vaults, but chose an account without them.
+  ///
+  /// In en, this message translates to:
+  /// **'You signed in as {account}. AuthPass didn’t find {vaults} there, so nothing changed.'**
+  String storageOtherAccountVaults(String account, String vaults);
+
+  /// In a dialog, below the text about another account. There is a button to add it.
+  ///
+  /// In en, this message translates to:
+  /// **'You can also add {account}, and use both.'**
+  String storageOtherAccountAdd(String account);
+
+  /// In a dialog about another account than the one which was asked for. That one is already in the list of storages.
+  ///
+  /// In en, this message translates to:
+  /// **'You have already added {account}. Open its vaults from there.'**
+  String storageOtherAccountThere(String account);
+
+  /// Button in a dialog about another account than the one which was asked for. Adds that one, too.
+  ///
+  /// In en, this message translates to:
+  /// **'Add account'**
+  String get storageOtherAccountAddButton;
+
+  /// Title of a dialog. Somebody signed in, but AuthPass can’t tell whether their vaults are in this account.
+  ///
+  /// In en, this message translates to:
+  /// **'Is this the right account?'**
+  String get storageUnsureAccountTitle;
+
+  /// Text of a dialog. Somebody signed in, but AuthPass can’t tell whether their vaults are in this account. The storage only gives access to vaults which somebody chose there.
+  ///
+  /// In en, this message translates to:
+  /// **'You signed in as {account}. AuthPass didn’t find {vaults} there. It may only need your permission again, or you used another account for {count, plural, =1{it} other{them}}.'**
+  String storageUnsureAccount(String account, String vaults, int count);
+
+  /// Button in the dialog “Is this the right account?”. AuthPass then uses this account for these vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'It’s the right one'**
+  String get storageUnsureAccountUse;
+
+  /// Text of a dialog, after somebody added another account of a storage.
+  ///
+  /// In en, this message translates to:
+  /// **'{account} is added. You find it wherever you choose a storage.'**
+  String storageOtherAccountAdded(String account);
+
   /// Title of a message, after somebody tried to add another server or account of a cloud storage. storageNotAddedText or storageTooManyAccounts follows.
   ///
   /// In en, this message translates to:

@@ -221,7 +221,7 @@ void main() {
       used: appData.appData.cloudStorageIds,
     );
     await signInToDav(adding.provider, 'https://$host/dav/', server);
-    return (await adding.finish()).provider;
+    return (await adding.finish(files: (_) => [])).provider;
   }
 
   /// Puts a vault on the server of [provider] and opens it.

@@ -115,7 +115,7 @@ void main() {
   }) async {
     final adding = await clouds.startAdding(kind(), used: used);
     await signInToDav(adding.provider, address, server);
-    return (await adding.finish()).provider;
+    return (await adding.finish(files: (_) => [])).provider;
   }
 
   Future<FileSourceCloudStorage> find(CloudStorageProvider provider) async {

@@ -301,6 +301,9 @@ class MovingStorage extends OfflineStorage implements CloudStorageOnServer {
   @override
   String? accountName;
 
+  @override
+  bool isOneOfSeveral = false;
+
   /// The id of every vault at the new address, once there is one.
   String? movedTo;
 

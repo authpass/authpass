@@ -1,6 +1,6 @@
 # Several accounts of the same storage
 
-AuthPass remembers one sign-in for each storage. Whoever has vaults on two WebDAV servers, or in two Dropbox accounts, can't use both ([#243](https://github.com/authpass/authpass/issues/243), [#287](https://github.com/authpass/authpass/issues/287)). This is the plan to change that: first for WebDAV, then for Google Drive, OneDrive and Dropbox. Steps 1 and 2 are built. So several WebDAV servers work, while the other storages still have one account.
+AuthPass remembers one sign-in for each storage. Whoever has vaults on two WebDAV servers, or in two Dropbox accounts, can't use both ([#243](https://github.com/authpass/authpass/issues/243), [#287](https://github.com/authpass/authpass/issues/287)). This is the plan to change that: first for WebDAV, then for Google Drive, OneDrive and Dropbox. Steps 1 to 3 are built. So several WebDAV servers and several accounts of Google Drive work, while OneDrive and Dropbox still have one account.
 
 ## What goes wrong without it
 
@@ -23,7 +23,7 @@ The first account keeps the id without an addition. So nobody has to sign in aga
 
 `CloudStorageBloc.providerById` makes the provider of a known type when a vault asks for it, always the same object for the same id. It needs no list for that, so vaults can open before the accounts are loaded.
 
-A storage which can have several accounts implements `CloudStorageWithAccounts`. Only WebDAV does so far. For any other, an id with an addition still is an `UnknownStorageProvider`.
+A storage which can have several accounts implements `CloudStorageWithAccounts`. WebDAV and Google Drive do so far. For any other, an id with an addition still is an `UnknownStorageProvider`.
 
 ## Where the sign-ins are kept
 
@@ -128,18 +128,44 @@ Tests for that (`moved_webdav_test.dart`): both ways to write a file, the same `
 
 **Not solved:** AuthPass can't know that an existing vault in the list belongs to an earlier server. Whoever switched between servers adds the other one, opens the vault from there and removes the old entry.
 
-### 3. to 5. Google Drive, OneDrive, Dropbox
+### 3. Google Drive
 
-After step 2, a storage only has to answer three questions. Accounts, records, screens and rules are there.
+Built, also for iPhone and Android. It needs no other permission than before (`drive.file`).
+
+**Who an account is.** AuthPass asks Google Drive right after each sign-in (`about.get`) and stores the answer with the sign-in: the `permissionId` and the email address. Only the email address is on the screen. Google doesn't say that the `permissionId` always stays the same, so it isn't the only thing that counts (`SignedInAccount.compareWith`):
+
+- The same id is the same account, also if the email address changed.
+- With another id but the same email address, the vaults tell: if AuthPass can reach one of them with the new sign-in, it is the same account, and its id gets updated.
+- Another id and another email address is another account, even if it can reach a vault. Two people can share a file.
+- If Google doesn't say whose it is, nothing is stored, and somebody can try again.
+
+**A sign-in from before 2.0.1** has no id, and on Android perhaps no email address. AuthPass asks for it with the first request which works, before signing in again, and before it looks whether an added account is already there. If the sign-in has expired by then, nobody knows whose it was (`CloudStorageBloc.matchSignIn`):
+
+- The new sign-in can reach one of its vaults: it is the same account.
+- The new sign-in belongs to another account in the list: it is another one.
+- There are no vaults: there is nothing to lose, so it is used.
+- Otherwise AuthPass says which vaults there are, and asks.
+
+**The wrong account.** Each provider asks with an `AccountPromptData` before it uses or stores a sign-in, and `isSameAccount` answers. If it is another account, a dialog says which one and which vaults stay where they are, and offers to add it. Nothing else changes: somebody has to sign in again to open a vault of the first one.
+
+**On the screen.** With one account, everything still says "Google Drive", and the lists have the email address below it. With several, a list has the email address as the title (`inList`), and a text says "Google Drive (anna@example.com)" (`nameOnScreen`). To add one, there is "Add another Google Drive account".
+
+**Choosing the account.** In a browser and on an iPhone, Google asks for the account (`select_account`) if AuthPass doesn't know it yet, and gets the email address (`login_hint`) otherwise. Android always asks. Google Play services don't say which account somebody chose. So the first token stays in use until AuthPass knows the account, as another token could be for another one.
+
+**Adding while choosing a vault.** With Google Drive, somebody signs in and chooses a vault on the same page. The account is stored first, and the vault then opens with the provider it really has. If it can't be stored, nothing opens.
+
+**Tests:** `several_google_test.dart`, both for the accounts and for the screens, have a made-up Google with two accounts. Not tested with real ones: two accounts in the browser, on an iPhone and on Android, and a sign-in of 2.0.0 after an update.
+
+### 4. and 5. OneDrive, Dropbox
+
+A storage only has to answer three questions. Accounts, records, screens and rules are there.
 
 | | Choose another account | Name of the account | Recognize the same account |
 | --- | --- | --- | --- |
-| **Google Drive** in the browser and on iPhone | `select_account` next to `consent` | Email address, already loaded | Probably `permissionId` of the user, see below |
-| **Google Drive** on Android | Google already asks for the account each time | Email address, already stored | The same |
 | **OneDrive** | `prompt=select_account` | Name of the owner from `/me/drive`, allowed with our permission | Id of the drive |
 | **Dropbox** | `force_reauthentication=true` | `/users/get_current_account` | `account_id`, which comes with the sign-in |
 
-To sign in again, Google and Microsoft can be told which account it is (`login_hint`).
+To sign in again, Microsoft can be told which account it is (`login_hint`).
 
 If AuthPass can't find out which account it is, for example because the connection is gone, it doesn't guess. The vaults stay with their account, the new sign-in isn't stored, and the user can try again.
 
@@ -147,11 +173,10 @@ One case can't wait for that: a sign-in from before this change which has alread
 
 **To find out:**
 
-- **Google Drive:** the email address only is for the screen and for `login_hint`. [Google warns](https://developers.google.com/identity/openid-connect/openid-connect) that it can change, and on Android AuthPass may not have it at all. `about.get` has the [`permissionId`](https://developers.google.com/workspace/drive/api/reference/rest/v3/User) of the user, also with `drive.file`. Google doesn't say that it always stays the same, so this needs a look first. The `sub` of an ID token does, but needs the permission `openid`.
 - **OneDrive:** Microsoft only documents the name of the owner, no email address. Two accounts can have the same name, so they need something else to tell them apart, perhaps a name by the user.
 - **Dropbox:** whether our app has the permission `account_info.read`, which is only needed for the name. The package for OAuth drops `account_id`, so we have to read it ourselves. `force_reauthentication` signs the user out of Dropbox in the browser, and people reported errors with it in the past.
 
-**Order:** Google Drive first, as it needs the least. Then OneDrive, which is common at work. Dropbox last, because of the open questions.
+**Order:** OneDrive first, which is common at work. Dropbox last, because of the open questions.
 
 ## What stays as it is
 
@@ -180,7 +205,7 @@ What the design didn't say:
 
 - **A refused sign-in** is only known until AuthPass is closed (`isSignInRefused`), as nothing stores it. Google Drive forgets a sign-in which was refused, so after the next start it says "Signed out".
 - **A sign-in which can't be read**, for example with a locked keyring, is among those which need a sign-in, and says so.
-- **Storages with one account** (Google Drive, OneDrive and Dropbox for now) are only there if somebody is signed in or has a vault from there. Otherwise they are below "Add an account".
+- **Storages with one account** (OneDrive and Dropbox for now) are only there if somebody is signed in or has a vault from there. Otherwise they are below "Add an account".
 - **Many accounts or vaults:** the list scrolls, and a row names two vaults and says how many others there are.
 - **Without vaults,** signing out only asks once, and the account is gone then. An account which is already signed out has no "Sign out".
 - **Unsaved changes of a vault which stays in the list:** it stays open after signing out without saving, so the changes are only lost once it is closed. Until then, somebody can sign in again and save.

@@ -4,6 +4,7 @@ import 'dart:io' show SocketException;
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/google_drive/google_authorization.dart';
 import 'package:authpass/cloud_storage/google_drive/google_drive_android_provider.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/utils/connection_error.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +21,16 @@ class _MemoryHelper extends Fake implements CloudStorageHelperBase {
   @override
   Future<void> saveCredentials(String cloudStorageId, String data) async =>
       credentials[cloudStorageId] = data;
+
+  @override
+  Future<StorageAccount?> loadAccount(String cloudStorageId) async => null;
+
+  @override
+  Future<void> saveSignIn(
+    String cloudStorageId,
+    String data, {
+    required StorageAccount account,
+  }) => saveCredentials(cloudStorageId, data);
 
   @override
   Future<void> deleteCredentials(String cloudStorageId) async {
@@ -87,7 +98,10 @@ void main() {
           return http.Response('', 204);
         case '/drive/v3/about':
           return _json({
-            'user': {'emailAddress': 'someone@example.com'},
+            'user': {
+              'permissionId': '1234',
+              'emailAddress': 'someone@example.com',
+            },
           });
         case '/drive/v3/files/chosen':
           return request.url.queryParameters['alt'] == 'media'
@@ -107,7 +121,21 @@ void main() {
     }),
   );
 
-  Future<void> noPrompt(Object? _) async => fail('Google shows the pages.');
+  /// Google shows the pages.
+  Future<void> noPrompt(
+    UserAuthenticationPrompt<
+      UserAuthenticationPromptResult,
+      UserAuthenticationPromptData<UserAuthenticationPromptResult>
+    >
+    prompt,
+  ) async {
+    if (prompt
+        is UserAuthenticationPrompt<AccountPromptResult, AccountPromptData>) {
+      prompt.result(AccountPromptResult(isSame: true));
+    } else {
+      fail('Unexpected prompt');
+    }
+  }
 
   Future<CloudStorageEntity?> choose(
     GoogleDriveAndroidProvider provider, {
@@ -128,6 +156,7 @@ void main() {
     // No token, only the account.
     expect(json.decode(helper.credentials[_id]!), {
       'account': 'someone@example.com',
+      'accountId': '1234',
     });
   });
 
@@ -157,14 +186,48 @@ void main() {
     expect(calls.single.method, 'signIn');
   });
 
-  test('works if the account is unknown', () async {
-    driveResponse = (request) =>
-        request.url.path == '/drive/v3/about' ? http.Response('', 500) : null;
-    final provider = create();
-    expect(await choose(provider), isNotNull);
-    expect(json.decode(helper.credentials[_id]!), {'account': null});
-    expect(await create().loadSavedAuth(), isTrue);
+  test('does not sign in if the account is unknown', () async {
+    for (final status in [401, 500]) {
+      calls.clear();
+      driveResponse = (request) => request.url.path == '/drive/v3/about'
+          ? http.Response('', status)
+          : null;
+      final provider = create();
+      await expectLater(choose(provider), throwsA(isA<Exception>()));
+      expect(provider.isAuthenticated, isFalse);
+      expect(helper.credentials, isEmpty);
+      // Another token could be that of another account.
+      expect(calls.map((call) => call.method), ['choose']);
+    }
   });
+
+  test('a refused sign-in does not sign out the account', () async {
+    final provider = create();
+    await choose(provider);
+    final before = helper.credentials[_id];
+    driveResponse = (_) => http.Response('', 401);
+    await expectLater(choose(provider), throwsA(isA<Exception>()));
+    expect(provider.isAuthenticated, isTrue);
+    expect(helper.credentials[_id], before);
+  });
+
+  for (final account in ['someone@example.com', null]) {
+    test('learns whose sign-in an earlier version stored '
+        '(${account == null ? 'without' : 'with'} its name)', () async {
+      helper.credentials[_id] = json.encode({'account': account});
+      final provider = create();
+      await withGoogle(() async {
+        expect(await provider.loadAccount(), isNull);
+        await provider.list();
+        await pumpEventQueue();
+      });
+      expect(calls.first.arguments, {'account': account});
+      expect(json.decode(helper.credentials[_id]!), {
+        'account': 'someone@example.com',
+        'accountId': '1234',
+      });
+    });
+  }
 
   test('says why Google Play services failed', () async {
     page = () => throw PlatformException(code: 'failed', message: 'status 10');

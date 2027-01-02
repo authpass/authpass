@@ -21,7 +21,7 @@ import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/uuid_util.dart';
 import 'package:collection/collection.dart'
     show IterableExtension, ListEquality;
-import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/foundation.dart' show mapEquals, setEquals;
 import 'package:logging/logging.dart';
 import 'package:synchronized/synchronized.dart';
 
@@ -90,6 +90,10 @@ class CloudStorageBloc {
   /// Who the accounts belong to, as far as that is known, by their id.
   Map<String, StorageAccount> _accounts = {};
 
+  /// The ids of accounts with a sign-in from a version which didn't store whose
+  /// it is. Only first accounts, as there were no others then.
+  Set<String> _unnamed = {};
+
   final _accountsChanged = StreamController<void>.broadcast();
 
   /// After something changed in [accountsOf] or [accountById], and after
@@ -142,7 +146,9 @@ class CloudStorageBloc {
   /// Whether somebody can add the account with the id of the [kind] itself. Its
   /// vaults must never lead to another account.
   bool _isFirstFree(CloudStorageProvider kind, Set<String> used) =>
-      !_accounts.containsKey(kind.id) && !used.contains(kind.id);
+      !_accounts.containsKey(kind.id) &&
+      !_unnamed.contains(kind.id) &&
+      !used.contains(kind.id);
 
   /// Who the account belongs to. Null if that isn't known.
   StorageAccount? accountById(String id) => _accounts[id];
@@ -167,22 +173,157 @@ class CloudStorageBloc {
     if (!_isFirstFree(kind, used)) {
       await _helper.accounts.checkSpace();
     }
-    return NewStorageAccount._(this, kind, used);
+    final adding = NewStorageAccount._(this, kind, used);
+    _isNew[adding.provider] = true;
+    return adding;
   }
+
+  /// The providers of [NewStorageAccount].
+  final _isNew = Expando<bool>();
+
+  /// Whose sign-in somebody made who had to sign in to the account of
+  /// [provider]. [files] are the vaults of that account. Throws if the storage
+  /// doesn't say whether it has them.
+  Future<AccountMatch> matchSignIn(
+    CloudStorageProvider provider,
+    AccountPromptData data, {
+    required List<Map<String, String?>> files,
+  }) async {
+    if (_isNew[provider] ?? false) {
+      return AccountMatch.same;
+    }
+    final match = await data.signedIn.compareWith(data.known, files: files);
+    if (match != AccountMatch.unknown) {
+      return match;
+    }
+    await loadAccounts();
+    return isThere(data.signedIn.account, besides: provider)
+        ? AccountMatch.other
+        : files.isEmpty
+        ? AccountMatch.same
+        : AccountMatch.unknown;
+  }
+
+  /// Whether the [account] is there, [besides] the one of that provider.
+  bool isThere(
+    StorageAccount account, {
+    required CloudStorageProvider besides,
+  }) => _accounts.entries.any(
+    (other) =>
+        other.key != besides.id &&
+        CloudStorageProvider.typeOf(other.key) == besides.type &&
+        other.value.identity == account.identity,
+  );
+
+  /// Adds the account which somebody [signedIn] to by accident, instead of the
+  /// one of [instead]. See [NewStorageAccount.finish].
+  Future<({CloudStorageProvider provider, bool isStored})> addSignedIn(
+    SignedInAccount signedIn, {
+    required CloudStorageProvider instead,
+    required Set<String> used,
+    required StoredFiles files,
+  }) => _add(
+    availableCloudStorage.firstWhere((kind) => kind.id == instead.type),
+    signedIn,
+    id: CloudStorageProvider.idOfAccount(instead.type, UuidUtil.createUuid()),
+    used: used,
+    files: files,
+  );
 
   Future<({CloudStorageProvider provider, bool isStored})> _finishAdding(
     NewStorageAccount adding,
-  ) => _loading.synchronized(() async {
-    final signIn = adding._helper.signIn;
-    final account = await (adding.provider as CloudStorageWithAccounts)
-        .loadAccount();
-    if (signIn == null || account == null) {
+    StoredFiles files,
+  ) async {
+    final provider = adding.provider as CloudStorageWithAccounts;
+    final account = await provider.loadAccount();
+    if (account == null) {
       throw StateError('Nobody signed in.');
     }
+    return await _add(
+      adding._kind,
+      SignedInAccount(
+        account: account,
+        signIn: adding._helper.signIn,
+        hasFile: provider.hasFile,
+      ),
+      id: adding.provider.id,
+      used: adding._used,
+      files: files,
+    );
+  }
+
+  /// The account which [signedIn] is, if it is already there.
+  Future<CloudStorageProvider?> _find(
+    CloudStorageProvider kind,
+    SignedInAccount signedIn, {
+    required Set<String> used,
+    required StoredFiles files,
+  }) async {
+    if (_unnamed.contains(kind.id)) {
+      try {
+        await (kind as CloudStorageWithAccounts).learnAccount();
+      } catch (e) {
+        _logger.info('Unable to find out an account (${e.runtimeType}).');
+      }
+    }
+    await loadAccounts();
+    final accounts = accountsOf(kind, used: used);
+    final same = accounts.firstWhereOrNull(
+      (other) => _accounts[other.id]?.identity == signedIn.account.identity,
+    );
+    if (same != null) {
+      return same;
+    }
+    for (final other in accounts) {
+      final match = await signedIn.compareWith(
+        _accounts[other.id],
+        files: files(other.id),
+      );
+      if (match == AccountMatch.same) {
+        return other;
+      }
+    }
+    return null;
+  }
+
+  Future<({CloudStorageProvider provider, bool isStored})> _add(
+    CloudStorageProvider kind,
+    SignedInAccount signedIn, {
+    required String id,
+    required Set<String> used,
+    required StoredFiles files,
+  }) async {
+    final SignedInAccount(:account, :signIn) = signedIn;
+    if (signIn == null) {
+      throw StateError('The sign-in does not last.');
+    }
+    // Before the lock, as it can ask the storage.
+    final found = await _find(kind, signedIn, used: used, files: files);
+    return await _loading.synchronized(
+      () => _store(
+        kind,
+        found: found,
+        account: account,
+        signIn: signIn,
+        newId: id,
+        used: used,
+      ),
+    );
+  }
+
+  Future<({CloudStorageProvider provider, bool isStored})> _store(
+    CloudStorageProvider kind, {
+    required CloudStorageProvider? found,
+    required StorageAccount account,
+    required String signIn,
+    required String newId,
+    required Set<String> used,
+  }) async {
     await _loadAccounts();
-    final kind = adding._kind;
-    final same = accountsOf(kind, used: adding._used).firstWhereOrNull(
-      (other) => _accounts[other.id]?.identity == account.identity,
+    final same = accountsOf(kind, used: used).firstWhereOrNull(
+      (other) =>
+          identical(other, found) ||
+          _accounts[other.id]?.identity == account.identity,
     );
     if (same != null) {
       // First, so that the sign-in from before can no longer replace this one.
@@ -197,14 +338,16 @@ class CloudStorageBloc {
         _logger.severe('Unable to store the sign-in (${e.runtimeType}).');
         isStored = false;
       }
+      // Nobody may have known whose it was.
+      await _loadAccounts();
       return (provider: same, isStored: isStored);
     }
     final String id;
-    if (_isFirstFree(kind, adding._used)) {
+    if (_isFirstFree(kind, used)) {
       id = kind.id;
       await _helper.saveSignIn(id, signIn, account: account);
     } else {
-      id = adding.provider.id;
+      id = newId;
       await _helper.accounts.add(id, account: account, signIn: signIn);
     }
     final provider = providerById(id)!;
@@ -217,9 +360,10 @@ class CloudStorageBloc {
         ],
       ],
       {..._accounts, id: account},
+      _unnamed,
     );
     return (provider: provider, isStored: true);
-  });
+  }
 
   /// Whether somebody can tell AuthPass another address for the server of this
   /// account.
@@ -340,6 +484,7 @@ class CloudStorageBloc {
           ],
         ],
         {..._accounts}..remove(id),
+        {..._unnamed}..remove(id),
       );
     });
   }
@@ -367,10 +512,13 @@ class CloudStorageBloc {
       _logger.warning('Unable to load the accounts (${e.runtimeType}).');
     }
     final accounts = <String, StorageAccount>{};
+    final unnamed = <String>{};
     for (final kind in availableCloudStorage) {
       if (kind is CloudStorageWithAccounts) {
         if (await _loadAccountOf(kind) case final account?) {
           accounts[kind.id] = account;
+        } else if (await _hasSignIn(kind)) {
+          unnamed.add(kind.id);
         }
       }
     }
@@ -381,19 +529,41 @@ class CloudStorageBloc {
         }
       }
     }
-    _setAccounts(ids, accounts);
+    _setAccounts(ids, accounts, unnamed);
   }
 
-  void _setAccounts(List<String> ids, Map<String, StorageAccount> accounts) {
+  Future<bool> _hasSignIn(CloudStorageProvider provider) async {
+    try {
+      return await provider.loadSavedAuth();
+    } catch (e) {
+      _logger.warning('Unable to load a sign-in (${e.runtimeType}).');
+      return _unnamed.contains(provider.id);
+    }
+  }
+
+  void _setAccounts(
+    List<String> ids,
+    Map<String, StorageAccount> accounts,
+    Set<String> unnamed,
+  ) {
     if (const ListEquality<String>().equals(ids, _furtherIds) &&
-        mapEquals(accounts, _accounts)) {
+        mapEquals(accounts, _accounts) &&
+        setEquals(unnamed, _unnamed)) {
       return;
     }
     final before = _accounts.keys;
     _furtherIds = ids;
     _accounts = accounts;
-    for (final id in {...before, ...accounts.keys}) {
+    _unnamed = unnamed;
+    final all = {...ids, ...accounts.keys, ...unnamed};
+    for (final id in {...before, ...all}) {
       if (providerById(id) case final CloudStorageWithAccounts provider) {
+        provider.isOneOfSeveral = all.any(
+          (other) =>
+              other != id &&
+              CloudStorageProvider.typeOf(other) ==
+                  CloudStorageProvider.typeOf(id),
+        );
         provider.accountName = switch (accounts[id]) {
           null => null,
           final account => account.nameAmong([
@@ -465,6 +635,10 @@ class CloudStorageBloc {
       );
 }
 
+/// Where the vaults of the account with an id are in their storage, see
+/// [CloudStorageProvider.loadFile].
+typedef StoredFiles = List<Map<String, String?>> Function(String id);
+
 /// Somebody gave a server the address of another one which they already added.
 class AccountAlreadyThereException extends ExceptionWithMessage {
   AccountAlreadyThereException(this.provider)
@@ -494,8 +668,12 @@ class NewStorageAccount {
   /// only updates its sign-in. If that can't be stored, it works until AuthPass
   /// is closed. A new account which can't be stored throws, and all accounts are
   /// as before.
-  Future<({CloudStorageProvider provider, bool isStored})> finish() =>
-      _bloc._finishAdding(this);
+  ///
+  /// [files] are the vaults of the accounts which are there. Nobody may know any
+  /// more whose one of them is, and then they can tell.
+  Future<({CloudStorageProvider provider, bool isStored})> finish({
+    required StoredFiles files,
+  }) => _bloc._finishAdding(this, files);
 }
 
 /// Keeps a sign-in in memory until it is clear whose it is.
