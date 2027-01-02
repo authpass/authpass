@@ -129,6 +129,8 @@ Never use a client of the type "Web application" in a phone app, which Google fo
 
 OneDrive and Dropbox return through a link, `authpass://links/…`, which the handlers of `FilePickerState` get. Never log such a link, it contains a code.
 
+OneDrive takes the version of a vault only from its API, never from the headers of a download, whose tags Microsoft doesn't document. An upload goes to the address which the API gives out, without the sign-in and with `Content-Range`. If OneDrive refuses it because the file has changed, the `cTag` says whether the vault did, or only something like the name. `MemoryOneDrive` in the tests refuses what Microsoft's documentation doesn't allow.
+
 `GoogleDriveProvider` uses the Google Sign-In plugin and asks for all files. It is only left for the web, and for Macs without the client above.
 
 A storage which works like this implements `CloudStorageFileChooser`. If access is missing, `FileSourceCloudStorage` throws `StorageAccessRequiredException`. `CloudStorageAuthentication.regainAccess` asks the user for it, both for opening and for saving. A vault which is already open with its offline copy says it in the `OfflineCopyNotice`. Only a vault which has to be chosen again also asks by itself, with the `StorageAccessWatcher`. A page of a storage can't filter for vaults, so `chooseFile` looks at the start of the file and throws `ChosenFileNotAVaultException`.
