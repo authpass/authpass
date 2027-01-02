@@ -37,7 +37,7 @@ class _AndroidTimeoutsState extends State<AndroidTimeouts> {
             values[inactivity ? 'idleOptions' : 'reuseOptions']!
                 as List<Object?>;
         String label(int seconds) => switch (seconds) {
-          -1 => loc.lockNever,
+          -1 => inactivity ? loc.lockNever : loc.reuseUntilLock,
           0 => inactivity ? loc.lockImmediately : loc.reuseDisabled,
           30 => loc.timeoutHalfMinute,
           _ => loc.timeoutMinutes(seconds ~/ 60),

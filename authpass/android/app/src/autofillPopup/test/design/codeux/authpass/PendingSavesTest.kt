@@ -229,6 +229,20 @@ class PendingSavesTest {
         assertTrue(protected())
     }
 
+    @Test
+    fun remembersOnlyTheTimeWhichWasChosen() {
+        openVault()
+        val stored = app.getSharedPreferences("vault_timeouts", 0)
+        assertEquals(true, dart.tell("setTimeouts", mapOf("idle" to 900, "reuse" to -1)))
+        assertEquals(LockPolicy(900, -1), app.lockPolicy)
+        assertEquals(900, stored.getInt("idle", 0))
+        assertFalse(stored.contains("reuse"))
+        assertEquals(true, dart.tell("setTimeouts", mapOf("idle" to 900, "reuse" to 30)))
+        assertEquals(30, stored.getInt("reuse", 0))
+        assertEquals(true, dart.tell("setTimeouts", mapOf("idle" to 900, "reuse" to -1)))
+        assertEquals(-1, stored.getInt("reuse", 0))
+    }
+
     // The way to "Saved"
 
     @Test

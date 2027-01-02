@@ -998,9 +998,9 @@ void main() {
         if (call.method == 'timeouts') {
           return {
             'idle': 300,
-            'reuse': 60,
+            'reuse': -1,
             'idleOptions': [0, 60, 300, 900, 1800, -1],
-            'reuseOptions': [0, 30, 60, 300],
+            'reuseOptions': [0, 30, 60, 300, -1],
           };
         }
         if (call.method == 'setTimeouts') {
@@ -1018,7 +1018,7 @@ void main() {
       await tester.pumpAndSettle();
       for (final (label, choice) in [
         ('5 minutes', 'Never'),
-        ('1 minute', 'Ask every time'),
+        ('Until AuthPass locks', 'Ask every time'),
       ]) {
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
@@ -1028,7 +1028,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(writes, [
-        {'idle': -1, 'reuse': 60},
+        {'idle': -1, 'reuse': -1},
         {'idle': -1, 'reuse': 0},
       ]);
       expect(find.text('Never'), findsOneWidget);
@@ -2072,7 +2072,7 @@ void main() {
       files.add(OpenedKdbxFiles({excluded.fileSource: excluded}));
       expect(await menu(5), isNull);
       files.add(open);
-      add('Solo', link);
+      final second = add('Solo', link);
       await tester.pump();
       const labels = ['Solo · s••• (1)', 'Solo · s••• (2)'];
       expect((await menu(6) as Map<Object?, Object?>)['labels'], labels);
@@ -2083,8 +2083,10 @@ void main() {
         ],
       ]);
       expect(results['refine'], isFalse);
-      // An edit still invalidates the row.
-      entry.setString(KdbxKeyCommon.TITLE, PlainValue('Renamed'));
+      // An edit still invalidates the row. Either login can be the first one.
+      for (final login in [entry, second]) {
+        login.setString(KdbxKeyCommon.TITLE, PlainValue('Renamed'));
+      }
       expect(await share(6, 1), isNull);
     });
 

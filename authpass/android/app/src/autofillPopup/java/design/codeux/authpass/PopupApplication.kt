@@ -240,8 +240,12 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
                         return@setMethodCallHandler result.success(false)
                     }
                     revoke()
+                    // Only what somebody chose, so that the other one follows the default.
+                    settings.edit().apply {
+                        if (idle != policy.idle) putInt("idle", idle)
+                        if (reuse != policy.reuse) putInt("reuse", reuse)
+                    }.apply()
                     policy = LockPolicy(idle, reuse)
-                    settings.edit().putInt("idle", idle).putInt("reuse", reuse).apply()
                     launchers.values.forEach { it.checkDeadline() }
                     enableLauncher(guard)
                     return@setMethodCallHandler result.success(true)
@@ -438,7 +442,8 @@ class PopupApplication : Application(), MainActivity.EngineObserver, AutofillDel
         picker = RetainedPicker(engine, engine.popupChannel())
         deadline = grant.expires
         open = true
-        handler.postDelayed(release, deadline - now)
+        // The handler would run an endless delay at once. The screen still ends it.
+        if (deadline != Long.MAX_VALUE) handler.postDelayed(release, deadline - now)
         Log.i(TAG, "picker retained")
         return true
     }

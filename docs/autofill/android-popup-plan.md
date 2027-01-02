@@ -59,8 +59,8 @@ on the same phone, with rows older than a minute:
 | Cancel, then tap the other old chip | The question for the other login, then both fields filled |
 | Account in the dropdown, vault still open | The question, then both fields filled, with the username changed in the meantime |
 
-With the default settings the reuse time is also 60 seconds. So an old row
-usually leads to the unlock first. Other keyboards and browsers and a release
+The reuse time was also 60 seconds by default then, so an old row usually led to
+the unlock first. Other keyboards and browsers and a release
 build are untested.
 
 The database's **AutoFill** switch excludes it from direct matches,
@@ -944,7 +944,7 @@ to API 31+ because older dropdowns can cache the populated replacement.
 An open file alone is insufficient. Require a live owner, an unlocked
 device and recent authentication in AuthPass. Require preview consent
 for an account list in the popup.
-The Android preview defaults to 60 seconds of reuse after leaving the foreground.
+By default, reuse lasts until AuthPass locks.
 Field focus never extends that deadline. Revoke on screen off, device
 lock, explicit vault lock or close, opt-out, engine detach and process
 death. Require a fresh authenticated session after revocation. Check
@@ -960,12 +960,14 @@ menu and password entry.
 | Android setting | Default | When the clock starts |
 | --- | --- | --- |
 | Lock AuthPass after inactivity ([#14](https://github.com/authpass/authpass/issues/14)) | 5 minutes | Last deliberate interaction in the main app, including time away |
-| Reuse for autofill | 1 minute | When AuthPass goes into the background or the fallback returns its first fill |
+| Reuse for autofill | Until AuthPass locks (1 minute until 2.0.1) | When AuthPass goes into the background or the fallback returns its first fill |
 
 Choose 1, 5, 15 or 30 minutes, **Immediately on leaving AuthPass** or
 **Never**. Never disables the inactivity timer only. Manual lock, screen
 off and the separate autofill deadline still apply. Autofill can ask
-every time or reuse for 30 seconds, 1 minute or 5 minutes. Immediate
+every time, or reuse for 30 seconds, 1 minute, 5 minutes or until AuthPass
+locks. With **Never**, that is until the screen turns off.
+Only a setting that somebody changed is stored. Immediate
 locking disables reuse even if Android requests rows before onStop.
 The earlier deadline wins.
 With 15 seconds left before the app locks, a one-minute preference gives
