@@ -81,7 +81,11 @@ class AutofillActivity : MainActivity() {
     }
 }
 
-internal data class WebScope(val claims: Set<WebDomain>, val coversAllTargets: Boolean)
+/** [targets] has the websites around each field to fill, from the outermost to the
+ * one it belongs to. */
+internal data class WebScope(
+    val claims: Set<WebDomain>, val coversAllTargets: Boolean, val targets: Set<List<WebDomain>> = emptySet(),
+)
 
 // Each window starts outside any document. A website applies only to its
 // own subtree. Keep all claims for the warning, even after finding a mismatch.
@@ -92,20 +96,16 @@ internal fun <T> inspectWebScope(
     isTarget: (T) -> Boolean
 ): WebScope {
     val claims = linkedSetOf<WebDomain>()
-    var foundTarget = false
-    var unscoped = false
-    fun visit(node: T, inDocument: Boolean) {
+    val targets = linkedSetOf<List<WebDomain>>()
+    fun visit(node: T, around: List<WebDomain>) {
         val claim = website(node)
         if (claim != null) claims.add(claim)
-        val covered = inDocument || claim != null
-        if (isTarget(node)) {
-            foundTarget = true
-            if (!covered) unscoped = true
-        }
-        children(node).forEach { visit(it, covered) }
+        val path = if (claim == null || claim == around.lastOrNull()) around else around + claim
+        if (isTarget(node)) targets.add(path)
+        children(node).forEach { visit(it, path) }
     }
-    roots.forEach { visit(it, false) }
-    return WebScope(claims, claims.size == 1 && foundTarget && !unscoped)
+    roots.forEach { visit(it, emptyList()) }
+    return WebScope(claims, claims.size == 1 && targets.isNotEmpty() && emptyList<WebDomain>() !in targets, targets)
 }
 
 internal object BrowserSignatures {
