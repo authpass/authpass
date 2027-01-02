@@ -245,6 +245,12 @@ The application retains one monotonic timestamp across service bindings.
 Session validity, cancellation, screen lock and the one-second keyguard
 retry remain independent of this limit.
 
+The longer limit is 1.5 seconds since 2027-01-02. Reuse now lasts until
+AuthPass locks by default, so the first request often finds a frozen process.
+On the A54, a debug build which Android had frozen and compacted for 18 seconds
+missed the 500 ms: Unlock came at 779 ms although the vault was open. The
+measurements below are from before.
+
 With the revised limit, a natural post-freeze Chrome reply at 354 ms
 showed both accounts and Search. A separate native fixture delayed
 delivery of its reply by 360 ms. The first request offered accounts at
