@@ -20,6 +20,7 @@ import 'package:authpass/ui/screens/select_file_screen.dart';
 import 'package:authpass/ui/screens/settings/storage_account_settings.dart';
 import 'package:authpass/ui/screens/settings/storage_accounts_settings.dart';
 import 'package:authpass/utils/path_util.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:kdbx/kdbx.dart';
@@ -474,7 +475,7 @@ void main() {
       (tester) async {
         await signOut(tester, 'one.example');
         expect(find.text(loc.storageSignOutNoVaults), findsOneWidget);
-        expect(find.byType(RadioListTile), findsNothing);
+        expect(find.bySubtype<RadioListTile<Object>>(), findsNothing);
         await tap(tester, button(loc.mailSignOut));
         expect(list, findsOneWidget);
         expect(find.text('one.example'), findsNothing);
@@ -483,6 +484,53 @@ void main() {
           storage.records.values,
           everyElement(isNot(contains('one.example'))),
         );
+      },
+    );
+
+    testAccounts(
+      'shows a complete line around each choice',
+      prepare: () async {
+        await open(await add('one.example'), one, 'Personal');
+      },
+      (tester) async {
+        await signOut(tester, 'one.example');
+        final choices = find.bySubtype<RadioListTile<Object>>();
+        expect(choices, findsNWidgets(2));
+        for (var i = 0; i < 2; i++) {
+          final choice = choices.at(i);
+          final boundary = tester.renderObject<RenderRepaintBoundary>(
+            find
+                .ancestor(of: choice, matching: find.byType(RepaintBoundary))
+                .first,
+          );
+          final area = tester.getRect(choice);
+          final colors = Theme.of(tester.element(choice)).colorScheme;
+          final (width, pixels) = (await tester.runAsync(() async {
+            final image = await boundary.toImage();
+            final data = await image.toByteData();
+            final width = image.width;
+            image.dispose();
+            return (width, data!);
+          }))!;
+          for (final point in [
+            area.centerLeft + const Offset(0.5, 0),
+            area.centerRight - const Offset(0.5, 0),
+            area.topCenter + const Offset(0, 0.5),
+            area.bottomCenter - const Offset(0, 0.5),
+          ]) {
+            final at = boundary.globalToLocal(point);
+            final rgba = pixels.getUint32(
+              (at.dy.floor() * width + at.dx.floor()) * 4,
+            );
+            final color = Color((rgba & 0xff) << 24 | rgba >> 8);
+            final expected = i == 0 ? colors.primary : colors.outline;
+            expect(
+              (color.computeLuminance() - expected.computeLuminance()).abs(),
+              lessThan(0.15),
+              reason: 'choice $i at $point: $color instead of $expected',
+            );
+          }
+        }
       },
     );
 

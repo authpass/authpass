@@ -329,20 +329,20 @@ class _ChoiceCard extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Material(
       type: MaterialType.transparency,
+      clipBehavior: Clip.antiAlias,
+      // Not the shape of the tile, which would move the text by its width.
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: isSelected ? colors.primary : colors.outline,
+          width: isSelected ? 2 : 1,
+        ),
+      ),
       child: RadioListTile<_Vaults>(
         value: value,
         title: Text(title),
         subtitle: Text(text),
         isThreeLine: true,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(
-            color: isSelected ? colors.primary : colors.outline,
-            width: isSelected ? 2 : 1,
-            // So that the text stays where it is.
-            strokeAlign: BorderSide.strokeAlignOutside,
-          ),
-        ),
       ),
     );
   }
