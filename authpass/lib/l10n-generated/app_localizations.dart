@@ -3151,6 +3151,18 @@ abstract class AppLocalizations {
   /// **'Website reported by the app'**
   String get autofillClaim;
 
+  /// Below the address that gets the login, if its sign-in form is part of a page with another address
+  ///
+  /// In en, this message translates to:
+  /// **'Embedded in {page}'**
+  String autofillEmbedded(String page);
+
+  /// Above the list of logins on Android, instead of the request to choose one. Nothing can be filled.
+  ///
+  /// In en, this message translates to:
+  /// **'This form is embedded in a page of another website. AuthPass doesn’t fill it.'**
+  String get autofillEmbeddedRefused;
+
   /// Heading above the websites or Android packages saved in the selected entry.
   ///
   /// In en, this message translates to:

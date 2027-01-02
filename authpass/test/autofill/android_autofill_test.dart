@@ -189,6 +189,7 @@ void main() {
     KdbxEntry? tapped,
     bool? old,
     String? appName,
+    Map<String, String?>? page,
     Map<String, Object>? permission,
     bool accepted = true,
   }) {
@@ -200,6 +201,7 @@ void main() {
       expect(call.method, 'getRequest');
       return {
         'appName': appName,
+        'page': page,
         'permission': permission,
         if (popupUsername != null) ...{
           'popupPicker': true,
@@ -344,10 +346,19 @@ void main() {
       'permission': ?permission,
     });
 
-    Future<Object?> siteMenu(int id, [Object? website]) => invoke('matches', {
+    Future<Object?> siteMenu(
+      int id, [
+      Object? website,
+      String? page,
+      String pageScheme = 'https',
+    ]) => invoke('matches', {
       'id': id,
+      'previews': true,
       'requester': 'com.android.chrome',
       'webDomains': [website ?? site],
+      if (page != null) ...{
+        'page': {'scheme': pageScheme, 'domain': page},
+      },
       'trustedBrowser': true,
       'webTargetsCovered': true,
     });
@@ -1356,6 +1367,89 @@ void main() {
       verifyNever(bloc.addAutofillLink(any, any));
     });
 
+    // AutoFill rule: embedded-forms
+    testWidgets('an embedded form is suggested once its address is saved', (
+      tester,
+    ) async {
+      const page = 'www.example.com';
+      final entry = add('Shop', 'https://$page');
+      when(bloc.canAddAutofillLink(file)).thenReturn(true);
+      when(bloc.addAutofillWebsite(any, any)).thenAnswer((_) async => true);
+      await tester.pump();
+      final first = await siteMenu(1, null, page) as Map<Object?, Object?>;
+      // Being saved for the page around the form isn't enough.
+      expect(first['labels'], isEmpty);
+      expect(first['target'], 'https://login.example.com');
+      expect(first['embedded'], 'Embedded in https://$page');
+      expect(first['always'], 'Always allow on login.example.com');
+      final rows = (await search(1, 1, 'shop'))!['rows']! as List;
+      expect(rows, [
+        {
+          'label': 'Shop · s•••',
+          'saved': 'https://$page',
+          'canRemember': true,
+        },
+      ]);
+      expect(await share(1, 1, confirmed: false), isNull);
+      expect(await share(1, 1, remember: true), isNotNull);
+      expect(await remember(1), isTrue);
+      verify(
+        bloc.addAutofillWebsite(entry, 'https://login.example.com'),
+      ).called(1);
+
+      entry.setString(
+        KdbxKey('KP2A_URL'),
+        PlainValue('https://login.example.com'),
+      );
+      await tester.pump();
+      final next = await siteMenu(2, null, page) as Map<Object?, Object?>;
+      expect(next['labels'], ['Shop · s•••']);
+      expect(await choose(2, 0), isNotNull);
+      final top = await siteMenu(3) as Map<Object?, Object?>;
+      expect(top, isNot(contains('embedded')));
+    });
+
+    // AutoFill rule: embedded-forms
+    testWidgets('a form embedded from another website gets nothing', (
+      tester,
+    ) async {
+      add('Exact', 'https://login.example.com');
+      await tester.pump();
+      const refused = {'refused': true};
+      Map<String, String> https(String host) => {
+        'scheme': 'https',
+        'domain': host,
+      };
+      var id = 0;
+      Future<Object?> answer(
+        String host,
+        String page, [
+        String scheme = 'https',
+      ]) => siteMenu(++id, https(host), page, scheme);
+
+      expect(await answer('login.example.com', 'www.example.org'), refused);
+      // Customers of a shared host, and a suffix that is no website.
+      expect(await answer('a.github.io', 'b.github.io'), refused);
+      expect(await answer('one.co.uk', 'two.co.uk'), refused);
+      expect(
+        await answer('login.example.com', 'www.example.com', 'http'),
+        refused,
+      );
+      expect(await answer('login.example.com', 'not a host'), refused);
+      expect(await search(id, 1, 'exact'), isNull);
+      expect(
+        await siteMenu(++id, {
+          'scheme': 'http',
+          'domain': 'login.example.com',
+        }, 'www.example.com'),
+        refused,
+      );
+      expect(
+        await answer('login.example.com', 'example.com'),
+        isNot(refused),
+      );
+    });
+
     testWidgets('a website is never offered for a login of another domain', (
       tester,
     ) async {
@@ -2070,6 +2164,54 @@ void main() {
     await tester.pumpAndSettle();
     expect(sent.single.method, 'fill');
     expect(sent.single.arguments, {'password': 'dummy'});
+  });
+
+  // AutoFill rule: embedded-forms
+  testWidgets('the unlock picker names the page around an embedded form', (
+    tester,
+  ) async {
+    request(
+      popupUsername: true,
+      page: const {'scheme': 'https', 'domain': 'www.example.com'},
+    );
+    add('Shop', 'https://www.example.com');
+    await picker(tester);
+    await tester.tap(find.text('Shop'));
+    await tester.pumpAndSettle();
+    expect(find.text('https://login.example.com'), findsOneWidget);
+    expect(
+      find.text('Embedded in https://www.example.com'),
+      findsOneWidget,
+    );
+    expect(sent, isEmpty);
+    await tester.tap(find.text('Share once'));
+    await tester.pumpAndSettle();
+    expect(sent.single.method, 'fill');
+  });
+
+  // AutoFill rule: embedded-forms
+  testWidgets('the unlock picker refuses a form from another website', (
+    tester,
+  ) async {
+    request(
+      popupUsername: true,
+      page: const {'scheme': 'https', 'domain': 'www.example.org'},
+    );
+    add('Exact', 'https://login.example.com');
+    await picker(tester);
+    final loc = AppLocalizationsEn();
+    expect(
+      find.textContaining(loc.autofillEmbeddedRefused, findRichText: true),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(loc.autofillPrompt, findRichText: true),
+      findsNothing,
+    );
+    await tester.tap(find.text('Exact'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(sent, isEmpty);
   });
 
   testWidgets('legacy picker also enforces exclusion before release', (
