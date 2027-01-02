@@ -85,7 +85,7 @@ class _OpenVaultScreenState extends State<OpenVaultScreen> {
               WebDavProvider() when place.isKnownAccount => loc.openVaultWebDav,
               WebDavProvider() => loc.openVaultWebDavHint,
               AuthPassCloudProvider() => loc.openVaultCloudHint,
-              _ => null,
+              _ => place.detail,
             },
             onTap: () => _loadFromCloudStorage(place),
           ),

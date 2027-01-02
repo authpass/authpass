@@ -120,10 +120,21 @@ class StoragePlace {
 
   /// What to call it. Without any account, it is just the kind of storage.
   String name(AppLocalizations loc) => switch (this) {
-    StoragePlace(adds: true, hasOthers: true) => loc.storageAddWebDav,
+    StoragePlace(
+      provider: CloudStorageOnServer(),
+      adds: true,
+      hasOthers: true,
+    ) =>
+      loc.storageAddWebDav,
+    StoragePlace(adds: true, hasOthers: true) => loc.storageAddAnother(
+      provider.displayName,
+    ),
     StoragePlace(adds: true) => provider.displayName,
-    _ => provider.nameOnScreen,
+    _ => provider.inList.title,
   };
+
+  /// Whose account it is, or of which storage, if [name] doesn't say that.
+  String? get detail => adds ? null : provider.inList.detail;
 
   /// Lets somebody sign in if that is needed, and choose a file or folder. Shows
   /// errors itself.

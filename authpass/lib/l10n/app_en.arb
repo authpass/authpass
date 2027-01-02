@@ -2967,6 +2967,107 @@
   "@storageAddWebDav": {
     "description": "In a list of places to open or save a vault, below the servers which are already there. Leads to signing in to another server or account. WebDAV and Nextcloud are product names."
   },
+  "storageAddAnother": "Add another {storage} account",
+  "@storageAddAnother": {
+    "description": "In a list of places to open or save a vault, below the accounts which are already there. Leads to signing in to another account of the same storage.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "example": "Google Drive"
+      }
+    }
+  },
+  "storageOtherAccountTitle": "This is another account",
+  "@storageOtherAccountTitle": {
+    "description": "Title of a dialog. Somebody had to sign in to an account again, but chose another account."
+  },
+  "storageOtherAccount": "You signed in as {account}, but AuthPass asked for {expected}. Nothing changed for the vaults there.",
+  "@storageOtherAccount": {
+    "description": "Text of a dialog. Somebody had to sign in to an account again, but chose another account.",
+    "placeholders": {
+      "account": {
+        "type": "String",
+        "example": "other@example.com"
+      },
+      "expected": {
+        "type": "String",
+        "example": "someone@example.com"
+      }
+    }
+  },
+  "storageOtherAccountVaults": "You signed in as {account}. AuthPass didn’t find {vaults} there, so nothing changed.",
+  "@storageOtherAccountVaults": {
+    "description": "Text of a dialog. Somebody had to sign in to open their vaults, but chose an account without them.",
+    "placeholders": {
+      "account": {
+        "type": "String",
+        "example": "other@example.com"
+      },
+      "vaults": {
+        "type": "String",
+        "example": "Family and Work"
+      }
+    }
+  },
+  "storageOtherAccountAdd": "You can also add {account}, and use both.",
+  "@storageOtherAccountAdd": {
+    "description": "In a dialog, below the text about another account. There is a button to add it.",
+    "placeholders": {
+      "account": {
+        "type": "String",
+        "example": "other@example.com"
+      }
+    }
+  },
+  "storageOtherAccountThere": "You have already added {account}. Open its vaults from there.",
+  "@storageOtherAccountThere": {
+    "description": "In a dialog about another account than the one which was asked for. That one is already in the list of storages.",
+    "placeholders": {
+      "account": {
+        "type": "String",
+        "example": "other@example.com"
+      }
+    }
+  },
+  "storageOtherAccountAddButton": "Add account",
+  "@storageOtherAccountAddButton": {
+    "description": "Button in a dialog about another account than the one which was asked for. Adds that one, too."
+  },
+  "storageUnsureAccountTitle": "Is this the right account?",
+  "@storageUnsureAccountTitle": {
+    "description": "Title of a dialog. Somebody signed in, but AuthPass can’t tell whether their vaults are in this account."
+  },
+  "storageUnsureAccount": "You signed in as {account}. AuthPass didn’t find {vaults} there. It may only need your permission again, or you used another account for {count, plural, =1{it} other{them}}.",
+  "@storageUnsureAccount": {
+    "description": "Text of a dialog. Somebody signed in, but AuthPass can’t tell whether their vaults are in this account. The storage only gives access to vaults which somebody chose there.",
+    "placeholders": {
+      "account": {
+        "type": "String",
+        "example": "someone@example.com"
+      },
+      "vaults": {
+        "type": "String",
+        "example": "Family and Work"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "storageUnsureAccountUse": "It’s the right one",
+  "@storageUnsureAccountUse": {
+    "description": "Button in the dialog “Is this the right account?”. AuthPass then uses this account for these vaults."
+  },
+  "storageOtherAccountAdded": "{account} is added. You find it wherever you choose a storage.",
+  "@storageOtherAccountAdded": {
+    "description": "Text of a dialog, after somebody added another account of a storage.",
+    "placeholders": {
+      "account": {
+        "type": "String",
+        "example": "other@example.com"
+      }
+    }
+  },
   "storageNotAddedTitle": "Not added",
   "@storageNotAddedTitle": {
     "description": "Title of a message, after somebody tried to add another server or account of a cloud storage. storageNotAddedText or storageTooManyAccounts follows."

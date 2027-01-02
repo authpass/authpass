@@ -254,7 +254,7 @@ class _AccountTileState extends State<_AccountTile> {
     final reason = account.signIn.reason(loc);
     return ListTile(
       leading: _StorageIcon(account.provider),
-      title: Text(account.provider.nameOnScreen),
+      title: Text(account.provider.inList.title),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -330,14 +330,7 @@ extension StorageInUseText on StorageInUse {
   /// Whose account it is and which vaults are there, as far as its name doesn't
   /// say that.
   String summary(AppLocalizations loc) {
-    final user = account == null
-        ? provider.displayName
-        : account?.user ?? provider.displayName;
-    final name = provider.nameOnScreen;
-    // It can have the user name as well, to tell two of the same host apart.
-    final isInName =
-        name == user || name.endsWith(CharConstants.middleDot + user);
-    final who = user.isEmpty || isInName ? null : user;
+    final who = _who;
     if (vaults.isEmpty) {
       return who ?? loc.storageAccountNoVaults;
     }
@@ -345,6 +338,18 @@ extension StorageInUseText on StorageInUse {
     return who == null
         ? loc.storageAccountFor(names)
         : loc.storageAccountOfFor(who, names);
+  }
+
+  String? get _who {
+    if (provider is! CloudStorageOnServer) {
+      return provider.inList.detail;
+    }
+    final user = account?.user ?? provider.displayName;
+    final name = provider.nameOnScreen;
+    // It can have the user name as well, to tell two of the same host apart.
+    final isInName =
+        name == user || name.endsWith(CharConstants.middleDot + user);
+    return user.isEmpty || isInName ? null : user;
   }
 }
 

@@ -855,7 +855,7 @@ class _SecondPlaceScreenState extends State<SecondPlaceScreen>
             subtitle: switch (place.provider) {
               WebDavProvider() when place.isKnownAccount => loc.openVaultWebDav,
               WebDavProvider() => loc.placeOtherWebDav,
-              _ => loc.placeOtherSignIn,
+              _ => place.detail ?? loc.placeOtherSignIn,
             },
             onTap: () => _saveInOther(place),
           ),

@@ -2692,6 +2692,59 @@ class AppLocalizationsSk extends AppLocalizations {
   String get storageAddWebDav => 'Add WebDAV or Nextcloud';
 
   @override
+  String storageAddAnother(String storage) {
+    return 'Add another $storage account';
+  }
+
+  @override
+  String get storageOtherAccountTitle => 'This is another account';
+
+  @override
+  String storageOtherAccount(String account, String expected) {
+    return 'You signed in as $account, but AuthPass asked for $expected. Nothing changed for the vaults there.';
+  }
+
+  @override
+  String storageOtherAccountVaults(String account, String vaults) {
+    return 'You signed in as $account. AuthPass didn’t find $vaults there, so nothing changed.';
+  }
+
+  @override
+  String storageOtherAccountAdd(String account) {
+    return 'You can also add $account, and use both.';
+  }
+
+  @override
+  String storageOtherAccountThere(String account) {
+    return 'You have already added $account. Open its vaults from there.';
+  }
+
+  @override
+  String get storageOtherAccountAddButton => 'Add account';
+
+  @override
+  String get storageUnsureAccountTitle => 'Is this the right account?';
+
+  @override
+  String storageUnsureAccount(String account, String vaults, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'them',
+      one: 'it',
+    );
+    return 'You signed in as $account. AuthPass didn’t find $vaults there. It may only need your permission again, or you used another account for $_temp0.';
+  }
+
+  @override
+  String get storageUnsureAccountUse => 'It’s the right one';
+
+  @override
+  String storageOtherAccountAdded(String account) {
+    return '$account is added. You find it wherever you choose a storage.';
+  }
+
+  @override
   String get storageNotAddedTitle => 'Not added';
 
   @override
