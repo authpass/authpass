@@ -118,6 +118,7 @@ class PopupSelectionActivity : Activity() {
             app.handler.removeCallbacks(timeout)
             if (!first.claim()) return@matches
             if (data == null) return@matches unlock()
+            if (data.isRefused) return@matches finish()
             val menu = Menu(id, row.plan, data, emptyList())
             app.publish(menu)
             menu.selecting = true

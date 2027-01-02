@@ -32,7 +32,7 @@ internal class SplitLogins(
     private fun active(plan: PopupPlan): Start? = start?.takeIf {
         now() - it.time in 0 until 300_000L &&
             it.plan.activity.packageName == plan.activity.packageName && it.plan.site == plan.site &&
-            it.signer != null && signer(plan) == it.signer
+            it.plan.page == plan.page && it.signer != null && signer(plan) == it.signer
     }
 
     /** A second page can be a new session. In that case the user may still
