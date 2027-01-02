@@ -35,6 +35,18 @@ class WebScopeTest {
     }
 
     @Test
+    fun knowsTheWebsitesAroundEachField() {
+        val page = WebDomain("https", "www.example.com")
+        assertEquals(setOf(listOf(site)), inspect(form).targets)
+        // Chromium repeats the address on each field.
+        assertEquals(setOf(listOf(site)), inspect(Node(site, children = listOf(Node(site, target = true)))).targets)
+        val scope = inspect(Node(page, children = listOf(Node(site, target = true), field)))
+        assertEquals(setOf(listOf(page, site), listOf(page)), scope.targets)
+        assertFalse(scope.coversAllTargets)
+        assertEquals(setOf(emptyList<WebDomain>()), inspect(field).targets)
+    }
+
+    @Test
     fun keepsConflictingClaimsForTheWarning() {
         val alternate = WebDomain("http", site.domain)
         val scope = inspect(Node(alternate, children = listOf(form)))

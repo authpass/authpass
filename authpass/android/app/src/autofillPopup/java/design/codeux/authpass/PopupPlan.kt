@@ -17,6 +17,8 @@ internal data class PopupPlan(
     val password: AutofillId?,
     val code: AutofillId? = null,
     val httpAuth: Boolean = false,
+    /** The page that embeds the form, if that has another address than [site]. */
+    val page: WebDomain? = null,
 ) {
     val fields get() = listOfNotNull(username, password, code)
 
@@ -24,6 +26,7 @@ internal data class PopupPlan(
         "id" to id,
         "requester" to activity.packageName,
         "webDomains" to listOfNotNull(site?.toMap()),
+        "page" to page?.toMap(),
         "trustedBrowser" to (site != null),
         "webTargetsCovered" to (site != null),
         "username" to (username != null),
@@ -160,14 +163,27 @@ private fun AssistStructure.ViewNode.webField() = WebField(
 )
 
 /** Who gets what is filled. It is an app if [site] is null. */
-internal class PopupTarget(val site: WebDomain?)
+internal class PopupTarget(val site: WebDomain?, val page: WebDomain? = null)
 
 /** Null if there is a website, but nobody can say for sure which one. [trusted]
  * says whether the app is a browser which may name a website. */
 internal fun targetOf(activity: ComponentName, scope: WebScope, web: Boolean, trusted: Boolean): PopupTarget? {
     if (!web && scope.claims.isEmpty() && !BrowserSignatures.known(activity.packageName)) return PopupTarget(null)
-    if (!scope.coversAllTargets || !trusted) return null
-    return scope.claims.singleOrNull()?.takeIf { it.scheme == "https" }?.let(::PopupTarget)
+    if (!trusted) return null
+    if (!scope.coversAllTargets) return embeddedTarget(scope)
+    return scope.claims.singleOrNull()?.takeIf { it.scheme == "https" }?.let { PopupTarget(it) }
+}
+
+/** A form that the page embeds from another address. Chromium gives the address of
+ * the page to the form, and its own address to each field. All fields have to
+ * belong to the same one. Only Dart has the public suffix list, so it decides
+ * whether both are the same website. This leaves out what can't be.
+ * AutoFill rule: embedded-forms (docs/autofill/rules.md) */
+private fun embeddedTarget(scope: WebScope): PopupTarget? {
+    val (page, site) = scope.targets.singleOrNull()?.takeIf { it.size == 2 } ?: return null
+    if (scope.claims != setOf(page, site) || page.scheme != "https" || site.scheme != "https") return null
+    fun end(host: WebDomain) = host.domain.lowercase().split('.').takeLast(2)
+    return if (end(page) == end(site)) PopupTarget(site, page) else null
 }
 
 /** What a walk over a form found. The plans for filling and for saving are both
@@ -213,10 +229,10 @@ internal class PopupForm(
             if (ambiguous || forms.size > 1 || (inputs.size > 1 && !hiddenPassword) ||
                 isForSomethingElse(forms, fields, hints) ||
                 forms.flatten().any { mentions(it, otherFormWords, otherFormParts) }) return null
-            val site = (target() ?: return null).site
+            val target = target() ?: return null
             // A native browser dialog cannot stand in for a web page.
-            if ((site != null) != (webInputCount == 1)) return null
-            return PopupPlan(activity, site, user, null)
+            if ((target.site != null) != (webInputCount == 1)) return null
+            return PopupPlan(activity, target.site, user, null, page = target.page)
         }
         val password = (passwords + unmarkedPasswords).singleOrNull() ?: return null
         val unmarked = unmarkedPasswords.isNotEmpty()
@@ -225,23 +241,25 @@ internal class PopupForm(
         // on a contact field. Only the two classified IDs get a presentation.
         if (ambiguous || usernames.size > 1 || password in usernames) return null
         if (passcode && structure.isPayment(password)) return null
-        val site = (target() ?: return null).site
+        val target = target() ?: return null
+        val site = target.site
         val username = if (!inferredUsername || (site != null && (currentPassword || unmarked) && webInputCount == 2)) {
             usernames.singleOrNull()
         } else null
         // A username search elsewhere on the page isn't part of this login.
         if (site != null && username != null && forms.isNotEmpty()) {
             val form = structure.formOf(listOf(username, password))
-            if (form[username] !== form[password]) return PopupPlan(activity, site, null, password)
+            if (form[username] !== form[password]) return PopupPlan(activity, site, null, password, page = target.page)
         }
-        return PopupPlan(activity, site, username, password)
+        return PopupPlan(activity, site, username, password, page = target.page)
     }
 
     /** A login, or a sign-up if there is only a new password. */
     fun savePlan(): SavePlan? {
         val login = fillPlan() ?: return signUp()
         val password = login.password
-        if (passcode || password == null) return null
+        // AutoFill rule: embedded-forms (docs/autofill/rules.md)
+        if (passcode || password == null || login.page != null) return null
         return SavePlan(login.activity, login.site, login.username, password, null)
     }
 
@@ -255,7 +273,10 @@ internal class PopupForm(
         if (newPasswords.any { formOf[it] !== form }) return null
         val names = (usernames + newUsernames).filter { formOf[it] === form }
         if (names.size > 1 || isForSomethingElse(forms, fields, hints)) return null
-        val site = (target() ?: return null).site
+        val target = target() ?: return null
+        // AutoFill rule: embedded-forms (docs/autofill/rules.md)
+        if (target.page != null) return null
+        val site = target.site
         // Only an app has this hint, so the website was not checked for it.
         if (site != null && newUsernames.isNotEmpty()) return null
         return SavePlan(activity, site, names.singleOrNull(), newPasswords[0], newPasswords.getOrNull(1))
@@ -548,12 +569,13 @@ internal fun Context.codePlan(structure: AssistStructure): PopupPlan? {
         }
     )
     val code = codes.singleOrNull() ?: return null
-    val site = (targetOf(activity, scope, web, BrowserSignatures.trusted(this, activity.packageName)) ?: return null).site
+    val target = targetOf(activity, scope, web, BrowserSignatures.trusted(this, activity.packageName)) ?: return null
+    val site = target.site
     // The address bar of a browser isn't part of the page.
     val others = if (site != null) webFields else appFields + webFields
     val form = structure.formOf(others)
     if (code !in others || others.any { it != code && form[it] === form[code] }) return null
-    return PopupPlan(activity, site, null, null, code)
+    return PopupPlan(activity, site, null, null, code, page = target.page)
 }
 
 /** The plans for a login and for a code. A page can have both, and each is only
