@@ -17,12 +17,13 @@ import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/utils/path_util.dart';
+import 'package:authpass/utils/platform.dart';
 import 'package:autofill_shared/autofill_manifest.dart';
 import 'package:autofill_shared/credential_matcher.dart';
 import 'package:biometric_storage/biometric_storage.dart';
 import 'package:file/file.dart';
 import 'package:file/memory.dart';
-import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter/services.dart' show MethodChannel, PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 // Only the fixture needs to bypass the duplicate check in addEntry.
@@ -177,6 +178,7 @@ class _RenamedFileSource extends FileSource {
 class _MemoryBiometrics extends Fake implements BiometricStorage {
   String? saved;
   int reads = 0;
+  final changes = <String>[];
   bool cancelWrite = false;
 
   @override
@@ -190,11 +192,13 @@ class _MemoryBiometrics extends Fake implements BiometricStorage {
     if (cancelWrite) {
       throw AuthException(AuthExceptionCode.userCanceled, 'cancel');
     }
+    changes.add('write');
     saved = content;
   }
 
   @override
   Future<bool> delete(String name, PromptInfo promptInfo) async {
+    changes.add('delete');
     saved = null;
     return true;
   }
@@ -478,9 +482,14 @@ class _CountingDelegate extends Fake implements KdbxBlocDelegate {
 }
 
 class _RecordingAutofillMirror extends Fake implements AutofillMirror {
+  /// Runs while the suggestions are put together.
+  Future<void> Function()? onWaitingPasskeys;
+
   @override
-  Future<List<WaitingPasskeyFile>> waitingPasskeys(String fileUuid) async =>
-      const [];
+  Future<List<WaitingPasskeyFile>> waitingPasskeys(String fileUuid) async {
+    await onWaitingPasskeys?.call();
+    return const [];
+  }
 
   final moved = <(String, String)>[];
 
@@ -2728,6 +2737,44 @@ void main() {
   });
 
   group('autofill revocation', () {
+    /// A vault with one login which AutoFill can offer.
+    Future<_PlainFileSource> websiteVault() async {
+      final file = _format.create(_credentials, 'test');
+      final entry = KdbxEntry.create(file, file.body.rootGroup);
+      file.body.rootGroup.addEntry(entry);
+      entry
+        ..setString(KdbxKeyCommon.URL, PlainValue('https://example.com'))
+        ..setString(KdbxKeyCommon.PASSWORD, PlainValue('made up'));
+      return _PlainFileSource()..written = await file.save();
+    }
+
+    /// What the system is told to offer, as on a Mac with the extension.
+    ///
+    /// [onCall] runs before the system answers.
+    List<Map<Object?, Object?>> recordIdentityCalls({
+      Future<void> Function(String method)? onCall,
+    }) {
+      const channel = MethodChannel(
+        'design.codeux.authpass/autofill_identities',
+      );
+      final messenger =
+          TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+      final calls = <Map<Object?, Object?>>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'replaceIdentities') {
+          calls.add(call.arguments as Map<Object?, Object?>);
+        }
+        await onCall?.call(call.method);
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      bloc.autofillIdentities.macAutofill = const MacAutofill(
+        appGroup: 'group.test',
+        container: '',
+      );
+      return calls;
+    }
+
     test('a failed opt-out leaves the setting enabled for retry', () async {
       bloc.dispose();
       final mirror = _RecordingAutofillMirror()..canRemove = false;
@@ -3033,6 +3080,265 @@ void main() {
       mirror.removed.clear();
       await bloc.retryAutofillRemovals();
       expect(mirror.removed, isEmpty);
+    });
+
+    test('a hidden vault loses its copy later if it stays at first', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror();
+      final appData = _FakeAppDataBloc(autofillEnabled: true);
+      await newBloc(
+        appDataBloc: appData,
+        autofillMirror: mirror,
+        quickUnlockStorage: _RecordingQuickUnlockStorage(),
+      );
+      final delegate = bloc.delegate = _CountingDelegate();
+      final versions = await twoVersions();
+      for (final uuid in ['hidden', 'other']) {
+        final source = _PlainFileSource(uuid: uuid)..written = versions.cached;
+        await bloc.openFile(source, _credentials, addToQuickUnlock: true).first;
+        await bloc.closeAllFiles(clearQuickUnlock: false);
+      }
+      expect(mirror.mirroredUuids, {'hidden', 'other'});
+
+      mirror.canRemove = false;
+      await bloc.hideFromAutofill('hidden');
+      expect(mirror.uuidsWithKey, {'other'});
+      expect(appData.copiesToRemove, {'hidden'});
+      expect(delegate.copiesNotRemoved, 1);
+
+      mirror.canRemove = true;
+      await bloc.retryAutofillRemovals();
+      expect(mirror.mirroredUuids, {'other'});
+      expect(appData.copiesToRemove, isEmpty);
+    });
+
+    test('a vault hidden while open gets a copy only once it is opened '
+        'again', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror()..canRemove = false;
+      final appData = _FakeAppDataBloc(autofillEnabled: true);
+      await newBloc(appDataBloc: appData, autofillMirror: mirror);
+      final versions = await twoVersions();
+      final source = _PlainFileSource()..written = versions.cached;
+      final opened =
+          (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+      expect(mirror.synced, hasLength(1));
+
+      await bloc.hideFromAutofill(source.uuid);
+      await bloc.saveFile(opened.kdbxFile);
+      expect(mirror.synced, hasLength(1));
+      // Being open is no reason to keep what is left of it.
+      mirror.canRemove = true;
+      await bloc.retryAutofillRemovals();
+      expect(mirror.mirroredUuids, isEmpty);
+      await bloc.closeAllFiles(clearQuickUnlock: false);
+      expect(mirror.mirroredUuids, isEmpty);
+
+      await bloc.openFile(source, _credentials).first;
+      expect(mirror.mirroredUuids, {source.uuid});
+    });
+
+    test('hiding a vault wins over suggestions on their way', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror();
+      await newBloc(
+        appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
+        autofillMirror: mirror,
+      );
+      final calls = recordIdentityCalls();
+      final source = await websiteVault();
+      mirror.left.add(source.uuid);
+      final opened =
+          (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+      expect(calls.single['identities'], hasLength(1));
+
+      late final Future<void> hiding;
+      mirror.onWaitingPasskeys = () async {
+        mirror.onWaitingPasskeys = null;
+        hiding = bloc.hideFromAutofill(source.uuid);
+        // Long enough to overtake the save, if nothing prevents that.
+        await pumpEventQueue();
+      };
+      await bloc.saveFile(opened.kdbxFile);
+      await hiding;
+      expect(calls.last['identities'], isEmpty);
+      expect(calls.last['keep'], isEmpty);
+    });
+
+    // The system reads what it has before it replaces that, and would bring back
+    // what was removed in between.
+    test('hiding a vault waits for suggestions on their way', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror();
+      await newBloc(
+        appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
+        autofillMirror: mirror,
+      );
+      final events = <String>[];
+      Future<void>? hiding;
+      recordIdentityCalls(
+        onCall: (method) async {
+          events.add(method);
+          if (method == 'replaceIdentities') {
+            hiding ??= bloc.hideFromAutofill('locked');
+            await pumpEventQueue();
+            events.add('replaced');
+          }
+        },
+      );
+      final source = await websiteVault();
+      mirror.left.add(source.uuid);
+      await bloc.openFile(source, _credentials).first;
+      await hiding;
+      expect(events, ['replaceIdentities', 'replaced', 'removeVault']);
+    });
+
+    test(
+      'Windows hears which vault was closed, and nothing of a lock',
+      () async {
+        bloc.dispose();
+        await newBloc(
+          appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
+          quickUnlockStorage: _RecordingQuickUnlockStorage(),
+          autofillMirror: _RecordingAutofillMirror()..resumeClear.complete(),
+        );
+        final changes = <({String? closed, String? hidden, bool everything})>[];
+        bloc.onAutofillChanged =
+            ({closed, hidden, everythingClosed = false}) async => changes.add((
+              closed: closed,
+              hidden: hidden,
+              everything: everythingClosed,
+            ));
+        final source = await websiteVault();
+        Future<KdbxFile> open() async =>
+            (await bloc.openFile(source, _credentials).first)
+                .kdbxOpenedFile!
+                .kdbxFile;
+
+        await bloc.saveFile(await open());
+        await bloc.closeAllFiles(clearQuickUnlock: false);
+        expect(changes, isNotEmpty);
+        expect(changes.toSet(), {
+          (closed: null, hidden: null, everything: false),
+        });
+
+        final file = await open();
+        changes.clear();
+        await bloc.close(file);
+        expect(changes, [
+          (closed: source.uuid, hidden: null, everything: false),
+        ]);
+
+        changes.clear();
+        await bloc.hideFromAutofill('locked');
+        expect(changes, [(closed: null, hidden: 'locked', everything: false)]);
+
+        changes.clear();
+        await bloc.closeAllFiles(clearQuickUnlock: true);
+        expect(changes, [(closed: null, hidden: null, everything: true)]);
+      },
+    );
+
+    test('Windows forgets the old uuid of a file chosen again', () async {
+      bloc.dispose();
+      OpenedFile record(String uuid) => OpenedFile.fromFileSource(
+        FileSourceUrl(Uri.https('example.invalid', 'same'), uuid: uuid),
+        'Vault',
+      );
+      final appData = _FakeAppDataBloc(autofillEnabled: true)
+        ..record = record
+        ..appData = AppData((b) => b.previousFiles.add(record('before')));
+      // Without a mirror, as on Windows.
+      await newBloc(appDataBloc: appData);
+      final gone = <String?>[];
+      bloc.onAutofillChanged =
+          ({closed, hidden, everythingClosed = false}) async =>
+              gone.add(closed);
+      final written = (await websiteVault()).written;
+      final again = _PlainFileSource(uuid: 'again')..written = written;
+      await bloc.openFile(again, _credentials).last;
+      expect(gone, ['before']);
+    });
+
+    test('a vault which moved does not count as locked', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror()..canRemove = false;
+      final appData = _FakeAppDataBloc(autofillEnabled: true);
+      await newBloc(appDataBloc: appData, autofillMirror: mirror);
+      final calls = recordIdentityCalls();
+      final source = await websiteVault();
+      final output = _PlainFileSource(uuid: 'moved');
+      mirror.left.addAll([source.uuid, output.uuid]);
+      appData.appData = AppData(
+        (b) => b.previousFiles.add(
+          OpenedFile.fromFileSource(
+            FileSourceUrl(
+              Uri.https('example.invalid', 'before'),
+              uuid: source.uuid,
+            ),
+            'Before',
+          ),
+        ),
+      );
+      final opened =
+          (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+      await bloc.saveAs(opened, output);
+      expect(calls.last['identities'], hasLength(1));
+      expect(calls.last['keep'], isEmpty);
+    });
+
+    test('opening a vault keeps the suggestions of locked ones', () async {
+      bloc.dispose();
+      final mirror = _RecordingAutofillMirror();
+      final appData = _FakeAppDataBloc(autofillEnabled: true);
+      await newBloc(
+        appDataBloc: appData,
+        autofillMirror: mirror,
+        quickUnlockStorage: _RecordingQuickUnlockStorage(),
+      );
+      final calls = recordIdentityCalls();
+      final source = await websiteVault();
+      mirror.left.addAll([
+        'locked',
+        'switched-off',
+        'not-listed',
+        'left-over',
+        source.uuid,
+      ]);
+      OpenedFile record(String uuid, {bool? autofill}) =>
+          OpenedFile.fromFileSource(
+            FileSourceUrl(Uri.https('example.invalid', uuid), uuid: uuid),
+            'Vault',
+            (b) => b.autofillEnabled = autofill,
+          );
+      appData.appData = AppData(
+        (b) => b
+          ..autofillCopiesToRemove.add('left-over')
+          ..previousFiles.addAll([
+            record('locked'),
+            record('switched-off', autofill: false),
+            record('left-over'),
+            record(source.uuid),
+          ]),
+      );
+      final opened =
+          (await bloc.openFile(source, _credentials).first).kdbxOpenedFile!;
+      expect(calls.last['identities'], hasLength(1));
+      expect(calls.last['keep'], ['locked']);
+
+      // Its copy is still in the manifest here, as if removing it had failed.
+      await bloc.close(opened.kdbxFile);
+      expect(calls.last['identities'], isEmpty);
+      expect(calls.last['keep'], ['locked']);
+
+      await bloc.hideFromAutofill('locked');
+      await bloc.openFile(source, _credentials).first;
+      expect(calls.last['keep'], isEmpty);
+
+      mirror.resumeClear.complete();
+      await bloc.closeAllFiles(clearQuickUnlock: true);
+      expect(calls.last['identities'], isEmpty);
+      expect(calls.last['keep'], isEmpty);
     });
 
     test('a removal is still retried when it could not be stored', () async {
@@ -3532,6 +3838,95 @@ void main() {
         expect(hint.existsSync(), isFalse);
       },
     );
+
+    group('the record after hiding a vault', () {
+      late _MemoryBiometrics biometric;
+      late _FakeAppDataBloc records;
+      late FileSource hidden;
+      late FileSource listed;
+
+      Future<QuickUnlockStorage> storage({required bool android}) async =>
+          QuickUnlockStorage(
+            androidCache: android
+                ? _CachePaths(MemoryFileSystem.test().currentDirectory)
+                : null,
+            storageFile: BiometricStorageFile(
+              biometric,
+              'fixture',
+              PromptInfo.defaultValues,
+            ),
+            cloudStorageBloc: _FakeCloudStorageBloc(),
+            env: await TestUtil.createEnv(),
+            analytics: _FakeAnalytics(),
+          );
+
+      Iterable<String> stored() =>
+          (jsonDecode(biometric.saved!) as Map<String, dynamic>).keys;
+
+      setUp(() {
+        biometric = _MemoryBiometrics();
+        FileSource source(String id) =>
+            FileSourceUrl(Uri.https('example.invalid', id), uuid: id);
+        hidden = source('hidden');
+        listed = source('listed');
+        records = _FakeAppDataBloc()
+          ..appData = AppData(
+            (b) => b.previousFiles.add(
+              OpenedFile.fromFileSource(listed, 'Listed'),
+            ),
+          );
+      });
+
+      test('loses it with the next unlock', () async {
+        final store = await storage(android: false);
+        await store.updateQuickUnlockFile({
+          hidden: _credentials,
+          listed: _credentials,
+        });
+        biometric.changes.clear();
+        final unlocked = await store.loadQuickUnlockFile(records);
+        expect(unlocked.keys.single.uuid, 'listed');
+        expect(stored(), ['listed']);
+        // Changing the record of an iPhone or Mac would ask for a finger.
+        expect(biometric.changes, [
+          if (AuthPassPlatform.isMacOS) ...['delete'],
+          'write',
+        ]);
+        biometric.changes.clear();
+        await store.loadQuickUnlockFile(records);
+        expect(stored(), ['listed']);
+        expect(biometric.changes, isEmpty);
+      });
+
+      test('an unlock works also if it cannot be changed', () async {
+        final store = await storage(android: false);
+        await store.updateQuickUnlockFile({
+          hidden: _credentials,
+          listed: _credentials,
+        });
+        biometric.cancelWrite = true;
+        final unlocked = await store.loadQuickUnlockFile(records);
+        expect(unlocked.keys.single.uuid, 'listed');
+      });
+
+      test('Android is not asked to confirm a change', () async {
+        final store = await storage(android: true);
+        await store.updateQuickUnlockFile({
+          hidden: _credentials,
+          listed: _credentials,
+        });
+        biometric.changes.clear();
+        final unlocked = await store.loadQuickUnlockFile(records);
+        expect(unlocked.keys.single.uuid, 'listed');
+        expect(biometric.changes, isEmpty);
+
+        await store.updateQuickUnlockFile({hidden: _credentials});
+        biometric.changes.clear();
+        expect(await store.loadQuickUnlockFile(records), isEmpty);
+        expect(biometric.saved, isNull);
+        expect(biometric.changes, ['delete']);
+      });
+    });
 
     test('canceling setup keeps the vault open without enrolling it', () async {
       final delegate = bloc.delegate = _CountingDelegate();

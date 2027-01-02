@@ -321,6 +321,49 @@ class QuickUnlockStorage {
     }
   }
 
+  /// Removes the vaults from [record] and [storage] which are no longer in the
+  /// list of vaults. Nobody can be asked while hiding one, because reading the
+  /// record needs a fingerprint or face, so this is part of the next unlock.
+  ///
+  /// Android asks again for each write. There, one only goes alone if nothing
+  /// else is left, and otherwise with the next change of the record.
+  Future<void> _forgetHidden(
+    BiometricStorageFile storage,
+    Map<String, dynamic> record,
+    AppData appData,
+  ) async {
+    if (_autofillOnly) {
+      return;
+    }
+    final listed = {
+      for (final entry in record.entries) ...{
+        if (appData.recentFileByUuid(entry.key) != null) ...{
+          entry.key: entry.value,
+        },
+      },
+    };
+    if (listed.length == record.length ||
+        (listed.isNotEmpty && _androidCache != null)) {
+      return;
+    }
+    try {
+      // iOS and macOS ask before they change a record, but not for a new one.
+      if (listed.isEmpty ||
+          AuthPassPlatform.isIOS ||
+          AuthPassPlatform.isMacOS) {
+        await storage.delete();
+      }
+      if (listed.isNotEmpty) {
+        await storage.write(json.encode(listed));
+      }
+      record.removeWhere((uuid, _) => !listed.containsKey(uuid));
+    } on Exception catch (e, stackTrace) {
+      // The vaults still open with what was read. If only the delete worked,
+      // the record is gone until the next change of it.
+      _logger.warning('Unable to forget a hidden vault.', e, stackTrace);
+    }
+  }
+
   Future<Map<FileSource, Credentials>> loadQuickUnlockFile(
     AppDataBloc appDataBloc,
   ) async {
@@ -351,8 +394,9 @@ class QuickUnlockStorage {
       return {};
     }
     final map = json.decode(jsonContent) as Map<String, dynamic>;
-    await _rememberIds(map.keys);
     final appData = await appDataBloc.load();
+    await _forgetHidden(storage, map, appData);
+    await _rememberIds(map.keys);
     return Map.fromEntries(
       map.entries.map((entry) {
         final file = appData.recentFileByUuid(entry.key);
@@ -608,9 +652,18 @@ class KdbxBloc {
   final AutofillMirror? _autofillMirrorOverride;
   late final autofillIdentities = AutofillIdentities();
 
-  /// Set on Windows. Called when AutoFill has to stop offering a vault, for
-  /// example because it was closed or removed, but not when it was only locked.
-  Future<void> Function()? onAutofillChanged;
+  /// Set on Windows. Called when what AutoFill offers can have changed, but not
+  /// when vaults were only locked, because those are still offered.
+  ///
+  /// `closed` is the uuid of a vault which was closed, and `hidden` of one which
+  /// was removed from the list. With `everythingClosed`, nothing is offered any
+  /// more, also of the vaults which were locked.
+  Future<void> Function({
+    String? closed,
+    String? hidden,
+    bool everythingClosed,
+  })?
+  onAutofillChanged;
   // Keep the derived key with the exact bytes it opens. The in-memory KDBX
   // header can already describe a later save when the app mirrors these bytes.
   final _autofillKeys = Expando<TransformedKeyCredentials>();
@@ -630,6 +683,16 @@ class KdbxBloc {
   bool holdsAutofillKeyFor(Uint8List bytes) => _autofillKeys[bytes] != null;
 
   final _autofillRevocations = <String, int>{};
+
+  /// UUIDs of the vaults which were removed from the list and not opened since.
+  /// One which is still open must not get a copy again, because that would stay
+  /// after a lock.
+  final _hiddenVaults = <String>{};
+
+  /// What is published depends on what the system has, so a slower call must not
+  /// bring back what a later one removed.
+  final _identities = Lock();
+
   // Close and settings changes must resolve the vault's UUID on the same
   // side of a Save As as the mirror they revoke.
   final _autofillTransitions = Expando<Lock>();
@@ -823,6 +886,28 @@ class KdbxBloc {
     return removed;
   }
 
+  /// Stops AutoFill from offering the vault [uuid], which the user removes from
+  /// the list. It usually is locked, and no longer there to be switched off.
+  ///
+  /// The other vaults stay available, also those which are locked. Never throws.
+  Future<void> hideFromAutofill(String uuid) async {
+    _hiddenVaults.add(uuid);
+    final revoked = await _removeAutofillCopy(uuid, removeKeyOnFailure: true);
+    final removed = await _identities.synchronized(
+      () => autofillIdentities.removeVault(uuid),
+    );
+    if (!removed) {
+      // Publishing without it removes it as well. A system which cannot
+      // remove one vault cannot keep the locked ones either. Losing those
+      // until they are opened is better than keeping the names of this one.
+      await _publishAutofillIdentities();
+    }
+    await onAutofillChanged?.call(hidden: uuid);
+    if (!revoked) {
+      await _reportAutofillCopiesLeft({uuid});
+    }
+  }
+
   Future<void> _reportAutofillCopiesLeft(Set<String> left) async {
     await _changeAutofillCopiesToRemove((uuids) {
       final before = uuids.length;
@@ -882,6 +967,7 @@ class KdbxBloc {
         _openedFiles.value.values.firstWhereOrNull(
           (file) =>
               file.openedFile.uuid == uuid &&
+              !_hiddenVaults.contains(uuid) &&
               file.openedFile.autofillEnabledOrDefault,
         );
 
@@ -1679,7 +1765,7 @@ class KdbxBloc {
       }
     }
 
-    final recent = _hasAutofillMirror
+    final recent = _hasAutofillMirror || onAutofillChanged != null
         ? (await appDataBloc.load()).previousFiles
         : null;
     final openedFile = await appDataBloc.openedFile(
@@ -1687,6 +1773,8 @@ class KdbxBloc {
       name: kdbxFile.body.meta.databaseName.get(),
       defaultColor: _defaultNextColor(),
     );
+    // That also put it back into the list.
+    _hiddenVaults.remove(openedFile.uuid);
     if (epoch != _unlockEpoch) {
       kdbxFile.dispose();
       return null;
@@ -1730,7 +1818,9 @@ class KdbxBloc {
             ],
           ],
         ]);
-        await _removeUnknownAutofillCopies();
+        if (_hasAutofillMirror) {
+          await _removeUnknownAutofillCopies();
+        }
       }
       if (_hasAutofillMirror && current != null) {
         final uuid = current.openedFile.uuid;
@@ -1804,6 +1894,10 @@ class KdbxBloc {
       if (_openedFiles.value.values.any(
         (file) => file.openedFile.uuid == uuid,
       )) {
+        continue;
+      }
+      await onAutofillChanged?.call(closed: uuid);
+      if (!_hasAutofillMirror) {
         continue;
       }
       // First, so that the extension adds nothing more under this uuid.
@@ -2535,7 +2629,8 @@ class KdbxBloc {
     Uint8List bytes, {
     required bool canTakePasskeys,
   }) async {
-    if (_autofillRevocations.containsKey(openedFile.uuid)) {
+    if (_autofillRevocations.containsKey(openedFile.uuid) ||
+        _hiddenVaults.contains(openedFile.uuid)) {
       return;
     }
     // Wanted again, however it came to be: a retry after the vault is locked
@@ -2576,6 +2671,9 @@ class KdbxBloc {
   /// offered. Cheap: names and usernames only, no decryption beyond what is
   /// already in memory.
   ///
+  /// The entries of a locked vault are not known here. Its copy still fills, so
+  /// what was published for it stays.
+  ///
   /// Only what the mirror actually holds is advertised. Being enabled and open
   /// is not enough — mirroring can fail, quietly and by design, and a
   /// suggestion for a vault the extension has no copy of goes nowhere when the
@@ -2590,33 +2688,12 @@ class KdbxBloc {
   /// cannot be reached throws `FileSystemException` just the same.
   /// [AutofillIdentities.publish] catches only `PlatformException`, so a
   /// missing plugin would get through it as well.
-  Future<void> _publishAutofillIdentities() async {
+  ///
+  /// [closed] is the uuid of a vault which was just closed.
+  Future<void> _publishAutofillIdentities({String? closed}) async {
     try {
-      await onAutofillChanged?.call();
-      final mirrored = (await autofillMirror.readManifest()).entries
-          .map((e) => e.fileUuid)
-          .toSet();
-      final enabled = <String, KdbxFile>{
-        for (final file in _openedFiles.value.values)
-          if (file.openedFile.autofillEnabledOrDefault &&
-              mirrored.contains(file.openedFile.uuid)) ...{
-            file.openedFile.uuid: file.kdbxFile,
-          },
-      };
-      await autofillIdentities.publish(
-        enabled,
-        waiting: {
-          for (final uuid in enabled.keys) ...{
-            uuid: [
-              for (final passkey in await autofillMirror.waitingPasskeys(
-                uuid,
-              )) ...[
-                passkey.entry,
-              ],
-            ],
-          },
-        },
-      );
+      await onAutofillChanged?.call(closed: closed);
+      await _identities.synchronized(_publishIdentities);
     } catch (e, stackTrace) {
       _logger.warning(
         'Unable to refresh the autofill suggestions.',
@@ -2624,6 +2701,71 @@ class KdbxBloc {
         stackTrace,
       );
     }
+  }
+
+  Future<void> _publishIdentities() async {
+    final mirrored = (await autofillMirror.readManifest()).entries
+        .map((e) => e.fileUuid)
+        .toSet();
+    final enabled = <String, KdbxFile>{
+      for (final file in _openedFiles.value.values)
+        if (file.openedFile.autofillEnabledOrDefault &&
+            mirrored.contains(file.openedFile.uuid)) ...{
+          file.openedFile.uuid: file.kdbxFile,
+        },
+    };
+    final waiting = {
+      for (final uuid in enabled.keys) ...{
+        uuid: [
+          for (final passkey in await autofillMirror.waitingPasskeys(
+            uuid,
+          )) ...[
+            passkey.entry,
+          ],
+        ],
+      },
+    };
+    Set<String> closed() => mirrored.difference({
+      for (final file in _openedFiles.value.values) ...{
+        file.openedFile.uuid,
+      },
+    });
+    final wanted = closed().isEmpty
+        ? const <String>{}
+        : await _wantedAutofillCopies();
+    // Last, as one can have been hidden or locked since the manifest was read.
+    final notOpen = closed();
+    enabled.removeWhere(
+      (uuid, _) => _hiddenVaults.contains(uuid) || notOpen.contains(uuid),
+    );
+    final locked = {
+      for (final uuid in notOpen.intersection(wanted)) ...{
+        if (!_hiddenVaults.contains(uuid) &&
+            !_autofillRevocations.containsKey(uuid)) ...{
+          uuid,
+        },
+      },
+    };
+    await autofillIdentities.publish(
+      enabled,
+      waiting: waiting,
+      keep: locked,
+    );
+  }
+
+  /// The uuids of the vaults in the list which AutoFill may offer. A copy alone
+  /// does not say that, because removing it can have failed.
+  Future<Set<String>> _wantedAutofillCopies() async {
+    final data = await appDataBloc.load();
+    final leftovers = await _autofillCopiesToRemove;
+    return {
+      for (final file in data.previousFiles) ...{
+        if (file.autofillEnabledOrDefault &&
+            !leftovers.contains(file.uuid)) ...{
+          file.uuid,
+        },
+      },
+    };
   }
 
   /// Records the origin snapshot the open vault can safely save against.
@@ -3656,7 +3798,7 @@ class KdbxBloc {
         _declinedSaves.remove(current.fileSource);
         _accessRequired.remove(current.fileSource);
         _forgetOfflineCopy(current.fileSource);
-        await _publishAutofillIdentities();
+        await _publishAutofillIdentities(closed: uuid);
         if (!revoked) {
           await _reportAutofillCopiesLeft({uuid});
         }
@@ -3710,8 +3852,8 @@ class KdbxBloc {
       // reason — autofill working while the app is locked is the point of it.
       final revoked = await autofillMirror.clear();
       await quickUnlockStorage.updateQuickUnlockFile({});
-      await autofillIdentities.publish({});
-      await onAutofillChanged?.call();
+      await _identities.synchronized(() => autofillIdentities.publish({}));
+      await onAutofillChanged?.call(everythingClosed: true);
       if (!revoked) {
         final manifest = await autofillMirror.readManifest();
         await _reportAutofillCopiesLeft({
@@ -5162,10 +5304,11 @@ class KdbxBloc {
         rethrow;
       }
       await autofillMirror.moveWaitingPasskeys(oldUuid, moved.openedFile.uuid);
-      await _syncAutofillMirror(moved, moved.kdbxFileContent.content);
       if (!revoked) {
+        // First, or the suggestions of the original stay as if it were locked.
         await _reportAutofillCopiesLeft({oldUuid});
       }
+      await _syncAutofillMirror(moved, moved.kdbxFileContent.content);
       return moved;
     }),
   );
@@ -5183,6 +5326,7 @@ class KdbxBloc {
       name: databaseName,
       oldFile: oldFile.openedFile,
     );
+    _hiddenVaults.remove(newOpenedFile.uuid);
     // Close All detaches vaults without waiting for destination writes or
     // app data. A late Save As must not reopen one and publish its mirror.
     final replaced = fileForKdbxFile(oldFile.kdbxFile);

@@ -6,23 +6,24 @@ import 'dart:typed_data';
 import 'package:authpass/autofill/autofill_mirror.dart';
 import 'package:authpass/autofill/mac_autofill.dart';
 import 'package:autofill_shared/autofill_manifest.dart';
-import 'package:biometric_storage/biometric_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:path/path.dart' as p;
+
+import '../util/autofill_mirror_util.dart';
 
 void main() {
   const accountPrefix = 'AutofillTransformedKeys_';
   final format = KdbxFormat();
   late Directory container;
-  late _TestKeychain keys;
+  late TestKeychain keys;
   late AutofillMirror mirror;
   late KdbxFile vault;
 
   setUp(() async {
     container = await Directory.systemTemp.createTemp('autofill-mirror-test');
-    keys = _TestKeychain();
-    mirror = _TestMirror(container, keys)
+    keys = TestKeychain();
+    mirror = TestMirror(container, keys)
       ..macAutofill = MacAutofill(
         appGroup: 'group.test',
         container: container.path,
@@ -108,7 +109,7 @@ void main() {
     setUp(() {
       keys.items.clear();
       keys.groups.clear();
-      mirror = _TestMirror(container, keys, appGroup: () async => appGroup);
+      mirror = TestMirror(container, keys, appGroup: () async => appGroup);
     });
 
     Future<bool> publish() async {
@@ -351,7 +352,7 @@ void main() {
   });
 
   test('a container lookup failure is never reported as revocation', () async {
-    final coldMirror = _TestMirror(container, keys)..failResolution = true;
+    final coldMirror = TestMirror(container, keys)..failResolution = true;
     expect(await coldMirror.removeFile('one'), isFalse);
     expect(await coldMirror.clear(), isFalse);
     expect(await readVault('one'), 'Before');
@@ -442,7 +443,7 @@ void main() {
       expect(note.existsSync(), isOn);
     }
     // Must not throw, whatever happens.
-    await (_TestMirror(container, keys)..failResolution = true).noteSwitchedOn(
+    await (TestMirror(container, keys)..failResolution = true).noteSwitchedOn(
       true,
     );
     expect(note.existsSync(), isFalse);
@@ -461,62 +462,4 @@ void main() {
       expect(await mirror.reuseSeconds(), 0);
     }
   });
-}
-
-class _TestMirror extends AutofillMirror {
-  _TestMirror(
-    this.directory,
-    BiometricStorage storage, {
-    super.appGroup = _testGroup,
-  }) : super(biometricStorage: storage);
-
-  static Future<String?> _testGroup() async => 'group.test';
-
-  final Directory directory;
-  bool failResolution = false;
-
-  @override
-  Future<Directory?> container() async {
-    if (failResolution) {
-      throw const FileSystemException('Synthetic app group lookup failure');
-    }
-    return directory;
-  }
-}
-
-class _TestKeychain extends Fake implements BiometricStorage {
-  final items = <String, String>{};
-  final groups = <String?>{};
-  Completer<void>? writeStarted;
-  Completer<void>? releaseWrite;
-
-  @override
-  Future<BiometricStorageFile> getStorage(
-    String name, {
-    StorageFileInitOptions? options,
-    bool forceInit = false,
-    PromptInfo promptInfo = PromptInfo.defaultValues,
-  }) async {
-    groups.add(options?.darwinKeychainAccessGroup);
-    return BiometricStorageFile(this, name, promptInfo);
-  }
-
-  @override
-  Future<void> write(String name, String content, PromptInfo promptInfo) async {
-    final gate = releaseWrite;
-    writeStarted?.complete();
-    writeStarted = null;
-    releaseWrite = null;
-    await gate?.future;
-    items[name] = content;
-  }
-
-  @override
-  Future<bool?> delete(String name, PromptInfo promptInfo) async {
-    items.remove(name);
-    return true;
-  }
-
-  @override
-  Future<bool> dispose(String name, PromptInfo promptInfo) async => true;
 }

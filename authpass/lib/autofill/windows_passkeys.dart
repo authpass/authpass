@@ -205,8 +205,10 @@ class WindowsPasskeys extends ChangeNotifier {
           // Locking closes all of them at once. One which goes alone was closed
           // or moved to another place, where it has a new id.
           _openVaults.difference(open).forEach(_lists.remove);
-          unawaited(publish(keepOthers: true));
+          unawaited(publish());
         }
+        // Opening one puts it back into the list of vaults.
+        open.difference(_openVaults).forEach(_hidden.remove);
         _openVaults = open;
       });
       await refresh();
@@ -296,19 +298,37 @@ class WindowsPasskeys extends ChangeNotifier {
   /// What Windows got from each vault since AuthPass started.
   final _lists = <String, List<Map<String, Object>>>{};
 
+  /// The ids of the vaults which were removed from the list of vaults and not
+  /// opened since. One can still be open, and its passkeys would stay in the
+  /// list of Windows after a lock.
+  final _hidden = <String>{};
+
   /// The ids of the vaults which were open after the last change.
   Set<String> _openVaults = const {};
 
   /// Gives Windows the list it shows when a website asks, from the open vaults
-  /// that may be used for AutoFill. Don't call this when the vaults are only
-  /// locked, because the list stays then. Without open vaults it gets empty.
-  /// [keepOthers] leaves the vaults in it which aren't open.
+  /// that may be used for AutoFill. Those which are locked stay in it as they
+  /// were.
+  ///
+  /// [closed] is the id of a vault which goes, and [hidden] of one which was
+  /// removed from the list of vaults. [everythingClosed] also drops those which
+  /// are locked.
   @NonNls
   Future<void> publish({
-    bool keepOthers = false,
+    String? closed,
+    String? hidden,
+    bool everythingClosed = false,
   }) => _publishing = _publishing.then((_) async {
     try {
-      await _publish(keepOthers: keepOthers);
+      if (hidden != null) {
+        _hidden.add(hidden);
+      }
+      _lists
+        ..remove(hidden)
+        ..remove(closed);
+      // A list from before the start goes away as a whole, because nobody knows
+      // from which vaults it is.
+      await _publish(keepLocked: !everythingClosed);
     } catch (e) {
       // Without details, which can have an entry.
       _logger.warning('Unable to give Windows the list. ${e.runtimeType}');
@@ -316,12 +336,12 @@ class WindowsPasskeys extends ChangeNotifier {
   });
 
   @NonNls
-  Future<void> _publish({required bool keepOthers}) async {
+  Future<void> _publish({required bool keepLocked}) async {
     if (!_isAvailable || _state == WindowsPasskeyState.off) {
       return;
     }
     // Only while Windows uses it.
-    if (!keepOthers || _state != WindowsPasskeyState.on) {
+    if (!keepLocked || _state != WindowsPasskeyState.on) {
       _lists.clear();
     }
     for (final vault in _bloc.openedFiles.values) {
@@ -329,6 +349,9 @@ class WindowsPasskeys extends ChangeNotifier {
     }
     if (_state == WindowsPasskeyState.on) {
       for (final file in AndroidAutofillRequest.eligibleVaults(_bloc)) {
+        if (_hidden.contains(_open.id(file))) {
+          continue;
+        }
         _lists[_open.id(file)] = [
           for (final (entry, passkey) in OpenPasskeys.accounts(file)) ...[
             {
