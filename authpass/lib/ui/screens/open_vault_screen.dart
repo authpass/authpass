@@ -114,7 +114,7 @@ class _OpenVaultScreenState extends State<OpenVaultScreen> {
   Future<void> _loadFromCloudStorage(CloudStorageProvider cs) async {
     context.read<Analytics>().trackStorage(
       StorageOperation.choose,
-      StorageBackend.cloud(cs.id),
+      StorageBackend.cloud(cs.type),
     );
     if (cs is AuthPassCloudProvider) {
       await Navigator.of(context).push(CloudVaultsScreen.route(cs));
