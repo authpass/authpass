@@ -13,6 +13,9 @@ import 'package:provider/provider.dart';
 
 /// A storage with a plain sign-in, like Dropbox.
 class _Provider extends Fake implements CloudStorageProvider {
+  @override
+  Object? get signInMarker => null;
+
   int signIns = 0;
   bool accepts = true;
 

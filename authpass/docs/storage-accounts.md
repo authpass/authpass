@@ -54,7 +54,7 @@ These records are in the encrypted storage of the system. On the web there is no
 1. **Adding is not signing in again.** Adding makes a new account. Signing in again is only for the account the vault belongs to, and must never lead its vaults to another one.
 2. **The same account exists only once.** Adding it again updates its sign-in.
 3. **A wrong account is noticed before its sign-in is stored.** Today each provider stores it at once. Instead, it first finds out which account it is. If it is another one, the vaults stay with theirs, and AuthPass offers to add the other one. For an existing account, AuthPass learns who it is from the stored sign-in.
-4. **Signing out keeps the vaults.** They stay in the list and ask for a sign-in. An account without a sign-in and without vaults disappears once somebody leaves its list of files, not while it is open.
+4. **Signing out keeps the vaults.** They stay in the list and ask for a sign-in. An account without a sign-in and without vaults disappears once somebody leaves its page or its list of files, not while it is open.
 5. **Names are only for the screen.** Addresses of servers and accounts never go into logs, statistics, exceptions or error reports. Nor into the name of a vault for the browser, which the browser stores. `storageName`, and the texts of `StorageUnreachableException` and `StorageAccessRequiredException`, have `displayName` in them today. So the name of an account needs its own getter.
 
 ## Steps
@@ -91,7 +91,7 @@ For users (built):
 - **Save as, second place, new vault:** the same list.
 - **Recent vaults and the page of a vault:** the host instead of "WebDAV".
 - **Sign in again:** shows the address and the user name, and only asks for the password.
-- **Moved server:** "Change address" in the menu of the list of files, as it is no longer part of signing in. It asks for the new address and the password. The user name stays: with another one, it is another account. See below.
+- **Moved server:** "Change address" on the page of the account and in the menu of its list of files, as it is no longer part of signing in. It asks for the new address and the password. The user name stays: with another one, it is another account. See below.
 - **The same account** is the same address and user name. Upper case in the host, the usual port and a slash at the end make no difference.
 
 How it works:
@@ -162,15 +162,31 @@ One case can't wait for that: a sign-in from before this change which has alread
 
 1. **Two copies of the same vault are never open at once.** AuthPass recognizes an open vault by its id, and two copies have the same one. The message about it names the servers.
 2. **Own names for servers**, such as "Work": not now, the host is enough. They may be useful later, for example for OneDrive, so nothing should rule them out.
-3. **A page for all storages in the settings:** yes, "Storage accounts". It is the next step after changing an address, and comes before Google Drive. See below.
+3. **A page for all storages in the settings:** yes, "Storage accounts". See below.
 
 ### The page "Storage accounts"
 
-Not built yet. It is a `SettingsPage` after "Vaults", and its line in the overview says how many accounts need a sign-in.
+It is a `SettingsPage` after "Vaults" (built), and its line in the overview says how many accounts need a sign-in.
 
 - **The list** starts with the accounts which need a sign-in, each with the reason and a button. Then those which are signed in, and at last "Add an account". Each row names its vaults.
 - **It only says what AuthPass knows.** Nobody knows whether a sign-in still works without asking the server, and this page doesn't ask just for that.
 - **An account** has its vaults, "Open another vault", the user name, the address (only WebDAV can change it) and "Sign out".
 - **Signing out asks what happens to the vaults.** They stay in the list unless somebody chooses otherwise: the copies on this device still open, and saving needs a sign-in. Removing them closes those which are open and deletes their copies here. Nothing is deleted on the server.
 - **Unsaved changes** are saved before signing out. If that fails because the server can't be reached, somebody can sign out without saving, and the page says what gets lost. Nothing is lost without that choice, and a failed save leaves everything as it was.
+- **Changing the address** is a page which also lists the vaults: those which are open are checked at once, the others the next time they are opened.
 - **AuthPass Cloud** keeps its own page, and this one links to it.
+
+What the design didn't say:
+
+- **A refused sign-in** is only known until AuthPass is closed (`isSignInRefused`), as nothing stores it. Google Drive forgets a sign-in which was refused, so after the next start it says "Signed out".
+- **A sign-in which can't be read**, for example with a locked keyring, is among those which need a sign-in, and says so.
+- **Storages with one account** (Google Drive, OneDrive and Dropbox for now) are only there if somebody is signed in or has a vault from there. Otherwise they are below "Add an account".
+- **Many accounts or vaults:** the list scrolls, and a row names two vaults and says how many others there are.
+- **Without vaults,** signing out only asks once, and the account is gone then. An account which is already signed out has no "Sign out".
+- **Unsaved changes of a vault which stays in the list:** it stays open after signing out without saving, so the changes are only lost once it is closed. Until then, somebody can sign in again and save.
+- **If saving was refused** and not only out of reach, the page offers to sign in again and to save then. Signing out without saving is possible after any failed save.
+- **Signing out comes before removing the vaults.** If the sign-in can't be deleted, everything stays. A change which arrives in between, for example from AutoFill, keeps its vault open.
+- **A vault which may only be up to date here** (`StoredVault.mayBeOnlyHere`): its server has another address and AuthPass didn't find it there or couldn't compare it, or nobody can tell, for example with a locked keyring. Removing asks about it separately, also if nothing is unsaved, and suggests to keep it.
+- **If a vault can't be removed,** the others still are, and a message names it. The account is signed out by then.
+
+`StoragesInUseBuilder` loads the accounts for these pages (`storage_in_use.dart`), and `signOutOfStorage` has the questions. Tests: `storage_accounts_test.dart` in `test/ui/screens`.

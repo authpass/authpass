@@ -495,7 +495,7 @@ void main() {
   group('a server which moved', () {
     final url = find.widgetWithText(TextFormField, 'https://one.example/dav/');
 
-    Future<void> openWindow(WidgetTester tester) async {
+    Future<void> openPage(WidgetTester tester) async {
       await tap(tester, find.byIcon(AppIcons.more));
       await tap(tester, find.text(loc.storageChangeAddress));
       expect(find.text(loc.storageChangeAddressText), findsOneWidget);
@@ -507,7 +507,7 @@ void main() {
     Future<void> enter(WidgetTester tester, String host) async {
       await tester.enterText(url, 'https://$host/dav/');
       await tester.enterText(password.last, 'synthetic');
-      await tap(tester, find.text('OK'));
+      await tap(tester, find.text(loc.storageAddressCheck));
     }
 
     for (final signsOut in [false, true]) {
@@ -519,7 +519,7 @@ void main() {
           if (signsOut) {
             await tap(tester, find.byTooltip(loc.logoutTooltip));
           }
-          await openWindow(tester);
+          await openPage(tester);
           await enter(tester, 'two.example');
           expect(find.text('two.kdbx'), findsOneWidget);
           expect(find.text('one.kdbx'), findsNothing);
@@ -539,13 +539,16 @@ void main() {
         await signIn(tester, 'two.example');
         await back(tester);
         await tap(tester, find.text('one.example'));
-        await openWindow(tester);
+        await openPage(tester);
         await enter(tester, 'two.example');
         expect(
           find.text(loc.storageAddressTaken('two.example')),
           findsOneWidget,
         );
         await tap(tester, find.text('OK'));
+        // What somebody entered is still there, to correct it.
+        expect(find.text('https://two.example/dav/'), findsOneWidget);
+        await back(tester);
         expect(find.text('one.kdbx'), findsOneWidget);
       });
     });

@@ -15,6 +15,9 @@ class _Provider extends Fake implements CloudStorageProvider {
   _Provider(this.pathUtil);
 
   @override
+  Object? get signInMarker => null;
+
+  @override
   final PathUtil pathUtil;
 
   @override

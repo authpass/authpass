@@ -100,6 +100,9 @@ class _Account extends FakeMailCloud {
 }
 
 class _Storage extends Fake implements AuthPassCloudProvider {
+  @override
+  Object? get signInMarker => null;
+
   Object? error;
 
   /// Holds back saving until it completes.
@@ -229,6 +232,9 @@ class _Storage extends Fake implements AuthPassCloudProvider {
 
 /// A cloud where the name of the account isn't enough to get into it.
 class _OtherStorage extends Fake implements CloudStorageProvider {
+  @override
+  Object? get signInMarker => null;
+
   @override
   String get id => 'WebDAV';
 

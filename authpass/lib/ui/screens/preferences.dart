@@ -4,6 +4,9 @@ import 'package:authpass/bloc/authpass_cloud_bloc.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/settings.dart';
+import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
+import 'package:authpass/cloud_storage/storage_in_use.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -20,6 +23,8 @@ import 'package:authpass/ui/screens/settings/help_settings.dart';
 import 'package:authpass/ui/screens/settings/search_settings.dart';
 import 'package:authpass/ui/screens/settings/security_settings.dart';
 import 'package:authpass/ui/screens/settings/setup_settings.dart';
+import 'package:authpass/ui/screens/settings/storage_account_settings.dart';
+import 'package:authpass/ui/screens/settings/storage_accounts_settings.dart';
 import 'package:authpass/ui/screens/settings/vault_settings.dart';
 import 'package:authpass/ui/screens/settings/windows_passkey_settings.dart';
 import 'package:authpass/ui/widgets/android_autofill_settings.dart';
@@ -109,6 +114,20 @@ class PreferencesScreen extends HookWidget {
       }
     }
 
+    final ownAccount = useState<String?>(null);
+    void showAccount(String id) {
+      if (navigation == null) {
+        ownAccount.value = id;
+        show(SettingsPage.storageAccount);
+      } else {
+        navigation.showStorageAccount(id);
+      }
+    }
+
+    final account = navigation == null
+        ? ownAccount.value
+        : navigation.storageAccount;
+
     void showVault(FileSource vault) {
       context.read<Analytics>().events.trackActionPressed(
         action: 'manageFile',
@@ -152,12 +171,29 @@ class PreferencesScreen extends HookWidget {
                 : navigation.leaveVault,
           );
 
+    // It changes once AuthPass knows whose account it is.
+    final storages = context.watch<CloudStorageBloc>();
+    String title(SettingsPage page) =>
+        page == SettingsPage.storageAccount && account != null
+        ? storages.storageOfVault(account).nameOnScreen
+        : _title(loc, page);
+    Widget content(SettingsPage page) => _page(
+      page,
+      account: account,
+      showVault: showVault,
+      showMail: showMail,
+      showEntry: showEntry,
+      showAccount: showAccount,
+      show: show,
+    );
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= _besideOverview;
         // The page which another one belongs to. Back leads there.
         final parent = switch (page) {
           SettingsPage.cloudAttachments => beforeAttachments,
+          SettingsPage.storageAccount => SettingsPage.storageAccounts,
           SettingsPage.cloudDevices ||
           SettingsPage.cloudAddress ||
           SettingsPage.cloudDelete => SettingsPage.cloudAccount,
@@ -206,16 +242,10 @@ class PreferencesScreen extends HookWidget {
                         _Pane(
                           // Every page starts at the top.
                           key: ValueKey(shown),
-                          title: _title(loc, shown),
+                          title: title(shown),
                           canLeave: false,
                           onBack: toParent ? showParent : null,
-                          child: _page(
-                            shown,
-                            showVault,
-                            showMail,
-                            showEntry,
-                            show,
-                          ),
+                          child: content(shown),
                         ),
                   ),
                 ),
@@ -235,13 +265,13 @@ class PreferencesScreen extends HookWidget {
         } else {
           child = _Pane(
             key: ValueKey(page),
-            title: _title(loc, page),
+            title: title(page),
             onBack: toParent
                 ? showParent
                 : toOverview
                 ? () => show(null)
                 : null,
-            child: _page(page, showVault, showMail, showEntry, show),
+            child: content(page),
           );
         }
         return BackStep(
@@ -262,6 +292,8 @@ class PreferencesScreen extends HookWidget {
         SettingsPage.appearance => loc.settingsAppearance,
         SettingsPage.search => loc.settingsSearch,
         SettingsPage.vaults => loc.placesVaults,
+        SettingsPage.storageAccounts ||
+        SettingsPage.storageAccount => loc.storageAccountsTitle,
         SettingsPage.cloudAttachments => loc.cloudAttachmentsPageTitle,
         SettingsPage.cloudDevices => loc.cloudDevicesTitle,
         SettingsPage.cloudAddress => loc.cloudAddressTitle,
@@ -270,12 +302,14 @@ class PreferencesScreen extends HookWidget {
       };
 
   static Widget _page(
-    SettingsPage page,
-    ValueChanged<FileSource> showVault,
-    VoidCallback? showMail,
-    ValueChanged<KdbxEntry>? showEntry,
-    ValueChanged<SettingsPage> show,
-  ) => switch (page) {
+    SettingsPage page, {
+    required String? account,
+    required ValueChanged<FileSource> showVault,
+    required VoidCallback? showMail,
+    required ValueChanged<KdbxEntry>? showEntry,
+    required ValueChanged<String> showAccount,
+    required ValueChanged<SettingsPage> show,
+  }) => switch (page) {
     SettingsPage.cloudAccount => CloudAccountSettings(
       onVaultSelected: showVault,
       onAttachments: () => show(SettingsPage.cloudAttachments),
@@ -292,6 +326,17 @@ class PreferencesScreen extends HookWidget {
     SettingsPage.vaults => VaultSettings(
       onVaultSelected: showVault,
       onCloudAttachments: () => show(SettingsPage.cloudAttachments),
+    ),
+    SettingsPage.storageAccount when account != null => StorageAccountSettings(
+      key: ValueKey(account),
+      id: account,
+      onVaultSelected: showVault,
+      onGone: () => show(SettingsPage.storageAccounts),
+    ),
+    SettingsPage.storageAccounts ||
+    SettingsPage.storageAccount => StorageAccountsSettings(
+      onAccountSelected: showAccount,
+      onCloudAccount: () => show(SettingsPage.cloudAccount),
     ),
     SettingsPage.cloudAttachments => CloudAttachmentsSettings(
       onEntrySelected: showEntry,
@@ -487,6 +532,28 @@ class _Overview extends StatelessWidget {
                 vaults.isEmpty ? loc.settingsVaultsNoneOpen : vaults,
               ),
             ),
+            if (StorageInUse.kindsOf(
+              context.read<CloudStorageBloc>(),
+            ).isNotEmpty) ...[
+              StoragesInUseBuilder(
+                builder: (context, accounts) {
+                  final toSignIn = accounts
+                      ?.where((account) => account.signIn.isNeeded)
+                      .length;
+                  return tile(
+                    SettingsPage.storageAccounts,
+                    icon: const Icon(AppIcons.localFile),
+                    subtitle: Text(
+                      toSignIn == null
+                          ? CharConstants.empty
+                          : toSignIn > 0
+                          ? loc.storageAccountsNeedSignIn(toSignIn)
+                          : loc.storageAccountsCount(accounts!.length),
+                    ),
+                  );
+                },
+              ),
+            ],
             tile(
               SettingsPage.help,
               icon: const Icon(AppIcons.help),

@@ -11,6 +11,9 @@ import 'package:http/http.dart' as http;
 
 class _Provider extends Fake implements CloudStorageProvider {
   @override
+  Object? get signInMarker => null;
+
+  @override
   String get displayName => 'Test Drive';
 }
 

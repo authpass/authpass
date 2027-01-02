@@ -159,7 +159,7 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
     final signOuts = this.signOuts;
     final result = await promptUser(
       prompt,
-      UrlUsernamePasswordPromptData(account: known, changesAddress: true),
+      UrlUsernamePasswordPromptData(account: known),
     );
     if (result == null) {
       return false;
