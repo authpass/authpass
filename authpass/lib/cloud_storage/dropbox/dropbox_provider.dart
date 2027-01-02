@@ -155,11 +155,15 @@ class DropboxProvider extends CloudStorageProviderClientBase<OAuthClient>
       throw StorageServerException(response.statusCode);
     }
     if (response.statusCode ~/ 100 == 2) {
-      if (json.decode(response.body) case {
-        'account_id': final String identity,
-        'email': final String name,
-      }) {
-        return StorageAccount(identity: identity, name: name);
+      try {
+        if (json.decode(response.body) case {
+          'account_id': final String identity,
+          'email': final String name,
+        }) {
+          return StorageAccount(identity: identity, name: name);
+        }
+      } on FormatException {
+        // Has the answer in its text.
       }
     }
     throw LoadFileException(

@@ -220,6 +220,46 @@ void main() {
     });
   });
 
+  test('a late answer about before does not count', () {
+    fakeAsync((async) {
+      final before = dropbox.oldSignIn('anna');
+      final helper = MemoryCloudHelper()..credentials = before;
+      final provider = DropboxProvider(env: DropboxEnv(), helper: helper);
+      final answer = Completer<void>();
+      dropbox
+        ..choice = 'team'
+        // Somebody is not sure, and cancels.
+        ..onAsked = ((_) async => false)
+        ..beforeAnswer = (request) =>
+            request.body.contains('grant_type=refresh_token')
+            ? answer.future
+            : Future.value();
+      bool? isSignedIn;
+      unawaited(
+        http
+            .runWithClient(
+              () => provider.startAuth(dropbox.prompt),
+              () => dropbox.client(),
+            )
+            .then((value) => isSignedIn = value),
+      );
+      async.elapse(const Duration(seconds: 6));
+      expect(isSignedIn, isFalse);
+      answer.complete();
+      async.elapse(const Duration(seconds: 1));
+      expect(
+        dropbox.requests.where(
+          (request) =>
+              request.url.path.endsWith('get_current_account') &&
+              request.headers['authorization'] == 'Bearer access-anna',
+        ),
+        hasLength(1),
+      );
+      expect(helper.credentials, isNot(contains('dbid:')));
+      expect(helper.credentials, contains('refresh-anna'));
+    });
+  });
+
   testWith('the same account exists only once', () async {
     final first = await add('anna');
     anna.email = 'anna.new@example.com';
@@ -284,8 +324,15 @@ void main() {
     anna.isSilent = true;
     expect(await errorOf(), isA<LoadFileException>());
 
+    anna
+      ..isSilent = false
+      ..isGarbled = true;
+    final garbled = await errorOf();
+    expect(garbled, isA<LoadFileException>());
+    expect('$garbled', isNot(contains('secret')));
+
     // Somebody removes the access right after giving it.
-    anna.isSilent = false;
+    anna.isGarbled = false;
     dropbox.beforeAnswer = (request) async {
       anna.isRevoked = request.url.path.endsWith('get_current_account');
     };

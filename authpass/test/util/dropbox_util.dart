@@ -38,6 +38,9 @@ class DropboxAccount {
 
   /// Whether Dropbox doesn't say whose account it is.
   bool isSilent = false;
+
+  /// Whether something else answers, such as the page of a wireless network.
+  bool isGarbled = false;
 }
 
 /// Dropbox with made-up accounts. Their tokens have the key of the account.
@@ -126,6 +129,9 @@ class MemoryDropbox {
         // Dropbox refuses another argument, as there is none.
         if (request.body != 'null') {
           return http.Response('', 400);
+        }
+        if (account.isGarbled) {
+          return http.Response('secret page', 200);
         }
         return account.isSilent
             ? _json({'error_summary': 'missing_scope/secret'}, status: 401)

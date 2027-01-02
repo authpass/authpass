@@ -71,11 +71,20 @@ mixin AccountSignIn<CLIENT extends AccountClient>
   /// answer whose the sign-in from before was.
   static const _learnTimeout = Duration(seconds: 5);
 
+  /// How often somebody got to a page to sign in, see [learnAccount].
+  int _pages = 0;
+
   /// Who has to sign in. Null if nobody can find out, also if the encrypted
   /// storage doesn't work. Then the vaults have to tell whether it is the same
   /// account.
   @protected
   Future<StorageAccount?> knownAccount() async {
+    final known = await _loadKnownAccount();
+    _pages++;
+    return known;
+  }
+
+  Future<StorageAccount?> _loadKnownAccount() async {
     for (final load in [
       () => learnAccount().timeout(_learnTimeout),
       () => helper.loadAccount(id),
@@ -146,9 +155,12 @@ mixin AccountSignIn<CLIENT extends AccountClient>
       return null;
     }
     final client = await requireAuthenticatedClient();
+    final pages = _pages;
     final account = await accountOf(client);
-    if (!identical(client, signInMarker)) {
-      // Somebody signed out or in again in the meantime.
+    if (!identical(client, signInMarker) || pages != _pages) {
+      // Somebody signed out or in again in the meantime. Or is about to: then
+      // Google Play services could already answer for the account which somebody
+      // just chose.
       return await loadAccount();
     }
     client.account = account;

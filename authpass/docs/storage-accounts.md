@@ -166,7 +166,7 @@ Built. Everything about a wrong account and about sign-ins of earlier versions i
 
 **Choosing the account.** Dropbox takes the account the browser is signed in to, and has no page to choose another one. `force_reauthentication` signs the browser out of Dropbox first. That is a nuisance, so AuthPass only does it if there are several accounts, or right after somebody signed in with the wrong one.
 
-**If Dropbox doesn't answer.** Before somebody signs in again, AuthPass asks whose the sign-in from before is. It waits five seconds for that at most, also with Google Drive. Without an answer, the vaults have to tell.
+**If Dropbox doesn't answer.** Before somebody signs in again, AuthPass asks whose the sign-in from before is. It waits five seconds for that at most, also with Google Drive, and ignores a later answer. Without one, it takes the account it remembers, and if there is none, the vaults have to tell.
 
 **Tests:** `several_dropbox_test.dart`, both for the accounts and for the screens, have a made-up Dropbox with two accounts. Not tested with real ones: two accounts, above all with `force_reauthentication`, about which people [reported errors](https://community.dropbox.com/en/discussion/831154/oauth-broken-missing-client-id-if-force-reauthentication-true) in the past, and a sign-in of 2.0.0 after an update.
 
