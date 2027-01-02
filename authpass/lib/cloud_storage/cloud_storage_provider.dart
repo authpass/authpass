@@ -225,14 +225,12 @@ class OAuthBrowserPromptData
 /// Right now this is a pretty WebDAV specific prompt. But anyway.
 class UrlUsernamePasswordPromptData
     extends UserAuthenticationPromptData<UrlUsernamePasswordResult> {
-  UrlUsernamePasswordPromptData({this.account, this.changesAddress = false});
+  UrlUsernamePasswordPromptData({this.account});
 
   /// Set if somebody signs in again. Only the password is asked for then, as the
-  /// vaults of this account must not lead to another one.
+  /// vaults of this account must not lead to another one. Also set if the server
+  /// gets another address, which then counts as well.
   final StorageAccount? account;
-
-  /// Whether to ask for another address of the [account] as well.
-  final bool changesAddress;
 
   @override
   PromptType get type => PromptType.urlUsernamePassword;

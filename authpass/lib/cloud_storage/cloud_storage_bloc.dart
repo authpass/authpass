@@ -15,6 +15,7 @@ import 'package:authpass/cloud_storage/storage_account_records.dart';
 import 'package:authpass/cloud_storage/unknown_storage_provider.dart';
 import 'package:authpass/cloud_storage/webdav/webdav_provider.dart';
 import 'package:authpass/env/_base.dart';
+import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/path_util.dart';
 import 'package:authpass/utils/platform.dart';
 import 'package:authpass/utils/uuid_util.dart';
@@ -91,7 +92,8 @@ class CloudStorageBloc {
 
   final _accountsChanged = StreamController<void>.broadcast();
 
-  /// After something changed in [accountsOf] or [accountById].
+  /// After something changed in [accountsOf] or [accountById], and after
+  /// somebody signed in or out.
   Stream<void> get accountsChanged => _accountsChanged.stream;
 
   final _loading = Lock();
@@ -259,16 +261,43 @@ class CloudStorageBloc {
     return isChanged;
   }
 
-  /// How many lists of files are open, by the id of their account.
+  /// Tells the screens that somebody signed in or out.
+  void signInChanged() => _accountsChanged.add(null);
+
+  /// Forgets the sign-in on this device. The vaults stay in the list and ask for
+  /// a sign-in. Throws if it is still stored, and then it stays in use, as it
+  /// would be back at the next start.
+  Future<void> signOut(CloudStorageProvider provider) async {
+    // The vaults still need to know whose account it was.
+    await loadAccounts();
+    try {
+      await provider.logout();
+      provider.forgetRefusedSignIn();
+    } catch (e) {
+      // Without the message, which could have a part of the credentials.
+      _logger.severe('Unable to delete the sign-in (${e.runtimeType}).');
+      try {
+        await provider.loadSavedAuth();
+      } catch (e) {
+        _logger.warning('Unable to load the sign-in (${e.runtimeType}).');
+      }
+      rethrow;
+    } finally {
+      signInChanged();
+    }
+  }
+
+  /// How many pages about an account are open, like its list of files, by the id
+  /// of their account.
   final _visits = <String, int>{};
 
-  /// Call it once the list of files of an account opens, and [leftAccount] when
-  /// that closes.
+  /// Call it once a page about an account opens, and [leftAccount] when that
+  /// closes.
   void enteredAccount(String id) =>
       _visits.update(id, (count) => count + 1, ifAbsent: () => 1);
 
-  /// Whoever signed out in the list of files and has no vault in the account
-  /// doesn't need it any more, once [enteredAccount] is over.
+  /// Whoever signed out on such a page and has no vault in the account doesn't
+  /// need it any more, once [enteredAccount] is over.
   Future<void> leftAccount(
     String id, {
     required Future<Set<String>> Function() used,

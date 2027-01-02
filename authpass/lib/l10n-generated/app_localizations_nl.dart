@@ -2716,6 +2716,330 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get storageAccountsTitle => 'Storage accounts';
+
+  @override
+  String storageAccountsNeedSignIn(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count need a sign-in',
+      one: '1 needs a sign-in',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String storageAccountsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count accounts',
+      one: '1 account',
+      zero: 'No accounts yet',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get storageAccountsToSignIn => 'Sign in to save changes';
+
+  @override
+  String get storageAccountsSignedIn => 'Signed in';
+
+  @override
+  String storageAccountFor(String vaults) {
+    return 'For $vaults';
+  }
+
+  @override
+  String storageAccountOfFor(String account, String vaults) {
+    return '$account, for $vaults';
+  }
+
+  @override
+  String get storageAccountNoVaults => 'No vaults from here';
+
+  @override
+  String storageVaultsTwo(String first, String second) {
+    return '$first and $second';
+  }
+
+  @override
+  String storageVaultsMore(String first, String second, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$first, $second and $count more',
+      one: '$first, $second and 1 more',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get storageSignInRefused => 'Sign-in was refused';
+
+  @override
+  String get storageSignedOut => 'Signed out';
+
+  @override
+  String get storageSignInUnreadable => 'Sign-in can’t be read on this device';
+
+  @override
+  String get storageAddAccount => 'Add an account';
+
+  @override
+  String get storageAddAccountHint => 'Your own server, Google Drive and more';
+
+  @override
+  String get storageAccountsNone =>
+      'You can keep a vault on your own server, or in a storage such as Google Drive, OneDrive or Dropbox. Then you can open it on your other devices, too.';
+
+  @override
+  String get storageAccountsNoneServer =>
+      'You can keep a vault on your own server, with WebDAV or Nextcloud. Then you can open it on your other devices, too.';
+
+  @override
+  String get storageAccountsCloud =>
+      'Your AuthPass Cloud account has its own page';
+
+  @override
+  String get storageVaultsHere => 'Vaults from here';
+
+  @override
+  String get storageVaultOpen => 'Open now';
+
+  @override
+  String storageVaultLastOpened(String time) {
+    return 'Last opened $time';
+  }
+
+  @override
+  String storageVaultCopy(String time) {
+    return 'Saved on this device, $time';
+  }
+
+  @override
+  String get storageAccountHeading => 'Account';
+
+  @override
+  String get storageAddress => 'Address';
+
+  @override
+  String get storageAddressChange => 'Change';
+
+  @override
+  String storageRefusedTitle(String storage) {
+    return '$storage refused the sign-in';
+  }
+
+  @override
+  String storageSignedOutTitle(String storage) {
+    return 'You are signed out of $storage';
+  }
+
+  @override
+  String get storageUnreadableTitle =>
+      'AuthPass can’t read your sign-in on this device';
+
+  @override
+  String storageSignInToSave(int count, String vaults) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$vaults still open with the copies saved on this device. To save changes, sign in again.',
+      one:
+          '$vaults still opens with the copy saved on this device. To save changes, sign in again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get storageSignInToOpen =>
+      'To open your vaults from here and to save changes, sign in again.';
+
+  @override
+  String get storageSignInToUse => 'To open a vault from here, sign in again.';
+
+  @override
+  String get storageSignInAgain => 'Sign in again';
+
+  @override
+  String storageSignOutKeeps(int count, String vault) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Your vaults can stay in your list',
+      one: '$vault can stay in your list',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String storageSignOutTitle(String storage) {
+    return 'Sign out of $storage?';
+  }
+
+  @override
+  String get storageSignOutNoVaults =>
+      'None of the vaults on this device are stored there.';
+
+  @override
+  String storageSignOutVaults(String vaults) {
+    return 'What should happen to $vaults?';
+  }
+
+  @override
+  String storageSignOutKeep(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Keep them in the list',
+      one: 'Keep it in the list',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String storageSignOutKeepText(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'They open with the copies saved on this device. To save changes, sign in again.',
+      one:
+          'It opens with the copy saved on this device. To save changes, sign in again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String storageSignOutRemove(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Remove them from the list',
+      one: 'Remove it from the list',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String storageSignOutCloses(int count, String vaults) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$vaults are closed.',
+      one: '$vaults is closed.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String storageSignOutRemoveText(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'The copies on this device are deleted. Nothing is deleted where the vaults are stored.',
+      one:
+          'The copy on this device is deleted. Nothing is deleted where the vault is stored.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String storageSignOutRemoveButton(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Sign out and remove vaults',
+      one: 'Sign out and remove vault',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String storageSaveFirstTitle(String vaults) {
+    return 'Save $vaults first?';
+  }
+
+  @override
+  String storageSaveFirstText(int count, String vaults, String storage) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$vaults have changes that aren’t saved yet. After signing out, they can’t be saved to $storage.',
+      one:
+          '$vaults has changes that aren’t saved yet. After signing out, they can’t be saved to $storage.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get storageSaveAndSignOut => 'Save and sign out';
+
+  @override
+  String storageNotSavedTitle(int count, String vaults) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$vaults weren’t saved',
+      one: '$vaults wasn’t saved',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String storageNotSavedOffline(String storage) {
+    return 'AuthPass can’t reach $storage right now. You are still signed in.';
+  }
+
+  @override
+  String storageNotSavedSignIn(String storage) {
+    return '$storage needs you to sign in again before something can be saved.';
+  }
+
+  @override
+  String storageNotSavedOther(String storage) {
+    return 'Saving to $storage didn’t work. You are still signed in.';
+  }
+
+  @override
+  String storageChangesLostClosed(String vaults) {
+    return 'If you sign out without saving, your last changes in $vaults are lost.';
+  }
+
+  @override
+  String storageChangesLostLater(String vaults) {
+    return 'If you sign out without saving, your last changes in $vaults are lost once it is closed, unless you sign in again and save before.';
+  }
+
+  @override
+  String get storageSignOutWithoutSaving => 'Sign out without saving';
+
+  @override
+  String get storageAddressNow => 'Current address';
+
+  @override
+  String get storageAddressNew => 'New address';
+
+  @override
+  String get storageAddressCheckedNow => 'Checked now, as it is open';
+
+  @override
+  String get storageAddressCheckedLater => 'Checked the next time you open it';
+
+  @override
+  String get storageAddressSafe =>
+      'AuthPass only uses the new address for a vault after finding the same vault there.';
+
+  @override
+  String get storageAddressCheck => 'Check and change';
+
+  @override
   String get mergeSuccessDialogTitle =>
       'Wachtwoorddatabase succesvol samengevoegd';
 
