@@ -30,8 +30,8 @@ Map<String, Object> _dropboxFile(String rev) => {
 typedef _Storage = ({
   CloudStorageProvider Function(MemoryCloudHelper helper) create,
 
-  /// The answer to a download, and to the question for the version.
-  http.Response Function(String version) file,
+  /// The answer while a vault is loading, and to the question for the version.
+  http.Response Function(http.Request request, String version) file,
   http.Response Function(String version) version,
 
   /// The answer to a save.
@@ -61,7 +61,7 @@ void main() {
           helper: helper,
         );
       },
-      file: (version) => http.Response.bytes(
+      file: (_, version) => http.Response.bytes(
         [1, 2, 3],
         200,
         headers: {'dropbox-api-result': json.encode(_dropboxFile(version))},
@@ -89,13 +89,14 @@ void main() {
           helper: helper,
         );
       },
-      file: (version) => http.Response.bytes(
-        [1, 2, 3],
-        200,
-        headers: {'etag': 'other', 'ctag': version},
-      ),
+      file: (request, version) => request.url.path.endsWith('/content')
+          ? http.Response.bytes([1, 2, 3], 200)
+          : http.Response(
+              json.encode({'id': 'id:file', 'eTag': 'e', 'cTag': version}),
+              200,
+            ),
       version: (version) => http.Response(
-        json.encode({'id': 'id:file', 'cTag': version}),
+        json.encode({'id': 'id:file', 'eTag': 'other', 'cTag': version}),
         200,
       ),
       saved: (request, version) => http.Response(
@@ -115,7 +116,7 @@ void main() {
       checkRequest: (request) {
         expect(request.method, 'GET');
         expect(request.url.pathSegments.last, 'id:file');
-        expect(request.url.queryParameters, {r'$select': 'id,cTag'});
+        expect(request.url.queryParameters, {r'$select': 'id,eTag,cTag'});
       },
     ),
     'WebDAV': (
@@ -129,7 +130,7 @@ void main() {
         );
         return WebDavProvider(helper: helper);
       },
-      file: (version) => http.Response.bytes(
+      file: (_, version) => http.Response.bytes(
         [1, 2, 3],
         200,
         headers: {'etag': '"$version"'},
@@ -171,7 +172,7 @@ void main() {
       );
 
       test('tells whether the vault is still the same', () async {
-        answer = (_) => storage.file('v1');
+        answer = (request) => storage.file(request, 'v1');
         final content = await withServer(
           () => source.content(updateCache: false).last,
         );
@@ -188,7 +189,7 @@ void main() {
       });
 
       test('knows the version of what was just saved', () async {
-        answer = (_) => storage.file('v1');
+        answer = (request) => storage.file(request, 'v1');
         final loaded = await withServer(
           () => source.content(updateCache: false).last,
         );
