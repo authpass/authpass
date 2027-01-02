@@ -95,12 +95,17 @@ void main() {
 
   Future<Object?> load() => provider.loadFile(fileInfo);
 
+  http.Response file(http.Request request) =>
+      request.url.path.endsWith('/content')
+      ? http.Response.bytes(
+          [1, 2, 3],
+          200,
+          headers: {'etag': 'other', 'ctag': 'other'},
+        )
+      : http.Response('{"eTag": "e1", "cTag": "c1"}', 200);
+
   test('loads a vault with its revision', () async {
-    answer = (_) => http.Response.bytes(
-      [1, 2, 3],
-      200,
-      headers: {'etag': 'e1', 'ctag': 'c1'},
-    );
+    answer = file;
 
     final content = await withServer(() => provider.loadFile(fileInfo));
 
@@ -134,7 +139,7 @@ void main() {
   });
 
   test('keeps the copy for reading offline after an error', () async {
-    answer = (_) => http.Response.bytes([1, 2, 3], 200);
+    answer = file;
     await withServer(() => source.content().last);
     await pumpEventQueue();
     answer = (_) => refusal(503);
@@ -231,7 +236,9 @@ void main() {
   });
 
   test('a conflict while saving does not contain the answer', () async {
-    answer = (_) => refusal(412);
+    answer = (request) => request.method == 'GET'
+        ? http.Response('{"eTag": "e2", "cTag": "c2"}', 200)
+        : refusal(412);
 
     final error = await errorOf(
       () => provider.saveFile(fileInfo, Uint8List(3), const {'ctag': 'c1'}),
