@@ -4685,6 +4685,48 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{It opens with the copy saved on this device. To save changes, sign in again.} other{They open with the copies saved on this device. To save changes, sign in again.}}'**
   String storageSignOutKeepText(int count);
 
+  /// Below storageSignOutKeep, if there isn't a copy on this device of each vault.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{To open it later, sign in again.} other{To open all of them later, sign in again.}}'**
+  String storageSignOutKeepNoCopy(int count);
+
+  /// Title of a question while signing out of a storage and removing its vaults. This device may have the only current version of them.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{vaults} may only be up to date here} other{{vaults} may only be up to date here}}'**
+  String storageOnlyHereTitle(int count, String vaults);
+
+  /// Below storageOnlyHereTitle. The address of the server was changed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{AuthPass hasn’t found {vaults} at the current address of {storage} yet, or couldn’t compare it. If you remove it, the copy on this device is deleted.} other{AuthPass hasn’t found {vaults} at the current address of {storage} yet, or couldn’t compare them. If you remove them, the copies on this device are deleted.}}'**
+  String storageOnlyHereText(int count, String vaults, String storage);
+
+  /// Button below storageOnlyHereText.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Keep it and sign out} other{Keep them and sign out}}'**
+  String storageOnlyHereKeep(int count);
+
+  /// Button below storageOnlyHereText. Signs out and deletes the copies.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove anyway'**
+  String get storageOnlyHereRemove;
+
+  /// Title of a message after signing out of a storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Not everything was removed'**
+  String get storageNotRemovedTitle;
+
+  /// Below storageNotRemovedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{You are signed out, but AuthPass couldn’t remove {vaults} from this device.} other{You are signed out, but AuthPass couldn’t remove {vaults} from this device.}}'**
+  String storageNotRemovedText(int count, String vaults);
+
   /// Choice below storageSignOutVaults.
   ///
   /// In en, this message translates to:
@@ -4760,8 +4802,8 @@ abstract class AppLocalizations {
   /// Below the reason why saving did not work, if the vaults stay open.
   ///
   /// In en, this message translates to:
-  /// **'If you sign out without saving, your last changes in {vaults} are lost once it is closed, unless you sign in again and save before.'**
-  String storageChangesLostLater(String vaults);
+  /// **'{count, plural, =1{If you sign out without saving, your last changes in {vaults} are lost once it is closed, unless you sign in again and save before.} other{If you sign out without saving, your last changes in {vaults} are lost once they are closed, unless you sign in again and save before.}}'**
+  String storageChangesLostLater(int count, String vaults);
 
   /// Button below storageChangesLostClosed and storageChangesLostLater.
   ///

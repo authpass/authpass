@@ -78,18 +78,20 @@ class StorageAccountsSettings extends StatelessWidget {
                 ],
               ],
             ],
-            const Divider(),
-            ListTile(
-              leading: const Icon(AppIcons.add),
-              title: Text(loc.storageAddAccount),
-              subtitle: Text(
-                _hasOthers(context)
-                    ? loc.storageAddAccountHint
-                    : loc.openVaultWebDav,
+            if (_toAdd(context, accounts).isNotEmpty) ...[
+              const Divider(),
+              ListTile(
+                leading: const Icon(AppIcons.add),
+                title: Text(loc.storageAddAccount),
+                subtitle: Text(
+                  _hasOthers(context)
+                      ? loc.storageAddAccountHint
+                      : loc.openVaultWebDav,
+                ),
+                trailing: const Icon(AppIcons.chevronRight),
+                onTap: () => _add(context, accounts),
               ),
-              trailing: const Icon(AppIcons.chevronRight),
-              onTap: () => _add(context, accounts),
-            ),
+            ],
           ],
           if (hasCloud) ...[
             Align(
@@ -105,17 +107,22 @@ class StorageAccountsSettings extends StatelessWidget {
     },
   );
 
+  List<StoragePlace> _toAdd(
+    BuildContext context,
+    List<StorageInUse> accounts,
+  ) => StoragePlace.toAdd(
+    context,
+    used: {
+      for (final account in accounts) ...{
+        account.provider.id,
+      },
+    },
+  );
+
   /// Lets somebody choose what to add, and sign in there. Its list of files
   /// opens then, so that they can go on with a vault.
   Future<void> _add(BuildContext context, List<StorageInUse> accounts) async {
-    final places = StoragePlace.toAdd(
-      context,
-      used: {
-        for (final account in accounts) ...{
-          account.provider.id,
-        },
-      },
-    );
+    final places = _toAdd(context, accounts);
     final place = places.length == 1
         ? places.single
         : await showGroupSheet<StoragePlace>(

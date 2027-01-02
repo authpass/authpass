@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -9,6 +10,7 @@ import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/cloud_storage_ui.dart';
 import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/cloud_storage/storage_in_use.dart';
 import 'package:authpass/env/_base.dart';
@@ -46,6 +48,20 @@ class _AppData extends FakeAppDataBloc {
   _AppData() {
     // There is no cache for them.
     appData = AppData((b) => b.fetchWebsiteIcons = false);
+  }
+
+  /// So many changes don't work.
+  int failing = 0;
+
+  @override
+  Future<T> update<T>(
+    T Function(AppDataBuilder builder, AppData data) updater,
+  ) async {
+    if (failing > 0) {
+      failing--;
+      throw StateError('No space left.');
+    }
+    return super.update(updater);
   }
 
   @override
@@ -116,7 +132,11 @@ void main() {
   late MemoryDav two;
   late Map<String, MemoryDav> servers;
 
+  /// Runs before each answer of a server.
+  Future<void> Function()? beforeAnswer;
+
   setUp(() {
+    beforeAnswer = null;
     storage = FakeSecureStorage();
     paths = MemoryCloudHelper().pathUtil;
     appData = _AppData();
@@ -188,7 +208,7 @@ void main() {
       // Closes the pages, which then look whether an account is still needed.
       await tester.pumpWidget(const SizedBox());
       await settle(tester);
-    }, () => davClient(servers)),
+    }, () => davClient(servers, before: (_) async => beforeAnswer?.call())),
   );
 
   Future<CloudStorageProvider> add(String host) async {
@@ -360,6 +380,19 @@ void main() {
         vaults.openedFiles.values.single.kdbxFile.hasChangesToSave,
         isTrue,
       );
+    },
+  );
+
+  testAccounts(
+    'knows what the list of files found out about the sign-in',
+    prepare: () => add('one.example'),
+    (tester) async {
+      await openAccount(tester, 'one.example');
+      one.password = 'changed';
+      await tap(tester, find.text(loc.menuItemOpenAnotherFile));
+      expect(find.byType(CloudStorageSelector), findsOneWidget);
+      await tap(tester, find.byType(BackButton));
+      expect(find.text(loc.storageRefusedTitle('one.example')), findsOneWidget);
     },
   );
 
@@ -567,6 +600,124 @@ void main() {
     );
   });
 
+  testAccounts(
+    'signing out says if there is no copy to open the vault later',
+    prepare: () async {
+      final provider = await add('one.example');
+      await vaults.close(await open(provider, one, 'Personal'));
+      await recent('Personal')!.deleteCache();
+    },
+    (tester) async {
+      await signOut(tester, 'one.example');
+      expect(find.text(loc.storageSignOutKeepNoCopy(1)), findsOneWidget);
+      expect(find.text(loc.storageSignOutKeepText(1)), findsNothing);
+    },
+  );
+
+  testAccounts(
+    'signing out says which vaults could not be removed, and goes on',
+    prepare: () async {
+      final provider = await add('one.example');
+      await open(provider, one, 'Family');
+      await open(provider, one, 'Personal');
+    },
+    (tester) async {
+      await signOut(tester, 'one.example');
+      await tap(tester, find.text(loc.storageSignOutRemove(2)));
+      appData.failing = 1;
+      await tap(tester, button(loc.storageSignOutRemoveButton(2)));
+      final left = [
+        for (final name in ['Family', 'Personal']) ...[
+          if (recent(name) != null) ...[
+            name,
+          ],
+        ],
+      ].single;
+      expect(find.text(loc.storageNotRemovedText(1, left)), findsOneWidget);
+      await tap(tester, find.text('OK'));
+      expect(openVaults(), isEmpty);
+    },
+  );
+
+  group('signing out after the server moved', () {
+    /// The new server doesn't have the vault.
+    Future<void> move({required bool isOpen}) async {
+      final provider = await add('one.example');
+      final file = await open(provider, one, 'Personal');
+      await open(provider, one, 'Family');
+      if (!isOpen) {
+        await vaults.close(file);
+      }
+      two = servers['two.example'] = MemoryDav(user: 'jane')
+        ..put('/dav/Family.kdbx', one.files['/dav/Family.kdbx']!);
+      await clouds.changeAddress(provider as CloudStorageOnServer, (
+        prompt,
+      ) async {
+        prompt.result(
+          UrlUsernamePasswordResult(
+            'https://two.example/dav/',
+            'ignored',
+            two.password,
+          ),
+        );
+      });
+      await vaults.followMovedVaults(provider);
+    }
+
+    Future<void> ask(WidgetTester tester) async {
+      await signOut(tester, 'two.example');
+      await tap(tester, find.text(loc.storageSignOutRemove(2)));
+      await tap(tester, button(loc.storageSignOutRemoveButton(2)));
+      expect(
+        find.text(loc.storageOnlyHereText(1, 'Personal', 'two.example')),
+        findsOneWidget,
+      );
+      expect(clouds.providerById('WebDavProvider')!.isAuthenticated, isTrue);
+    }
+
+    for (final isOpen in [false, true]) {
+      final state = isOpen ? 'open' : 'closed';
+      testAccounts(
+        'keeps a vault ($state) which is not there, unless somebody says so',
+        prepare: () => move(isOpen: isOpen),
+        (tester) async {
+          final copy = recent('Personal')!;
+          final before = openVaults();
+          await ask(tester);
+          await tap(tester, find.text(loc.cancel));
+          expect(openVaults(), before);
+          expect(recent('Family'), isNotNull);
+          await tap(tester, find.byType(BackButton));
+          await tap(tester, find.byType(BackButton));
+
+          await ask(tester);
+          await tap(tester, button(loc.storageOnlyHereKeep(1)));
+          expect(
+            clouds.providerById('WebDavProvider')!.isAuthenticated,
+            isFalse,
+          );
+          expect(openVaults(), isOpen ? {'Personal'} : isEmpty);
+          expect(recent('Personal'), isNotNull);
+          expect(recent('Family'), isNull);
+          expect(await tester.runAsync(copy.copySavedAt), isNotNull);
+        },
+      );
+    }
+
+    testAccounts(
+      'removes it if somebody says so',
+      prepare: () => move(isOpen: true),
+      (tester) async {
+        final copy = recent('Personal')!;
+        await ask(tester);
+        await tap(tester, find.text(loc.storageOnlyHereRemove));
+        expect(openVaults(), isEmpty);
+        expect(recent('Personal'), isNull);
+        expect(await tester.runAsync(copy.copySavedAt), isNull);
+      },
+    );
+  });
+
   group('signing out with unsaved changes', () {
     Future<void> prepare() async {
       _addEntry(
@@ -640,7 +791,7 @@ void main() {
             find.textContaining(
               removes
                   ? loc.storageChangesLostClosed('Personal')
-                  : loc.storageChangesLostLater('Personal'),
+                  : loc.storageChangesLostLater(1, 'Personal'),
             ),
             findsOneWidget,
           );
@@ -664,6 +815,60 @@ void main() {
         },
       );
     }
+
+    testAccounts(
+      'keeps a vault which got a change meanwhile',
+      prepare: () async {
+        await open(await add('one.example'), one, 'Personal');
+      },
+      (tester) async {
+        final file = vaults.openedFiles.values.single.kdbxFile;
+        await signOut(tester, 'one.example');
+        await tap(tester, find.text(loc.storageSignOutRemove(1)));
+        // Like AutoFill, after the last look at what has to be saved.
+        final changes = clouds.accountsChanged.listen((_) {
+          if (!file.hasChangesToSave) {
+            _addEntry(file, 'Second');
+          }
+        });
+        addTearDown(changes.cancel);
+        await tap(tester, button(loc.storageSignOutRemoveButton(1)));
+        expect(
+          clouds.providerById('WebDavProvider')!.isAuthenticated,
+          isFalse,
+        );
+        expect(openVaults(), {'Personal'});
+        expect(file.hasChangesToSave, isTrue);
+        expect(
+          vaults.offlineCopies.value.values.single.reason,
+          OfflineReason.noAccess,
+        );
+      },
+    );
+
+    testAccounts(
+      'stays signed in if somebody leaves while it is saved',
+      prepare: prepare,
+      (tester) async {
+        await ask(tester, removes: true);
+        final gate = Completer<void>();
+        beforeAnswer = () => gate.future;
+        await tester.tap(button(loc.storageSaveAndSignOut));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.tap(find.text(loc.cancel));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        gate.complete();
+        await settle(tester);
+        expect(clouds.providerById('WebDavProvider')!.isAuthenticated, isTrue);
+        expect(openVaults(), {'Personal'});
+        expect(recent('Personal'), isNotNull);
+        expect(await tester.runAsync(() => titles(one, 'Personal')), [
+          'First',
+          'Second',
+        ]);
+      },
+    );
 
     testAccounts('can be cancelled', prepare: prepare, (tester) async {
       await ask(tester, removes: true);
@@ -790,5 +995,31 @@ void main() {
     expect(find.text('Fourth'), findsOneWidget);
     expect(find.text('First'), findsOneWidget, reason: 'only in the list');
     expect(find.text('AuthPass Cloud'), findsNothing);
+  });
+
+  testWidgets('without anything to add, nothing is offered', (tester) async {
+    tester.view
+      ..physicalSize = const Size(400, 1400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final harness = (await tester.runAsync(() async {
+      final file = KdbxFormat().create(kdbx3FixtureCredentials(), 'Vault');
+      final harness = await UpgradeHarness.create(
+        UpgradeFileSource(Uint8List.fromList(await file.save())),
+      );
+      await harness.bloc
+          .openFile(harness.source, kdbx3FixtureCredentials())
+          .last;
+      return harness;
+    }))!;
+    await pumpMainApp(
+      tester,
+      harness.bloc,
+      storages: {_OneAccount('First', signedIn: true), FakeAuthPassCloud()},
+    );
+    await tap(tester, find.text(loc.navSettings));
+    await tap(tester, find.text(loc.storageAccountsTitle));
+    expect(find.text('First'), findsOneWidget);
+    expect(find.text(loc.storageAddAccount), findsNothing);
   });
 }

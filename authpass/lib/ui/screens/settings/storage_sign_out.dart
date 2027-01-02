@@ -27,6 +27,16 @@ final _logger = Logger('authpass.storage_sign_out');
 /// What happens to the vaults of an account after signing out.
 enum _Vaults { keep, remove }
 
+/// Which of [vaults] could have something on this device which nobody knows to
+/// be in the storage, although nothing is unsaved.
+Future<List<StoredVault>> _onlyHere(List<StoredVault> vaults) async => [
+  for (final vault in vaults) ...[
+    if (await vault.mayBeOnlyHere()) ...[
+      vault,
+    ],
+  ],
+];
+
 /// Signs out of [provider], after asking what should happen to its vaults and
 /// saving what isn't saved yet. Returns false if everything is as before. Shows
 /// errors itself.
@@ -49,6 +59,10 @@ Future<bool> signOutOfStorage(
   );
 
   final vaults = await load();
+  var haveCopies = true;
+  for (final vault in vaults) {
+    haveCopies = haveCopies && await vault.source.copySavedAt() != null;
+  }
   if (!context.mounted) {
     return false;
   }
@@ -58,6 +72,7 @@ Future<bool> signOutOfStorage(
     builder: (_) => _VaultsSheet(
       storage: provider.nameOnScreen,
       vaults: vaults,
+      haveCopies: haveCopies,
     ),
   );
   if (choice == null || !context.mounted) {
@@ -86,7 +101,7 @@ Future<bool> signOutOfStorage(
     if (unsaved.isEmpty) {
       break;
     }
-    final saved = await showGroupSheet<_Saved>(
+    final without = await showGroupSheet<Set<String>>(
       context,
       routeName: '/sheet/storageSaveFirst',
       builder: (_) => _SaveFirstSheet(
@@ -95,15 +110,42 @@ Future<bool> signOutOfStorage(
         removes: removes,
       ),
     );
-    if (saved == null || !context.mounted) {
+    if (without == null || !context.mounted) {
       return false;
     }
-    if (saved == _Saved.without) {
-      given.addAll(unsaved.map((vault) => vault.source.uuid));
+    if (without.isNotEmpty) {
+      given.addAll(without);
       break;
     }
     // Another device can have changed something meanwhile, which then isn't saved
     // together with the rest.
+  }
+
+  /// Which stay, whatever happens to the others.
+  final kept = <String>{};
+  if (removes) {
+    // Only now, as saving also looks for the vault at a new address. Nobody can
+    // find out after signing out.
+    final onlyHere = await _onlyHere(await load());
+    if (!context.mounted) {
+      return false;
+    }
+    if (onlyHere.isNotEmpty) {
+      final choice = await showGroupSheet<_Vaults>(
+        context,
+        routeName: '/sheet/storageOnlyHere',
+        builder: (_) => _OnlyHereSheet(
+          storage: provider.nameOnScreen,
+          vaults: onlyHere,
+        ),
+      );
+      if (choice == null || !context.mounted) {
+        return false;
+      }
+      if (choice == _Vaults.keep) {
+        kept.addAll(onlyHere.map((vault) => vault.source.uuid));
+      }
+    }
   }
 
   try {
@@ -132,21 +174,43 @@ Future<bool> signOutOfStorage(
     return true;
   }
   final hadOpen = kdbxBloc.openedFilesKdbx.isNotEmpty;
+  final failed = <StoredVault>[];
   for (final vault in await load()) {
-    if (vault.hasChangesToSave && !given.contains(vault.source.uuid)) {
-      // Something changed while signing out, for example with AutoFill, and
-      // nobody was asked about that.
-      await kdbxBloc.addOfflineCopy(vault.source, OfflineReason.noAccess);
+    final uuid = vault.source.uuid;
+    // Something can have changed while signing out, for example with AutoFill,
+    // and nobody was asked about that.
+    if (kept.contains(uuid) ||
+        vault.hasChangesToSave && !given.contains(uuid)) {
+      if (vault.isOpen) {
+        await kdbxBloc.addOfflineCopy(vault.source, OfflineReason.noAccess);
+      }
       continue;
     }
-    if (vault.opened case final opened?) {
-      await kdbxBloc.close(opened.kdbxFile);
+    try {
+      // It can have been closed meanwhile, for example by the lock.
+      if (vault.opened?.kdbxFile case final file?
+          when kdbxBloc.openedFilesKdbx.contains(file)) {
+        await kdbxBloc.close(file);
+      }
+      await forgetVault(
+        appDataBloc,
+        kdbxBloc,
+        uuid: uuid,
+        source: vault.source,
+      );
+    } catch (e) {
+      // Without the message, which could have the path.
+      _logger.severe('Unable to remove a vault (${e.runtimeType}).');
+      failed.add(vault);
     }
-    await forgetVault(
-      appDataBloc,
-      kdbxBloc,
-      uuid: vault.source.uuid,
-      source: vault.source,
+  }
+  if (failed.isNotEmpty && navigator.mounted) {
+    final loc = AppLocalizations.of(navigator.context);
+    await DialogUtils.showSimpleAlertDialog(
+      navigator.context,
+      loc.storageNotRemovedTitle,
+      loc.storageNotRemovedText(failed.length, vaultNames(loc, failed)),
+      routeAppend: 'storageNotRemoved',
     );
   }
   if (hadOpen && kdbxBloc.openedFilesKdbx.isEmpty && navigator.mounted) {
@@ -159,10 +223,17 @@ Future<bool> signOutOfStorage(
 }
 
 class _VaultsSheet extends StatefulWidget {
-  const _VaultsSheet({required this.storage, required this.vaults});
+  const _VaultsSheet({
+    required this.storage,
+    required this.vaults,
+    required this.haveCopies,
+  });
 
   final String storage;
   final List<StoredVault> vaults;
+
+  /// Whether all of them can be opened without signing in again.
+  final bool haveCopies;
 
   @override
   State<_VaultsSheet> createState() => _VaultsSheetState();
@@ -198,7 +269,9 @@ class _VaultsSheetState extends State<_VaultsSheet> {
                   value: _Vaults.keep,
                   isSelected: _choice == _Vaults.keep,
                   title: loc.storageSignOutKeep(vaults.length),
-                  text: loc.storageSignOutKeepText(vaults.length),
+                  text: widget.haveCopies
+                      ? loc.storageSignOutKeepText(vaults.length)
+                      : loc.storageSignOutKeepNoCopy(vaults.length),
                 ),
                 const SizedBox(height: 12),
                 _ChoiceCard(
@@ -269,15 +342,38 @@ class _ChoiceCard extends StatelessWidget {
   }
 }
 
-enum _Saved {
-  saved,
+/// Asks before removing [vaults] of which this device may have the only current
+/// version. Returns null if somebody doesn't want to sign out any more.
+class _OnlyHereSheet extends StatelessWidget {
+  const _OnlyHereSheet({required this.storage, required this.vaults});
 
-  /// Somebody doesn't need the changes.
-  without,
+  final String storage;
+  final List<StoredVault> vaults;
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final names = vaultNames(loc, vaults);
+    return _Sheet(
+      title: loc.storageOnlyHereTitle(vaults.length, names),
+      text: loc.storageOnlyHereText(vaults.length, names, storage),
+      actions: [
+        SetupButton(
+          label: loc.storageOnlyHereKeep(vaults.length),
+          onPressed: () => Navigator.of(context).pop(_Vaults.keep),
+        ),
+        _DangerButton(
+          label: loc.storageOnlyHereRemove,
+          onPressed: () => Navigator.of(context).pop(_Vaults.remove),
+        ),
+      ],
+    );
+  }
 }
 
 /// Saves the vaults before signing out. If that doesn't work, somebody can also
-/// go on without. Returns null if they don't want to sign out any more.
+/// go on without. Returns the ids of the vaults whose changes they don't need,
+/// or null if they don't want to sign out any more.
 class _SaveFirstSheet extends StatefulWidget {
   const _SaveFirstSheet({
     required this.provider,
@@ -346,7 +442,7 @@ class _SaveFirstSheetState extends State<_SaveFirstSheet> {
     }
     // Somebody can have closed this meanwhile, and stays signed in then.
     if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
-      Navigator.of(context).pop(_Saved.saved);
+      Navigator.of(context).pop(<String>{});
     }
   }
 
@@ -383,7 +479,7 @@ class _SaveFirstSheetState extends State<_SaveFirstSheet> {
         },
         widget.removes
             ? loc.storageChangesLostClosed(names)
-            : loc.storageChangesLostLater(names),
+            : loc.storageChangesLostLater(_unsaved.length, names),
       ].join(CharConstants.newLine * 2),
       actions: [
         SetupButton(
@@ -391,19 +487,38 @@ class _SaveFirstSheetState extends State<_SaveFirstSheet> {
           busy: isBusy,
           onPressed: _save,
         ),
-        TextButton(
-          style: TextButton.styleFrom(
-            minimumSize: const Size.fromHeight(48),
-            foregroundColor: Theme.of(context).colorScheme.error,
-          ),
+        _DangerButton(
+          label: loc.storageSignOutWithoutSaving,
+          // Only those which the text names.
           onPressed: _isBusy
               ? null
-              : () => Navigator.of(context).pop(_Saved.without),
-          child: Text(loc.storageSignOutWithoutSaving),
+              : () => Navigator.of(context).pop({
+                  for (final vault in _unsaved) ...{
+                    vault.source.uuid,
+                  },
+                }),
         ),
       ],
     );
   }
+}
+
+/// For a choice with which something gets lost.
+class _DangerButton extends StatelessWidget {
+  const _DangerButton({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    style: TextButton.styleFrom(
+      minimumSize: const Size.fromHeight(48),
+      foregroundColor: Theme.of(context).colorScheme.error,
+    ),
+    onPressed: onPressed,
+    child: Text(label),
+  );
 }
 
 /// A question with [actions] and a button to cancel below each other.

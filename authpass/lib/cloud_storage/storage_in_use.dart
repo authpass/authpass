@@ -63,6 +63,23 @@ class StoredVault {
 
   bool get hasChangesToSave => opened?.kdbxFile.hasChangesToSave ?? false;
 
+  /// Whether this device can have a version which the storage doesn't have,
+  /// although nothing is unsaved: its server has another address, and nobody
+  /// compared the two yet. Only knows that while somebody is signed in.
+  Future<bool> mayBeOnlyHere() async {
+    if (!isOpen && await source.copySavedAt() == null) {
+      return false;
+    }
+    try {
+      return source.hasNewPlace || await source.findNewPlace() != null;
+    } catch (e) {
+      // Nobody can tell where it is. Without the message, which could have the
+      // address.
+      _logger.info('Unable to look for a vault (${e.runtimeType}).');
+      return true;
+    }
+  }
+
   /// The vaults of the account with [id], the open ones first.
   static List<StoredVault> of(
     String id, {

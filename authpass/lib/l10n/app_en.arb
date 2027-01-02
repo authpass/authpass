@@ -3288,6 +3288,80 @@
       }
     }
   },
+  "storageSignOutKeepNoCopy": "{count, plural, =1{To open it later, sign in again.} other{To open all of them later, sign in again.}}",
+  "@storageSignOutKeepNoCopy": {
+    "description": "Below storageSignOutKeep, if there isn't a copy on this device of each vault.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "storageOnlyHereTitle": "{count, plural, =1{{vaults} may only be up to date here} other{{vaults} may only be up to date here}}",
+  "@storageOnlyHereTitle": {
+    "description": "Title of a question while signing out of a storage and removing its vaults. This device may have the only current version of them.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      },
+      "vaults": {
+        "type": "String",
+        "example": "Personal"
+      }
+    }
+  },
+  "storageOnlyHereText": "{count, plural, =1{AuthPass hasn’t found {vaults} at the current address of {storage} yet, or couldn’t compare it. If you remove it, the copy on this device is deleted.} other{AuthPass hasn’t found {vaults} at the current address of {storage} yet, or couldn’t compare them. If you remove them, the copies on this device are deleted.}}",
+  "@storageOnlyHereText": {
+    "description": "Below storageOnlyHereTitle. The address of the server was changed.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      },
+      "vaults": {
+        "type": "String",
+        "example": "Personal"
+      },
+      "storage": {
+        "type": "String",
+        "example": "cloud.example.com"
+      }
+    }
+  },
+  "storageOnlyHereKeep": "{count, plural, =1{Keep it and sign out} other{Keep them and sign out}}",
+  "@storageOnlyHereKeep": {
+    "description": "Button below storageOnlyHereText.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "storageOnlyHereRemove": "Remove anyway",
+  "@storageOnlyHereRemove": {
+    "description": "Button below storageOnlyHereText. Signs out and deletes the copies."
+  },
+  "storageNotRemovedTitle": "Not everything was removed",
+  "@storageNotRemovedTitle": {
+    "description": "Title of a message after signing out of a storage."
+  },
+  "storageNotRemovedText": "{count, plural, =1{You are signed out, but AuthPass couldn’t remove {vaults} from this device.} other{You are signed out, but AuthPass couldn’t remove {vaults} from this device.}}",
+  "@storageNotRemovedText": {
+    "description": "Below storageNotRemovedTitle.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      },
+      "vaults": {
+        "type": "String",
+        "example": "Personal"
+      }
+    }
+  },
   "storageSignOutRemove": "{count, plural, =1{Remove it from the list} other{Remove them from the list}}",
   "@storageSignOutRemove": {
     "description": "Choice below storageSignOutVaults.",
@@ -3418,10 +3492,14 @@
       }
     }
   },
-  "storageChangesLostLater": "If you sign out without saving, your last changes in {vaults} are lost once it is closed, unless you sign in again and save before.",
+  "storageChangesLostLater": "{count, plural, =1{If you sign out without saving, your last changes in {vaults} are lost once it is closed, unless you sign in again and save before.} other{If you sign out without saving, your last changes in {vaults} are lost once they are closed, unless you sign in again and save before.}}",
   "@storageChangesLostLater": {
     "description": "Below the reason why saving did not work, if the vaults stay open.",
     "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1"
+      },
       "vaults": {
         "type": "String",
         "example": "Personal"

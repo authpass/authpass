@@ -266,7 +266,8 @@ class CloudStorageBloc {
 
   /// Forgets the sign-in on this device. The vaults stay in the list and ask for
   /// a sign-in. Throws if it is still stored, and then it stays in use, as it
-  /// would be back at the next start.
+  /// would be back at the next start. The Google Sign-In plugin also gives back
+  /// the access to the files.
   Future<void> signOut(CloudStorageProvider provider) async {
     // The vaults still need to know whose account it was.
     await loadAccounts();

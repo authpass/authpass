@@ -2913,6 +2913,71 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String storageSignOutKeepNoCopy(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'To open all of them later, sign in again.',
+      one: 'To open it later, sign in again.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String storageOnlyHereTitle(int count, String vaults) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$vaults may only be up to date here',
+      one: '$vaults may only be up to date here',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String storageOnlyHereText(int count, String vaults, String storage) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'AuthPass hasn’t found $vaults at the current address of $storage yet, or couldn’t compare them. If you remove them, the copies on this device are deleted.',
+      one:
+          'AuthPass hasn’t found $vaults at the current address of $storage yet, or couldn’t compare it. If you remove it, the copy on this device is deleted.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String storageOnlyHereKeep(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Keep them and sign out',
+      one: 'Keep it and sign out',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get storageOnlyHereRemove => 'Remove anyway';
+
+  @override
+  String get storageNotRemovedTitle => 'Not everything was removed';
+
+  @override
+  String storageNotRemovedText(int count, String vaults) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'You are signed out, but AuthPass couldn’t remove $vaults from this device.',
+      one:
+          'You are signed out, but AuthPass couldn’t remove $vaults from this device.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String storageSignOutRemove(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3011,8 +3076,16 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String storageChangesLostLater(String vaults) {
-    return 'If you sign out without saving, your last changes in $vaults are lost once it is closed, unless you sign in again and save before.';
+  String storageChangesLostLater(int count, String vaults) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'If you sign out without saving, your last changes in $vaults are lost once they are closed, unless you sign in again and save before.',
+      one:
+          'If you sign out without saving, your last changes in $vaults are lost once it is closed, unless you sign in again and save before.',
+    );
+    return '$_temp0';
   }
 
   @override

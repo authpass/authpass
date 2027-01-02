@@ -53,6 +53,10 @@ class _StorageAccountSettingsState extends State<StorageAccountSettings> {
   /// for those without one.
   final _copies = <String, DateTime?>{};
 
+  /// When the [_copies] were loaded. A later one matters once somebody is signed
+  /// out.
+  StorageSignIn? _copiesFor;
+
   CloudStorageProvider get _provider => _storages.storageOfVault(widget.id);
 
   @override
@@ -78,9 +82,9 @@ class _StorageAccountSettingsState extends State<StorageAccountSettings> {
   Future<void> _loadCopy(StoredVault vault) async {
     final uuid = vault.source.uuid;
     // Before anything else, as each build asks.
-    _copies[uuid] = null;
+    _copies.putIfAbsent(uuid, () => null);
     final savedAt = await vault.source.copySavedAt();
-    if (mounted && savedAt != null) {
+    if (mounted && savedAt != _copies[uuid]) {
       setState(() => _copies[uuid] = savedAt);
     }
   }
@@ -143,12 +147,21 @@ class _StorageAccountSettingsState extends State<StorageAccountSettings> {
       if (accounts == null) {
         return const SizedBox.shrink();
       }
-      final account = accounts.firstWhereOrNull(
-        (account) => account.provider.id == widget.id,
-      );
-      if (account == null) {
-        // It is about to disappear.
-        return const SizedBox.shrink();
+      final account =
+          accounts.firstWhereOrNull(
+            (account) => account.provider.id == widget.id,
+          ) ??
+          // Its last vault can have been removed elsewhere.
+          StorageInUse(
+            provider: _provider,
+            signIn: StorageSignIn.signedOut,
+            vaults: const [],
+          );
+      if (_copiesFor != account.signIn) {
+        _copiesFor = account.signIn;
+        for (final vault in account.vaults) {
+          unawaited(_loadCopy(vault));
+        }
       }
       final loc = AppLocalizations.of(context);
       final address = account.account?.address;
