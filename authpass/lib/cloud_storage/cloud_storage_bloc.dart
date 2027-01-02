@@ -210,6 +210,13 @@ class CloudStorageBloc {
       return AccountMatch.same;
     }
     final AccountPromptData(:signedIn, :known) = data;
+    if (known == null) {
+      await loadAccounts();
+      // Before the files, as both can have them.
+      if (isThere(signedIn.account, besides: provider)) {
+        return AccountMatch.other;
+      }
+    }
     final match = await signedIn.compareWith(known, files: files);
     if (match == AccountMatch.same ||
         (known != null && known.name != signedIn.account.name)) {

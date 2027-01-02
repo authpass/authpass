@@ -429,6 +429,10 @@ void main() {
           expect(names(), ['Google Drive', 'Google Drive (${team.email})']);
           expect(await signInTo(kind(), 'team'), AccountMatch.other);
           expect(clouds.accountById(googleType), isNull);
+          // Even if somebody shared the vault.
+          team.files['family'] = 'family.kdbx';
+          expect(await signInTo(kind(), 'team'), AccountMatch.other);
+          expect(clouds.accountById(googleType), isNull);
         });
       });
     }

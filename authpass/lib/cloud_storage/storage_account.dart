@@ -214,8 +214,8 @@ abstract interface class CloudStorageWithAccounts {
   /// nobody knows whose it is. `CloudStorageBloc` sets it.
   abstract String? accountName;
 
-  /// Whether there are others of the same storage, so that a text has to say
-  /// which one it is about. `CloudStorageBloc` sets it.
+  /// Whether a text has to say which account of the storage it is about, as
+  /// there are others or this is a further one. `CloudStorageBloc` sets it.
   abstract bool isOneOfSeveral;
 
   /// The account of the sign-in which is in use or stored. Null if there is

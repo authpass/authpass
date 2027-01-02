@@ -141,16 +141,16 @@ Built, also for iPhone and Android. It needs no other permission than before (`d
 
 **A sign-in from before 2.0.1** has no id, and on Android perhaps no email address. AuthPass asks for it with the first request which works, before signing in again, and before somebody adds another account. If the sign-in has expired by then, nobody knows whose it was (`CloudStorageBloc.matchSignIn`):
 
-- The new sign-in can reach all of its vaults: it is the same account. One of them isn't enough, as two people can share a file.
 - The new sign-in belongs to another account in the list: it is another one.
+- The new sign-in can reach all of its vaults: it is the same account. One of them isn't enough, as two people can share a file.
 - There are no vaults: there is nothing to lose, so it is used.
 - Otherwise AuthPass says which vaults it didn't find, and asks.
 
-It is the same after somebody went back to an older version and signed in there. AuthPass still remembers who the account was, but that version can have signed in to another one.
+Somebody can also go back to an older version and sign in to another account there. AuthPass still remembers the account from before, but asks Google whose the sign-in is, like above. If it has expired by then, AuthPass expects the account from before, and offers to add the other one.
 
 **The wrong account.** Each provider asks with an `AccountPromptData` before it uses or stores a sign-in, and `isSameAccount` answers. If it is another account, a dialog says which one and which vaults stay where they are, and offers to add it. Nothing else changes: somebody has to sign in again to open a vault of the first one.
 
-**On the screen.** With one account, everything still says "Google Drive", and the lists have the email address below it. With several, a list has the email address as the title (`inList`), and a text says "Google Drive (anna@example.com)" (`nameOnScreen`). To add one, there is "Add another Google Drive account".
+**On the screen.** With one account, everything still says "Google Drive", and the lists have the email address below it. With several, or if only a further one is left, a list has the email address as the title (`inList`), and a text says "Google Drive (anna@example.com)" (`nameOnScreen`). To add one, there is "Add another Google Drive account".
 
 **Choosing the account.** In a browser and on an iPhone, Google asks for the account (`select_account`) if AuthPass doesn't know it yet, and gets the email address (`login_hint`) otherwise. Android always asks. Google Play services don't say which account somebody chose. So the first token stays in use until AuthPass knows the account, as another token could be for another one.
 
