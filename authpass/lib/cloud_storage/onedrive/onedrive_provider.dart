@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io' show HttpHeaders, HttpStatus, ContentType;
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:authpass/bloc/kdbx/file_content.dart';
@@ -38,8 +39,10 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient>
   static const _baseUriString = 'https://graph.microsoft.com/v1.0/me/drive';
   static final _baseUri = Uri.parse(_baseUriString);
 
-  static const _headerEtag = 'etag'; // NON-NLS
-  static const _headerCtag = 'ctag'; // NON-NLS
+  /// The most bytes of one request. Microsoft allows less than 60 MiB, and only
+  /// multiples of 320 KiB.
+  static const _maxUploadPart = 160 * 320 * 1024;
+
   static const _headerIfMatch = 'if-match'; // NON-NLS
 
   @NonNls
@@ -140,11 +143,27 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient>
 
   @override
   Future<FileContent> loadEntity(CloudStorageEntity file) async {
+    // Before the content, so that saving notices a change in between. Not from
+    // the headers of the download: it comes from another server, and Microsoft
+    // only documents the tags of the API.
+    final tags = await _loadTags(file.id);
     final response = await _loadFrom(_uri(['items', file.id, 'content']));
-    return FileContent(response.bodyBytes, <String, dynamic>{
-      _METADATA_ETAG: response.headers[_headerEtag],
-      _METADATA_CTAG: response.headers[_headerCtag],
-    });
+    return FileContent(response.bodyBytes, tags);
+  }
+
+  /// The `cTag` only changes with the content, the `eTag` also with the name and
+  /// everything else.
+  Future<Map<String, dynamic>> _loadTags(String id) async {
+    final response = await _loadFrom(
+      _uri(['items', id]).replace(
+        queryParameters: nonNls({r'$select': 'id,eTag,cTag'}),
+      ),
+    );
+    final item = json.decode(response.body) as Map<String, dynamic>;
+    return <String, dynamic>{
+      _METADATA_ETAG: item[nonNls('eTag')] as String?,
+      _METADATA_CTAG: item[nonNls('cTag')] as String?,
+    };
   }
 
   Future<Response> _loadFrom(Uri uri) async {
@@ -164,18 +183,11 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient>
     return response;
   }
 
-  /// The `cTag` only changes with the content, not with the name.
-  @NonNls
   @override
   Future<String?> loadVersion(Map<String, String?> fileInfo) async {
     final entity = CloudStorageEntity.fromSimpleFileInfo(fileInfo);
-    final response = await _loadFrom(
-      _uri(['items', entity.id]).replace(
-        queryParameters: {r'$select': 'id,cTag'},
-      ),
-    );
-    final item = json.decode(response.body) as Map<String, dynamic>;
-    return item['cTag'] as String?;
+    final tags = await _loadTags(entity.id);
+    return tags[_METADATA_CTAG] as String?;
   }
 
   @override
@@ -192,35 +204,49 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient>
     Uint8List bytes,
     Map<String, dynamic>? previousMetadata,
   ) async {
-    final driveItem = await _upload(
-      locationId: file.id,
-      cTag: previousMetadata![_METADATA_CTAG] as String?,
-      bytes: bytes,
-    );
-    return <String, dynamic>{
-      _METADATA_ETAG: driveItem.eTag,
-      _METADATA_CTAG: driveItem.cTag,
-    };
+    final cTag = previousMetadata![_METADATA_CTAG] as String?;
+    final eTag = previousMetadata[_METADATA_ETAG] as String?;
+    Future<Map<String, dynamic>> upload(String? expectedTag) async {
+      final item = await _upload(
+        locationId: file.id,
+        expectedTag: expectedTag,
+        bytes: bytes,
+      );
+      return <String, dynamic>{
+        _METADATA_ETAG: item.eTag,
+        _METADATA_CTAG: item.cTag,
+      };
+    }
+
+    try {
+      return await upload(eTag ?? cTag);
+    } on StorageConflictException {
+      final tags = await _loadTags(file.id);
+      if (cTag == null || tags[_METADATA_CTAG] != cTag) {
+        rethrow;
+      }
+      // Only something else about the file has changed, such as its name.
+      return await upload(tags[_METADATA_ETAG] as String? ?? cTag);
+    }
   }
 
+  /// Throws a [StorageConflictException] if the file no longer has the
+  /// [expectedTag].
   Future<OneDriveItem> _upload({
     required String locationId,
     String? fileName,
-    String? cTag,
+    String? expectedTag,
     required Uint8List bytes,
   }) async {
     final uri = fileName == null
         ? _uri(['items', locationId, 'createUploadSession'])
         : _uri(['items', '$locationId:', '$fileName:', 'createUploadSession']);
-    if (cTag != null) {
-      _logger.finer('Setting if-match to: $cTag');
-    }
     final createResponse = await signedIn(
       (client) => client.post(
         uri,
         headers: {
           HttpHeaders.contentTypeHeader: ContentType.json.toString(),
-          ...?cTag == null ? null : {_headerIfMatch: cTag},
+          _headerIfMatch: ?expectedTag,
         },
         body: json.encode(
           nonNls({
@@ -237,26 +263,52 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient>
       ),
     );
 
-    try {
-      _assertSuccessResponse(createResponse);
-    } catch (e) {
-      if (createResponse.statusCode == 412) {
-        throw StorageException.conflict(
-          'Conflict while uploading to One Drive.',
-        );
-      }
-      rethrow;
-    }
+    _assertUploadAccepted(createResponse);
     final createJson = json.decode(createResponse.body) as Map<String, dynamic>;
     final uploadUrl = createJson[nonNls('uploadUrl')] as String;
-    final client = await requireAuthenticatedClient();
-    final uploadResponse = await client.put(Uri.parse(uploadUrl), body: bytes);
-    _assertSuccessResponse(uploadResponse);
-    _logger.fine('uploadResponse: ${uploadResponse.statusCode}');
-    final driveItem = OneDriveItem.fromJson(
+    final uploadResponse = await _uploadTo(Uri.parse(uploadUrl), bytes);
+    return OneDriveItem.fromJson(
       json.decode(uploadResponse.body) as Map<String, dynamic>,
     );
-    return driveItem;
+  }
+
+  /// Returns the answer to the last part, which has the file.
+  Future<Response> _uploadTo(Uri uploadUrl, Uint8List bytes) async {
+    // Without the sign-in, as Microsoft can refuse an upload which has it. The
+    // address is enough.
+    final client = Client();
+    try {
+      for (var start = 0; ; start += _maxUploadPart) {
+        final end = math.min(start + _maxUploadPart, bytes.length);
+        final response = await client.put(
+          uploadUrl,
+          headers: nonNls({
+            'content-range': 'bytes $start-${end - 1}/${bytes.length}',
+          }),
+          body: Uint8List.sublistView(bytes, start, end),
+        );
+        _assertUploadAccepted(response);
+        if (end == bytes.length) {
+          return response;
+        }
+      }
+    } on ClientException catch (e, stackTrace) {
+      if (isConnectionError(e)) {
+        rethrow;
+      }
+      // Without the address, which gives access to the file.
+      Error.throwWithStackTrace(ClientException(e.message), stackTrace);
+    } finally {
+      client.close();
+    }
+  }
+
+  void _assertUploadAccepted(Response response) {
+    if (response.statusCode == HttpStatus.preconditionFailed) {
+      _logger.fine('The file has changed on OneDrive.');
+      throw StorageException.conflict('Conflict while uploading to One Drive.');
+    }
+    _assertSuccessResponse(response);
   }
 
   @override
