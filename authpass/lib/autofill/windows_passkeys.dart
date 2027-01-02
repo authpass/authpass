@@ -205,7 +205,7 @@ class WindowsPasskeys extends ChangeNotifier {
           // Locking closes all of them at once. One which goes alone was closed
           // or moved to another place, where it has a new id.
           _openVaults.difference(open).forEach(_lists.remove);
-          unawaited(publish(keepOthers: true));
+          unawaited(publish());
         }
         // Opening one puts it back into the list of vaults.
         open.difference(_openVaults).forEach(_hidden.remove);
@@ -307,23 +307,28 @@ class WindowsPasskeys extends ChangeNotifier {
   Set<String> _openVaults = const {};
 
   /// Gives Windows the list it shows when a website asks, from the open vaults
-  /// that may be used for AutoFill. Don't call this when the vaults are only
-  /// locked, because the list stays then. Without open vaults it gets empty.
-  /// [keepOthers] leaves the vaults in it which aren't open. So does [hidden],
-  /// the id of a vault which was removed from the list of vaults.
+  /// that may be used for AutoFill. Those which are locked stay in it as they
+  /// were.
+  ///
+  /// [closed] is the id of a vault which goes, and [hidden] of one which was
+  /// removed from the list of vaults. [everythingClosed] also drops those which
+  /// are locked.
   @NonNls
   Future<void> publish({
-    bool keepOthers = false,
+    String? closed,
     String? hidden,
+    bool everythingClosed = false,
   }) => _publishing = _publishing.then((_) async {
     try {
       if (hidden != null) {
         _hidden.add(hidden);
-        _lists.remove(hidden);
       }
+      _lists
+        ..remove(hidden)
+        ..remove(closed);
       // A list from before the start goes away as a whole, because nobody knows
       // from which vaults it is.
-      await _publish(keepOthers: keepOthers || hidden != null);
+      await _publish(keepLocked: !everythingClosed);
     } catch (e) {
       // Without details, which can have an entry.
       _logger.warning('Unable to give Windows the list. ${e.runtimeType}');
@@ -331,12 +336,12 @@ class WindowsPasskeys extends ChangeNotifier {
   });
 
   @NonNls
-  Future<void> _publish({required bool keepOthers}) async {
+  Future<void> _publish({required bool keepLocked}) async {
     if (!_isAvailable || _state == WindowsPasskeyState.off) {
       return;
     }
     // Only while Windows uses it.
-    if (!keepOthers || _state != WindowsPasskeyState.on) {
+    if (!keepLocked || _state != WindowsPasskeyState.on) {
       _lists.clear();
     }
     for (final vault in _bloc.openedFiles.values) {

@@ -3193,6 +3193,73 @@ void main() {
       expect(events, ['replaceIdentities', 'replaced', 'removeVault']);
     });
 
+    test(
+      'Windows hears which vault was closed, and nothing of a lock',
+      () async {
+        bloc.dispose();
+        await newBloc(
+          appDataBloc: _FakeAppDataBloc(autofillEnabled: true),
+          quickUnlockStorage: _RecordingQuickUnlockStorage(),
+          autofillMirror: _RecordingAutofillMirror()..resumeClear.complete(),
+        );
+        final changes = <({String? closed, String? hidden, bool everything})>[];
+        bloc.onAutofillChanged =
+            ({closed, hidden, everythingClosed = false}) async => changes.add((
+              closed: closed,
+              hidden: hidden,
+              everything: everythingClosed,
+            ));
+        final source = await websiteVault();
+        Future<KdbxFile> open() async =>
+            (await bloc.openFile(source, _credentials).first)
+                .kdbxOpenedFile!
+                .kdbxFile;
+
+        await bloc.saveFile(await open());
+        await bloc.closeAllFiles(clearQuickUnlock: false);
+        expect(changes, isNotEmpty);
+        expect(changes.toSet(), {
+          (closed: null, hidden: null, everything: false),
+        });
+
+        final file = await open();
+        changes.clear();
+        await bloc.close(file);
+        expect(changes, [
+          (closed: source.uuid, hidden: null, everything: false),
+        ]);
+
+        changes.clear();
+        await bloc.hideFromAutofill('locked');
+        expect(changes, [(closed: null, hidden: 'locked', everything: false)]);
+
+        changes.clear();
+        await bloc.closeAllFiles(clearQuickUnlock: true);
+        expect(changes, [(closed: null, hidden: null, everything: true)]);
+      },
+    );
+
+    test('Windows forgets the old uuid of a file chosen again', () async {
+      bloc.dispose();
+      OpenedFile record(String uuid) => OpenedFile.fromFileSource(
+        FileSourceUrl(Uri.https('example.invalid', 'same'), uuid: uuid),
+        'Vault',
+      );
+      final appData = _FakeAppDataBloc(autofillEnabled: true)
+        ..record = record
+        ..appData = AppData((b) => b.previousFiles.add(record('before')));
+      // Without a mirror, as on Windows.
+      await newBloc(appDataBloc: appData);
+      final gone = <String?>[];
+      bloc.onAutofillChanged =
+          ({closed, hidden, everythingClosed = false}) async =>
+              gone.add(closed);
+      final written = (await websiteVault()).written;
+      final again = _PlainFileSource(uuid: 'again')..written = written;
+      await bloc.openFile(again, _credentials).last;
+      expect(gone, ['before']);
+    });
+
     test('a vault which moved does not count as locked', () async {
       bloc.dispose();
       final mirror = _RecordingAutofillMirror()..canRemove = false;

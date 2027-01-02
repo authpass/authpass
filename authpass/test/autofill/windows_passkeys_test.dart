@@ -496,9 +496,8 @@ void main() {
     files.add(opened);
     await settle(tester);
     expect(windows.published, hasLength(2));
-    // Everything was closed.
     files.add(OpenedKdbxFiles({}));
-    await passkeys.publish();
+    await passkeys.publish(everythingClosed: true);
     expect(windows.published, isEmpty);
     await passkeys.turnOff();
     expect(passkeys.state, WindowsPasskeyState.off);
@@ -530,9 +529,17 @@ void main() {
     await settle(tester);
     expect(names(), unorderedEquals(['anna', 'bob', 'carla']));
 
-    // Closed.
+    // Saved.
     await passkeys.publish();
-    expect(names(), unorderedEquals(['anna', 'carla']));
+    expect(names(), unorderedEquals(['anna', 'bob', 'carla']));
+
+    // Closed, with nothing open afterwards.
+    files.add(OpenedKdbxFiles({}));
+    await passkeys.publish(closed: opened.values.single.openedFile.uuid);
+    expect(names(), ['bob']);
+
+    await passkeys.publish(everythingClosed: true);
+    expect(windows.published, isEmpty);
   });
 
   testWidgets('a hidden vault leaves the list, the others stay', (

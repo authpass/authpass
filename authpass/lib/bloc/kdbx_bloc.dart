@@ -652,10 +652,18 @@ class KdbxBloc {
   final AutofillMirror? _autofillMirrorOverride;
   late final autofillIdentities = AutofillIdentities();
 
-  /// Set on Windows. Called when AutoFill has to stop offering a vault, for
-  /// example because it was closed or removed, but not when it was only locked.
-  /// For a vault removed from the list, `hidden` is its uuid.
-  Future<void> Function({String? hidden})? onAutofillChanged;
+  /// Set on Windows. Called when what AutoFill offers can have changed, but not
+  /// when vaults were only locked, because those are still offered.
+  ///
+  /// `closed` is the uuid of a vault which was closed, and `hidden` of one which
+  /// was removed from the list. With `everythingClosed`, nothing is offered any
+  /// more, also of the vaults which were locked.
+  Future<void> Function({
+    String? closed,
+    String? hidden,
+    bool everythingClosed,
+  })?
+  onAutofillChanged;
   // Keep the derived key with the exact bytes it opens. The in-memory KDBX
   // header can already describe a later save when the app mirrors these bytes.
   final _autofillKeys = Expando<TransformedKeyCredentials>();
@@ -1757,7 +1765,7 @@ class KdbxBloc {
       }
     }
 
-    final recent = _hasAutofillMirror
+    final recent = _hasAutofillMirror || onAutofillChanged != null
         ? (await appDataBloc.load()).previousFiles
         : null;
     final openedFile = await appDataBloc.openedFile(
@@ -1810,7 +1818,9 @@ class KdbxBloc {
             ],
           ],
         ]);
-        await _removeUnknownAutofillCopies();
+        if (_hasAutofillMirror) {
+          await _removeUnknownAutofillCopies();
+        }
       }
       if (_hasAutofillMirror && current != null) {
         final uuid = current.openedFile.uuid;
@@ -1884,6 +1894,10 @@ class KdbxBloc {
       if (_openedFiles.value.values.any(
         (file) => file.openedFile.uuid == uuid,
       )) {
+        continue;
+      }
+      await onAutofillChanged?.call(closed: uuid);
+      if (!_hasAutofillMirror) {
         continue;
       }
       // First, so that the extension adds nothing more under this uuid.
@@ -2674,9 +2688,11 @@ class KdbxBloc {
   /// cannot be reached throws `FileSystemException` just the same.
   /// [AutofillIdentities.publish] catches only `PlatformException`, so a
   /// missing plugin would get through it as well.
-  Future<void> _publishAutofillIdentities() async {
+  ///
+  /// [closed] is the uuid of a vault which was just closed.
+  Future<void> _publishAutofillIdentities({String? closed}) async {
     try {
-      await onAutofillChanged?.call();
+      await onAutofillChanged?.call(closed: closed);
       await _identities.synchronized(_publishIdentities);
     } catch (e, stackTrace) {
       _logger.warning(
@@ -3782,7 +3798,7 @@ class KdbxBloc {
         _declinedSaves.remove(current.fileSource);
         _accessRequired.remove(current.fileSource);
         _forgetOfflineCopy(current.fileSource);
-        await _publishAutofillIdentities();
+        await _publishAutofillIdentities(closed: uuid);
         if (!revoked) {
           await _reportAutofillCopiesLeft({uuid});
         }
@@ -3837,7 +3853,7 @@ class KdbxBloc {
       final revoked = await autofillMirror.clear();
       await quickUnlockStorage.updateQuickUnlockFile({});
       await _identities.synchronized(() => autofillIdentities.publish({}));
-      await onAutofillChanged?.call();
+      await onAutofillChanged?.call(everythingClosed: true);
       if (!revoked) {
         final manifest = await autofillMirror.readManifest();
         await _reportAutofillCopiesLeft({

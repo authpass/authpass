@@ -495,10 +495,10 @@ ARM (26200.10251):
 - Windows shows accounts in browsers from a list the provider fills with site,
   account name, credential id and user handle. This reveals which accounts exist
   to software running as the user. The settings explain that. Only vaults with
-  AutoFill turned on are in it. It stays while they are locked, and is cleared when
-  a vault is closed or AuthPass is turned off. After AuthPass was started again it
-  only knows the vaults which were opened since, and drops the others with the first
-  one. Making the list reads no private key.
+  AutoFill turned on are in it. A vault stays in it while it is locked, and goes
+  when it is closed or hidden. Turning AuthPass off clears the list. After AuthPass
+  was started again it only knows the vaults which were opened since, and drops the
+  others with the first one. Making the list reads no private key.
 - The class id in the package must never change.
 - `_tools/windows/passkeys/manifest.dart` declares the class in the package.
   The [check](../../authpass/_tools/windows/passkeys/README.md) of it runs on GitHub.
