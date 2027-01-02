@@ -7,6 +7,7 @@ import 'package:authpass/cloud_storage/google_drive/google_drive_chosen_provider
 import 'package:authpass/cloud_storage/oauth_client.dart';
 import 'package:authpass/cloud_storage/oauth_loopback.dart';
 import 'package:authpass/cloud_storage/oauth_sign_in_window.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/constants.dart';
 import 'package:authpass/utils/platform.dart';
@@ -29,16 +30,27 @@ final _logger = Logger('authpass.google_drive_browser_provider');
 ///
 /// Not for Android, see `GoogleDriveAndroidProvider`: Google no longer lets the
 /// browser return to an app there.
-class GoogleDriveBrowserProvider
-    extends GoogleDriveChosenProvider<OAuthClient> {
+class GoogleDriveBrowserProvider extends GoogleDriveChosenProvider {
   GoogleDriveBrowserProvider({
     required this.env,
     required super.helper,
+    super.id,
     @visibleForTesting bool? isIOS,
   }) : _isIOS = isIOS ?? AuthPassPlatform.isIOS;
 
   final Env env;
   final bool _isIOS;
+
+  @override
+  GoogleDriveBrowserProvider providerOfAccount(
+    String id, {
+    CloudStorageHelperBase? helper,
+  }) => GoogleDriveBrowserProvider(
+    env: env,
+    helper: helper ?? this.helper,
+    id: id,
+    isIOS: _isIOS,
+  );
 
   static const _scopes = [DriveApi.driveFileScope];
 
@@ -53,6 +65,10 @@ class GoogleDriveBrowserProvider
   static const _KEY_CLIENT_ID = 'clientId';
   @NonNls
   static const _KEY_REFRESH_TOKEN = 'refreshToken';
+  @NonNls
+  static const _KEY_ACCOUNT_ID = 'accountId';
+  @NonNls
+  static const _KEY_ACCOUNT = 'account';
 
   static const _loginTimeout = Duration(seconds: 30);
 
@@ -81,13 +97,14 @@ class GoogleDriveBrowserProvider
   bool get supportsEnteringCode => false;
 
   @override
-  Future<({OAuthClient client, List<String> files})?> signIn<
+  Future<({GoogleDriveClient client, List<String> files})?> askGoogle<
     TF extends UserAuthenticationPromptResult,
     UF extends UserAuthenticationPromptData<TF>
   >(
     PromptUserForCode<TF, UF> prompt, {
-    bool choose = false,
-    CloudStorageEntity? again,
+    required bool choose,
+    required CloudStorageEntity? again,
+    required StorageAccount? known,
   }) async {
     final clientId = _clientId;
     if (clientId == null) {
@@ -115,7 +132,9 @@ class GoogleDriveBrowserProvider
           // Otherwise there is no refresh token for somebody who signed in
           // before.
           'access_type': 'offline',
-          'prompt': 'consent',
+          // Otherwise Google takes the account the browser is signed in to.
+          'prompt': known == null ? 'select_account consent' : 'consent',
+          'login_hint': ?known?.name,
           if (choose) ...{'trigger_onepick': 'true'},
           if (again != null) ...{'file_ids': again.id},
         },
@@ -140,44 +159,43 @@ class GoogleDriveBrowserProvider
         onTimeout: () =>
             throw OAuthTokenException('The login server did not answer.'),
       );
-      await _store(credentials);
       return (client: _createClient(credentials), files: answer.files);
     } finally {
       await redirect.close();
     }
   }
 
-  OAuthClient _createClient(oauth2.Credentials credentials) =>
-      _GoogleDriveClient(
-        credentials,
-        identifier: _clientId,
-        secret: _clientSecret,
-        onAccessLost: forgetAccess,
-        onCredentialsRefreshed: (updated) {
-          if (updated.refreshToken != credentials.refreshToken) {
-            unawaited(_store(updated));
-          }
-        },
-      );
+  _GoogleDriveClient _createClient(
+    oauth2.Credentials credentials, {
+    StorageAccount? account,
+  }) {
+    late final _GoogleDriveClient client;
+    return client = _GoogleDriveClient(
+      credentials,
+      identifier: _clientId,
+      secret: _clientSecret,
+      account: account,
+      onAccessLost: () => forgetAccess(client),
+      onCredentialsRefreshed: (updated) {
+        if (updated.refreshToken != credentials.refreshToken) {
+          unawaited(_storeRenewed(client, updated));
+        }
+      },
+    );
+  }
 
-  /// Keeps only what is needed to sign in after a restart. The access token
-  /// lasts for an hour at most and can be large, which is a problem for the
-  /// Windows credential store.
-  Future<void> _store(oauth2.Credentials credentials) async {
-    final refreshToken = credentials.refreshToken;
-    if (refreshToken == null) {
-      _logger.warning('Google sent no refresh token.');
+  Future<void> _storeRenewed(
+    _GoogleDriveClient client,
+    oauth2.Credentials credentials,
+  ) async {
+    final signIn = client.storedWith(credentials);
+    // It must not bring back an account which somebody signed out of.
+    if (signIn == null || !identical(client, signInMarker)) {
       return;
     }
     try {
-      await storeCredentials(
-        json.encode(<String, String?>{
-          _KEY_CLIENT_ID: _clientId,
-          _KEY_REFRESH_TOKEN: refreshToken,
-        }),
-      );
+      await storeCredentials(signIn);
     } on Exception catch (e) {
-      // For example a locked keyring. The user can work until the next start.
       _logger.severe('Unable to store the sign-in (${e.runtimeType}).');
     }
   }
@@ -185,7 +203,7 @@ class GoogleDriveBrowserProvider
   /// Tokens only work with the client they were made for. Versions before
   /// 1.9.11 stored those of another client under the same [id].
   @override
-  OAuthClient clientWithStoredCredentials(String stored) {
+  GoogleDriveClient clientWithStoredCredentials(String stored) {
     final data = json.decode(stored) as Map<String, dynamic>;
     if (_clientId == null || data[_KEY_CLIENT_ID] != _clientId) {
       throw const FormatException('Tokens of another client.');
@@ -199,19 +217,48 @@ class GoogleDriveBrowserProvider
         // Gets an access token with the first request.
         expiration: DateTime.fromMillisecondsSinceEpoch(0),
       ),
+      account: switch (data) {
+        {
+          _KEY_ACCOUNT_ID: final String identity,
+          _KEY_ACCOUNT: final String name,
+        } =>
+          StorageAccount(identity: identity, name: name),
+        _ => null,
+      },
     );
   }
 }
 
 /// Notices when Google no longer accepts the tokens.
-class _GoogleDriveClient extends OAuthClient {
+class _GoogleDriveClient extends OAuthClient implements GoogleDriveClient {
   _GoogleDriveClient(
     super.credentials, {
     super.identifier,
     super.secret,
     super.onCredentialsRefreshed,
     required this.onAccessLost,
+    this.account,
   });
+
+  @override
+  StorageAccount? account;
+
+  @override
+  String? toStored() => storedWith(credentials);
+
+  /// Keeps only what is needed to sign in after a restart. The access token
+  /// lasts for an hour at most and can be large, which is a problem for the
+  /// Windows credential store.
+  String? storedWith(oauth2.Credentials credentials) =>
+      switch (credentials.refreshToken) {
+        null => null,
+        final refreshToken => json.encode(<String, String?>{
+          GoogleDriveBrowserProvider._KEY_CLIENT_ID: identifier,
+          GoogleDriveBrowserProvider._KEY_REFRESH_TOKEN: refreshToken,
+          GoogleDriveBrowserProvider._KEY_ACCOUNT_ID: ?account?.identity,
+          GoogleDriveBrowserProvider._KEY_ACCOUNT: ?account?.name,
+        }),
+      };
 
   @NonNls
   static const _ERROR_INVALID_GRANT = 'invalid_grant';

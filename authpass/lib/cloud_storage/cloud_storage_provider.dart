@@ -173,6 +173,7 @@ enum PromptType {
   oauthBrowser,
   urlUsernamePassword,
   authPassCloudAuth,
+  account,
 }
 
 abstract class UserAuthenticationPromptResult {}
@@ -234,6 +235,29 @@ class UrlUsernamePasswordPromptData
 
   @override
   PromptType get type => PromptType.urlUsernamePassword;
+}
+
+class AccountPromptResult extends UserAuthenticationPromptResult {
+  AccountPromptResult({required this.isSame});
+
+  /// Whether the sign-in is for the account which had to sign in.
+  final bool isSame;
+}
+
+/// Somebody signed in to an account which already has vaults or a name, but it
+/// isn't sure that it is the same one. Nothing is stored yet.
+class AccountPromptData
+    extends UserAuthenticationPromptData<AccountPromptResult> {
+  AccountPromptData(this.signedIn, {this.known});
+
+  @override
+  PromptType get type => PromptType.account;
+
+  /// Who signed in.
+  final SignedInAccount signedIn;
+
+  /// Who had to sign in. Null if nobody knows.
+  final StorageAccount? known;
 }
 
 class UserAuthenticationPrompt<

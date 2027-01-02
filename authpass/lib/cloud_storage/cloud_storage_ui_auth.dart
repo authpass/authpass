@@ -6,6 +6,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/cloud_storage_ui_account.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_adapt.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_authpass_cloud.dart';
 import 'package:authpass/cloud_storage/oauth_redirect.dart';
@@ -76,17 +77,21 @@ class CloudStorageAuthentication extends StatefulWidget {
       forceNoOpenUrl: forceNoOpenUrl,
     );
     if (signedIn == true && context.mounted) {
-      final storages = context.read<CloudStorageBloc?>();
-      if (provider is CloudStorageWithAccounts) {
-        // AuthPass may not have known before whose account it is.
-        unawaited(storages?.loadAccounts());
-      }
-      storages?.signInChanged();
+      _onSignedIn(context, provider);
     }
     if (!stored && context.mounted) {
       await showNotStored(context, provider);
     }
     return signedIn ?? false;
+  }
+
+  static void _onSignedIn(BuildContext context, CloudStorageProvider provider) {
+    final storages = context.read<CloudStorageBloc?>();
+    if (provider is CloudStorageWithAccounts) {
+      // AuthPass may not have known before whose account it is.
+      unawaited(storages?.loadAccounts());
+    }
+    storages?.signInChanged();
   }
 
   /// Lets somebody enter another address for the server of [provider], and its
@@ -164,14 +169,22 @@ class CloudStorageAuthentication extends StatefulWidget {
     BuildContext context,
     CloudStorageProvider provider, {
     CloudStorageEntity? again,
-  }) => _run<CloudStorageEntity?>(
-    context,
-    provider,
-    (prompt) => (provider as CloudStorageFileChooser).chooseFile(
-      prompt,
-      again: again,
-    ),
-  );
+  }) async {
+    final before = provider.signInMarker;
+    final file = await _run<CloudStorageEntity?>(
+      context,
+      provider,
+      (prompt) => (provider as CloudStorageFileChooser).chooseFile(
+        prompt,
+        again: again,
+      ),
+    );
+    // Also if somebody signed in without choosing a vault.
+    if (!identical(provider.signInMarker, before) && context.mounted) {
+      _onSignedIn(context, provider);
+    }
+    return file;
+  }
 
   /// Like [regainAccess], for a vault which is already open, so that another
   /// one is no replacement. Returns whether it makes sense to try again.
@@ -327,6 +340,16 @@ class CloudStorageAuthentication extends StatefulWidget {
             rootNavigator: true,
           ).push(AuthPassCloudAuthScreen.route());
           prompt.result(DummyUserAuthenticationPromptResult(result ?? false));
+        } else if (prompt
+            is UserAuthenticationPrompt<
+              AccountPromptResult,
+              AccountPromptData
+            >) {
+          prompt.result(
+            AccountPromptResult(
+              isSame: await isSameAccount(context, provider, prompt.data),
+            ),
+          );
         } else {
           throw StateError('Unsupported prompt: $prompt');
         }

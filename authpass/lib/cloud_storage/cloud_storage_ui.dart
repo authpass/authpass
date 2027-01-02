@@ -10,6 +10,7 @@ import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_authpass_cloud.dart';
 import 'package:authpass/cloud_storage/storage_account.dart';
+import 'package:authpass/cloud_storage/storage_in_use.dart';
 import 'package:authpass/cloud_storage/storage_place.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -133,17 +134,24 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
     super.dispose();
   }
 
-  Future<void> _onSignedIn() async {
+  /// Whether somebody is signed in to [_provider] now, and it is no longer only
+  /// for signing in.
+  Future<bool> _onSignedIn() async {
     final adding = widget.adding;
     if (adding == null || !_isAdding) {
       setState(() => _signInRefused = false);
-      return;
+      return true;
     }
     setState(() => _isStoring = true);
     try {
-      final (:provider, :isStored) = await adding.finish();
+      final files = StoredVault.filesIn(
+        _storages!,
+        appData: await _appData.load(),
+        opened: _vaults.openedFiles,
+      );
+      final (:provider, :isStored) = await adding.finish(files: files);
       if (!mounted) {
-        return;
+        return false;
       }
       _storages!.enteredAccount(provider.id);
       setState(() {
@@ -154,6 +162,7 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
       if (!isStored) {
         await CloudStorageAuthentication.showNotStored(context, provider);
       }
+      return mounted;
     } catch (e) {
       // Without the message, which could have a part of a record.
       _logger.severe('Unable to add an account (${e.runtimeType}).');
@@ -163,6 +172,15 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
         setState(() => _isStoring = false);
         await StoragePlace.showNotAdded(context, e);
       }
+      return false;
+    }
+  }
+
+  /// Somebody chose a vault and signed in at the same time. It must not open
+  /// with a provider which is only for signing in.
+  Future<void> _onFileChosen(CloudStorageEntity file) async {
+    if (await _onSignedIn()) {
+      _open(file);
     }
   }
 
@@ -262,7 +280,7 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
         title: Text(
           // On a phone, there is no place for more than the name of a server.
           switch (provider) {
-            CloudStorageWithAccounts(:final accountName?) => accountName,
+            CloudStorageWithAccounts(accountName: _?) => provider.inList.title,
             _ => loc.cloudStorageAppBarTitle(provider.displayName),
           },
         ),
@@ -350,7 +368,9 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
               child: CloudStorageAuthentication(
                 provider: provider,
                 onSuccess: _onSignedIn,
-                onFileChosen: config is CloudStorageOpenConfig ? _open : null,
+                onFileChosen: config is CloudStorageOpenConfig
+                    ? _onFileChosen
+                    : null,
               ),
             )
           : Center(

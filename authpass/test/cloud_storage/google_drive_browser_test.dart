@@ -9,6 +9,7 @@ import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/google_drive/google_drive_browser_provider.dart';
 import 'package:authpass/cloud_storage/oauth_redirect.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/path_util.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,6 +34,16 @@ class _MemoryHelper extends Fake implements CloudStorageHelperBase {
     }
     credentials[cloudStorageId] = data;
   }
+
+  @override
+  Future<StorageAccount?> loadAccount(String cloudStorageId) async => null;
+
+  @override
+  Future<void> saveSignIn(
+    String cloudStorageId,
+    String data, {
+    required StorageAccount account,
+  }) => saveCredentials(cloudStorageId, data);
 
   @override
   Future<void> deleteCredentials(String cloudStorageId) async {
@@ -86,6 +97,13 @@ void main() {
   late List<int> chosenStart;
   String? chosenSize;
 
+  /// Who is signed in.
+  late String account;
+
+  /// What AuthPass asked before it took a sign-in.
+  late List<AccountPromptData> asked;
+  late bool isSame;
+
   /// Instead of the usual answer of Google Drive.
   http.Response? Function(http.Request request)? driveResponse;
 
@@ -93,6 +111,9 @@ void main() {
     helper = _MemoryHelper();
     requests = [];
     driveResponse = null;
+    account = 'someone@example.com';
+    asked = [];
+    isSame = true;
     chosenStart = [0x03, 0xD9, 0xA2, 0x9A, 0x67, 0xFB, 0x4B, 0xB5];
     chosenSize = '1000';
     tokenResponse = (_) => _json({
@@ -119,7 +140,7 @@ void main() {
       }
       if (request.url.path == '/drive/v3/about') {
         return _json({
-          'user': {'emailAddress': 'someone@example.com'},
+          'user': {'permissionId': '1234', 'emailAddress': account},
         });
       }
       if (request.url.path == '/drive/v3/files/chosen') {
@@ -179,6 +200,10 @@ void main() {
         client.close();
       }
       prompt.result(OAuthBrowserResult(await code));
+    } else if (prompt
+        is UserAuthenticationPrompt<AccountPromptResult, AccountPromptData>) {
+      asked.add(prompt.data);
+      prompt.result(AccountPromptResult(isSame: isSame));
     } else {
       fail('Unexpected prompt');
     }
@@ -485,14 +510,15 @@ void main() {
     // Everything else needs an approval by Google.
     expect(asked['scope'], 'https://www.googleapis.com/auth/drive.file');
     expect(asked['access_type'], 'offline');
-    expect(asked['prompt'], 'consent');
+    expect(asked['prompt'], 'select_account consent');
+    expect(asked, isNot(contains('login_hint')));
     expect(asked, isNot(contains('trigger_onepick')));
     expect(asked['code_challenge_method'], 'S256');
     expect(asked['code_challenge'], isNotEmpty);
     expect(asked['redirect_uri'], startsWith('http://127.0.0.1:'));
     expect(asked['state'], hasLength(43));
 
-    final token = requests.single;
+    final token = requests.first;
     expect(token.url.toString(), 'https://oauth2.googleapis.com/token');
     expect(token.bodyFields['code'], 'test-code');
     expect(token.bodyFields['redirect_uri'], asked['redirect_uri']);
@@ -539,6 +565,102 @@ void main() {
     await signIn(provider);
     expect(provider.isAuthenticated, isTrue);
     expect((await withGoogle(provider.list)).results, hasLength(1));
+  });
+
+  test('asks for the same account again', () async {
+    final provider = create();
+    await signIn(provider);
+    expect(asked.single.known, isNull);
+    final page = await signIn(provider);
+    expect(page.queryParameters['login_hint'], 'someone@example.com');
+    expect(page.queryParameters['prompt'], 'consent');
+    // It is the same one, so there is nothing to ask.
+    expect(asked, hasLength(1));
+    expect(
+      (await provider.loadAccount())!.identity,
+      asked.single.signedIn.account.identity,
+    );
+  });
+
+  test('takes no sign-in of which nobody knows whose it is', () async {
+    final provider = create();
+    await signIn(provider);
+    final before = helper.credentials[_id];
+    for (final answer in [
+      () => http.Response('', 500),
+      () => throw const SocketException('No network'),
+      () => _json({
+        'user': {'emailAddress': account},
+      }),
+    ]) {
+      driveResponse = (request) =>
+          request.url.path == '/drive/v3/about' ? answer() : null;
+      await expectLater(signIn(provider), throwsA(isA<Exception>()));
+      expect(provider.isAuthenticated, isTrue);
+      expect(helper.credentials[_id], before);
+    }
+  });
+
+  group('the sign-in of an earlier version', () {
+    late GoogleDriveBrowserProvider provider;
+
+    setUp(() async {
+      helper.credentials[_id] = json.encode({
+        'clientId': 'test-client',
+        'refreshToken': 'refresh-1',
+      });
+      provider = create();
+      expect(await withGoogle(provider.loadSavedAuth), isTrue);
+    });
+
+    test('tells whose it is with the first request which works', () async {
+      expect(await provider.loadAccount(), isNull);
+      await withGoogle(() async {
+        await provider.list();
+        await pumpEventQueue();
+        await provider.list();
+        await pumpEventQueue();
+      });
+      expect((await provider.loadAccount())!.name, account);
+      expect(
+        requests.where((r) => r.url.path == '/drive/v3/about'),
+        hasLength(1),
+      );
+      // Also after a restart, and an older version can still read it.
+      expect((await create().loadAccount())!.name, account);
+      expect(json.decode(helper.credentials[_id]!), {
+        'clientId': 'test-client',
+        'refreshToken': 'refresh-1',
+        'accountId': '1234',
+        'account': account,
+      });
+    });
+
+    test('works without that', () async {
+      driveResponse = (request) =>
+          request.url.path == '/drive/v3/about' ? http.Response('', 500) : null;
+      final files = await withGoogle(() async {
+        final files = await provider.list();
+        await pumpEventQueue();
+        return files;
+      });
+      expect(files.results, hasLength(1));
+      expect(await provider.loadAccount(), isNull);
+      expect(provider.isAuthenticated, isTrue);
+    });
+
+    test('does not come back after signing out', () async {
+      driveResponse = (request) {
+        if (request.url.path == '/drive/v3/about') {
+          unawaited(provider.logout());
+        }
+        return null;
+      };
+      await withGoogle(provider.learnAccount);
+      await pumpEventQueue();
+      expect(provider.isAuthenticated, isFalse);
+      expect(helper.credentials, isEmpty);
+    });
   });
 
   test('cancelling another sign-in changes nothing', () async {
