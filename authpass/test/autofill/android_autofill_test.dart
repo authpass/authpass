@@ -308,6 +308,7 @@ void main() {
       when(bloc.canAddAutofillLink(file)).thenReturn(false);
       when(bloc.openedFilesChanged).thenAnswer((_) => files);
       when(bloc.openedFiles).thenAnswer((_) => files.value);
+      when(bloc.fileForKdbxFile(any)).thenReturn(opened);
       session = AndroidPopupSession(bloc)..localizations = AppLocalizationsEn();
     });
 
@@ -997,9 +998,9 @@ void main() {
         if (call.method == 'timeouts') {
           return {
             'idle': 300,
-            'reuse': 60,
+            'reuse': -1,
             'idleOptions': [0, 60, 300, 900, 1800, -1],
-            'reuseOptions': [0, 30, 60, 300],
+            'reuseOptions': [0, 30, 60, 300, -1],
           };
         }
         if (call.method == 'setTimeouts') {
@@ -1017,7 +1018,7 @@ void main() {
       await tester.pumpAndSettle();
       for (final (label, choice) in [
         ('5 minutes', 'Never'),
-        ('1 minute', 'Ask every time'),
+        ('Until AuthPass locks', 'Ask every time'),
       ]) {
         await tester.tap(find.text(label));
         await tester.pumpAndSettle();
@@ -1027,7 +1028,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(writes, [
-        {'idle': -1, 'reuse': 60},
+        {'idle': -1, 'reuse': -1},
         {'idle': -1, 'reuse': 0},
       ]);
       expect(find.text('Never'), findsOneWidget);
@@ -1050,7 +1051,7 @@ void main() {
       await menu(2);
       expect(await choose(1, 0), isNull);
       expect((await search(2, 1, 'other'))!['rows'], [
-        {'label': 'Other · s•••', 'saved': ''},
+        {'label': 'Other', 'user': 'synthetic', 'saved': ''},
       ]);
       expect(await share(2, 1, remember: true), isNotNull);
       expect(await remember(2), isFalse);
@@ -1059,11 +1060,16 @@ void main() {
       final other = file.body.rootGroup.entries.last;
       await menu(3, permission: permission());
       expect((await search(3, 1, 'other'))!['rows'], [
-        {'label': 'Other · s•••', 'saved': '', 'permit': permit(other)},
+        {
+          'label': 'Other',
+          'user': 'synthetic',
+          'saved': '',
+          'permit': permit(other),
+        },
       ]);
       await siteMenu(4);
       expect((await search(4, 1, 'other'))!['rows'], [
-        {'label': 'Other · s•••', 'saved': ''},
+        {'label': 'Other', 'user': 'synthetic', 'saved': ''},
       ]);
     });
 
@@ -1139,7 +1145,7 @@ void main() {
       await menu(3);
       expect(await find(3), {
         'rows': [
-          {'label': 'Renamed · s•••', 'saved': link},
+          {'label': 'Renamed', 'user': 'synthetic', 'saved': link},
         ],
       });
       expect(await share(3, 1, confirmed: false), isNull);
@@ -1215,10 +1221,15 @@ void main() {
       await tester.pump();
       await menu(1);
       expect((await search(1, 1, 'existing'))!['rows'], [
-        {'label': 'Existing · s•••', 'saved': link},
+        {'label': 'Existing', 'user': 'synthetic', 'saved': link},
       ]);
       expect((await search(1, 2, 'solo'))!['rows'], [
-        {'label': 'Solo · s•••', 'saved': '', 'canRemember': true},
+        {
+          'label': 'Solo',
+          'user': 'synthetic',
+          'saved': '',
+          'canRemember': true,
+        },
       ]);
       expect(await share(1, 2), isNotNull);
       expect(await remember(1), isFalse);
@@ -1267,7 +1278,11 @@ void main() {
       expect((await search(1, 2, 'dummy'))!['rows'], isEmpty);
       final result = await search(1, 3, ' SYNTHE ');
       expect(result!['rows'], [
-        {'label': 'Private · s•••', 'saved': 'https://other.example'},
+        {
+          'label': 'Private',
+          'user': 'synthetic',
+          'saved': 'https://other.example',
+        },
       ]);
       expect(await choose(1, 0), isNull);
       expect(await share(1, 3, confirmed: false), isNull);
@@ -1293,7 +1308,11 @@ void main() {
       await menu(1);
       final result = await search(1, 1, 'priv');
       expect(result!['rows'], [
-        {'label': 'Private · s•••', 'saved': 'https://public.example'},
+        {
+          'label': 'Private',
+          'user': 'synthetic',
+          'saved': 'https://public.example',
+        },
       ]);
     });
 
@@ -1352,7 +1371,8 @@ void main() {
       final result = await search(1, 1, 'other');
       expect(result!['rows'], [
         {
-          'label': 'Other · s•••',
+          'label': 'Other',
+          'user': 'synthetic',
           'saved': 'androidapp://app.fixture.other',
           'canRemember': true,
         },
@@ -1385,7 +1405,8 @@ void main() {
       final rows = (await search(1, 1, 'shop'))!['rows']! as List;
       expect(rows, [
         {
-          'label': 'Shop · s•••',
+          'label': 'Shop',
+          'user': 'synthetic',
           'saved': 'https://$page',
           'canRemember': true,
         },
@@ -1485,7 +1506,7 @@ void main() {
       await tester.pump();
       await siteMenu(8);
       expect((await search(8, 1, 'hidden'))!['rows'], [
-        {'label': 'Hidden · s•••', 'saved': ''},
+        {'label': 'Hidden', 'user': 'synthetic', 'saved': ''},
       ]);
       expect(hidden.autofillUrls, hasLength(1));
     });
@@ -1516,7 +1537,8 @@ void main() {
       await siteMenu(1);
       expect((await search(1, 1, 'exact'))!['rows'], [
         {
-          'label': 'Exact · s•••',
+          'label': 'Exact',
+          'user': 'synthetic',
           'saved': 'https://login.example.com',
           'verified': true,
           'addresses': ['https://login.example.com'],
@@ -1587,7 +1609,12 @@ void main() {
 
       await menu(2, permission: allowed);
       expect((await search(2, 1, 'allowed'))!['rows'], [
-        {'label': 'Allowed · s•••', 'saved': '', 'permit': permit(entry)},
+        {
+          'label': 'Allowed',
+          'user': 'synthetic',
+          'saved': '',
+          'permit': permit(entry),
+        },
       ]);
       expect(await share(2, 1, confirmed: false), isNotNull);
       await menu(3, permission: allowed);
@@ -1635,10 +1662,10 @@ void main() {
       await tester.pump();
       await menu(2, username: false, code: true);
       expect((await search(2, 1, 'o'))!['rows'], [
-        {'label': 'Token', 'saved': link},
         {'label': 'Other', 'saved': ''},
+        {'label': 'Token', 'saved': link},
       ]);
-      expect(await share(2, 1, index: 1), currentCode(other, start));
+      expect(await share(2, 1), currentCode(other, start));
 
       // The same login has nothing for a password.
       final login = await menu(3, username: false) as Map<Object?, Object?>;
@@ -1733,7 +1760,7 @@ void main() {
         expect(matches['permits'], [null, permit(linked)]);
         final result = await search(index, 1, 'damaged $index');
         expect(result!['rows'], [
-          {'label': 'Damaged $index · s•••', 'saved': link},
+          {'label': 'Damaged $index', 'user': 'synthetic', 'saved': link},
         ]);
         expect(await share(index, 1, confirmed: false), isNull);
         expect(await share(index, 1), isNotNull);
@@ -1762,7 +1789,7 @@ void main() {
       expect(matches['labels'], isEmpty);
       expect(matches['permits'], isEmpty);
       expect((await search(1, 1, 'allowed'))!['rows'], [
-        {'label': 'Allowed · s•••', 'saved': ''},
+        {'label': 'Allowed', 'user': 'synthetic', 'saved': ''},
       ]);
       expect(await share(1, 1, confirmed: false), isNull);
     });
@@ -1839,7 +1866,7 @@ void main() {
       await menu(2);
       final results = await search(2, 1, 'gamma');
       expect(results!['rows'], [
-        {'label': 'Gamma · s•••', 'saved': link},
+        {'label': 'Gamma', 'user': 'synthetic', 'saved': link},
       ]);
       add('Alpha', link);
       await tester.pump();
@@ -1847,6 +1874,73 @@ void main() {
       expect((await menu(3) as Map<Object?, Object?>)['labels'], [
         'Alpha · s••• (1)',
         'Beta · s•••',
+      ]);
+    });
+
+    // AutoFill rule: names-in-suggestions
+    test('suggestions never leave out a login because of its title', () async {
+      for (final (index, (title, suggested)) in [
+        ('shop.com\nmia@one.example\nmia.shop@two.example', 'shop.com'),
+        ('\n shop@one.example', 's•••'),
+        ('Mail of mia@one.example', 'Mail of m•••'),
+        ('https://shop.example/login', 'shop.example login'),
+        ('Mia @ work', 'Mia work'),
+        ('\u202eShop', 'Shop'),
+        ('long ' * 12, '${'long ' * 9}lo…'),
+        ('', '(no title)'),
+      ].indexed) {
+        final entry = add(title, link);
+        await pumpEventQueue();
+        final matches = await menu(index) as Map<Object?, Object?>;
+        expect(matches['labels'], ['$suggested · s•••']);
+        expect('$matches', isNot(contains('one.example')));
+        expect(await choose(index, 0), isNotNull);
+        file.deletePermanently(entry);
+      }
+    });
+
+    // AutoFill rule: names-in-suggestions
+    test('the search shows whole names and looks like AuthPass', () async {
+      add('apple.com\nmia.apple@one.example', 'https://apple.example')
+        ..setString(KdbxKeyCommon.USER_NAME, PlainValue('mia@one.example'))
+        ..setString(KdbxKey('Notes'), PlainValue('Café account'));
+      add('Other', link);
+      await pumpEventQueue();
+      await menu(1);
+      const row = {
+        'label': 'apple.com\nmia.apple@one.example',
+        'user': 'mia@one.example',
+        'saved': 'https://apple.example',
+      };
+      for (final (index, query) in [
+        'apple@',
+        'mia@ apple.com',
+        'cafe',
+        'https://apple.example',
+      ].indexed) {
+        expect((await search(1, index + 1, query))!['rows'], [row]);
+      }
+      // The setting of the app counts here, too.
+      session.searchFields = 'Title';
+      expect((await search(1, 5, 'cafe'))!['rows'], isEmpty);
+      // What the question shows after a tap on a suggestion.
+      expect(await invoke('names', {'id': 1, 'index': 0}), {
+        'label': 'Other',
+        'user': 'synthetic',
+      });
+      expect(await invoke('names', {'id': 2, 'index': 0}), isNull);
+      expect(await invoke('names', {'id': 1, 'index': 1}), isNull);
+    });
+
+    // AutoFill rule: protected-names
+    test('a protected name is never shown', () async {
+      add('Secret', 'https://shop.example')
+        ..setString(KdbxKeyCommon.TITLE, ProtectedValue.fromString('Secret'))
+        ..setString(KdbxKeyCommon.USER_NAME, ProtectedValue.fromString('mia'));
+      await pumpEventQueue();
+      await menu(1);
+      expect((await search(1, 1, 'secret'))!['rows'], [
+        {'label': 'shop.example', 'saved': 'https://shop.example'},
       ]);
     });
 
@@ -1873,8 +1967,8 @@ void main() {
         await open();
         final rows = (await search(id, 1, query))!['rows']! as List<Object?>;
         return [
-          for (final row in rows) ...[
-            (row! as Map<Object?, Object?>)['label'],
+          for (final row in rows.cast<Map<Object?, Object?>>()) ...[
+            '${row['label']} · ${row['user']}',
           ],
         ];
       }
@@ -1893,22 +1987,18 @@ void main() {
       ]) {
         test('${names.join(', ')} can be told apart', () async {
           names.forEach(login);
-          final texts = expected.map((text) => 'Shop · $text');
-          expect(await labels(), texts);
-          expect(await found('shop'), texts);
+          expect(await labels(), expected.map((text) => 'Shop · $text'));
+          // The window of AuthPass shows all of it.
+          expect(
+            await found('shop'),
+            unorderedEquals(names.map((name) => 'Shop · $name')),
+          );
         });
       }
 
       test('only those that need it get a number', () async {
         ['anna', 'alex', 'andy', 'berta'].forEach(login);
-        final texts = [
-          'Shop · an••• (1)',
-          'Shop · al•••',
-          'Shop · an••• (2)',
-          'Shop · b•••',
-        ];
-        expect(await labels(), texts.take(2));
-        expect(await found('shop'), texts);
+        expect(await labels(), ['Shop · an••• (1)', 'Shop · al•••']);
       });
 
       test('get a number without a username to show', () async {
@@ -1921,13 +2011,13 @@ void main() {
         login('an', title: 'Shop (1)');
         login('an');
         login('bo');
-        expect(await found('shop'), ['Shop (1)', 'Shop (2)', 'Shop (3)']);
+        expect(await labels(), ['Shop (1)', 'Shop (2)']);
       });
 
-      test('need nothing if they show different addresses', () async {
+      test('get no number in the search if the address differs', () async {
         login('anna');
-        login('alex', url: 'https://other.example');
-        expect(await found('shop'), ['Shop · a•••', 'Shop · a•••']);
+        login('anna', url: 'https://other.example');
+        expect(await found('shop'), ['Shop · anna', 'Shop · anna']);
       });
 
       test('fill the login which was chosen', () async {
@@ -1940,8 +2030,9 @@ void main() {
             'password': 'of $name',
           });
           await open();
-          await search(id, 1, 'shop');
-          expect(await share(id, 1, index: index), {
+          final rows = (await search(id, 1, 'shop'))!['rows']! as List;
+          final row = rows.indexWhere((row) => (row as Map)['user'] == name);
+          expect(await share(id, 1, index: row), {
             'username': name,
             'password': 'of $name',
           });
@@ -1981,19 +2072,21 @@ void main() {
       files.add(OpenedKdbxFiles({excluded.fileSource: excluded}));
       expect(await menu(5), isNull);
       files.add(open);
-      add('Solo', link);
+      final second = add('Solo', link);
       await tester.pump();
       const labels = ['Solo · s••• (1)', 'Solo · s••• (2)'];
       expect((await menu(6) as Map<Object?, Object?>)['labels'], labels);
       final results = await search(6, 1, 'solo');
       expect(results!['rows'], [
-        for (final label in labels) ...[
-          {'label': label, 'saved': link},
+        for (final number in [1, 2]) ...[
+          {'label': 'Solo ($number)', 'user': 'synthetic', 'saved': link},
         ],
       ]);
       expect(results['refine'], isFalse);
-      // An edit still invalidates the row.
-      entry.setString(KdbxKeyCommon.TITLE, PlainValue('Renamed'));
+      // An edit still invalidates the row. Either login can be the first one.
+      for (final login in [entry, second]) {
+        login.setString(KdbxKeyCommon.TITLE, PlainValue('Renamed'));
+      }
       expect(await share(6, 1), isNull);
     });
 

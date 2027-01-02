@@ -151,6 +151,21 @@ there is no username.
 | Windows | Follows it, in `WindowsPasskeys.nameOf`. |
 | Chrome, Edge, Brave, Firefox | The desktop chooser excludes logins with a protected username. **Gap for Chromium passkeys:** `PasskeyMatch` shows a protected title or username of a passkey. Firefox has no extension passkey flow. |
 
+## names-in-suggestions
+
+**Never leave out a login because of its title. Where AuthPass writes the
+suggestions itself, they never show a whole username or email address.** The
+system, the keyboard and whoever looks at the screen see suggestions before
+anybody chose one. The windows of AuthPass show whole names, because people have to tell their
+logins apart there.
+
+| Platform | State |
+| --- | --- |
+| Android | Follows it. A suggestion has the first line of the title and the start of the username, see `suggestedTitle` and `_label`. The search looks in the same places as the one of the app (`EntrySearch`), and it and the question show whole names (`_fullNames`). It only finds logins which have everything the form needs. |
+| iPhone, Mac | The system shows the suggestions and expects the whole username, see `AutofillIdentities`. No title leaves out a login. |
+| Windows | Only passkeys, not compared with this rule yet. |
+| Chrome, Edge, Brave, Firefox | The logins are in a window of AuthPass. Not compared with this rule yet. |
+
 ## passkey-vault
 
 **Don't choose the vault for a new passkey silently if several are open for

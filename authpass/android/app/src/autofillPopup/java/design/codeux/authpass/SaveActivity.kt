@@ -10,7 +10,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.Window
-import android.view.WindowManager
 import android.window.OnBackInvokedDispatcher
 
 private const val SCHEME = "authpass-save"
@@ -89,7 +88,7 @@ class SaveActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestWindowFeature(Window.FEATURE_NO_TITLE)
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        window.protectScreen()
         if (Build.VERSION.SDK_INT < 31) return finishAndRemoveTask()
         window.holdSavePanel()
         // A tap next to the window must not lose the login.

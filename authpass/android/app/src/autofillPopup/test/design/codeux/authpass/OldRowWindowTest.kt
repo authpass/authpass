@@ -2,11 +2,13 @@ package design.codeux.authpass
 
 import android.app.Activity
 import android.app.assist.AssistStructure
+import android.content.Intent
 import android.os.SystemClock
 import android.view.autofill.AutofillManager
 import java.lang.ref.WeakReference
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -71,6 +73,18 @@ class OldRowWindowTest : PopupWindow() {
         assertNull(app.menu)
         idle(2)
         assertVaultStaysOpen(activity)
+    }
+
+    @Test
+    fun keepsTheVaultWithoutALimitUntilTheScreenTurnsOff() {
+        app.getSharedPreferences("vault_timeouts", 0).edit().putInt("idle", -1).apply()
+        app.onCreate()
+        assertTrue(app.retain(engine, app.finishUnlock(engine)))
+        idle(24 * 60 * 60)
+        assertNotNull(app.passkeyChannel())
+        app.sendBroadcast(Intent(Intent.ACTION_SCREEN_OFF))
+        idle(1)
+        assertNull(app.passkeyChannel())
     }
 
     @Test
