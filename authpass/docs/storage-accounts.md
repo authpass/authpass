@@ -41,7 +41,7 @@ AuthPass can be closed between two writes, and each of them can fail:
 - **Removing** goes the other way: the id goes into the second list, then it leaves the first one, then the records are deleted, and at last it leaves the second list, too.
 - **A full list** is noticed before the sign-in, not after it.
 - **A new token which arrives late** must not bring back an account. Each request remembers with which sign-in it started (`signInMarker`). After signing out or in again, its token is thrown away.
-- **Writing waits** for the write before it. The shared record belongs to several storages, so all of them wait for each other there. AutoFill on Android has its own objects, so it can't wait. It must never write a renewed sign-in, only use the new token until it is done. OneDrive gives out a new refresh token each time, but the earlier one [still works](https://learn.microsoft.com/en-us/entra/identity-platform/refresh-tokens).
+- **Writing waits** for the write before it. The shared record belongs to several storages, so all of them wait for each other there. AutoFill on Android has its own objects, so it can't wait. It only stores a renewed sign-in if the one it started with is still stored. Otherwise, the app signed in again or out, and AutoFill uses the new token until it is done. It can't just never store one: OneDrive gives out a new refresh token each time, and while the earlier one [still works](https://learn.microsoft.com/en-us/entra/identity-platform/refresh-tokens), each only lasts for 90 days. Whoever only uses AutoFill would have to sign in again. Both writing in the same moment stays possible, as before.
 
 These records are in the encrypted storage of the system. On the web there is none, but there is also no WebDAV.
 
@@ -69,7 +69,7 @@ Also built: a report for the forum, which everybody can read, no longer has the 
 
 AuthPass now waits until a new sign-in is stored. If that fails, it says so, and the sign-in works until AuthPass is closed. WebDAV still refuses such a sign-in, and Google Drive only logs it. A renewed token which can't be stored is only logged, as the one before still works, and the next renewal tries again. A token which arrives after signing out is thrown away.
 
-As the access token is no longer stored, AutoFill on Android renews it each time. It doesn't store the new token, see above. Microsoft documents that the refresh token from before still works then. Still needs a test by hand with real accounts.
+As the access token is no longer stored, AutoFill on Android renews it each time. It doesn't undo what the app stored in the meantime, see above. Still needs a test by hand with real accounts.
 
 ### 2. Several WebDAV servers
 
