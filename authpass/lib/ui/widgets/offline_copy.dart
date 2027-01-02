@@ -212,14 +212,16 @@ class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
     for (final reason in [
       OfflineReason.noAccess,
       OfflineReason.otherAccount,
+      OfflineReason.moved,
       OfflineReason.serverTrouble,
     ]) {
       final first = copies.firstWhereOrNull(
         (copy) => copy.value.reason == reason,
       );
       if (first != null) {
-        if (reason == OfflineReason.otherAccount) {
-          // Each can belong to somebody else.
+        if (reason == OfflineReason.otherAccount ||
+            reason == OfflineReason.moved) {
+          // Each can belong to somebody else, or be somewhere else.
           return (reason, [first]);
         }
         return (
@@ -326,6 +328,11 @@ class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
         loc.offlineOtherAccount(storage),
         loc.offlineOtherAccountSaving,
         loc.offlineOtherAccountButton,
+      ),
+      OfflineReason.moved => (
+        loc.offlineMoved(storage),
+        loc.offlineMovedSaving,
+        loc.offlineRetry,
       ),
       OfflineReason.noAccess when chooses => (
         loc.offlineNotLoaded,

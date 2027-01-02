@@ -733,6 +733,9 @@ class _ManageFileState extends State<ManageFile> with FutureTaskStateMixin {
         if (await CloudOtherAccountScreen.signIn(context, source) && mounted) {
           await loadOfflineCopies(context, regained: source.provider);
         }
+      case OfflineReason.moved:
+        // The notice says it if the vault isn't there.
+        await loadOfflineCopies(context, regained: source.provider);
       case OfflineReason.notLoaded:
         throw StateError('$problem comes from no error.');
     }

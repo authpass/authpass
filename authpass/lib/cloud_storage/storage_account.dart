@@ -1,8 +1,55 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/utils/constants.dart';
+import 'package:flutter/foundation.dart';
 import 'package:string_literal_finder_annotations/string_literal_finder_annotations.dart';
+
+/// A server got another address. The vaults on it each have to find out whether
+/// they are there now, and remember the [id] of the last move after which they
+/// did, see [CloudStorageEntity.move].
+@immutable
+class StorageMove {
+  const StorageMove({required this.id, required this.from});
+
+  /// Throws a [FormatException] without any of the content.
+  factory StorageMove.fromJson(Object? json) {
+    if (json case {
+      _idKey: final String id,
+      _fromKey: final String from,
+    }) {
+      return StorageMove(id: id, from: from);
+    }
+    throw const FormatException('Malformed move.'); // NON-NLS
+  }
+
+  @NonNls
+  static const _idKey = 'id';
+  @NonNls
+  static const _fromKey = 'from';
+
+  /// Something random. So nobody takes the moves of an account for those which
+  /// it had before its record was lost.
+  final String id;
+
+  /// The address before this move, which is personal data, too.
+  final String from;
+
+  Map<String, String> toJson() => {_idKey: id, _fromKey: from};
+
+  @override
+  bool operator ==(Object other) =>
+      other is StorageMove && other.id == id && other.from == from;
+
+  @override
+  int get hashCode => Object.hash(id, from);
+
+  /// Without any of the content, as it could end up in a log.
+  @NonNls
+  @override
+  String toString() => 'StorageMove';
+}
 
 /// Who an account of a storage belongs to. AuthPass keeps this after signing
 /// out, so that it still knows which account a vault needs.
@@ -15,6 +62,7 @@ class StorageAccount {
     required this.name,
     this.user,
     this.address,
+    this.moves = const [],
   });
 
   /// Throws a [FormatException] without any of the content.
@@ -41,6 +89,12 @@ class StorageAccount {
           final String address => address,
           _ => null,
         },
+        moves: switch (data[_movesKey]) {
+          final List<dynamic> moves => [
+            ...moves.map(StorageMove.fromJson),
+          ],
+          _ => const [],
+        },
       );
     }
     throw const FormatException('Malformed account.'); // NON-NLS
@@ -54,6 +108,8 @@ class StorageAccount {
   static const _userKey = 'user';
   @NonNls
   static const _addressKey = 'address';
+  @NonNls
+  static const _movesKey = 'moves';
 
   /// The same only for the same account of a storage.
   final String identity;
@@ -66,6 +122,19 @@ class StorageAccount {
 
   /// The address of the server.
   final String? address;
+
+  /// The earlier addresses of the server, the last one at the end.
+  final List<StorageMove> moves;
+
+  /// The moves after this account got another address. Only keeps the last ones,
+  /// as Windows has little space for a record. Whoever didn't open a vault for
+  /// so long has to open it from its new place.
+  List<StorageMove> movesWith(StorageMove next) => [
+    ...moves.skip(max(0, moves.length + 1 - _maxMoves)),
+    next,
+  ];
+
+  static const _maxMoves = 5;
 
   /// The [name], with what tells this account apart from the [others] of the
   /// storage if they have the same one.
@@ -106,6 +175,9 @@ class StorageAccount {
     _nameKey: name,
     _userKey: ?user,
     _addressKey: ?address,
+    if (moves.isNotEmpty) ...{
+      _movesKey: moves,
+    },
   });
 
   @override
@@ -114,10 +186,12 @@ class StorageAccount {
       other.identity == identity &&
       other.name == name &&
       other.user == user &&
-      other.address == address;
+      other.address == address &&
+      listEquals(other.moves, moves);
 
   @override
-  int get hashCode => Object.hash(identity, name, user, address);
+  int get hashCode =>
+      Object.hash(identity, name, user, address, Object.hashAll(moves));
 
   /// Without any of the content, as it could end up in a log.
   @NonNls
@@ -145,8 +219,34 @@ abstract interface class CloudStorageWithAccounts {
   Future<StorageAccount?> loadAccount();
 
   /// Uses a sign-in which another provider got for the same account, in the form
-  /// in which it is stored.
-  void useSignIn(String stored);
+  /// in which it is stored. Returns the form to store for this one, which keeps
+  /// the [StorageAccount.moves] of [known].
+  String useSignIn(String stored, {StorageAccount? known});
+}
+
+/// A storage on a server, whose address can change.
+abstract interface class CloudStorageOnServer
+    implements CloudStorageWithAccounts {
+  /// Lets somebody sign in at another address of the same server. The vaults
+  /// stay with this account. Use `CloudStorageBloc.changeAddress`.
+  ///
+  /// [check] gets the account with its new address before anything is stored, and
+  /// can throw. Returns false if nothing changed.
+  Future<bool> changeAddress(
+    PromptUserForCode<UrlUsernamePasswordResult, UrlUsernamePasswordPromptData>
+    prompt, {
+    required void Function(StorageAccount account) check,
+  });
+
+  /// Where the file should be after its server got another address. Before
+  /// somebody looked there, everything else throws a [FileMovedException].
+  ///
+  /// Returns null if the server didn't move since. Also if nobody is signed in:
+  /// then that has to come first. Throws a [FileMovedException] if nobody can
+  /// know the new place.
+  Future<Map<String, String?>?> findMovedFile(
+    Map<String, String?> fileInfo,
+  );
 }
 
 extension StorageAccountName on CloudStorageProvider {

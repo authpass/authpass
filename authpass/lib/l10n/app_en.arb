@@ -2965,6 +2965,57 @@
   "@storageTooManyAccounts": {
     "description": "Below storageNotAddedTitle. An account goes away once somebody signed out and the list of recent vaults has no vault of it."
   },
+  "storageChangeAddress": "Change address",
+  "@storageChangeAddress": {
+    "description": "In the menu of the list of files on a WebDAV server, and the title of the window which it opens. For a server which moved to another address."
+  },
+  "storageChangeAddressText": "For a server which has moved. Your vaults stay in the list, and AuthPass looks for each of them in the same folder at the new address.",
+  "@storageChangeAddressText": {
+    "description": "At the top of the window with the title storageChangeAddress. Below are fields for the new address and the password."
+  },
+  "storageAddressTaken": "You have already added {server}. Open your vaults from there.",
+  "@storageAddressTaken": {
+    "description": "After somebody entered the new address of a server with storageChangeAddress, but it is the one of another server in the list.",
+    "placeholders": {
+      "server": {
+        "type": "String",
+        "description": "Name of the other server.",
+        "example": "cloud.example.com"
+      }
+    }
+  },
+  "storageMovedNoCopy": "AuthPass only knows where “{name}” was at an earlier address of {server}. To keep using it, open it from the list of files there.",
+  "@storageMovedNoCopy": {
+    "description": "Somebody wants to open a vault from the list of recent vaults. Its server has another address since, see storageChangeAddress, and there is no copy on this device to compare with.",
+    "placeholders": {
+      "server": {
+        "type": "String",
+        "description": "Name of the server.",
+        "example": "cloud.example.com"
+      },
+      "name": {
+        "type": "String",
+        "description": "Name of the vault.",
+        "example": "Personal"
+      }
+    }
+  },
+  "storageMovedNotSaved": "AuthPass didn’t find this vault at the current address of {server}. Nothing was overwritten. To keep your changes, save them to another file with “{saveAs}”.",
+  "@storageMovedNotSaved": {
+    "description": "A vault can't be saved, because its server has another address, see storageChangeAddress, and the vault is missing there or another one has its place.",
+    "placeholders": {
+      "server": {
+        "type": "String",
+        "description": "Name of the server.",
+        "example": "cloud.example.com"
+      },
+      "saveAs": {
+        "type": "String",
+        "description": "Label of the button, see saveAs.",
+        "example": "Save In..."
+      }
+    }
+  },
   "mergeSuccessDialogTitle": "Successfully merged vault",
   "@mergeSuccessDialogTitle": {
     "description": ""
@@ -5444,6 +5495,21 @@
   "offlineOtherAccountButton": "What to do",
   "@offlineOtherAccountButton": {
     "description": "Button of the notice with offlineOtherAccount. It opens a page which explains it."
+  },
+  "offlineMoved": "AuthPass didn’t find this vault at the current address of {storage}, at least not with the same master password.",
+  "@offlineMoved": {
+    "description": "Above the list of logins instead of offlineNotLoaded, after somebody changed the address of a server with storageChangeAddress. The vault is missing there, or another one has its place. offlineCopyToday or similar follows in the same paragraph.",
+    "placeholders": {
+      "storage": {
+        "type": "String",
+        "description": "Name of the server.",
+        "example": "cloud.example.com"
+      }
+    }
+  },
+  "offlineMovedSaving": "To save changes, open the vault from the list of files there.",
+  "@offlineMovedSaving": {
+    "description": "Last sentence of the paragraph which starts with offlineMoved. The button below it is offlineRetry."
   },
   "offlineSignedOut": "You are not signed in to {storage}.",
   "@offlineSignedOut": {
