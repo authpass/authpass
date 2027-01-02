@@ -8,6 +8,7 @@ import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/utils/path_util.dart';
 import 'package:file/file.dart';
 import 'package:file/memory.dart';
@@ -292,6 +293,47 @@ class ChoosingStorage extends OfflineStorage
   }) async {
     missing.remove(again!.id);
     return again;
+  }
+}
+
+/// Like WebDAV, where the server can get another address.
+class MovingStorage extends OfflineStorage implements CloudStorageOnServer {
+  @override
+  String? accountName;
+
+  /// The id of every vault at the new address, once there is one.
+  String? movedTo;
+
+  void _checkPlace(Map<String, String?> fileInfo) {
+    if (movedTo != null && fileInfo['move'] == null) {
+      throw FileMovedException();
+    }
+  }
+
+  @override
+  Future<Map<String, String?>?> findMovedFile(
+    Map<String, String?> fileInfo,
+  ) async => movedTo == null || fileInfo['move'] != null
+      ? null
+      : {'id': movedTo, 'move': 'synthetic'};
+
+  @override
+  Future<FileContent> loadFile(Map<String, String?> fileInfo) async {
+    _checkPlace(fileInfo);
+    if (!files.containsKey(fileInfo['id'])) {
+      throw LoadFileNotFoundException('synthetic');
+    }
+    return super.loadFile(fileInfo);
+  }
+
+  @override
+  Future<Map<String, dynamic>> saveFile(
+    Map<String, String?> fileInfo,
+    Uint8List bytes,
+    Map<String, dynamic>? previousMetadata,
+  ) async {
+    _checkPlace(fileInfo);
+    return super.saveFile(fileInfo, bytes, previousMetadata);
   }
 }
 

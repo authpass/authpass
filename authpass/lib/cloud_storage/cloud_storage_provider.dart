@@ -74,6 +74,12 @@ class FileNotInAccountException extends LoadFileException {
     : super('The account does not have the file.'); // NON-NLS
 }
 
+/// The server of the file has another address, and nobody looked yet whether the
+/// file is there. Must not have any address in its message.
+class FileMovedException extends LoadFileException {
+  FileMovedException() : super('The server has another address.'); // NON-NLS
+}
+
 /// Where a file is which the account doesn't have. The addresses are personal
 /// data, and must never be logged.
 class FileAccount {
@@ -124,6 +130,10 @@ abstract class CloudStorageEntity
   String? get name;
   String? get path;
 
+  /// The [StorageMove.id] of the last move of its server after which the file was
+  /// seen here. Null if the server never moved before.
+  String? get move;
+
   String get pathOrBaseName => path ?? name ?? id;
 
   static CloudStorageEntity fromSimpleFileInfo(Map<String, String?> fileInfo) {
@@ -133,7 +143,8 @@ abstract class CloudStorageEntity
           ..id = fileInfo['id']
           ..type = CloudStorageEntityType.file
           ..name = fileInfo['name']
-          ..path = fileInfo['path'],
+          ..path = fileInfo['path']
+          ..move = fileInfo['move'],
       ),
     );
   }
@@ -142,6 +153,8 @@ abstract class CloudStorageEntity
     'id': id,
     'name': name,
     'path': path,
+    // Not for other storages, as older versions compare all of this.
+    'move': ?move,
   });
 }
 
@@ -212,11 +225,14 @@ class OAuthBrowserPromptData
 /// Right now this is a pretty WebDAV specific prompt. But anyway.
 class UrlUsernamePasswordPromptData
     extends UserAuthenticationPromptData<UrlUsernamePasswordResult> {
-  UrlUsernamePasswordPromptData({this.account});
+  UrlUsernamePasswordPromptData({this.account, this.changesAddress = false});
 
   /// Set if somebody signs in again. Only the password is asked for then, as the
   /// vaults of this account must not lead to another one.
   final StorageAccount? account;
+
+  /// Whether to ask for another address of the [account] as well.
+  final bool changesAddress;
 
   @override
   PromptType get type => PromptType.urlUsernamePassword;
@@ -494,8 +510,10 @@ abstract class CloudStorageProviderClientBase<CLIENT>
   void useClient(CLIENT client) => _client = client;
 
   /// See [CloudStorageWithAccounts.useSignIn].
-  void useSignIn(String stored) =>
-      useClient(clientWithStoredCredentials(stored));
+  String useSignIn(String stored, {StorageAccount? known}) {
+    useClient(clientWithStoredCredentials(stored));
+    return stored;
+  }
 
   @protected
   Future<String?> oAuthTokenPrompt(PromptUserForCode prompt, String uri) async {

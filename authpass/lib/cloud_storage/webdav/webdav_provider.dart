@@ -11,6 +11,7 @@ import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/cloud_storage/webdav/webdav_models.dart';
 import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/format_utils.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:http/http.dart';
 import 'package:http_auth/http_auth.dart';
 import 'package:logging/logging.dart';
@@ -28,7 +29,7 @@ class WebDavClient extends NegotiateAuthClient {
 }
 
 class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
-    implements CloudStorageWithAccounts {
+    implements CloudStorageOnServer {
   WebDavProvider({required super.helper, this.id = _type});
 
   @NonNls
@@ -107,11 +108,19 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
       baseUrl: result.url,
       username: result.username,
       password: result.password,
-    );
+    ).withMoves(known?.moves);
     if (known != null && credentials.account?.identity != known.identity) {
       // The vaults of this account would look for their files there.
       throw StateError('This is another account.');
     }
+    return await _signIn(credentials, signOuts);
+  }
+
+  /// Returns null if somebody signed out since [signOuts].
+  Future<WebDavClient?> _signIn(
+    UserNamePasswordCredentials credentials,
+    int signOuts,
+  ) async {
     final client = WebDavClient(credentials);
 
     // fetch root, to validate credentials.
@@ -134,6 +143,60 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
       return null;
     }
     return client;
+  }
+
+  @override
+  Future<bool> changeAddress(
+    PromptUserForCode<UrlUsernamePasswordResult, UrlUsernamePasswordPromptData>
+    prompt, {
+    required void Function(StorageAccount account) check,
+  }) async {
+    final known = await loadAccount() ?? await helper.loadAccount(id);
+    final address = known?.address;
+    if (known == null || address == null) {
+      throw StateError('Nobody knows the address.');
+    }
+    final signOuts = this.signOuts;
+    final result = await promptUser(
+      prompt,
+      UrlUsernamePasswordPromptData(account: known, changesAddress: true),
+    );
+    if (result == null) {
+      return false;
+    }
+    final entered = UserNamePasswordCredentials(
+      baseUrl: result.url,
+      username: known.user,
+      password: result.password,
+    );
+    final isSame = entered.account?.identity == known.identity;
+    final credentials = entered.withMoves(
+      isSame
+          ? known.moves
+          : known.movesWith(
+              StorageMove(id: AppDataBloc.createUuid(), from: address),
+            ),
+    );
+    if (credentials.account case final account?) {
+      check(account);
+    }
+    final client = await _signIn(credentials, signOuts);
+    if (client == null) {
+      return false;
+    }
+    useClient(client);
+    return true;
+  }
+
+  @override
+  String useSignIn(String stored, {StorageAccount? known}) {
+    final credentials = UserNamePasswordCredentials.fromJson(
+      json.decode(stored) as Map<String, dynamic>,
+    );
+    return super.useSignIn(
+      json.encode(credentials.withMoves(known?.moves)),
+      known: known,
+    );
   }
 
   @override
@@ -222,16 +285,91 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
     return json.encode([uri.toString(), client.credentials.username]);
   }
 
+  /// Throws if the [entity] is not on the server of the [client]. So its
+  /// password never goes to another one.
   Uri _uriForEntity(WebDavClient client, CloudStorageEntity? entity) {
-    final uri = Uri.parse(client.credentials.baseUrl);
-    if (entity != null) {
-      if (entity.type == CloudStorageEntityType.directory) {
-        return uri.resolve(entity.id + Nls.SLASH);
-      }
-      return uri.resolve(entity.id);
+    final base = Uri.parse(client.credentials.baseUrl);
+    if (entity == null) {
+      return base;
     }
-    return uri;
+    if (_pendingMove(client, entity.move) != null) {
+      throw FileMovedException();
+    }
+    final uri = base.resolve(
+      entity.type == CloudStorageEntityType.directory
+          ? entity.id + Nls.SLASH
+          : entity.id,
+    );
+    if (uri.host != base.host) {
+      throw LoadFileException('The file is on another server.');
+    }
+    if (uri.scheme == base.scheme && uri.port == base.port) {
+      return uri;
+    }
+    // Behind a proxy, a server can take itself for another one. The address which
+    // somebody entered is the one which works, and can be the only one with
+    // encryption.
+    return uri.replace(
+      scheme: base.scheme,
+      port: base.port,
+      userInfo: base.userInfo,
+    );
   }
+
+  /// The first move of the server which a file with this [CloudStorageEntity.move]
+  /// didn't see. Null if there is none.
+  static StorageMove? _pendingMove(WebDavClient client, String? move) {
+    final moves = client.credentials.moves ?? const [];
+    // Nobody knows a move from before the record was lost. So the file was seen
+    // at the first address in this one, like without any move.
+    return moves
+        .skip(moves.indexWhere((other) => other.id == move) + 1)
+        .firstOrNull;
+  }
+
+  @override
+  Future<Map<String, String?>?> findMovedFile(
+    Map<String, String?> fileInfo,
+  ) async {
+    if (!await loadSavedAuth()) {
+      return null;
+    }
+    final client = await requireAuthenticatedClient();
+    final file = CloudStorageEntity.fromSimpleFileInfo(fileInfo);
+    final move = _pendingMove(client, file.move);
+    if (move == null) {
+      return null;
+    }
+    final before = Uri.parse(move.from);
+    final place = before.resolve(file.id);
+    final folder = _names(before);
+    final names = _names(place);
+    if (place.host != before.host ||
+        names.length <= folder.length ||
+        !listEquals(names.sublist(0, folder.length), folder)) {
+      throw FileMovedException();
+    }
+    final now = Uri.parse(client.credentials.baseUrl);
+    return _toCloudStorageEntity(
+      client,
+      // Only the path, which fits whatever the server calls itself.
+      [
+        Nls.BLANK,
+        ..._names(now),
+        ...names.skip(folder.length),
+      ].join(Nls.SLASH),
+      CloudStorageEntityType.file,
+    ).toSimpleFileInfo();
+  }
+
+  /// The folders in the path of [uri] and the name at the end, as they are in
+  /// there.
+  static List<String> _names(Uri uri) => uri
+      .normalizePath()
+      .path
+      .split(Nls.SLASH)
+      .where((name) => name.isNotEmpty)
+      .toList();
 
   Future<SearchResponse> propFind(
     WebDavClient client,
@@ -312,13 +450,17 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
   ) {
     href = href.replaceFirst(_removeTrailingSlash, Nls.BLANK);
     final hrefUri = Uri.parse(href);
-    final basePath = path.joinAll(
-      Uri.parse(client.credentials.baseUrl).pathSegments,
-    );
+    final base = Uri.parse(client.credentials.baseUrl);
+    final basePath = path.joinAll(base.pathSegments);
     final pathSegments = hrefUri.pathSegments.where((val) => val.isNotEmpty);
     return CloudStorageEntity(
       (b) => b
-        ..id = href
+        // A server can call itself by another name, for example an internal one.
+        // It answered at this address, so its files are here as well.
+        ..id = hrefUri.host.isEmpty || hrefUri.host == base.host
+            ? href
+            : hrefUri.path
+        ..move = client.credentials.moves?.lastOrNull?.id
         ..type = type
         ..path =
             Nls.SLASH +

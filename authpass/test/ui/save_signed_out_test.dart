@@ -32,6 +32,15 @@ class _CloudFileSource extends UpgradeFileSource
   int refusedWrites = 0;
 
   @override
+  final Map<String, String?> fileInfo = {};
+
+  @override
+  bool get hasNewPlace => false;
+
+  @override
+  Future<Map<String, String?>?> findNewPlace() async => null;
+
+  @override
   Future<Map<String, dynamic>> write(
     Uint8List bytes,
     Map<String, dynamic>? previousMetadata,
