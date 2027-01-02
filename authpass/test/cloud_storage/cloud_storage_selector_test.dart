@@ -235,6 +235,43 @@ void main() {
     );
   });
 
+  testWidgets('says so if the new sign-in could not be stored', (tester) async {
+    final loc = AppLocalizationsEn();
+    final provider = _SignedInProvider()
+      ..isAuthenticated = false
+      ..stored = false;
+    await tester.pumpWidget(
+      Provider<Analytics>.value(
+        value: MockAnalytics() as Analytics,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: CloudStorageSelector(
+            provider: provider,
+            browserConfig: CloudStorageOpenConfig(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Login to Test Drive'));
+    await tester.pump();
+    provider
+      ..isAuthenticated = true
+      ..signIn.completeError(SignInNotStoredException());
+    await tester.pumpAndSettle();
+    expect(find.text(loc.cloudStorageSignInNotStoredTitle), findsOneWidget);
+    expect(
+      find.text(loc.cloudStorageSignInNotStoredBody('Test Drive')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    // The list of files, as the sign-in works for now.
+    expect(find.byTooltip(loc.logoutTooltip), findsOneWidget);
+    expect(find.text('Login to Test Drive'), findsNothing);
+  });
+
   testWidgets('offers one new sign-in when the old one is not accepted', (
     tester,
   ) async {

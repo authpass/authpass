@@ -56,14 +56,32 @@ class CloudStorageAuthentication extends StatefulWidget {
     BuildContext context,
     CloudStorageProvider provider, {
     bool forceNoOpenUrl = false,
-  }) async =>
-      await _run(
+  }) async {
+    final loc = AppLocalizations.of(context);
+    var stored = true;
+    final signedIn = await _run(
+      context,
+      provider,
+      (prompt) async {
+        try {
+          return await provider.startAuth(prompt);
+        } on SignInNotStoredException {
+          stored = false;
+          return true;
+        }
+      },
+      forceNoOpenUrl: forceNoOpenUrl,
+    );
+    if (!stored && context.mounted) {
+      await DialogUtils.showSimpleAlertDialog(
         context,
-        provider,
-        provider.startAuth,
-        forceNoOpenUrl: forceNoOpenUrl,
-      ) ??
-      false;
+        loc.cloudStorageSignInNotStoredTitle,
+        loc.cloudStorageSignInNotStoredBody(provider.displayName),
+        routeAppend: 'cloudStorageSignInNotStored',
+      );
+    }
+    return signedIn ?? false;
+  }
 
   /// Lets the user choose a file on a page of the storage, see
   /// [CloudStorageFileChooser.chooseFile]. Returns null if there is none. Shows

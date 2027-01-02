@@ -5568,6 +5568,18 @@ abstract class AppLocalizations {
   /// **'Authentication Code'**
   String get cloudStorageAuthCodeLabel;
 
+  /// Title of the message cloudStorageSignInNotStoredBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in not saved'**
+  String get cloudStorageSignInNotStoredTitle;
+
+  /// Shown right after the user signed in to a cloud storage, if the encrypted storage of the system didn’t accept the sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'You’re signed in to {cloudStorageName}, but AuthPass couldn’t save that on this device. After you close AuthPass, you’ll have to sign in again.'**
+  String cloudStorageSignInNotStoredBody(Object cloudStorageName);
+
   ///
   ///
   /// In en, this message translates to:

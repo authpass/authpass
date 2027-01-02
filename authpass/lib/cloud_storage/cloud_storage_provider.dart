@@ -42,6 +42,13 @@ class StorageSignInRequiredException extends LoadFileException {
   StorageSignInRequiredException(super.message);
 }
 
+/// Somebody signed in, but AuthPass couldn't store that. It works until AuthPass
+/// is closed.
+class SignInNotStoredException extends ExceptionWithMessage {
+  SignInNotStoredException()
+    : super('The sign-in could not be stored.'); // NON-NLS
+}
+
 /// The storage answered that it has a problem itself. See `isServerTrouble` for
 /// those which have their own exception for this.
 class StorageServerException extends LoadFileException {
@@ -279,7 +286,8 @@ abstract class CloudStorageProvider {
   Future<bool> loadSavedAuth();
 
   /// Returns whether the user signed in. Whoever cancels keeps the sign-in from
-  /// before, but the storage can have refused that one.
+  /// before, but the storage can have refused that one. Throws
+  /// [SignInNotStoredException] if the user is signed in, but not for long.
   Future<bool> startAuth<
     RESULT extends UserAuthenticationPromptResult,
     DATA extends UserAuthenticationPromptData<RESULT>
@@ -472,14 +480,19 @@ abstract class CloudStorageProviderClientBase<CLIENT>
 
   @protected
   Future<CLIENT> requireAuthenticatedClient() async {
-    return (_client ??= await _loadStoredCredentials().then((client) async {
-      if (client == null) {
-        throw StorageSignInRequiredException(
-          'Unable to load cloud storage credentials.',
-        );
-      }
+    if (_client case final client?) {
       return client;
-    }))!;
+    }
+    final stored = await _loadStoredCredentials();
+    // Several vaults can load at once. They share the first client, so that only
+    // that one has to renew its access.
+    final client = _client ??= stored;
+    if (client == null) {
+      throw StorageSignInRequiredException(
+        'Unable to load cloud storage credentials.',
+      );
+    }
+    return client;
   }
 
   Future<CLIENT?> _loadStoredCredentials() async {
@@ -530,9 +543,14 @@ abstract class CloudStorageProviderClientBase<CLIENT>
     UF extends UserAuthenticationPromptData<TF>
   >(PromptUserForCode<TF, UF> prompt);
 
+  /// Keeps a sign-in which is already in use: it can be one which couldn't be
+  /// stored, and with OAuth it has an access token, which never is.
   @override
   Future<bool> loadSavedAuth() async {
-    _client = await _loadStoredCredentials();
+    if (!isAuthenticated) {
+      final stored = await _loadStoredCredentials();
+      _client ??= stored;
+    }
     return isAuthenticated;
   }
 }

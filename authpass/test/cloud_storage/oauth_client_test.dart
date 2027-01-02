@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/dropbox/dropbox_provider.dart';
@@ -10,6 +12,7 @@ import 'package:authpass/l10n-generated/app_localizations_en.dart';
 import 'package:authpass/utils/path_util.dart';
 import 'package:file/file.dart';
 import 'package:file/memory.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -54,6 +57,18 @@ class _MemoryPathUtil extends Fake implements PathUtil {
 
 class _MemoryHelper extends Fake implements CloudStorageHelperBase {
   final credentials = <String, String>{};
+  int writes = 0;
+
+  /// Like a locked keyring, or a record which is too large for Windows.
+  bool fails = false;
+
+  /// If set, writing waits for it, like for the password of a keyring.
+  Completer<void>? storing;
+
+  @override
+  Future<void> deleteCredentials(String cloudStorageId) async {
+    credentials.remove(cloudStorageId);
+  }
 
   @override
   final PathUtil pathUtil = _MemoryPathUtil();
@@ -64,6 +79,11 @@ class _MemoryHelper extends Fake implements CloudStorageHelperBase {
 
   @override
   Future<void> saveCredentials(String cloudStorageId, String data) async {
+    writes++;
+    await storing?.future;
+    if (fails) {
+      throw Exception(data);
+    }
     credentials[cloudStorageId] = data;
   }
 }
@@ -274,11 +294,243 @@ void main() {
           requests.last.headers['authorization'],
           'Bearer $_secret',
         );
-        final stored = oauth2.Credentials.fromJson(
-          helper.credentials[provider.id]!,
+      });
+
+      /// The tokens of a renewal. They expire at once, so that each request
+      /// needs a new one.
+      http.Response tokens(String refreshToken, {int expiresIn = 0}) =>
+          _tokenResponse({
+            ..._validTokens,
+            'refresh_token': refreshToken,
+            'expires_in': expiresIn,
+          });
+
+      /// Only the token endpoint works in this test.
+      Future<void> request([CloudStorageProvider? of]) async {
+        await expectLater(
+          (of ?? provider).list(),
+          throwsA(isNot(isA<LoadFileException>())),
         );
-        expect(stored.accessToken, _secret);
-        expect(stored.refreshToken, _secret);
+        await pumpEventQueue();
+      }
+
+      oauth2.Credentials stored() =>
+          oauth2.Credentials.fromJson(helper.credentials[provider.id]!);
+
+      /// Lets the rest of the test run in the window of AutoFill.
+      Future<void> asAutoFill() async {
+        final messenger = TestWidgetsFlutterBinding.ensureInitialized()
+            .defaultBinaryMessenger;
+        const channel = MethodChannel('app.authpass/popup/v1');
+        messenger.setMockMethodCallHandler(channel, (_) async => 'picker');
+        await AndroidPopupSession.initialize();
+        addTearDown(() async {
+          messenger.setMockMethodCallHandler(channel, (_) async => null);
+          await AndroidPopupSession.initialize();
+          messenger.setMockMethodCallHandler(channel, null);
+        });
+        expect(AndroidPopupSession.isAutofill, isTrue);
+      }
+
+      test('stores only the refresh token', () async {
+        final accessToken = 'a' * 1300;
+        tokenResponse = () => _tokenResponse({
+          ..._validTokens,
+          'access_token': accessToken,
+          'refresh_token': 'r1',
+          'id_token': accessToken,
+        });
+        await withServer(() async {
+          expect(await login(), isTrue);
+          expect(helper.credentials[provider.id], isNot(contains('aaa')));
+          // Like an earlier version, which also has to renew it then.
+          expect(stored().refreshToken, 'r1');
+          expect(stored().isExpired, isTrue);
+          expect(stored().canRefresh, isTrue);
+
+          requests.clear();
+          final restarted = create(env, helper);
+          expect(await restarted.loadSavedAuth(), isTrue);
+          await request(restarted);
+          await request(restarted);
+        });
+        // One renewal is enough for both requests.
+        expect(requests, hasLength(3));
+        expect(requests.first.bodyFields['refresh_token'], 'r1');
+        expect(requests.last.headers['authorization'], 'Bearer $accessToken');
+      });
+
+      test('vaults which load at once renew the access once', () async {
+        storeExpiredCredentials();
+        tokenResponse = () => tokens('r1', expiresIn: 3600);
+        await withServer(() => Future.wait([request(), request()]));
+        expect(
+          requests.where((request) => request.url.path.endsWith('/token')),
+          hasLength(1),
+        );
+      });
+
+      test('uses what an earlier version stored', () async {
+        final before = helper.credentials[provider.id] = oauth2.Credentials(
+          'earlier',
+          refreshToken: 'r1',
+          tokenEndpoint: Uri.parse('https://example.com/token'),
+          scopes: const ['files'],
+          expiration: DateTime.now().add(const Duration(hours: 1)),
+        ).toJson();
+        await withServer(request);
+        expect(requests.single.headers['authorization'], 'Bearer earlier');
+        expect(helper.credentials[provider.id], before);
+
+        helper.credentials[provider.id] = oauth2.Credentials(
+          'earlier',
+          refreshToken: 'r1',
+          tokenEndpoint: Uri.parse('https://example.com/token'),
+          scopes: const ['files'],
+          expiration: DateTime.utc(2020),
+        ).toJson();
+        tokenResponse = () => tokens('r1');
+        await withServer(() => request(create(env, helper)));
+        expect(stored().accessToken, isEmpty);
+        expect(stored().refreshToken, 'r1');
+        expect(stored().scopes, ['files']);
+      });
+
+      test('writes only what changed', () async {
+        storeExpiredCredentials();
+        tokenResponse = () => tokens('r1');
+        await withServer(request);
+        expect(helper.writes, 1);
+        await withServer(request);
+        expect(helper.writes, 1);
+        tokenResponse = () => tokens('r2');
+        await withServer(request);
+        expect(helper.writes, 2);
+        expect(stored().refreshToken, 'r2');
+      });
+
+      test('keeps the access token if there is nothing else', () async {
+        tokenResponse = () => _tokenResponse(const {
+          'access_token': 'long-lived',
+          'token_type': 'bearer',
+        });
+        await withServer(login);
+        expect(stored().accessToken, 'long-lived');
+        expect(stored().isExpired, isFalse);
+      });
+
+      test('says so if a sign-in could not be stored', () async {
+        helper.fails = true;
+        tokenResponse = () => _tokenResponse(_validTokens);
+        await withServer(() async {
+          await expectLater(login(), throwsA(isA<SignInNotStoredException>()));
+          expect(provider.isAuthenticated, isTrue);
+          // The list of files does this when it opens.
+          expect(await provider.loadSavedAuth(), isTrue);
+          await request();
+        });
+        expect(requests.last.headers['authorization'], 'Bearer $_secret');
+        expect(formattedLogs(), contains('Unable to store the sign-in'));
+        expect(formattedLogs(), isNot(contains(_marker)));
+      });
+
+      test('tries again if a renewal could not be stored', () async {
+        final before = storeExpiredCredentials();
+        helper.fails = true;
+        tokenResponse = () => tokens(_secret);
+        await withServer(request);
+        expect(helper.credentials[provider.id], before);
+        expect(formattedLogs(), isNot(contains(_marker)));
+
+        helper.fails = false;
+        await withServer(request);
+        expect(stored().accessToken, isEmpty);
+      });
+
+      test('a late renewal does not bring back a sign-in', () async {
+        // The storage is still answering while somebody signs out.
+        Future<void> renewDuring(Future<void> Function() change) async {
+          final started = Completer<void>();
+          final answer = Completer<http.Response>();
+          await http.runWithClient(
+            () async {
+              final done = expectLater(provider.list(), throwsA(anything));
+              await started.future;
+              await change();
+              answer.complete(tokens('late'));
+              await done;
+              await pumpEventQueue();
+            },
+            () => MockClient((request) {
+              if (request.bodyFields['grant_type'] == 'refresh_token') {
+                started.complete();
+                return answer.future;
+              }
+              return Future.value(tokens('new', expiresIn: 3600));
+            }),
+          );
+        }
+
+        storeExpiredCredentials();
+        await renewDuring(provider.logout);
+        expect(helper.credentials, isEmpty);
+        expect(provider.isAuthenticated, isFalse);
+
+        storeExpiredCredentials();
+        await renewDuring(() async => expect(await login(), isTrue));
+        expect(stored().refreshToken, 'new');
+      });
+
+      test('signing out while a new sign-in is stored wins', () async {
+        tokenResponse = () => _tokenResponse(_validTokens);
+        for (final fails in [false, true]) {
+          final storing = helper.storing = Completer<void>();
+          helper.fails = fails;
+          final before = helper.writes;
+          await withServer(() async {
+            final signedIn = login();
+            await pumpEventQueue();
+            expect(helper.writes, before + 1);
+            await provider.logout();
+            storing.complete();
+            expect(await signedIn, isFalse);
+          });
+          expect(provider.isAuthenticated, isFalse);
+        }
+      });
+
+      test('AutoFill does not undo what the app stored', () async {
+        await asAutoFill();
+        // Somebody who never opens the app needs the renewed one.
+        storeExpiredCredentials();
+        for (final token in ['r2', 'r3']) {
+          tokenResponse = () => tokens(token);
+          await withServer(request);
+          expect(stored().refreshToken, token);
+        }
+
+        // The app signs in again, then out.
+        helper.credentials[provider.id] = 'of the app';
+        tokenResponse = () => tokens('r4');
+        await withServer(request);
+        expect(requests.last.headers['authorization'], 'Bearer $_secret');
+        expect(helper.credentials[provider.id], 'of the app');
+        helper.credentials.clear();
+        tokenResponse = () => tokens('r5');
+        await withServer(request);
+        expect(helper.credentials, isEmpty);
+      });
+
+      test('AutoFill tries again if a renewal could not be stored', () async {
+        await asAutoFill();
+        storeExpiredCredentials();
+        helper.fails = true;
+        tokenResponse = () => tokens('r2');
+        await withServer(request);
+        helper.fails = false;
+        tokenResponse = () => tokens('r3');
+        await withServer(request);
+        expect(stored().refreshToken, 'r3');
       });
 
       test('needs a new sign-in when the server rejects a refresh', () async {

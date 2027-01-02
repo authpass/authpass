@@ -3478,6 +3478,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudStorageAuthCodeLabel => '身份验证码';
 
   @override
+  String get cloudStorageSignInNotStoredTitle => 'Sign-in not saved';
+
+  @override
+  String cloudStorageSignInNotStoredBody(Object cloudStorageName) {
+    return 'You’re signed in to $cloudStorageName, but AuthPass couldn’t save that on this device. After you close AuthPass, you’ll have to sign in again.';
+  }
+
+  @override
   String get cloudStorageAuthErrorTitle => '抱歉，验证出错了，再试一次？';
 
   @override
