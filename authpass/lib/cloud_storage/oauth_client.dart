@@ -100,18 +100,27 @@ mixin OAuthSignedIn on CloudStorageProviderClientBase<OAuthClient> {
       _clientFor(oauth2.Credentials.fromJson(stored), stored: stored);
 
   /// Uses the [credentials] of a new sign-in and stores them. Throws
-  /// [SignInNotStoredException] if only the latter failed.
+  /// [SignInNotStoredException] if only the latter failed. Returns null if
+  /// somebody signed out in the meantime.
   @protected
-  Future<OAuthClient> useNewSignIn(oauth2.Credentials credentials) async {
+  Future<OAuthClient?> useNewSignIn(oauth2.Credentials credentials) async {
+    // Not as stored, so that its first renewal is, even if this fails.
     final client = _clientFor(credentials);
     // First, so that the sign-in from before can no longer replace this one.
     useClient(client);
+    var stored = true;
     try {
       await storeCredentials(_toStored(credentials));
     } catch (e) {
       // For example a locked keyring. Without the message, which could have a
       // part of the credentials.
       _logger.severe('Unable to store the sign-in (${e.runtimeType}).');
+      stored = false;
+    }
+    if (!identical(client, signInMarker)) {
+      return null;
+    }
+    if (!stored) {
       throw SignInNotStoredException();
     }
     return client;
@@ -123,28 +132,38 @@ mixin OAuthSignedIn on CloudStorageProviderClientBase<OAuthClient> {
     late final OAuthClient client;
     return client = createClient(credentials, (renewed) async {
       _logger.fine('Received new credentials for $displayName.');
+      final before = last;
       final value = _toStored(renewed);
-      if (value == last ||
-          // Signed out in the meantime, or signed in again.
-          !identical(client, signInMarker) ||
-          // Runs next to the app and could undo what that stores. The earlier
-          // refresh token still works.
-          AndroidPopupSession.isAutofill) {
+      // Another client means that somebody signed out or in again.
+      if (value == before || !identical(client, signInMarker)) {
         return;
       }
       last = value;
       try {
         // The request doesn't wait for this, as it works without.
+        if (AndroidPopupSession.isAutofill &&
+            !await _isStillStored(client, before)) {
+          return;
+        }
         await storeCredentials(value);
       } catch (e) {
         _logger.severe(
           'Unable to store the renewed sign-in (${e.runtimeType}).',
         );
         // Tries again after the next renewal.
-        last = null;
+        last = before;
       }
     });
   }
+
+  /// AutoFill runs next to the app, which can have signed out, or stored another
+  /// sign-in. It must not undo that. Otherwise it has to store a renewal, too:
+  /// the refresh token of OneDrive only lasts for 90 days, and somebody may
+  /// never open the app.
+  Future<bool> _isStillStored(OAuthClient client, String? before) async =>
+      before != null &&
+      await loadCredentials() == before &&
+      identical(client, signInMarker);
 
   /// Has the format of earlier versions, which renew the expired access token.
   static String _toStored(oauth2.Credentials credentials) =>

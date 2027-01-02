@@ -62,6 +62,9 @@ class _MemoryHelper extends Fake implements CloudStorageHelperBase {
   /// Like a locked keyring, or a record which is too large for Windows.
   bool fails = false;
 
+  /// If set, writing waits for it, like for the password of a keyring.
+  Completer<void>? storing;
+
   @override
   Future<void> deleteCredentials(String cloudStorageId) async {
     credentials.remove(cloudStorageId);
@@ -77,6 +80,7 @@ class _MemoryHelper extends Fake implements CloudStorageHelperBase {
   @override
   Future<void> saveCredentials(String cloudStorageId, String data) async {
     writes++;
+    await storing?.future;
     if (fails) {
       throw Exception(data);
     }
@@ -313,6 +317,21 @@ void main() {
       oauth2.Credentials stored() =>
           oauth2.Credentials.fromJson(helper.credentials[provider.id]!);
 
+      /// Lets the rest of the test run in the window of AutoFill.
+      Future<void> asAutoFill() async {
+        final messenger = TestWidgetsFlutterBinding.ensureInitialized()
+            .defaultBinaryMessenger;
+        const channel = MethodChannel('app.authpass/popup/v1');
+        messenger.setMockMethodCallHandler(channel, (_) async => 'picker');
+        await AndroidPopupSession.initialize();
+        addTearDown(() async {
+          messenger.setMockMethodCallHandler(channel, (_) async => null);
+          await AndroidPopupSession.initialize();
+          messenger.setMockMethodCallHandler(channel, null);
+        });
+        expect(AndroidPopupSession.isAutofill, isTrue);
+      }
+
       test('stores only the refresh token', () async {
         final accessToken = 'a' * 1300;
         tokenResponse = () => _tokenResponse({
@@ -462,24 +481,56 @@ void main() {
         expect(stored().refreshToken, 'new');
       });
 
-      test('AutoFill only uses a renewed sign-in', () async {
-        final messenger = TestWidgetsFlutterBinding.ensureInitialized()
-            .defaultBinaryMessenger;
-        const channel = MethodChannel('app.authpass/popup/v1');
-        messenger.setMockMethodCallHandler(channel, (_) async => 'picker');
-        await AndroidPopupSession.initialize();
-        addTearDown(() async {
-          messenger.setMockMethodCallHandler(channel, (_) async => null);
-          await AndroidPopupSession.initialize();
-          messenger.setMockMethodCallHandler(channel, null);
-        });
-        expect(AndroidPopupSession.isAutofill, isTrue);
+      test('signing out while a new sign-in is stored wins', () async {
+        tokenResponse = () => _tokenResponse(_validTokens);
+        for (final fails in [false, true]) {
+          final storing = helper.storing = Completer<void>();
+          helper.fails = fails;
+          final before = helper.writes;
+          await withServer(() async {
+            final signedIn = login();
+            await pumpEventQueue();
+            expect(helper.writes, before + 1);
+            await provider.logout();
+            storing.complete();
+            expect(await signedIn, isFalse);
+          });
+          expect(provider.isAuthenticated, isFalse);
+        }
+      });
 
-        final before = storeExpiredCredentials();
-        tokenResponse = () => tokens('r2', expiresIn: 3600);
+      test('AutoFill does not undo what the app stored', () async {
+        await asAutoFill();
+        // Somebody who never opens the app needs the renewed one.
+        storeExpiredCredentials();
+        for (final token in ['r2', 'r3']) {
+          tokenResponse = () => tokens(token);
+          await withServer(request);
+          expect(stored().refreshToken, token);
+        }
+
+        // The app signs in again, then out.
+        helper.credentials[provider.id] = 'of the app';
+        tokenResponse = () => tokens('r4');
         await withServer(request);
         expect(requests.last.headers['authorization'], 'Bearer $_secret');
-        expect(helper.credentials[provider.id], before);
+        expect(helper.credentials[provider.id], 'of the app');
+        helper.credentials.clear();
+        tokenResponse = () => tokens('r5');
+        await withServer(request);
+        expect(helper.credentials, isEmpty);
+      });
+
+      test('AutoFill tries again if a renewal could not be stored', () async {
+        await asAutoFill();
+        storeExpiredCredentials();
+        helper.fails = true;
+        tokenResponse = () => tokens('r2');
+        await withServer(request);
+        helper.fails = false;
+        tokenResponse = () => tokens('r3');
+        await withServer(request);
+        expect(stored().refreshToken, 'r3');
       });
 
       test('needs a new sign-in when the server rejects a refresh', () async {
