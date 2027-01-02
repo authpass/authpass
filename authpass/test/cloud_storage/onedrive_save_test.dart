@@ -105,6 +105,28 @@ void main() {
     expect(oneDrive.bytes, [9, 4, 5]);
   });
 
+  test('notices a change before the second attempt', () async {
+    final loaded = await load();
+    oneDrive.rename();
+    var attempts = 0;
+    oneDrive.beforeAnswer = (request) {
+      if (request.method == 'POST' && ++attempts == 2) {
+        oneDrive.changeElsewhere([9]);
+      }
+    };
+
+    await expectLater(
+      save([4, 5], loaded),
+      throwsA(isA<StorageConflictException>()),
+    );
+    expect(attempts, 2);
+    expect(oneDrive.bytes, [9]);
+    expect(
+      oneDrive.requests.where((request) => request.method == 'PUT'),
+      isEmpty,
+    );
+  });
+
   test('notices a change between asking and uploading', () async {
     final loaded = await load();
     oneDrive.rename();

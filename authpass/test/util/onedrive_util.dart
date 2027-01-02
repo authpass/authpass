@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:authpass/env/_base.dart';
 import 'package:http/http.dart' as http;
@@ -19,6 +20,10 @@ class OneDriveEnv extends TestEnv {
 /// OneDrive with one made-up file. It refuses what the documentation of
 /// Microsoft doesn't allow:
 /// https://learn.microsoft.com/graph/api/driveitem-createuploadsession
+///
+/// Two things are stricter than the documentation. It only takes the `eTag`
+/// for `if-match`, not the `cTag`. And it compares the tag once more when the
+/// last part arrives, which Microsoft only promises for the first request.
 class MemoryOneDrive {
   static const fileId = 'id:file';
 
@@ -33,13 +38,14 @@ class MemoryOneDrive {
   /// Changes with everything, such as the name.
   int _item = 1;
 
-  /// Whether OneDrive touches the file after each upload, as it does at work.
+  /// Whether OneDrive touches the file after each upload, as an account from
+  /// work might. Nobody has seen that yet.
   bool touchesUploads = false;
 
   final requests = <http.Request>[];
 
   /// What was uploaded so far, and for which tag.
-  final _received = <int>[];
+  final _received = BytesBuilder();
   String? _expected;
 
   /// Runs before each answer.
@@ -110,7 +116,7 @@ class MemoryOneDrive {
         int.parse(range[2]!) != _received.length + part.length - 1) {
       return http.Response('', 400);
     }
-    _received.addAll(part);
+    _received.add(part);
     if (_received.length < int.parse(range[3]!)) {
       return part.length % (320 * 1024) == 0
           ? _json(const {'nextExpectedRanges': <String>[]}, status: 202)
@@ -119,7 +125,7 @@ class MemoryOneDrive {
     if (_expected != null && _expected != eTag) {
       return http.Response('', 412);
     }
-    changeElsewhere([..._received]);
+    changeElsewhere(_received.takeBytes());
     final answer = _json({
       ..._tags,
       'name': 'vault.kdbx',

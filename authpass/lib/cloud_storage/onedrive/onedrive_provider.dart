@@ -292,6 +292,12 @@ class OneDriveProvider extends CloudStorageProviderClientBase<OAuthClient>
           return response;
         }
       }
+    } on ClientException catch (e, stackTrace) {
+      if (isConnectionError(e)) {
+        rethrow;
+      }
+      // Without the address, which gives access to the file.
+      Error.throwWithStackTrace(ClientException(e.message), stackTrace);
     } finally {
       client.close();
     }

@@ -249,6 +249,24 @@ void main() {
     expect('$logs', isNot(contains(_marker)));
   });
 
+  test('an error while uploading does not contain the address', () async {
+    answer = (request) => request.method == 'POST'
+        ? http.Response(
+            '{"uploadUrl": "https://upload.example/secret-address"}',
+            200,
+          )
+        : throw http.ClientException('Invalid synthetic', request.url);
+
+    final error = await errorOf(
+      () => source.contentWrite(Uint8List(3), metadata: const {'ctag': 'c1'}),
+    );
+
+    expect('$error', contains('Invalid synthetic'));
+    expect('$error', isNot(contains('secret-address')));
+    expect('$logs', contains('Invalid synthetic'));
+    expect('$logs', isNot(contains('secret-address')));
+  });
+
   test('a login server with a problem does not need a new sign-in', () async {
     signIn(expiration: DateTime.utc(2020));
     answer = (_) => http.Response(
