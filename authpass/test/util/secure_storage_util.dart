@@ -21,8 +21,13 @@ class FakeSecureStorage {
   /// Counts writing and deleting.
   int changes = 0;
 
-  /// The change with this number fails, without an effect.
+  /// The change with this number fails, and only has an effect with
+  /// [failsAfterwards].
   int? failingChange;
+  bool failsAfterwards = false;
+
+  /// Runs before each record is read.
+  Future<void> Function(String name)? beforeRead;
 
   /// AuthPass is closed after so many changes: nothing works any more.
   int? closedAfter;
@@ -47,15 +52,30 @@ class FakeSecureStorage {
       if (unreadable.contains(name) || _isClosed) {
         throw PlatformException(code: 'locked');
       }
-      return records[name];
+      final content = records[name];
+      await beforeRead?.call(name);
+      return content;
     }
     if (_isClosed) {
       throw PlatformException(code: 'closed');
     }
     changes++;
-    if (changes == failingChange || unreadable.contains(name)) {
+    final fails = changes == failingChange;
+    if (unreadable.contains(name) || (fails && !failsAfterwards)) {
       throw PlatformException(code: 'failed');
     }
+    final result = _change(call, name, arguments);
+    if (fails) {
+      throw PlatformException(code: 'failed');
+    }
+    return result;
+  }
+
+  Object? _change(
+    MethodCall call,
+    String name,
+    Map<dynamic, dynamic> arguments,
+  ) {
     switch (call.method) {
       case 'write':
         final content = arguments['content'] as String;
