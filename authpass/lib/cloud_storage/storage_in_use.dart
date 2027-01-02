@@ -65,7 +65,8 @@ class StoredVault {
 
   /// Whether this device can have a version which the storage doesn't have,
   /// although nothing is unsaved: its server has another address, and nobody
-  /// compared the two yet. Only knows that while somebody is signed in.
+  /// compared the two yet. Also if nobody can tell, for example because the
+  /// sign-in can't be read. Only knows that while somebody is signed in.
   Future<bool> mayBeOnlyHere() async {
     if (!isOpen && await source.copySavedAt() == null) {
       return false;
@@ -73,8 +74,7 @@ class StoredVault {
     try {
       return source.hasNewPlace || await source.findNewPlace() != null;
     } catch (e) {
-      // Nobody can tell where it is. Without the message, which could have the
-      // address.
+      // Without the message, which could have the address.
       _logger.info('Unable to look for a vault (${e.runtimeType}).');
       return true;
     }

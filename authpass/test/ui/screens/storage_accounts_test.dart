@@ -124,6 +124,7 @@ void main() {
   final page = find.byType(StorageAccountSettings);
 
   late FakeSecureStorage storage;
+  late MemoryCloudHelper files;
   late PathUtil paths;
   late _AppData appData;
   late CloudStorageBloc clouds;
@@ -138,7 +139,8 @@ void main() {
   setUp(() {
     beforeAnswer = null;
     storage = FakeSecureStorage();
-    paths = MemoryCloudHelper().pathUtil;
+    files = MemoryCloudHelper();
+    paths = files.pathUtil;
     appData = _AppData();
     one = MemoryDav(user: 'jane');
     two = MemoryDav(user: 'team');
@@ -639,6 +641,52 @@ void main() {
     },
   );
 
+  testAccounts(
+    'signing out says so if a copy is still on the device',
+    prepare: () async {
+      await open(await add('one.example'), one, 'Personal');
+    },
+    (tester) async {
+      await signOut(tester, 'one.example');
+      await tap(tester, find.text(loc.storageSignOutRemove(1)));
+      files.keepsCopies = true;
+      await tap(tester, button(loc.storageSignOutRemoveButton(1)));
+      expect(
+        find.text(loc.storageNotRemovedText(1, 'Personal')),
+        findsOneWidget,
+      );
+      await tap(tester, find.text('OK'));
+      expect(openVaults(), isEmpty);
+    },
+  );
+
+  testAccounts(
+    'signing out asks before removing if the sign-in can not be read',
+    prepare: () async {
+      final provider = await add('one.example');
+      await vaults.close(await open(provider, one, 'Personal'));
+      await vaults.close(await open(provider, one, 'Family'));
+      // There is nothing here to lose.
+      await recent('Family')!.deleteCache();
+      storage.unreadable.addAll(storage.records.keys);
+      await start();
+    },
+    (tester) async {
+      await tap(tester, find.text(loc.storageAccountsTitle));
+      await tap(tester, find.textContaining('Personal'));
+      await tap(tester, find.text(loc.mailSignOut));
+      await tap(tester, find.text(loc.storageSignOutRemove(2)));
+      await tap(tester, button(loc.storageSignOutRemoveButton(2)));
+      expect(
+        find.text(loc.storageOnlyHereTitle(1, 'Personal')),
+        findsOneWidget,
+      );
+      await tap(tester, find.text(loc.cancel));
+      expect(recent('Personal'), isNotNull);
+      expect(recent('Family'), isNotNull);
+    },
+  );
+
   group('signing out after the server moved', () {
     /// The new server doesn't have the vault.
     Future<void> move({required bool isOpen}) async {
@@ -703,6 +751,41 @@ void main() {
         },
       );
     }
+
+    testAccounts(
+      'also asks about a vault which was found, but not saved there yet',
+      prepare: () async {
+        await move(isOpen: true);
+        // Now an older one is there.
+        final file = vaults.openedFiles.values
+            .firstWhere((vault) => vault.fileSource.uuid == 'Personal')
+            .kdbxFile;
+        two.put('/dav/Personal.kdbx', one.files['/dav/Personal.kdbx']!);
+        _addEntry(file, 'Second');
+        await vaults.followMovedVaults(clouds.providerById('WebDavProvider')!);
+        expect(
+          (vaults.fileForKdbxFile(file).fileSource as FileSourceCloudStorage)
+              .hasNewPlace,
+          isTrue,
+        );
+      },
+      (tester) async {
+        await signOut(tester, 'two.example');
+        await tap(tester, find.text(loc.storageSignOutRemove(2)));
+        await tap(tester, button(loc.storageSignOutRemoveButton(2)));
+        servers.remove('two.example');
+        await tap(tester, button(loc.storageSaveAndSignOut));
+        await tap(tester, find.text(loc.storageSignOutWithoutSaving));
+        expect(
+          find.text(loc.storageOnlyHereTitle(1, 'Personal')),
+          findsOneWidget,
+        );
+        await tap(tester, button(loc.storageOnlyHereKeep(1)));
+        expect(openVaults(), {'Personal'});
+        expect(recent('Personal'), isNotNull);
+        expect(recent('Family'), isNull);
+      },
+    );
 
     testAccounts(
       'removes it if somebody says so',

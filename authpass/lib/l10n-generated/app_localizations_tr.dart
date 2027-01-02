@@ -2949,9 +2949,9 @@ class AppLocalizationsTr extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          'AuthPass hasn’t found $vaults at the current address of $storage yet, or couldn’t compare them. If you remove them, the copies on this device are deleted.',
+          'AuthPass doesn’t know whether $storage has the current versions of $vaults. If you remove them, the copies on this device are deleted.',
       one:
-          'AuthPass hasn’t found $vaults at the current address of $storage yet, or couldn’t compare it. If you remove it, the copy on this device is deleted.',
+          'AuthPass doesn’t know whether $storage has the current version of $vaults. If you remove it, the copy on this device is deleted.',
     );
     return '$_temp0';
   }

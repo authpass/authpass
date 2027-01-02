@@ -192,16 +192,22 @@ Future<bool> signOutOfStorage(
           when kdbxBloc.openedFilesKdbx.contains(file)) {
         await kdbxBloc.close(file);
       }
-      await forgetVault(
+      if (!await forgetVault(
         appDataBloc,
         kdbxBloc,
         uuid: uuid,
         source: vault.source,
-      );
+      )) {
+        failed.add(vault);
+      }
     } catch (e) {
       // Without the message, which could have the path.
       _logger.severe('Unable to remove a vault (${e.runtimeType}).');
       failed.add(vault);
+      if (vault.opened?.kdbxFile case final file?
+          when kdbxBloc.openedFilesKdbx.contains(file)) {
+        await kdbxBloc.addOfflineCopy(vault.source, OfflineReason.noAccess);
+      }
     }
   }
   if (failed.isNotEmpty && navigator.mounted) {

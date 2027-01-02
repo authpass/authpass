@@ -8,8 +8,8 @@ final _logger = Logger('authpass.forget_vault');
 
 /// Removes the vault with [uuid] from the list, and its copy for reading offline
 /// from this device. [source] is where it is stored, which stays as it is. Close
-/// the vault before if it is open.
-Future<void> forgetVault(
+/// the vault before if it is open. Returns false if the copy is still there.
+Future<bool> forgetVault(
   AppDataBloc appDataBloc,
   KdbxBloc kdbxBloc, {
   required String uuid,
@@ -30,6 +30,8 @@ Future<void> forgetVault(
         null,
         stackTrace,
       );
+      return false;
     }
   }
+  return true;
 }

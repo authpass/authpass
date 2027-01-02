@@ -4709,10 +4709,10 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{{vaults} may only be up to date here} other{{vaults} may only be up to date here}}'**
   String storageOnlyHereTitle(int count, String vaults);
 
-  /// Below storageOnlyHereTitle. The address of the server was changed.
+  /// Below storageOnlyHereTitle. For example, the address of the server was changed, and the vault was not found there yet.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{AuthPass hasn’t found {vaults} at the current address of {storage} yet, or couldn’t compare it. If you remove it, the copy on this device is deleted.} other{AuthPass hasn’t found {vaults} at the current address of {storage} yet, or couldn’t compare them. If you remove them, the copies on this device are deleted.}}'**
+  /// **'{count, plural, =1{AuthPass doesn’t know whether {storage} has the current version of {vaults}. If you remove it, the copy on this device is deleted.} other{AuthPass doesn’t know whether {storage} has the current versions of {vaults}. If you remove them, the copies on this device are deleted.}}'**
   String storageOnlyHereText(int count, String vaults, String storage);
 
   /// Button below storageOnlyHereText.
