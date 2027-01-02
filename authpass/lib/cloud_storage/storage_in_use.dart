@@ -80,6 +80,23 @@ class StoredVault {
     }
   }
 
+  /// Where the vaults of each account are, see [of].
+  static StoredFiles filesIn(
+    CloudStorageBloc storages, {
+    required AppData appData,
+    required OpenedKdbxFiles opened,
+  }) =>
+      (id) => [
+        for (final vault in of(
+          id,
+          storages: storages,
+          appData: appData,
+          opened: opened,
+        )) ...[
+          vault.source.fileInfo,
+        ],
+      ];
+
   /// The vaults of the account with [id], the open ones first.
   static List<StoredVault> of(
     String id, {

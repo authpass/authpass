@@ -5,6 +5,7 @@ import 'dart:io' show HttpHeaders, HttpStatus;
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/google_drive/google_authorization.dart';
 import 'package:authpass/cloud_storage/google_drive/google_drive_chosen_provider.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/utils/connection_error.dart';
 import 'package:http/http.dart';
 import 'package:logging/logging.dart';
@@ -18,18 +19,31 @@ final _logger = Logger('authpass.google_drive_android_provider');
 /// Google knows AuthPass by its package name and signature. The project at
 /// Google needs an OAuth client of the type "Android" for each of them. None of
 /// them is needed here.
-class GoogleDriveAndroidProvider extends GoogleDriveChosenProvider<Client> {
+class GoogleDriveAndroidProvider extends GoogleDriveChosenProvider {
   GoogleDriveAndroidProvider({
     required super.helper,
+    super.id,
     this.authorization = const GoogleAuthorization(),
   });
 
   final GoogleAuthorization authorization;
 
+  @override
+  GoogleDriveAndroidProvider providerOfAccount(
+    String id, {
+    CloudStorageHelperBase? helper,
+  }) => GoogleDriveAndroidProvider(
+    helper: helper ?? this.helper,
+    id: id,
+    authorization: authorization,
+  );
+
   /// The email address, so that AuthPass stays with this account if there are
-  /// others on the device. Can be null.
+  /// others on the device. Versions before 2.0.1 could store null.
   @NonNls
   static const _KEY_ACCOUNT = 'account';
+  @NonNls
+  static const _KEY_ACCOUNT_ID = 'accountId';
 
   @override
   bool isSupported() => true;
@@ -38,13 +52,14 @@ class GoogleDriveAndroidProvider extends GoogleDriveChosenProvider<Client> {
   bool get supportsEnteringCode => false;
 
   @override
-  Future<({Client client, List<String> files})?> signIn<
+  Future<({GoogleDriveClient client, List<String> files})?> askGoogle<
     RESULT extends UserAuthenticationPromptResult,
     DATA extends UserAuthenticationPromptData<RESULT>
   >(
     PromptUserForCode<RESULT, DATA> prompt, {
-    bool choose = false,
-    CloudStorageEntity? again,
+    required bool choose,
+    required CloudStorageEntity? again,
+    required StorageAccount? known,
   }) async {
     final access = choose
         ? await authorization.choose(file: again?.id)
@@ -53,72 +68,59 @@ class GoogleDriveAndroidProvider extends GoogleDriveChosenProvider<Client> {
       _logger.fine('The user did not finish the sign-in.');
       return null;
     }
-    final account = await _accountOf(access.token);
-    try {
-      await storeCredentials(
-        json.encode(<String, String?>{_KEY_ACCOUNT: account}),
-      );
-    } on Exception catch (e) {
-      // The user can work until the next start.
-      _logger.severe('Unable to store the sign-in (${e.runtimeType}).');
-    }
-    return (client: _createClient(account), files: access.files);
+    return (client: _createClient(first: access.token), files: access.files);
   }
 
-  /// Google Play services don't tell which account the user chose.
-  Future<String?> _accountOf(String token) async {
-    final client = _TokenClient(token);
-    try {
-      return await accountName(client);
-    } on Exception catch (e) {
-      _logger.warning('Unable to find out the account (${e.runtimeType}).');
-      return null;
-    } finally {
-      client.close();
-    }
+  GoogleDriveClient _createClient({
+    StorageAccount? account,
+    String? email,
+    String? first,
+  }) {
+    late final _GooglePlayClient client;
+    return client = _GooglePlayClient(
+      authorization,
+      account: account,
+      email: email,
+      first: first,
+      onAccessLost: () => forgetAccess(client),
+    );
   }
-
-  Client _createClient(String? account) => _GooglePlayClient(
-    authorization,
-    account: account,
-    onAccessLost: forgetAccess,
-  );
 
   @override
-  Client clientWithStoredCredentials(String stored) {
+  GoogleDriveClient clientWithStoredCredentials(String stored) {
     final data = json.decode(stored) as Map<String, dynamic>;
     if (!data.containsKey(_KEY_ACCOUNT)) {
       throw const FormatException('Stored by another kind of sign-in.');
     }
-    return _createClient(data[_KEY_ACCOUNT] as String?);
+    final email = data[_KEY_ACCOUNT] as String?;
+    return _createClient(
+      email: email,
+      account: switch (data[_KEY_ACCOUNT_ID]) {
+        final String identity when email != null => StorageAccount(
+          identity: identity,
+          name: email,
+        ),
+        _ => null,
+      },
+    );
   }
-}
-
-/// Uses the same token for each request.
-class _TokenClient extends BaseClient {
-  _TokenClient(this.token);
-
-  final String token;
-  final _inner = Client();
-
-  @NonNls
-  @override
-  Future<StreamedResponse> send(BaseRequest request) {
-    request.headers[HttpHeaders.authorizationHeader] = 'Bearer $token';
-    return _inner.send(request);
-  }
-
-  @override
-  void close() => _inner.close();
 }
 
 /// Gets its tokens from Google Play services.
-class _GooglePlayClient extends BaseClient {
+class _GooglePlayClient extends BaseClient implements GoogleDriveClient {
   _GooglePlayClient(
     this.authorization, {
     required this.account,
+    required String? email,
+    required String? first,
     required this.onAccessLost,
-  });
+  }) : _email = email,
+       _first = first {
+    if (first != null) {
+      _token = Future.value(first);
+      _since = DateTime.now();
+    }
+  }
 
   @NonNls
   static const _METHOD_GET = 'GET';
@@ -132,12 +134,31 @@ class _GooglePlayClient extends BaseClient {
   static const _reachTimeout = Duration(seconds: 5);
 
   final GoogleAuthorization authorization;
-  final String? account;
+
+  @override
+  StorageAccount? account;
+
+  /// From a version which only stored this.
+  final String? _email;
+
+  /// The token after signing in. Google Play services don't tell which account
+  /// the user chose, and would take any for another token. So until somebody
+  /// found that out with this one, there is no other.
+  final String? _first;
+
   final Future<Never> Function() onAccessLost;
   final _inner = Client();
 
   Future<String>? _token;
   DateTime? _since;
+
+  String? get _accountName => account?.name ?? _email;
+
+  @override
+  String toStored() => json.encode(<String, String?>{
+    GoogleDriveAndroidProvider._KEY_ACCOUNT: _accountName,
+    GoogleDriveAndroidProvider._KEY_ACCOUNT_ID: ?account?.identity,
+  });
 
   Future<String> _currentToken() async {
     final now = DateTime.now();
@@ -170,12 +191,12 @@ class _GooglePlayClient extends BaseClient {
   /// sign-in, so look first whether Google can be reached.
   Future<String> _askForToken() async {
     try {
-      return await authorization.token(account);
+      return await authorization.token(_accountName);
     } on StorageSignInRequiredException {
       await _reachGoogle();
     }
     // The connection can just have come back.
-    return await authorization.token(account);
+    return await authorization.token(_accountName);
   }
 
   /// Throws if there is no connection to Google. A page of a firewall or of a
@@ -202,6 +223,9 @@ class _GooglePlayClient extends BaseClient {
 
   @override
   Future<StreamedResponse> send(BaseRequest request) async {
+    if (_first case final first? when account == null) {
+      return await _send(request, first);
+    }
     final token = await _currentToken();
     final response = await _send(request, token);
     if (response.statusCode != HttpStatus.unauthorized) {
