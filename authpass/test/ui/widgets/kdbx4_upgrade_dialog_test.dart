@@ -23,6 +23,7 @@ import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
 
 import '../../util/kdbx4_upgrade_util.dart';
+import '../../util/no_accounts_util.dart';
 import '../../util/test_util.dart';
 
 /// What the dialog needs, without any encryption.
@@ -101,6 +102,7 @@ void main() {
   Widget app(Widget body) => MultiProvider(
     providers: [
       Provider<Env>.value(value: TestEnv(EnvSecretsFake(null))),
+      ...storageSelectorProviders(),
       Provider<KdbxBloc>.value(value: bloc),
     ],
     child: MaterialApp(

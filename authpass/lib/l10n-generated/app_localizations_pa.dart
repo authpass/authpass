@@ -2674,6 +2674,20 @@ class AppLocalizationsPa extends AppLocalizations {
   String get webDavAuthPassword => 'ਪਾਸਵਰਡ';
 
   @override
+  String get storageAddWebDav => 'Add WebDAV or Nextcloud';
+
+  @override
+  String get storageNotAddedTitle => 'Not added';
+
+  @override
+  String get storageNotAddedText =>
+      'AuthPass couldn’t save the new account on this device. Your other accounts are unchanged.';
+
+  @override
+  String get storageTooManyAccounts =>
+      'AuthPass can’t keep any more accounts on this device. Sign out of one which you no longer need, and remove its vaults from the list.';
+
+  @override
   String get mergeSuccessDialogTitle => 'Successfully merged vault';
 
   @override

@@ -1300,7 +1300,7 @@ Future<T?> _withAttachment<T>(
       final context = navigator.context;
       await DialogUtils.showNoConnection(
         context,
-        AppLocalizations.of(context).noConnectionText(e.storageName),
+        AppLocalizations.of(context).noConnectionText(e.nameOnScreen),
       );
       return null;
     } on AttachmentUnavailableException catch (e) {

@@ -12,8 +12,8 @@ import 'package:authpass/bloc/kdbx/file_source_web_none.dart'
     if (dart.library.js_interop) 'package:authpass/bloc/kdbx/file_source_web.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
-import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui.dart';
+import 'package:authpass/cloud_storage/storage_place.dart';
 import 'package:authpass/cloud_storage/webdav/webdav_provider.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
@@ -52,9 +52,15 @@ class OpenVaultScreen extends StatefulWidget {
 
 class _OpenVaultScreenState extends State<OpenVaultScreen> {
   @override
+  void initState() {
+    super.initState();
+    unawaited(context.read<CloudStorageBloc>().loadAccounts());
+  }
+
+  @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
-    final clouds = context.watch<CloudStorageBloc>().availableCloudStorage;
+    final places = StoragePlace.of(context);
     return SetupScaffold(
       title: loc.openVaultTitle,
       children: [
@@ -65,22 +71,23 @@ class _OpenVaultScreenState extends State<OpenVaultScreen> {
           subtitle: loc.openVaultDeviceHint,
           onTap: _openLocalOrInternalFile,
         ),
-        for (final cloud in [
-          ...clouds.whereType<AuthPassCloudProvider>(),
-          ...clouds.where((cloud) => cloud is! AuthPassCloudProvider),
+        for (final place in [
+          ...places.where((place) => place.provider is AuthPassCloudProvider),
+          ...places.where((place) => place.provider is! AuthPassCloudProvider),
         ]) ...[
           SetupChoice(
-            key: ValueKey(cloud.id),
-            icon: cloud.displayIcon.iconData.widget(),
-            title: cloud is WebDavProvider
+            key: place.key,
+            icon: place.provider.displayIcon.iconData.widget(),
+            title: place.provider is WebDavProvider && !place.hasOwnName
                 ? loc.openVaultWebDav
-                : cloud.displayName,
-            subtitle: switch (cloud) {
+                : place.name(loc),
+            subtitle: switch (place.provider) {
+              WebDavProvider() when place.isKnownAccount => loc.openVaultWebDav,
               WebDavProvider() => loc.openVaultWebDavHint,
               AuthPassCloudProvider() => loc.openVaultCloudHint,
               _ => null,
             },
-            onTap: () => _loadFromCloudStorage(cloud),
+            onTap: () => _loadFromCloudStorage(place),
           ),
         ],
         SetupChoice(
@@ -111,7 +118,8 @@ class _OpenVaultScreenState extends State<OpenVaultScreen> {
     }
   }
 
-  Future<void> _loadFromCloudStorage(CloudStorageProvider cs) async {
+  Future<void> _loadFromCloudStorage(StoragePlace place) async {
+    final cs = place.provider;
     context.read<Analytics>().trackStorage(
       StorageOperation.choose,
       StorageBackend.cloud(cs.type),
@@ -120,9 +128,7 @@ class _OpenVaultScreenState extends State<OpenVaultScreen> {
       await Navigator.of(context).push(CloudVaultsScreen.route(cs));
       return;
     }
-    final source = await Navigator.of(
-      context,
-    ).push(CloudStorageSelector.route(cs, CloudStorageOpenConfig()));
+    final source = await place.choose(context, CloudStorageOpenConfig());
     if (source != null && mounted) {
       await _openCredentials(source.fileSource);
     }

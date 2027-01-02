@@ -49,6 +49,9 @@ class _CloudFileSource extends UpgradeFileSource
   String storageName(AppLocalizations loc) => 'AuthPass Cloud';
 
   @override
+  String storageNameOnScreen(AppLocalizations loc) => storageName(loc);
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

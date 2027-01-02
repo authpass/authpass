@@ -39,7 +39,7 @@ class PaperSheet {
     final hasAccount = isElsewhere && account != null && account.isNotEmpty;
     final where = [
       if (isElsewhere) ...[
-        ?source.storageName(loc),
+        ?source.storageNameOnScreen(loc),
         if (hasAccount) ...[account],
       ],
     ];

@@ -12,6 +12,7 @@ import 'package:authpass/bloc/kdbx/file_source_local.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/browser/settings.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
+import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
@@ -28,6 +29,7 @@ import 'package:mockito/mockito.dart';
 import 'package:provider/provider.dart';
 import 'package:rxdart/rxdart.dart';
 
+import '../../util/setup_util.dart';
 import '../../util/test_util.dart';
 import '../../util/test_util.mocks.dart';
 
@@ -91,6 +93,7 @@ void main() {
         providers: [
           Provider<Env>.value(value: TestEnv(EnvSecretsFake(null))),
           Provider<KdbxBloc>.value(value: bloc),
+          Provider<CloudStorageBloc>.value(value: FakeCloudStorage({})),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -147,6 +150,7 @@ void main() {
         providers: [
           Provider<Env>.value(value: TestEnv(EnvSecretsFake(null))),
           Provider<KdbxBloc>.value(value: bloc),
+          Provider<CloudStorageBloc>.value(value: FakeCloudStorage({})),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -305,6 +309,7 @@ void main() {
         providers: [
           Provider<Env>.value(value: TestEnv(EnvSecretsFake(null))),
           Provider<KdbxBloc>.value(value: bloc),
+          Provider<CloudStorageBloc>.value(value: FakeCloudStorage({})),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,

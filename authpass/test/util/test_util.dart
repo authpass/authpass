@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/path_util.dart';
 import 'package:file/file.dart';
@@ -102,6 +103,16 @@ class CloudStorageHelperMock implements CloudStorageHelperBase {
     storage[cloudStorageId] = data;
     await _file.writeAsString(json.encode(storage));
   }
+
+  @override
+  Future<void> saveSignIn(
+    String cloudStorageId,
+    String data, {
+    required StorageAccount account,
+  }) => saveCredentials(cloudStorageId, data);
+
+  @override
+  Future<StorageAccount?> loadAccount(String cloudStorageId) async => null;
 
   @override
   Future<void> deleteCredentials(String cloudStorageId) async {
