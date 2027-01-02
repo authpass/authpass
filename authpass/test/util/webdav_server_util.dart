@@ -10,12 +10,25 @@ import 'package:http/testing.dart';
 /// A made-up WebDAV server with one folder. All of them use the same versions,
 /// so nothing but the address tells them apart.
 class MemoryDav {
-  MemoryDav({this.user = 'somebody', this.password = 'synthetic'});
+  MemoryDav({
+    this.user = 'somebody',
+    this.password = 'synthetic',
+    this.folder = '/dav/',
+    this.calledItself = '',
+  });
 
-  static const folder = '/dav/';
+  final String folder;
+
+  /// What its answers have before each path. WebDAV allows a whole address like
+  /// `https://server.example`, or nothing.
+  final String calledItself;
 
   final String user;
   String password;
+
+  /// Whether it has the new `ETag` in its answer to a save. Not every server
+  /// does.
+  bool tellsVersionOfSave = true;
 
   /// By their path.
   final files = <String, Uint8List>{};
@@ -56,10 +69,10 @@ class MemoryDav {
     if (method == 'PROPFIND') {
       return http.Response(
         '<d:multistatus xmlns:d="DAV:">'
-        '<d:response><d:href>$folder</d:href>'
+        '<d:response><d:href>$calledItself$folder</d:href>'
         '<d:resourcetype><d:collection/></d:resourcetype></d:response>'
         '${[
-          for (final file in files.keys) ...['<d:response><d:href>$file</d:href><d:resourcetype/></d:response>'],
+          for (final file in files.keys) ...['<d:response><d:href>$calledItself$file</d:href><d:resourcetype/></d:response>'],
         ].join()}'
         '</d:multistatus>',
         HttpStatus.multiStatus,
@@ -75,7 +88,11 @@ class MemoryDav {
       return http.Response(
         '',
         HttpStatus.created,
-        headers: {'etag': _etag(path)},
+        headers: {
+          if (tellsVersionOfSave) ...{
+            'etag': _etag(path),
+          },
+        },
       );
     }
     final file = files[path];
@@ -119,9 +136,9 @@ class MemoryDav {
 /// each answer.
 http.Client davClient(
   Map<String, MemoryDav> servers, {
-  Future<void> Function()? before,
+  Future<void> Function(http.Request request)? before,
 }) => MockClient((request) async {
-  await before?.call();
+  await before?.call(request);
   final server = servers[request.url.host];
   if (server == null) {
     throw http.ClientException('Failed host lookup: synthetic');

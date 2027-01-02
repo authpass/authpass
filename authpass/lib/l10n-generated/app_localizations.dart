@@ -4439,6 +4439,384 @@ abstract class AppLocalizations {
   /// **'AuthPass can’t keep any more accounts on this device. Sign out of one which you no longer need, and remove its vaults from the list.'**
   String get storageTooManyAccounts;
 
+  /// In the menu of the list of files on a WebDAV server, and the title of the page which it opens. For a server which moved to another address.
+  ///
+  /// In en, this message translates to:
+  /// **'Change address'**
+  String get storageChangeAddress;
+
+  /// At the top of the page storageChangeAddress. Below are fields for the new address and the password.
+  ///
+  /// In en, this message translates to:
+  /// **'For a server which has moved. Your vaults stay in the list, and AuthPass looks for each of them in the same folder at the new address.'**
+  String get storageChangeAddressText;
+
+  /// After somebody entered the new address of a server with storageChangeAddress, but it is the one of another server in the list.
+  ///
+  /// In en, this message translates to:
+  /// **'You have already added {server}. Open your vaults from there.'**
+  String storageAddressTaken(String server);
+
+  /// Somebody wants to open a vault from the list of recent vaults. Its server has another address since, see storageChangeAddress, and there is no copy on this device to compare with.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass only knows where “{name}” was at an earlier address of {server}. To keep using it, open it from the list of files there.'**
+  String storageMovedNoCopy(String server, String name);
+
+  /// A vault can't be saved, because its server has another address, see storageChangeAddress, and the vault is missing there or another one has its place.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass didn’t find this vault at the current address of {server}. Nothing was overwritten. To keep your changes, save them to another file with “{saveAs}”.'**
+  String storageMovedNotSaved(String server, String saveAs);
+
+  /// Page in the settings. Lists the accounts of cloud storages and the servers where somebody keeps vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage accounts'**
+  String get storageAccountsTitle;
+
+  /// Below storageAccountsTitle in the settings. How many of the accounts need a sign-in before something can be saved there.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 needs a sign-in} other{{count} need a sign-in}}'**
+  String storageAccountsNeedSignIn(int count);
+
+  /// Below storageAccountsTitle in the settings, if no account needs a sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No accounts yet} =1{1 account} other{{count} accounts}}'**
+  String storageAccountsCount(int count);
+
+  /// Heading on the page storageAccountsTitle, above the accounts which need a sign-in.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to save changes'**
+  String get storageAccountsToSignIn;
+
+  /// Heading on the page storageAccountsTitle, above all other accounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in'**
+  String get storageAccountsSignedIn;
+
+  /// Below the name of an account on the page storageAccountsTitle. Says which vaults are stored there.
+  ///
+  /// In en, this message translates to:
+  /// **'For {vaults}'**
+  String storageAccountFor(String vaults);
+
+  /// Below the name of an account on the page storageAccountsTitle, for example “jane, for Personal and Family”. The account is a user name or the name of a storage such as Google Drive.
+  ///
+  /// In en, this message translates to:
+  /// **'{account}, for {vaults}'**
+  String storageAccountOfFor(String account, String vaults);
+
+  /// Below the name of an account on the page storageAccountsTitle, if no vault on this device is stored there.
+  ///
+  /// In en, this message translates to:
+  /// **'No vaults from here'**
+  String get storageAccountNoVaults;
+
+  /// The names of two vaults within a sentence.
+  ///
+  /// In en, this message translates to:
+  /// **'{first} and {second}'**
+  String storageVaultsTwo(String first, String second);
+
+  /// The names of two vaults within a sentence, and how many others there are.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{first}, {second} and 1 more} other{{first}, {second} and {count} more}}'**
+  String storageVaultsMore(String first, String second, int count);
+
+  /// Below an account on the page storageAccountsTitle. The storage did not accept the sign-in the last time. Next to it is the button saveSignInButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in was refused'**
+  String get storageSignInRefused;
+
+  /// Below an account on the page storageAccountsTitle. Next to it is the button saveSignInButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out'**
+  String get storageSignedOut;
+
+  /// Below an account on the page storageAccountsTitle, if the encrypted storage of the system doesn’t work, for example because the keyring is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in can’t be read on this device'**
+  String get storageSignInUnreadable;
+
+  /// Button on the page storageAccountsTitle, and the title of the list which it opens. Leads to signing in to a storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an account'**
+  String get storageAddAccount;
+
+  /// Below storageAddAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own server, Google Drive and more'**
+  String get storageAddAccountHint;
+
+  /// On the page storageAccountsTitle, if there are no accounts yet. Above the button storageAddAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'You can keep a vault on your own server, or in a storage such as Google Drive, OneDrive or Dropbox. Then you can open it on your other devices, too.'**
+  String get storageAccountsNone;
+
+  /// Like storageAccountsNone, for a version of AuthPass which only has WebDAV.
+  ///
+  /// In en, this message translates to:
+  /// **'You can keep a vault on your own server, with WebDAV or Nextcloud. Then you can open it on your other devices, too.'**
+  String get storageAccountsNoneServer;
+
+  /// Link at the end of the page storageAccountsTitle, leads to the page about the account of AuthPass Cloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Your AuthPass Cloud account has its own page'**
+  String get storageAccountsCloud;
+
+  /// Heading on the page about an account of a storage, above the vaults which are stored there.
+  ///
+  /// In en, this message translates to:
+  /// **'Vaults from here'**
+  String get storageVaultsHere;
+
+  /// Below the name of a vault on the page about an account of a storage. The vault is unlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Open now'**
+  String get storageVaultOpen;
+
+  /// Below the name of a vault on the page about an account of a storage. The time is timeToday, timeYesterday or a date.
+  ///
+  /// In en, this message translates to:
+  /// **'Last opened {time}'**
+  String storageVaultLastOpened(String time);
+
+  /// Below the name of a vault on the page about an account of a storage, if nobody is signed in there. When the copy for reading offline was saved. The time is timeToday, timeYesterday or a date.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on this device, {time}'**
+  String storageVaultCopy(String time);
+
+  /// Heading on the page about an account of a storage, above the user name and the address.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get storageAccountHeading;
+
+  /// Above the address of a server on the page about an account of a storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Address'**
+  String get storageAddress;
+
+  /// Button next to storageAddress, opens the page storageChangeAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get storageAddressChange;
+
+  /// At the top of the page about an account of a storage.
+  ///
+  /// In en, this message translates to:
+  /// **'{storage} refused the sign-in'**
+  String storageRefusedTitle(String storage);
+
+  /// At the top of the page about an account of a storage.
+  ///
+  /// In en, this message translates to:
+  /// **'You are signed out of {storage}'**
+  String storageSignedOutTitle(String storage);
+
+  /// At the top of the page about an account of a storage, if the encrypted storage of the system doesn’t work, for example because the keyring is locked.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t read your sign-in on this device'**
+  String get storageUnreadableTitle;
+
+  /// Below storageRefusedTitle, storageSignedOutTitle or storageUnreadableTitle. Names the vaults of the account.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{vaults} still opens with the copy saved on this device. To save changes, sign in again.} other{{vaults} still open with the copies saved on this device. To save changes, sign in again.}}'**
+  String storageSignInToSave(int count, String vaults);
+
+  /// Like storageSignInToSave, if there isn’t a copy of each vault on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'To open your vaults from here and to save changes, sign in again.'**
+  String get storageSignInToOpen;
+
+  /// Like storageSignInToSave, if no vault on this device is stored there.
+  ///
+  /// In en, this message translates to:
+  /// **'To open a vault from here, sign in again.'**
+  String get storageSignInToUse;
+
+  /// Button below storageSignInToSave, and below storageNotSavedSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in again'**
+  String get storageSignInAgain;
+
+  /// Below the row mailSignOut on the page about an account of a storage.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{vault} can stay in your list} other{Your vaults can stay in your list}}'**
+  String storageSignOutKeeps(int count, String vault);
+
+  /// Title of a question.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out of {storage}?'**
+  String storageSignOutTitle(String storage);
+
+  /// Below storageSignOutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'None of the vaults on this device are stored there.'**
+  String get storageSignOutNoVaults;
+
+  /// Below storageSignOutTitle. The choices are storageSignOutKeep and storageSignOutRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'What should happen to {vaults}?'**
+  String storageSignOutVaults(String vaults);
+
+  /// Choice below storageSignOutVaults, chosen from the start. The list is the one of recent vaults.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Keep it in the list} other{Keep them in the list}}'**
+  String storageSignOutKeep(int count);
+
+  /// Below storageSignOutKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{It opens with the copy saved on this device. To save changes, sign in again.} other{They open with the copies saved on this device. To save changes, sign in again.}}'**
+  String storageSignOutKeepText(int count);
+
+  /// Choice below storageSignOutVaults.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Remove it from the list} other{Remove them from the list}}'**
+  String storageSignOutRemove(int count);
+
+  /// Below storageSignOutRemove, says which vaults are open and get closed. Followed by storageSignOutRemoveText.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{vaults} is closed.} other{{vaults} are closed.}}'**
+  String storageSignOutCloses(int count, String vaults);
+
+  /// Below storageSignOutRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The copy on this device is deleted. Nothing is deleted where the vault is stored.} other{The copies on this device are deleted. Nothing is deleted where the vaults are stored.}}'**
+  String storageSignOutRemoveText(int count);
+
+  /// Button if storageSignOutRemove is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Sign out and remove vault} other{Sign out and remove vaults}}'**
+  String storageSignOutRemoveButton(int count);
+
+  /// Title of a question while signing out of a storage.
+  ///
+  /// In en, this message translates to:
+  /// **'Save {vaults} first?'**
+  String storageSaveFirstTitle(String vaults);
+
+  /// Below storageSaveFirstTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{vaults} has changes that aren’t saved yet. After signing out, they can’t be saved to {storage}.} other{{vaults} have changes that aren’t saved yet. After signing out, they can’t be saved to {storage}.}}'**
+  String storageSaveFirstText(int count, String vaults, String storage);
+
+  /// Button below storageSaveFirstText.
+  ///
+  /// In en, this message translates to:
+  /// **'Save and sign out'**
+  String get storageSaveAndSignOut;
+
+  /// Title after storageSaveAndSignOut did not work. Nobody is signed out yet.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{vaults} wasn’t saved} other{{vaults} weren’t saved}}'**
+  String storageNotSavedTitle(int count, String vaults);
+
+  /// Below storageNotSavedTitle, if there is no connection.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass can’t reach {storage} right now. You are still signed in.'**
+  String storageNotSavedOffline(String storage);
+
+  /// Below storageNotSavedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{storage} needs you to sign in again before something can be saved.'**
+  String storageNotSavedSignIn(String storage);
+
+  /// Below storageNotSavedTitle, for any other reason.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving to {storage} didn’t work. You are still signed in.'**
+  String storageNotSavedOther(String storage);
+
+  /// Below the reason why saving did not work, if the vaults get closed and removed from the list.
+  ///
+  /// In en, this message translates to:
+  /// **'If you sign out without saving, your last changes in {vaults} are lost.'**
+  String storageChangesLostClosed(String vaults);
+
+  /// Below the reason why saving did not work, if the vaults stay open.
+  ///
+  /// In en, this message translates to:
+  /// **'If you sign out without saving, your last changes in {vaults} are lost once it is closed, unless you sign in again and save before.'**
+  String storageChangesLostLater(String vaults);
+
+  /// Button below storageChangesLostClosed and storageChangesLostLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out without saving'**
+  String get storageSignOutWithoutSaving;
+
+  /// On the page storageChangeAddress, above the address of the server.
+  ///
+  /// In en, this message translates to:
+  /// **'Current address'**
+  String get storageAddressNow;
+
+  /// Field on the page storageChangeAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'New address'**
+  String get storageAddressNew;
+
+  /// Below the name of a vault on the page storageChangeAddress. AuthPass looks for the vault at the new address right away.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked now, as it is open'**
+  String get storageAddressCheckedNow;
+
+  /// Below the name of a vault on the page storageChangeAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked the next time you open it'**
+  String get storageAddressCheckedLater;
+
+  /// Below the vaults on the page storageChangeAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass only uses the new address for a vault after finding the same vault there.'**
+  String get storageAddressSafe;
+
+  /// Button on the page storageChangeAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Check and change'**
+  String get storageAddressCheck;
+
   ///
   ///
   /// In en, this message translates to:
@@ -7058,6 +7436,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'What to do'**
   String get offlineOtherAccountButton;
+
+  /// Above the list of logins instead of offlineNotLoaded, after somebody changed the address of a server with storageChangeAddress. The vault is missing there, or another one has its place. offlineCopyToday or similar follows in the same paragraph.
+  ///
+  /// In en, this message translates to:
+  /// **'AuthPass didn’t find this vault at the current address of {storage}, at least not with the same master password.'**
+  String offlineMoved(String storage);
+
+  /// Last sentence of the paragraph which starts with offlineMoved. The button below it is offlineRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'To save changes, open the vault from the list of files there.'**
+  String get offlineMovedSaving;
 
   /// Above the list of logins instead of offlineNotLoaded, if somebody signed out of the cloud storage, or the sign-in ended. offlineCopyToday or similar follows in the same paragraph.
   ///

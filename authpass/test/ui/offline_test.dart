@@ -405,6 +405,49 @@ void main() {
     await waitFor(tester, () => notice.evaluate().isEmpty);
   });
 
+  testWidgets('tells if a vault is not at the new address', (tester) async {
+    final storage = MovingStorage();
+    harness = (await tester.runAsync(
+      () => OfflineHarness.create(const ['Vault'], storage),
+    ))!;
+    storage.movedTo = 'there';
+    await tester.runAsync(harness.open);
+    await show(tester);
+    expect(dialog, findsNothing);
+    expect(find.text('Entry Vault'), findsOneWidget);
+    expect(
+      find.textContaining(loc.offlineMoved('Test Drive')),
+      findsOneWidget,
+    );
+    expect(find.textContaining(loc.offlineMovedSaving), findsOneWidget);
+
+    // Nothing else happens before somebody asks.
+    final loads = storage.loads;
+    await tester.pump(const Duration(hours: 1));
+    expect(storage.loads, loads);
+
+    change(0);
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.byIcon(AppIcons.save).first);
+    await waitFor(tester, asks);
+    expect(
+      find.text(loc.storageMovedNotSaved('Test Drive', loc.saveAs)),
+      findsOneWidget,
+    );
+    await closeMessage(tester);
+    expect(storage.saved, isEmpty);
+
+    storage.changeElsewhere('there', storage.files['Vault']!);
+    await tester.tap(find.text(loc.offlineRetry));
+    await waitFor(tester, () => notice.evaluate().isEmpty);
+    await tester.tap(find.byIcon(AppIcons.save).first);
+    await waitFor(tester, () => storage.saved.isNotEmpty);
+    expect(storage.saved, ['there']);
+    await waitFor(tester, () => !harness.file().hasChangesToSave);
+    expect(dialog, findsNothing);
+  });
+
   testWidgets('a missing sign-in comes before other problems', (tester) async {
     await open(tester, ids: ['Home', 'Work']);
     await show(tester);
@@ -1061,6 +1104,36 @@ void main() {
         find.text(loc.cloudStorageLogInActionLabel('Test Drive')),
         findsOneWidget,
       );
+      expect(find.byType(CredentialsScreen), findsNothing);
+    });
+
+    testWidgets('opens its copy after the server moved', (tester) async {
+      final storage = MovingStorage();
+      harness = (await tester.runAsync(
+        () => OfflineHarness.create(const ['Vault'], storage),
+      ))!;
+      storage.movedTo = 'there';
+      await tapRecent(tester);
+      expect(find.byType(CredentialsScreen), findsOneWidget);
+      expect(dialog, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('says what to do after the server moved without a copy', (
+      tester,
+    ) async {
+      final storage = MovingStorage();
+      harness = (await tester.runAsync(
+        () => OfflineHarness.create(const ['Vault'], storage),
+      ))!;
+      storage.movedTo = 'there';
+      await tester.runAsync(harness.sources.single.deleteCache);
+      await tapRecent(tester);
+      expect(
+        find.text(loc.storageMovedNoCopy('Test Drive', 'Vault')),
+        findsOneWidget,
+      );
+      await closeMessage(tester);
       expect(find.byType(CredentialsScreen), findsNothing);
     });
 

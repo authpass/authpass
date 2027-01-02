@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
+import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
@@ -13,6 +14,7 @@ import 'package:authpass/cloud_storage/webdav/webdav_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/cloud/cloud_auth.dart';
+import 'package:authpass/ui/screens/storage_address_screen.dart';
 import 'package:authpass/ui/widgets/link_button.dart';
 import 'package:authpass/ui/widgets/primary_button.dart';
 import 'package:authpass/utils/connection_error.dart';
@@ -73,16 +75,72 @@ class CloudStorageAuthentication extends StatefulWidget {
       },
       forceNoOpenUrl: forceNoOpenUrl,
     );
-    if (signedIn == true &&
-        provider is CloudStorageWithAccounts &&
-        context.mounted) {
-      // AuthPass may not have known before whose account it is.
-      unawaited(context.read<CloudStorageBloc>().loadAccounts());
+    if (signedIn == true && context.mounted) {
+      final storages = context.read<CloudStorageBloc?>();
+      if (provider is CloudStorageWithAccounts) {
+        // AuthPass may not have known before whose account it is.
+        unawaited(storages?.loadAccounts());
+      }
+      storages?.signInChanged();
     }
     if (!stored && context.mounted) {
       await showNotStored(context, provider);
     }
     return signedIn ?? false;
+  }
+
+  /// Lets somebody enter another address for the server of [provider], and its
+  /// vaults follow. Returns whether the address changed.
+  static Future<bool> changeAddress(
+    BuildContext context,
+    CloudStorageProvider provider,
+  ) async =>
+      await Navigator.of(
+        context,
+        rootNavigator: true,
+      ).push(StorageAddressScreen.route(provider)) ??
+      false;
+
+  /// Takes the address and password which somebody [entered] for the server of
+  /// [provider]. Shows errors itself. Returns whether the address changed.
+  static Future<bool> useAddress(
+    BuildContext context,
+    CloudStorageProvider provider,
+    UrlUsernamePasswordResult entered,
+  ) async {
+    final storages = context.read<CloudStorageBloc>();
+    final vaults = context.read<KdbxBloc>();
+    AccountAlreadyThereException? taken;
+    final isChanged = await _run(
+      context,
+      provider,
+      (_) async {
+        try {
+          return await storages.changeAddress(
+            provider as CloudStorageOnServer,
+            (prompt) async => prompt.result(entered),
+          );
+        } on AccountAlreadyThereException catch (e) {
+          taken = e;
+          return false;
+        }
+      },
+    );
+    if (isChanged == true) {
+      // Downloads each vault which is open, and never throws.
+      unawaited(vaults.followMovedVaults(provider));
+      return true;
+    }
+    if (taken case final taken? when context.mounted) {
+      final loc = AppLocalizations.of(context);
+      await DialogUtils.showSimpleAlertDialog(
+        context,
+        loc.storageChangeAddress,
+        loc.storageAddressTaken(taken.provider.nameOnScreen),
+        routeAppend: 'storageAddressTaken',
+      );
+    }
+    return false;
   }
 
   /// Tells that somebody is only signed in until AuthPass is closed.
@@ -345,6 +403,9 @@ class _CloudStorageAuthenticationState
     final file = await _whileBusy(
       () => CloudStorageAuthentication.chooseFile(context, widget.provider),
     );
+    if (!mounted) {
+      return;
+    }
     if (file != null) {
       widget.onFileChosen!(file);
     } else if (widget.provider.isAuthenticated) {
@@ -597,7 +658,44 @@ class UrlUsernamePasswordDialog extends StatefulWidget {
       _UrlUsernamePasswordDialogState();
 }
 
-final _urlRegex = RegExp(r'^https?://');
+/// Where somebody enters the address of a server.
+class WebDavAddressField extends StatelessWidget {
+  const WebDavAddressField({
+    super.key,
+    required this.controller,
+    required this.label,
+    this.enabled = true,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final bool enabled;
+
+  static final _urlRegex = RegExp(r'^https?://');
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    return TextFormField(
+      controller: controller,
+      enabled: enabled,
+      keyboardType: TextInputType.url,
+      decoration: InputDecoration(
+        labelText: label,
+        helperText: loc.webDavUrlHelperText,
+        hintText: nonNls('https://my.nextcloud.com/webdav'),
+      ),
+      autocorrect: false,
+      validator:
+          (SValidator.notEmpty(msg: loc.webDavUrlValidatorError) +
+                  SValidator.isTrue(
+                    (str) => _urlRegex.hasMatch(str!),
+                    loc.webDavUrlValidatorInvalidUrlError,
+                  ))
+              .call,
+    );
+  }
+}
 
 class _UrlUsernamePasswordDialogState extends State<UrlUsernamePasswordDialog> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
@@ -640,23 +738,7 @@ class _UrlUsernamePasswordDialogState extends State<UrlUsernamePasswordDialog> {
   }
 
   List<Widget> _accountFields(AppLocalizations loc) => [
-    TextFormField(
-      controller: _url,
-      keyboardType: TextInputType.url,
-      decoration: InputDecoration(
-        labelText: loc.webDavUrlLabel,
-        helperText: loc.webDavUrlHelperText,
-        hintText: nonNls('https://my.nextcloud.com/webdav'),
-      ),
-      autocorrect: false,
-      validator:
-          (SValidator.notEmpty(msg: loc.webDavUrlValidatorError) +
-                  SValidator.isTrue(
-                    (str) => _urlRegex.hasMatch(str!),
-                    loc.webDavUrlValidatorInvalidUrlError,
-                  ))
-              .call,
-    ),
+    WebDavAddressField(controller: _url, label: loc.webDavUrlLabel),
     TextFormField(
       controller: _username,
       keyboardType: TextInputType.emailAddress,

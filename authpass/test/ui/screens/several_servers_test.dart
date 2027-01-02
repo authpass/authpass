@@ -12,6 +12,7 @@ import 'package:authpass/cloud_storage/storage_place.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/l10n-generated/app_localizations_en.dart';
+import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/screens/open_vault_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -148,7 +149,7 @@ void main() {
     // Closes the pages, which then look whether an account is still needed.
     await tester.pumpWidget(const SizedBox());
     await tester.pumpAndSettle();
-  }, () => davClient(servers, before: () async => answering?.future));
+  }, () => davClient(servers, before: (_) async => answering?.future));
 
   Future<void> tap(WidgetTester tester, Finder finder) async {
     await tester.tap(finder);
@@ -489,5 +490,74 @@ void main() {
         }
       },
     );
+  });
+
+  group('a server which moved', () {
+    final url = find.widgetWithText(TextFormField, 'https://one.example/dav/');
+
+    Future<void> openPage(WidgetTester tester) async {
+      await tap(tester, find.byIcon(AppIcons.more));
+      await tap(tester, find.text(loc.storageChangeAddress));
+      expect(find.text(loc.storageChangeAddressText), findsOneWidget);
+      // The user name stays as it is.
+      expect(find.text('somebody'), findsOneWidget);
+      expect(find.byType(TextFormField), findsNWidgets(2));
+    }
+
+    Future<void> enter(WidgetTester tester, String host) async {
+      await tester.enterText(url, 'https://$host/dav/');
+      await tester.enterText(password.last, 'synthetic');
+      await tap(tester, find.text(loc.storageAddressCheck));
+    }
+
+    for (final signsOut in [false, true]) {
+      testWidgets('gets its new address '
+          '${signsOut ? 'without' : 'with'} a sign-in', (tester) async {
+        await withScreen(tester, const OpenVaultScreen(), () async {
+          await addOne(tester);
+          await tap(tester, find.text('one.example'));
+          if (signsOut) {
+            await tap(tester, find.byTooltip(loc.logoutTooltip));
+          }
+          await openPage(tester);
+          await enter(tester, 'two.example');
+          expect(find.text('two.kdbx'), findsOneWidget);
+          expect(find.text('one.kdbx'), findsNothing);
+          expect(find.text('two.example'), findsOneWidget);
+          await back(tester);
+          expect(find.text('two.example'), findsOneWidget);
+          expect(find.text('one.example'), findsNothing);
+          expect(storage.records, isNot(contains('CloudAccounts')));
+        });
+      });
+    }
+
+    testWidgets('does not take the address of another one', (tester) async {
+      await withScreen(tester, const OpenVaultScreen(), () async {
+        await addOne(tester);
+        await tap(tester, addAnother);
+        await signIn(tester, 'two.example');
+        await back(tester);
+        await tap(tester, find.text('one.example'));
+        await openPage(tester);
+        await enter(tester, 'two.example');
+        expect(
+          find.text(loc.storageAddressTaken('two.example')),
+          findsOneWidget,
+        );
+        await tap(tester, find.text('OK'));
+        // What somebody entered is still there, to correct it.
+        expect(find.text('https://two.example/dav/'), findsOneWidget);
+        await back(tester);
+        expect(find.text('one.kdbx'), findsOneWidget);
+      });
+    });
+
+    testWidgets('can not be changed while adding it', (tester) async {
+      await withScreen(tester, const OpenVaultScreen(), () async {
+        await tap(tester, find.text(loc.openVaultWebDav));
+        expect(find.byIcon(AppIcons.more), findsNothing);
+      });
+    });
   });
 }
