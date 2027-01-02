@@ -29,6 +29,7 @@ import 'package:rxdart/rxdart.dart';
 
 import 'kdbx4_upgrade_util.dart';
 import 'memory_cloud_helper.dart';
+import 'no_accounts_util.dart';
 import 'test_util.dart';
 
 class _Events extends Fake implements AnalyticsEvents {
@@ -393,7 +394,9 @@ class _Deps extends Fake implements Deps {
   final Analytics analytics;
 }
 
-class _CloudStorage extends Fake implements CloudStorageBloc {
+class _CloudStorage extends Fake
+    with NoStorageAccounts
+    implements CloudStorageBloc {
   _CloudStorage(this.availableCloudStorage);
 
   @override
@@ -409,7 +412,7 @@ class _CloudStorage extends Fake implements CloudStorageBloc {
       UnknownStorageProvider(
         id: id,
         helper: MemoryCloudHelper(),
-        similar: providerById(UnknownStorageProvider.typeOf(id)),
+        similar: providerById(CloudStorageProvider.typeOf(id)),
       );
 }
 

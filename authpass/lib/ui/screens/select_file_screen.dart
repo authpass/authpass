@@ -19,6 +19,7 @@ import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/cloud_storage/unknown_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/theme.dart';
@@ -238,6 +239,8 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
   @override
   void initState() {
     super.initState();
+    // For the names of the servers in the list.
+    unawaited(context.read<CloudStorageBloc>().loadAccounts());
     if (AuthPassPlatform.isWeb) {
       _refreshWebFiles();
       _changesInOtherTabs = FileSourceWeb.changesInOtherTabs.listen(
@@ -570,7 +573,10 @@ class _SelectFileWidgetState extends State<SelectFileWidget>
       if (error is StorageUnreachableException) {
         return await DialogUtils.showNoConnection(
           context,
-          loc.noConnectionNoCopy(error.storageName, source.displayName),
+          loc.noConnectionNoCopy(
+            source.storageNameOnScreen(loc) ?? error.storageName,
+            source.displayName,
+          ),
         );
       }
       if (reason == OfflineReason.serverTrouble) {
@@ -622,6 +628,8 @@ class _RecentVaultTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final colors = Theme.of(context).colorScheme;
+    // For the name of the account.
+    context.watch<CloudStorageBloc?>();
     final location = _orEmpty(() => source.location(loc));
     final color = file.color;
     return SetupTile(
@@ -816,7 +824,9 @@ Future<void> _showServerTroubleNoCopy(BuildContext context, FileSource source) {
     context,
     null,
     [
-      loc.offlineServerTrouble(source.storageName(loc) ?? source.displayName),
+      loc.offlineServerTrouble(
+        source.storageNameOnScreen(loc) ?? source.displayName,
+      ),
       loc.serverTroubleNoCopy(source.displayName),
     ].join(Nls.SP),
     routeAppend: 'serverTrouble',
@@ -1044,6 +1054,8 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
   }
 
   String _location(AppLocalizations loc) {
+    // For the name of the account.
+    context.watch<CloudStorageBloc?>();
     final source = widget.kdbxFilePath;
     final location = source.location(loc);
     final lastOpened = widget.verifyDraft != null
@@ -1165,7 +1177,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
     if (reason == null || source is! FileSourceCloudStorage) {
       return const [];
     }
-    final storage = source.provider.displayName;
+    final storage = source.provider.nameOnScreen;
     return [
       const SizedBox(height: 12),
       Text(loc.unlockCopyPassword, style: theme.textTheme.bodyLarge),
@@ -1415,8 +1427,8 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
           loc.errorOpenFileAlreadyOpenTitle,
           loc.errorOpenFileAlreadyOpenBody(
             e.newFile.body.meta.databaseName.get()!,
-            e.openFileSource.displayPath,
-            e.newFileSource.displayPath,
+            e.openFileSource.pathOnScreen,
+            e.newFileSource.pathOnScreen,
           ),
           routeAppend: 'error/errorOpenFile',
         );
@@ -1476,7 +1488,7 @@ class _CredentialsScreenState extends State<CredentialsScreen> {
         await DialogUtils.showNoConnection(
           context,
           loc.noConnectionNoCopy(
-            e.storageName,
+            widget.kdbxFilePath.storageNameOnScreen(loc) ?? e.storageName,
             widget.kdbxFilePath.displayName,
           ),
         );

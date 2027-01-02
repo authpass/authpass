@@ -7,6 +7,7 @@ import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/cloud_storage/webdav/webdav_models.dart';
 import 'package:authpass/utils/connection_error.dart';
 import 'package:authpass/utils/format_utils.dart';
@@ -26,12 +27,24 @@ class WebDavClient extends NegotiateAuthClient {
   UserNamePasswordCredentials credentials;
 }
 
-class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
-  WebDavProvider({required super.helper});
+class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
+    implements CloudStorageWithAccounts {
+  WebDavProvider({required super.helper, this.id = _type});
 
   @NonNls
+  static const _type = 'WebDavProvider';
+
   @override
-  final String id = 'WebDavProvider';
+  final String id;
+
+  @override
+  String? accountName;
+
+  @override
+  WebDavProvider providerOfAccount(
+    String id, {
+    CloudStorageHelperBase? helper,
+  }) => WebDavProvider(helper: helper ?? this.helper, id: id);
 
   static const METHOD_HEAD = 'HEAD'; // NON-NLS
   static const METHOD_PUT = 'PUT'; // NON-NLS
@@ -83,7 +96,12 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
         await promptUser<
           UrlUsernamePasswordResult,
           UrlUsernamePasswordPromptData
-        >(urlPrompt, UrlUsernamePasswordPromptData());
+        >(
+          urlPrompt,
+          UrlUsernamePasswordPromptData(
+            account: await loadAccount() ?? await helper.loadAccount(id),
+          ),
+        );
     if (result == null) {
       _logger.finer('prompt was canceled by user.');
       return null;
@@ -98,7 +116,12 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
     // fetch root, to validate credentials.
     await propFind(client, null);
 
-    await storeCredentials(json.encode(credentials));
+    await helper.saveSignIn(
+      id,
+      json.encode(credentials),
+      // Without a host, it couldn't have answered.
+      account: credentials.account!,
+    );
     return client;
   }
 
@@ -166,6 +189,14 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient> {
   Future<String?> loadAccountName() async {
     final client = await requireAuthenticatedClient();
     return client.credentials.username;
+  }
+
+  @override
+  Future<StorageAccount?> loadAccount() async {
+    if (!await loadSavedAuth()) {
+      return null;
+    }
+    return (await requireAuthenticatedClient()).credentials.account;
   }
 
   /// The ID is only a path. The same one can lead to another file on another

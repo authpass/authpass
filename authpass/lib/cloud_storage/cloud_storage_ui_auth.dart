@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:authpass/bloc/app_data.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
+import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_adapt.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_authpass_cloud.dart';
 import 'package:authpass/cloud_storage/oauth_redirect.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/cloud_storage/webdav/webdav_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -57,7 +59,6 @@ class CloudStorageAuthentication extends StatefulWidget {
     CloudStorageProvider provider, {
     bool forceNoOpenUrl = false,
   }) async {
-    final loc = AppLocalizations.of(context);
     var stored = true;
     final signedIn = await _run(
       context,
@@ -72,15 +73,30 @@ class CloudStorageAuthentication extends StatefulWidget {
       },
       forceNoOpenUrl: forceNoOpenUrl,
     );
+    if (signedIn == true &&
+        provider is CloudStorageWithAccounts &&
+        context.mounted) {
+      // AuthPass may not have known before whose account it is.
+      unawaited(context.read<CloudStorageBloc>().loadAccounts());
+    }
     if (!stored && context.mounted) {
-      await DialogUtils.showSimpleAlertDialog(
-        context,
-        loc.cloudStorageSignInNotStoredTitle,
-        loc.cloudStorageSignInNotStoredBody(provider.displayName),
-        routeAppend: 'cloudStorageSignInNotStored',
-      );
+      await showNotStored(context, provider);
     }
     return signedIn ?? false;
+  }
+
+  /// Tells that somebody is only signed in until AuthPass is closed.
+  static Future<void> showNotStored(
+    BuildContext context,
+    CloudStorageProvider provider,
+  ) {
+    final loc = AppLocalizations.of(context);
+    return DialogUtils.showSimpleAlertDialog(
+      context,
+      loc.cloudStorageSignInNotStoredTitle,
+      loc.cloudStorageSignInNotStoredBody(provider.nameOnScreen),
+      routeAppend: 'cloudStorageSignInNotStored',
+    );
   }
 
   /// Lets the user choose a file on a page of the storage, see
@@ -142,19 +158,19 @@ class CloudStorageAuthentication extends StatefulWidget {
         content: switch ((chooses, saving)) {
           (true, true) => loc.cloudStorageChooseVaultToSave(
             source.displayPath,
-            provider.displayName,
+            provider.nameOnScreen,
             loc.saveAs,
           ),
           (true, false) => loc.cloudStorageChooseVaultAgain(
             source.displayPath,
-            provider.displayName,
+            provider.nameOnScreen,
           ),
-          (false, true) => loc.cloudStorageLogInToSave(provider.displayName),
-          (false, false) => loc.cloudStorageLogInAgain(provider.displayName),
+          (false, true) => loc.cloudStorageLogInToSave(provider.nameOnScreen),
+          (false, false) => loc.cloudStorageLogInAgain(provider.nameOnScreen),
         },
         positiveButtonText: chooses
             ? loc.cloudStorageChooseVault
-            : loc.cloudStorageLogInActionLabel(provider.displayName),
+            : loc.cloudStorageLogInActionLabel(provider.nameOnScreen),
       ),
     );
     if (!confirmed || !context.mounted) {
@@ -219,7 +235,7 @@ class CloudStorageAuthentication extends StatefulWidget {
             return;
           }
           final code = await SimpleAuthCodePromptDialog(
-            title: loc.cloudStorageAuthCodeDialogTitle(provider.displayName),
+            title: loc.cloudStorageAuthCodeDialogTitle(provider.nameOnScreen),
             labelText: loc.cloudStorageAuthCodeLabel,
           ).show(context);
           prompt.result(OAuthTokenResult(code));
@@ -230,7 +246,7 @@ class CloudStorageAuthentication extends StatefulWidget {
             >) {
           final answer = await OAuthBrowserDialog.signIn(
             context,
-            providerName: provider.displayName,
+            providerName: provider.nameOnScreen,
             data: prompt.data,
           );
           prompt.result(OAuthBrowserResult(answer));
@@ -239,7 +255,9 @@ class CloudStorageAuthentication extends StatefulWidget {
               UrlUsernamePasswordResult,
               UrlUsernamePasswordPromptData
             >) {
-          final result = await UrlUsernamePasswordDialog().show(context);
+          final result = await UrlUsernamePasswordDialog(
+            account: prompt.data.account,
+          ).show(context);
           prompt.result(result);
         } else if (prompt
             is UserAuthenticationPrompt<
@@ -278,14 +296,14 @@ class CloudStorageAuthentication extends StatefulWidget {
           context,
           provider is WebDavProvider
               ? loc.noConnectionAddress
-              : loc.noConnectionText(provider.displayName),
+              : loc.noConnectionText(provider.nameOnScreen),
         );
         return null;
       }
       await DialogUtils.showErrorDialog(
         context,
         loc.cloudStorageAuthErrorTitle,
-        loc.cloudStorageAuthErrorMessage(provider.displayName, e),
+        loc.cloudStorageAuthErrorMessage(provider.nameOnScreen, e),
         error: e,
       );
       return null;
@@ -353,7 +371,7 @@ class _CloudStorageAuthenticationState
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 400),
               child: Text(
-                loc.cloudStorageChooseVaultCaption(provider.displayName),
+                loc.cloudStorageChooseVaultCaption(provider.nameOnScreen),
                 style: theme.textTheme.bodySmall,
                 textAlign: TextAlign.center,
               ),
@@ -370,7 +388,7 @@ class _CloudStorageAuthenticationState
     final defaultLoginWidget = PrimaryButton(
       icon: const Icon(AppIcons.signIn),
       onPressed: _busy ? null : _logIn,
-      child: Text(loc.cloudStorageLogInActionLabel(provider.displayName)),
+      child: Text(loc.cloudStorageLogInActionLabel(provider.nameOnScreen)),
     );
     final loginWidget = provider is CloudStorageCustomLoginButtonAdapter
         ? provider.getCustomLoginWidget(
@@ -562,6 +580,11 @@ class _OAuthBrowserDialogState extends State<OAuthBrowserDialog> {
 }
 
 class UrlUsernamePasswordDialog extends StatefulWidget {
+  const UrlUsernamePasswordDialog({super.key, this.account});
+
+  /// See [UrlUsernamePasswordPromptData.account].
+  final StorageAccount? account;
+
   Future<UrlUsernamePasswordResult?> show(BuildContext context) =>
       showDialog<UrlUsernamePasswordResult>(
         context: context,
@@ -577,52 +600,102 @@ final _urlRegex = RegExp(r'^https?://');
 
 class _UrlUsernamePasswordDialogState extends State<UrlUsernamePasswordDialog> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-  final TextEditingController _url = TextEditingController();
-  final TextEditingController _username = TextEditingController();
+  late final TextEditingController _url = TextEditingController(
+    text: widget.account?.address,
+  );
+  late final TextEditingController _username = TextEditingController(
+    text: widget.account?.user,
+  );
   final TextEditingController _password = TextEditingController();
+
+  void _submit() {
+    if (_formKey.currentState!.validate()) {
+      Navigator.of(context).pop(
+        UrlUsernamePasswordResult(
+          _url.text,
+          _username.text,
+          _password.text,
+        ),
+      );
+    }
+  }
+
+  /// Whoever signs in again sees where, and can't change it: the vaults of this
+  /// account must not lead to another one.
+  List<Widget> _accountLines(AppLocalizations loc, StorageAccount account) {
+    final theme = Theme.of(context);
+    return [
+      for (final (label, value) in [
+        (loc.webDavUrlLabel, account.address),
+        (loc.webDavAuthUser, account.user),
+      ]) ...[
+        if (value != null && value.isNotEmpty) ...[
+          Text(label, style: theme.textTheme.labelMedium),
+          Text(value),
+          const SizedBox(height: 12),
+        ],
+      ],
+    ];
+  }
+
+  List<Widget> _accountFields(AppLocalizations loc) => [
+    TextFormField(
+      controller: _url,
+      keyboardType: TextInputType.url,
+      decoration: InputDecoration(
+        labelText: loc.webDavUrlLabel,
+        helperText: loc.webDavUrlHelperText,
+        hintText: nonNls('https://my.nextcloud.com/webdav'),
+      ),
+      autocorrect: false,
+      validator:
+          (SValidator.notEmpty(msg: loc.webDavUrlValidatorError) +
+                  SValidator.isTrue(
+                    (str) => _urlRegex.hasMatch(str!),
+                    loc.webDavUrlValidatorInvalidUrlError,
+                  ))
+              .call,
+    ),
+    TextFormField(
+      controller: _username,
+      keyboardType: TextInputType.emailAddress,
+      decoration: InputDecoration(
+        labelText: loc.webDavAuthUser,
+      ),
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final matLoc = MaterialLocalizations.of(context);
+    final account = widget.account;
     return AlertDialog(
-      title: Text(loc.webDavSettings),
+      title: Text(
+        account == null
+            ? loc.webDavSettings
+            : loc.cloudStorageLogInActionLabel(account.name),
+      ),
       scrollable: true,
       content: Form(
         key: _formKey,
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            TextFormField(
-              controller: _url,
-              keyboardType: TextInputType.url,
-              decoration: InputDecoration(
-                labelText: loc.webDavUrlLabel,
-                helperText: loc.webDavUrlHelperText,
-                hintText: nonNls('https://my.nextcloud.com/webdav'),
-              ),
-              autocorrect: false,
-              validator:
-                  (SValidator.notEmpty(msg: loc.webDavUrlValidatorError) +
-                          SValidator.isTrue(
-                            (str) => _urlRegex.hasMatch(str!),
-                            loc.webDavUrlValidatorInvalidUrlError,
-                          ))
-                      .call,
-            ),
-            TextFormField(
-              controller: _username,
-              keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(
-                labelText: loc.webDavAuthUser,
-              ),
-            ),
+            if (account == null) ...[
+              ..._accountFields(loc),
+            ] else ...[
+              ..._accountLines(loc, account),
+            ],
             TextFormField(
               controller: _password,
               obscureText: true,
+              autofocus: account != null,
               decoration: InputDecoration(
                 labelText: loc.webDavAuthPassword,
               ),
+              onFieldSubmitted: account == null ? null : (_) => _submit(),
             ),
           ],
         ),
@@ -635,17 +708,7 @@ class _UrlUsernamePasswordDialogState extends State<UrlUsernamePasswordDialog> {
           child: Text(matLoc.cancelButtonLabel),
         ),
         TextButton(
-          onPressed: () {
-            if (_formKey.currentState!.validate()) {
-              Navigator.of(context).pop(
-                UrlUsernamePasswordResult(
-                  _url.text,
-                  _username.text,
-                  _password.text,
-                ),
-              );
-            }
-          },
+          onPressed: _submit,
           child: Text(matLoc.okButtonLabel),
         ),
       ],

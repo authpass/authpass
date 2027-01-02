@@ -6,6 +6,7 @@ import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/storage_exception.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/cloud_storage/unknown_storage_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/utils/connection_error.dart';
@@ -90,6 +91,13 @@ class FileSourceCloudStorage extends FileSource {
   @override
   String storageName(AppLocalizations loc) => provider.displayName;
 
+  @override
+  String storageNameOnScreen(AppLocalizations loc) => provider.nameOnScreen;
+
+  @NonNls
+  @override
+  String get pathOnScreen => '${provider.nameOnScreen}: $displayPath';
+
   @NonNls
   @override
   String location(AppLocalizations loc) {
@@ -104,7 +112,7 @@ class FileSourceCloudStorage extends FileSource {
     if (folder != null && root >= 0) {
       folder = root >= names.length - 2 ? null : _decoded(folder);
     }
-    return FileSource.locationInFolder(loc, storageName(loc), folder);
+    return FileSource.locationInFolder(loc, storageNameOnScreen(loc), folder);
   }
 
   static String _decoded(String name) {

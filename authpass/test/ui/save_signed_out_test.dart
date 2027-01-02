@@ -19,6 +19,9 @@ import '../util/main_app_util.dart';
 class _Provider extends Fake implements CloudStorageProvider {
   @override
   String get id => 'AuthPassCloudProvider';
+
+  @override
+  String get type => id;
 }
 
 /// A vault in AuthPass Cloud, as far as saving is concerned.
@@ -44,6 +47,9 @@ class _CloudFileSource extends UpgradeFileSource
 
   @override
   String storageName(AppLocalizations loc) => 'AuthPass Cloud';
+
+  @override
+  String storageNameOnScreen(AppLocalizations loc) => storageName(loc);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

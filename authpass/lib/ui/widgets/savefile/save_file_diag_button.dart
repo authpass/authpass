@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
+import 'package:authpass/cloud_storage/storage_place.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/widgets/savefile/save_file.dart';
@@ -28,6 +31,7 @@ class SaveFileAsDialogButton extends StatelessWidget {
     bool includeLocal = false,
     CloudStorageProvider? without,
   }) {
+    unawaited(context.read<CloudStorageBloc>().loadAccounts());
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -69,7 +73,6 @@ class SaveFileAsDialogButton extends StatelessWidget {
     required bool includeLocal,
     required CloudStorageProvider? without,
   }) {
-    final cloudStorageBloc = context.watch<CloudStorageBloc>();
     final loc = AppLocalizations.of(context);
     return [
       if (includeLocal)
@@ -87,19 +90,20 @@ class SaveFileAsDialogButton extends StatelessWidget {
           icon: const Icon(AppIcons.localFile),
           subtitle: loc.saveAsEntryLocalFile,
         ),
-      ...cloudStorageBloc.availableCloudStorage
-          .where((cs) => cs != without)
-          .map(
-            (cs) => SaveFileAs(
-              title: loc.saveAs,
-              file: file,
-              onSave: (saveFuture) {
-                Navigator.of(context).pop();
-                onSave?.call(saveFuture);
-              },
-              cs: cs,
-            ),
+      for (final place in StoragePlace.of(context)) ...[
+        if (place.provider != without) ...[
+          SaveFileAs(
+            key: place.key,
+            title: loc.saveAs,
+            file: file,
+            onSave: (saveFuture) {
+              Navigator.of(context).pop();
+              onSave?.call(saveFuture);
+            },
+            place: place,
           ),
+        ],
+      ],
     ];
   }
 

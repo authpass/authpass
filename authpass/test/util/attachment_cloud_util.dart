@@ -19,6 +19,7 @@ import 'fast_argon2.dart';
 import 'kdbx3_fixture.dart';
 import 'kdbx4_upgrade_util.dart';
 import 'main_app_util.dart';
+import 'no_accounts_util.dart';
 import 'test_util.dart';
 
 /// Stores one vault and attachments, and remembers what it was told.
@@ -223,7 +224,7 @@ class _CloudVault extends FileSourceCloudStorage {
   }
 }
 
-class _Clouds extends Fake implements CloudStorageBloc {
+class _Clouds extends Fake with NoStorageAccounts implements CloudStorageBloc {
   _Clouds(this.availableCloudStorage);
 
   @override

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:authpass/autofill/android_popup.dart';
 import 'package:authpass/bloc/analytics.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_helper.dart';
@@ -7,14 +10,27 @@ import 'package:authpass/cloud_storage/google_drive/google_drive_android_provide
 import 'package:authpass/cloud_storage/google_drive/google_drive_browser_provider.dart';
 import 'package:authpass/cloud_storage/google_drive/google_drive_provider.dart';
 import 'package:authpass/cloud_storage/onedrive/onedrive_provider.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
+import 'package:authpass/cloud_storage/storage_account_records.dart';
 import 'package:authpass/cloud_storage/unknown_storage_provider.dart';
 import 'package:authpass/cloud_storage/webdav/webdav_provider.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/path_util.dart';
 import 'package:authpass/utils/platform.dart';
-import 'package:collection/collection.dart' show IterableExtension;
+import 'package:authpass/utils/uuid_util.dart';
+import 'package:collection/collection.dart'
+    show IterableExtension, ListEquality;
+import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:logging/logging.dart';
+import 'package:synchronized/synchronized.dart';
 
-/// manages available cloud storages.
+final _logger = Logger('authpass.cloud_storage_bloc');
+
+/// Manages the storages and their accounts.
+///
+/// [availableCloudStorage] is what somebody can add, and [accountsOf] what is
+/// already there.
+///
 /// BloC is definitely the wrong name here...
 class CloudStorageBloc {
   CloudStorageBloc(this.env, PathUtil pathUtil, Analytics analytics)
@@ -54,17 +70,295 @@ class CloudStorageBloc {
 
   final Env env;
   final CloudStorageHelper _helper;
+
+  /// The kinds of storage which AuthPass offers, each with the provider of its
+  /// first account.
   final Set<CloudStorageProvider> availableCloudStorage;
 
   /// Can't be used on this platform. The list of recent vaults can still
   /// contain some of their files, for example from an earlier version.
   final Set<CloudStorageProvider> _notOffered = {};
 
-  CloudStorageProvider? providerById(String? id) => availableCloudStorage
-      .followedBy(_notOffered)
-      .firstWhereOrNull(
-        (p) => p.id == id,
+  /// The providers of further accounts, by their id. Also of those which are only
+  /// known from a vault.
+  final _further = <String, CloudStorageProvider>{};
+
+  /// The ids of the further accounts which [loadAccounts] found.
+  List<String> _furtherIds = [];
+
+  /// Who the accounts belong to, as far as that is known, by their id.
+  Map<String, StorageAccount> _accounts = {};
+
+  final _accountsChanged = StreamController<void>.broadcast();
+
+  /// After something changed in [accountsOf] or [accountById].
+  Stream<void> get accountsChanged => _accountsChanged.stream;
+
+  final _loading = Lock();
+  bool _areLeftoversRemoved = false;
+
+  /// Always the same provider for the same [id]. Doesn't need [loadAccounts], so
+  /// that a vault can open before.
+  CloudStorageProvider? providerById(String? id) {
+    final kinds = availableCloudStorage.followedBy(_notOffered);
+    final known = kinds.firstWhereOrNull((p) => p.id == id) ?? _further[id];
+    if (known != null || id == null || !_furtherId.hasMatch(id)) {
+      return known;
+    }
+    final type = CloudStorageProvider.typeOf(id);
+    return switch (kinds.firstWhereOrNull((p) => p.id == type)) {
+      final CloudStorageWithAccounts kind =>
+        _further[id] = kind.providerOfAccount(id),
+      _ => null,
+    };
+  }
+
+  /// The random part also gets into the name of a record.
+  static final _furtherId = RegExp(r'^\w+:[0-9a-f-]+$');
+
+  /// The accounts which are there for a [kind] out of [availableCloudStorage],
+  /// the first one first. It can be empty for a [CloudStorageWithAccounts], and
+  /// needs [loadAccounts]. Any other storage only has its one account.
+  ///
+  /// [used] has the accounts which vaults need, see [AppData.cloudStorageIds].
+  /// Somebody can have signed out of the first one before AuthPass remembered
+  /// whose it is.
+  List<CloudStorageProvider> accountsOf(
+    CloudStorageProvider kind, {
+    required Set<String> used,
+  }) => [
+    if (kind is! CloudStorageWithAccounts || !_isFirstFree(kind, used)) ...[
+      kind,
+    ],
+    for (final id in _furtherIds) ...[
+      if (CloudStorageProvider.typeOf(id) == kind.type) ...[
+        ?providerById(id),
+      ],
+    ],
+  ];
+
+  /// Whether somebody can add the account with the id of the [kind] itself. Its
+  /// vaults must never lead to another account.
+  bool _isFirstFree(CloudStorageProvider kind, Set<String> used) =>
+      !_accounts.containsKey(kind.id) && !used.contains(kind.id);
+
+  /// Who the account belongs to. Null if that isn't known.
+  StorageAccount? accountById(String id) => _accounts[id];
+
+  /// Whether somebody can add another account of this [kind] here.
+  bool canAdd(CloudStorageProvider kind, {required Set<String> used}) =>
+      kind is CloudStorageWithAccounts &&
+      // AutoFill on Android runs next to the app, so it must not change the list
+      // of accounts. The first one doesn't need it.
+      (!AndroidPopupSession.isAutofill || _isFirstFree(kind, used));
+
+  /// Lets somebody sign in to another account of this [kind]. Nothing is stored
+  /// before [NewStorageAccount.finish].
+  ///
+  /// Throws [TooManyAccountsException] if there is no place for another one, or
+  /// any other exception if the encrypted storage doesn't work.
+  Future<NewStorageAccount> startAdding(
+    CloudStorageProvider kind, {
+    required Set<String> used,
+  }) async {
+    await loadAccounts();
+    if (!_isFirstFree(kind, used)) {
+      await _helper.accounts.checkSpace();
+    }
+    return NewStorageAccount._(this, kind, used);
+  }
+
+  Future<({CloudStorageProvider provider, bool isStored})> _finishAdding(
+    NewStorageAccount adding,
+  ) => _loading.synchronized(() async {
+    final signIn = adding._helper.signIn;
+    final account = await (adding.provider as CloudStorageWithAccounts)
+        .loadAccount();
+    if (signIn == null || account == null) {
+      throw StateError('Nobody signed in.');
+    }
+    await _loadAccounts();
+    final kind = adding._kind;
+    final same = accountsOf(kind, used: adding._used).firstWhereOrNull(
+      (other) => _accounts[other.id]?.identity == account.identity,
+    );
+    if (same != null) {
+      // First, so that the sign-in from before can no longer replace this one.
+      (same as CloudStorageWithAccounts).useSignIn(signIn);
+      var isStored = true;
+      try {
+        await _helper.saveCredentials(same.id, signIn);
+      } catch (e) {
+        _logger.severe('Unable to store the sign-in (${e.runtimeType}).');
+        isStored = false;
+      }
+      return (provider: same, isStored: isStored);
+    }
+    final String id;
+    if (_isFirstFree(kind, adding._used)) {
+      id = kind.id;
+      await _helper.saveSignIn(id, signIn, account: account);
+    } else {
+      id = adding.provider.id;
+      await _helper.accounts.add(id, account: account, signIn: signIn);
+    }
+    final provider = providerById(id)!;
+    (provider as CloudStorageWithAccounts).useSignIn(signIn);
+    _setAccounts(
+      [
+        ..._furtherIds,
+        if (id != kind.id) ...[
+          id,
+        ],
+      ],
+      {..._accounts, id: account},
+    );
+    return (provider: provider, isStored: true);
+  });
+
+  /// Call it once somebody leaves the list of files of an account. Whoever signed
+  /// out there and has no vault in it doesn't need the account any more.
+  Future<void> leftAccount(String id, {required Set<String> used}) async {
+    await loadAccounts();
+    await _loading.synchronized(() async {
+      final provider = providerById(id);
+      if (provider is! CloudStorageWithAccounts ||
+          !_isThere(id) ||
+          used.contains(id) ||
+          AndroidPopupSession.isAutofill) {
+        return;
+      }
+      try {
+        if (await provider!.loadSavedAuth()) {
+          return;
+        }
+        if (CloudStorageProvider.isFurtherAccount(id)) {
+          await _helper.accounts.remove(id);
+        } else {
+          await _helper.accounts.deleteAccount(id);
+        }
+      } catch (e) {
+        _logger.warning('Unable to remove an account (${e.runtimeType}).');
+        return;
+      }
+      _setAccounts(
+        [
+          for (final other in _furtherIds) ...[
+            if (other != id) ...[
+              other,
+            ],
+          ],
+        ],
+        {..._accounts}..remove(id),
       );
+    });
+  }
+
+  bool _isThere(String id) =>
+      _accounts.containsKey(id) || _furtherIds.contains(id);
+
+  /// Looks which accounts there are. Never throws: whatever can't be read stays
+  /// as it was, as the keyring can be locked.
+  Future<void> loadAccounts() async {
+    // There is no encrypted storage on the web, and no storage with several
+    // accounts.
+    if (!AuthPassPlatform.isWeb) {
+      await _loading.synchronized(_loadAccounts);
+    }
+  }
+
+  Future<void> _loadAccounts() async {
+    await _removeLeftovers();
+    var ids = _furtherIds;
+    try {
+      ids = await _helper.accounts.loadIds();
+    } catch (e) {
+      // Without the message, which could have a part of the content.
+      _logger.warning('Unable to load the accounts (${e.runtimeType}).');
+    }
+    final accounts = <String, StorageAccount>{};
+    for (final kind in availableCloudStorage) {
+      if (kind is CloudStorageWithAccounts) {
+        if (await _loadFirstAccount(kind) case final account?) {
+          accounts[kind.id] = account;
+        }
+      }
+    }
+    for (final id in ids) {
+      if (await _loadAccount(id) case final account?) {
+        accounts[id] = account;
+      }
+    }
+    _setAccounts(ids, accounts);
+  }
+
+  void _setAccounts(List<String> ids, Map<String, StorageAccount> accounts) {
+    if (const ListEquality<String>().equals(ids, _furtherIds) &&
+        mapEquals(accounts, _accounts)) {
+      return;
+    }
+    final before = _accounts.keys;
+    _furtherIds = ids;
+    _accounts = accounts;
+    for (final id in {...before, ...accounts.keys}) {
+      if (providerById(id) case final CloudStorageWithAccounts provider) {
+        provider.accountName = switch (accounts[id]) {
+          null => null,
+          final account => account.nameAmong([
+            for (final MapEntry(key: other, :value) in accounts.entries) ...[
+              if (other != id &&
+                  CloudStorageProvider.typeOf(other) ==
+                      CloudStorageProvider.typeOf(id)) ...[
+                value,
+              ],
+            ],
+          ]),
+        };
+      }
+    }
+    _accountsChanged.add(null);
+  }
+
+  Future<StorageAccount?> _loadAccount(String id) async {
+    try {
+      return await _helper.accounts.loadAccount(id);
+    } catch (e) {
+      _logger.warning('Unable to load an account (${e.runtimeType}).');
+      return _accounts[id];
+    }
+  }
+
+  /// Versions which only knew one account stored its sign-in, but not who it is.
+  /// Somebody can also go back to one of them, and sign in to another account
+  /// there. So the sign-in counts, if there is one.
+  Future<StorageAccount?> _loadFirstAccount(CloudStorageProvider kind) async {
+    final remembered = await _loadAccount(kind.id);
+    StorageAccount? signedIn;
+    try {
+      signedIn = await (kind as CloudStorageWithAccounts).loadAccount();
+      if (signedIn != null &&
+          signedIn != remembered &&
+          !AndroidPopupSession.isAutofill) {
+        await _helper.accounts.saveAccount(kind.id, signedIn);
+      }
+    } catch (e) {
+      _logger.warning('Unable to remember an account (${e.runtimeType}).');
+    }
+    return signedIn ?? remembered;
+  }
+
+  Future<void> _removeLeftovers() async {
+    // AutoFill on Android runs next to the app, which can be adding one.
+    if (_areLeftoversRemoved || AndroidPopupSession.isAutofill) {
+      return;
+    }
+    try {
+      await _helper.accounts.removeLeftovers();
+      _areLeftoversRemoved = true;
+    } catch (e) {
+      _logger.warning('Unable to clean up the accounts (${e.runtimeType}).');
+    }
+  }
 
   /// The storage a vault remembers as [id]. If only a newer version knows it,
   /// this is an [UnknownStorageProvider].
@@ -73,6 +367,65 @@ class CloudStorageBloc {
       UnknownStorageProvider(
         id: id,
         helper: _helper,
-        similar: providerById(UnknownStorageProvider.typeOf(id)),
+        similar: providerById(CloudStorageProvider.typeOf(id)),
       );
+}
+
+/// An account which somebody is adding. AuthPass doesn't know who it is until
+/// they signed in, and it can turn out to be one which is already there.
+class NewStorageAccount {
+  NewStorageAccount._(this._bloc, this._kind, this._used);
+
+  final CloudStorageBloc _bloc;
+  final CloudStorageProvider _kind;
+  final Set<String> _used;
+  late final _helper = _UnstoredSignIn(_bloc._helper);
+
+  /// Only for signing in, never for a vault.
+  late final CloudStorageProvider provider = (_kind as CloudStorageWithAccounts)
+      .providerOfAccount(
+        CloudStorageProvider.idOfAccount(_kind.type, UuidUtil.createUuid()),
+        helper: _helper,
+      );
+
+  /// Stores the sign-in of [provider]. Adding an account which is already there
+  /// only updates its sign-in. If that can't be stored, it works until AuthPass
+  /// is closed. A new account which can't be stored throws, and all accounts are
+  /// as before.
+  Future<({CloudStorageProvider provider, bool isStored})> finish() =>
+      _bloc._finishAdding(this);
+}
+
+/// Keeps a sign-in in memory until it is clear whose it is.
+class _UnstoredSignIn implements CloudStorageHelperBase {
+  _UnstoredSignIn(this._helper);
+
+  final CloudStorageHelperBase _helper;
+  String? signIn;
+
+  @override
+  PathUtil get pathUtil => _helper.pathUtil;
+
+  @override
+  Analytics get analytics => _helper.analytics;
+
+  @override
+  Future<String?> loadCredentials(String cloudStorageId) async => signIn;
+
+  @override
+  Future<void> saveCredentials(String cloudStorageId, String data) async =>
+      signIn = data;
+
+  @override
+  Future<void> saveSignIn(
+    String cloudStorageId,
+    String data, {
+    required StorageAccount account,
+  }) async => signIn = data;
+
+  @override
+  Future<void> deleteCredentials(String cloudStorageId) async => signIn = null;
+
+  @override
+  Future<StorageAccount?> loadAccount(String cloudStorageId) async => null;
 }

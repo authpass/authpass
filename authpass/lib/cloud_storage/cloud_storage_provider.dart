@@ -5,6 +5,7 @@ import 'package:authpass/bloc/kdbx/file_content.dart';
 import 'package:authpass/bloc/kdbx/file_source.dart';
 import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/cloud_storage/oauth_redirect.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/env/_base.dart';
 import 'package:authpass/utils/path_util.dart';
 import 'package:built_collection/built_collection.dart';
@@ -211,7 +212,11 @@ class OAuthBrowserPromptData
 /// Right now this is a pretty WebDAV specific prompt. But anyway.
 class UrlUsernamePasswordPromptData
     extends UserAuthenticationPromptData<UrlUsernamePasswordResult> {
-  UrlUsernamePasswordPromptData();
+  UrlUsernamePasswordPromptData({this.account});
+
+  /// Set if somebody signs in again. Only the password is asked for then, as the
+  /// vaults of this account must not lead to another one.
+  final StorageAccount? account;
 
   @override
   PromptType get type => PromptType.urlUsernamePassword;
@@ -254,7 +259,28 @@ abstract class CloudStorageProvider {
   /// it: whoever knows which sign-in was refused doesn't have to use it again.
   Object? get signInMarker;
 
+  /// Which account of which storage this is. A vault remembers it. The first
+  /// account of a storage only has the [type], and a further one has something
+  /// random after it, which says nothing about the account.
   String get id;
+
+  /// Which kind of storage this is, the same for all of its accounts.
+  String get type => typeOf(id);
+
+  /// The kind of storage which [id] belongs to.
+  static String typeOf(String id) => id.split(_accountSeparator).first;
+
+  /// Whether [id] belongs to a further account, and not to the first one.
+  static bool isFurtherAccount(String id) => id.contains(_accountSeparator);
+
+  /// The id for a further account of this [type], with something random.
+  static String idOfAccount(String type, String random) =>
+      '$type$_accountSeparator$random'; // NON-NLS
+
+  static const _accountSeparator = ':'; // NON-NLS
+
+  /// The name of the storage, never that of an account. It can end up in logs
+  /// and reports.
   String get displayName;
   FileSourceIcon get displayIcon;
 
@@ -409,9 +435,23 @@ abstract class CloudStorageHelperBase {
   Analytics get analytics;
   Future<String?> loadCredentials(String cloudStorageId);
 
+  /// Replaces the sign-in of an account which is there, for example after
+  /// renewing it.
   Future<void> saveCredentials(String cloudStorageId, String data);
 
+  /// Stores the sign-in which somebody just made, and whose it is. A vault can
+  /// need an account which isn't there: a backup of a phone has the list of
+  /// vaults, but no sign-ins and accounts.
+  Future<void> saveSignIn(
+    String cloudStorageId,
+    String data, {
+    required StorageAccount account,
+  });
+
   Future<void> deleteCredentials(String cloudStorageId);
+
+  /// Who the account belongs to, also after signing out. Null if nobody knows.
+  Future<StorageAccount?> loadAccount(String cloudStorageId);
 }
 
 abstract class CloudStorageProviderClientBase<CLIENT>
@@ -419,6 +459,9 @@ abstract class CloudStorageProviderClientBase<CLIENT>
   CloudStorageProviderClientBase({required super.helper});
 
   CLIENT? _client;
+
+  /// Counts [logout].
+  int _signOuts = 0;
 
   @override
   bool get isAuthenticated => _client != null;
@@ -430,6 +473,7 @@ abstract class CloudStorageProviderClientBase<CLIENT>
   /// also sign out AuthPass on the user's other devices.
   @override
   Future<void> logout() async {
+    _signOuts++;
     // First, so that nothing can load the sign-in in between.
     final deleted = helper.deleteCredentials(id);
     final c = _client;
@@ -443,6 +487,10 @@ abstract class CloudStorageProviderClientBase<CLIENT>
   /// Signs in with [client].
   @protected
   void useClient(CLIENT client) => _client = client;
+
+  /// See [CloudStorageWithAccounts.useSignIn].
+  void useSignIn(String stored) =>
+      useClient(clientWithStoredCredentials(stored));
 
   @protected
   Future<String?> oAuthTokenPrompt(PromptUserForCode prompt, String uri) async {
@@ -483,16 +531,27 @@ abstract class CloudStorageProviderClientBase<CLIENT>
     if (_client case final client?) {
       return client;
     }
-    final stored = await _loadStoredCredentials();
-    // Several vaults can load at once. They share the first client, so that only
-    // that one has to renew its access.
-    final client = _client ??= stored;
+    final client = await _useStoredCredentials();
     if (client == null) {
       throw StorageSignInRequiredException(
         'Unable to load cloud storage credentials.',
       );
     }
     return client;
+  }
+
+  /// Signs in with what is stored. Somebody can sign out while it is loading,
+  /// and then it must not count any more.
+  ///
+  /// Several vaults can load at once. They share the first client, so that only
+  /// that one has to renew its access.
+  Future<CLIENT?> _useStoredCredentials() async {
+    final signOuts = _signOuts;
+    final stored = await _loadStoredCredentials();
+    if (signOuts == _signOuts) {
+      _client ??= stored;
+    }
+    return _client;
   }
 
   Future<CLIENT?> _loadStoredCredentials() async {
@@ -548,8 +607,7 @@ abstract class CloudStorageProviderClientBase<CLIENT>
   @override
   Future<bool> loadSavedAuth() async {
     if (!isAuthenticated) {
-      final stored = await _loadStoredCredentials();
-      _client ??= stored;
+      await _useStoredCredentials();
     }
     return isAuthenticated;
   }
@@ -558,9 +616,12 @@ abstract class CloudStorageProviderClientBase<CLIENT>
 abstract class CloudStorageSelectorResult {}
 
 class CloudStorageSelectorSaveResult implements CloudStorageSelectorResult {
-  CloudStorageSelectorSaveResult(this.parent, this.fileName);
+  CloudStorageSelectorSaveResult(this.parent, this.fileName, {this.provider});
   final CloudStorageEntity? parent;
   final String fileName;
+
+  /// The account which somebody chose. It can be a new one.
+  final CloudStorageProvider? provider;
 }
 
 class CloudStorageSelectorLoadResult implements CloudStorageSelectorResult {
