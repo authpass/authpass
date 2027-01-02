@@ -209,6 +209,7 @@ class _CloudStorageSelectorState extends State<CloudStorageSelector> {
       final done = provider.logout();
       _update();
       await done;
+      provider.forgetRefusedSignIn();
       // Not earlier, as a folder can still finish loading until then.
       _folder = null;
       _update();

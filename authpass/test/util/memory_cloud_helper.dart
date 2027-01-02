@@ -6,7 +6,16 @@ import 'package:file/memory.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _MemoryPathUtil extends Fake implements PathUtil {
-  final _files = MemoryFileSystem();
+  _MemoryPathUtil(this._helper);
+
+  final MemoryCloudHelper _helper;
+  late final _files = MemoryFileSystem(
+    opHandle: (path, operation) {
+      if (operation == FileSystemOp.delete && _helper.keepsCopies) {
+        throw FileSystemException('Synthetic.', path);
+      }
+    },
+  );
 
   @override
   Future<Directory> getPersistentDirectory({
@@ -22,8 +31,11 @@ class _MemoryPathUtil extends Fake implements PathUtil {
 class MemoryCloudHelper extends Fake implements CloudStorageHelperBase {
   String? credentials;
 
+  /// Whether files can't be deleted.
+  bool keepsCopies = false;
+
   @override
-  final PathUtil pathUtil = _MemoryPathUtil();
+  late final PathUtil pathUtil = _MemoryPathUtil(this);
 
   @override
   Future<String?> loadCredentials(String cloudStorageId) async => credentials;
