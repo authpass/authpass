@@ -128,6 +128,11 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
       // Without a host, it couldn't have answered.
       account: credentials.account!,
     );
+    if (signOuts != this.signOuts) {
+      // Signing out came after that, so it also deleted what was just stored.
+      client.close();
+      return null;
+    }
     return client;
   }
 

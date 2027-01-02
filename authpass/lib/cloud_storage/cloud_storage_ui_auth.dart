@@ -345,6 +345,9 @@ class _CloudStorageAuthenticationState
     final file = await _whileBusy(
       () => CloudStorageAuthentication.chooseFile(context, widget.provider),
     );
+    if (!mounted) {
+      return;
+    }
     if (file != null) {
       widget.onFileChosen!(file);
     } else if (widget.provider.isAuthenticated) {
