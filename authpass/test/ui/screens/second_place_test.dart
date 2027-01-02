@@ -148,6 +148,9 @@ class _Storage extends Fake implements AuthPassCloudProvider {
   String get id => 'AuthPassCloudProvider';
 
   @override
+  String get type => id;
+
+  @override
   String get displayName => 'AuthPass Cloud';
 
   @override
@@ -228,6 +231,9 @@ class _Storage extends Fake implements AuthPassCloudProvider {
 class _OtherStorage extends Fake implements CloudStorageProvider {
   @override
   String get id => 'WebDAV';
+
+  @override
+  String get type => id;
 
   @override
   FileSourceIcon get displayIcon => FileSourceIcon.webDav;

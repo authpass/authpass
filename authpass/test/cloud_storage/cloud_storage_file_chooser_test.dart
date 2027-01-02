@@ -43,6 +43,9 @@ class _FakeProvider extends Fake
   String get id => 'test';
 
   @override
+  String get type => id;
+
+  @override
   String get displayName => 'Test Drive';
 
   @override

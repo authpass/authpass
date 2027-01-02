@@ -915,8 +915,9 @@ enum StorageBackend {
   webDav,
   other;
 
+  /// For the [CloudStorageProvider.type], never the id of an account.
   @NonNls
-  static StorageBackend cloud(String provider) => switch (provider) {
+  static StorageBackend cloud(String type) => switch (type) {
     'AuthPassCloudProvider' => authPassCloud,
     'GoogleDriveProvider' => googleDrive,
     'DropboxProvider' => dropbox,
@@ -928,7 +929,7 @@ enum StorageBackend {
   static StorageBackend of(FileSource source) => switch (source) {
     FileSourceLocal() => localOrPicker,
     FileSourceUrl() => url,
-    FileSourceCloudStorage() => cloud(source.provider.id),
+    FileSourceCloudStorage() => cloud(source.provider.type),
     _ => other,
   };
 }

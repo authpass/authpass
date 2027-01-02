@@ -43,9 +43,10 @@ OpenedFile _vault(String name, String storageId) => OpenedFile(
     }),
 );
 
-/// What a newer version left behind, for example with a second account.
+/// What a newer version left behind, for example with a second account of a
+/// storage which only has one here.
 void main() {
-  const further = 'WebDavProvider:5d0c';
+  const further = 'AuthPassCloudProvider:5d0c';
   late CloudStorageBloc storages;
 
   setUp(() {
@@ -73,9 +74,10 @@ void main() {
   test('a further account looks like its storage, but is not used as it', () {
     final source = sourceOf(further);
     expect(source.isStorageUnknown, isTrue);
-    expect(source.provider, isNot(storages.providerById('WebDavProvider')));
-    expect(source.provider.displayName, 'WebDAV');
-    expect(source.displayIcon, FileSourceIcon.webDav);
+    final known = storages.providerById('AuthPassCloudProvider')!;
+    expect(source.provider, isNot(known));
+    expect(source.provider.displayName, known.displayName);
+    expect(source.displayIcon, FileSourceIcon.authPass);
   });
 
   test('another kind of storage has a name as well', () {

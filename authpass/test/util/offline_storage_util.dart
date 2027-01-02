@@ -128,6 +128,9 @@ class OfflineStorage extends Fake implements CloudStorageProvider {
   String get id => 'offline-storage';
 
   @override
+  String get type => id;
+
+  @override
   FileSourceIcon get displayIcon => FileSourceIcon.webDav;
 
   @override

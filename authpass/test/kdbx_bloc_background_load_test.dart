@@ -653,6 +653,9 @@ class _RevisionCheckingProvider extends Fake implements CloudStorageProvider {
   String get id => 'revision-checking';
 
   @override
+  String get type => id;
+
+  @override
   String displayPath(Map<String, String?> fileInfo) => 'vault.kdbx';
 
   @override
