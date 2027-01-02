@@ -139,10 +139,10 @@ Future<void> startApp(Env env) async {
 
   FutureTaskStateMixin.defaultShowErrorDialog = (error) {
     navigatorKey.currentState?.overlay?.context.let((context) {
-      if (error.error case StorageUnreachableException(:final storageName)) {
+      if (error.error case StorageUnreachableException(:final nameOnScreen)) {
         DialogUtils.showNoConnection(
           context,
-          AppLocalizations.of(context).noConnectionText(storageName),
+          AppLocalizations.of(context).noConnectionText(nameOnScreen),
         );
         return;
       }
@@ -178,7 +178,7 @@ Future<void> startApp(Env env) async {
       if (error is StorageUnreachableException) {
         DialogUtils.showNoConnection(
           context,
-          AppLocalizations.of(context).noConnectionText(error.storageName),
+          AppLocalizations.of(context).noConnectionText(error.nameOnScreen),
         );
         return;
       }

@@ -9,6 +9,7 @@ import 'package:authpass/bloc/kdbx/setup_progress.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/authpasscloud/authpass_cloud_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_bloc.dart';
+import 'package:authpass/cloud_storage/storage_place.dart';
 import 'package:authpass/cloud_storage/webdav/webdav_provider.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
@@ -49,6 +50,7 @@ class _NewVaultPlaceScreenState extends State<NewVaultPlaceScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(context.read<CloudStorageBloc>().loadAccounts());
     _count(OnboardingOutcome.seen);
   }
 
@@ -130,9 +132,13 @@ class _NewVaultPlaceScreenState extends State<NewVaultPlaceScreen> {
             false) &&
         storages.any((storage) => storage is AuthPassCloudProvider);
     final others = [
-      for (final storage in storages) ...[
-        if (storage is! AuthPassCloudProvider) ...[
-          storage is WebDavProvider ? loc.openVaultWebDav : storage.displayName,
+      for (final place in StoragePlace.of(context)) ...[
+        // Adding another server needs no mention here.
+        if (place.provider is! AuthPassCloudProvider &&
+            !(place.adds && place.hasOthers)) ...[
+          place.provider is WebDavProvider && !place.hasOwnName
+              ? loc.openVaultWebDav
+              : place.name(loc),
         ],
       ],
     ];

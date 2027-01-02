@@ -38,8 +38,13 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
   final String id;
 
   @override
-  WebDavProvider providerOfAccount(String id) =>
-      WebDavProvider(helper: helper, id: id);
+  String? accountName;
+
+  @override
+  WebDavProvider providerOfAccount(
+    String id, {
+    CloudStorageHelperBase? helper,
+  }) => WebDavProvider(helper: helper ?? this.helper, id: id);
 
   static const METHOD_HEAD = 'HEAD'; // NON-NLS
   static const METHOD_PUT = 'PUT'; // NON-NLS
@@ -87,11 +92,13 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
               UrlUsernamePasswordResult,
               UrlUsernamePasswordPromptData
             >;
+    final known = await loadAccount() ?? await helper.loadAccount(id);
+    final signOuts = this.signOuts;
     final result =
         await promptUser<
           UrlUsernamePasswordResult,
           UrlUsernamePasswordPromptData
-        >(urlPrompt, UrlUsernamePasswordPromptData());
+        >(urlPrompt, UrlUsernamePasswordPromptData(account: known));
     if (result == null) {
       _logger.finer('prompt was canceled by user.');
       return null;
@@ -101,12 +108,26 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
       username: result.username,
       password: result.password,
     );
+    if (known != null && credentials.account?.identity != known.identity) {
+      // The vaults of this account would look for their files there.
+      throw StateError('This is another account.');
+    }
     final client = WebDavClient(credentials);
 
     // fetch root, to validate credentials.
     await propFind(client, null);
+    if (signOuts != this.signOuts) {
+      _logger.info('The account was removed while somebody signed in.');
+      client.close();
+      return null;
+    }
 
-    await storeCredentials(json.encode(credentials));
+    await helper.saveSignIn(
+      id,
+      json.encode(credentials),
+      // Without a host, it couldn't have answered.
+      account: credentials.account!,
+    );
     return client;
   }
 

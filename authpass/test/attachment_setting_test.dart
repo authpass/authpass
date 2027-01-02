@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kdbx/kdbx.dart';
 import 'package:simple_json_persistence/simple_json_persistence.dart';
 
+import 'util/no_accounts_util.dart';
 import 'util/test_util.dart';
 
 class _Store extends Fake implements SimpleJsonPersistenceWithDefault<AppData> {
@@ -30,7 +31,7 @@ class _AppData extends Fake implements AppDataBloc {
   final _Store store;
 }
 
-class _Clouds extends Fake implements CloudStorageBloc {
+class _Clouds extends Fake with NoStorageAccounts implements CloudStorageBloc {
   @override
   final Set<CloudStorageProvider> availableCloudStorage = {_Cloud()};
 }

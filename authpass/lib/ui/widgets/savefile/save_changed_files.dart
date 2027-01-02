@@ -35,7 +35,7 @@ Future<void> saveChangedFiles(BuildContext context) async {
         }
       } on StorageUnreachableException catch (e) {
         _logger.info('Unable to save database. ${e.details}');
-        unreachable[entry.value.kdbxFile] = e.storageName;
+        unreachable[entry.value.kdbxFile] = e.nameOnScreen;
       } catch (e, stackTrace) {
         _logger.warning('Error while saving database.', e, stackTrace);
         errors.add((e, stackTrace));

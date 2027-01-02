@@ -72,7 +72,7 @@ abstract class FileSource {
   /// Where the file is, in words. People recognize it by this, while
   /// [displayPath] is exact.
   String location(AppLocalizations loc) =>
-      storageName(loc) ?? loc.vaultLocationOther;
+      storageNameOnScreen(loc) ?? loc.vaultLocationOther;
 
   /// [storage] with the [folder] in there, if there is one.
   @protected
@@ -87,6 +87,15 @@ abstract class FileSource {
   /// Where the file is stored, for example the name of a cloud storage.
   /// Returns null if this is not known.
   String? storageName(AppLocalizations loc) => null;
+
+  /// Like [storageName], and tells several accounts of a storage apart, for
+  /// example by the address of a server. Only for the screen: personal data, must
+  /// never be logged or sent anywhere.
+  String? storageNameOnScreen(AppLocalizations loc) => storageName(loc);
+
+  /// [displayPath], with the account if the path alone could be the same in
+  /// another one. Only for the screen, like [storageNameOnScreen].
+  String get pathOnScreen => displayPath;
 
   /// Tells where changes are saved if that is not the file the user knows.
   /// Returns null if there is nothing to explain.

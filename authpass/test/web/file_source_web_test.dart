@@ -30,6 +30,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:web/web.dart' as web;
 
+import '../util/no_accounts_util.dart';
 import '../util/test_util.dart';
 
 class _Env extends TestEnv {
@@ -58,7 +59,9 @@ class _Analytics extends Fake implements Analytics {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-class _CloudStorage extends Fake implements CloudStorageBloc {
+class _CloudStorage extends Fake
+    with NoStorageAccounts
+    implements CloudStorageBloc {
   @override
   Set<CloudStorageProvider> get availableCloudStorage => {};
 }

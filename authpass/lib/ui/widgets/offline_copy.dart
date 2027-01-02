@@ -5,6 +5,7 @@ import 'package:authpass/bloc/kdbx/file_source_cloud_storage.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui_auth.dart';
+import 'package:authpass/cloud_storage/storage_account.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/app_icons.dart';
 import 'package:authpass/ui/day_and_time.dart';
@@ -307,7 +308,7 @@ class _OfflineCopyNoticeState extends State<OfflineCopyNotice> {
     final loc = AppLocalizations.of(context);
     final (reason, copies) = _first();
     final source = copies.first.key;
-    final storage = source.provider.displayName;
+    final storage = source.provider.nameOnScreen;
     final chooses = source.provider is CloudStorageFileChooser;
     final (problem, saving, button) = switch (reason) {
       OfflineReason.noConnection => (

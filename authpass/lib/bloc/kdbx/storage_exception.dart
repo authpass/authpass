@@ -69,11 +69,19 @@ class StoredFileUnreadableException extends StorageException {
 /// response is missing was stored.
 class StorageUnreachableException extends StorageException {
   /// Only the type of [cause] is kept, as its text has the address.
-  StorageUnreachableException(this.storageName, Object cause)
-    : super._(
-        StorageExceptionType.unknown,
-        'No connection to $storageName: ${cause.runtimeType}', // NON-NLS
-      );
+  StorageUnreachableException(
+    this.storageName,
+    Object cause, {
+    String? nameOnScreen,
+  }) : nameOnScreen = nameOnScreen ?? storageName,
+       super._(
+         StorageExceptionType.unknown,
+         'No connection to $storageName: ${cause.runtimeType}', // NON-NLS
+       );
 
   final String storageName;
+
+  /// Says which of several accounts it is. Personal data and only for the
+  /// screen, so it must never get into [details].
+  final String nameOnScreen;
 }

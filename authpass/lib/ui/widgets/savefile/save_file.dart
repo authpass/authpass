@@ -8,6 +8,7 @@ import 'package:authpass/bloc/kdbx/file_source_ui.dart';
 import 'package:authpass/bloc/kdbx_bloc.dart';
 import 'package:authpass/cloud_storage/cloud_storage_provider.dart';
 import 'package:authpass/cloud_storage/cloud_storage_ui.dart';
+import 'package:authpass/cloud_storage/storage_place.dart';
 import 'package:authpass/l10n-generated/app_localizations.dart';
 import 'package:authpass/ui/widgets/savefile/download_vault.dart';
 import 'package:authpass/utils/constants.dart';
@@ -27,21 +28,22 @@ typedef OnSave = void Function(Future<KdbxOpenedFile> saveFuture);
 
 class SaveFileAs extends StatefulWidget {
   const SaveFileAs({
+    super.key,
     required this.title,
     required this.file,
     this.icon,
-    this.cs,
+    this.place,
     required this.onSave,
     this.subtitle,
-  }) : assert((icon != null && subtitle != null) || cs != null);
+  }) : assert((icon != null && subtitle != null) || place != null);
 
   final OnSave onSave;
   final KdbxOpenedFile file;
   final String title;
   final String? subtitle;
   final Icon? icon;
-  final CloudStorageProvider? cs;
-  bool get local => cs == null;
+  final StoragePlace? place;
+  bool get local => place == null;
 
   @visibleForTesting
   static bool usesFilePicker =
@@ -78,11 +80,13 @@ class _SaveFileAsState extends State<SaveFileAs> with FutureTaskStateMixin {
   @override
   Widget build(BuildContext context) {
     final kdbxBloc = context.watch<KdbxBloc>();
+    final loc = AppLocalizations.of(context);
     return ListTile(
       enabled: !_savingWithFilePicker,
-      leading: widget.icon ?? widget.cs!.displayIcon.iconData.widget(),
+      leading:
+          widget.icon ?? widget.place!.provider.displayIcon.iconData.widget(),
       title: Text(widget.title),
-      subtitle: Text(widget.subtitle ?? widget.cs!.displayName),
+      subtitle: Text(widget.subtitle ?? widget.place!.name(loc)),
       onTap: () async {
         _logger.fine('saving. ${widget.local}');
         if (widget.local && SaveFileAs.usesFilePicker) {
@@ -98,11 +102,15 @@ class _SaveFileAsState extends State<SaveFileAs> with FutureTaskStateMixin {
           final result = await chooseCloudPlace(
             context,
             widget.file,
-            widget.cs!,
+            widget.place!,
           );
           if (result != null) {
             widget.onSave(
-              kdbxBloc.saveAsNewFile(widget.file, result, widget.cs!),
+              kdbxBloc.saveAsNewFile(
+                widget.file,
+                result,
+                result.provider ?? widget.place!.provider,
+              ),
             );
           }
         }
@@ -155,20 +163,19 @@ class _SaveFileAsState extends State<SaveFileAs> with FutureTaskStateMixin {
   }
 }
 
-/// Lets somebody sign in to [cs], and choose a folder and a name for [file].
+/// Lets somebody sign in to [place], and choose a folder and a name for [file].
+/// The result has the account, which can be a new one.
 Future<CloudStorageSelectorSaveResult?> chooseCloudPlace(
   BuildContext context,
   KdbxOpenedFile file,
-  CloudStorageProvider cs,
+  StoragePlace place,
 ) async {
   _logger.fine('pushing cloud storage selector.');
-  final createFileInfo = await Navigator.of(context).push(
-    CloudStorageSelector.route(
-      cs,
-      CloudStorageBrowserConfig(
-        defaultFileName: path.basename(file.fileSource.displayPath),
-        isSave: true,
-      ),
+  final createFileInfo = await place.choose(
+    context,
+    CloudStorageBrowserConfig(
+      defaultFileName: path.basename(file.fileSource.displayPath),
+      isSave: true,
     ),
   );
   _logger.fine('done. $createFileInfo');

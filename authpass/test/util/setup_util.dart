@@ -13,6 +13,7 @@ import 'package:kdbx/kdbx.dart';
 
 import 'kdbx3_fixture.dart';
 import 'kdbx4_upgrade_util.dart';
+import 'no_accounts_util.dart';
 import 'test_util.dart';
 
 class _Events extends Fake implements AnalyticsEvents {
@@ -28,9 +29,11 @@ class _Analytics extends Fake implements Analytics {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-class _Cloud extends Fake implements CloudStorageBloc {}
+class _Cloud extends Fake with NoStorageAccounts implements CloudStorageBloc {}
 
-class FakeCloudStorage extends Fake implements CloudStorageBloc {
+class FakeCloudStorage extends Fake
+    with NoStorageAccounts
+    implements CloudStorageBloc {
   FakeCloudStorage(this.availableCloudStorage);
 
   @override
@@ -55,6 +58,9 @@ class FakeCloud extends Fake implements CloudStorageProvider {
 
 class FakeWebDav extends FakeCloud implements WebDavProvider {
   FakeWebDav() : super('WebDAV', FileSourceIcon.webDav);
+
+  @override
+  String? accountName;
 }
 
 class FakeAuthPassCloud extends FakeCloud implements AuthPassCloudProvider {
