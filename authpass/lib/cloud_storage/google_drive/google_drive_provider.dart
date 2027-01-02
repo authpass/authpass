@@ -130,9 +130,11 @@ mixin GoogleDriveFiles on CloudStorageProvider {
 
   /// Vaults which were open before refer to it, so it is the same for every
   /// way to sign in.
-  @NonNls
   @override
-  String get id => 'GoogleDriveProvider';
+  String get id => firstId;
+
+  @NonNls
+  static const firstId = 'GoogleDriveProvider';
 
   /// The client of the signed in user. Throws if nobody is signed in.
   @protected

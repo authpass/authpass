@@ -42,6 +42,9 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
   String? accountName;
 
   @override
+  bool isOneOfSeveral = false;
+
+  @override
   WebDavProvider providerOfAccount(
     String id, {
     CloudStorageHelperBase? helper,
@@ -273,6 +276,14 @@ class WebDavProvider extends CloudStorageProviderClientBase<WebDavClient>
     }
     return (await requireAuthenticatedClient()).credentials.account;
   }
+
+  /// The sign-in always has the address and the user name.
+  @override
+  Future<StorageAccount?> learnAccount() => loadAccount();
+
+  /// Each server can have a file at the same path.
+  @override
+  Future<bool> hasFile(Map<String, String?> fileInfo) async => false;
 
   /// The ID is only a path. The same one can lead to another file on another
   /// server, and on some servers also for another user.

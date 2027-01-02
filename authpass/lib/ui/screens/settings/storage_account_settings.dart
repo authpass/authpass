@@ -190,6 +190,14 @@ class _StorageAccountSettingsState extends State<StorageAccountSettings> {
               subtitle: Text(user),
             ),
           ],
+          if (account.account case final who?
+              when account.provider is! CloudStorageOnServer) ...[
+            ListTile(
+              leading: const Icon(AppIcons.user),
+              title: Text(account.provider.displayName),
+              subtitle: Text(who.name),
+            ),
+          ],
           if (address != null) ...[
             ListTile(
               leading: const Icon(AppIcons.link),

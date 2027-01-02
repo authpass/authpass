@@ -214,9 +214,21 @@ abstract interface class CloudStorageWithAccounts {
   /// nobody knows whose it is. `CloudStorageBloc` sets it.
   abstract String? accountName;
 
+  /// Whether a text has to say which account of the storage it is about, as
+  /// there are others or this is a further one. `CloudStorageBloc` sets it.
+  abstract bool isOneOfSeveral;
+
   /// The account of the sign-in which is in use or stored. Null if there is
   /// none, or if it doesn't tell without a connection.
   Future<StorageAccount?> loadAccount();
+
+  /// Like [loadAccount], but asks the storage if the sign-in is from a version
+  /// which didn't store whose it is. Throws if the storage doesn't say.
+  Future<StorageAccount?> learnAccount();
+
+  /// Whether the signed in account has the file, by an id which no other file
+  /// has. Always false for a storage where the same id can be another file.
+  Future<bool> hasFile(Map<String, String?> fileInfo);
 
   /// Uses a sign-in which another provider got for the same account, in the form
   /// in which it is stored. Returns the form to store for this one, which keeps
@@ -249,12 +261,81 @@ abstract interface class CloudStorageOnServer
   );
 }
 
+/// Whether somebody who signed in is who an account belongs to.
+enum AccountMatch { same, other, unknown }
+
+/// Somebody signed in, but nothing is stored yet.
+class SignedInAccount {
+  const SignedInAccount({
+    required this.account,
+    required this.signIn,
+    required this.hasFile,
+  });
+
+  final StorageAccount account;
+
+  /// In the form in which it is stored, so it must never be logged. Null if the
+  /// storage gave nothing which lasts.
+  final String? signIn;
+
+  /// See [CloudStorageWithAccounts.hasFile].
+  final Future<bool> Function(Map<String, String?> fileInfo) hasFile;
+
+  /// Compares with an account which is there. [known] is null if nobody knows
+  /// whose it is, and [files] are its vaults.
+  ///
+  /// A storage doesn't promise that the [StorageAccount.identity] never changes.
+  /// So with the same name, the files count as well. With another name they
+  /// don't, as two people can share a file. For the same reason, all of them have
+  /// to be there if the name isn't known.
+  Future<AccountMatch> compareWith(
+    StorageAccount? known, {
+    required Iterable<Map<String, String?>> files,
+  }) async {
+    if (known?.identity == account.identity) {
+      return AccountMatch.same;
+    }
+    if (known == null) {
+      for (final file in files) {
+        if (!await hasFile(file)) {
+          return AccountMatch.unknown;
+        }
+      }
+      return files.isEmpty ? AccountMatch.unknown : AccountMatch.same;
+    }
+    if (known.name == account.name) {
+      for (final file in files) {
+        if (await hasFile(file)) {
+          return AccountMatch.same;
+        }
+      }
+    }
+    return AccountMatch.other;
+  }
+}
+
 extension StorageAccountName on CloudStorageProvider {
-  /// What the screens call this storage: the account, if somebody can have
-  /// several. It is personal data and only for the screen. Everything else has
-  /// to take [displayName].
+  /// What the texts on the screen call this storage: a server by its name, and
+  /// any other with the account if there are several. It is personal data and
+  /// only for the screen. Everything else has to take [displayName].
   String get nameOnScreen => switch (this) {
-    CloudStorageWithAccounts(:final accountName?) => accountName,
+    CloudStorageOnServer(:final accountName?) => accountName,
+    CloudStorageWithAccounts(:final accountName?, isOneOfSeveral: true) =>
+      '$displayName ($accountName)', // NON-NLS
     _ => displayName,
+  };
+
+  /// What a row in a list calls it, and what to add below. Only for the screen.
+  ({String title, String? detail}) get inList => switch (this) {
+    CloudStorageOnServer() => (title: nameOnScreen, detail: null),
+    CloudStorageWithAccounts(:final accountName?, isOneOfSeveral: true) => (
+      title: accountName,
+      detail: displayName,
+    ),
+    CloudStorageWithAccounts(:final accountName?) => (
+      title: displayName,
+      detail: accountName,
+    ),
+    _ => (title: displayName, detail: null),
   };
 }
