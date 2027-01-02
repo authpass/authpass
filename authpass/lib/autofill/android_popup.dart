@@ -481,6 +481,9 @@ class AndroidPopupSession {
     _clear();
     final loc = localizations;
     final request = AndroidAutofillRequest.fromMetadata(args);
+    if (request.isRefused) {
+      return {'refused': true};
+    }
     final target = request.matchTarget;
     if (loc == null || target == null || _vaults.isEmpty) {
       return null;
@@ -544,6 +547,7 @@ class AndroidPopupSession {
       'requester': loc.autofillRequester,
       'destination': loc.autofillDestination,
       'target': target,
+      'embedded': ?request.embedded(loc),
       'share': loc.autofillConfirmOnce,
       'always': always,
       'alwaysHint': alwaysHint,

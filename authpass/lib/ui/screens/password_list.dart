@@ -527,6 +527,11 @@ class _PasswordListContentState extends State<PasswordListContent>
       return;
     }
     _autofillRequest = request;
+    if (request.isRefused) {
+      // The list says so, and nothing in it can be filled.
+      setState(() {});
+      return;
+    }
     if (_isPopupPicker) {
       // Only now do we know which fields the recipient needs.
       _updateAllEntries();
@@ -1384,7 +1389,9 @@ class _PasswordListContentState extends State<PasswordListContent>
             padding: const EdgeInsets.all(8.0),
             child: Text.rich(
               TextSpan(
-                text: loc.autofillPrompt,
+                text: _autofillRequest?.isRefused ?? false
+                    ? loc.autofillEmbeddedRefused
+                    : loc.autofillPrompt,
                 children: [
                   if (_autofillMatchedByUrl && target != null) ...[
                     TextSpan(text: Nls.NL + loc.autofillMatchPrefix + Nls.SP),
